@@ -79,13 +79,13 @@ describe('ShellCrumbsComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('a.course-link'));
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.course-link a'));
     expect(links.map(link => link.getAttribute('href'))).toEqual([
       '/o/tup/courses/a',
       '/o/tup/courses/b',
     ]);
     expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', null]);
-    expect(document.querySelector('a.all-courses')?.getAttribute('href')).toBe('/o/tup/courses');
+    expect(document.querySelector('.all-courses a')?.getAttribute('href')).toBe('/o/tup/courses');
   });
 
   it('keeps the crumb a plain link on a route that is not one of the courses', async () => {

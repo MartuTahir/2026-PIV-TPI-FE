@@ -1,0 +1,88 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: 999px;
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* The XP of the level, as a ring around its number. */
+.ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: conic-gradient(var(--tpi-primary) var(--xp), var(--bg-surface-alt) 0);
+}
+
+.ring-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--tpi-surface);
+  font-weight: 700;
+}
+
+.lives {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--tpi-danger);
+}
+
+.chevron {
+  color: var(--tpi-text-secondary);
+  transform: rotate(90deg);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+/* The kit row is 56px high and insets its text: here it lines up with the panel. */
+.panel [role='list'] {
+  margin-inline: calc(-1 * var(--space-3));
+}
+
+.panel generic-list-item {
+  position: relative;
+  min-height: 2.5rem;
+  font-size: var(--fs-small);
+}
+
+.level-line {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.level-line strong {
+  color: var(--tpi-text);
+}
+
+/* The list runs past the padding to line its text up: the dividers stay inside it. */
+.panel generic-list-item:not(:first-child) {
+  border-block-start: 0;
+}
+
+.panel generic-list-item:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-3);
+  border-block-start: var(--border-width) solid var(--border-subtle);
+}

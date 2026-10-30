@@ -1113,7 +1113,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       /* The evidence stays in view while the reader walks the list. */
       .timeline__inspector {
         position: sticky;
-        top: calc(var(--shell-header-height, 0px) + var(--space-4));
+        top: calc(var(--shell-sticky-top, 0px) + var(--space-4));
         display: grid;
         gap: var(--space-3);
         min-width: 0;

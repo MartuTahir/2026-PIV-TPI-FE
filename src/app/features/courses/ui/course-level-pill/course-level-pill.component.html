@@ -1,0 +1,69 @@
+@let level = state().level;
+@let account = state().account;
+@let roadmap = state().roadmap;
+<generic-popover
+  [triggerLabel]="
+    level
+      ? ('courses.studentOverview.pillAria'
+        | t: { level: level.level, percent: level.percent ?? 100, lives: account?.lives ?? 0 })
+      : ('courses.studentOverview.panelTitle' | t)
+  "
+  [panelLabel]="'courses.studentOverview.panelTitle' | t"
+  placement="bottom"
+  alignment="end"
+  [width]="280"
+  [(open)]="open"
+>
+  <span popoverTrigger class="pill">
+    @if (level) {
+      <span class="ring" aria-hidden="true" [style.--xp.%]="level.percent ?? 100">
+        <span class="ring-value">{{ level.level }}</span>
+      </span>
+      <span>{{ 'courses.studentOverview.level' | t: { level: level.level } }}</span>
+    }
+    @if (account) {
+      <span class="lives">
+        <generic-icon name="heart" [size]="14" />
+        {{ account.lives }}
+      </span>
+    }
+    <generic-icon class="chevron" name="chevron" [size]="12" />
+  </span>
+
+  <div class="panel">
+    @if (level) {
+      <p class="level-line">
+        <strong>{{ 'courses.studentOverview.level' | t: { level: level.level } }}</strong>
+        @if (level.xpToNextLevel !== null) {
+          · {{ 'courses.studentOverview.toNext' | t: { xp: level.xpToNextLevel } }}
+        }
+      </p>
+      @if (!level.maxLevel) {
+        <generic-xp-bar
+          tone="primary"
+          [currentXp]="level.currentXp"
+          [levelXp]="level.levelXp"
+          [xpLabel]="xpLabel"
+        />
+      }
+    }
+    <div role="list">
+      @for (item of stats(); track item.label) {
+        <generic-list-item [title]="item.label">
+          <generic-item-icon leading [kind]="item.kind" [size]="20" />
+          <strong trailing>{{ item.value }}</strong>
+        </generic-list-item>
+      }
+    </div>
+    <a
+      genericButton
+      block
+      variant="ghost"
+      size="sm"
+      [routerLink]="progressPath()"
+      (click)="open.set(false)"
+    >
+      {{ 'courses.studentOverview.seeProgress' | t }}
+    </a>
+  </div>
+</generic-popover>

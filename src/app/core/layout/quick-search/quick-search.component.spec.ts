@@ -63,7 +63,7 @@ describe('QuickSearchComponent', () => {
   }
 
   const entries = (): string[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.entry')).map(
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.entry a')).map(
       link => link.getAttribute('href') ?? '',
     );
 
@@ -116,7 +116,7 @@ describe('QuickSearchComponent', () => {
     openWithShortcut();
     await flush(http, [cohort('b', 'Programación')]);
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('a.entry')?.click();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.entry a')?.click();
     await fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/o/tup/courses/b');

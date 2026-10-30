@@ -425,7 +425,7 @@ describe('CommunityPageComponent', () => {
     it('puts «Comunidad - forum» in the page heading, and the forum title as h2 with its description in the hero', () => {
       expect(hero()?.querySelector('.hero-label')).toBeNull();
       expect(
-        root().querySelector('#community-page-title')?.textContent?.replace(/s+/g, ' ').trim(),
+        root().querySelector('#community-page-title')?.textContent?.replace(/\s+/g, ' ').trim(),
       ).toBe('community.title - General');
       expect(hero()?.querySelector('h2#selected-forum-title')?.textContent?.trim()).toBe('General');
       expect(hero()?.querySelector('.hero-description')?.textContent?.trim()).toBe(

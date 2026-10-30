@@ -28,16 +28,20 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericIconButton,
   GenericMenuItem,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { StudentCourseOverview } from '../../data-access/student-course-overview.service';
+import { CourseSideBlocksComponent } from '../../ui/course-side-blocks/course-side-blocks.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -114,6 +118,8 @@ function errorCode(error: unknown): string | undefined {
 }
 
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
+const BLOCKS_OPEN_KEY = 'course-side-panel-open';
+
 @Component({
   selector: 'app-cohort-general-page',
   standalone: true,
@@ -127,6 +133,8 @@ function errorCode(error: unknown): string | undefined {
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
+    GenericIconButton,
+    GenericTooltip,
     GenericSelect,
     GenericSpinner,
     RepositorySelectionPageComponent,
@@ -138,29 +146,43 @@ function errorCode(error: unknown): string | undefined {
     RoadmapCourseStatusComponent,
     NodeCreationWizardComponent,
     HelpHintComponent,
+    CourseSideBlocksComponent,
     TPipe,
   ],
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
-    <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
-      @if (sectionSuccess()) {
-        <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
-          <p>{{ sectionSuccess() }}</p>
-        </generic-callout>
-      }
-
+    <div
+      class="course-columns"
+      [class.with-blocks]="isStudent()"
+      [class.blocks-open]="blocksOpen()"
+    >
       @if (cardSections().length > 0 || canWrite()) {
         <app-course-tab-header
-          [heading]="'courses.general.contentTitle' | t"
-          [description]="contentSummary()"
+          [hideHeading]="true"
+          [heading]="
+            (isStudent() ? 'courses.studentOverview.sections' : 'courses.general.contentTitle') | t
+          "
+          [description]="isStudent() ? '' : contentSummary()"
         >
           <span titleExtra>
-            @if (isStudent()) {
-              <app-help-hint [topic]="help.studentCourseContent" />
-            } @else {
+            @if (!isStudent()) {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
           </span>
+          @if (isStudent()) {
+            <div actions class="tab-actions">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="sections().length === 0"
+                (click)="toggleAllSectionsExpanded()"
+              >
+                {{
+                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+                }}
+              </generic-button>
+            </div>
+          }
           <div class="content-toolbar">
             @if (
               (canWrite() || isStudent()) &&
@@ -196,115 +218,160 @@ function errorCode(error: unknown): string | undefined {
                   {{ 'courses.general.roadmap' | t }}
                 </generic-button>
               }
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="sections().length === 0"
-                (click)="toggleAllSectionsExpanded()"
-              >
-                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
-                {{
-                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
-                }}
-              </generic-button>
+              @if (!isStudent()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="sections().length === 0"
+                  (click)="toggleAllSectionsExpanded()"
+                >
+                  <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+                  {{
+                    (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll')
+                      | t
+                  }}
+                </generic-button>
+              }
             </div>
           </div>
         </app-course-tab-header>
       }
-
-      <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
-      @if (canWrite() && cohortId(); as id) {
-        <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
-      }
-
-      @if (reorderError()) {
-        <div class="workspace-message">
-          <generic-callout tone="danger" [title]="'courses.general.reorderErrorTitle' | t">
-            <p>{{ reorderError() }}</p>
+      <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
+        @if (sectionSuccess()) {
+          <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
+            <p>{{ sectionSuccess() }}</p>
           </generic-callout>
-        </div>
-      }
+        }
 
-      @if (sectionActionError()) {
-        <div class="workspace-message">
-          <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
-            <p>{{ sectionActionError() }}</p>
-          </generic-callout>
-        </div>
-      }
-      <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
+        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+        @if (canWrite() && cohortId(); as id) {
+          <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
+        }
 
-      @if (hasNoVisibleRoadmaps()) {
-        <generic-empty-state
-          [title]="'courseEditor.noRoadmapTitle' | t"
-          [description]="'courseEditor.noRoadmapDescription' | t"
+        @if (reorderError()) {
+          <div class="workspace-message">
+            <generic-callout tone="danger" [title]="'courses.general.reorderErrorTitle' | t">
+              <p>{{ reorderError() }}</p>
+            </generic-callout>
+          </div>
+        }
+
+        @if (sectionActionError()) {
+          <div class="workspace-message">
+            <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
+              <p>{{ sectionActionError() }}</p>
+            </generic-callout>
+          </div>
+        }
+        <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
+
+        @if (hasNoVisibleRoadmaps()) {
+          <generic-empty-state
+            [title]="'courseEditor.noRoadmapTitle' | t"
+            [description]="'courseEditor.noRoadmapDescription' | t"
+          />
+        } @else if (isContentLoading()) {
+          <div class="loading-state">
+            <generic-spinner [label]="'courses.general.loading' | t" />
+          </div>
+        } @else if (contentError()) {
+          <div class="workspace-message">
+            <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+              <p>{{ 'courses.general.loadErrorBody' | t }}</p>
+              <generic-button variant="ghost" size="sm" (click)="reloadContent()">
+                {{ 'courses.common.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          </div>
+        } @else if (cardSections().length === 0) {
+          <generic-empty-state
+            [title]="'courses.general.emptyTitle' | t"
+            [description]="'courses.general.emptyDescription' | t"
+          >
+            @if (canWrite()) {
+              <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
+                {{ 'courses.general.newSection' | t }}
+              </generic-button>
+            }
+          </generic-empty-state>
+        } @else {
+          <div
+            class="section-list"
+            cdkDropList
+            [cdkDropListDisabled]="!canWrite() || isReordering()"
+            (cdkDropListDropped)="onSectionDrop($event)"
+          >
+            @for (section of cardSections(); track section.id; let position = $index) {
+              <div
+                class="section-item"
+                [attr.data-section-id]="section.id"
+                cdkDrag
+                cdkDragLockAxis="y"
+                [cdkDragDisabled]="!canWrite() || isReordering()"
+                (cdkDragStarted)="onSectionDragStarted()"
+                (cdkDragEnded)="onSectionDragEnded()"
+              >
+                <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
+                <app-general-section-card
+                  [section]="section"
+                  [position]="position"
+                  [roadmapOnly]="isNonPrimaryRoadmap()"
+                  [subsections]="subsectionsFor(section.id)"
+                  [subsectionsByParent]="subsectionsFor"
+                  [canWrite]="canWrite()"
+                  [studentView]="isStudent()"
+                  [completingSectionId]="completingSectionId()"
+                  [blockedBy]="blockedByById()"
+                  [completionEligibleSectionIds]="completionEligibleSectionIds()"
+                  [restrictions]="restrictionSummariesById()"
+                  [mutatingId]="mutatingSectionId()"
+                  [isDragging]="isDraggingSection()"
+                  [resourceCounts]="resourceCounts()"
+                  [bulkExpanded]="bulkExpanded()"
+                  [collapsedForStudent]="isStudent() && section.id !== currentSectionId()"
+                  (action)="handleSectionAction($event.section, $event.item)"
+                  (completionRequested)="toggleSectionCompletion($event)"
+                />
+              </div>
+            }
+          </div>
+        }
+      </section>
+      @if (isStudent() && cohortId(); as id) {
+        <generic-tooltip
+          class="panel-tab"
+          [text]="
+            (blocksOpen()
+              ? 'courses.studentOverview.hidePanel'
+              : 'courses.studentOverview.showPanel'
+            ) | t
+          "
+        >
+          <button
+            genericIconButton
+            type="button"
+            class="panel-tab-button"
+            aria-controls="course-side-panel"
+            [attr.aria-label]="
+              (blocksOpen()
+                ? 'courses.studentOverview.hidePanel'
+                : 'courses.studentOverview.showPanel'
+              ) | t
+            "
+            [attr.aria-expanded]="blocksOpen()"
+            (click)="toggleBlocks($event)"
+          >
+            <generic-icon name="chevron" [size]="20" />
+          </button>
+        </generic-tooltip>
+        <app-course-side-blocks
+          id="course-side-panel"
+          [courseId]="id"
+          [attendance]="overview?.attendance() ?? null"
+          [grade]="overview?.grade() ?? null"
         />
-      } @else if (isContentLoading()) {
-        <div class="loading-state">
-          <generic-spinner [label]="'courses.general.loading' | t" />
-        </div>
-      } @else if (contentError()) {
-        <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
-            <p>{{ 'courses.general.loadErrorBody' | t }}</p>
-            <generic-button variant="ghost" size="sm" (click)="reloadContent()">
-              {{ 'courses.common.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        </div>
-      } @else if (cardSections().length === 0) {
-        <generic-empty-state
-          [title]="'courses.general.emptyTitle' | t"
-          [description]="'courses.general.emptyDescription' | t"
-        >
-          @if (canWrite()) {
-            <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
-              {{ 'courses.general.newSection' | t }}
-            </generic-button>
-          }
-        </generic-empty-state>
-      } @else {
-        <div
-          class="section-list"
-          cdkDropList
-          [cdkDropListDisabled]="!canWrite() || isReordering()"
-          (cdkDropListDropped)="onSectionDrop($event)"
-        >
-          @for (section of cardSections(); track section.id; let position = $index) {
-            <div
-              class="section-item"
-              [attr.data-section-id]="section.id"
-              cdkDrag
-              cdkDragLockAxis="y"
-              [cdkDragDisabled]="!canWrite() || isReordering()"
-              (cdkDragStarted)="onSectionDragStarted()"
-              (cdkDragEnded)="onSectionDragEnded()"
-            >
-              <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
-              <app-general-section-card
-                [section]="section"
-                [position]="position"
-                [roadmapOnly]="isNonPrimaryRoadmap()"
-                [subsections]="subsectionsFor(section.id)"
-                [subsectionsByParent]="subsectionsFor"
-                [canWrite]="canWrite()"
-                [studentView]="isStudent()"
-                [completingSectionId]="completingSectionId()"
-                [blockedBy]="blockedByById()"
-                [completionEligibleSectionIds]="completionEligibleSectionIds()"
-                [restrictions]="restrictionSummariesById()"
-                [mutatingId]="mutatingSectionId()"
-                [isDragging]="isDraggingSection()"
-                [resourceCounts]="resourceCounts()"
-                [bulkExpanded]="bulkExpanded()"
-                (action)="handleSectionAction($event.section, $event.item)"
-                (completionRequested)="toggleSectionCompletion($event)"
-              />
-            </div>
-          }
-        </div>
       }
-    </section>
+    </div>
 
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
@@ -374,6 +441,113 @@ function errorCode(error: unknown): string | undefined {
     }
   `,
   styles: `
+    /* The blocks are a narrow column beside the sections, as in the mock. */
+    .course-columns {
+      display: flex;
+      flex-direction: column;
+      gap: var(--page-gap);
+    }
+
+    .course-columns.with-blocks {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 0;
+      gap: var(--space-4) 0;
+      align-items: start;
+      transition:
+        grid-template-columns 0.25s ease,
+        column-gap 0.25s ease;
+    }
+
+    .course-columns.with-blocks.blocks-open {
+      grid-template-columns: minmax(0, 1fr) 18.75rem;
+      column-gap: var(--space-5);
+    }
+
+    /* Across both columns: the buttons stay put when the panel opens. */
+    .with-blocks app-course-tab-header {
+      grid-column: 1 / -1;
+    }
+
+    .tab-actions {
+      display: flex;
+      gap: var(--space-2);
+    }
+
+    .with-blocks .general-page-container {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    /* Closed it takes no room and leaves the tab order; open it slides in from the right. */
+    .with-blocks app-course-side-blocks {
+      grid-column: 2;
+      grid-row: 2;
+      min-width: 0;
+      overflow: hidden;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateX(1rem);
+      transition:
+        opacity 0.25s ease,
+        transform 0.25s ease,
+        visibility 0.25s;
+    }
+
+    /* Follows the scroll: opened from far down the page, it shows there and not above it. */
+    .blocks-open app-course-side-blocks {
+      position: sticky;
+      inset-block-start: calc(var(--shell-sticky-top) + var(--space-4));
+      overflow: visible;
+      visibility: visible;
+      opacity: 1;
+      transform: none;
+    }
+
+    /* The tab of the panel, as Moodle's block drawer: on the window's edge, at the height the panel
+       comes out from, and following the scroll with it. Past the shell's 1600px the content is
+       centered, so the margin also crosses that free space. */
+    .panel-tab {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: end;
+      position: sticky;
+      inset-block-start: calc(var(--shell-sticky-top) + var(--space-4));
+      z-index: 20;
+      margin-inline-end: calc(-1 * (var(--shell-pad-inline) + max(0px, (100vw - 1600px) / 2)));
+    }
+
+    .panel-tab-button {
+      width: 1.75rem;
+      height: 3.5rem;
+      border-radius: 999px 0 0 999px;
+      background: var(--bg-surface-alt);
+    }
+
+    .panel-tab-button generic-icon {
+      transform: rotate(180deg);
+    }
+
+    .blocks-open .panel-tab-button generic-icon {
+      transform: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .course-columns.with-blocks,
+      .with-blocks app-course-side-blocks {
+        transform: none;
+        transition: none;
+      }
+    }
+
+    /* A student with one roadmap has nothing to filter: no empty line under the header. */
+    .content-toolbar:not(:has(generic-select, generic-button)) {
+      display: none;
+    }
+
+    .with-blocks .section-list {
+      gap: var(--space-4);
+    }
+
     .general-page-container {
       display: flex;
       flex-direction: column;
@@ -612,6 +786,24 @@ export class CohortGeneralPageComponent {
   /** The editing controls, only while the professor has editing on (NAV-23). */
   readonly canWrite = this.facade.editing;
   readonly isStudent = this.facade.isStudent;
+  /** Provided by the course layout. */
+  protected readonly overview = inject(StudentCourseOverview, { optional: true });
+  /** The panel of the student's blocks: closed until they open it, and it stays as they left it. */
+  protected readonly blocksOpen = signal(localStorage.getItem(BLOCKS_OPEN_KEY) === '1');
+
+  protected toggleBlocks(event: MouseEvent): void {
+    this.blocksOpen.update(open => !open);
+    localStorage.setItem(BLOCKS_OPEN_KEY, this.blocksOpen() ? '1' : '0');
+    // A mouse click leaves the tooltip of the focused button open; the keyboard (detail 0) keeps it.
+    if (event.detail > 0) (event.currentTarget as HTMLElement).blur();
+  }
+
+  /** The first section a student can open and has not finished. */
+  protected readonly currentSectionId = computed(
+    () =>
+      this.cardSections().find(section => !section.isCompleted && section.accessState !== 'LOCKED')
+        ?.id,
+  );
   /** Help of the course content: the teaching staff sees visibility, a student sees locks. */
   protected readonly help = COURSES_HELP_TOPICS;
   readonly isArchived = this.facade.isArchived;

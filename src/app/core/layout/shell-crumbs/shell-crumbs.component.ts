@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericIcon, GenericPopover } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericListItem, GenericPopover } from '@2026-p4-fe/ui';
 
 import { courseSwitcherNames } from '../../../features/accounting/pages/accounting-page/course-switcher-names';
 import { readCohortSettings } from '../../../features/courses/data-access/cohort-settings.models';
@@ -24,7 +24,7 @@ import { injectCurrentUrl } from '../navigation/navigation';
 @Component({
   selector: 'app-shell-crumbs',
   standalone: true,
-  imports: [GenericIcon, GenericPopover, RouterLink, TPipe, VisionColorPipe],
+  imports: [GenericIcon, GenericListItem, GenericPopover, RouterLink, TPipe, VisionColorPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell-crumbs.component.html',
   styleUrl: './shell-crumbs.component.css',

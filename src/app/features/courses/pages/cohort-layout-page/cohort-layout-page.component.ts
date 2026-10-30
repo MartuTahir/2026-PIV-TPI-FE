@@ -2,13 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
-  viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
@@ -24,11 +22,11 @@ import {
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { recordCourseAccess } from '../../data-access/course-access.util';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { StudentCourseOverview } from '../../data-access/student-course-overview.service';
 import {
   MultiInviteProfessorRequest,
   ProfessorCandidate,
@@ -62,6 +60,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
 @Component({
   selector: 'app-cohort-layout-page',
   standalone: true,
+  providers: [StudentCourseOverview],
   imports: [
     RouterOutlet,
     CohortProfessorHeaderComponent,
@@ -96,7 +95,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
         <app-cohort-professor-header
           [cohort]="currentCohort"
           [currentUser]="currentUser()"
-          [studentStats]="studentStats()"
+          [studentState]="overview.state()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
           [isGestor]="isGestor()"
@@ -113,11 +112,8 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
-        <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
         <app-cohort-professor-nav
           [cohortId]="currentCohort.id"
-          [courseName]="courseDisplayName()"
-          [isSticky]="isNavSticky()"
           [isStudent]="isStudent()"
           [aiEnabled]="currentCohort.aiEnabled === true"
           [hiddenTabs]="hiddenTabs()"
@@ -178,14 +174,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       display: none;
     }
 
-    .sticky-nav-sentinel {
-      height: 1px;
-      width: 100%;
-      margin-bottom: -1px;
-      opacity: 0;
-      pointer-events: none;
-    }
-
     .state-container {
       display: flex;
       justify-content: center;
@@ -219,7 +207,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
-  private readonly accounting = inject(AccountingService);
+  protected readonly overview = inject(StudentCourseOverview);
   private readonly coursesService = inject(CoursesService);
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
@@ -245,11 +233,6 @@ export class CohortLayoutPageComponent {
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
     if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
     return hidden;
-  });
-
-  readonly courseDisplayName = computed(() => {
-    const current = this.cohort();
-    return current ? cohortDisplayName(current) : '';
   });
 
   readonly isGestor = computed(() => {
@@ -278,26 +261,6 @@ export class CohortLayoutPageComponent {
 
   readonly currentUser = computed(() => this.auth.currentUser());
 
-  readonly studentStats = computed(() => {
-    if (!this.isStudent()) return null;
-    const id = this.cohort()?.id;
-    if (!id) return null;
-    const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
-    if (!balance) {
-      return null;
-    }
-    return {
-      lives: balance.lives,
-      maxLives: balance.maxLives,
-      coins: balance.coins,
-      xp: null,
-    };
-  });
-
-  private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
-  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
-  readonly isNavSticky = signal(false);
-
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const cohort = this.cohort();
@@ -312,28 +275,6 @@ export class CohortLayoutPageComponent {
         // Any way into the course counts, so pages without one (the wallet) can fall back to it.
         recordCourseAccess(id);
       }
-    });
-
-    effect(onCleanup => {
-      const sentinel = this.navSentinel()?.nativeElement;
-      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-
-      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
-      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
-      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
-      const observer = new IntersectionObserver(
-        entries => {
-          for (const entry of entries) {
-            this.isNavSticky.set(
-              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
-            );
-          }
-        },
-        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
-      );
-
-      observer.observe(sentinel);
-      onCleanup(() => observer.disconnect());
     });
   }
 

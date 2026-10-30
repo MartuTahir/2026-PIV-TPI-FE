@@ -60,7 +60,7 @@
 
 .backpack {
   position: sticky;
-  top: calc(var(--shell-header-height, 3.5rem) + var(--space-4));
+  top: calc(var(--shell-sticky-top, 3.5rem) + var(--space-4));
   padding: var(--space-4);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);

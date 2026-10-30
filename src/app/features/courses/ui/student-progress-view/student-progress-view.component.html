@@ -5,11 +5,11 @@
   @if (!isStaff()) {
     <!-- Staff read this inside <app-page>, which draws the title, the subtitle and the way back. -->
     <header class="page-head">
-      <generic-title id="student-progress-heading" [level]="1" tabindex="-1">
+      <generic-title class="tpi-sr-only" id="student-progress-heading" [level]="1" tabindex="-1">
         {{ 'dashboard.studentProgress.title' | t }}
       </generic-title>
       @if (courseName()) {
-        <p class="course-name">{{ courseName() }}</p>
+        <p class="course-name tpi-sr-only">{{ courseName() }}</p>
       }
       <p class="subtitle">{{ 'dashboard.studentProgress.subtitle' | t }}</p>
     </header>

@@ -33,12 +33,6 @@
   margin-left: auto;
 }
 
-/* The student panel below insets its links by its own padding and border (1.15rem + 1px): the
-   buttons sit a little less inset, so they read centered over the panel. */
-.top-nav-bar-student {
-  padding-right: var(--space-3);
-}
-
 .header-main {
   display: flex;
   align-items: flex-start;
@@ -144,4 +138,11 @@
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* Close to the name, which sits centered on the taller level pill. */
+.course-subtitle {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }

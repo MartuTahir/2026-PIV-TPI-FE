@@ -48,7 +48,7 @@
   flex: 0 0 auto;
   align-items: center;
   min-width: 0;
-  max-width: min(18rem, 28vw);
+  max-width: min(28rem, 30vw);
   color: var(--text-primary);
   text-decoration: none;
 }
@@ -135,11 +135,12 @@
 
 .chev {
   color: var(--text-muted);
+  transform: rotate(90deg);
   transition: transform 0.2s var(--ease-out);
 }
 
 .me-chip[aria-expanded='true'] .chev {
-  transform: rotate(180deg);
+  transform: rotate(-90deg);
 }
 
 .menu {

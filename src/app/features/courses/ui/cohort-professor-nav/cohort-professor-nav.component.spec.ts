@@ -56,21 +56,6 @@ describe('CohortProfessorNavComponent', () => {
     expect(compiled.textContent).not.toContain('Resumen');
   });
 
-  it('shows the course name and separator only in sticky mode', () => {
-    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
-    fixture.componentRef.setInput('isSticky', false);
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.nav-course-identity')).toBeNull();
-
-    fixture.componentRef.setInput('isSticky', true);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.nav-course-name')?.textContent?.trim()).toBe(
-      'Arquitectura de Sistemas Operativos',
-    );
-    expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
-  });
-
   it('keeps the navigation accessible', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación del curso');

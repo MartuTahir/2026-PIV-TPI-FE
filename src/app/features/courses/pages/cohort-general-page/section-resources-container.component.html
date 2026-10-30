@@ -32,7 +32,24 @@
     />
   </ng-template>
 } @else {
+  <app-section-resource-list
+    [contents]="contents()"
+    [isLoading]="contentsResource.isLoading()"
+    [entries]="resourceEntries()"
+    [resourceRoles]="resourceRoles()"
+    (rowFocused)="onResourceFocus($event)"
+    [showCompletion]="showCompletion()"
+    [completionLabel]="completionLabel()"
+    [completionDescription]="completionDescription()"
+    [completionChecked]="completionChecked()"
+    [completionDisabled]="completionDisabled()"
+    [extraDetails]="resourceRequirements()"
+    (openFileRequested)="openFile($event)"
+    (prerequisiteChosen)="goToPrerequisite($event)"
+    (completionRequested)="completionRequested.emit()"
+  />
   @if (challengeNodes().length) {
+    <h4 class="group-title">{{ 'courses.studentOverview.challenges' | t }}</h4>
     <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
       @for (node of challengeNodes(); track node.id) {
         @let role = dependencyRoleOf(node.id);
@@ -54,53 +71,21 @@
           </span>
           <span class="node-copy">
             @if (studentNodeState(node) === 'resolved') {
-              <span class="node-state-heading">
-                <generic-icon class="node-state-icon" name="check" [size]="16" aria-hidden="true" />
-                <span class="node-title">{{ node.name }}</span>
-                @if (challengeBadge(node); as badge) {
-                  <generic-badge [tone]="badge.tone" size="sm" class="node-status-badge">
-                    {{ badge.labelKey | t: badge.labelParams }}
-                  </generic-badge>
-                }
-              </span>
-              <span class="node-passed">{{ 'hexWorld.towerPassed' | t }}</span>
-              <span class="node-actions">
-                <generic-button variant="link" size="sm" (click)="viewAttempts()">
-                  {{ 'hexWorld.viewAttempts' | t }}
-                </generic-button>
-                <generic-button
-                  variant="link"
-                  size="sm"
-                  [disabled]="isChallengeLocked(node.id)"
-                  (click)="openChallenge(node)"
-                >
-                  {{ 'hexWorld.repeat' | t }}
-                </generic-button>
-              </span>
+              <span class="node-title">{{ node.name }}</span>
             } @else if (studentNodeState(node) === 'available') {
-              <div class="node-head">
-                <generic-button
-                  class="node-title-link"
-                  variant="link"
-                  size="sm"
-                  [disabled]="isChallengeLocked(node.id)"
-                  (click)="openChallenge(node)"
-                >
-                  <span class="node-name">{{ node.name }}</span>
-                </generic-button>
-                @if (challengeBadge(node); as badge) {
-                  <generic-badge [tone]="badge.tone" size="sm" class="node-status-badge">
-                    {{ badge.labelKey | t: badge.labelParams }}
-                  </generic-badge>
-                }
-              </div>
+              <generic-button
+                class="node-title-link"
+                variant="link"
+                size="sm"
+                [disabled]="isChallengeLocked(node.id)"
+                (click)="openChallenge(node)"
+              >
+                <span class="node-name">{{ node.name }}</span>
+              </generic-button>
             } @else {
-              <span class="node-state-heading node-state-heading-blocked">
+              <span class="node-state-heading-blocked">
                 <generic-icon class="node-state-icon" name="lock" [size]="16" aria-hidden="true" />
                 <span class="node-name">{{ node.name }}</span>
-                <generic-badge tone="gold" size="sm" class="node-status-badge">
-                  {{ 'roadmapNodes.studentStatus.blocked' | t }}
-                </generic-badge>
               </span>
             }
             @if (challengeDetails(node); as details) {
@@ -114,6 +99,45 @@
               />
             }
           </span>
+          <span class="node-side">
+            @if (studentNodeState(node) === 'blocked') {
+              <generic-status-label
+                tone="warning"
+                [label]="'roadmapNodes.studentStatus.blocked' | t"
+              />
+            } @else if (challengeStatus(node); as status) {
+              <generic-status-label
+                [label]="status.label"
+                [detail]="status.detail"
+                [tone]="status.tone"
+              />
+            }
+            @if (studentNodeState(node) === 'resolved') {
+              <span class="node-actions">
+                <generic-button variant="ghost" size="sm" (click)="viewAttempts()">
+                  {{ 'hexWorld.viewAttempts' | t }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isChallengeLocked(node.id)"
+                  (click)="openChallenge(node)"
+                >
+                  {{ 'hexWorld.repeat' | t }}
+                </generic-button>
+              </span>
+            } @else if (node.id === nextNodeId()) {
+              <generic-button
+                class="node-start"
+                variant="primary"
+                size="sm"
+                [disabled]="isChallengeLocked(node.id)"
+                (click)="openChallenge(node)"
+              >
+                {{ 'courses.studentOverview.start' | t }}
+              </generic-button>
+            }
+          </span>
         </li>
       }
     </ul>
@@ -124,22 +148,6 @@
       {{ 'attemptPreparing.opening' | t }}
     }
   </p>
-  <app-section-resource-list
-    [contents]="contents()"
-    [isLoading]="contentsResource.isLoading()"
-    [entries]="resourceEntries()"
-    [resourceRoles]="resourceRoles()"
-    (rowFocused)="onResourceFocus($event)"
-    [showCompletion]="showCompletion()"
-    [completionLabel]="completionLabel()"
-    [completionDescription]="completionDescription()"
-    [completionChecked]="completionChecked()"
-    [completionDisabled]="completionDisabled()"
-    [extraDetails]="resourceRequirements()"
-    (openFileRequested)="openFile($event)"
-    (prerequisiteChosen)="goToPrerequisite($event)"
-    (completionRequested)="completionRequested.emit()"
-  />
 }
 
 <generic-confirm-modal

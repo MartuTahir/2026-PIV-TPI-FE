@@ -6,7 +6,7 @@
       {{ 'navbar.breadcrumbHome' | t }}
     </a>
     @for (crumb of breadcrumb.trail(); track $index) {
-      <span class="separator" aria-hidden="true">›</span>
+      <generic-icon class="separator" name="chevron" [size]="12" />
       @if ($last || !crumb.path) {
         <span class="current" [attr.aria-current]="$last ? 'page' : null">{{ crumb.label }}</span>
       } @else if (crumb.label === ('navbar.items.courses' | t)) {
@@ -27,28 +27,30 @@
               <span popoverTrigger class="chevron" [class.open]="menuOpen()">
                 <generic-icon name="chevron" [size]="12" />
               </span>
-              <ul class="course-menu" role="list">
+              <div class="course-menu" role="list">
                 @for (course of courses(); track course.id) {
-                  <li>
-                    <a
-                      class="course-link"
-                      [routerLink]="course.path"
-                      [attr.aria-current]="course.id === courseId ? 'page' : null"
-                      (click)="menuOpen.set(false)"
-                    >
-                      <span
-                        class="dot"
-                        aria-hidden="true"
-                        [style.background]="course.color | visionColor"
-                      ></span>
-                      {{ course.name }}
-                    </a>
-                  </li>
+                  <generic-list-item
+                    class="course-link"
+                    [title]="course.name"
+                    [link]="course.path"
+                    [active]="course.id === courseId"
+                    (click)="menuOpen.set(false)"
+                  >
+                    <span
+                      leading
+                      class="dot"
+                      aria-hidden="true"
+                      [style.background]="course.color | visionColor"
+                    ></span>
+                  </generic-list-item>
                 }
-              </ul>
-              <a class="all-courses" [routerLink]="allCoursesPath()" (click)="menuOpen.set(false)">
-                {{ 'navbar.allCourses' | t }}
-              </a>
+                <generic-list-item
+                  class="all-courses"
+                  [title]="'navbar.allCourses' | t"
+                  [link]="allCoursesPath()"
+                  (click)="menuOpen.set(false)"
+                />
+              </div>
             </generic-popover>
           }
         </span>

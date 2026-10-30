@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,9 +7,9 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
-import { GenericIcon, type GenericIconName, GenericSearchField } from '@2026-p4-fe/ui';
+import { type GenericIconName, GenericListItem, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { courseSwitcherNames } from '../../../features/accounting/pages/accounting-page/course-switcher-names';
 import { CoursesService } from '../../../features/courses/data-access/courses.service';
@@ -60,7 +59,7 @@ function fold(text: string): string {
 @Component({
   selector: 'app-quick-search',
   standalone: true,
-  imports: [GenericIcon, GenericSearchField, NgTemplateOutlet, RouterLink, TPipe],
+  imports: [GenericListItem, GenericSearchField, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './quick-search.component.html',
   styleUrl: './quick-search.component.css',
@@ -188,7 +187,7 @@ export class QuickSearchComponent {
     if (!step) return;
     event.preventDefault();
     const form = event.currentTarget as HTMLElement;
-    const stops = Array.from(form.querySelectorAll<HTMLElement>('input, a.entry'));
+    const stops = Array.from(form.querySelectorAll<HTMLElement>('input, .entry a'));
     const current = stops.indexOf(document.activeElement as HTMLElement);
     stops[Math.max(0, Math.min(stops.length - 1, current + step))]?.focus();
   }

@@ -93,9 +93,7 @@
           <span>{{ shortName() }}</span>
           <span class="me-role">{{ roleKey() | t }}</span>
         </span>
-        <svg class="tpi-icon chev" aria-hidden="true" focusable="false">
-          <use href="#nav-chevron" />
-        </svg>
+        <generic-icon class="chev" name="chevron" [size]="16" />
       </button>
 
       @if (menuOpen()) {
@@ -120,9 +118,7 @@
           <ul class="menu-group" role="list">
             <li>
               <a class="menu-item" [routerLink]="profilePath()" (click)="closeMenu()">
-                <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                  <use href="#nav-user" />
-                </svg>
+                <generic-icon name="user" [size]="18" />
                 {{ 'navbar.account.profile' | t }}
                 @if (termsPending()) {
                   <app-notice-dot class="item-dot" [label]="'navbar.account.termsPending' | t" />
@@ -161,9 +157,7 @@
                   [routerLink]="scopePath('/accounting/inventory')"
                   (click)="closeMenu()"
                 >
-                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                    <use href="#nav-backpack" />
-                  </svg>
+                  <generic-icon name="bag" [size]="18" />
                   {{ 'navbar.account.equipment' | t }}
                 </a>
               </li>
@@ -180,9 +174,7 @@
               class="signout"
               (click)="onSignOut()"
             >
-              <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                <use href="#nav-logout" />
-              </svg>
+              <generic-icon name="logout" [size]="18" />
               {{ 'navbar.account.signOut' | t }}
             </button>
           </div>

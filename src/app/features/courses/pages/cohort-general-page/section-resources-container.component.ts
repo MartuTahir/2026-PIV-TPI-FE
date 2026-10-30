@@ -15,8 +15,8 @@ import { Router } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
+  GenericStatusLabel,
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
@@ -95,8 +95,8 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
   selector: 'app-section-resources-container',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
+    GenericStatusLabel,
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
@@ -242,6 +242,20 @@ export class SectionResourcesContainerComponent {
       countedAttempt: counted,
       isVisited,
     });
+  }
+
+  /** The state of a row: the word first, and what follows it (the grade) on a second line. */
+  protected challengeStatus(
+    node: Activity,
+  ): { label: string; detail: string; tone: 'success' | 'danger' | 'warning' | 'neutral' } | null {
+    const badge = this.challengeBadge(node);
+    if (!badge) return null;
+    const [label, ...detail] = this.i18n.t(badge.labelKey, badge.labelParams).split(' · ');
+    return {
+      label,
+      detail: detail.join(' · '),
+      tone: badge.tone === 'gold' ? 'warning' : badge.tone,
+    };
   }
 
   /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */
@@ -489,6 +503,16 @@ export class SectionResourcesContainerComponent {
   }
 
   /** Line under the challenge name: kind of challenge, obligatoriedad, and prerequisites (#581). */
+  /** The rule of a node open from the start: it says nothing in a section already open. */
+  private openRuleText(): string {
+    return this.i18n.t('rulesWizard.node.open');
+  }
+
+  /** The next thing to do: the only row with the main button. */
+  protected readonly nextNodeId = computed(
+    () => this.challengeNodes().find(node => this.studentNodeState(node) === 'available')?.id,
+  );
+
   challengeDetails(node: Activity): string {
     this.i18n.lang();
     const parts: string[] = [];
@@ -498,7 +522,7 @@ export class SectionResourcesContainerComponent {
     if (this.store) {
       const summary = nodeRequirementsOf(node, this.store, this.i18n);
       parts.push(summary.mandatoryLabel);
-      parts.push(summary.ruleText);
+      if (summary.ruleText !== this.openRuleText()) parts.push(summary.ruleText);
     }
     return parts.join(' · ');
   }
@@ -517,7 +541,10 @@ export class SectionResourcesContainerComponent {
       );
       if (node) {
         const summary = nodeRequirementsOf(node, store, this.i18n);
-        map.set(content.id, summary.formatted);
+        map.set(
+          content.id,
+          summary.ruleText === this.openRuleText() ? summary.mandatoryLabel : summary.formatted,
+        );
       }
     }
     return map;

@@ -539,3 +539,8 @@
   min-width: 0;
   flex-wrap: wrap;
 }
+
+/* Inside a course the tab names the page: the description leads and the help follows it. */
+.title-row.in-course app-help-hint {
+  order: 1;
+}

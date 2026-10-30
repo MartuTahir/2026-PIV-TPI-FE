@@ -54,6 +54,7 @@ interface AttendanceTab {
       <!-- Every view of the module is a tab, taking attendance first: where you are is always
            marked, and there is no header action pointing at the page you are on. -->
       <app-course-tab-header
+        [hideHeading]="true"
         [heading]="'courses.attendance.title' | t"
         [description]="'courses.attendance.description' | t"
       >

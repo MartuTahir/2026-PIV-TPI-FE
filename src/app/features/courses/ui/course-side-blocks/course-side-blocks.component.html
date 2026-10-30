@@ -1,0 +1,36 @@
+<aside class="blocks" [attr.aria-label]="'courses.studentOverview.panelTitle' | t">
+  @if (summary().length) {
+    <generic-section-card [title]="'courses.studentOverview.myCourse' | t" [headingLevel]="2">
+      <div role="list">
+        @for (item of summary(); track item.label) {
+          <generic-list-item [title]="item.label">
+            <strong trailing>{{ item.value }}</strong>
+          </generic-list-item>
+        }
+      </div>
+      <a genericButton block variant="ghost" size="sm" [routerLink]="progressPath()">
+        {{ 'courses.studentOverview.seeGrades' | t }}
+      </a>
+    </generic-section-card>
+  }
+
+  <generic-section-card [title]="'courses.studentOverview.access' | t" [headingLevel]="2">
+    <div role="list">
+      <generic-list-item
+        icon="map"
+        [title]="'courses.studentOverview.map' | t"
+        [link]="mapPath()"
+      />
+      <generic-list-item
+        icon="bag"
+        [title]="'courses.studentOverview.backpack' | t"
+        [link]="backpackPath()"
+      />
+      <generic-list-item
+        icon="star"
+        [title]="'courses.studentOverview.badges' | t"
+        [link]="badgesPath()"
+      />
+    </div>
+  </generic-section-card>
+</aside>

@@ -52,16 +52,20 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
   });
 
-  it('explains the student course status without Draft details when isStudent is true', () => {
+  it('shows a student the name, one line and the level pill, without the staff actions', () => {
     fixture.componentRef.setInput('isStudent', true);
+    fixture.componentRef.setInput('studentState', {
+      level: { level: 2, currentXp: 50, levelXp: 100, percent: 50, xpToNextLevel: 50 },
+      account: { lives: 2, maxLives: 3, coins: 300 },
+      roadmap: { currentStreak: 5, maxStreak: 9 },
+    });
     fixture.detectChanges();
 
-    const labels = [...compiled().querySelectorAll('.titles-row app-help-hint button')].map(
-      button => button.getAttribute('aria-label'),
-    );
-
-    expect(labels).toEqual(['Ayuda: Estado de tu cursada']);
-    expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
+    expect(compiled().querySelector('.course-subtitle')?.textContent).toContain('2026');
+    expect(compiled().querySelector('app-course-level-pill')?.textContent).toContain('Nivel 2');
+    expect(compiled().querySelector('generic-button[variant="gold"]')).toBeNull();
+    expect(compiled().querySelector('.meta-row')).toBeNull();
+    expect(compiled().querySelector('app-help-hint')).toBeNull();
   });
 
   it('renders the course status badge without a role badge', () => {
@@ -87,14 +91,6 @@ describe('CohortProfessorHeaderComponent', () => {
     button!.click();
 
     expect(opened).toBe(1);
-  });
-
-  it('keeps the Adventure Mode button for students, inset to line up with their panel', () => {
-    fixture.componentRef.setInput('isStudent', true);
-    fixture.detectChanges();
-
-    expect(compiled().querySelector('generic-button[variant="gold"]')).not.toBeNull();
-    expect(compiled().querySelector('.top-nav-bar.top-nav-bar-student')).not.toBeNull();
   });
 
   it('has no back button: the breadcrumb goes up to Cursos', () => {
@@ -123,49 +119,8 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('.color-mark')).toBeNull();
   });
 
-  it('renders the backpack (mochila) link inside the course for students', () => {
-    fixture.componentRef.setInput('isStudent', true);
-    fixture.detectChanges();
-
-    const mochilaLink = compiled().querySelector<HTMLAnchorElement>('.hud-inventory-link');
-    expect(mochilaLink).not.toBeNull();
-    expect(mochilaLink?.textContent).toContain('Mochila');
-    expect(mochilaLink?.getAttribute('href')).toContain('/market/inventory/equipment');
-  });
-
-  it('puts the student badges link right under the backpack', () => {
-    fixture.componentRef.setInput('isStudent', true);
-    fixture.detectChanges();
-
-    const links = [...compiled().querySelectorAll<HTMLAnchorElement>('.hud-inventory-item a')];
-    expect(links.map(a => a.textContent?.trim())).toEqual(['Mochila', 'Mis insignias']);
-    expect(links[1].getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
-    // Kit buttons named by their visible text: no native tooltip (UI standard, "Help").
-    expect(links[1].classList).toContain('tpi-btn');
-    expect(links[1].hasAttribute('title')).toBe(false);
-  });
-
   it('does not show the badges link to the teaching staff', () => {
     expect(compiled().textContent).not.toContain('Mis insignias');
-  });
-
-  it('renders student stats when accounting balance is present', () => {
-    fixture.componentRef.setInput('isStudent', true);
-    fixture.componentRef.setInput('studentStats', {
-      lives: 4,
-      maxLives: 5,
-      coins: 300,
-      xp: 50,
-      level: 2,
-      currentXp: 50,
-      levelXp: 100,
-    });
-    fixture.detectChanges();
-
-    expect(compiled().textContent).toContain('4/5');
-    expect(compiled().textContent).toContain('300');
-    expect(compiled().textContent).toContain('Nivel 2');
-    expect(compiled().textContent).toContain('50/100 XP');
   });
 
   describe('teaching team summary', () => {

@@ -82,22 +82,25 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         />
       }
       <div class="shell-col">
-        <div class="shell-header" #header>
-          <app-topbar
-            [user]="user()"
-            [homePath]="homePath()"
-            [brandName]="brandName()"
-            [brandLogoUrl]="brandLogoUrl()"
-            [routePrefix]="organizationRoutePrefix()"
-            [isPlatform]="isPlatform()"
-            [showBrand]="!showRail()"
-            [destinations]="destinations()"
-            [termsPending]="termsPending()"
-            (signOut)="signOut()"
-            (photoExpired)="refreshAvatar()"
-          />
-          <app-shell-crumbs [homePath]="homePath()" [routePrefix]="organizationRoutePrefix()" />
-        </div>
+        <app-topbar
+          #topbar
+          [user]="user()"
+          [homePath]="homePath()"
+          [brandName]="brandName()"
+          [brandLogoUrl]="brandLogoUrl()"
+          [routePrefix]="organizationRoutePrefix()"
+          [isPlatform]="isPlatform()"
+          [showBrand]="!showRail()"
+          [destinations]="destinations()"
+          [termsPending]="termsPending()"
+          (signOut)="signOut()"
+          (photoExpired)="refreshAvatar()"
+        />
+        <app-shell-crumbs
+          #crumbs
+          [homePath]="homePath()"
+          [routePrefix]="organizationRoutePrefix()"
+        />
         @if (showOrganizationSessionNotice()) {
           <generic-callout
             class="organization-session-notice"
@@ -145,7 +148,10 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
   styles: [
     `
       :host {
+        /* Bar plus breadcrumb, for the pages that fit the window. */
         --shell-header-height: 3.5rem;
+        /* Only the bar stays when scrolling: where whatever sticks below it goes. */
+        --shell-sticky-top: 3.5rem;
         --shell-rail-width: 64px;
         /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
         --page-gap: 1.25rem;
@@ -165,13 +171,11 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         flex: 1;
         flex-direction: column;
         min-width: 0;
+        /* Clip, not hidden: anything else would stop the sticky children from sticking. */
+        overflow-x: clip;
       }
 
-      /* Bar and breadcrumb stay together, so --shell-header-height covers both on fixed-height pages. */
-      .shell-header {
-        position: sticky;
-        top: 0;
-        z-index: 30;
+      app-shell-crumbs {
         flex: 0 0 auto;
       }
 
@@ -360,7 +364,8 @@ export class MainLayoutComponent {
   private readonly notifications = inject(NotificationsService);
   private readonly router = inject(Router);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
-  private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
+  private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
+  private readonly crumbs = viewChild('crumbs', { read: ElementRef<HTMLElement> });
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
@@ -480,12 +485,18 @@ export class MainLayoutComponent {
         .subscribe(event => this.marketFixedViewport.set(event.matches));
     }
     effect(onCleanup => {
-      const header = this.header().nativeElement;
-      if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() =>
-        this.headerHeight.set(header.getBoundingClientRect().height),
+      const bar = (this.topbar()?.nativeElement as HTMLElement | undefined)?.querySelector(
+        'generic-topbar',
       );
-      observer.observe(header);
+      const crumbs = this.crumbs()?.nativeElement as HTMLElement | undefined;
+      if (!bar || !crumbs || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() =>
+        this.headerHeight.set(
+          bar.getBoundingClientRect().height + crumbs.getBoundingClientRect().height,
+        ),
+      );
+      observer.observe(bar);
+      observer.observe(crumbs);
       onCleanup(() => observer.disconnect());
     });
     // After each in-app navigation, start keyboard and screen reader users at the new content.

@@ -55,7 +55,7 @@ import { CourseChestsStudentPageComponent } from '../course-chests-student-page/
         <div class="main">
           <section class="block" aria-labelledby="store-shop-title">
             <header class="block-head">
-              <generic-title [level]="2" id="store-shop-title">
+              <generic-title class="tpi-sr-only" [level]="2" id="store-shop-title">
                 {{ 'marketplace.store.shopTitle' | t }}
               </generic-title>
               <p class="hint">{{ 'marketplace.store.shopSubtitle' | t }}</p>

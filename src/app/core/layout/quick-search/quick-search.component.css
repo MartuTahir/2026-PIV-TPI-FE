@@ -28,54 +28,11 @@
   font-weight: 600;
 }
 
-.entries {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.entry {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  color: var(--tpi-text);
-  text-decoration: none;
-}
-
-.entry.first,
-.entry:hover,
-.entry:focus-visible {
-  background: var(--tpi-bg);
-}
-
-.entry-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
+/* Enter goes to the first result: it stays marked. */
+.entry.first {
+  display: block;
   border-radius: var(--radius-control);
   background: var(--tpi-bg);
-  color: var(--tpi-text-secondary);
-}
-
-.entry-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.entry-label {
-  font-size: var(--fs-small);
-  font-weight: 500;
-}
-
-.entry-description {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
 }
 
 .empty {

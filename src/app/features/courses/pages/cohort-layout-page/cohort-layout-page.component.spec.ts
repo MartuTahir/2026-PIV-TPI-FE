@@ -131,22 +131,6 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.textContent).toContain('Base de Datos I');
   });
 
-  it('passes the course name down to the navigation bar only when sticky', () => {
-    facade.isLoading.set(false);
-    facade.error.set(null);
-    facade.setCohort(mockCohort);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('app-cohort-professor-nav .nav-course-name')).toBeNull();
-
-    fixture.componentInstance.isNavSticky.set(true);
-    fixture.detectChanges();
-
-    const navName = compiled.querySelector('app-cohort-professor-nav .nav-course-name');
-    expect(navName?.textContent?.trim()).toBe('Base de Datos I');
-  });
-
   it('explains in text that the access is read-only when the membership cannot write', () => {
     facade.setCohort(mockCohort);
     facade.setMembership({

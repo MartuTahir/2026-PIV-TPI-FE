@@ -28,9 +28,9 @@ import {
   extractTutorsList,
 } from '../../data-access/cohort-tutors.util';
 import { CohortStatus } from '../../data-access/course-cohort.models';
-import { StudentCourseStats } from '../../data-access/student-courses.models';
+import { CourseStudentState } from '../../data-access/student-course-overview.service';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
-import { CohortStudentPanelComponent } from '../cohort-student-panel/cohort-student-panel.component';
+import { CourseLevelPillComponent } from '../course-level-pill/course-level-pill.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 
 interface StatusConfig {
@@ -77,7 +77,7 @@ export type CourseMenuSection = (typeof MENU_SECTIONS)[number];
     GenericButton,
     GenericDropdown,
     GenericIcon,
-    CohortStudentPanelComponent,
+    CourseLevelPillComponent,
     CourseTeamChipsComponent,
     HelpHintComponent,
     TPipe,
@@ -89,7 +89,8 @@ export type CourseMenuSection = (typeof MENU_SECTIONS)[number];
 export class CohortProfessorHeaderComponent {
   readonly cohort = input.required<CourseCohortDetail>();
   readonly currentUser = input<CurrentUserIdentity | null>(null);
-  readonly studentStats = input<StudentCourseStats | null>(null);
+  /** The student's standing for the level pill; `null` for any other role. */
+  readonly studentState = input<CourseStudentState | null>(null);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly isGestor = input<boolean>(false);
@@ -183,6 +184,11 @@ export class CohortProfessorHeaderComponent {
     }
     return this.i18n.t('courses.header.teamSummary', { lead: leadLabel, count: extra });
   });
+
+  /** The one line a student sees under the course name: the year and the teaching team. */
+  readonly studentSubtitle = computed(() =>
+    [this.cohort().startDate?.slice(0, 4), this.teamSummary()].filter(Boolean).join(' · '),
+  );
 
   /** Administrative actions and course configuration grouped behind the "Manage course" menu. */
   readonly adminItems = computed<GenericMenuItem[]>(() => {

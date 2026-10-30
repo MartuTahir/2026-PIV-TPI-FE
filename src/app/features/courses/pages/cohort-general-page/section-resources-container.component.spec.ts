@@ -444,7 +444,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       expect(host.querySelector('.node-title-link')).toBeNull();
       expect(host.querySelector('.node-title')?.textContent).toContain(passedNode.name);
-      expect(host.textContent).toContain('Torre superada');
+      expect(host.textContent).not.toContain('Torre superada');
 
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Ver mis intentos'))
@@ -514,7 +514,7 @@ describe('SectionResourcesContainerComponent', () => {
 
     it('names a practical challenge with its kind, obligatoriedad, and rule', () => {
       expect(fixture.componentInstance.challengeDetails(challenge({}))).toBe(
-        'Desafío práctico · Obligatorio · Abierto al entrar a la unidad',
+        'Desafío práctico · Obligatorio',
       );
     });
 
@@ -522,7 +522,7 @@ describe('SectionResourcesContainerComponent', () => {
       const node = challenge({ type: 'theoretical-challenge' });
 
       expect(fixture.componentInstance.challengeDetails(node)).toBe(
-        'Desafío teórico · Obligatorio · Abierto al entrar a la unidad',
+        'Desafío teórico · Obligatorio',
       );
     });
 
@@ -600,7 +600,7 @@ describe('SectionResourcesContainerComponent', () => {
       expect(details).toContain(
         'Desafío práctico · Obligatorio · Requiere: Teoría 1, Práctica 2 (todos)',
       );
-      expect(details).toContain('Desafío teórico · Opcional · Abierto al entrar a la unidad');
+      expect(details).toContain('Desafío teórico · Opcional');
     });
 
     it('shows obligatoriedad and requirements on matching reading resources', () => {
@@ -857,11 +857,11 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
 
   afterEach(() => vi.restoreAllMocks());
 
-  /** The native buttons of the challenge list, the ones a student actually clicks. */
+  /** The title buttons of the challenge list, the ones every available row has. */
   function buttons(): HTMLButtonElement[] {
     return Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        '.challenge-list generic-button button',
+        '.challenge-list .node-title-link button',
       ),
     );
   }

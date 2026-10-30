@@ -234,3 +234,15 @@
 .community-aside:has([aria-modal='true']) {
   z-index: var(--z-modal);
 }
+
+/* Nothing to title but the tab already does: the help sits on the corner of the first card. */
+.page:has(.help-only) {
+  position: relative;
+}
+
+.header-row.help-only {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  z-index: 1;
+}

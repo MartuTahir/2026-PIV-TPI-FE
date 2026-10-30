@@ -3,14 +3,26 @@
        The order of the ranking is a filter-bar field (staff). -->
   <header class="page-header">
     <div class="head-row">
-      <div class="title-row">
-        <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
+      <div class="title-row" [class.in-course]="courseId()">
+        <!-- Inside a course the tab already names it. -->
+        <generic-title [level]="1" [class.tpi-sr-only]="courseId()">
+          {{ 'ranking.page.title' | t }}
+        </generic-title>
         <app-help-hint [topic]="helpTopics.promo" />
+        @if (courseId()) {
+          <generic-subtitle class="subtitle">
+            {{
+              (isStudent() ? 'ranking.page.subtitle.student' : 'ranking.page.subtitle.staff') | t
+            }}
+          </generic-subtitle>
+        }
       </div>
     </div>
-    <generic-subtitle class="subtitle">
-      {{ (isStudent() ? 'ranking.page.subtitle.student' : 'ranking.page.subtitle.staff') | t }}
-    </generic-subtitle>
+    @if (!courseId()) {
+      <generic-subtitle class="subtitle">
+        {{ (isStudent() ? 'ranking.page.subtitle.student' : 'ranking.page.subtitle.staff') | t }}
+      </generic-subtitle>
+    }
   </header>
 
   <!-- Toolbar: Search + Standing filter + Group filter + Cards/List view toggle. It stays on

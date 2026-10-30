@@ -45,7 +45,7 @@
 @media (height > 40rem) {
   .head {
     position: sticky;
-    top: var(--shell-header-height);
+    top: var(--shell-sticky-top);
     z-index: 20;
     container-type: scroll-state;
   }

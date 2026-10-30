@@ -60,12 +60,6 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container">
-        @if (isSticky() && courseName()) {
-          <div class="nav-course-identity">
-            <span class="nav-course-name" [title]="courseName()">{{ courseName() }}</span>
-            <span class="nav-separator" aria-hidden="true">|</span>
-          </div>
-        }
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
             <li role="none" class="nav-item">
@@ -88,13 +82,8 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
     </nav>
   `,
   styles: `
-    /* Sticks right below the shell topbar and one level under it: the topbar is sticky at
-       --z-sticky too, and painting the tabs on top hid its account menu behind them. */
     :host {
       display: block;
-      position: sticky;
-      top: var(--shell-header-height, 3.5rem);
-      z-index: calc(var(--z-sticky) - 1);
       background: var(--tpi-surface);
       border-bottom: 2px solid var(--tpi-border);
       box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
@@ -104,13 +93,14 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
       width: 100%;
       max-width: 100%;
       margin: 0;
-      padding: 0 2rem;
+      padding: 0 var(--space-5);
     }
 
     /* The row scrolls sideways, which clips what hangs out of it: the room below keeps the whole
        underline of the active tab (it overlaps the line of the bar by 2px). */
     .nav-container {
       display: flex;
+      justify-content: safe center;
       align-items: center;
       padding-bottom: 2px;
       overflow-x: auto;
@@ -121,52 +111,10 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
       display: none;
     }
 
-    .nav-course-identity {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-right: 0.75rem;
-      flex-shrink: 0;
-      animation: nav-fade-in 0.18s ease-out;
-    }
-
-    @keyframes nav-fade-in {
-      from {
-        opacity: 0;
-        transform: translateX(-4px);
-      }
-      to {
-        opacity: 1;
-        transform: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .nav-course-identity {
-        animation: none;
-      }
-    }
-
-    .nav-course-name {
-      font-weight: 700;
-      font-size: var(--fs-small);
-      color: var(--tpi-text);
-      max-width: 18rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .nav-separator {
-      color: var(--tpi-border);
-      font-size: var(--fs-small);
-      user-select: none;
-    }
-
     .nav-list {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-6);
       list-style: none;
       margin: 0;
       padding: 0;
@@ -180,7 +128,7 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.85rem 1rem;
+      padding: 0.85rem 2px;
       /* Inactive tabs stay readable on the dark bar; only the active one takes the accent. */
       color: color-mix(in srgb, var(--tpi-text) 78%, transparent);
       text-decoration: none;
@@ -225,8 +173,6 @@ export class CohortProfessorNavComponent {
     organizationPathPrefix(inject(Router).url),
     '/courses',
   );
-  readonly courseName = input<string>('');
-  readonly isSticky = input<boolean>(false);
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
   /** Tabs the member's pack cannot open (their endpoints would answer 403). */
