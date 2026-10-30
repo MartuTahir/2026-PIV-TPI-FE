@@ -762,6 +762,42 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.roadmapsResource.reload).toHaveBeenCalled();
     });
 
+    it('reads a missing roadmap list as "no roadmap", not as a failure (error sheet, course404)', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      Object.defineProperty(component.roadmapsResource, 'error', {
+        value: () => new HttpErrorResponse({ status: 404 }),
+        configurable: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.contentError()).toBe(false);
+      expect(component.hasNoVisibleRoadmaps()).toBe(true);
+    });
+
+    it('keeps any other roadmap list failure an error for a student', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      Object.defineProperty(component.roadmapsResource, 'error', {
+        value: () => new HttpErrorResponse({ status: 500 }),
+        configurable: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.contentError()).toBe(true);
+      expect(component.hasNoVisibleRoadmaps()).toBe(false);
+    });
+
     it('reloads sectionsResource when teaching staff retries without roadmap error or non-primary roadmap', () => {
       const component = fixture.componentInstance;
       facade.setMembership({
