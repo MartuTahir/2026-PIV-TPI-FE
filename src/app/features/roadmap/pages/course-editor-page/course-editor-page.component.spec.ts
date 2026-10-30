@@ -172,7 +172,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Marta');
   });
 
-  it('puts the way back to the course above the head, and the nodes link only on the nodes view', async () => {
+  it('puts the way back to the course above the head, and the nodes link in the head only on the nodes view', async () => {
     const page = await open(COURSE_SEED_ID);
     const bar = (): HTMLElement => page.querySelector<HTMLElement>('.editor-tabbar')!;
     const back = (): HTMLElement | null => page.querySelector<HTMLElement>('app-back-link');
@@ -180,15 +180,20 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(bar().querySelector('[role="tablist"]')).not.toBeNull();
     expect(back()?.textContent).toContain('Volver al curso');
     expect(back()?.nextElementSibling?.classList.contains('editor-head')).toBe(true);
-    expect(bar().textContent).toContain('Editar los nodos en la materia');
-    expect(page.querySelector('.editor-head')?.textContent).not.toContain('Editar los nodos');
+    // The link lives in the head, never on the tab row, so the tabs stay where they are.
+    expect(page.querySelector('.editor-head')?.textContent).toContain(
+      'Editar los nodos en la materia',
+    );
+    expect(bar().textContent).not.toContain('Editar los nodos');
 
     page.querySelectorAll<HTMLElement>('[role="tab"]')[1].click();
     await harness.fixture.whenStable();
     harness.detectChanges();
 
     expect(back()?.textContent).toContain('Volver al curso');
-    expect(bar().textContent).not.toContain('Editar los nodos en la materia');
+    expect(page.querySelector('.editor-head')?.textContent).not.toContain(
+      'Editar los nodos en la materia',
+    );
   });
 
   it('clicking the guide tab opens it and keeps it in the address (T-69.2)', async () => {

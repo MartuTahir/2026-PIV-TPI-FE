@@ -2,13 +2,95 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { AvatarModularService } from '../../engine/avatar-modular.service';
+import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
+import { AvatarAnimationsService } from '../../../harbor/data-access/avatar-animations.service';
+import { sanitizeModularConfig } from '../../../harbor/data-access/avatar-config';
 import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import * as THREE from 'three';
 
 import { findBone, MentorPreviewComponent, relaxedArmDirection } from './mentor-preview.component';
 
 describe('MentorPreviewComponent (T-69.2)', () => {
+  it('lets the player rotate the preview with keyboard and pointer drag', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: AvatarModularService, useValue: { buildAvatar: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
+    fixture.componentRef.setInput('name', 'Ana');
+    fixture.componentRef.setInput('avatarConfig', sanitizeModularConfig(null));
+    fixture.detectChanges();
+    const preview = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.preview')!;
+    expect(preview.getAttribute('role')).toBe('group');
+    expect(preview.getAttribute('tabindex')).toBe('0');
+    expect(preview.querySelector('.preview-rotate-hint')).toBeNull();
+
+    preview.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const afterKeyboard = fixture.componentInstance.rotationY();
+    expect(afterKeyboard).toBeGreaterThan(0);
+
+    const down = new MouseEvent('pointerdown', { clientX: 100, bubbles: true });
+    Object.defineProperty(down, 'pointerId', { value: 1 });
+    Object.defineProperty(down, 'isPrimary', { value: true });
+    Object.defineProperty(down, 'button', { value: 0 });
+    preview.dispatchEvent(down);
+    const move = new MouseEvent('pointermove', { clientX: 160, bubbles: true });
+    Object.defineProperty(move, 'pointerId', { value: 1 });
+    preview.dispatchEvent(move);
+    expect(fixture.componentInstance.rotationY()).not.toBe(afterKeyboard);
+    fixture.destroy();
+  });
+
+  it('evaluates Idle_A and initializes pet placement for a full player preview', async () => {
+    const body = new THREE.Group();
+    body.add(new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1)));
+    const group = new THREE.Group();
+    group.add(body);
+    // A large flying companion must never influence the player camera zoom.
+    const flyingPet = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 8));
+    flyingPet.position.set(5, 10, 0);
+    group.add(flyingPet);
+    const tick = vi.fn();
+    const detach = vi.fn();
+    const clip = new THREE.AnimationClip('Idle_A', 1, [
+      new THREE.NumberKeyframeTrack('.position[x]', [0, 1], [0.25, 0.25]),
+    ]);
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AvatarAnimationsService,
+          useValue: { loadClips: (): Promise<THREE.AnimationClip[]> => Promise.resolve([clip]) },
+        },
+        {
+          provide: AvatarModularService,
+          useValue: {
+            buildAvatar: (): Promise<AvatarBuild> =>
+              Promise.resolve({ group, body, baseHeight: 2, groundPet: null, tick, detach }),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
+    fixture.componentRef.setInput('name', 'Ana');
+    fixture.componentRef.setInput('avatarConfig', sanitizeModularConfig(null));
+    await (
+      fixture.componentInstance as unknown as {
+        show(look: typeof DEFAULT_MENTOR_LOOK): Promise<void>;
+      }
+    ).show(DEFAULT_MENTOR_LOOK);
+    expect(body.position.x).toBeCloseTo(0.25);
+    expect(tick).toHaveBeenCalledWith(0, 0);
+    const camera = (fixture.componentInstance as unknown as { camera: THREE.PerspectiveCamera })
+      .camera;
+    expect(camera.position.z).toBeCloseTo((1 / Math.tan(Math.PI / 12)) * 1.15);
+    fixture.destroy();
+    expect(detach).toHaveBeenCalledOnce();
+  });
   it('describes the guide for screen readers and explains a missing WebGL', async () => {
     TestBed.configureTestingModule({
       providers: [

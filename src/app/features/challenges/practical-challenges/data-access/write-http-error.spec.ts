@@ -6,6 +6,7 @@ import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
+  compositionFailureKey,
   WriteHttpError,
   WriteHttpErrorDetails,
   WriteHttpResponseError,
@@ -321,5 +322,24 @@ describe('describeWriteHttpResponseError', () => {
     );
 
     expect(message).toContain('crear el desafio');
+  });
+});
+
+describe('compositionFailureKey', () => {
+  it.each([
+    ['technology-selection-unresolved', 'unresolved'],
+    ['TECHNOLOGY_SELECTION_INCONSISTENT', 'inconsistent'],
+    ['https://errors.example/composition-conflict', 'conflict'],
+    ['composition-version-unsupported', 'versionUnsupported'],
+    ['execution-function-required', 'functionRequired'],
+  ])('maps %s to its own text', (code, slug) => {
+    const key = compositionFailureKey(code);
+    expect(key).toBe(`technologySelector.failure.${slug}`);
+    expect(spanishI18n().has(key ?? '')).toBe(true);
+  });
+
+  it('leaves every other failure to the caller', () => {
+    expect(compositionFailureKey(undefined)).toBeUndefined();
+    expect(compositionFailureKey('practical-language-unsupported')).toBeUndefined();
   });
 });

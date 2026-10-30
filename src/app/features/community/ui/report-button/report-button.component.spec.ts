@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
 
@@ -98,6 +98,20 @@ describe('ReportButtonComponent', () => {
 
     expect(modal()?.querySelector('[role="dialog"]')).not.toBeNull();
     expect(createReport).not.toHaveBeenCalled();
+  });
+
+  it('files one report when the send button is clicked twice before the answer', () => {
+    createReport.mockReturnValue(NEVER);
+    openDialog();
+    pickReason('SPAM');
+    const send = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('app-community-report-modal button'),
+    ).find(candidate => candidate.textContent?.trim() === 'Enviar');
+
+    send?.click();
+    send?.click();
+
+    expect(createReport).toHaveBeenCalledTimes(1);
   });
 
   it('files the report of the target it was pointed at and confirms with a toast', () => {

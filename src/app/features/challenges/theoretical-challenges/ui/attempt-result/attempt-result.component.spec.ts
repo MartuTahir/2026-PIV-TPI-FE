@@ -46,6 +46,7 @@ describe('AttemptResultComponent', () => {
     grade: null,
     submittedAt: null,
     items: [],
+    manuallyAdjusted: false,
     ...overrides,
   });
 
@@ -69,6 +70,29 @@ describe('AttemptResultComponent', () => {
   };
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('shows the rewards beside the grade, with the coins and a heading', () => {
+    const el = render(GRADED);
+    fixture.componentRef.setInput('reward', {
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      adjusted: false,
+    });
+    fixture.detectChanges();
+
+    const row = el.querySelector('.grade-row');
+    expect(row?.querySelector('.grade')).not.toBeNull();
+    expect(row?.querySelector('.heading')?.textContent?.trim()).toBe('Recompensas:');
+    expect(row?.querySelector('.chip-coins strong')?.textContent?.trim()).toBe('+50');
+    expect(row?.querySelector('.chip-coins generic-icon')).not.toBeNull();
+  });
+
+  it('shows no reward box when there is no settlement step yet', () => {
+    const el = render(GRADED);
+
+    expect(el.querySelector('.grade-row .reward')).toBeNull();
+  });
 
   it('shows the code of a question as a code block in the detail, never as a raw fence', () => {
     fixture = TestBed.createComponent(AttemptResultComponent);
@@ -166,6 +190,16 @@ describe('AttemptResultComponent', () => {
       fixture.detectChanges();
       expect(text(host)).toContain('Tu nota: 75,00 / 100');
       expect(text(host)).not.toContain('En corrección');
+    });
+
+    it('names the grade as adjusted by the professor when the result says so (10.6)', () => {
+      expect(text(render(result('GRADED', { grade: 75, manuallyAdjusted: true })))).toContain(
+        'Nota ajustada por el profesor',
+      );
+    });
+
+    it('does not name the grade as adjusted when the professor did not set it by hand (10.6)', () => {
+      expect(text(render(GRADED))).not.toContain('Nota ajustada por el profesor');
     });
 
     it('shows the grade with two decimals', () => {

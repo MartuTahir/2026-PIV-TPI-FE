@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { isContentStretch } from '../../domain/world-gen/from-nodes';
@@ -9,7 +9,7 @@ import type { Section } from '../../domain/world-gen/world-types';
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
 @Component({
   selector: 'app-island-dock-card',
-  imports: [GenericBadge, GenericButton, GenericIcon, GenericSpinner, TPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="island-card" aria-live="polite">
@@ -98,13 +98,10 @@ import type { Section } from '../../domain/world-gen/world-types';
         <generic-button
           class="island-enter"
           variant="primary"
-          [disabled]="docking() || !!lockedMessage()"
+          [disabled]="!!lockedMessage()"
           (click)="enter.emit()"
         >
-          @if (docking()) {
-            <generic-spinner [label]="'kit.loading' | t" size="sm" />
-            <span>{{ 'islandCard.docking' | t }}</span>
-          } @else if (lockedMessage()) {
+          @if (lockedMessage()) {
             <span>{{ 'islandCard.locked' | t }}</span>
           } @else {
             <span>{{ label() }}</span>
@@ -126,7 +123,6 @@ export class IslandDockCardComponent {
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);
-  readonly docking = input(false);
   readonly label = input('');
   /** Place on the route, e.g. "Unit 3 of 5": the number the path shows over the island. */
   readonly orderLabel = input<string | null>(null);

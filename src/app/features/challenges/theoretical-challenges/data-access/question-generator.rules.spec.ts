@@ -546,7 +546,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     );
 
     expect(view.violations).toEqual([
-      'El rango de páginas de un documento no es válido: revisá las páginas de inicio y fin.',
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
     ]);
     expect(view.retryable).toBe(false);
   });
@@ -564,7 +564,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     ]);
   });
 
-  it('ERR-062 - names each rejected part of the request once, even when several violations repeat it', () => {
+  it('does not infer rejected fields from external free sentences, even when they name familiar rules', () => {
     const view = describeGeneratorError(
       problem(400, {
         error: 'validation_error',
@@ -579,10 +579,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     );
 
     expect(view.violations).toEqual([
-      'La cantidad de preguntas pedida no está entre las permitidas. Ajustá el número e intentá de nuevo.',
-      'El reparto por tipo de pregunta tiene que sumar 100 %. Ajustá los porcentajes.',
-      'El reparto por dificultad tiene que sumar 100 %. Ajustá los porcentajes.',
-      'Los documentos elegidos no están disponibles o el pedido no los admite. Revisá la selección.',
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
     ]);
   });
 
@@ -591,7 +588,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
       problem(429, { error: 'quota_exceeded', retryAfter: 5400 }),
     );
 
-    expect(view.message).toContain('Podés volver a pedir en 1 h 30 min.');
+    expect(view.message).toContain('Podés volver a intentar en 1 h 30 min.');
   });
 
   it('CA4 - falls back to the Retry-After header', () => {
@@ -619,7 +616,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
   it('decides by status, not by detail', () => {
     expect(
       describeGeneratorError(problem(403, { error: 'forbidden', detail: 'whatever' })).message,
-    ).toContain('No sos profesor de este curso');
+    ).toContain('No tenés permiso para generar preguntas');
   });
 
   it('lets the professor retry when the generator is unavailable', () => {
@@ -648,20 +645,28 @@ describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a
     );
 
     expect(view.violations).toEqual([
-      'El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.',
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
     ]);
   });
 
   it('says how long to wait after a 429, from retry_after in the body', () => {
     expect(
       describeGeneratorError(apiError(429, { error: 'quota_exceeded', retryAfter: 5400 })).message,
-    ).toContain('Podés volver a pedir en 1 h 30 min.');
+    ).toContain('Podés volver a intentar en 1 h 30 min.');
   });
 
   it('lets the professor retry a 503', () => {
     expect(describeGeneratorError(apiError(503, { error: 'provider_unavailable' })).retryable).toBe(
       true,
     );
+  });
+
+  it('stops indirect cause cycles and still unwraps nested HTTP failures', () => {
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+    expect(httpFailureOf(first)).toBeUndefined();
+    expect(httpFailureOf(new Error('wrapped', { cause: problem(403, {}) }))?.status).toBe(403);
   });
 
   it('reads the status and the body of either shape', () => {

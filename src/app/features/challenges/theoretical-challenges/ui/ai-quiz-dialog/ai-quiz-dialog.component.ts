@@ -1,0 +1,307 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Subscription } from 'rxjs';
+
+import { GenericButton, GenericCallout, GenericModal, GenericSkeleton } from '@2026-p4-fe/ui';
+
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+
+import { GenerationRequestFormComponent } from '../generation-request-form/generation-request-form.component';
+
+import {
+  AI_QUIZ_STAGES,
+  AiQuizErrorView,
+  AiQuizProgress,
+  AiQuizResult,
+  AiQuizStage,
+  aiQuizErrorView,
+} from '../../data-access/ai-quiz.rules';
+import { AiQuizService } from '../../data-access/ai-quiz.service';
+import {
+  DEFAULT_GENERATION_FORM,
+  GenerationFormErrors,
+  GenerationFormValue,
+  toGenerationPayload,
+  validateGenerationForm,
+} from '../../data-access/question-generator.rules';
+import { QuestionGeneratorService } from '../../data-access/question-generator.service';
+
+/** Where the dialog is: asking, following the flow, or telling it failed. */
+type DialogPhase = 'form' | 'running' | 'failed';
+
+/** One line of the progress list. */
+interface StepLine {
+  stage: AiQuizStage;
+  label: string;
+  state: 'done' | 'active' | 'pending';
+}
+
+/**
+ * "Crear con IA" of the composer: asks for a whole quiz (the same form as the question generator),
+ * follows the flow of {@link AiQuizService} and hands the bank questions back when it ends. It does
+ * not save any quiz; the composer shows them ready to review.
+ */
+@Component({
+  selector: 'app-ai-quiz-dialog',
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericSkeleton,
+    GenerationRequestFormComponent,
+    OverlayFocusDirective,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './ai-quiz-dialog.component.css',
+  template: `
+    <generic-modal
+      [(open)]="open"
+      size="lg"
+      [title]="'theoretical.aiQuiz.title' | t"
+      [subtitle]="'theoretical.aiQuiz.subtitle' | t"
+      [closeLabel]="'theoretical.aiQuiz.close' | t"
+      [dismissable]="phase() !== 'running'"
+      (closed)="onClosed()"
+    >
+      @switch (phase()) {
+        @case ('running') {
+          <ol class="steps" [attr.aria-label]="'theoretical.aiQuiz.progressLabel' | t">
+            @for (step of steps(); track step.stage) {
+              <li class="step" [attr.data-state]="step.state">
+                <span class="marker" aria-hidden="true">
+                  {{ step.state === 'done' ? '✓' : step.state === 'active' ? '…' : '' }}
+                </span>
+                <span>{{ step.label }}</span>
+              </li>
+            }
+          </ol>
+          <p class="hint">{{ 'theoretical.aiQuiz.cancelHint' | t }}</p>
+          <p class="visually-hidden" role="status">{{ announcement() }}</p>
+        }
+        @case ('failed') {
+          @if (failure(); as view) {
+            <generic-callout tone="danger" [title]="'theoretical.aiQuiz.failedTitle' | t">
+              <p>{{ view.message }}</p>
+            </generic-callout>
+          }
+        }
+        @default {
+          @if (material.isLoading() && !material.hasValue()) {
+            <div aria-busy="true">
+              <generic-skeleton variant="text" [lines]="4" />
+              <p class="visually-hidden" role="status">
+                {{ 'theoretical.aiQuiz.loadingMaterial' | t }}
+              </p>
+            </div>
+          } @else if (documents().length === 0) {
+            <generic-callout tone="warning" [title]="'theoretical.aiQuiz.noMaterialTitle' | t">
+              <p>{{ 'theoretical.aiQuiz.noMaterial' | t }}</p>
+            </generic-callout>
+          } @else {
+            <p class="hint">{{ 'theoretical.aiQuiz.notice' | t }}</p>
+            <app-generation-request-form
+              [(value)]="form"
+              [material]="documents()"
+              [errors]="visibleErrors()"
+              (submitted)="submit()"
+            />
+          }
+        }
+      }
+      <!-- Each branch has one root, so the modal can project it into its footer. -->
+      @if (phase() === 'running') {
+        <div footer class="footer">
+          <generic-button variant="secondary" (click)="cancel()">
+            {{ 'theoretical.aiQuiz.cancel' | t }}
+          </generic-button>
+        </div>
+      } @else if (phase() === 'failed') {
+        <div footer class="footer">
+          @if (failure()?.reviewRequestId; as requestId) {
+            <generic-button variant="secondary" (click)="reviewDraft.emit(requestId)">
+              {{ 'theoretical.aiQuiz.reviewDraft' | t }}
+            </generic-button>
+          }
+          <generic-button variant="primary" (click)="backToForm()">
+            {{ 'theoretical.aiQuiz.back' | t }}
+          </generic-button>
+        </div>
+      }
+    </generic-modal>
+  `,
+})
+export class AiQuizDialogComponent {
+  private readonly generator = inject(QuestionGeneratorService);
+  private readonly aiQuiz = inject(AiQuizService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** The course the questions are for: they land in its bank. */
+  readonly cohortId = input.required<string>();
+
+  /** Whether the dialog is open. */
+  readonly open = model(false);
+
+  /** The flow ended: the bank questions are ready to put in the quiz. */
+  readonly completed = output<AiQuizResult>();
+
+  /** The professor wants to review the draft by hand, from the failure message. */
+  readonly reviewDraft = output<string>();
+
+  /** The material is read only while the dialog is open. */
+  protected readonly material = this.generator.materialResource(() =>
+    this.open() ? this.cohortId() : undefined,
+  );
+
+  protected readonly documents = computed(() =>
+    this.material.hasValue() ? (this.material.value()?.items ?? []) : [],
+  );
+
+  /** What the professor filled in; another course starts with no documents chosen. */
+  protected readonly form = linkedSignal<string, GenerationFormValue>({
+    source: this.cohortId,
+    computation: (_cohort, previous) => ({
+      ...(previous?.value ?? DEFAULT_GENERATION_FORM),
+      documents: [],
+    }),
+  });
+
+  private readonly attempted = signal(false);
+
+  protected readonly errors = computed<GenerationFormErrors>(() =>
+    validateGenerationForm(this.form(), this.documents(), (key, params) =>
+      this.i18n.t(key, params),
+    ),
+  );
+
+  protected readonly visibleErrors = computed<GenerationFormErrors>(() =>
+    this.attempted() ? this.errors() : {},
+  );
+
+  protected readonly phase = signal<DialogPhase>('form');
+  protected readonly progress = signal<AiQuizProgress | null>(null);
+  protected readonly failure = signal<AiQuizErrorView | null>(null);
+
+  private readonly requestForm = viewChild(GenerationRequestFormComponent);
+
+  /** One key per submission: asking again after a failure returns the same request. */
+  private submission: { form: GenerationFormValue; key: string } | null = null;
+  private subscription: Subscription | undefined;
+
+  protected readonly steps = computed<StepLine[]>(() => {
+    this.i18n.lang();
+    const current = this.progress();
+    const index = current ? AI_QUIZ_STAGES.indexOf(current.stage) : -1;
+    return AI_QUIZ_STAGES.map((stage, position) => ({
+      stage,
+      label: this.stepLabel(stage, current),
+      state: position < index ? 'done' : position === index ? 'active' : 'pending',
+    }));
+  });
+
+  /** What the live region reads: the current step, so a screen reader follows the flow. */
+  protected readonly announcement = computed(() => {
+    this.i18n.lang();
+    const current = this.progress();
+    return current ? this.stepLabel(current.stage, current) : '';
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.subscription?.unsubscribe());
+  }
+
+  /** Validates the form and starts the flow. */
+  protected submit(): void {
+    if (this.phase() === 'running') {
+      return;
+    }
+    this.attempted.set(true);
+    if (Object.keys(this.errors()).length > 0) {
+      this.requestForm()?.focusFirstError(this.errors());
+      return;
+    }
+    const form = this.form();
+    if (this.submission?.form !== form) {
+      this.submission = { form, key: crypto.randomUUID() };
+    }
+    this.start(this.submission.key, form);
+  }
+
+  private start(key: string, form: GenerationFormValue): void {
+    this.phase.set('running');
+    this.failure.set(null);
+    this.progress.set({ stage: 'requesting', done: 0, total: 0 });
+    this.subscription?.unsubscribe();
+    this.subscription = this.aiQuiz
+      .run(this.cohortId(), toGenerationPayload(form), key, progress => this.progress.set(progress))
+      .subscribe({
+        next: result => {
+          this.reset();
+          this.open.set(false);
+          this.completed.emit(result);
+        },
+        error: (error: unknown) => {
+          this.phase.set('failed');
+          const view = aiQuizErrorView(error, (name, params) => this.i18n.t(name, params));
+          this.failure.set(view);
+          // A request that failed or ended with nothing usable would fail the same way: a new key.
+          if (!view.retryable) {
+            this.submission = null;
+          }
+        },
+      });
+  }
+
+  /** Stops following the flow; the request keeps going in the generator but no quiz is built. */
+  protected cancel(): void {
+    this.subscription?.unsubscribe();
+    this.subscription = undefined;
+    this.phase.set('form');
+    this.progress.set(null);
+  }
+
+  protected backToForm(): void {
+    this.phase.set('form');
+    this.failure.set(null);
+    this.progress.set(null);
+  }
+
+  /** The dialog closed by its close button or Esc: back to a clean form. */
+  protected onClosed(): void {
+    if (this.phase() !== 'running') {
+      this.reset();
+    }
+  }
+
+  private reset(): void {
+    this.subscription = undefined;
+    this.submission = null;
+    this.phase.set('form');
+    this.failure.set(null);
+    this.progress.set(null);
+    this.attempted.set(false);
+  }
+
+  private stepLabel(stage: AiQuizStage, current: AiQuizProgress | null): string {
+    if (current?.stage === stage && current.total > 0) {
+      return this.i18n.t(`theoretical.aiQuiz.steps.${stage}Count`, {
+        done: current.done,
+        total: current.total,
+      });
+    }
+    return this.i18n.t(`theoretical.aiQuiz.steps.${stage}`);
+  }
+}

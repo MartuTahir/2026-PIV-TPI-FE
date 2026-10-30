@@ -20,7 +20,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
-import { ProgrammingLanguage } from '../../practical-challenges/data-access/practical-challenges.models';
+import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
+import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
+import { TechnologyCompositionSummaryComponent } from '../../practical-challenges/ui/technology-composition-summary/technology-composition-summary.component';
+import { TechnologySelectorComponent } from '../../practical-challenges/ui/technology-selector/technology-selector.component';
 
 @Component({
   selector: 'app-challenge-definition-card',
@@ -33,6 +36,9 @@ import { ProgrammingLanguage } from '../../practical-challenges/data-access/prac
     ChallengeRichTextFieldComponent,
     TPipe,
     FieldHelpComponent,
+    LanguageCatalogNoticeComponent,
+    TechnologyCompositionSummaryComponent,
+    TechnologySelectorComponent,
   ],
   templateUrl: './challenge-definition-card.component.html',
   styleUrl: './challenge-definition-card.component.css',
@@ -50,9 +56,18 @@ export class ChallengeDefinitionCardComponent {
   readonly programmingLanguage = model('');
   readonly mode = model<'rich' | 'manual'>('rich');
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);
-  readonly languageOptions = input<{ value: string; label: string }[]>([]);
   readonly frontendKind = model('none');
-  private readonly languageCatalog = inject(LanguageCatalogService);
+  protected readonly languageCatalog = inject(LanguageCatalogService);
+  /** The pick and the backend's answer; provided by the page so the page can read them too. */
+  protected readonly selection = inject(TechnologySelectionStore);
+  protected readonly reasons = computed(() =>
+    Object.fromEntries(
+      this.selection.options().map(option => [option.id, this.selection.disabledReason(option)]),
+    ),
+  );
+  protected readonly availableCount = computed(
+    () => this.selection.options().filter(option => option.available).length,
+  );
 
   readonly disabled = input(false);
   readonly isTypeLocked = input(false);
@@ -62,36 +77,6 @@ export class ChallengeDefinitionCardComponent {
   readonly descriptionError = input('');
   readonly typeError = input('');
   readonly difficultyError = input('');
-
-  readonly frontendKinds = computed(
-    () =>
-      this.languageCatalog.descriptor(this.programmingLanguage())?.availableFrontendKinds ?? [
-        'none',
-      ],
-  );
-
-  readonly offersFrontendChoices = computed(() =>
-    this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
-  );
-
-  /**
-   * Whether the modality is asked. SQL has a single modality, the query, and the kind of task is
-   * picked in the SQL setup, so its field would only repeat it.
-   */
-  readonly asksModality = computed(
-    () => this.programmingLanguage() !== String(ProgrammingLanguage.Sql),
-  );
-
-  readonly frontendOptions = computed(() => {
-    this.i18n.lang();
-    return this.frontendKinds().map(frontendKind => {
-      const key = `practicalFrontend.options.${frontendKind}`;
-      return {
-        value: frontendKind,
-        label: this.i18n.has(key) ? this.i18n.t(key) : frontendKind,
-      };
-    });
-  });
 
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -170,11 +155,5 @@ export class ChallengeDefinitionCardComponent {
   onDifficultyChange(difficulty: string): void {
     if (this.disabled() || this.readOnly()) return;
     this.difficulty.set(difficulty as 'BASIC' | 'MEDIUM' | 'ADVANCED');
-  }
-
-  onLanguageChange(language: string): void {
-    if (this.disabled() || this.readOnly()) return;
-    this.programmingLanguage.set(language);
-    if (!this.frontendKinds().includes(this.frontendKind())) this.frontendKind.set('none');
   }
 }
