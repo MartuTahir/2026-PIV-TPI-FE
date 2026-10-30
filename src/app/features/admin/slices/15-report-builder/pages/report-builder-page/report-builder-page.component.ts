@@ -142,6 +142,15 @@ export class ReportBuilderPageComponent {
   );
 
   /**
+   * Definition of the report on display: the one the last successful run was made with. Null while
+   * nothing ran, while a run is going and after one failed, because then no report is on screen.
+   * The export tab runs it again to build the file.
+   */
+  readonly displayedConfig = computed(() =>
+    this.result() ? (this.runRequest()?.config ?? null) : null,
+  );
+
+  /**
    * Short status for screen readers (aria-live): the results appear below the
    * form without moving the focus, so the change is announced instead.
    */

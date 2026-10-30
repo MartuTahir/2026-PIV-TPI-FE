@@ -33,6 +33,7 @@ import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profil
 import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { ChatAudioMessageComponent } from '../chat-audio-message/chat-audio-message.component';
 import { ChatPollCardComponent } from '../chat-poll-card/chat-poll-card.component';
+import { ChatBroadcastIconComponent } from '../chat-broadcast-icon/chat-broadcast-icon.component';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
@@ -67,10 +68,12 @@ export interface CourseChannelMessage {
   readonly highlighted?: boolean;
   /** The message this one answers, already with the author named (HU3/22). */
   readonly replyTo?: ReplyQuote;
-  /** Written by the course @agente: it gets its badge and its sources. */
+  /** Written by the course @agente: it gets its badge, its own bubble and its sources. */
   readonly agent?: boolean;
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
+  /** Delivered by a teacher broadcast: the bubble carries the megaphone. */
+  readonly broadcast?: boolean;
   /** True when the viewer has reported this message; shows the "En revisión" indicator. */
   readonly reported?: boolean;
   /** pending while moderation decides; cleared once the message is allowed to stand. */
@@ -112,6 +115,7 @@ export interface CourseChannelMessage {
     GenericButtonStyle,
     GenericIcon,
     GenericPopover,
+    ChatBroadcastIconComponent,
     InstitutionalMessageBadgeComponent,
     AgentSourcesComponent,
     ResolvedPersonNameComponent,
@@ -123,6 +127,7 @@ export interface CourseChannelMessage {
       class="message"
       tabindex="-1"
       [class.message--me]="message().from === 'me'"
+      [class.message--agent]="message().agent"
       [class.message--professor]="isTeacher()"
       [class.message--role-admin]="message().authorRole === 'ADMIN'"
       [class.message--role-student]="message().authorRole === 'STUDENT'"
@@ -155,6 +160,12 @@ export interface CourseChannelMessage {
         }
         @if (showInstitutional()) {
           <app-institutional-message-badge />
+        }
+        @if (message().broadcast) {
+          <span class="message__broadcast" [attr.title]="'chat.teacherDirect.broadcastLabel' | t">
+            <app-chat-broadcast-icon />
+            <span class="message__sr-only">{{ 'chat.teacherDirect.broadcastLabel' | t }}</span>
+          </span>
         }
         @if (message().agent) {
           <span class="message__agent-icon" aria-hidden="true">
@@ -341,6 +352,8 @@ export interface CourseChannelMessage {
       position: relative;
       display: grid;
       box-sizing: border-box;
+      /* minmax(0, 1fr): a long unbroken word or file name wraps instead of widening the bubble. */
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.35rem;
       max-width: min(36rem, 100%);
       padding: 0.8rem 1rem;
@@ -632,6 +645,12 @@ export interface CourseChannelMessage {
     .message--highlighted {
       outline: 3px solid var(--tpi-warning);
       outline-offset: 2px;
+    }
+
+    .message__broadcast {
+      display: inline-flex;
+      align-items: center;
+      color: var(--text-muted);
     }
 
     .message__sr-only {

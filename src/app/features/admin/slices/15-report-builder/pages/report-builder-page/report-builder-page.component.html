@@ -112,7 +112,7 @@
 
   @if (canExportReports) {
     <div [hidden]="activeView() !== 'export'" class="export-view">
-      <app-report-export-section />
+      <app-report-export-section [definition]="displayedConfig()" />
     </div>
   }
 </section>

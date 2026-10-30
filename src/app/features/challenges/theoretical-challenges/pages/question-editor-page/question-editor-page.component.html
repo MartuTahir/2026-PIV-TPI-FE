@@ -46,7 +46,6 @@
       <div class="editor-slot" [hidden]="type !== selectedType()">
         <app-theory-item-form
           class="editor-form"
-          [columns]="true"
           [courseHasAi]="courseHasAi()"
           [type]="type"
           [item]="seedFor(type)"
@@ -112,7 +111,9 @@
   (confirmed)="confirmDelete()"
 >
   @if (activeItem(); as item) {
-    <blockquote class="question-preview">{{ item.statement }}</blockquote>
+    <blockquote class="question-preview">
+      <app-statement-view [statement]="item.statement" />
+    </blockquote>
   }
 </generic-confirm-modal>
 
