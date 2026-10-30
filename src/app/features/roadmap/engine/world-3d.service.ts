@@ -30,6 +30,7 @@ import { NpcController, type NpcReaction } from './npc-controller';
 import { fitSpaceAnnex } from './space-annex-fit';
 import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
 import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
+import { fitSnowBuilding, isSnowBuilding } from './snow-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
@@ -1072,7 +1073,8 @@ export class World3dService {
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
     if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
-    if (isLavaBuilding(model)) return this.assets.loadStaticBuilding(model);
+    if (isLavaBuilding(model) || isSnowBuilding(model))
+      return this.assets.loadStaticBuilding(model);
     const g = await this.assets.load(model);
     const fit = zombieFitOf(model);
     return fit ? this.fitToHex(g, model, fit) : g;
@@ -2460,6 +2462,7 @@ export class World3dService {
       if (scale !== 1) m.scale.setScalar(scale);
       fitDesertBuilding(m, model);
       fitLavaBuilding(m, model);
+      fitSnowBuilding(m, model);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
@@ -2508,6 +2511,7 @@ export class World3dService {
       this.fitCemetery(g, m.model);
       fitDesertBuilding(g, m.model);
       fitLavaBuilding(g, m.model);
+      fitSnowBuilding(g, m.model);
       shadowed(g);
       this.scene.add(g);
       if (cyber && m.model !== CYBER.market) {
@@ -2568,6 +2572,7 @@ export class World3dService {
       this.fitCemetery(g, x.model);
       fitDesertBuilding(g, x.model);
       fitLavaBuilding(g, x.model);
+      fitSnowBuilding(g, x.model);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
@@ -2589,7 +2594,7 @@ export class World3dService {
       );
       spr.scale.set(0.55, 0.55, 1);
       const iconY =
-        isDesertBuilding(x.model) || isLavaBuilding(x.model)
+        isDesertBuilding(x.model) || isLavaBuilding(x.model) || isSnowBuilding(x.model)
           ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
           : 1.6;
       spr.position.set(px, iconY, pz);

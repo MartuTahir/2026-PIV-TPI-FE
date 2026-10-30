@@ -1,0 +1,46 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { SNOW_KIT } from '../domain/world-gen/snow-kit';
+import { fitSnowBuilding } from './snow-buildings';
+
+describe('snow building placement', () => {
+  it.each([
+    [SNOW_KIT.annex, 1.6],
+    [SNOW_KIT.tower, 1.9],
+    [SNOW_KIT.castle, 3.2],
+  ] as const)(
+    'fits %s without changing its map transform or accumulating scale',
+    (model, width) => {
+      const group = new THREE.Group();
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(6, 8, 10));
+      mesh.position.set(3, -1, -4);
+      group.add(mesh);
+      group.position.set(12, 2, -6);
+      fitSnowBuilding(group, model);
+      const bounds = new THREE.Box3().setFromObject(group);
+      const size = bounds.getSize(new THREE.Vector3());
+      expect(Math.max(size.x, size.z)).toBeCloseTo(width);
+      expect(bounds.min.y).toBeCloseTo(2.02);
+      expect(bounds.getCenter(new THREE.Vector3()).x).toBeCloseTo(12);
+      expect(bounds.getCenter(new THREE.Vector3()).z).toBeCloseTo(-6);
+      fitSnowBuilding(group, model);
+      expect(new THREE.Box3().setFromObject(group)).toEqual(bounds);
+      group.position.set(4, 1, 7);
+      group.rotation.y = Math.PI / 3;
+      fitSnowBuilding(group, model);
+      const moved = new THREE.Box3().setFromObject(group);
+      expect(moved.min.y).toBeCloseTo(1.02);
+      expect(moved.getCenter(new THREE.Vector3()).x).toBeCloseTo(4);
+      expect(moved.getCenter(new THREE.Vector3()).z).toBeCloseTo(7);
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    },
+  );
+  it('leaves other biome models untouched', () => {
+    const group = new THREE.Group();
+    const child = new THREE.Group();
+    group.add(child);
+    fitSnowBuilding(group, 'toString');
+    expect(group.children).toEqual([child]);
+  });
+});
