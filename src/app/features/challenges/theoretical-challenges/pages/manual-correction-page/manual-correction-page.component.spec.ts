@@ -121,8 +121,11 @@ describe('ManualCorrectionPageComponent', () => {
   };
 
   const click = (fixture: ComponentFixture<ManualCorrectionPageComponent>, label: string): void => {
-    const button = [...host(fixture).querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes(label),
+    // Icon buttons (the arrows) carry their name in the accessible label, not in the text.
+    const button = [...host(fixture).querySelectorAll('generic-button')].find(
+      element =>
+        element.textContent?.includes(label) ||
+        element.querySelector('button')?.getAttribute('aria-label')?.includes(label),
     ) as HTMLElement | undefined;
     button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
@@ -143,8 +146,11 @@ describe('ManualCorrectionPageComponent', () => {
     fixture: ComponentFixture<ManualCorrectionPageComponent>,
     label: string,
   ): boolean => {
-    const button = [...host(fixture).querySelectorAll('.focus-bar generic-button')].find(element =>
-      element.textContent?.includes(label),
+    // The arrows are icon buttons: their name is the accessible label, not the text.
+    const button = [...host(fixture).querySelectorAll('.focus-bar generic-button')].find(
+      element =>
+        element.textContent?.includes(label) ||
+        element.querySelector('button')?.getAttribute('aria-label')?.includes(label),
     );
     return !!button?.querySelector('button')?.disabled;
   };
@@ -225,7 +231,9 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render();
 
-      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain('Desafío 1');
+      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain(
+        'Desafío sin nombre (1)',
+      );
     });
 
     it('keeps the course header until a challenge is open', () => {
@@ -327,6 +335,23 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).toContain('Corregiste todas las respuestas');
     expect(done?.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(done);
+  });
+
+  it('still says the challenge is done when its last answer empties the whole queue', async () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: true }),
+    );
+    // The service answers the reload with nothing left to grade anywhere.
+    service.reload.mockImplementationOnce(() => pendingValue.set([]));
+
+    const fixture = render('content-1');
+    typeGrade(fixture, '10');
+    click(fixture, 'Asentar nota');
+    await fixture.whenStable();
+
+    expect(text(fixture)).toContain('Corregiste todas las respuestas');
+    expect(text(fixture)).not.toContain('No tenés respuestas para corregir');
   });
 
   it('HU123: sends the feedback the professor wrote along with the grade', () => {
@@ -858,9 +883,24 @@ describe('ManualCorrectionPageComponent', () => {
     it('says the challenge is done once every answer is graded', () => {
       pendingValue.set([answer({ currentScore: 20 })]);
 
-      expect(text(render('content-1'))).toContain(
-        '¡Listo! Corregiste todas las respuestas de este desafío',
+      const fixture = render('content-1');
+      expect(text(fixture)).toContain('¡Listo! Corregiste todas las respuestas de este desafío');
+      expect(text(fixture)).not.toContain('Seguir con');
+    });
+
+    it('offers the next challenge with answers waiting once this one is done', () => {
+      pendingValue.set([
+        answer({ currentScore: 20 }),
+        answer({ correctionId: 'corr-2', contentId: 'content-2' }),
+      ]);
+
+      const fixture = render('content-1');
+      const next = [...host(fixture).querySelectorAll('generic-empty-state a')].find(link =>
+        link.textContent?.includes('Seguir con'),
       );
+      expect(next?.getAttribute('href')).toContain('content=content-2');
+      // Both ways out share one spaced row, so they do not render glued together.
+      expect(next?.closest('.done-actions')?.querySelectorAll('a').length).toBe(2);
     });
   });
 

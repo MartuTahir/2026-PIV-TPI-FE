@@ -5693,6 +5693,7 @@
         "market": "Market",
         "subtitle": "What you buy here is only used in this course.",
         "walletTitle": "See movements in the Bank",
+        "zonesAria": "Unit zones",
         "sectionsAria": "Sections of the course market",
         "course": "Course",
         "coinOne": "coin",
@@ -19428,7 +19429,7 @@
       "days": "in {{ days }} days"
     },
     "group": {
-      "untitled": "Challenge {{ position }}",
+      "untitled": "Untitled challenge ({{ position }})",
       "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
       "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
       "closes": "Grading closes {{ timeLeft }}",
@@ -19443,7 +19444,9 @@
       "since": "Open since {{ from }}",
       "done": "All graded",
       "start": "Grade",
-      "review": "See graded"
+      "review": "See graded",
+      "urgent": "Due {{ timeLeft }}",
+      "actionOn": "{{ action }}: {{ subject }}"
     },
     "focus": {
       "back": "Back",
@@ -19460,7 +19463,7 @@
       "stateCurrent": "the one you are viewing",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
-      "doneDescription": "The grades are settled. Tap a number to see how you graded each one."
+      "nextChallenge": "Continue with {{ title }}"
     },
     "row": {
       "suspect": "Suspicious",
@@ -19521,6 +19524,31 @@
       "gradeRange": "The grade must be between 0 and {{ max }}.",
       "gradeDecimals": "Use up to 2 decimals."
     },
+    "gradeHint": "Enter settles the grade and moves to the next answer.",
+    "presets": {
+      "label": "Grade shortcuts",
+      "zero": "0",
+      "half": "Half",
+      "max": "Maximum",
+      "set": "Set the grade to {{ value }}"
+    },
+    "view": {
+      "label": "View of the challenges to grade",
+      "cards": "Cards",
+      "cardsTitle": "Show the challenges as cards",
+      "list": "List",
+      "listTitle": "Show the challenges in a table"
+    },
+    "table": {
+      "challenge": "Challenge",
+      "pending": "Status",
+      "progress": "Graded",
+      "teacherDue": "Your deadline",
+      "closes": "Grading closes",
+      "action": "Action"
+    },
+    "listNoun": "challenges",
+    "listPagination": "Pages of challenges to grade",
     "errors": {
       "forbidden": "You do not have permission to grade this answer.",
       "notAvailable": "This answer is not available for grading from this account.",
@@ -21057,7 +21085,7 @@
     "stars": "⭐ {{ visited }}/{{ total }} stars",
     "enterTitle": "Enter the challenges of this island [Enter]",
     "docking": "⛵ DOCKING AT THE PORT...",
-    "hoverCta": "⛵ Click to sail and dock",
+    "hoverCta": "Click to sail toward the island",
     "towers": "{{ n }} {{ word }}",
     "contents": "{{ n }} {{ word }}",
     "contentOne": "content",
@@ -21078,7 +21106,13 @@
     "backTitle": "Back to My courses",
     "title": "{{ name }} Archipelago",
     "titleUnknown": "Subject archipelago",
-    "hint": "⛵ Click or drag on the water to sail · Click on an island to dock",
+    "hint": "Click or drag on the water to sail · Approach an island to select it",
+    "sectionsAria": "Archipelago sections",
+    "sectionPosition": "Section {{ current }} of {{ total }}",
+    "nextSection": "Next",
+    "previousSection": "Previous",
+    "confirmNextSection": "Go to the next section",
+    "confirmPreviousSection": "Return to the previous section",
     "no3d": "Your browser cannot show the 3D archipelago map.",
     "routeStart": "Start",
     "routeGoal": "Goal",
@@ -22996,8 +23030,6 @@
         "noMinimum": "No minimum",
         "advanced": "Exact weight and priority",
         "advancedSummary": "Weight {{ weight }} % · priority {{ priority }}",
-        "weightExact": "Exact weight",
-        "weightHint": "Up to two decimals. All weights add up to 100 %.",
         "priority": "Priority",
         "priorityHint": "Whole number from 1. Higher ones are graded first.",
         "noParams": "This evaluation has no parameters to configure.",
@@ -27055,6 +27087,7 @@
       "progress": "Answer playback progress",
       "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
     },
+    "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
     "refreshState": "Refresh alert status",
     "refreshingState": "Checking status…"
   },
