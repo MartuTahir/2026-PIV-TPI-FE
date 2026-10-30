@@ -124,6 +124,29 @@ describe('BreadcrumbService', () => {
     ]);
   });
 
+  it('does not repeat the section title when route and section share the same title with leading crumbs', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'courses',
+            title: 'Cursos',
+            children: [{ path: ':id/settings', component: PageStub, title: 'Ajustes' }],
+          },
+        ]),
+        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/courses/7/settings');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(() => [{ label: 'Comisión 101' }], 'before'),
+    );
+
+    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Comisión 101', 'Ajustes']);
+  });
+
   it('replaces the shell section with the crumbs a page binds for the section', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses/7/settings');

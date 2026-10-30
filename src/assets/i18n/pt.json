@@ -6905,7 +6905,26 @@
           "publishedSuccess": "Baú publicado com sucesso.",
           "deactivatedSuccess": "Baú desativado com sucesso.",
           "deletedSuccess": "Baú descartado com sucesso.",
-          "prizesFrozenNotice": "Os prêmios e pesos estão congelados porque o baú já foi publicado."
+          "prizesFrozenNotice": "Os prêmios e pesos estão congelados porque o baú já foi publicado.",
+          "groups": {
+            "prizesLabel": "Prêmios",
+            "prizesInRarities": "{{ prizes }} em {{ rarities }}",
+            "raritiesOne": "1 raridade",
+            "raritiesMany": "{{ count }} raridades",
+            "averageLabel": "Valor médio",
+            "averageOfPrice": "{{ percent }} do preço",
+            "abovePrice": "Acima do preço",
+            "noAverage": "Sem sorteio possível",
+            "caption": "Prêmios do baú agrupados por raridade, de Lendária a Comum, com sua probabilidade",
+            "empty": "O baú ainda não tem prêmios.",
+            "columnPrize": "Prêmio",
+            "columnType": "Tipo",
+            "columnValue": "Preço na loja",
+            "columnProbability": "Probabilidade",
+            "share": "Peso {{ weight }} · {{ share }} do sorteio",
+            "notDrawn": "Peso 0 · nunca sai no sorteio",
+            "worthMore": "(vale mais que o baú)"
+          }
         },
         "status": {
           "DRAFT": "Rascunho",
@@ -6979,7 +6998,43 @@
           "viewToggleCards": "Cartões",
           "viewToggleList": "Lista",
           "viewToggleCardsTitle": "Ver como cartões",
-          "viewToggleListTitle": "Ver como lista"
+          "viewToggleListTitle": "Ver como lista",
+          "actions": {
+            "viewDetail": "Ver detalhes",
+            "publish": "Publicar",
+            "publishing": "Publicando…",
+            "edit": "Editar",
+            "discardDraft": "Descartar rascunho",
+            "discarding": "Descartando…",
+            "deactivate": "Desativar",
+            "deactivating": "Desativando…",
+            "reactivate": "Reativar",
+            "reactivating": "Reativando…",
+            "rowLabel": "{{ action }}: {{ name }}"
+          },
+          "modals": {
+            "publishTitle": "Publicar o baú?",
+            "publishBody": "“{{ name }}” ficará à venda no mercado do curso. Depois disso, seus prêmios e pesos ficam fixos.",
+            "publishConfirm": "Publicar",
+            "publishKeep": "Ainda não",
+            "discardTitle": "Descartar o rascunho?",
+            "discardBody": "“{{ name }}” e seus prêmios são apagados e não podem ser recuperados.",
+            "discardConfirm": "Descartar rascunho",
+            "keepDraft": "Manter rascunho"
+          },
+          "toasts": {
+            "published": "Você publicou “{{ name }}”.",
+            "reactivated": "Você reativou “{{ name }}”: está à venda de novo.",
+            "deactivated": "Você desativou “{{ name }}”: não pode mais ser comprado.",
+            "discarded": "Você descartou o rascunho “{{ name }}”.",
+            "notDrawable": "Não é possível publicar: o baú precisa de pelo menos um prêmio e uma raridade com peso e prêmios. Edite-o e tente de novo.",
+            "failed": {
+              "publish": "Não foi possível publicar o baú. Tente de novo em alguns segundos.",
+              "reactivate": "Não foi possível reativar o baú. Tente de novo em alguns segundos.",
+              "deactivate": "Não foi possível desativar o baú. Tente de novo em alguns segundos.",
+              "discardDraft": "Não foi possível descartar o rascunho. Tente de novo em alguns segundos."
+            }
+          }
         },
         "warningTexts": {
           "PRIZE_WORTH_MORE_THAN_CHEST": {
@@ -15596,6 +15651,7 @@
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
       "chooseFile": "Escolher arquivo",
+      "dropOrSelect": "Arraste e solte um arquivo aqui, ou",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG ou WEBP. Máximo 20 MB.",
       "publishResource": "Publicar recurso",
       "uploadTitle": "Carregar arquivo",
@@ -26664,7 +26720,11 @@
           "position": "Imagem {{ current }} de {{ total }}",
           "loading": "Carregando visualização",
           "error": "Não foi possível exibir {{ filename }}. Tente baixá-lo.",
-          "thumbnailError": "Sem prévia"
+          "thumbnailError": "Sem prévia",
+          "viewPdf": "Ver PDF",
+          "viewPdfAria": "Abrir visualização de {{ filename }}",
+          "openInNewTab": "Abrir em nova aba",
+          "pdfError": "Não foi possível exibir o PDF «{{ filename }}». Tente baixá-lo."
         },
         "text": {
           "copy": "Copiar",

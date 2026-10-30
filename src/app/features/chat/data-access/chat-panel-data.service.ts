@@ -46,7 +46,7 @@ import type {
 import { normalizeCourseChannel } from './chat.models';
 import { ChatService } from './chat.service';
 import type { RosterPerson } from './course-people.logic';
-import { PlatformDirectoryService, directoryRows } from './platform-directory.service';
+import { PlatformDirectoryService } from './platform-directory.service';
 import {
   chatPhase,
   chatRole,

@@ -1,17 +1,27 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
+import { Observable } from 'rxjs';
 
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
@@ -20,8 +30,10 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   persistViewMode,
@@ -30,6 +42,7 @@ import {
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { chestCountText } from '../../data-access/chest-count.text';
+import { ChestCommand, chestCommandFailure } from '../../data-access/chest-manage-display';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
@@ -44,6 +57,13 @@ import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-
 const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
+/** Key under `marketplace.chests.manage.list.toasts` of each command's success. */
+const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
+  publish: 'published',
+  reactivate: 'reactivated',
+  deactivate: 'deactivated',
+  discardDraft: 'discarded',
+};
 
 /**
  * Course chests management listing page for professors (US-12002).
@@ -56,6 +76,7 @@ const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'D
     ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
@@ -81,11 +102,25 @@ export class ChestsManagePageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly link = injectManageMarketLink();
 
+  private readonly toast = inject(ToastService);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  /** The control that started the current action, to return focus to it if nothing changed. */
+  private opener: HTMLElement | null = null;
+  /** A response may arrive after the professor left the page: no focus work then. */
+  private destroyed = false;
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+
   readonly courseId = input.required<string>();
 
   // Context & permissions
   protected readonly courseClosed = this.contextService.courseClosed(() => this.courseId());
-  protected readonly readOnly = this.contextService.professorReadOnly(() => this.courseId());
+  /**
+   * Like the goals page: a read-only professor or a closed course only see the detail, and
+   * nothing is offered until the course lookup answers, so no action flashes while it loads.
+   */
+  private readonly canMutate = this.contextService.canMutate(() => this.courseId());
+  protected readonly readOnly = computed(() => !this.canMutate());
 
   // Filters & pagination state
   readonly selectedStatus = signal<ChestStatus | 'ALL'>('ALL');
@@ -150,8 +185,27 @@ export class ChestsManagePageComponent {
   protected readonly countLabel = computed(() => chestCountText(this.totalElements(), this.i18n));
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+
     effect(() => {
       persistViewMode(VIEW_STORAGE_KEY, this.viewMode());
+    });
+
+    // An action can leave the requested page past the end (discarding the only chest of the
+    // last page, or publishing it under the Borrador filter). The pager is hidden on an empty
+    // page, so the list moves back to the last page that exists.
+    effect(() => {
+      if (this.chestsResource.isLoading() || this.chestsResource.error()) return;
+      const response = this.chestsResource.value();
+      if (
+        !response ||
+        response.content.length > 0 ||
+        response.page.number !== untracked(() => this.page())
+      ) {
+        return;
+      }
+      const lastPage = Math.max(0, response.page.totalPages - 1);
+      if (untracked(() => this.page()) > lastPage) this.page.set(lastPage);
     });
   }
 
@@ -177,5 +231,144 @@ export class ChestsManagePageComponent {
   protected clearPanelFilters(): void {
     this.selectedStatus.set('ALL');
     this.page.set(0);
+  }
+
+  // Status actions of the cards and rows (Taiga #14150), like the goals page.
+  readonly publishModalOpen = signal(false);
+  readonly discardModalOpen = signal(false);
+  /** The chest the open dialog asks about. */
+  readonly pendingChest = signal<ChestResponse | null>(null);
+  /** The command running in the list: every command button waits, and this one shows its busy text. */
+  readonly inFlight = signal<{ readonly chestId: number; readonly command: ChestCommand } | null>(
+    null,
+  );
+
+  /** @param chest a chest of the list @returns the command running on it, if any */
+  protected runningOn(chest: ChestResponse): ChestCommand | null {
+    const running = this.inFlight();
+    return running?.chestId === chest.chestId ? running.command : null;
+  }
+
+  openPublishModal(chest: ChestResponse): void {
+    if (!this.canAct()) return;
+    this.opener = overlayTrigger(this.document);
+    this.pendingChest.set(chest);
+    this.publishModalOpen.set(true);
+  }
+
+  openDiscardModal(chest: ChestResponse): void {
+    if (!this.canAct()) return;
+    this.opener = overlayTrigger(this.document);
+    this.pendingChest.set(chest);
+    this.discardModalOpen.set(true);
+  }
+
+  confirmPublish(): void {
+    const chest = this.pendingChest();
+    this.closeModals();
+    if (chest) this.run('publish', chest);
+  }
+
+  confirmDiscard(): void {
+    const chest = this.pendingChest();
+    this.closeModals();
+    if (chest) this.run('discardDraft', chest);
+  }
+
+  /** The dialog was dismissed (button or Esc): nothing was sent, focus goes back to the trigger. */
+  dismissDialog(): void {
+    this.closeModals();
+    this.restoreFocus();
+  }
+
+  /** Deactivating and reactivating ask for no confirmation (US-14145, CA2). */
+  deactivate(chest: ChestResponse): void {
+    if (!this.canAct()) return;
+    this.opener = overlayTrigger(this.document);
+    this.run('deactivate', chest);
+  }
+
+  reactivate(chest: ChestResponse): void {
+    if (!this.canAct()) return;
+    this.opener = overlayTrigger(this.document);
+    this.run('reactivate', chest);
+  }
+
+  private canAct(): boolean {
+    return !this.readOnly() && this.inFlight() === null;
+  }
+
+  private closeModals(): void {
+    this.publishModalOpen.set(false);
+    this.discardModalOpen.set(false);
+    this.pendingChest.set(null);
+  }
+
+  private request(command: ChestCommand, chestId: number): Observable<unknown> {
+    const courseId = this.courseId();
+    switch (command) {
+      case 'discardDraft':
+        return this.chestService.delete(courseId, chestId);
+      case 'deactivate':
+        return this.chestService.deactivate(courseId, chestId);
+      default:
+        // tpi-market reactivates a DEACTIVATED chest through publish.
+        return this.chestService.publish(courseId, chestId);
+    }
+  }
+
+  private run(command: ChestCommand, chest: ChestResponse): void {
+    if (!this.canAct()) return;
+    this.inFlight.set({ chestId: chest.chestId, command });
+    this.focusStableTarget();
+    this.request(command, chest.chestId).subscribe({
+      next: () => {
+        this.inFlight.set(null);
+        this.opener = null;
+        this.toast.success(
+          this.i18n.t(`marketplace.chests.manage.list.toasts.${SUCCESS_TOAST[command]}`, {
+            name: chest.name,
+          }),
+        );
+        this.chestsResource.reload();
+      },
+      error: (err: unknown) => {
+        this.inFlight.set(null);
+        const failure = chestCommandFailure(this.i18n, command, err);
+        this.toast.error(failure.message);
+        if (failure.stale) this.chestsResource.reload();
+        this.restoreFocus();
+      },
+    });
+  }
+
+  /**
+   * The trigger is disabled while the request runs (and the kit removes the dialog on confirm),
+   * so focus would fall to <body>. It moves to the results right away and stays there on success,
+   * where the card may have changed its buttons or left the filtered list.
+   */
+  private focusStableTarget(): void {
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        if (!this.destroyed) this.results()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Back to the trigger when it is still there and enabled, otherwise to the results. */
+  private restoreFocus(): void {
+    const opener = this.opener;
+    this.opener = null;
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        if (this.destroyed) return;
+        if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
+        else this.results()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }
