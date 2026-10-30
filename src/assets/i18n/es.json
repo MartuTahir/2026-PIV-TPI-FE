@@ -23030,8 +23030,6 @@
         "noMinimum": "Sin mínimo",
         "advanced": "Peso exacto y prioridad",
         "advancedSummary": "Peso {{ weight }} % · prioridad {{ priority }}",
-        "weightExact": "Peso exacto",
-        "weightHint": "Hasta dos decimales. Todos los pesos suman 100 %.",
         "priority": "Prioridad",
         "priorityHint": "Número entero desde 1. Las más altas se corrigen primero.",
         "noParams": "Esta evaluación no tiene parámetros para configurar.",

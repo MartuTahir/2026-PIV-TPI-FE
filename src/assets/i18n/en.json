@@ -23030,8 +23030,6 @@
         "noMinimum": "No minimum",
         "advanced": "Exact weight and priority",
         "advancedSummary": "Weight {{ weight }} % · priority {{ priority }}",
-        "weightExact": "Exact weight",
-        "weightHint": "Up to two decimals. All weights add up to 100 %.",
         "priority": "Priority",
         "priorityHint": "Whole number from 1. Higher ones are graded first.",
         "noParams": "This evaluation has no parameters to configure.",
