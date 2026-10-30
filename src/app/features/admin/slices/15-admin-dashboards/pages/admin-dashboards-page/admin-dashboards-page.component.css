@@ -35,6 +35,11 @@
   box-sizing: border-box;
 }
 
+.toolbar-field-course {
+  flex: 1 1 16rem;
+  max-width: 22rem;
+}
+
 .toolbar-field {
   flex: 1 1 12rem;
   max-width: 16rem;

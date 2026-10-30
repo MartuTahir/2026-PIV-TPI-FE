@@ -12702,7 +12702,8 @@
       "tabs": {
         "courses": "Cursos",
         "users": "Usuarios",
-        "accounting": "Economía"
+        "accounting": "Economía",
+        "market": "Mercado"
       },
       "courses": {
         "title": "Métricas de Cursos",
@@ -12713,7 +12714,10 @@
         "finishedCourses": "Cursos finalizados",
         "statusChart": "Distribución por estado de cursos",
         "statusCol": "Estado",
-        "countCol": "Cantidad de cursos"
+        "countCol": "Cantidad de cursos",
+        "totalEnrollments": "Total de inscripciones",
+        "activeEnrollments": "Inscripciones activas",
+        "totalProfessors": "Total de profesores"
       },
       "userStatuses": {
         "ACTIVE": "Activo",
@@ -12745,7 +12749,10 @@
         "roleCol": "Rol",
         "statusCol": "Estado",
         "countCol": "Total usuarios",
-        "error": "No se pudieron cargar las métricas de usuarios."
+        "error": "No se pudieron cargar las métricas de usuarios.",
+        "activeLast24h": "Activos en las últimas 24h",
+        "activeLast7d": "Activos en los últimos 7 días",
+        "twoFactorEnabledPct": "Usuarios con 2FA habilitado"
       },
       "accounting": {
         "title": "Métricas de Economía",
@@ -12756,7 +12763,12 @@
         "distributionChart": "Comparativa de saldos y vidas por curso",
         "courseCol": "Curso",
         "coinsCol": "Monedas disponibles",
-        "livesCol": "Vidas"
+        "livesCol": "Vidas",
+        "coinsEarned": "Monedas emitidas",
+        "coinsSpent": "Monedas consumidas",
+        "cohortsWithAccounts": "Cohortes con cuentas activas",
+        "studentsWithoutLives": "Estudiantes sin vidas",
+        "error": "No se pudieron cargar las métricas de economía."
       },
       "filters": {
         "label": "Filtrado por fecha",
@@ -12765,7 +12777,8 @@
         "reset": "Restablecer a una semana",
         "missing": "Completá la fecha de inicio y de fin.",
         "reversed": "La fecha de fin no puede ser anterior a la de inicio.",
-        "future": "El período no puede incluir fechas futuras."
+        "future": "El período no puede incluir fechas futuras.",
+        "course": "Curso"
       },
       "help": {
         "overview": {
@@ -12791,7 +12804,27 @@
           "step1": "Consolida la circulación total de monedas y el saldo de vidas asignadas en la plataforma.",
           "step2": "Compara los saldos por curso para supervisar la salud del modelo de recompensas.",
           "step3": "Integra las transacciones del libro mayor y billeteras administrativas."
+        },
+        "marketOverview": {
+          "title": "Métricas de mercado",
+          "step1": "Consolida el volumen de ventas, ingresos brutos y ofertas activas en el mercado institucional.",
+          "step2": "Permite monitorear la tasa de éxito entre órdenes confirmadas y fallidas para detectar anomalías.",
+          "step3": "Los datos provienen del servicio central de mercado y se actualizan con el rango seleccionado."
         }
+      },
+      "market": {
+        "title": "Métricas de Mercado",
+        "caption": "Resumen de ventas, órdenes y ofertas del mercado institucional",
+        "coursesWithSales": "Cursos con ventas",
+        "totalSales": "Ventas totales",
+        "grossRevenue": "Ingresos brutos",
+        "activeOffers": "Ofertas activas",
+        "orderStatusChart": "Distribución por estado de órdenes",
+        "error": "No se pudieron cargar las métricas de mercado."
+      },
+      "marketOrderStatuses": {
+        "CONFIRMED": "Confirmada",
+        "FAILED": "Fallida"
       }
     }
   },

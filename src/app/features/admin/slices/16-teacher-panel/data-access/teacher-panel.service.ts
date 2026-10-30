@@ -20,6 +20,8 @@ import {
   SOURCES_FRESHNESS_ENDPOINT,
   TeacherPanel,
   teacherPanelEndpoint,
+  PLATFORM_OVERVIEW_ENDPOINT,
+  PlatformOverview,
 } from './teacher-panel.models';
 
 /** One cohort of T02; the id is encoded, so one typed by hand cannot change the path. */
@@ -140,5 +142,21 @@ export class TeacherPanelService {
           replayed: alert.replayed,
         })),
       );
+  }
+
+  /**
+   * Platform-wide overview snapshot (B3), loaded when no course is selected.
+   *
+   * @param enabled reactive switch: true while no course is picked on screen
+   */
+  overviewResource(enabled: () => boolean): HttpResourceRef<PlatformOverview | undefined> {
+    return this.httpService.resource<PlatformOverview>(() =>
+      enabled()
+        ? {
+            url: PLATFORM_OVERVIEW_ENDPOINT,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined,
+    );
   }
 }

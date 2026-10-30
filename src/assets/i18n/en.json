@@ -12702,7 +12702,8 @@
       "tabs": {
         "courses": "Courses",
         "users": "Users",
-        "accounting": "Economy"
+        "accounting": "Economy",
+        "market": "Market"
       },
       "courses": {
         "title": "Course Metrics",
@@ -12713,7 +12714,10 @@
         "finishedCourses": "Finished courses",
         "statusChart": "Distribution by course status",
         "statusCol": "Status",
-        "countCol": "Number of courses"
+        "countCol": "Number of courses",
+        "totalEnrollments": "Total enrollments",
+        "activeEnrollments": "Active enrollments",
+        "totalProfessors": "Total professors"
       },
       "userStatuses": {
         "ACTIVE": "Active",
@@ -12745,7 +12749,10 @@
         "roleCol": "Role",
         "statusCol": "Status",
         "countCol": "Total users",
-        "error": "Could not load user metrics."
+        "error": "Could not load user metrics.",
+        "activeLast24h": "Active in last 24h",
+        "activeLast7d": "Active in last 7 days",
+        "twoFactorEnabledPct": "Users with 2FA enabled"
       },
       "accounting": {
         "title": "Economy Metrics",
@@ -12756,7 +12763,12 @@
         "distributionChart": "Comparison of balances and lives by course",
         "courseCol": "Course",
         "coinsCol": "Available coins",
-        "livesCol": "Lives"
+        "livesCol": "Lives",
+        "coinsEarned": "Coins earned",
+        "coinsSpent": "Coins spent",
+        "cohortsWithAccounts": "Cohorts with active accounts",
+        "studentsWithoutLives": "Students without lives",
+        "error": "Could not load economy metrics."
       },
       "filters": {
         "label": "Date filter",
@@ -12765,7 +12777,8 @@
         "reset": "Reset to one week",
         "missing": "Complete the start and end dates.",
         "reversed": "The end date cannot be earlier than the start date.",
-        "future": "The period cannot include future dates."
+        "future": "The period cannot include future dates.",
+        "course": "Course"
       },
       "help": {
         "overview": {
@@ -12791,7 +12804,27 @@
           "step1": "Consolidates the total circulation of coins and assigned lives across the platform.",
           "step2": "Compares balances across courses to monitor the health of the reward model.",
           "step3": "Integrates transactions from the general ledger and administrative wallets."
+        },
+        "marketOverview": {
+          "title": "Market metrics",
+          "step1": "Consolidates sales volume, gross revenue, and active offers in the institutional marketplace.",
+          "step2": "Tracks success rates between confirmed and failed orders to detect operational anomalies.",
+          "step3": "Data is retrieved from the centralized market service and filtered by the selected date range."
         }
+      },
+      "market": {
+        "title": "Market Metrics",
+        "caption": "Summary of sales, orders, and offers in institutional market",
+        "coursesWithSales": "Courses with sales",
+        "totalSales": "Total sales",
+        "grossRevenue": "Gross revenue",
+        "activeOffers": "Active offers",
+        "orderStatusChart": "Order distribution by status",
+        "error": "Failed to load market metrics."
+      },
+      "marketOrderStatuses": {
+        "CONFIRMED": "Confirmed",
+        "FAILED": "Failed"
       }
     }
   },

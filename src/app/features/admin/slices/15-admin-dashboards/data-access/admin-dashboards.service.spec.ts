@@ -12,19 +12,29 @@ try {
   // Already initialized
 }
 
+import { API } from '../../../../../core/config/api.config';
+import { HttpGenericService } from '../../../../../core/http';
 import {
   AdminCourseCatalogService,
   CourseCatalogEntry,
 } from '../../../data-access/admin-course-catalog.service';
 import { AdminUsersService } from '../../../data-access/admin-users.service';
-import { ADMIN_ACCOUNTING_SOURCE, AdminAccountingSource } from './admin-dashboards.models';
+import {
+  ADMIN_ACCOUNTING_SOURCE,
+  AdminAccountingSource,
+  CourseCohortsSummaryDto,
+  MarketSalesSummaryDto,
+  UserAdminStatsDto,
+} from './admin-dashboards.models';
 import { AdminDashboardsService } from './admin-dashboards.service';
+import { HttpAdminAccountingSource } from './http-admin-accounting-source.service';
 
 describe('AdminDashboardsService', () => {
   let service: AdminDashboardsService;
   let mockCourseCatalog: Partial<AdminCourseCatalogService>;
   let mockUsersService: Partial<AdminUsersService>;
   let mockAccountingSource: AdminAccountingSource;
+  let mockHttp: { get: ReturnType<typeof vi.fn> };
   let catalogEntriesSignal: ReturnType<typeof signal<CourseCatalogEntry[]>>;
 
   beforeEach(() => {
@@ -70,8 +80,58 @@ describe('AdminDashboardsService', () => {
           totalCoins: 150,
           totalLives: 3,
           courseBalances: [{ courseId: 'c1', courseName: 'Angular 1', coins: 150, lives: 3 }],
+          coinsEarned: 200,
+          coinsSpent: 50,
+          coinsInCirculation: 150,
+          coinsReserved: 10,
+          avgCoinsPerStudent: 15,
+          livesLost: 2,
+          studentsWithoutLives: 0,
+          cohortsWithAccounts: 1,
         }),
       ),
+    };
+
+    mockHttp = {
+      get: vi.fn().mockImplementation((url: string) => {
+        if (url === API.courseCohortsSummary) {
+          const entries = catalogEntriesSignal();
+          const active = entries.filter(c => c.status === 'ACTIVE').length;
+          const draft = entries.filter(c => c.status === 'DRAFT').length;
+          const archived = entries.filter(c => c.status === 'ARCHIVED').length;
+          return of<CourseCohortsSummaryDto>({
+            cohorts: {
+              total: entries.length,
+              byStatus: { ACTIVE: active, DRAFT: draft, ARCHIVED: archived },
+            },
+            enrollments: { total: 42, active: 38 },
+            professors: { total: 4 },
+          });
+        }
+        if (url === API.adminUserStats) {
+          return of<UserAdminStatsDto>({
+            users: {
+              total: 2,
+              byRole: { STUDENT: 1, PROFESSOR: 1 },
+              byStatus: { ACTIVE: 2 },
+            },
+            activeUsers: { last24h: 1, last7d: 2, last30d: 2 },
+            signups: [{ period: '2026-10', count: 2 }],
+            twoFactorEnabledPct: 50,
+          });
+        }
+        if (url === API.marketSalesSummary) {
+          return of<MarketSalesSummaryDto>({
+            coursesWithSales: 3,
+            totalSales: 15,
+            confirmedOrders: 14,
+            failedOrders: 1,
+            grossRevenue: 4500,
+            activeOffers: 8,
+          });
+        }
+        return of({});
+      }),
     };
 
     TestBed.configureTestingModule({
@@ -80,6 +140,7 @@ describe('AdminDashboardsService', () => {
         { provide: AdminCourseCatalogService, useValue: mockCourseCatalog },
         { provide: AdminUsersService, useValue: mockUsersService },
         { provide: ADMIN_ACCOUNTING_SOURCE, useValue: mockAccountingSource },
+        { provide: HttpGenericService, useValue: mockHttp },
       ],
     });
 
@@ -94,12 +155,48 @@ describe('AdminDashboardsService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should calculate course metrics correctly', () => {
+  it('should calculate course metrics correctly with C1 summary data', () => {
     service.getCourseMetrics().subscribe(metrics => {
       expect(metrics.totalCourses).toBe(2);
       expect(metrics.activeCourses).toBe(1);
       expect(metrics.plannedCourses).toBe(1);
-      expect(metrics.statusDistribution.length).toBe(3);
+      expect(metrics.totalEnrollments).toBe(42);
+      expect(metrics.activeEnrollments).toBe(38);
+      expect(metrics.totalProfessors).toBe(4);
+    });
+    TestBed.flushEffects();
+  });
+
+  it('should reactively update course metrics when catalog entries change (cold-start fix)', () => {
+    const receivedTotals: number[] = [];
+    service.getCourseMetrics().subscribe(metrics => {
+      receivedTotals.push(metrics.totalCourses);
+    });
+
+    TestBed.flushEffects();
+    expect(receivedTotals).toEqual([2]);
+
+    // Update catalog entries asynchronously
+    catalogEntriesSignal.set([
+      { id: 'c1', name: 'Angular 1', status: 'ACTIVE', startDate: '', endDate: '' },
+      { id: 'c2', name: 'Angular 2', status: 'DRAFT', startDate: '', endDate: '' },
+      { id: 'c3', name: 'Angular 3', status: 'ARCHIVED', startDate: '', endDate: '' },
+    ]);
+
+    TestBed.flushEffects();
+    expect(receivedTotals).toEqual([2, 3]);
+  });
+
+  it('should fallback to catalog metrics if C1 summary fails', () => {
+    mockHttp.get.mockReturnValueOnce(throwError(() => new Error('C1 error')));
+
+    service.getCourseMetrics().subscribe(metrics => {
+      expect(metrics.totalCourses).toBe(2);
+      expect(metrics.activeCourses).toBe(1);
+      expect(metrics.plannedCourses).toBe(1);
+      expect(metrics.totalEnrollments).toBe(0);
+      expect(metrics.activeEnrollments).toBe(0);
+      expect(metrics.totalProfessors).toBe(0);
     });
     TestBed.flushEffects();
   });
@@ -145,28 +242,20 @@ describe('AdminDashboardsService', () => {
     TestBed.flushEffects();
   });
 
-  it('should reactively update course metrics when catalog entries change (cold-start fix)', () => {
-    const receivedTotals: number[] = [];
-    service.getCourseMetrics().subscribe(metrics => {
-      receivedTotals.push(metrics.totalCourses);
+  it('should calculate user metrics correctly with U1 admin stats', () => {
+    service.getUserMetrics().subscribe(metrics => {
+      expect(metrics.totalUsers).toBe(2);
+      expect(metrics.activeUsers).toBe(2);
+      expect(metrics.activeLast24h).toBe(1);
+      expect(metrics.activeLast7d).toBe(2);
+      expect(metrics.twoFactorEnabledPct).toBe(50);
+      expect(metrics.roleDistribution.length).toBe(2);
     });
-
-    TestBed.flushEffects();
-    // Initial value was 2
-    expect(receivedTotals).toEqual([2]);
-
-    // Update catalog entries asynchronously
-    catalogEntriesSignal.set([
-      { id: 'c1', name: 'Angular 1', status: 'ACTIVE', startDate: '', endDate: '' },
-      { id: 'c2', name: 'Angular 2', status: 'DRAFT', startDate: '', endDate: '' },
-      { id: 'c3', name: 'Angular 3', status: 'ARCHIVED', startDate: '', endDate: '' },
-    ]);
-
-    TestBed.flushEffects();
-    expect(receivedTotals).toEqual([2, 3]);
   });
 
-  it('should calculate user metrics correctly', () => {
+  it('should fallback to directory listing when U1 admin stats fails', () => {
+    mockHttp.get.mockReturnValueOnce(throwError(() => new Error('U1 error')));
+
     service.getUserMetrics().subscribe(metrics => {
       expect(metrics.totalUsers).toBe(2);
       expect(metrics.activeUsers).toBe(2);
@@ -174,7 +263,8 @@ describe('AdminDashboardsService', () => {
     });
   });
 
-  it('should filter user metrics by createdAt date range', () => {
+  it('should filter user metrics by createdAt date range when falling back to listUsers', () => {
+    mockHttp.get.mockReturnValueOnce(throwError(() => new Error('U1 error')));
     mockUsersService.listUsers = vi.fn().mockReturnValue(
       of([
         {
@@ -214,7 +304,8 @@ describe('AdminDashboardsService', () => {
     });
   });
 
-  it('should propagate errors from listUsers rather than silently swallowing them', () => {
+  it('should propagate errors from listUsers when falling back', () => {
+    mockHttp.get.mockReturnValueOnce(throwError(() => new Error('U1 error')));
     mockUsersService.listUsers = vi
       .fn()
       .mockReturnValue(throwError(() => new Error('Server error')));
@@ -240,5 +331,120 @@ describe('AdminDashboardsService', () => {
       expect(metrics.courseBalances.length).toBe(1);
     });
     expect(mockAccountingSource.getAccountingData).toHaveBeenCalledWith('2026-10-18', '2026-10-25');
+  });
+
+  it('should fetch market metrics from M1 market sales summary', () => {
+    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(metrics => {
+      expect(metrics.coursesWithSales).toBe(3);
+      expect(metrics.totalSales).toBe(15);
+      expect(metrics.confirmedOrders).toBe(14);
+      expect(metrics.failedOrders).toBe(1);
+      expect(metrics.grossRevenue).toBe(4500);
+      expect(metrics.activeOffers).toBe(8);
+      expect(metrics.orderStatusDistribution).toEqual([
+        { label: 'CONFIRMED', value: 14 },
+        { label: 'FAILED', value: 1 },
+      ]);
+    });
+  });
+
+  it('HttpAdminAccountingSource should call API.accountingEconomySummary and map metrics', () => {
+    const source = TestBed.inject(HttpAdminAccountingSource);
+    mockHttp.get.mockReturnValueOnce(
+      of({
+        cohorts: { withAccounts: 5 },
+        coins: {
+          earned: 500,
+          spent: 200,
+          inCirculation: 300,
+          reserved: 50,
+          averagePerStudent: 30,
+        },
+        lives: { lostTotal: 8, studentsWithoutLives: 2, averagePerStudent: 3 },
+      }),
+    );
+
+    source.getAccountingData('2026-10-18', '2026-10-25').subscribe(data => {
+      expect(data.totalCoins).toBe(300);
+      expect(data.coinsInCirculation).toBe(300);
+      expect(data.coinsEarned).toBe(500);
+      expect(data.coinsSpent).toBe(200);
+      expect(data.cohortsWithAccounts).toBe(5);
+      expect(data.totalLives).toBe(8);
+      expect(data.studentsWithoutLives).toBe(2);
+    });
+  });
+  it('should pass courseId parameter to course cohorts summary and filter catalog entries when courseId is provided', () => {
+    service.getCourseMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
+      expect(metrics.totalCourses).toBe(1);
+      expect(metrics.activeCourses).toBe(1);
+      expect(metrics.statusDistribution).toEqual([{ label: 'ACTIVE', value: 1 }]);
+    });
+    TestBed.flushEffects();
+
+    expect(mockHttp.get).toHaveBeenCalledWith(API.courseCohortsSummary, expect.anything());
+    const lastCall = mockHttp.get.mock.calls.at(-1);
+    const options = lastCall?.[1] as { params?: { get(key: string): string | null } } | undefined;
+    expect(options?.params?.get('courseId')).toBe('c1');
+  });
+
+  it('should pass courseId parameter to user admin stats when courseId is provided', () => {
+    service.getUserMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
+      expect(metrics.totalUsers).toBe(2);
+    });
+
+    expect(mockHttp.get).toHaveBeenCalledWith(API.adminUserStats, expect.anything());
+    const lastCall = mockHttp.get.mock.calls.at(-1);
+    const options = lastCall?.[1] as { params?: { get(key: string): string | null } } | undefined;
+    expect(options?.params?.get('courseId')).toBe('c1');
+  });
+
+  it('should fallback to participants endpoint when user admin stats fails with courseId', () => {
+    mockHttp.get.mockImplementation((url: string) => {
+      if (url === API.adminUserStats) {
+        return throwError(() => new Error('U1 error'));
+      }
+      if (url.includes('/participants')) {
+        return of({
+          totalElements: 3,
+          content: [
+            { id: 'p1', role: 'STUDENT', status: 'ACTIVE' },
+            { id: 'p2', role: 'STUDENT', status: 'ACTIVE' },
+            { id: 'p3', role: 'PROFESSOR', status: 'INACTIVE' },
+          ],
+        });
+      }
+      return of({});
+    });
+
+    service.getUserMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
+      expect(metrics.totalUsers).toBe(3);
+      expect(metrics.activeUsers).toBe(2);
+      expect(metrics.roleDistribution).toEqual([
+        { label: 'STUDENT', value: 2 },
+        { label: 'PROFESSOR', value: 1 },
+      ]);
+      expect(metrics.statusDistribution).toEqual([
+        { label: 'ACTIVE', value: 2 },
+        { label: 'INACTIVE', value: 1 },
+      ]);
+    });
+  });
+
+  it('should pass courseId parameter to accounting source when courseId is provided', () => {
+    service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
+    expect(mockAccountingSource.getAccountingData).toHaveBeenCalledWith(
+      '2026-10-18',
+      '2026-10-25',
+      'c1',
+    );
+  });
+
+  it('should pass courseId parameter to market sales summary when courseId is provided', () => {
+    service.getMarketMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
+    expect(mockHttp.get).toHaveBeenCalledWith(API.marketSalesSummary, expect.anything());
+    const lastCall = mockHttp.get.mock.calls.at(-1);
+    const options = lastCall?.[1] as { params?: { get(key: string): string | null } } | undefined;
+    expect(options?.params?.get('courseId')).toBe('c1');
   });
 });
