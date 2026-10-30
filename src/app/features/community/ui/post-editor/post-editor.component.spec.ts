@@ -374,13 +374,6 @@ describe('PostEditorComponent', () => {
     expect(component.forumId()).toBe('f-1');
   });
 
-  it('does not offer the agent the teacher turned off', () => {
-    fixture.componentRef.setInput('agentAvailable', false);
-    fixture.detectChanges();
-
-    expect((fixture.nativeElement as HTMLElement).querySelector('.agent-mention')).toBeNull();
-  });
-
   it('offers to mention the course agent, never in a challenge resolution', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const mention = (): HTMLButtonElement | null =>

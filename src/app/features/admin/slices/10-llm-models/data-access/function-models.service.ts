@@ -471,7 +471,7 @@ export class FunctionModelsService {
 
   /**
    * Whether the course @agente answers the mentions of the course channel and the forums.
-   * On when the course never turned it off.
+   * Off when the course never turned it on.
    *
    * @param courseId the course, or `undefined` to skip the read
    */

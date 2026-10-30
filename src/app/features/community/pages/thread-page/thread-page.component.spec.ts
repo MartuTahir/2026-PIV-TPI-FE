@@ -1,5 +1,4 @@
 import '@angular/compiler';
-import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -25,7 +24,6 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import {
   AgentNote,
   FeedItem,
@@ -42,7 +40,6 @@ import { ReportButtonComponent } from '../../ui/report-button/report-button.comp
 import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
-  const agentAvailable = signal(true);
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
@@ -323,7 +320,6 @@ describe('ThreadPageComponent', () => {
     vi.unstubAllGlobals();
   });
   beforeEach(async () => {
-    agentAvailable.set(true);
     // The text preview of an attachment reads its file with fetch.
     vi.stubGlobal(
       'fetch',
@@ -390,10 +386,6 @@ describe('ThreadPageComponent', () => {
       imports: [ThreadPageComponent],
       providers: [
         CommunityStore,
-        {
-          provide: AgentAvailabilityService,
-          useValue: { availability: (): Signal<boolean> => agentAvailable.asReadonly() },
-        },
         provideFakeI18n(fakeDictionary),
         provideRouter([]),
         { provide: CommunityService, useValue: communityService },
@@ -1923,14 +1915,6 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.getPostThread).toHaveBeenCalledTimes(3);
       expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-    });
-
-    it('keeps the agent out when the teacher turned it off', async () => {
-      agentAvailable.set(false);
-      const host = await load(mockPost);
-
-      expect(component.canMentionAgent()).toBe(false);
-      expect(host.querySelector('.agent-hint')).toBeNull();
     });
 
     it('keeps the agent out of a challenge resolution', async () => {

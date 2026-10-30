@@ -25,15 +25,9 @@ import {
   AGENT_MENTION_NAME,
   AGENT_ROLE,
 } from '../../../../shared/agent/agent.models';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { ChatAudioPlaybackService } from '../../data-access/chat-audio-playback.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
-import {
-  ReplyQuote,
-  ReplyQuoteContext,
-  quoteOf,
-  referenceTo,
-} from '../../data-access/chat-reply.logic';
+import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
 import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
@@ -42,7 +36,6 @@ import { ChatStompService } from '../../data-access/chat-stomp.service';
 import {
   CHAT_AUDIO_MAX_BYTES,
   CourseChannelStatus,
-  LocalChatMessage,
   normalizeCourseChannel,
 } from '../../data-access/chat.models';
 import { ChatRecordedAudio } from '../../ui/chat-audio-recorder/chat-audio-recorder.component';
@@ -192,11 +185,6 @@ export class CourseChannelPageComponent {
   });
 
   readonly courseChannelResource = this.chat.courseChannel(() => this.courseId());
-
-  /** Whether the teacher left the course @agente on, so the mentions offer it. */
-  private readonly agentAvailable = inject(AgentAvailabilityService).availability(() =>
-    this.courseId(),
-  );
   readonly historyResource = this.chat.history(
     () => this.channelId(),
     () => this.aroundMessageId(),
@@ -298,9 +286,6 @@ export class CourseChannelPageComponent {
       const role = this.roleFor(member.userId);
       return name && role ? [{ userId: member.userId, name, role }] : [];
     });
-    if (!this.agentAvailable()) {
-      return people;
-    }
     // The course @agente answers in the channel when someone writes "@agente".
     return [{ userId: AGENT_CANDIDATE_ID, name: AGENT_MENTION_NAME, role: AGENT_ROLE }, ...people];
   });
@@ -328,28 +313,6 @@ export class CourseChannelPageComponent {
     return { authorName: quote.authorName, text: quote.text ?? '' };
   });
 
-  /**
-   * The quote of an answered message. The chat may send the answered message as unavailable (the
-   * agent answers it from llm-service), while that message is right above in the loaded history:
-   * then it is quoted from there. An agent answer without it shows no quote, not "unavailable".
-   */
-  private replyQuote(message: LocalChatMessage): ReplyQuote | undefined {
-    const reference = message.replyTo;
-    if (!reference) {
-      return undefined;
-    }
-    if (!reference.available) {
-      const parent = this.channelState.messages().find(item => item.id === reference.messageId);
-      if (parent) {
-        return quoteOf(referenceTo(parent), this.quoteContext());
-      }
-      if (message.agent) {
-        return undefined;
-      }
-    }
-    return quoteOf(reference, this.quoteContext());
-  }
-
   readonly messages = computed<CourseChannelMessage[]>(() => {
     const reportedIds = this.channelState.reportedMessageIds();
     const clearedIds = this.channelState.clearedReportIds();
@@ -370,7 +333,7 @@ export class CourseChannelPageComponent {
       displayMessage: message.displayMessage,
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
-      replyTo: this.replyQuote(message),
+      replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
       reported: reportedIds.has(message.id || message.clientMessageId),
       conductBlock: message.conductBlock === true,
       review: reportedIds.has(message.id || message.clientMessageId)

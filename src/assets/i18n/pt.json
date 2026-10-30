@@ -16920,7 +16920,7 @@
         "title": "Agente de curso",
         "lede": "Quando alguém escreve @agente no canal do curso ou em um fórum, o agente responde com o material do curso que todos os alunos veem e cita suas fontes.",
         "switch": "O agente responde no canal e nos fóruns",
-        "hint": "Desativado: o @agente não aparece para ser mencionado no canal nem nos fóruns do curso.",
+        "hint": "Desativado: ninguém no curso pode usar o @agente.",
         "turnedOn": "O agente ficou ativado no curso",
         "turnedOff": "O agente ficou desativado no curso",
         "saveError": "Não foi possível alterar o agente do curso. Tente novamente.",
