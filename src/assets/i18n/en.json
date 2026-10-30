@@ -127,6 +127,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "We couldn't find that message. It may have been deleted; refresh the conversation.",
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "This message is under retention and can't be edited or deleted. Ask an administrator if you need to change it.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Your message request is still waiting for the other person's reply. You can't write more until they accept it.",
+      "NOTIFICATIONS_CHAT_REQUEST_DECLINED": "The message could not be sent because the person declined your request.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "We couldn't find that message request. It may already be resolved; refresh the list.",
       "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "That request was already accepted, so it can't be declined. If you don't want messages from that person, you can block them.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "We couldn't find that person. Check the name or student ID and try again.",
@@ -7696,6 +7697,7 @@
         "admin": "Administrator"
       },
       "unknownPerson": "Person",
+      "requestPending": "Pending",
       "loading": "Loading conversations…",
       "error": {
         "title": "We could not load your chats",

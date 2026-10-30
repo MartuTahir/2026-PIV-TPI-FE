@@ -13,9 +13,16 @@ import type {
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
+import { ChatMessageRequestsService } from './chat-message-requests.service';
 import { ChatMuteService } from './chat-mute.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
-import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
+import type {
+  GroupRowsArgs,
+  IndividualRowsArgs,
+  PanelCourse,
+  PanelRow,
+  PendingRecipient,
+} from './chat-panel.logic';
 import {
   courseTag,
   courseUnread,
@@ -98,6 +105,7 @@ export class ChatPanelDataService {
   private readonly directory = inject(ChatPeopleDirectory);
   private readonly platformDirectory = inject(PlatformDirectoryService);
   private readonly mute = inject(ChatMuteService);
+  private readonly messageRequests = inject(ChatMessageRequestsService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
@@ -427,6 +435,7 @@ export class ChatPanelDataService {
       nameOf: (userId: string): string | null => this.directory.nameOf(userId),
       roleOf: (userId: string): string | null => this.directory.roleOf(userId),
       locale: this.i18n.locale(),
+      pendingRecipients: this.pendingRecipients(),
     };
     const courseRows = this.courses().flatMap(course =>
       individualRows({ ...shared, courseId: course.id }).map(row => ({
@@ -436,6 +445,18 @@ export class ChatPanelDataService {
     );
     const unbound = individualRows({ ...shared, courseId: null });
     return [...courseRows, ...unbound];
+  }
+
+  /** Who each room with an unanswered request of the caller waits for, by room id. */
+  private pendingRecipients(): ReadonlyMap<string, PendingRecipient> {
+    return new Map(
+      this.messageRequests
+        .sent()
+        .map(request => [
+          request.channelId,
+          { recipientId: request.recipientId, recipientName: request.recipientName },
+        ]),
+    );
   }
 
   /**

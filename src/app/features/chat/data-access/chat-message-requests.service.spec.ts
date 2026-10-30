@@ -8,6 +8,7 @@ import {
   MessageRequestFolder,
   MessageRequestOutcome,
   MessageRequestPage,
+  SentMessageRequestPage,
 } from './chat.models';
 import { ChatService } from './chat.service';
 
@@ -30,7 +31,21 @@ class ChatServiceStub {
     INBOX: of({ content: [request('r-1', 'INBOX'), request('r-2', 'INBOX')], totalElements: 2 }),
     SPAM: of({ content: [request('r-9', 'SPAM')], totalElements: 1 }),
   };
+  sentPage: Observable<SentMessageRequestPage> = of({
+    content: [
+      {
+        requestId: 's-1',
+        channelId: 'room-s-1',
+        recipientId: 'bruno',
+        recipientName: 'Bruno Alumno',
+        preview: 'Hola Bruno',
+        requestedAt: '2026-10-23T12:00:00Z',
+      },
+    ],
+    totalElements: 1,
+  });
   readonly conversations = { reload: vi.fn() };
+  readonly sentMessageRequests = vi.fn((): Observable<SentMessageRequestPage> => this.sentPage);
   readonly messageRequests = vi.fn(
     (folder: MessageRequestFolder): Observable<MessageRequestPage> => this.pages[folder],
   );
@@ -58,6 +73,23 @@ describe('ChatMessageRequestsService', () => {
     expect(service.inbox().requests.map(item => item.requestId)).toEqual(['r-1', 'r-2']);
     expect(service.inbox().total).toBe(2);
     expect(service.spam().total).toBe(1);
+  });
+
+  it('reads the requests the caller sent, to name the rooms still waiting for an answer', () => {
+    service.load();
+
+    expect(service.sent().map(item => [item.channelId, item.recipientName])).toEqual([
+      ['room-s-1', 'Bruno Alumno'],
+    ]);
+  });
+
+  it('keeps the sent requests on screen when reading them again fails', () => {
+    service.loadSent();
+    chat.sentPage = throwError(() => new Error('nope'));
+
+    service.loadSent();
+
+    expect(service.sent()).toHaveLength(1);
   });
 
   it('keeps a folder on screen when reading it again fails', () => {

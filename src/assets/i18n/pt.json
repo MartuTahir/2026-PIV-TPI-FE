@@ -127,6 +127,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "Não encontramos essa mensagem. Pode ter sido removido; atualize a conversa.",
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "Esta mensagem está sob retenção e não pode ser editada nem excluída. Consulte um administrador se precisar alterá-la.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Sua solicitação de mensagem continua aguardando a resposta da outra pessoa. Você não pode escrever mais até ela aceitar.",
+      "NOTIFICATIONS_CHAT_REQUEST_DECLINED": "Não foi possível enviar a mensagem porque a pessoa recusou sua solicitação.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "Não encontramos essa solicitação de mensagem. Pode já ter sido resolvido; atualize a lista.",
       "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "Essa solicitação já foi aceita, então não pode ser rejeitada. Se você não quiser receber mensagens dessa pessoa, pode bloqueá-la.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "Não encontramos essa pessoa. Confira o nome ou a matrícula e tente de novo.",
@@ -7695,6 +7696,7 @@
         "admin": "Administrador"
       },
       "unknownPerson": "Pessoa",
+      "requestPending": "Pendente",
       "loading": "Carregando conversas…",
       "error": {
         "title": "Não foi possível carregar seus bate-papos",

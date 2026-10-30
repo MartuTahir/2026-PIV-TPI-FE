@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, finalize, map, tap } from 'rxjs';
 
-import { MessageRequest, MessageRequestFolder } from './chat.models';
+import { MessageRequest, MessageRequestFolder, SentMessageRequest } from './chat.models';
 import { ChatService } from './chat.service';
 
 /** Requests and how many there are in all, for one folder. */
@@ -25,6 +25,7 @@ export class ChatMessageRequestsService {
   private readonly inboxState = signal<FolderState>(EMPTY_FOLDER);
   private readonly spamState = signal<FolderState>(EMPTY_FOLDER);
   private readonly pendingState = signal<ReadonlySet<string>>(new Set());
+  private readonly sentState = signal<readonly SentMessageRequest[]>([]);
 
   /** Requests from people who share a course with the caller. */
   readonly inbox = this.inboxState.asReadonly();
@@ -32,11 +33,22 @@ export class ChatMessageRequestsService {
   readonly spam = this.spamState.asReadonly();
   /** Ids of the requests whose answer is in flight. */
   readonly pending = this.pendingState.asReadonly();
+  /** Requests the caller sent that nobody has answered yet, one per room. */
+  readonly sent = this.sentState.asReadonly();
 
-  /** Reads both folders again. A failed folder keeps what is on screen. */
+  /** Reads both folders and the sent requests again. A failed read keeps what is on screen. */
   load(): void {
     this.loadFolder('INBOX');
     this.loadFolder('SPAM');
+    this.loadSent();
+  }
+
+  /** Reads the requests the caller sent again, after sending one or when the panel opens. */
+  loadSent(): void {
+    this.chat.sentMessageRequests().subscribe({
+      next: page => this.sentState.set(page.content),
+      error: () => undefined,
+    });
   }
 
   /** Accepts a request and answers the room both people may now write in. */
@@ -52,7 +64,7 @@ export class ChatMessageRequestsService {
     );
   }
 
-  /** Declines a request. The requester is never told. */
+  /** Declines a request. The back tells the requester through their bell. */
   decline(requestId: string): Observable<void> {
     this.setPending(requestId, true);
     return this.chat.declineMessageRequest(requestId).pipe(

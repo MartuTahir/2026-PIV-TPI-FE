@@ -109,7 +109,9 @@ class ChatMessageRequestsServiceStub {
     total: 0,
   });
   readonly pending = signal<ReadonlySet<string>>(new Set());
+  readonly sent = signal<readonly never[]>([]);
   readonly load = vi.fn();
+  readonly loadSent = vi.fn();
   readonly accept = vi.fn((): Observable<string> => of('room-r-1'));
   readonly decline = vi.fn((): Observable<void> => of(undefined));
 }

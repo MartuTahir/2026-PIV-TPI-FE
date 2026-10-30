@@ -127,6 +127,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "No encontramos ese mensaje. Puede haber sido eliminado; actualizá la conversación.",
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "Este mensaje está bajo retención y no se puede editar ni eliminar. Consultá con un administrador si necesitás cambiarlo.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Tu solicitud de mensaje sigue esperando la respuesta de la otra persona. No podés escribir más hasta que la acepte.",
+      "NOTIFICATIONS_CHAT_REQUEST_DECLINED": "No se pudo enviar el mensaje porque la persona rechazó tu solicitud.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "No encontramos esa solicitud de mensaje. Puede que ya se haya resuelto; actualizá la lista.",
       "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "Esa solicitud ya fue aceptada, así que no se puede rechazar. Si no querés recibir mensajes de esa persona, podés bloquearla.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "No encontramos a esa persona. Revisá el nombre o el legajo e intentá de nuevo.",
@@ -7696,6 +7697,7 @@
         "admin": "Administrador"
       },
       "unknownPerson": "Persona",
+      "requestPending": "Pendiente",
       "loading": "Cargando conversaciones…",
       "error": {
         "title": "No pudimos cargar tus chats",

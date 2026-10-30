@@ -45,6 +45,15 @@ export interface PanelRow {
   readonly unread: number;
   /** Whether the person silenced the notices of the room (HU3/17). */
   readonly muted: boolean;
+  /** Whether the room waits for the other person to accept the caller's message request. */
+  readonly requestPending?: boolean;
+}
+
+/** The person a sent message request is waiting for, found by the room of the request. */
+export interface PendingRecipient {
+  readonly recipientId: string;
+  /** Display name Users gave, or null. */
+  readonly recipientName: string | null;
 }
 
 /** Everything the individual tab needs to build its rows. */
@@ -65,6 +74,11 @@ export interface IndividualRowsArgs {
   readonly roleOf: (userId: string) => string | null;
   /** Locale that orders the names; the default language when omitted. */
   readonly locale?: string;
+  /**
+   * Sent requests nobody answered yet, by room id. The other person joins the room only on
+   * accepting, so a pending room has no counterpart among its members: this names it.
+   */
+  readonly pendingRecipients?: ReadonlyMap<string, PendingRecipient>;
 }
 
 /** Everything the group tab needs to build its row. */
@@ -141,17 +155,22 @@ export function individualRows(args: IndividualRowsArgs): readonly PanelRow[] {
     ) {
       continue;
     }
-    const counterpartId = counterpartOf(conversation, args.selfId);
+    const waitingFor = args.pendingRecipients?.get(conversation.id);
+    const counterpartId =
+      counterpartOf(conversation, args.selfId) ?? waitingFor?.recipientId ?? null;
     rows.push({
       key: `direct:${conversation.id}`,
       target: { kind: 'direct', conversationId: conversation.id },
-      title: counterpartId ? args.nameOf(counterpartId) : null,
+      title: counterpartId
+        ? (args.nameOf(counterpartId) ?? waitingFor?.recipientName ?? null)
+        : null,
       peerId: counterpartId,
       isGroup: false,
       isProfessor: counterpartId ? args.roleOf(counterpartId) === 'PROFESSOR' : false,
       memberCount: null,
       unread: args.unread.get(conversation.id) ?? 0,
       muted: args.muted.get(conversation.id) ?? conversation.muted,
+      ...(waitingFor ? { requestPending: true } : {}),
     });
   }
   return rows.sort((a, b) => compareRows(a, b, args.locale));

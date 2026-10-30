@@ -125,6 +125,11 @@
                     {{ row.courseTag }}
                   </generic-badge>
                 }
+                @if (row.requestPending) {
+                  <generic-badge tone="gold" appearance="soft" size="sm" class="conv-pending">
+                    {{ 'chat.panel.requestPending' | t }}
+                  </generic-badge>
+                }
                 @if (row.muted) {
                   <generic-badge tone="neutral" size="sm" class="conv-muted">
                     {{ 'chat.panel.mutedIndicator' | t }}

@@ -681,6 +681,7 @@ export class ChatPanelPageComponent {
         next: () => {
           this.firstMessageTo.set(null);
           this.chat.conversations.reload();
+          this.requests.loadSent();
           this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name }));
         },
         error: (error: unknown) =>
