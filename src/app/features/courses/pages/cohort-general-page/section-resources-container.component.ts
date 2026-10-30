@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,7 +28,6 @@ import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
@@ -494,12 +494,10 @@ export class SectionResourcesContainerComponent {
     }
     return map;
   });
-  // Quiet: a failed read is the callout of this section, with its retry, not also a toast.
   readonly contentsResource = this.contentService.listContents(
     () => this.courseCohortId(),
     () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
     () => this.roadmapOnly(),
-    { quiet: true },
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
     const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
@@ -620,27 +618,20 @@ export class SectionResourcesContainerComponent {
     this.nodes()?.openUnitRules();
   }
 
-  /** Opens a file the roadmap nodes list points at by its content id. */
-  askRemoveResource(contentId: string): void {
-    this.removeResource(contentId);
-  }
-
-  /**
-   * Deletes a material of the section listed as a pending node (a Courses content). A one-off
-   * action: a failure is the global toast.
-   */
+  /** Deletes a material of the section listed as a pending node (a Courses content). */
   removeResource(contentId: string): void {
     this.contentService.deleteContent(contentId).subscribe({
       next: () => this.contentsResource.reload(),
-      // Handled: the global toast already told why.
-      error: () => undefined,
+      error: () => this.fileOpenError.set(this.i18n.t('courses.resources.removeError')),
     });
   }
 
+  /** Opens a file the roadmap nodes list points at by its content id. */
   openFileById(contentId: string): void {
     const content = this.contents().find(item => item.id === contentId);
     if (content) this.openFile(content);
   }
+  readonly fileOpenError = signal('');
 
   constructor() {
     // Read-only viewers have no course status widget opening the store: open it here so the
@@ -651,9 +642,8 @@ export class SectionResourcesContainerComponent {
     });
 
     effect(() => {
-      // The interceptor rethrows the answer as an `ApiError`: read the status with `errorStatus`.
-      const status = errorStatus(this.contentsResource.error());
-      if (status === 403 || status === 404) {
+      const error = this.contentsResource.error();
+      if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
         this.sectionsService?.invalidateListingCache();
       }
     });

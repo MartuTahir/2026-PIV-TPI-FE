@@ -33,7 +33,6 @@ import { RichContentComponent } from '../../ui/rich-content/rich-content.compone
 import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { resourceCountOf } from '../../data-access/section-resource-counts';
-import { SectionsService } from '../../data-access/sections.service';
 import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
@@ -138,7 +137,6 @@ export class GeneralSectionCardComponent {
    * Courses section where a new reading waits for the teacher, back from uploading its resource.
    * Read once: the draft is taken as soon as the node editor of that section shows up.
    */
-  private readonly sectionsService = inject(SectionsService);
   private readonly waitingDraftSectionId = inject(NodeDraftStorage).waitingCourseSectionId();
 
   /**
@@ -157,34 +155,10 @@ export class GeneralSectionCardComponent {
     return false;
   });
 
-  readonly settingsResource = this.sectionsService.getSectionSettings(() =>
-    this.sectionExpanded() ? this.section().id : undefined,
-  );
-
   /** HTML or plain text body for the expanded section body. */
   readonly sectionContent = computed(() => {
-    const settings = this.settingsResource.value();
-    const settingsHtml = settings?.content?.html;
-    if (settingsHtml) {
-      return settingsHtml;
-    }
-    const sectionHtml = this.section().settings.content.html;
-    if (sectionHtml) {
-      return sectionHtml;
-    }
-    return this.section().description ?? '';
+    return this.section().settings.content.html || this.section().description || '';
   });
-
-  readonly sectionFormat = computed(() => {
-    const settings = this.settingsResource.value();
-    const format = settings?.content?.format ?? this.section().settings.content.format ?? 'HTML';
-    return format.toUpperCase();
-  });
-
-  hasHtmlTags(content: string | null | undefined): boolean {
-    if (!content) return false;
-    return /<[a-z/!]|&lt;[a-z/!]/i.test(content);
-  }
 
   readonly sectionExpanded = linkedSignal({
     source: () => ({

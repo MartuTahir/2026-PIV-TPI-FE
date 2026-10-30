@@ -48,13 +48,15 @@ export class CohortContextFacade {
   /** Whether a code regeneration request is in flight. */
   readonly isRegeneratingCode = signal<boolean>(false);
 
+  /** Error message if the last code regeneration request failed. */
+  readonly regenerateCodeError = signal<string>('');
+
   /** Whether a custom invitation code is being saved. */
   readonly isSavingCode = signal<boolean>(false);
 
   /** Error message if the last custom invitation code request failed. */
   readonly saveCodeError = signal<string>('');
 
-  /** Whether a cohort is currently loaded in context. */
   /** Reactive counter incremented when participants/professors are mutated to notify views. */
   readonly participantsRefreshTrigger = signal<number>(0);
 
@@ -63,6 +65,7 @@ export class CohortContextFacade {
     this.participantsRefreshTrigger.update(count => count + 1);
   }
 
+  /** Whether a cohort is currently loaded in context. */
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
   /** Whether the cohort is archived, which leaves it read-only for everyone (US-06, CA6). */
@@ -165,7 +168,7 @@ export class CohortContextFacade {
     this.error.set(null);
 
     this.loadSubscription = this.coursesService
-      .getCohortById(cohortId, { quiet: true })
+      .getCohortById(cohortId)
       .pipe(
         tap(detail => {
           this.cohort.set(detail);
@@ -240,7 +243,6 @@ export class CohortContextFacade {
   /**
    * Replaces the invitation code of the active cohort. The previous code
    * stops working immediately; students already enrolled are unaffected.
-   * A one-off action: its failure is the interceptor's toast, nothing else.
    */
   regenerateInvitationCode(): void {
     const cohortId = this.cohort()?.id;
@@ -249,12 +251,16 @@ export class CohortContextFacade {
     }
 
     this.isRegeneratingCode.set(true);
+    this.regenerateCodeError.set('');
 
     this.coursesService
       .regenerateInvitationCode(cohortId)
       .pipe(
         tap(updated => this.applyInvitationCode(cohortId, updated)),
-        catchError(() => of(null)),
+        catchError((err: unknown) => {
+          this.regenerateCodeError.set(this.errorMessage(err, 'courses.layout.regenerateError'));
+          return of(null);
+        }),
         finalize(() => {
           this.isRegeneratingCode.set(false);
         }),
