@@ -246,6 +246,70 @@ describe('BreadcrumbService', () => {
 
       expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
     });
+
+    it('is dropped after the crumbs a page binds before the routes, so the section is said once', async () => {
+      const { service, router } = titled();
+      await router.navigateByUrl('/courses/7/settings');
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'before'),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Ajustes',
+      ]);
+    });
+
+    it('is dropped from the course market trail, under the course the course layout binds', async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'courses',
+              title: 'Cursos',
+              children: [
+                {
+                  path: ':id',
+                  component: PageStub,
+                  children: [
+                    {
+                      path: 'market',
+                      title: 'Mercado',
+                      children: [
+                        { path: 'catalog', component: PageStub },
+                        { path: 'goals/:goalId', component: PageStub, title: 'Meta' },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ]),
+          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        ],
+      });
+      const service = TestBed.inject(BreadcrumbService);
+      const router = TestBed.inject(Router);
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'before'),
+      );
+
+      await router.navigateByUrl('/courses/7/market/catalog');
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Mercado',
+      ]);
+
+      await router.navigateByUrl('/courses/7/market/goals/9');
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Mercado',
+        'Meta',
+      ]);
+    });
   });
 
   describe('parent crumb named by the page', () => {
