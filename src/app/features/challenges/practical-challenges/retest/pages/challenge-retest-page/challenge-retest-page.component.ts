@@ -15,7 +15,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, switchMap, takeWhile, tap, timer } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
@@ -26,6 +25,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 import {
   CreateRetestRequest,
@@ -69,7 +69,7 @@ type FailureKey =
   selector: 'tpi-challenge-retest-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -81,8 +81,8 @@ type FailureKey =
     TPipe,
   ],
   template: `
-    <generic-back-link
-      [link]="['/challenges', 'practical', 'edit', challengeId()]"
+    <app-back-link
+      [to]="['/challenges', 'practical', 'edit', challengeId()]"
       [label]="'challengeRetest.back' | t"
     />
     <h1>{{ 'challengeRetest.title' | t }}</h1>
