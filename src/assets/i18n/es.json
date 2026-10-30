@@ -26406,7 +26406,7 @@
         "okButtonEmpty": "Crear",
         "cancel": "Cancelar"
       },
-      "importDialog": {
+      "importDrawer": {
         "title": "Importar pruebas desde un archivo",
         "help": "Cargá muchas pruebas de una vez con un archivo .json o .csv. Cada fila define nombre, {{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad. No hace falta un ID: el sistema se lo asigna. Si ponés una ref y esa prueba ya existe, se actualiza en vez de duplicarse, así podés volver a importar el mismo archivo sin crear copias.",
         "downloadJson": "Descargar plantilla JSON",
