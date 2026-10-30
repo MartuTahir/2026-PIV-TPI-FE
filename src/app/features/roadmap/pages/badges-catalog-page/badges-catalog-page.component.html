@@ -10,7 +10,10 @@
 } @else {
   <header class="catalog-header">
     <div class="catalog-heading">
-      <generic-title [level]="1">{{ 'badges.catalog.bar' | t }}</generic-title>
+      <div class="catalog-title">
+        <generic-title [level]="1">{{ 'badges.catalog.bar' | t }}</generic-title>
+        <app-help-hint [topic]="help.teacherBadges" />
+      </div>
       @if (!loadError() && !loading()) {
         <generic-subtitle class="catalog-count">
           {{ 'badges.catalog.total' | t: { n: badges().length } }}

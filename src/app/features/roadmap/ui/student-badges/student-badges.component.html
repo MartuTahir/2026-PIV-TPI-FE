@@ -103,7 +103,7 @@
         >
           <ng-template genericTableCell="name" let-row>
             @if (badgeOf(row); as b) {
-              <div class="row-name">
+              <div class="row-name row-locked">
                 @if (rowImage(b); as url) {
                   <img class="row-insignia" [src]="url" alt="" />
                 } @else {

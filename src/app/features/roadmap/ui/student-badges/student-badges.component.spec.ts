@@ -1,6 +1,6 @@
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
-import { signal } from '@angular/core';
+import { type WritableSignal, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -114,6 +114,18 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     expect(el.textContent).toContain('Variables y tipos');
     expect(el.textContent).toContain('Unidad 1');
     expect(el.textContent).not.toContain('nodo elegido');
+  });
+
+  it('draws the pending badges of the list as locked, like the cards, and the earned ones in color', async () => {
+    const { fixture, el } = await render();
+    (fixture.componentInstance as unknown as { view: WritableSignal<string> }).view.set('list');
+    fixture.detectChanges();
+
+    const tables = el.querySelectorAll('generic-table');
+
+    expect(tables).toHaveLength(2);
+    expect(tables[0].querySelector('.row-name')?.classList.contains('row-locked')).toBe(false);
+    expect(tables[1].querySelector('.row-name')?.classList.contains('row-locked')).toBe(true);
   });
 
   describe('detail of a badge', () => {

@@ -19,7 +19,11 @@ describe('BADGES_CATALOG_HELP_TOPICS', () => {
   const topics = Object.values(BADGES_CATALOG_HELP_TOPICS);
 
   it('explains the editable teacher badges and what the badges are for', () => {
-    expect(Object.keys(BADGES_CATALOG_HELP_TOPICS)).toEqual(['teacherBadge', 'studentBadges']);
+    expect(Object.keys(BADGES_CATALOG_HELP_TOPICS)).toEqual([
+      'teacherBadge',
+      'teacherBadges',
+      'studentBadges',
+    ]);
   });
 
   for (const topic of topics) {

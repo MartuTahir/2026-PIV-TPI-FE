@@ -3533,6 +3533,11 @@
         "teacherBadge": {
           "title": "Insignia editable",
           "step1": "Insignia creada por un profesor; puede editarse."
+        },
+        "purpose": {
+          "title": "Para qué sirven las insignias",
+          "step1": "Las insignias reconocen lo que logran los alumnos en el curso: avanzar, jugar bien o completar ciertos nodos.",
+          "step2": "Sirven para desempatar en el ranking: si dos alumnos tienen el mismo XP, queda arriba quien tiene más insignias; después se mira quién perdió menos vidas."
         }
       },
       "categoryExplanation": {

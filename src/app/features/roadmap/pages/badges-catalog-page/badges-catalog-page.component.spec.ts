@@ -208,6 +208,18 @@ describe('BadgesCatalogPageComponent', () => {
       );
     });
 
+    it('gives the teacher the same info button beside the title of the catalog', async () => {
+      await setup([SAMPLE_BADGE], 'TEACHER');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+
+      const hint = harness.routeNativeElement!.querySelector('.catalog-title app-help-hint');
+
+      expect(hint?.querySelector('button')?.getAttribute('aria-label')).toContain(
+        'Para qué sirven las insignias',
+      );
+    });
+
     it('has a link back to the course, which the teacher does not need', async () => {
       await setup([SAMPLE_BADGE], 'STUDENT');
       await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
@@ -1833,10 +1845,12 @@ describe('BadgesCatalogPageComponent', () => {
         'Eliminar la insignia Coleccionista',
       );
       const helpButton = harness.routeNativeElement!.querySelector<HTMLButtonElement>(
-        'app-help-hint button[aria-haspopup="dialog"]',
+        '.catalog-item app-help-hint button[aria-haspopup="dialog"]',
       );
       expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Insignia editable');
-      expect(harness.routeNativeElement!.querySelectorAll('app-help-hint')).toHaveLength(1);
+      expect(
+        harness.routeNativeElement!.querySelectorAll('.catalog-item app-help-hint'),
+      ).toHaveLength(1);
       expect(helpButton?.closest('.catalog-card-title')).not.toBeNull();
       expect(buttons[0].closest('.catalog-tags')).not.toBeNull();
     });

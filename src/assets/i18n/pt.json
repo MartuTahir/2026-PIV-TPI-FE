@@ -3526,6 +3526,11 @@
         "teacherBadge": {
           "title": "Insígnia editável",
           "step1": "Insígnia criada por um professor; pode ser editada."
+        },
+        "purpose": {
+          "title": "Para que servem as insígnias",
+          "step1": "As insígnias reconhecem o que os alunos conquistam no curso: avançar, jogar bem ou concluir certos nós.",
+          "step2": "Servem para desempatar no ranking: se dois alunos têm o mesmo XP, fica acima quem tem mais insígnias; depois se vê quem perdeu menos vidas."
         }
       },
       "categoryExplanation": {

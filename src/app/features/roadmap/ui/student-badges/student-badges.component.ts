@@ -17,6 +17,7 @@ import {
   type InsigniaKind,
   GenericBadgeShowcase,
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericInsigniaIcon,
   GenericModal,
@@ -71,6 +72,7 @@ const VIEW_KEY = 'tpi.view.roadmap.mybadges';
   imports: [
     GenericBadgeShowcase,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericInsigniaIcon,
     GenericModal,
