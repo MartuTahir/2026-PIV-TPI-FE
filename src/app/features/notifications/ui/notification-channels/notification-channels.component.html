@@ -220,18 +220,6 @@
   </div>
 }
 
-<app-discord-return-drawer
-  [open]="discordReturnOpen()"
-  [busy]="confirmingDiscord()"
-  [expiresAt]="discordOAuth()?.expires_at ?? null"
-  [errorKey]="discordReturnError()"
-  [titleKey]="'notifications.discordReturn.userTitle'"
-  [helpKey]="'notifications.discordReturn.userHelp'"
-  (confirmed)="confirmDiscordReturn($event)"
-  (reopen)="reopenDiscordAuthorize()"
-  (closed)="onDiscordReturnClosed()"
-/>
-
 <app-notification-guide-drawer
   [(open)]="guideOpen"
   topic="channels"
