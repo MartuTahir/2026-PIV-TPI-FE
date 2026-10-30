@@ -3868,8 +3868,7 @@
       "admin": "Admin",
       "profile": "Profile",
       "economy": "Inventory",
-      "wallet": "Inventory",
-      "community": "Community"
+      "wallet": "Inventory"
     },
     "mainNav": "Main navigation",
     "more": "More",
