@@ -11928,7 +11928,18 @@
       "restoreError": "Não foi possível restaurar o valor do sistema. Tente novamente.",
       "restoreErrorTitle": "Não foi possível restaurar o valor",
       "saved": "O valor de {{ name }} foi salvo.",
-      "restored": "{{ name }} retornou ao valor do sistema."
+      "restored": "{{ name }} retornou ao valor do sistema.",
+      "searchLabel": "Pesquisar parâmetros",
+      "searchPlaceholder": "Pesquisar por nome ou chave (ex. PAR-12)...",
+      "statusFilterLabel": "Filtrar por estado",
+      "filter": {
+        "active": "Ativos",
+        "inactive": "Inativos",
+        "all": "Todos"
+      },
+      "statusBadge": {
+        "inactive": "Inativo"
+      }
     },
     "teacherPanel": {
       "help": {

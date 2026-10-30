@@ -52,6 +52,7 @@ describe('CourseParametersService', () => {
         name: 'Vidas iniciales y máximo',
         description: 'Vidas del tanque',
         valueType: 'OBJECT',
+        status: 'CONFIRMED',
         consumers: ['T08', 'T10'],
         constraints: { initial_lives: { min: 1, max: 10 } },
         globalValue: { initial_lives: 3, max_lives: 3 },
@@ -60,6 +61,17 @@ describe('CourseParametersService', () => {
         value: { initial_lives: 3, max_lives: 3 },
       },
     ]);
+  });
+
+  it('supports passing status filter to course-defaults request', () => {
+    let result: CourseParameterView[] = [];
+    service.courseDefaults('DEPRECATED').subscribe(views => (result = views));
+
+    const req = http.expectOne('/api/backoffice/parameters/course-defaults?status=DEPRECATED');
+    expect(req.request.params.get('status')).toBe('DEPRECATED');
+    req.flush([WIRE_PAR_12]);
+
+    expect(result.length).toBe(1);
   });
 
   it('reads a body that is not an array as no parameters', () => {
@@ -142,7 +154,7 @@ describe('BackofficeCourseParametersApi', () => {
     let result: CourseParameterView[] = [];
     api.getCourseParameters('course-1').subscribe(views => (result = views));
 
-    http.expectOne('/api/backoffice/parameters/course-defaults').flush([WIRE_PAR_12]);
+    http.expectOne('/api/backoffice/parameters/course-defaults?status=ALL').flush([WIRE_PAR_12]);
 
     expect(api.writable).toBe(false);
     expect(result.map(view => [view.key, view.mode])).toEqual([['PAR-12', 'DEFAULT']]);
