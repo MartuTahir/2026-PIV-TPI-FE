@@ -24,7 +24,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
@@ -354,7 +354,7 @@ export class ComposeQuizPageComponent {
   /** Whether the "Crear con IA" dialog is open. */
   readonly aiQuizOpen = signal(false);
   private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
-    initialValue: this.route?.snapshot.queryParamMap ?? null,
+    initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
   });
 
   /** What the last AI quiz added, to tell the professor to review it. */
