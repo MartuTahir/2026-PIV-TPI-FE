@@ -399,6 +399,23 @@ describe('TechnologySelectionStore', () => {
       });
     });
 
+    it('never sends how JavaScript executes once the type shows one file', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('javascript', true);
+      store.chooseFunction('BACKEND');
+      await settle();
+      http.match(URL);
+
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['javascript'],
+        challenge_type: 'BUG_HUNTING',
+      });
+    });
+
     it('still moves another type to SQL_QUERY when SQL is picked', async () => {
       store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
       store.toggle('sql-query', true);

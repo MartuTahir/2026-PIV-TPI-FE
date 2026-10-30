@@ -96,7 +96,8 @@ export class TechnologySelectionStore {
     () => {
       const technologies = this.selection();
       if (technologies.length === 0) return undefined;
-      const answer = this.answer();
+      // A single-language (inline) challenge never runs, so it never sends how JavaScript executes.
+      const answer = this.singleTechnology() ? null : this.answer();
       const challengeType = this.challengeType();
       return {
         technologies,
