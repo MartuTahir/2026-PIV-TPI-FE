@@ -114,7 +114,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
               genericButton
               variant="link"
               size="sm"
-              [routerLink]="['/marketplace/course', course().courseId, 'auctions']"
+              [routerLink]="['/courses', course().courseId, 'market', 'auctions']"
             >
               {{ 'accounting.stats.myAuctions' | t }}
             </a>

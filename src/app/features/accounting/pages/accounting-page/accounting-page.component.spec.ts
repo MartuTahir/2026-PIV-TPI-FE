@@ -333,7 +333,7 @@ describe('AccountingPageComponent', () => {
         ?.click();
       await settle(harness);
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/course', second.courseId]);
+      expect(navigate).toHaveBeenCalledWith(['/courses', second.courseId, 'market']);
     });
 
     it('clears the resource filter when the course changes, also through browser back and forward', async () => {
@@ -521,7 +521,7 @@ describe('AccountingPageComponent', () => {
       const link = auctions.querySelector<HTMLAnchorElement>('.card-foot a.auctions-action');
 
       expect(link?.textContent?.trim()).toBe('Ver subastas activas');
-      expect(link?.getAttribute('href')).toBe(`/marketplace/course/${first.courseId}/auctions`);
+      expect(link?.getAttribute('href')).toBe(`/courses/${first.courseId}/market/auctions`);
     });
 
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {

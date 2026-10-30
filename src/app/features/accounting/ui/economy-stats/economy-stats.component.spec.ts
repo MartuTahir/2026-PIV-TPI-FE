@@ -135,7 +135,7 @@ describe('EconomyStatsComponent', () => {
     expect(reserved.textContent).toContain('Monedas reservadas');
     expect(reserved.querySelector('.res-num')?.textContent?.trim()).toBe('120');
     expect(link?.textContent).toContain('Ver mis subastas');
-    expect(link?.getAttribute('href')).toBe(`/marketplace/course/${course.courseId}/auctions`);
+    expect(link?.getAttribute('href')).toBe(`/courses/${course.courseId}/market/auctions`);
   });
 
   it('marks the cell of the active filter and offers to clear it', () => {

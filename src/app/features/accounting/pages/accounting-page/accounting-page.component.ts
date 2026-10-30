@@ -555,7 +555,7 @@ export class AccountingPageComponent {
   protected goToMarket(): void {
     const courseId = this.courseId();
     if (courseId) {
-      void this.router.navigate(['/marketplace/course', courseId]);
+      void this.router.navigate(['/courses', courseId, 'market']);
     }
   }
 
