@@ -8746,10 +8746,14 @@
           "minAboveMax": "El valor mínimo no puede ser mayor que el valor máximo.",
           "maxNegative": "El valor máximo no puede ser negativo.",
           "maxPercent": "El porcentaje máximo no puede superar el 100%.",
-          "noLimit": "Debés especificar al menos un límite (mínimo o máximo)."
+          "noLimit": "Debés especificar al menos un límite (mínimo o máximo).",
+          "durationMinMultiple": "La duración debe ser de al menos 15 minutos y múltiplo de 15."
         },
         "editImmutableTitle": "Regla del umbral",
-        "editImmutableBody": "El indicador y el curso definen a qué aplica la métrica y no se pueden modificar en un umbral existente. Si necesitás cambiarlos, podés crear un nuevo umbral."
+        "editImmutableBody": "El indicador y el curso definen a qué aplica la métrica y no se pueden modificar en un umbral existente. Si necesitás cambiarlos, podés crear un nuevo umbral.",
+        "durationLabel": "Duración (minutos)",
+        "durationPlaceholder": "Opcional (ej. 60)",
+        "durationHint": "Debe ser al menos 15 y múltiplo de 15."
       },
       "notifyModal": {
         "title": "Notificar alumnos en riesgo",
