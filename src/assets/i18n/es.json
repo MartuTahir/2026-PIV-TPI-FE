@@ -5638,6 +5638,8 @@
       "loading": "Buscando el cuestionario...",
       "errorTitle": "No pudimos traer el cuestionario",
       "errorDescription": "No pudimos cargar la vista previa. Volvé a intentar.",
+      "emptyTitle": "Sin preguntas",
+      "empty": "Este contenido todavía no tiene preguntas para mostrar.",
       "forbidden": "No tenés permiso para abrir la vista previa de este cuestionario.",
       "notAvailable": "Este cuestionario no está disponible para abrir su vista previa desde esta cuenta."
     },

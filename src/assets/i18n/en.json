@@ -5638,6 +5638,8 @@
       "loading": "Loading quiz...",
       "errorTitle": "Could not load quiz",
       "errorDescription": "We could not load the preview. Try again.",
+      "emptyTitle": "No questions",
+      "empty": "This content has no questions to show yet.",
       "forbidden": "You do not have permission to preview this quiz.",
       "notAvailable": "This quiz is not available to preview from this account."
     },

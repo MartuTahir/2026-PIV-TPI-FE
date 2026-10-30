@@ -5638,6 +5638,8 @@
       "loading": "Procurando o questionário...",
       "errorTitle": "Não conseguimos trazer o questionário",
       "errorDescription": "Não foi possível carregar a prévia. Tente novamente.",
+      "emptyTitle": "Sem perguntas",
+      "empty": "Este conteúdo ainda não tem perguntas para mostrar.",
       "forbidden": "Você não tem permissão para abrir a prévia deste questionário.",
       "notAvailable": "Este questionário não está disponível para prévia nesta conta."
     },

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericEmptyState,
   GenericPageLoading,
   GenericSubtitle,
   GenericTitle,
@@ -29,6 +30,7 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
   imports: [
     GenericButton,
     GenericCallout,
+    GenericEmptyState,
     GenericPageLoading,
     GenericSubtitle,
     GenericTitle,
@@ -56,9 +58,16 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
             {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
-      } @else {
+      } @else if (content.value(); as loaded) {
+        @if (loaded.questions.length === 0) {
+          <generic-empty-state
+            appearance="plain"
+            [title]="'myQuiz.preview.emptyTitle' | t"
+            [description]="'myQuiz.preview.empty' | t"
+          />
+        }
         <div class="questions">
-          @for (question of content.value()?.questions ?? []; track question.itemVersionId) {
+          @for (question of loaded.questions; track question.itemVersionId) {
             <app-theory-question-view
               [statement]="question.statement"
               [type]="question.type"
