@@ -10957,6 +10957,7 @@
           "undeclaredOne": "1 provider with usage has no declared funds: its spend has no balance to come off.",
           "undeclaredMany": "{{ count }} providers with usage have no declared funds: their spend has no balance to come off."
         },
+        "rankingFailed": "We could not load the ranking by feature.",
         "empty": {
           "title": "No usage in this month",
           "description": "There were no AI calls in the chosen month. Try another month."

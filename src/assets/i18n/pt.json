@@ -11054,6 +11054,7 @@
           "undeclaredOne": "1 fornecedor com uso não tem fundos declarados: seu consumo não tem saldo do qual ser descontado.",
           "undeclaredMany": "{{ count }} fornecedores com uso não têm fundos declarados: seu consumo não tem saldo do qual ser descontado."
         },
+        "rankingFailed": "Não foi possível carregar o ranking por funcionalidade.",
         "empty": {
           "title": "Sem consumo neste mês",
           "description": "Não houve chamadas de IA no mês escolhido. Tente outro mês."
