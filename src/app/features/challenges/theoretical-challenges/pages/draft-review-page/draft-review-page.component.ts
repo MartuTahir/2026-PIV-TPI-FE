@@ -336,12 +336,29 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
             </div>
           }
           <!-- Without counts, the kit standard: the badges of the toolbar already say them. -->
-          <generic-segmented
-            [label]="'theoretical.draftReview.filterLabel' | t"
-            [options]="filterOptions()"
-            [value]="filter()"
-            (valueChange)="setFilter($event)"
-          />
+          <div class="filter-row">
+            <generic-segmented
+              [label]="'theoretical.draftReview.filterLabel' | t"
+              [options]="filterOptions()"
+              [value]="filter()"
+              (valueChange)="setFilter($event)"
+            />
+            @if (current.status === 'IN_REVIEW') {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="working()"
+                (click)="toggleSelecting()"
+              >
+                {{
+                  (selecting()
+                    ? 'theoretical.draftReview.stopSelecting'
+                    : 'theoretical.draftReview.startSelecting'
+                  ) | t
+                }}
+              </generic-button>
+            }
+          </div>
           <div class="filter-panel">
             @if (shown().length === 0) {
               <generic-empty-state
@@ -349,7 +366,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 [description]="'theoretical.draftReview.filterHint' | t"
               />
             } @else {
-              @if (current.status === 'IN_REVIEW') {
+              @if (current.status === 'IN_REVIEW' && selecting()) {
                 <!-- HU120: review several questions at once; a review can be undone, so no confirmation. -->
                 <div class="selection-bar">
                   <generic-button
@@ -409,7 +426,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     <app-draft-question-card
                       [question]="question"
                       [editable]="current.status === 'IN_REVIEW'"
-                      [selectable]="current.status === 'IN_REVIEW'"
+                      [selectable]="current.status === 'IN_REVIEW' && selecting()"
                       [selected]="selectedIds().has(question.id)"
                       [busy]="busyIds().has(question.id) || working() || importing()"
                       [highlighted]="highlightedIds().has(question.id)"
@@ -496,6 +513,14 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
       }
 
       /* The selection and its actions on one line, above the list. */
+      .filter-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+      }
+
       .selection-bar {
         display: flex;
         flex-wrap: wrap;
@@ -737,6 +762,13 @@ export class DraftReviewPageComponent {
   /** HU120: the questions picked for an action on several at once. */
   protected readonly selectedIds = signal<ReadonlySet<string>>(new Set());
 
+  /** HU92: the checkboxes and the bar show only on request; each version starts without them. */
+  protected readonly selecting = linkedSignal<number | undefined, boolean>({
+    source: () => this.draft()?.version,
+    computation: (version, previous) =>
+      previous?.source === version ? (previous?.value ?? false) : false,
+  });
+
   /** The picked questions the professor sees, in the order of the list. */
   protected readonly selected = computed(() =>
     this.shown().filter(question => this.selectedIds().has(question.id)),
@@ -903,6 +935,12 @@ export class DraftReviewPageComponent {
   /** Another filter shows other questions: what was picked in the previous one is let go. */
   protected setFilter(value: string): void {
     this.filter.set(value as DraftFilter);
+    this.selectedIds.set(new Set());
+  }
+
+  /** Leaving the selection lets go of what was picked, so nothing stays picked out of sight. */
+  protected toggleSelecting(): void {
+    this.selecting.update(selecting => !selecting);
     this.selectedIds.set(new Set());
   }
 

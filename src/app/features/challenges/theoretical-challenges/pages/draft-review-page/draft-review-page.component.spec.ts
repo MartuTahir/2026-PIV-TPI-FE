@@ -769,6 +769,11 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       );
     });
 
+    const renderSelecting = (): ComponentFixture<DraftReviewPageComponent> => {
+      const fixture = render(draftOf(three()));
+      click(fixture, 'Seleccionar varias');
+      return fixture;
+    };
     const pick = (fixture: ComponentFixture<DraftReviewPageComponent>, ...ids: string[]): void => {
       for (const card of cards(fixture)) {
         if (ids.includes(card.question().id)) {
@@ -782,15 +787,45 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         ([, , id, status]) => [id, status],
       );
 
-    it('offers a checkbox on every question while the version is in review', () => {
+    it('HU92 - starts without checkboxes nor the bar of the selection', () => {
       const fixture = render(draftOf(three()));
+
+      expect(cards(fixture).some(card => card.selectable())).toBe(false);
+      expect(text(fixture)).not.toContain('Seleccionar todas');
+      expect(text(fixture)).toContain('Seleccionar varias');
+    });
+
+    it('HU92 - leaving the selection hides it and lets the picked ones go', () => {
+      const fixture = renderSelecting();
+      pick(fixture, 'q-1');
+
+      click(fixture, 'Terminar la selección');
+
+      expect(cards(fixture).some(card => card.selectable())).toBe(false);
+      expect(text(fixture)).not.toContain('Seleccionar todas');
+
+      click(fixture, 'Seleccionar varias');
+      expect(text(fixture)).toContain('0 seleccionadas');
+    });
+
+    it('HU92 - stays in the selection after reviewing the picked ones', () => {
+      const fixture = renderSelecting();
+      pick(fixture, 'q-1');
+
+      click(fixture, 'Aprobar seleccionadas (1)');
+
+      expect(cards(fixture).every(card => card.selectable())).toBe(true);
+    });
+
+    it('offers a checkbox on every question once the selection is on', () => {
+      const fixture = renderSelecting();
 
       expect(cards(fixture).every(card => card.selectable())).toBe(true);
       expect(text(fixture)).toContain('0 seleccionadas');
     });
 
     it('"Seleccionar todas" picks every question of the filter, and lets them go again', () => {
-      const fixture = render(draftOf(three()));
+      const fixture = renderSelecting();
 
       click(fixture, 'Seleccionar todas');
       expect(text(fixture)).toContain('3 seleccionadas');
@@ -801,7 +836,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
 
     it('approves only the picked ones that change, one by one, and lets them go', () => {
-      const fixture = render(draftOf(three()));
+      const fixture = renderSelecting();
       pick(fixture, 'q-1', 'q-2');
 
       click(fixture, 'Aprobar seleccionadas (1)');
@@ -811,7 +846,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
 
     it('asks before discarding the picked ones, as the card does for one', () => {
-      const fixture = render(draftOf(three()));
+      const fixture = renderSelecting();
       pick(fixture, 'q-1', 'q-2');
 
       click(fixture, 'Descartar seleccionadas (2)');
@@ -825,7 +860,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
 
     it('sends the reviewed picked ones back to pending', () => {
-      const fixture = render(draftOf(three()));
+      const fixture = renderSelecting();
       pick(fixture, 'q-1', 'q-2', 'q-3');
 
       click(fixture, 'Volver a pendiente (2)');
@@ -837,7 +872,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
 
     it('lets the picked ones go when another filter is chosen', () => {
-      const fixture = render(draftOf(three()));
+      const fixture = renderSelecting();
       pick(fixture, 'q-1');
 
       const option = [
@@ -855,7 +890,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       const fixture = render(draftOf(three(), { status: 'APPROVED' }));
 
       expect(cards(fixture).some(card => card.selectable())).toBe(false);
-      expect(text(fixture)).not.toContain('Seleccionar todas');
+      expect(text(fixture)).not.toContain('Seleccionar varias');
       expect(text(fixture)).not.toContain('podés editarla, regenerarla o descartarla');
     });
   });

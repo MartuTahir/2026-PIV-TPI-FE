@@ -8470,6 +8470,8 @@
         "APPROVED": "Aprobada",
         "IN_REVIEW": "En revisión"
       },
+      "startSelecting": "Seleccionar varias",
+      "stopSelecting": "Terminar la selección",
       "selectAll": "Seleccionar todas",
       "clearSelection": "Quitar la selección",
       "selectedCount": "{{ count }} seleccionadas",
