@@ -14,11 +14,11 @@ const course = (
 });
 
 describe('courseRouteNames', () => {
-  it('uses the subject name without accents, spaces or technical IDs', () => {
+  it('uses the subject name without accents or spaces', () => {
     expect(courseNameSlug('  Programación III / Noche  ')).toBe('programacion-iii-noche');
     const [entry] = courseRouteNames([course('uuid-1')]);
-    expect(entry.name).toMatch(/^programacion-iii-[a-z0-9]+$/);
-    expect(entry.name).not.toContain('uuid-1');
+    expect(entry.name).toMatch(/^programacion-iii~uuid-1$/);
+    expect(entry.name).toContain('uuid-1');
   });
 
   it('uses the subject name consistently when students do not receive cohort settings', () => {
@@ -39,11 +39,11 @@ describe('courseRouteNames', () => {
     const names = courseRouteNames(courses);
     expect(new Set(names.map(entry => entry.name)).size).toBe(2);
     expect(courseRouteNames([...courses].reverse())).toEqual([...names].reverse());
-    expect(names.every(entry => entry.name.startsWith('programacion-iii-'))).toBe(true);
+    expect(names.every(entry => entry.name.startsWith('programacion-iii~'))).toBe(true);
   });
 
   it('does not shadow fixed routes and tolerates missing names', () => {
-    expect(courseRouteNames([course('a', 'Surveys')])[0].name).toMatch(/^surveys-[a-z0-9]+$/);
-    expect(courseRouteNames([course('a', '')])[0].name).toMatch(/^course-[a-z0-9]+$/);
+    expect(courseRouteNames([course('a', 'Surveys')])[0].name).toMatch(/^surveys~a$/);
+    expect(courseRouteNames([course('a', '')])[0].name).toMatch(/^course~a$/);
   });
 });

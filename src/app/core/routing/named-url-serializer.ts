@@ -41,6 +41,11 @@ export class RouteNames {
   }
 
   id(namespace: string, name: string): string | undefined {
+    // Course links carry their identity so another authorized recipient needs no directory.
+    if (namespace === 'courses') {
+      const id = /^[a-z0-9-]+~([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(name)?.[1];
+      if (id) return id;
+    }
     return this.namespaces
       .get(namespace)
       ?.find(
@@ -59,8 +64,7 @@ export class RouteNames {
  * Keeps route parameters as resource IDs while serializing registered names in browser URLs and
  * router links. This also affects router.url, state.url and urlAfterRedirects globally.
  * Read current resource IDs through ActivatedRoute or Router.parseUrl, never string regexes.
- * Links for recipients outside the authorized directory (such as invitations) must use UUID
- * path strings rather than serializing a named UrlTree.
+ * Course names carry a UUID suffix; resolving a link never grants access to the resource.
  * Only the resource segment is rewritten; query values and nested IDs are untouched.
  */
 @Injectable()

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -17,6 +17,30 @@ import { ChatDeskComponent } from './chat-desk.component';
 
 describe('ChatDeskComponent', () => {
   let fixture: ComponentFixture<ChatDeskComponent>;
+
+  it.each([
+    ['/chat/courses/7926fe83-ab14-40b7-b146-63724c7f1586', '7926fe83-ab14-40b7-b146-63724c7f1586'],
+    ['/courses/7926fe83-ab14-40b7-b146-63724c7f1586/chat', '7926fe83-ab14-40b7-b146-63724c7f1586'],
+    ['/chat/direct/7926fe83-ab14-40b7-b146-63724c7f1586', null],
+    ['/chat', null],
+  ])('reads the course from the initial URL %s', async (url, expected) => {
+    await TestBed.configureTestingModule({
+      imports: [ChatDeskComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: TokenStoreService, useValue: { roles: signal([]), userId: signal(null) } },
+        { provide: CoursesService, useValue: {} },
+        { provide: AdminUsersService, useValue: {} },
+        { provide: HttpGenericService, useValue: {} },
+        { provide: ChatService, useValue: { access: () => ({ value: signal(undefined) }) } },
+      ],
+    }).compileComponents();
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(url);
+    fixture = TestBed.createComponent(ChatDeskComponent);
+    expect(fixture.componentInstance.urlCourseId()).toBe(expected);
+  });
 
   it('hides previously loaded administrators when a directory refresh fails', async () => {
     const admin: AdminUser = {

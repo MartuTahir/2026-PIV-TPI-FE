@@ -1,13 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import {
-  ActivatedRoute,
-  DefaultUrlSerializer,
-  type ParamMap,
-  Router,
-  convertToParamMap,
-} from '@angular/router';
+import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angular/router';
 
 import { BehaviorSubject, type Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';

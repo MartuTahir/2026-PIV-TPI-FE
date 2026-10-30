@@ -262,7 +262,7 @@ const RULES = {
   readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
   readCourseAttendance: ['PROFESSOR', 'GESTOR'],
   configureCohortParameters: ['PROFESSOR', 'GESTOR'],
-  /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
+  /** The own-cohort screens; ADMIN uses the complete catalog through pickTeacherPanelCourse. */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */
   viewCourseAttempts: ['PROFESSOR', 'ADMIN'],
@@ -352,7 +352,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
-  // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
+  // Keep own-course screens separate from the ADMIN catalog; by-id access has its own policy.
   'listOwnCohorts',
   'readCohortById',
   // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.

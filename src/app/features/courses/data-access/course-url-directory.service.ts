@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 
 import {
   EMPTY,
@@ -36,12 +36,16 @@ export class CourseUrlDirectory {
   private readonly location = inject(Location);
   private subjectId: string | null = null;
   private loaded = false;
-  private readonly misses = new Set<string>();
   private retryAfter = 0;
   private courses: MyCohortSummary[] = [];
   private pending: Observable<boolean> | null = null;
 
   constructor() {
+    this.router.events.subscribe(event => {
+      if (event instanceof NavigationEnd && this.loaded) {
+        this.location.replaceState(this.router.url, '', this.location.getState());
+      }
+    });
     effect(() => {
       const subjectId = this.auth.currentUser()?.id ?? null;
       const cohort = this.context.cohort();
@@ -65,14 +69,11 @@ export class CourseUrlDirectory {
     });
   }
 
-  /** Shared in-flight route lookup; a newly created or renamed URL refreshes the directory. */
-  load(segment: string): Observable<boolean> {
+  /** One successful directory load per session; portable links resolve without this list. */
+  load(_segment: string): Observable<boolean> {
     this.bindSubject(this.auth.currentUser()?.id ?? null);
     if (!this.subjectId) return of(false);
-    if (this.loaded && (this.names.id('courses', segment) || this.names.name('courses', segment))) {
-      return of(true);
-    }
-    if (this.loaded && this.misses.has(segment)) return of(true);
+    if (this.loaded) return of(true);
     if (Date.now() < this.retryAfter) return of(false);
     if (this.pending) return this.pending;
     const subjectId = this.subjectId;
@@ -92,7 +93,6 @@ export class CourseUrlDirectory {
         this.courses = courses;
         this.names.replace('courses', courseRouteNames(courses));
         this.loaded = true;
-        this.misses.add(segment);
         if (!this.router.currentNavigation()) {
           this.location.replaceState(this.router.url, '', this.location.getState());
         }
@@ -115,7 +115,6 @@ export class CourseUrlDirectory {
     if (subjectId === this.subjectId) return;
     this.subjectId = subjectId;
     this.loaded = false;
-    this.misses.clear();
     this.retryAfter = 0;
     this.courses = [];
     this.pending = null;

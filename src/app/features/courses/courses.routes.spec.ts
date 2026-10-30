@@ -11,6 +11,7 @@ import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
+import { COURSE_FIXED_PATHS } from './data-access/course-route-names';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
@@ -44,6 +45,13 @@ function routeAt(path: string): Route {
 }
 
 describe('COURSES_ROUTES', () => {
+  it('reserves every fixed top-level path in the readable URL directory', () => {
+    const fixedPaths = COURSES_ROUTES.map(route => route.path?.split('/')[0]).filter(
+      (path): path is string => !!path && !path.startsWith(':') && path !== '**',
+    );
+    expect([...COURSE_FIXED_PATHS].sort()).toEqual([...new Set(fixedPaths)].sort());
+  });
+
   it('resolves membership on the cohort route and guards professor subroutes', () => {
     expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     const children = routeAt(':cohortId').children ?? [];

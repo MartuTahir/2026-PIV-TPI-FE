@@ -28,14 +28,14 @@ function discriminator(id: string): string {
 }
 
 /**
- * A subject name plus a short cohort key. Neither the key nor its presence depends on which
- * other courses the person can access, so shared links cannot select another commission.
+ * A subject name plus its UUID makes copied links resolvable outside the current directory.
+ * The short key remains available to resolve links generated before this format.
  */
 export function courseRouteNames(cohorts: readonly MyCohortSummary[]): RouteName[] {
   const unique = [...new Map(cohorts.map(cohort => [cohort.id, cohort])).values()];
   return unique.map(cohort => {
     const base = courseNameSlug(cohort.courseBaseName || cohortDisplayName(cohort)) || 'course';
     const key = discriminator(cohort.id);
-    return { id: cohort.id, name: `${base}-${key}`, key };
+    return { id: cohort.id, name: `${base}~${cohort.id}`, key };
   });
 }

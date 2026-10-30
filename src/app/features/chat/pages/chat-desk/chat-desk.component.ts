@@ -325,7 +325,10 @@ export class ChatDeskComponent {
   readonly isAdmin = computed(() => this.roles().includes('ADMIN'));
   readonly urlCourseId = computed(() => {
     const segments = this.router.parseUrl(this.path()).root.children['primary']?.segments;
-    return segments?.[0]?.path === 'courses' ? (segments[1]?.path ?? null) : null;
+    const courseIndex = segments?.[0]?.path === 'chat' ? 1 : 0;
+    return segments?.[courseIndex]?.path === 'courses'
+      ? (segments[courseIndex + 1]?.path ?? null)
+      : null;
   });
   readonly selectedCourse = computed(() => {
     const onlyCourse = this.courses().length === 1 ? this.courses()[0].id : null;

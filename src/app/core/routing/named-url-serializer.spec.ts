@@ -14,6 +14,22 @@ describe('NamedUrlSerializer', () => {
     serializer = TestBed.runInInjectionContext(() => new NamedUrlSerializer());
   });
 
+  it('resolves portable course links without a directory and preserves URL details', () => {
+    names.clear('courses');
+    const tree = serializer.parse(
+      `/o/acme/courses/old-label~${id};view=all/general?tab=files#materials`,
+    );
+    expect(new DefaultUrlSerializer().serialize(tree)).toBe(
+      `/o/acme/courses/${id};view=all/general?tab=files#materials`,
+    );
+    expect(
+      serializer.parse('/courses/label~invalid/general').root.children['primary'].segments[1].path,
+    ).toBe('label~invalid');
+    expect(
+      serializer.parse(`/chat/courses/label~${id}`).root.children['primary'].segments[2].path,
+    ).toBe(`label~${id}`);
+  });
+
   it('shows subject names but keeps the UUID in route parameters', () => {
     const tree = serializer.parse('/courses/programacion-iii/participants');
     expect(tree.root.children['primary'].segments[1].path).toBe(id);

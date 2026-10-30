@@ -101,6 +101,17 @@ describe('readable course routing', () => {
     });
   });
 
+  it('opens a self-contained link outside the recipient directory even when it is offline', async () => {
+    get.mockReturnValue(throwError(() => new Error('offline')));
+    const harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      `/courses/shared-subject~${id}/participants?tab=all#materials`,
+      CourseRouteProbe,
+    );
+    expect(component.cohortId()).toBe(id);
+    expect(component.route.snapshot.queryParamMap.get('tab')).toBe('all');
+  });
+
   it('shows a subject name for old UUID URLs while binding the backend ID', async () => {
     const harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(
@@ -109,13 +120,13 @@ describe('readable course routing', () => {
     );
     expect(component.cohortId()).toBe(id);
     expect(TestBed.inject(Location).path(true)).toBe(
-      '/courses/programacion-iii-11wn0a0/general?tab=all#resources',
+      '/courses/programacion-iii~550e8400-e29b-41d4-a716-446655440000/general?tab=all#resources',
     );
     expect(
       TestBed.inject(Router).serializeUrl(
         TestBed.inject(Router).createUrlTree(['/courses', id, 'participants']),
       ),
-    ).toBe('/courses/programacion-iii-11wn0a0/participants');
+    ).toBe('/courses/programacion-iii~550e8400-e29b-41d4-a716-446655440000/participants');
   });
 
   it('displays organization UUID links as names and binds the backend ID', async () => {
@@ -125,7 +136,9 @@ describe('readable course routing', () => {
       CourseRouteProbe,
     );
     expect(component.cohortId()).toBe(id);
-    expect(TestBed.inject(Router).url).toBe('/o/acme/courses/programacion-iii-11wn0a0/general');
+    expect(TestBed.inject(Router).url).toBe(
+      '/o/acme/courses/programacion-iii~550e8400-e29b-41d4-a716-446655440000/general',
+    );
   });
 
   it('resolves a fresh organization named link with one redirect', async () => {
@@ -144,7 +157,9 @@ describe('readable course routing', () => {
         CourseRouteProbe,
       );
       expect(component.cohortId()).toBe(id);
-      expect(router.url).toBe('/o/acme/courses/programacion-iii-11wn0a0/general?tab=all#materials');
+      expect(router.url).toBe(
+        '/o/acme/courses/programacion-iii~550e8400-e29b-41d4-a716-446655440000/general?tab=all#materials',
+      );
       expect(starts.length).toBe(2);
     } finally {
       subscription.unsubscribe();
@@ -176,13 +191,15 @@ describe('readable course routing', () => {
     expect(component.cohortId()).toBe(id);
     response.next(page);
     response.complete();
-    expect(TestBed.inject(Location).path()).toBe('/courses/programacion-iii-11wn0a0/general');
+    expect(TestBed.inject(Location).path()).toBe(
+      '/courses/programacion-iii~550e8400-e29b-41d4-a716-446655440000/general',
+    );
   });
 
   it('remembers missing names across repeated navigation', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/courses/unknown-subject/general');
-    await harness.navigateByUrl('/courses/unknown-subject/general');
+    await harness.navigateByUrl('/courses/another-unknown/general');
     expect(get).toHaveBeenCalledTimes(1);
   });
 
@@ -195,7 +212,7 @@ describe('readable course routing', () => {
     expect(component.cohortId()).toBe(id);
     expect(component.route.snapshot.queryParamMap.get('tab')).toBe('invitations');
     expect(TestBed.inject(Location).path()).toBe(
-      '/courses/programacion-iii-11wn0a0/participants?tab=invitations',
+      '/courses/programacion-iii~550e8400-e29b-41d4-a716-446655440000/participants?tab=invitations',
     );
     expect(get).toHaveBeenCalledTimes(1);
   });
@@ -212,7 +229,9 @@ describe('readable course routing', () => {
     fixture.detectChanges();
     const active = (fixture.nativeElement as HTMLElement).querySelector('a[aria-current="page"]');
     expect(active?.textContent?.trim()).toBe('Participants');
-    expect(active?.getAttribute('href')).toBe('/courses/programacion-iii-11wn0a0/participants');
+    expect(active?.getAttribute('href')).toBe(
+      '/courses/programacion-iii~550e8400-e29b-41d4-a716-446655440000/participants',
+    );
   });
 
   it('accepts an old subject label while canonicalizing its stable cohort key', async () => {
@@ -222,7 +241,9 @@ describe('readable course routing', () => {
       CourseRouteProbe,
     );
     expect(component.cohortId()).toBe(id);
-    expect(TestBed.inject(Location).path()).toBe('/courses/programacion-iii-11wn0a0/general');
+    expect(TestBed.inject(Location).path()).toBe(
+      '/courses/programacion-iii~550e8400-e29b-41d4-a716-446655440000/general',
+    );
   });
 
   it('walks every server page before resolving a named link', async () => {
@@ -285,7 +306,9 @@ describe('readable course routing', () => {
     await harness.navigateByUrl(`/courses/${id}/general`, CourseRouteProbe);
     cohort.set({ ...summary, courseBaseName: 'Progra 3 Noche' });
     TestBed.tick();
-    expect(TestBed.inject(Location).path()).toBe('/courses/progra-3-noche-11wn0a0/general');
+    expect(TestBed.inject(Location).path()).toBe(
+      '/courses/progra-3-noche~550e8400-e29b-41d4-a716-446655440000/general',
+    );
     const state = TestBed.inject(Location).getState() as { navigationId?: number };
     expect(typeof state.navigationId).toBe('number');
   });
