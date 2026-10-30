@@ -33,6 +33,7 @@ import {
   GenericPopover,
   GenericSkeleton,
   GenericStatusIcon,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
@@ -130,6 +131,7 @@ interface OpenFunctionChat {
     GenericSkeleton,
     GenericPopover,
     GenericStatusIcon,
+    GenericTitle,
     LlmFunctionCardComponent,
     TPipe,
   ],
@@ -160,6 +162,8 @@ export class LlmFunctionsPanelComponent {
     return scope.kind === 'course' ? scope.courseId : undefined;
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** The page title on the Backoffice screen; a section under the host page title in a course. */
+  readonly headingLevel = computed(() => (this.scope().kind === 'global' ? 1 : 2));
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
    * practical grader and authoring show only while llm-service knows them: globally they are read,

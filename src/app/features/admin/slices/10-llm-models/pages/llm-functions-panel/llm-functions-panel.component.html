@@ -1,9 +1,9 @@
 <section class="panel" [attr.aria-labelledby]="'functions-title-' + scope().kind">
   <div class="intro">
     <div class="title-row">
-      <h2 class="title" [id]="'functions-title-' + scope().kind">
+      <generic-title [id]="'functions-title-' + scope().kind" [level]="headingLevel()">
         {{ (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t }}
-      </h2>
+      </generic-title>
       <generic-popover
         [triggerLabel]="
           (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
