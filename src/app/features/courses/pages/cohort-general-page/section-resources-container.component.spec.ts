@@ -157,6 +157,25 @@ describe('SectionResourcesContainerComponent', () => {
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
   });
 
+  it('opens a Markdown file in the viewer page', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const markdown: CourseContent = {
+      ...FILE_CONTENT,
+      id: 'markdown-1',
+      title: 'Apunte Markdown',
+      fileName: 'apunte.md',
+      contentType: 'text/markdown',
+    };
+
+    fixture.componentInstance.openFile(markdown);
+
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'files', markdown.id], {
+      queryParams: { sectionId: 'section-1', returnUrl: '/courses/cohort-1/general' },
+    });
+  });
+
   it('leaves external links to their own anchor and never opens them from script', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const link = (externalUrl: string): CourseContent => ({

@@ -21072,6 +21072,9 @@
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
     "removeConfirm": "Delete node",
+    "removeNodeWithResourceConfirmLead": "The node and its attached material will be deleted. Students will stop seeing it and it cannot be recovered from here.",
+    "removeNodeWithResourceConfirmAria": "Confirm deleting the node and its material {{ name }}",
+    "removeNodeWithResourceConfirm": "Delete node and material",
     "editHtml": "Edit code",
     "editHtmlAria": "Edit the HTML code of «{{ name }}»"
   },

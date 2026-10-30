@@ -1200,9 +1200,15 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node'
       ? {
           title: 'roadmapNodes.removeConfirmTitle',
-          lead: 'roadmapNodes.removeConfirmLead',
-          aria: 'roadmapNodes.removeConfirmAria',
-          confirm: 'roadmapNodes.removeConfirm',
+          lead: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirmLead'
+            : 'roadmapNodes.removeConfirmLead',
+          aria: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirmAria'
+            : 'roadmapNodes.removeConfirmAria',
+          confirm: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirm'
+            : 'roadmapNodes.removeConfirm',
         }
       : {
           title: 'roadmapNodes.removeResourceConfirmTitle',
@@ -1227,7 +1233,23 @@ export class RoadmapSectionNodesComponent {
       return;
     }
     const unit = this.unit();
-    if (unit) this.store.removeActivity(unit.id, row.node.id);
+    if (!unit) return;
+    const resourceId = this.shouldDeleteAttachedResource(row) ? row.resource?.id : undefined;
+    this.store.removeActivity(unit.id, row.node.id, () => {
+      if (resourceId) this.removeResource.emit(resourceId);
+    });
+  }
+
+  /** Deletes the material with its node only when no other roadmap node uses it. */
+  private shouldDeleteAttachedResource(row: Extract<NodeRow, { kind: 'node' }>): boolean {
+    const resourceId = row.resource?.id;
+    if (!resourceId) return false;
+    return !this.rows().some(
+      candidate =>
+        candidate.kind === 'node' &&
+        candidate.node.id !== row.node.id &&
+        candidate.resource?.id === resourceId,
+    );
   }
 
   edit(row: NodeRow): void {

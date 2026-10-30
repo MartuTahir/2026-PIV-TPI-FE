@@ -45,7 +45,7 @@
             <generic-icon [name]="iconOf(row)" [size]="20" />
           </span>
           <div class="node-copy">
-            @if (resource?.kind === 'FILE' && resource) {
+            @if (resource && (resource.kind === 'FILE' || resource.richContentFormat)) {
               <button
                 genericButton
                 type="button"
