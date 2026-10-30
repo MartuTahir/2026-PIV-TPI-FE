@@ -349,5 +349,31 @@ describe('ThreadReactionsCoordinator', () => {
       expect(coordinator.validatingAnswerIds().size).toBe(0);
       expect(mockToastService.dismiss).toHaveBeenCalledWith('toast-err-1');
     });
+
+    it('dismisses toast tracked from failed acceptAnswer on reset', () => {
+      mockToastService.error.mockReturnValueOnce('toast-accept-err');
+      mockCommunityService.acceptAnswer.mockReturnValue(
+        throwError(() => makeApiError(409, 'conflict')),
+      );
+      coordinator.onToggleAccept(sampleAnswer, vi.fn());
+      expect(mockToastService.error).toHaveBeenCalled();
+
+      coordinator.reset();
+
+      expect(mockToastService.dismiss).toHaveBeenCalledWith('toast-accept-err');
+    });
+
+    it('dismisses toast tracked from failed voteAnswer on reset', () => {
+      mockToastService.error.mockReturnValueOnce('toast-vote-ans-err');
+      mockCommunityService.voteAnswer.mockReturnValue(
+        throwError(() => makeApiError(409, 'conflict')),
+      );
+      coordinator.onVoteAnswer('ans-1', [sampleAnswer], true, 1, vi.fn());
+      expect(mockToastService.error).toHaveBeenCalled();
+
+      coordinator.reset();
+
+      expect(mockToastService.dismiss).toHaveBeenCalledWith('toast-vote-ans-err');
+    });
   });
 });
