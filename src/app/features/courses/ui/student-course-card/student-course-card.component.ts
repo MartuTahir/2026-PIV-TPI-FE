@@ -16,7 +16,6 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
-  GenericButton,
   GenericButtonStyle,
   GenericIcon,
   GenericPopover,
@@ -47,7 +46,6 @@ export type StudentCourseCardView = ViewMode | 'summary';
   standalone: true,
   imports: [
     GenericBadge,
-    GenericButton,
     GenericButtonStyle,
     GenericIcon,
     RouterLink,
