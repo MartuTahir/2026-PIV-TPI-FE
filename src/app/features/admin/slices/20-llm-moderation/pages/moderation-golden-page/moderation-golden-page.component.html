@@ -1,9 +1,12 @@
 <section class="page" aria-labelledby="moderation-golden-title">
   <header class="page-head">
     <div class="title-row">
-      <generic-title id="moderation-golden-title" [level]="1">
-        {{ 'admin.moderation.golden.title' | t }}
-      </generic-title>
+      <div class="titles">
+        <generic-title id="moderation-golden-title" [level]="1">
+          {{ 'admin.moderation.golden.title' | t }}
+        </generic-title>
+        <p class="page-subtitle">{{ 'admin.moderation.golden.subtitle' | t }}</p>
+      </div>
       <div class="head-actions">
         <a
           genericButton
@@ -32,7 +35,6 @@
         }
       </div>
     </div>
-    <p class="page-subtitle">{{ 'admin.moderation.golden.subtitle' | t }}</p>
   </header>
 
   <generic-callout tone="info" density="compact" [title]="'admin.moderation.golden.rulesTitle' | t">

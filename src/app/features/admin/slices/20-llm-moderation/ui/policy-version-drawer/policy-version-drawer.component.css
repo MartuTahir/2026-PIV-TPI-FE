@@ -95,7 +95,7 @@
   gap: var(--space-3);
 }
 
-@media (max-width: 48rem) {
+@media (width <= 48rem) {
   .threshold,
   .map-row {
     grid-template-columns: minmax(0, 1fr);

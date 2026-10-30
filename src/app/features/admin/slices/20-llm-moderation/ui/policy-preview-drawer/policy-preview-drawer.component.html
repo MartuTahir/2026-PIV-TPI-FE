@@ -156,7 +156,7 @@
       <generic-button variant="ghost" (click)="closed.emit()">
         {{ 'admin.moderation.common.close' | t }}
       </generic-button>
-      @if (canActivate()) {
+      @if (canActivate() && (preview() || loading())) {
         @if (isActive()) {
           <generic-badge tone="success" appearance="soft">
             {{ 'admin.moderation.policy.versions.active' | t }}

@@ -13387,7 +13387,7 @@
           "severity": "Severidade e resultado",
           "dataset": "Conjunto"
         },
-        "contextCount": "{{ count }} mensagens de contexto",
+        "contextCount": "Com contexto ({{ count }})",
         "doubtful": "Duvidoso",
         "open": "Ver caso",
         "openCase": "Ver o caso {{ ref }}",
@@ -13408,7 +13408,8 @@
           "noChanges": "Não havia mudanças para salvar.",
           "exportFailed": "Não foi possível exportar o corpus",
           "caseGone": "O caso {{ ref }} não está mais no corpus.",
-          "openFailed": "Não foi possível abrir o caso"
+          "openFailed": "Não foi possível abrir o caso",
+          "createdDetail": "Antes de examinar, será preciso pedir às IAs a resposta deste caso (Política, passo 1)."
         }
       },
       "case": {
@@ -13493,7 +13494,7 @@
           "stored": "Salvas",
           "missing": "Faltam",
           "state": "Estado",
-          "missingValue": "{{ count }} respostas",
+          "missingValue": "Total: {{ count }}",
           "missingSplit": "{{ calibration }} de calibração · {{ golden }} de exame",
           "none": "Nenhuma",
           "running": "Completando…",
@@ -13505,8 +13506,8 @@
           "noPace": "Sem limite de ritmo",
           "complete": "Completar ({{ count }})",
           "confirmTitle": "Completar as respostas de {{ provider }}?",
-          "confirmMessage": "Serão feitas {{ calls }} chamadas a {{ provider }} (cerca de {{ minutes }} minutos). Cada chamada gasta cota do provedor. Ninguém é chamado até você confirmar.",
-          "confirm": "Fazer {{ count }} chamadas",
+          "confirmMessage": "Serão pedidas {{ calls }} respostas a {{ provider }}{{ eta }}. Cada pedido é uma chamada que gasta cota do provedor. Ninguém é chamado até você confirmar.",
+          "confirm": "Fazer as chamadas ({{ count }})",
           "started": "As respostas de {{ provider }} começaram a ser completadas.",
           "noProviders": "Não há IAs habilitadas para calibrar",
           "noProvidersHint": "Configure pelo menos uma IA de moderação com seu modelo no llm-service.",
@@ -13514,7 +13515,8 @@
             "RATE_LIMITED": "O provedor limitou as chamadas; tente de novo em alguns minutos.",
             "PROVIDER_DOWN": "O provedor não respondeu; tente de novo quando voltar.",
             "OTHER": "A execução parou; tente de novo."
-          }
+          },
+          "etaSuffix": " (cerca de {{ minutes }} minutos)"
         },
         "calibrate": {
           "title": "Calibrar",
@@ -13670,7 +13672,8 @@
             "PROVIDER_CATEGORY": "Categoria da IA",
             "CORPUS_CATEGORY": "Categoria do corpus"
           }
-        }
+        },
+        "subtitleFailed": "Não foi possível examinar"
       },
       "golden": {
         "title": "Golden: o exame do moderador",

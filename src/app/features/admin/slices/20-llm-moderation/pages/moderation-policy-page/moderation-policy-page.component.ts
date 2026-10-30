@@ -158,7 +158,7 @@ export class ModerationPolicyPageComponent {
   );
 
   readonly responseColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'provider', header: this.i18n.t(`${L}.responses.provider`) },
+    { key: 'provider', header: this.i18n.t(`${L}.responses.provider`), minWidth: '13rem' },
     { key: 'stored', header: this.i18n.t(`${L}.responses.stored`), align: 'right' },
     { key: 'missing', header: this.i18n.t(`${L}.responses.missing`) },
     { key: 'state', header: this.i18n.t(`${L}.responses.state`) },
@@ -187,7 +187,7 @@ export class ModerationPolicyPageComponent {
   );
 
   readonly calibrationColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'provider', header: this.i18n.t(`${L}.calibrate.provider`) },
+    { key: 'provider', header: this.i18n.t(`${L}.calibrate.provider`), minWidth: '10rem' },
     { key: 'decidesBy', header: this.i18n.t(`${L}.calibrate.decidesBy`) },
     { key: 'thresholds', header: this.i18n.t(`${L}.calibrate.thresholds`) },
     { key: 'blocked', header: this.i18n.t(`${L}.calibrate.blocked`) },
@@ -295,7 +295,12 @@ export class ModerationPolicyPageComponent {
     return this.i18n.t(`${L}.responses.confirmMessage`, {
       calls: provider.missingCalls,
       provider: provider.provider,
-      minutes: provider.estimatedMinutes !== null ? Math.ceil(provider.estimatedMinutes) : '—',
+      eta:
+        provider.estimatedMinutes !== null
+          ? this.i18n.t(`${L}.responses.etaSuffix`, {
+              minutes: Math.ceil(provider.estimatedMinutes),
+            })
+          : '',
     });
   }
 

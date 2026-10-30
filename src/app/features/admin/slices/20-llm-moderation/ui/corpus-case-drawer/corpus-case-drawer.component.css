@@ -142,7 +142,7 @@
   gap: var(--space-3);
 }
 
-@media (max-width: 40rem) {
+@media (width <= 40rem) {
   .context-row,
   .label-grid {
     grid-template-columns: minmax(0, 1fr);

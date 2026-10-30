@@ -349,7 +349,7 @@ export class ModerationCorpusPageComponent {
             ref: written.corpusCase.caseRef,
             version: written.corpusVersion,
           }),
-          this.i18n.t(`${L}.toast.savedDetail`),
+          this.i18n.t(mode === 'edit' ? `${L}.toast.savedDetail` : `${L}.toast.createdDetail`),
         );
         this.cases.reload();
         this.categories.reload();

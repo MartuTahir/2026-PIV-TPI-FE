@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   output,
@@ -13,6 +14,7 @@ import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CORPUS_LIMITS } from '../../data-access/moderation.models';
+import { focusFirstInvalid } from '../focus-first-invalid';
 
 /** What the admin wrote to confirm. */
 export interface ReasonAnswer {
@@ -44,6 +46,7 @@ export interface ReasonAnswer {
 })
 export class ReasonDialogComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly title = input.required<string>();
   /** Consequence of the action, in plain language. */
@@ -82,7 +85,10 @@ export class ReasonDialogComponent {
 
   confirm(): void {
     this.submitted.set(true);
-    if (this.reasonError() || this.exceptionError()) return;
+    if (this.reasonError() || this.exceptionError()) {
+      focusFirstInvalid(this.host.nativeElement);
+      return;
+    }
     this.confirmed.emit({
       reason: this.reason().trim(),
       exceptionReason: this.askException() ? this.exception().trim() : null,

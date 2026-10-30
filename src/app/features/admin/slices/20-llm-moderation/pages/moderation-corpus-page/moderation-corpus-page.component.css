@@ -85,13 +85,16 @@
 
 .suggestion-list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  max-height: 18rem;
+  overflow-y: auto;
 }
 
 .suggestion {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
+  gap: 0 var(--space-3);
+  padding-block: var(--space-1);
   width: 100%;
   text-align: start;
 }
@@ -100,10 +103,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.suggestion .muted {
-  grid-column: 2;
 }
 
 .filters {
@@ -185,4 +184,10 @@
   display: flex;
   justify-content: center;
   padding-block: var(--space-4);
+}
+
+.suggestion-meta {
+  grid-column: 2;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }

@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -43,6 +45,7 @@ import {
   CorpusCategory,
   Severity,
 } from '../../data-access/moderation.models';
+import { focusFirstInvalid } from '../focus-first-invalid';
 
 const L = 'admin.moderation.case';
 
@@ -64,6 +67,9 @@ interface FormErrors {
   readonly reason?: string;
   readonly context?: string;
 }
+
+/** The previous message is the context that matters most, so it is offered first. */
+const ADD_ORDER: readonly ContextPosition[] = [-1, -2, 1];
 
 let nextRowKey = 0;
 
@@ -100,6 +106,7 @@ function toRows(context: readonly ContextMessage[]): ContextRow[] {
 })
 export class CorpusCaseDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly mode = input.required<CaseDrawerMode>();
   /** Case being edited or read; `null` when creating. */
@@ -110,6 +117,18 @@ export class CorpusCaseDrawerComponent {
   readonly error = input<string | null>(null);
   /** Whether the admin may edit (shows "Editar" and "Eliminar" in `view` mode). */
   readonly canEdit = input(false);
+
+  constructor() {
+    // A failed save is reported at the end of a long form: bring it into view.
+    effect(() => {
+      if (!this.error()) return;
+      setTimeout(() =>
+        this.host.nativeElement
+          .querySelector('.save-error')
+          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+      );
+    });
+  }
 
   readonly saved = output<CaseDraft>();
   readonly closed = output<void>();
@@ -271,7 +290,10 @@ export class CorpusCaseDrawerComponent {
 
   save(): void {
     this.submitted.set(true);
-    if (this.hasErrors()) return;
+    if (this.hasErrors()) {
+      focusFirstInvalid(this.host.nativeElement);
+      return;
+    }
     this.saved.emit({
       candidate: this.candidate().trim(),
       context: this.context().map(row => ({
@@ -288,7 +310,7 @@ export class CorpusCaseDrawerComponent {
 
   private freePosition(): ContextPosition | null {
     const used = new Set(this.context().map(row => row.position));
-    return CONTEXT_POSITIONS.find(position => !used.has(position)) ?? null;
+    return ADD_ORDER.find(position => !used.has(position)) ?? null;
   }
 
   protected readonly toneOf = severityTone;

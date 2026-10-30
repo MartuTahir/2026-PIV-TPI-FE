@@ -13388,7 +13388,7 @@
           "severity": "Severity and outcome",
           "dataset": "Set"
         },
-        "contextCount": "{{ count }} context messages",
+        "contextCount": "With context ({{ count }})",
         "doubtful": "Doubtful",
         "open": "View case",
         "openCase": "View case {{ ref }}",
@@ -13409,7 +13409,8 @@
           "noChanges": "There were no changes to save.",
           "exportFailed": "The corpus could not be exported",
           "caseGone": "Case {{ ref }} is no longer in the corpus.",
-          "openFailed": "The case could not be opened"
+          "openFailed": "The case could not be opened",
+          "createdDetail": "Before examining, the AIs' answer for this case will need to be requested (Policy, step 1)."
         }
       },
       "case": {
@@ -13494,7 +13495,7 @@
           "stored": "Stored",
           "missing": "Missing",
           "state": "State",
-          "missingValue": "{{ count }} answers",
+          "missingValue": "Total: {{ count }}",
           "missingSplit": "{{ calibration }} calibration · {{ golden }} exam",
           "none": "None",
           "running": "Completing…",
@@ -13506,8 +13507,8 @@
           "noPace": "No pace limit",
           "complete": "Complete ({{ count }})",
           "confirmTitle": "Complete the answers of {{ provider }}?",
-          "confirmMessage": "{{ calls }} calls will be made to {{ provider }} (about {{ minutes }} minutes). Each call spends the provider's quota. Nothing is called until you confirm.",
-          "confirm": "Make {{ count }} calls",
+          "confirmMessage": "{{ calls }} answers will be requested from {{ provider }}{{ eta }}. Each request is a call that spends the provider quota. Nothing is called until you confirm.",
+          "confirm": "Make the calls ({{ count }})",
           "started": "The answers of {{ provider }} started to be completed.",
           "noProviders": "No AI is enabled for calibration",
           "noProvidersHint": "Configure at least one moderation AI with its model in llm-service.",
@@ -13515,7 +13516,8 @@
             "RATE_LIMITED": "The provider limited the calls; try again in a few minutes.",
             "PROVIDER_DOWN": "The provider did not answer; try again when it is back.",
             "OTHER": "The run stopped; try again."
-          }
+          },
+          "etaSuffix": " (about {{ minutes }} minutes)"
         },
         "calibrate": {
           "title": "Calibrate",
@@ -13671,7 +13673,8 @@
             "PROVIDER_CATEGORY": "AI category",
             "CORPUS_CATEGORY": "Corpus category"
           }
-        }
+        },
+        "subtitleFailed": "Could not be examined"
       },
       "golden": {
         "title": "Golden: the moderator's exam",

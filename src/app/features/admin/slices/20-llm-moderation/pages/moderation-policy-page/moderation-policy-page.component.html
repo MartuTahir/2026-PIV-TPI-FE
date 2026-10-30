@@ -65,8 +65,8 @@
       >
         <ng-template genericTableCell="provider" let-row>
           <span class="cell-stack">
-            <span class="mono strong">{{ row.provider }}</span>
-            <span class="mono muted">{{ row.model }}</span>
+            <span class="provider-name">{{ row.provider }}</span>
+            <span class="model-name">{{ row.model }}</span>
           </span>
         </ng-template>
         <ng-template genericTableCell="missing" let-row>
@@ -184,7 +184,16 @@
         [caption]="'admin.moderation.policy.calibrate.resultCaption' | t"
       >
         <ng-template genericTableCell="provider" let-row>
-          <span class="mono strong">{{ row.provider }}</span>
+          <span class="provider-name">{{ row.provider }}</span>
+        </ng-template>
+        <ng-template genericTableCell="falsePositives" let-row>
+          @if (row.falsePositives > 0) {
+            <generic-badge tone="danger" appearance="soft" size="sm">
+              {{ row.falsePositives }}
+            </generic-badge>
+          } @else {
+            {{ row.falsePositives }}
+          }
         </ng-template>
         <ng-template genericTableCell="matchesActive" let-row>
           @if (row.matchesActive) {

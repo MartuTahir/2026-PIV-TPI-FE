@@ -77,9 +77,8 @@ export class PolicyPreviewDrawerComponent {
 
   readonly subtitle = computed(() => {
     const preview = this.preview();
-    return preview
-      ? this.i18n.t(`${L}.subtitle`, { golden: preview.goldenVersion })
-      : this.i18n.t(`${L}.subtitleLoading`);
+    if (preview) return this.i18n.t(`${L}.subtitle`, { golden: preview.goldenVersion });
+    return this.i18n.t(this.error() ? `${L}.subtitleFailed` : `${L}.subtitleLoading`);
   });
 
   readonly missingList = computed(() =>

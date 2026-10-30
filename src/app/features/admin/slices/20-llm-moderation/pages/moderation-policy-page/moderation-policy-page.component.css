@@ -95,3 +95,16 @@
     grid-column: 1 / -1;
   }
 }
+
+.provider-name {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.model-name {
+  color: var(--tpi-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}

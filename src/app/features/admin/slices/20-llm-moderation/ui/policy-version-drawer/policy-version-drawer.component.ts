@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -31,6 +33,7 @@ import {
   Threshold,
 } from '../../data-access/moderation.models';
 import { categoryMapProblems, thresholdProblems } from '../../data-access/policy-draft';
+import { focusFirstInvalid } from '../focus-first-invalid';
 
 const L = 'admin.moderation.policy.newVersion';
 
@@ -76,6 +79,7 @@ interface ThresholdRow {
 })
 export class PolicyVersionDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly categories = input.required<readonly CorpusCategory[]>();
   readonly initialMap = input.required<Readonly<Record<string, string>>>();
@@ -87,6 +91,18 @@ export class PolicyVersionDrawerComponent {
   readonly basedOn = input<number | null>(null);
   readonly busy = input(false);
   readonly error = input<string | null>(null);
+
+  constructor() {
+    // A failed save is reported at the end of a long form: bring it into view.
+    effect(() => {
+      if (!this.error()) return;
+      setTimeout(() =>
+        this.host.nativeElement
+          .querySelector('.save-error')
+          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+      );
+    });
+  }
 
   readonly saved = output<VersionFormValue>();
   readonly closed = output<void>();
@@ -185,7 +201,10 @@ export class PolicyVersionDrawerComponent {
 
   save(): void {
     this.submitted.set(true);
-    if (this.problemCount() > 0) return;
+    if (this.problemCount() > 0) {
+      focusFirstInvalid(this.host.nativeElement);
+      return;
+    }
     this.saved.emit({
       categoryMap: this.map(),
       thresholds: this.thresholds(),

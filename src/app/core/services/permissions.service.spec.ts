@@ -136,6 +136,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewAiConsumption',
     'viewAiCalibration',
     'viewAiRubricTemplates',
+    'viewAiModeration',
+    'manageAiModeration',
     'manageAiProviders',
     'manageAiModels',
     'manageAiFunds',
@@ -640,6 +642,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageAiFunds', 'llm.consumption.write'],
     ['startInstitutionalCalibration', 'llm.calibration.write'],
     ['viewAiRubricTemplates', 'llm.rubric.read'],
+    ['viewAiModeration', 'llm.moderation.read'],
+    ['manageAiModeration', 'llm.policy.write'],
     ['manageTerms', 'users.legal-terms.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],
