@@ -281,7 +281,28 @@
       </article>
 
       @for (note of postAgentNotes(); track note.id) {
-        <app-agent-note class="thread-agent-note" [note]="note" />
+        <app-agent-note
+          class="thread-agent-note"
+          [note]="note"
+          [timedOut]="agentTimedOut()"
+          (retry)="keepWaitingForAgent()"
+        />
+      }
+
+      @if (agentNoteMissing()) {
+        <generic-callout class="thread-agent-note" tone="warning" density="compact" [live]="false">
+          {{ 'community.agentNote.timeout.message' | t }}
+          <button
+            action
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="keepWaitingForAgent()"
+          >
+            {{ 'community.agentNote.timeout.keepWaiting' | t }}
+          </button>
+        </generic-callout>
       }
 
       @if (p.status === 'LOCKED') {
@@ -576,7 +597,13 @@
                         }
                       }
                       @for (note of agentNotesOf(answer.id); track note.id) {
-                        <app-agent-note class="answer-agent-note" [note]="note" />
+                        <app-agent-note
+                          class="answer-agent-note"
+                          [note]="note"
+                          [timedOut]="agentTimedOut()"
+                          [topHeadingLevel]="3"
+                          (retry)="keepWaitingForAgent()"
+                        />
                       }
                     </div>
                   </div>

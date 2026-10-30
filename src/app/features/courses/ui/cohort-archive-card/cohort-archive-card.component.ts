@@ -93,7 +93,7 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
       [closeLabel]="'courses.archive.closeConfirmation' | t"
     >
       @if (endsInFuture()) {
-        <generic-callout tone="gold" [title]="'courses.archive.earlyTitle' | t">
+        <generic-callout tone="warning" [title]="'courses.archive.earlyTitle' | t">
           <p>{{ earlyArchiveWarning() }}</p>
         </generic-callout>
         <generic-checkbox

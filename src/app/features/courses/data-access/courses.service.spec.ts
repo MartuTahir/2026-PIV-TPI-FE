@@ -294,7 +294,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/professors');
     expect(httpService.postBody).toEqual({ professorId: 'prof-001', rol: 'PROFESSOR_READ_ONLY' });
-    expect(httpService.postOptions).toBeUndefined();
+    // The assignment modal sums up the failures of every professor: no global toast per request.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(response?.id).toBe('course-1');
   });
 
@@ -750,6 +751,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/invitations/resend');
     expect(httpService.postBody).toEqual({ rosterEntryIds: ['entry-1'] });
+    // A one-off action: a failed request is the global toast.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBeUndefined();
   });
 
   it('posts the bulk send of the entries nobody invited yet', () => {
@@ -757,6 +760,7 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/invitations/send');
     expect(httpService.postBody).toEqual({});
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBeUndefined();
   });
 
   it('downloads the not-delivered report with the default status filter', () => {
@@ -789,6 +793,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/reactivate');
     expect(httpService.postBody).toEqual({});
+    // The participants page toasts the failure itself.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries the safe Git configuration of a cohort', () => {

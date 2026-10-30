@@ -70,14 +70,16 @@
         <generic-input
           [label]="'courses.sectionForm.title' | t"
           [value]="title()"
-          (valueChange)="title.set($event)"
+          [error]="titleError()"
+          (valueChange)="title.set($event); titleError.set('')"
         />
         <generic-input
           [label]="'courses.resourcesEditor.urlLabel' | t"
           type="url"
           [placeholder]="'courses.resourcesEditor.urlPlaceholder' | t"
           [value]="externalUrl()"
-          (valueChange)="externalUrl.set($event)"
+          [error]="urlError()"
+          (valueChange)="externalUrl.set($event); urlError.set('')"
         />
       </div>
     }

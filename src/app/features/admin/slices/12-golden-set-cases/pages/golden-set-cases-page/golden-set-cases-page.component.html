@@ -10,31 +10,35 @@
     <p class="page-subtitle">{{ 'admin.goldenSetCases.subtitle' | t }}</p>
   </header>
 
-  <generic-disclosure
-    [title]="'admin.goldenSetCases.create.title' | t"
-    [summary]="'admin.goldenSetCases.create.summary' | t"
-    [(open)]="createOpen"
-  >
-    <form class="create" novalidate (submit)="$event.preventDefault(); create()">
-      <generic-input
-        [label]="'admin.goldenSetCases.create.name' | t"
-        [hint]="'admin.goldenSetCases.create.hint' | t"
-        [required]="true"
-        [maxlength]="nameMax"
-        [value]="name()"
-        (valueChange)="setName($event)"
-        [error]="nameError()"
-      />
-      <div class="actions">
-        <generic-button type="submit" variant="primary" [disabled]="busy()">
-          {{
-            (busy() ? 'admin.goldenSetCases.create.creating' : 'admin.goldenSetCases.create.submit')
-              | t
-          }}
-        </generic-button>
-      </div>
-    </form>
-  </generic-disclosure>
+  @if (canManage()) {
+    <generic-disclosure
+      [title]="'admin.goldenSetCases.create.title' | t"
+      [summary]="'admin.goldenSetCases.create.summary' | t"
+      [(open)]="createOpen"
+    >
+      <form class="create" novalidate (submit)="$event.preventDefault(); create()">
+        <generic-input
+          [label]="'admin.goldenSetCases.create.name' | t"
+          [hint]="'admin.goldenSetCases.create.hint' | t"
+          [required]="true"
+          [maxlength]="nameMax"
+          [value]="name()"
+          (valueChange)="setName($event)"
+          [error]="nameError()"
+        />
+        <div class="actions">
+          <generic-button type="submit" variant="primary" [disabled]="busy()">
+            {{
+              (busy()
+                ? 'admin.goldenSetCases.create.creating'
+                : 'admin.goldenSetCases.create.submit'
+              ) | t
+            }}
+          </generic-button>
+        </div>
+      </form>
+    </generic-disclosure>
+  }
 
   @if (error(); as message) {
     <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>

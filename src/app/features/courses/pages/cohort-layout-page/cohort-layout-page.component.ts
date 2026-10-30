@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,10 +19,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { courseCodeMessage, errorCode, errorStatus } from '../../data-access/http-error.utils';
 import {
   MultiInviteProfessorRequest,
   ProfessorCandidate,
@@ -33,18 +34,21 @@ import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
-/** i18n key of the message for a failed professor assignment. */
-function professorAssignmentErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  const code =
-    typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
-      ? body.code
-      : '';
-  if (code === 'CONFLICT') return 'courses.layout.assignErrors.conflict';
-  if (code === 'NOT_FOUND') return 'courses.layout.assignErrors.notFound';
-  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
-    return 'courses.layout.assignErrors.forbidden';
-  return 'courses.layout.assignErrors.generic';
+/**
+ * Message for a failed professor assignment: the text of the backend `code` when it has one,
+ * else a text per status. The interceptor rethrows the answer as an `ApiError`, so the code and
+ * status are read with the shared helpers, never from `error.error`.
+ */
+function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string {
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
+  const code = errorCode(error);
+  const status = errorStatus(error);
+  if (code === 'CONFLICT' || status === 409) return i18n.t('courses.layout.assignErrors.conflict');
+  if (code === 'NOT_FOUND' || status === 404) return i18n.t('courses.layout.assignErrors.notFound');
+  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED' || status === 403)
+    return i18n.t('courses.layout.assignErrors.forbidden');
+  return i18n.t('courses.layout.assignErrors.generic');
 }
 
 /**
@@ -62,6 +66,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
     GenericButton,
     GenericCallout,
     GenericPageLoading,
+    ErrorStateComponent,
     TPipe,
   ],
   template: `
@@ -72,17 +77,16 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
         <!-- The page loading above keeps its live region mounted and shows the state. -->
       } @else if (error()) {
         <div class="state-container">
-          <generic-callout tone="danger" [title]="'courses.layout.errorTitle' | t">
-            <p>{{ error() }}</p>
-            <div class="error-actions">
-              <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'common.actions.retry' | t }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="goBack()">
-                {{ 'courses.layout.backToCourses' | t }}
-              </generic-button>
-            </div>
-          </generic-callout>
+          <app-error-state
+            [title]="'courses.layout.errorTitle' | t"
+            [description]="error() ?? ''"
+            [retryLabel]="'common.actions.retry' | t"
+            (retry)="reload()"
+          >
+            <generic-button stateAction variant="ghost" size="sm" (click)="goBack()">
+              {{ 'courses.layout.backToCourses' | t }}
+            </generic-button>
+          </app-error-state>
         </div>
       } @else if (cohort(); as currentCohort) {
         <app-cohort-professor-header
@@ -136,6 +140,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
             [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
             [requestError]="assignmentError()"
+            [loadError]="professorsLoadError()"
             (cancelled)="closeAssignModal()"
             (submitted)="assignProfessor($event)"
           />
@@ -185,12 +190,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       max-width: 40rem;
       margin: 0 auto;
       width: 100%;
-    }
-
-    .error-actions {
-      display: flex;
-      gap: 0.75rem;
-      margin-top: 1rem;
     }
 
     /* The app shell already pads the page, as on the ranking: only the gap under the cohort nav. */
@@ -256,10 +255,11 @@ export class CohortLayoutPageComponent {
     this.isGestor() ? this.cohort()?.id : undefined,
   );
 
+  // `value()` throws while the resource is in error: no assigned ids are known then.
   readonly assignedIds = computed(() =>
-    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()).data.map(
-      professor => professor.professorId,
-    ),
+    toCourseCohortProfessorsPaginatedResponse(
+      this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
+    ).data.map(professor => professor.professorId),
   );
 
   readonly candidates = signal<ProfessorCandidate[]>([]);
@@ -267,6 +267,7 @@ export class CohortLayoutPageComponent {
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
+  readonly professorsLoadError = signal('');
 
   readonly currentUser = computed(() => this.auth.currentUser());
 
@@ -360,6 +361,7 @@ export class CohortLayoutPageComponent {
   openAssignModal(): void {
     if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
+    this.professorsLoadError.set('');
     this.selectedCandidateIds.set([]);
     this.coursesService.getProfessors().subscribe({
       next: profs => {
@@ -373,7 +375,7 @@ export class CohortLayoutPageComponent {
       },
       error: () => {
         this.candidates.set([]);
-        this.assignmentError.set(this.i18n.t('courses.layout.professorsLoadError'));
+        this.professorsLoadError.set(this.i18n.t('courses.layout.professorsLoadError'));
       },
     });
     this.isAssignModalOpen.set(true);
@@ -400,8 +402,12 @@ export class CohortLayoutPageComponent {
           rol: payload.rol,
         })
         .pipe(
-          map(() => ({ id, success: true, error: null as HttpErrorResponse | null })),
-          catchError((error: HttpErrorResponse) => of({ id, success: false, error })),
+          map((): { id: string; success: boolean; error: unknown } => ({
+            id,
+            success: true,
+            error: null,
+          })),
+          catchError((error: unknown) => of({ id, success: false, error })),
         ),
     );
 
@@ -442,7 +448,7 @@ export class CohortLayoutPageComponent {
               const firstError = failed[0]?.error;
               this.assignmentError.set(
                 firstError
-                  ? this.i18n.t(professorAssignmentErrorKey(firstError))
+                  ? professorAssignmentErrorMessage(firstError, this.i18n)
                   : this.i18n.t('courses.layout.assignErrors.generic'),
               );
             }

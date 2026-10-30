@@ -69,7 +69,11 @@ export class SectionContentUploaderComponent {
   readonly selectedFiles = signal<File[]>([]);
   readonly title = signal('');
   readonly externalUrl = signal('');
+  /** A file the browser already knows it cannot publish (type or size); no field to put it on. */
   readonly validationError = signal('');
+  /** Field errors of the link form, shown under their own input. */
+  readonly titleError = signal('');
+  readonly urlError = signal('');
   readonly requestError = computed(() => {
     const validationError = this.validationError();
     return validationError !== '' ? validationError : (this.publishError() ?? '');
@@ -179,18 +183,12 @@ export class SectionContentUploaderComponent {
     if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') return;
 
     const title = this.title().trim();
-    if (!title) {
-      const errorMsg = this.i18n.t('courses.sectionSettings.titleRequired');
-      this.validationError.set(errorMsg);
-      return;
-    }
-
     const urlErrorKey = validateExternalUrl(this.externalUrl());
-    if (urlErrorKey) {
-      const errorMsg = this.i18n.t(urlErrorKey, { maxLength: CONTENT_URL_MAX_LENGTH });
-      this.validationError.set(errorMsg);
-      return;
-    }
+    this.titleError.set(title ? '' : this.i18n.t('courses.sectionForm.errors.titleRequired'));
+    this.urlError.set(
+      urlErrorKey ? this.i18n.t(urlErrorKey, { maxLength: CONTENT_URL_MAX_LENGTH }) : '',
+    );
+    if (!title || urlErrorKey) return;
 
     const draft: CourseContentDraft = {
       type: type,

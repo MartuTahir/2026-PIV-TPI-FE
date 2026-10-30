@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { describeAuditError as describe_ } from './audit-error';
+import { describeAuditError as describe_, describeUsersAuditError } from './audit-error';
 
 const describeAuditError = (error: unknown): ReturnType<typeof describe_> =>
   describe_(error, spanishI18n());
@@ -86,6 +86,21 @@ describe('describeAuditError', () => {
     });
   });
 
+  it('describeAuditError_404_saysAuditIsNotAvailableHereWithoutRetry', () => {
+    // GIVEN the Backoffice answers 404 when the request carries no organization
+    const error = backendError(404, 'Organization not found');
+
+    // WHEN
+    const view = describeAuditError(error);
+
+    // THEN the text comes from the dictionary, never from the backend
+    expect(view).toEqual({
+      message: 'La auditoría no está disponible en este contexto. Abrila desde una organización.',
+      retryable: false,
+    });
+    expect(view.message).not.toContain('Organization not found');
+  });
+
   it('describeAuditError_502_explainsBackofficeFailureWithRetryAndNoGatewayText', () => {
     // GIVEN
     const error = backendError(502, 'Bad Gateway');
@@ -157,10 +172,100 @@ describe('describeAuditError', () => {
 });
 
 describe('describeAuditError in English', () => {
+  it('words the not-found failure in English from the dictionary', () => {
+    const view = describe_(backendError(404, 'Not Found'), englishI18n());
+
+    expect(view.message).toBe(
+      'Audit is not available in this context. Open it from inside an organization.',
+    );
+  });
+
   it('words the failure in English and keeps hiding the backend text', () => {
     const view = describe_(backendError(403, 'Access denied for user 42'), englishI18n());
 
     expect(view.message).toBe('You do not have permission to see the administrative audit.');
     expect(view.message).not.toContain('42');
+  });
+});
+
+describe('describeUsersAuditError', () => {
+  const describeUsers = (error: unknown): ReturnType<typeof describeUsersAuditError> =>
+    describeUsersAuditError(error, spanishI18n());
+
+  it('describeUsersAuditError_eachStatus_wordsItForTheUsersServiceAndSaysIfItCanRetry', () => {
+    // GIVEN every failure the users history can have, with the text the service would send
+    const cases: [HttpErrorResponse, string, boolean][] = [
+      [
+        backendError(400, 'invalid entity'),
+        'Algún filtro del historial de usuarios y accesos no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.',
+        false,
+      ],
+      [backendError(401, 'Unauthorized'), 'Tu sesión no es válida. Volvé a iniciar sesión.', false],
+      [
+        backendError(403, 'Forbidden'),
+        'No tenés permisos para ver el historial de usuarios y accesos de tu organización.',
+        false,
+      ],
+      [
+        backendError(404, 'Not Found'),
+        'El historial de usuarios y accesos no está disponible en este contexto. Abrilo desde una organización.',
+        false,
+      ],
+      [
+        new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' }),
+        'No pudimos conectarnos con el servicio de usuarios. Revisá tu conexión a internet y reintentá.',
+        true,
+      ],
+      [
+        backendError(503, 'Service Unavailable'),
+        'El servicio de usuarios no está disponible. Reintentá en unos minutos.',
+        true,
+      ],
+      [
+        backendError(502, 'Bad Gateway'),
+        'El servicio de usuarios no pudo devolver el historial a tiempo. Reintentá en unos instantes.',
+        true,
+      ],
+      [
+        backendError(500, 'An internal server error occurred'),
+        'No se pudo cargar el historial de usuarios y accesos. Reintentá en unos instantes; si sigue pasando, avisá al equipo de usuarios.',
+        true,
+      ],
+    ];
+
+    // WHEN / THEN
+    for (const [error, message, retryable] of cases) {
+      expect(describeUsers(error)).toEqual({ message, retryable });
+    }
+  });
+
+  it('describeUsersAuditError_anyStatus_neverMentionsTheBackofficeNorTheBackendText', () => {
+    // GIVEN
+    const error = backendError(503, 'users-service pool exhausted');
+
+    // WHEN
+    const view = describeUsers(error);
+
+    // THEN
+    expect(view.message).not.toContain('Backoffice');
+    expect(view.message).not.toContain('pool exhausted');
+  });
+
+  it('describeUsersAuditError_inEnglish_wordsItForTheUsersService', () => {
+    const view = describeUsersAuditError(backendError(503, 'Unavailable'), englishI18n());
+
+    expect(view.message).toBe('The users service is not available. Try again in a few minutes.');
+    expect(view.retryable).toBe(true);
+  });
+
+  it('describeAuditError_stillSpeaksOfTheBackoffice', () => {
+    // GIVEN the same failure for the two screens
+    const error = backendError(503, 'Service Unavailable');
+
+    // WHEN / THEN the parameters tab keeps its wording
+    expect(describeAuditError(error).message).toBe(
+      'El Backoffice no está disponible. Reintentá en unos minutos.',
+    );
+    expect(describeUsers(error).message).not.toBe(describeAuditError(error).message);
   });
 });

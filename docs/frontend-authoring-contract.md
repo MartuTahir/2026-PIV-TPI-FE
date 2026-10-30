@@ -70,13 +70,15 @@ scripts and dependencies. Neither the badge nor the presence of files guarantees
 
 The creation form no longer has separate language and frontend selects. It shows one group of
 checkboxes (a `<fieldset>` with a `<legend>`, one `generic-checkbox` per catalog technology, no role
-matrix). Every catalog entry is listed, available or not, in backend order:
+matrix), or of radios for a type that takes a single language (see
+[Bug hunting and code completion](#bug-hunting-and-code-completion-one-language)). Every catalog entry
+is listed, available or not, in backend order:
 
 | What               | Where it comes from                                                                             | How it is shown                                                                                                                                                                                                             |
 | ------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Capability         | `execution_roles` (`BOTH` is the dual JavaScript, `capabilities` has `SQL_QUERY` for the query) | A label next to the entry (Frontend, Backend, Frontend or backend, Query) and a kit tone: frontend blue (`primary`), backend red (`danger`), JavaScript violet (`secondary`), SQL neutral. Colour only reinforces the label |
 | Available          | `available` and, per type, `challenge_types[]`                                                  | An enabled or disabled checkbox; a disabled one shows the published `availability_reason` (or says the type is not offered)                                                                                                 |
-| Execution function | the resolver's `components[].role` / `execution_function`                                       | A solid badge per component in the composition summary ("Runs as backend")                                                                                                                                                  |
+| Execution function | the resolver's `components[].role` / `execution_function`                                       | A solid badge per component in the composition summary ("Runs as backend"); "Solved in the browser" for bug hunting and code completion                                                                                     |
 
 The pick is a set, kept in catalog order, so the click order never changes the request. On every
 change of the pick, of the challenge type or of the clarification answer the screen asks
@@ -111,6 +113,34 @@ silently: the form keeps the author's choice, explains the change and blocks cre
 confirms it or changes the technologies. The edit screen of an existing challenge does not show the
 selector: a published composition cannot be replaced, and a legacy challenge without
 `composition_version` or `execution_function` stays readable as it is.
+
+### Bug hunting and code completion: one language
+
+A `BUG_HUNTING` or `CODE_COMPLETION` challenge shows the student **one source file** graded against an
+answer key and is never run, so it is written in exactly one standalone language: a catalog entry with a
+`language` and no `framework` (`isStandaloneLanguage`). The backend enforces the rule
+(`inline_single_technology_only`); the form follows it while one of these types is chosen
+(`TechnologySelectionStore.singleTechnology`):
+
+- **Same list, radios.** The cards, colour edge, capability badge and the SQL and persistence group stay as
+  they are; each card holds a one-option `generic-radio-group` instead of the checkbox, all sharing one
+  `name`, so the cards form one native radio group. Picking a technology replaces the pick.
+- **Blocked entries.** A framework or a persistence (Angular, H2) stays visible and disabled and reads only
+  "Not available" (`technologySelector.unavailable`); an entry the catalog itself marks unavailable keeps
+  the published reason.
+- **Changing the type.** Moving to one of these types keeps the first standalone language of the pick and
+  shows an info callout naming what was removed (`technologySelector.dropped`). The notice goes away when
+  the pick changes, when the type takes several technologies again or when the pick is replaced for
+  another challenge.
+- **SQL keeps the type.** Picking SQL never moves the challenge to `SQL_QUERY` here: SQL is the language of
+  the file. Under any other type, picking SQL still moves the modality to `SQL_QUERY`.
+- **No execution function.** JavaScript is never asked whether it runs as backend or frontend, and an answer
+  given under another type is not sent once the type changes.
+- **Summary.** Each component reads "Solved in the browser" (`technologySelector.role.INLINE`) instead of
+  its role.
+
+This needs the backend rule in place (2026-P4-BE/tpi-practical-challenge#372): an older backend still asks
+the JavaScript function and judges SQL as `SQL_QUERY`.
 
 Not available yet: persistence (H2 or any database next to a Java application) is **pending in the
 backend**. The catalog and the resolver publish no such capability, so the form shows none and no

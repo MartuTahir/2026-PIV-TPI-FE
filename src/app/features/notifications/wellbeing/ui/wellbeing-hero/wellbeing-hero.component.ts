@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericAvatar, GenericBadge, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import type { StudentPet } from '../../../../challenges/theoretical-challenges/data-access/student-pet';
+import { RankingOwnCharacterComponent } from '../../../../ranking/ui/ranking-own-character/ranking-own-character.component';
 
 import type { Wellbeing } from '../../data-access/wellbeing.models';
 import {
@@ -15,14 +15,20 @@ import {
   scorePercent,
   stateView,
 } from '../../data-access/wellbeing.view';
-import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component';
 
 /** Hero of the wellbeing screen: score, state, score scale and weekly summary. */
 @Component({
   selector: 'app-wellbeing-hero',
   host: { '[class.compact]': 'compact()' },
   standalone: true,
-  imports: [GenericBadge, GenericCard, GenericTitle, TPipe, WellbeingPetComponent],
+  imports: [
+    GenericAvatar,
+    GenericBadge,
+    GenericCard,
+    GenericTitle,
+    RankingOwnCharacterComponent,
+    TPipe,
+  ],
   template: `
     <generic-card padding="none" [fill]="compact()">
       <div class="hero">
@@ -60,7 +66,15 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
           @if (customPet()) {
             <ng-content select="[wellbeingPet]" />
           } @else {
-            <app-wellbeing-pet [pet]="pet()" />
+            <div class="hero__avatar" role="img" [attr.aria-label]="'wellbeing.avatar.alt' | t">
+              @defer (on viewport) {
+                <app-ranking-own-character [height]="170">
+                  <generic-avatar [src]="avatarUrl() ?? undefined" [name]="userName()" size="md" />
+                </app-ranking-own-character>
+              } @placeholder {
+                <generic-avatar [src]="avatarUrl() ?? undefined" [name]="userName()" size="md" />
+              }
+            </div>
           }
           @if (stateBadge(); as state) {
             <generic-badge [tone]="state.tone" appearance="soft" size="md">
@@ -118,7 +132,7 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
 
     .hero {
       display: grid;
-      grid-template-columns: minmax(0, 1.69fr) auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.32fr) 15rem minmax(0, 1fr);
       align-items: center;
       gap: 1.5rem;
       padding: 1.5rem;
@@ -218,6 +232,13 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
       display: grid;
       justify-items: center;
       gap: 0.65rem;
+    }
+
+    .hero__avatar {
+      display: grid;
+      place-items: center;
+      width: 15rem;
+      max-width: 100%;
     }
 
     .hero__weekly {
@@ -347,7 +368,8 @@ export class WellbeingHeroComponent {
   readonly compact = input(false);
   readonly customPet = input(false);
   readonly data = input.required<Wellbeing>();
-  readonly pet = input.required<StudentPet>();
+  readonly avatarUrl = input<string | null>(null);
+  readonly userName = input('');
 
   private readonly i18n = inject(I18nPort);
 

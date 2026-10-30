@@ -35,11 +35,13 @@ export class CohortFacade {
 
   /**
    * Reactive HTTP resource querying cohorts for the authenticated professor.
+   * The course list shows the load error itself, so the request skips the global toast.
    */
   readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.selectedTab(),
     () => this.page(),
     () => this.pageSize(),
+    { quiet: true },
   );
 
   /** Overrides for invitation codes updated in the active session (e.g. regenerated). */

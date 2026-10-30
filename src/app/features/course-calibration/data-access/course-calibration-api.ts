@@ -1,8 +1,8 @@
-import { HttpHeaders, HttpResourceRef } from '@angular/common/http';
-import { computed, inject, Injectable, Signal } from '@angular/core';
+import { HttpHeaders } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, SafeResource, safeResource } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../core/interceptors/case-converter.interceptor';
 import {
@@ -29,30 +29,11 @@ import {
 } from './calibration.models';
 import { ImportFormat, ImportRow } from './golden-set-import';
 
-/**
- * A read-only view of a resource whose `value()` never throws. Angular's `value()` throws while the
- * resource is in error, and these screens read it in templates and computeds: a failed load would
- * freeze the view instead of showing its error state.
- */
-export interface CalibrationResource<T> {
-  readonly value: Signal<T | undefined>;
-  readonly isLoading: Signal<boolean>;
-  readonly error: Signal<unknown>;
-  reload(): boolean;
-}
+/** A resource whose `value()` never throws: see `SafeResource` in `core/http`. */
+export type CalibrationResource<T> = SafeResource<T>;
 
-/**
- * @param ref the underlying resource
- * @returns the same resource with a `value()` that is undefined while there is no value
- */
-export function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
-  return {
-    value: computed(() => (ref.hasValue() ? ref.value() : undefined)),
-    isLoading: ref.isLoading,
-    error: ref.error,
-    reload: () => ref.reload(),
-  };
-}
+/** Kept for the calibration callers; new code uses `safeResource` from `core/http`. */
+export const safe = safeResource;
 
 /** All these endpoints keep their wire casing (see `calibration.models.ts`). */
 const WIRE = { context: skipCaseConversion() };
