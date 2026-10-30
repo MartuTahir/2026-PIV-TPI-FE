@@ -4076,25 +4076,9 @@
       "DEACTIVATED": "Cuenta desactivada"
     },
     "tabs": {
-      "account": "Mi cuenta y cursada",
-      "accountStaff": "Mi cuenta",
+      "account": "Mi cuenta",
       "appearance": "Apariencia y color",
       "security": "Seguridad y sesión"
-    },
-    "student": {
-      "title": "Mis cursos activos",
-      "retry": "Reintentar",
-      "lead": "Tus cursos activos de este cuatrimestre. Entrá a cualquiera para ver tus unidades y desafíos.",
-      "loading": "Cargando tus cursos…",
-      "empty": "Todavía no estás inscripto en ningún curso activo.",
-      "errorTitle": "No pudimos traer tus cursos",
-      "errorDescription": "Revisá tu conexión y tocá Reintentar.",
-      "enter": "Entrar",
-      "enterCourse": "Entrar a {{ course }}",
-      "columns": {
-        "course": "Curso",
-        "period": "Cursada"
-      }
     },
     "professor": {
       "title": "Accesos para tu equipo",
@@ -4450,7 +4434,8 @@
       "edit": "Editar datos",
       "country": "País",
       "countryPlaceholder": "Elegí un país",
-      "cityPlaceholder": "Elegí una ciudad",
+      "province": "Provincia",
+      "provincePlaceholder": "Elegí una provincia",
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
@@ -4580,7 +4565,7 @@
       "codesLeft": "Códigos de recuperación disponibles: {{ count }}.",
       "enable": "Activar",
       "disable": "Desactivar",
-      "regenerate": "Códigos nuevos",
+      "regenerate": "Regenerar",
       "lowBadge": "Pocos códigos",
       "drawerTitle": "Aplicación de autenticación",
       "close": "Cerrar",
