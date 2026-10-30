@@ -1310,6 +1310,69 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
   });
 });
 
+describe('EntityEditorDialogComponent — challenge handed back by the authoring flow', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** The node dialog as the course reopens it with a challenge just authored (still a draft). */
+  async function openWithDraft(pool: ChallengePoolCatalog): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Nodo de práctica');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', 'draft-1');
+    fixture.componentRef.setInput('initialChallengeTitle', 'Práctica recién creada');
+    fixture.componentRef.setInput('initialDifficulty', 'BASIC');
+    fixture.componentRef.setInput('initialAvailable', false);
+    fixture.componentRef.setInput('challengePool', pool);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function selectedOption(): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector('.challenge-chosen-name');
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('lists the draft as the chosen challenge although the pool only holds published ones', async () => {
+    await openWithDraft({
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+
+    expect(component.challengeCatalog().status).toBe('ready');
+    expect(selectedOption()?.textContent).toContain('Práctica recién creada');
+    component.chooseAnotherChallenge();
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="option"][aria-selected="true"]')
+        ?.textContent,
+    ).toContain('Práctica recién creada');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      es.challengePool.emptyTitle,
+    );
+  });
+
+  it('keeps the published challenges of the pool next to the draft', async () => {
+    await openWithDraft(CHALLENGE_POOL);
+
+    const ids = component.challengeCatalog().challenges.map(c => c.challengeId);
+    expect(ids[0]).toBe('draft-1');
+    expect(ids.length).toBe(
+      CHALLENGE_POOL.PRACTICAL.challenges.length + CHALLENGE_POOL.THEORETICAL.challenges.length + 1,
+    );
+    expect(selectedOption()?.textContent).toContain('Práctica recién creada');
+  });
+});
+
 describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
   let component: EntityEditorDialogComponent;

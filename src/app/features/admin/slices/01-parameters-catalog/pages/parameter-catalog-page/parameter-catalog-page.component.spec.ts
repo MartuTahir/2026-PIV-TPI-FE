@@ -202,7 +202,7 @@ describe('ParameterCatalogPageComponent', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean =>
-              role() === 'admin' && capability === 'editGlobalConfig',
+              role() === 'admin' && capability === 'manageParameters',
           },
         },
         {
@@ -286,7 +286,7 @@ describe('ParameterCatalogPageComponent', () => {
     return (debugElement?.componentInstance as ParameterEditModalComponent | undefined) ?? null;
   }
 
-  it('should name the page with a visible level 1 heading and explain it beside it', async () => {
+  it('names the page and shows one help button beside the create action', async () => {
     // GIVEN / WHEN
     await createFixture();
 
@@ -297,15 +297,12 @@ describe('ParameterCatalogPageComponent', () => {
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
     expect(element().querySelector('.visually-hidden')).toBeNull();
 
-    const triggers = Array.from(
-      element().querySelectorAll<HTMLButtonElement>(
-        '.title-row app-help-hint button[aria-haspopup]',
-      ),
+    const createHelp = element().querySelector<HTMLButtonElement>(
+      '.head-actions app-help-hint button[aria-haspopup]',
     );
-    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
-      'Ayuda: Parámetros globales',
-    ]);
-    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    expect(createHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros globales');
+    expect(createHelp?.closest('generic-button')).toBeNull();
+    expect(element().querySelectorAll('app-help-hint').length).toBe(1);
   });
 
   it('loads capabilities from the page container only while the create drawer is open', async () => {

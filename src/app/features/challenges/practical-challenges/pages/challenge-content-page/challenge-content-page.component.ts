@@ -25,6 +25,8 @@ import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
+  GenericInput,
   GenericSelect,
   GenericCallout,
   GenericConfirmModal,
@@ -153,6 +155,12 @@ const PREVIEW_DEBOUNCE_MS = 400;
 const STATEMENT_FILE_PATH = 'consigna.md';
 
 /**
+ * Temporary user-authorized commit text for this setup page, whose message field has not been
+ * designed yet. It is not UI copy: /practical/edit collects the professor's real message.
+ */
+const SETUP_COMMIT_MESSAGE = 'Update challenge content';
+
+/**
  * Tells whether a template path is the statement file.
  * @param path the repository relative path of a template file
  * @returns whether the file is the statement
@@ -279,6 +287,8 @@ const writeEditorHeight = (key: string, height: number): void => {
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
+    GenericInput,
     GenericSelect,
     GenericCallout,
     GenericConfirmModal,
@@ -330,16 +340,22 @@ const writeEditorHeight = (key: string, height: number): void => {
               }
             } @else {
               <p>{{ 'teachingDestination.manual' | t }}</p>
-              <label for="course">{{ 'contentPage.course' | t }}</label>
-              <input
-                id="course"
-                formControlName="course"
+              <generic-input
+                [label]="'contentPage.course' | t"
+                [value]="courseForm.controls.course.value"
+                (valueChange)="
+                  courseForm.controls.course.setValue($event);
+                  courseForm.controls.course.markAsDirty()
+                "
                 [placeholder]="'contentPage.coursePlaceholder' | t"
               />
-              <label for="cohort">{{ 'contentPage.cohortOptional' | t }}</label>
-              <input
-                id="cohort"
-                formControlName="cohort"
+              <generic-input
+                [label]="'contentPage.cohortOptional' | t"
+                [value]="courseForm.controls.cohort.value"
+                (valueChange)="
+                  courseForm.controls.cohort.setValue($event);
+                  courseForm.controls.cohort.markAsDirty()
+                "
                 [placeholder]="'contentPage.cohortPlaceholder' | t"
               />
             }
@@ -623,6 +639,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   [source]="inlineSource()"
                   [keyDraft]="inlineKey()"
                   [theme]="monacoTheme()"
+                  [language]="language().monacoId"
                   [showBugList]="false"
                   (sourceChange)="onInlineSource($event)"
                   (keyChange)="onInlineKey($event)"
@@ -724,6 +741,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                 [source]="inlineSource()"
                 [keyDraft]="inlineKey()"
                 [theme]="monacoTheme()"
+                [language]="language().monacoId"
                 (sourceChange)="onInlineSource($event)"
                 (keyChange)="onInlineKey($event)"
               >
@@ -768,6 +786,8 @@ const writeEditorHeight = (key: string, height: number): void => {
               } @else {
                 <nav class="tabs" [attr.aria-label]="'contentPage.fileGroups' | t">
                   <button
+                    genericButton
+                    variant="quiet"
                     type="button"
                     class="tab"
                     [class.tab--active]="mainTab() === 'code'"
@@ -776,6 +796,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                     {{ 'contentPage.tabProject' | t }}
                   </button>
                   <button
+                    genericButton
+                    variant="quiet"
                     type="button"
                     class="tab"
                     [class.tab--active]="mainTab() === 'tests'"
@@ -788,6 +810,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <nav class="tabs tabs--files" [attr.aria-label]="'contentPage.groupFiles' | t">
                   @for (file of filesOfMainTab(); track file.path) {
                     <button
+                      genericButton
+                      variant="quiet"
                       type="button"
                       class="tab"
                       [class.tab--active]="selectedFilePath() === file.path"
@@ -896,12 +920,14 @@ const writeEditorHeight = (key: string, height: number): void => {
                     <option value="test-public">{{ 'contentPage.kindPublicTest' | t }}</option>
                     <option value="test-private">{{ 'contentPage.kindPrivateTest' | t }}</option>
                   </select>
-                  <input
-                    id="name"
-                    [attr.aria-label]="'contentPage.testFileNameAria' | t"
+                  <generic-input
+                    [ariaLabel]="'contentPage.testFileNameAria' | t"
                     [hidden]="!isTestSelected()"
                     [placeholder]="testPlaceholder()"
-                    formControlName="name"
+                    [value]="addForm.controls.name.value"
+                    (valueChange)="
+                      addForm.controls.name.setValue($event); addForm.controls.name.markAsDirty()
+                    "
                   />
                 </div>
                 <p class="add__hint">
@@ -1617,8 +1643,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly testPlaceholder = computed(() => this.language().setupExamples['test-public']);
 
   /**
-   * Type options shown in the hand-off selector for the chosen language: bug fixing and the
-   * inline ones (bug hunting, code completion) need Java.
+   * Type options shown in the hand-off selector for the chosen language: bug fixing needs Java;
+   * the inline ones (bug hunting, code completion) take any language, SQL included.
    */
   readonly typeOptions = computed(() => creatablePracticalTypes(this.selectedLanguage()));
 
@@ -1636,9 +1662,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.inlineProblems().length === 0,
   );
 
+  /** Repository path of the code of an inline challenge: the main source of its language. */
+  readonly inlineSourcePath = computed(() => this.language().mainSource || INLINE_SOURCE_PATH);
+
   /** Code the student of an inline challenge reads. */
   readonly inlineSource = computed(
-    () => this.draft().find(file => file.path === INLINE_SOURCE_PATH)?.content ?? '',
+    () => this.draft().find(file => file.path === this.inlineSourcePath())?.content ?? '',
   );
 
   /** Content of the answer key file of an inline challenge, if any. */
@@ -1784,9 +1813,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param content the code
    */
   onInlineSource(content: string): void {
-    this.upsertDraftFile(INLINE_SOURCE_PATH, content);
+    this.upsertDraftFile(this.inlineSourcePath(), content);
     if (this.inlineType() === ChallengeType.CodeCompletion && this.inlineKeyEditable()) {
-      this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(this.inlineKey()));
+      this.upsertDraftFile(
+        ANSWER_KEY_PATH,
+        toAnswerKeyFile(this.inlineKey(), this.inlineSourcePath()),
+      );
     }
   }
 
@@ -1796,7 +1828,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   onInlineKey(key: AnswerKeyDraft): void {
     this.editedInlineKey.set(key);
-    this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(key));
+    this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(key, this.inlineSourcePath()));
   }
 
   /** Removes a marked bug from the sidebar and renumbers the remaining ranges. */
@@ -2924,14 +2956,23 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           }),
         )
       : of(undefined);
+    // An isolated statement/title edit stays a PATCH: it must not create an artificial file save.
+    const original = this.originalFiles().filter(file => !isStatementFile(file.path));
+    const contentChanged =
+      files.length !== original.length ||
+      files.some(
+        file =>
+          original.find(originalFile => originalFile.path === file.path)?.content !== file.content,
+      );
     const saved = titleSaved.pipe(
       switchMap(() => {
         step = 'saveStatement';
         return statementSaved;
       }),
       switchMap(() => {
+        if (!contentChanged && deletedPaths.length === 0) return of(undefined);
         step = 'saveContent';
-        return this.service.syncTemplate(files, deletedPaths);
+        return this.service.syncTemplate(files, deletedPaths, SETUP_COMMIT_MESSAGE);
       }),
     );
     saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

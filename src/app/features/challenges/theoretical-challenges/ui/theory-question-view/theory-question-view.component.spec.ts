@@ -94,7 +94,8 @@ describe('TheoryQuestionViewComponent', () => {
         ],
       });
 
-      expect(el.textContent).toContain('Espacio no disponible en este front');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
       expect(control(el, 1)).toBeNull();
       expect(control(el, 2)?.querySelector('input')).not.toBeNull();
     });
@@ -102,7 +103,8 @@ describe('TheoryQuestionViewComponent', () => {
     it('shows the blank as unavailable when the payload has no type at all (old items)', () => {
       const el = render({ text: 'Uno ___', blanks: [{ payload: {} }] });
 
-      expect(el.textContent).toContain('Espacio no disponible en este front');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
     });
   });
 

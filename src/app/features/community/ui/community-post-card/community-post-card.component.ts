@@ -10,13 +10,22 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericDropdown,
+  GenericIcon,
+  GenericMenuItem,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { ToastService } from '../../../../core/services/toast.service';
 import { VoteValue } from '../../data-access/community.models';
+import { feedCardMenuItems } from '../../data-access/feed-card-permissions';
 import { FeedCard, FeedCardStatus } from '../../data-access/feed-view';
+import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityAuthorComponent } from '../community-author/community-author.component';
 import { VoteButtonsComponent } from '../vote-buttons/vote-buttons.component';
 
@@ -71,6 +80,7 @@ export function tagTone(name: string): TagTone {
     CommunityAuthorComponent,
     GenericBadge,
     GenericButtonStyle,
+    GenericDropdown,
     GenericIcon,
     GenericTooltip,
     RouterLink,
@@ -106,6 +116,15 @@ export class CommunityPostCardComponent {
   /** The viewer may feature questions (permission and not read only). */
   readonly canFeature = input(false);
 
+  /** Who is looking, so the ⋮ menu offers only what they may do; without it there is no menu. */
+  readonly viewer = input<ThreadViewerContext | null>(null);
+
+  /** «Editar» picked in the ⋮ menu, with the id of the post. */
+  readonly editRequested = output<string>();
+
+  /** «Eliminar» picked in the ⋮ menu, with the id of the post: the host asks to confirm. */
+  readonly deleteRequested = output<string>();
+
   /** A tag the person touched, to filter the feed by it. */
   readonly tagSelected = output<string>();
 
@@ -126,6 +145,12 @@ export class CommunityPostCardComponent {
   protected readonly showFeature = computed(
     () => this.canFeature() && this.card().postType === 'QUESTION',
   );
+
+  protected readonly menuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const viewer = this.viewer();
+    return viewer ? feedCardMenuItems(this.card(), viewer, key => this.i18n.t(key)) : [];
+  });
 
   protected readonly titleId = computed(() => `community-post-${this.card().id}-title`);
 
@@ -169,6 +194,12 @@ export class CommunityPostCardComponent {
   protected showImage(step: -1 | 1): void {
     const total = this.images().length;
     this.imageIndex.set((this.imagePosition() - 1 + step + total) % total);
+  }
+
+  /** Routes the pick of the ⋮ menu to the host, always with the id of this post. */
+  protected onMenuSelect(item: GenericMenuItem): void {
+    if (item.id === 'edit') this.editRequested.emit(this.card().id);
+    else if (item.id === 'delete') this.deleteRequested.emit(this.card().id);
   }
 
   /** Drops an image whose bytes did not load, so the card shows no broken image. */

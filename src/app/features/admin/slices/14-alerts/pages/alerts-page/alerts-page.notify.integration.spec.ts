@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../../../../environments/environment';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -232,6 +233,12 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
         {
           provide: AdminCourseCatalogService,
           useValue: { names: signal(COURSE_NAMES), entries: signal([]), ensureLoaded: vi.fn() },
+        },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability === 'manageAlertThresholds',
+          },
         },
       ],
     })

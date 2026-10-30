@@ -57,7 +57,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
-import { HttpGenericService } from '../../../../../core/http';
+import { errorCodeMessage, HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
@@ -107,7 +107,6 @@ import {
   EditImpactPreview,
   needsConfirmation,
   parseBackendError,
-  requestLevelErrors,
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
@@ -1566,8 +1565,11 @@ export class ComposeQuizPageComponent {
     this.submitError.set(
       this.totalMismatchMessage(error) ??
         this.wizardArcadeMessage(error) ??
-        this.replacedMeanwhileMessage(error) ??
-        parsed.generalError ??
+        errorCodeMessage(error, this.i18n) ??
+        this.editStateConflict(error) ??
+        (Object.keys(parsed.fieldErrors).length
+          ? Object.values(parsed.fieldErrors).join('; ')
+          : null) ??
         this.i18n.t('myQuiz.save.genericError'),
     );
   }
@@ -1804,10 +1806,10 @@ export class ComposeQuizPageComponent {
    * @param error the error of the composition
    * @returns the message, or null when the error is another one
    */
-  /** Another save replaced the quiz being edited after it was loaded: the backend kept the newer one. */
-  private replacedMeanwhileMessage(error: unknown): string | null {
+  /** A conflict identifies the current state, without proving which other operation changed it. */
+  private editStateConflict(error: unknown): string | null {
     return this.editSeed && challengeErrorStatus(error) === 409
-      ? this.i18n.t('myQuiz.save.replacedMeanwhile')
+      ? this.i18n.t('myQuiz.save.conflict')
       : null;
   }
 
@@ -1884,24 +1886,15 @@ export class ComposeQuizPageComponent {
     const parsed = parseBackendError(this.i18n, error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
     this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
-    // A 409/428 names a field the question form has no place for (`payload.option_ids`, `quiz_mode`...);
-    // with the global toast off (HU51) its text must reach the general message. Every code outside
-    // the catalog translates to the same generic sentence, so the copies are told once.
-    const status = challengeErrorStatus(error);
-    const rejection =
-      status === 409 || status === 428
-        ? [...new Set(Object.values(parsed.fieldErrors).filter(Boolean))].join('; ') || null
-        : null;
+    // The form cannot present every server field. Summarize all distinct reasons as well as
+    // marking the known inputs, including when a top-level code accompanies field problems.
+    const reasons = [
+      ...new Set([parsed.generalError, ...Object.values(parsed.fieldErrors)].filter(Boolean)),
+    ];
     this.submitError.set(
       this.i18n.t('myQuiz.inline.saveError', {
         position,
-        reason:
-          parsed.generalError ??
-          rejection ??
-          // HU51: a field the question form has no input for (the reason of the confirmation, the course).
-          (requestLevelErrors(parsed.fieldErrors).join('; ') || null) ??
-          parsed.fieldErrors['type'] ??
-          this.i18n.t('myQuiz.inline.reviewFields'),
+        reason: (reasons.join('; ') || null) ?? this.i18n.t('myQuiz.inline.reviewFields'),
       }),
     );
     this.editQuestion(draftKey);

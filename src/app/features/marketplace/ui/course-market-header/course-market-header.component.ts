@@ -7,7 +7,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { filter, map } from 'rxjs';
 
-/** A section of the course market, under `/marketplace/course/:courseId`. */
+/** A section of the course market, under `/courses/:courseId/market`. */
 export interface CourseMarketSection {
   readonly path: '' | 'catalog' | 'auctions' | 'goals' | 'chests' | 'inventory' | 'orders';
   readonly label: string;
@@ -27,9 +27,9 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
 @Component({
   selector: 'app-course-market-header',
   imports: [
+    GenericIcon,
     RouterLink,
     CourseSwitcherComponent,
-    GenericIcon,
     GenericItemIcon,
     GenericTooltip,
     TPipe,
@@ -56,6 +56,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
               </span>
               @if (reserved() > 0) {
                 <span class="part reserved">
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                   <generic-icon name="lock" [size]="16" />
                   {{ 'marketplace.header.wallet.reserved' | t: { n: reservedText() } }}
                 </span>
@@ -76,17 +77,20 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
       </div>
     </header>
     <h1 class="tpi-sr-only">{{ heading() }}</h1>
-    <nav class="tpi-tabs" [attr.aria-label]="'marketplace.misc.header.sectionsAria' | t">
-      @for (section of visibleSections(); track section.path) {
-        <a
-          class="tpi-tab"
-          [routerLink]="links()[section.path]"
-          [attr.aria-current]="currentSection() === section.path ? 'page' : null"
-        >
-          {{ section.label | t }}
-        </a>
-      }
-    </nav>
+    <div class="navigation-row">
+      <nav class="tpi-tabs" [attr.aria-label]="'marketplace.misc.header.sectionsAria' | t">
+        @for (section of visibleSections(); track section.path) {
+          <a
+            class="tpi-tab"
+            [routerLink]="links()[section.path]"
+            [attr.aria-current]="currentSection() === section.path ? 'page' : null"
+          >
+            {{ section.label | t }}
+          </a>
+        }
+      </nav>
+      <div class="purchase-tracking"><ng-content /></div>
+    </div>
   `,
   styleUrl: './course-market-header.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -128,7 +132,7 @@ export class CourseMarketHeaderComponent {
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
       this.i18n.lang();
-      const course = '/marketplace/course/' + encodeURIComponent(this.courseId());
+      const course = '/courses/' + encodeURIComponent(this.courseId()) + '/market';
       const section = this.sections.find(candidate => candidate.path === this.currentSection());
       return [
         { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
@@ -153,7 +157,7 @@ export class CourseMarketHeaderComponent {
     return `${label} · ${this.displayName()}`;
   });
   readonly links = computed(() => {
-    const base = ['/marketplace/course', this.courseId()];
+    const base = ['/courses', this.courseId(), 'market'];
     return Object.fromEntries(
       this.sections.map(section => [section.path, section.path ? [...base, section.path] : base]),
     ) as Record<CourseMarketSection['path'], string[]>;
@@ -168,7 +172,7 @@ export class CourseMarketHeaderComponent {
   }
   protected changeCourse(id: string): void {
     const section = this.currentSection();
-    void this.router.navigate(['/marketplace/course', id, ...(section ? [section] : [])]);
+    void this.router.navigate(['/courses', id, 'market', ...(section ? [section] : [])]);
   }
   protected go(href: string | undefined): void {
     if (href) void this.router.navigateByUrl(href);

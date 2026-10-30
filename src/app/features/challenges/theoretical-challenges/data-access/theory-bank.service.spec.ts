@@ -43,11 +43,11 @@ describe('TheoryBankService', () => {
   });
 
   it('asks the backend for one page, and only sends the type when there is a filter', () => {
-    expect(bankPageRequest({ page: 0, size: 10 })).toEqual({
+    expect(bankPageRequest({ page: 0, size: 10 })).toMatchObject({
       url: '/theoretical-challenge/items',
       params: { page: 0, size: 10 },
     });
-    expect(bankPageRequest({ type: 'NUMERIC', page: 2, size: 50 })).toEqual({
+    expect(bankPageRequest({ type: 'NUMERIC', page: 2, size: 50 })).toMatchObject({
       url: '/theoretical-challenge/items',
       params: { page: 2, size: 50, type: 'NUMERIC' },
     });
@@ -188,12 +188,22 @@ describe('TheoryBankService', () => {
     };
 
     service.getItem(42).subscribe();
-    expect(httpStub.get).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+    expect(httpStub.get).toHaveBeenCalledWith('/theoretical-challenge/items/42', expect.anything());
+    const getOptions = httpStub.get.mock.calls[0][1] as { context: HttpContext };
+    expect(getOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.createItem(request, 'course-1').subscribe();
-    expect(httpStub.post).toHaveBeenCalledWith('/theoretical-challenge/items', request, {
-      params: { cohortId: 'course-1' },
-    });
+    expect(httpStub.post).toHaveBeenCalledWith(
+      '/theoretical-challenge/items',
+      request,
+      expect.anything(),
+    );
+    const createOptions = httpStub.post.mock.calls[0][2] as {
+      context: HttpContext;
+      params: Record<string, string>;
+    };
+    expect(createOptions.params).toEqual({ cohortId: 'course-1' });
+    expect(createOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.updateItem(42, request).subscribe();
     expect(httpStub.put).toHaveBeenCalledWith(

@@ -421,7 +421,7 @@ describe('parseBackendError of a CLOZE blank', () => {
     });
 
     expect(parseBackendError(i18n, error)).toEqual({
-      fieldErrors: { 'payload.blanks[1].options': 'Debe ingresar al menos 2 opciones' },
+      fieldErrors: { 'payload.blanks[1].options': 'Ingresá al menos 2 opciones.' },
     });
   });
 

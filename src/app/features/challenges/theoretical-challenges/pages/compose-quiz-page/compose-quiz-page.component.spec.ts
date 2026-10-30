@@ -1809,9 +1809,7 @@ describe('ComposeQuizPageComponent', () => {
 
       page.save();
 
-      expect(page.submitError()).toBe(
-        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
-      );
+      expect(page.submitError()).toBe('No pudimos guardar el cuestionario. Volvé a intentar.');
     });
 
     it('explains a backend total mismatch', async () => {
@@ -1839,7 +1837,7 @@ describe('ComposeQuizPageComponent', () => {
 
       page.save();
 
-      expect(page.submitError()).toContain('mago no se puede componer en modo arcade');
+      expect(page.submitError()).toContain('mago requiere el modo clásico');
     });
 
     it('blocks save for invalid route ids and empty quizzes', async () => {
@@ -1849,7 +1847,7 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(firstQuestion);
       fixture.componentRef.setInput('challengeId', 'invalid');
       fixture.detectChanges();
-      expect(page.problem()?.text).toContain('identificador del desafío');
+      expect(page.problem()?.text).toContain('identificar el desafío');
 
       page.save();
       expect(compose).not.toHaveBeenCalled();
@@ -2216,7 +2214,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.submitError()).toBeNull();
     });
 
-    it('does not overwrite a quiz another save replaced after it was loaded', async () => {
+    it('keeps the edit after a conflict and describes its state without assuming another writer', async () => {
       loadForEdit.mockReturnValue(loaded());
       update.mockReturnValue(
         throwError(
@@ -2233,7 +2231,9 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
 
       expect(update).toHaveBeenCalledTimes(1);
-      expect(page.submitError()).toContain('Otro guardado cambió este cuestionario');
+      expect(page.submitError()).toContain(
+        'No pudimos guardar el cuestionario con su estado actual',
+      );
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
