@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
@@ -189,6 +190,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: ActivatedRoute,
           useValue: {

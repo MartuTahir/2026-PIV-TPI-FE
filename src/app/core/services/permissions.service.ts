@@ -55,6 +55,8 @@ const RULES = {
   writeTheoreticalQuizzes: ['PROFESSOR', 'GESTOR'],
   /** Correct, rectify and resolve appeals: `correction.write` and a PROFESSOR of the course; GESTOR and ADMIN get 403. */
   correctTheoreticalAnswers: ['PROFESSOR'],
+  /** Deciding on or contacting about an integrity alert: `integrity.write`, PROFESSOR only. */
+  resolveTheoreticalIntegrity: ['PROFESSOR'],
   /** The catalogue management entry of a course in the market hub (picker and manage screens). */
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
@@ -296,6 +298,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewOwnInventory',
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
+  'resolveTheoreticalIntegrity',
 ];
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
@@ -353,6 +356,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   ],
   writeTheoreticalQuizzes: ['theoretical-challenge.content.write'],
   correctTheoreticalAnswers: ['theoretical-challenge.correction.write'],
+  resolveTheoreticalIntegrity: ['theoretical-challenge.integrity.write'],
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],

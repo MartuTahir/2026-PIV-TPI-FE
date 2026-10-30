@@ -174,7 +174,11 @@ describe('RectifyAnswersPageComponent', () => {
         providePermissionsFromAuthRole(),
         {
           provide: CohortContextFacade,
-          useValue: { cohort: signal(null), canWrite: signal(true) },
+          useValue: {
+            cohort: signal({ id: 'cohort-1' }),
+            canWrite: signal(true),
+            loadCohort: vi.fn(),
+          },
         },
         {
           provide: ChallengesService,

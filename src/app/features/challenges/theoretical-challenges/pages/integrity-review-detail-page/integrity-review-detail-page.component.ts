@@ -22,6 +22,7 @@ import {
 import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
 import { httpStatusOf, ProblemFieldError } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import {
   IntegrityContactHistoryState,
   IntegrityContactResponse,
@@ -130,6 +131,7 @@ const NO_HISTORY: IntegrityContactHistoryState = { status: 'idle', items: [], ha
                         {{ flagLabel(flag.code) }}
                       </generic-badge>
                       @if (
+                        canResolve() &&
                         isResolvable(flag.status) &&
                         contactStateOf(flag.flagId).errorKey !== 'integrityContactUi.resolved'
                       ) {
@@ -143,6 +145,7 @@ const NO_HISTORY: IntegrityContactHistoryState = { status: 'idle', items: [], ha
                       <app-integrity-contact-form
                         class="contact-form"
                         [flag]="flag"
+                        [canContact]="canResolve()"
                         [sending]="contactStateOf(flag.flagId).sending"
                         [errorKey]="contactStateOf(flag.flagId).errorKey"
                         [lastResult]="contactStateOf(flag.flagId).lastResult"
@@ -262,6 +265,11 @@ export class IntegrityReviewDetailPageComponent {
   protected readonly review = inject(IntegrityReviewService);
   protected readonly detail = this.review.detail(this.evaluationId);
   private readonly resolutions = inject(IntegrityResolutionService);
+  private readonly permissions = inject(PermissionsService);
+  /** Read-only readers (GESTOR, ADMIN, read-only professors) see the detail and the history, not the actions. */
+  protected readonly canResolve = computed(() =>
+    this.permissions.can('resolveTheoreticalIntegrity'),
+  );
   protected readonly orderedQuestions = computed(() =>
     [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
   );
@@ -288,6 +296,7 @@ export class IntegrityReviewDetailPageComponent {
     flagId: string,
     decision: { action: IntegrityResolutionAction; reason: string | null },
   ): void {
+    if (!this.canResolve()) return;
     const evaluationId = this.evaluationId();
     const epoch = this.contextEpoch;
     const request: IntegrityResolutionRequest =
@@ -398,7 +407,7 @@ export class IntegrityReviewDetailPageComponent {
   }
   /** Sends the professor's message to the student behind one alert, then reloads the detail so its state is the back's. */
   protected contact(flagId: string, message: string): void {
-    if (this.contactStateOf(flagId).sending) return;
+    if (!this.canResolve() || this.contactStateOf(flagId).sending) return;
     this.setContactState(flagId, { sending: true, errorKey: null, lastResult: null });
     const evaluationId = this.evaluationId();
     const epoch = this.contextEpoch;

@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
@@ -38,6 +39,7 @@ describe('QuizHistoryPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CohortContextFacade, useValue: context },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: ChallengesService,
           useValue: { getChallengeResource: () => ({ value: () => ({ status: 'PUBLISHED' }) }) },

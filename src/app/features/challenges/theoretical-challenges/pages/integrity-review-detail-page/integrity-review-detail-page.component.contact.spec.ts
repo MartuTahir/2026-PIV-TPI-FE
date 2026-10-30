@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -150,6 +151,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
         provideRouter([]),
         { provide: ToastService, useValue: { error: globalError } },
         { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },

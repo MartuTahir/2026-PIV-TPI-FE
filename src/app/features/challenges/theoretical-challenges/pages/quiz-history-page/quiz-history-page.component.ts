@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
@@ -122,6 +123,7 @@ export class QuizHistoryPageComponent implements OnInit {
   readonly cohortId = input<string>();
   private readonly catalog = inject(ContentCatalogService);
   private readonly context = inject(CohortContextFacade);
+  private readonly permissions = inject(PermissionsService);
   private readonly challenges = inject(ChallengesService);
   private readonly i18n = inject(I18nPort);
   readonly history = this.catalog.historyResource(() => this.challengeId());
@@ -133,6 +135,7 @@ export class QuizHistoryPageComponent implements OnInit {
       (!this.context.membership() ||
         this.context.membership()?.courseCohortId === this.cohortId()) &&
       this.context.canWrite() &&
+      this.permissions.can('writeTheoreticalQuizzes') &&
       this.challenge.value()?.status !== 'ARCHIVED',
   );
   readonly selected = signal<ChallengeHistoryEntry | null>(null);

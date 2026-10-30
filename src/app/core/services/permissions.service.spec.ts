@@ -73,6 +73,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readTheoreticalChallenges',
     'writeTheoreticalQuizzes',
     'correctTheoreticalAnswers',
+    'resolveTheoreticalIntegrity',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
@@ -611,6 +612,20 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
       expect(permissionsFor('ADMIN', 'ready', []).can(capability)).toBe(false);
     });
   }
+
+  it('resolveTheoreticalIntegrity needs the PROFESSOR role as well as integrity.write', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'resolveTheoreticalIntegrity',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('GESTOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'resolveTheoreticalIntegrity',
+      ),
+    ).toBe(false);
+  });
 
   it('keeps own inventory role-bound when the ready snapshot omits its read code', () => {
     expect(permissionsFor('STUDENT', 'ready', []).can('viewOwnInventory')).toBe(true);

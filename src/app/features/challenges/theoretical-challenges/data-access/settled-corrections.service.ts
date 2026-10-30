@@ -112,17 +112,17 @@ export class SettledCorrectionsService {
 
   resource(
     contentId: () => string | undefined,
+    cohortId: () => string | undefined = () => this.cohortContext.cohort()?.id,
   ): HttpResourceRef<SettledCorrectionAnswer[] | undefined> {
     return this.http.resource<SettledCorrectionAnswer[]>(() => {
       const id = contentId();
+      const course = cohortId();
       return id
         ? {
             url: '/theoretical-challenge/corrections/settled',
             params: {
               content_id: id,
-              ...(this.cohortContext.cohort()?.id
-                ? { cohortId: this.cohortContext.cohort()!.id }
-                : {}),
+              ...(course ? { cohortId: course } : {}),
             },
             context: inlineErrors(),
           }

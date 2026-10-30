@@ -97,12 +97,14 @@ export class RectifyAnswersPageComponent {
   private readonly service = inject(SettledCorrectionsService);
   private readonly permissions = inject(PermissionsService);
   private readonly cohortContext = inject(CohortContextFacade);
-  readonly canCorrect = computed(
-    () =>
-      this.permissions.can('correctTheoreticalAnswers') &&
-      (!this.cohortContext.cohort() || this.cohortContext.canWrite()),
-  );
   private readonly route = inject(ActivatedRoute);
+  /** The course the answers are rectified in, from the link: the context singleton may hold another one. */
+  private readonly cohortId = this.route.snapshot.queryParamMap.get('cohortId') ?? undefined;
+  readonly canCorrect = computed(() => {
+    if (!this.permissions.can('correctTheoreticalAnswers')) return false;
+    if (!this.cohortId) return !this.cohortContext.cohort() || this.cohortContext.canWrite();
+    return this.cohortContext.cohort()?.id === this.cohortId && this.cohortContext.canWrite();
+  });
   private readonly router = inject(Router);
   private readonly challenges = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
@@ -128,7 +130,7 @@ export class RectifyAnswersPageComponent {
       queryParams: { cohortId: this.query().get('cohortId') },
     }),
   );
-  readonly resource = this.service.resource(this.contentId);
+  readonly resource = this.service.resource(this.contentId, () => this.cohortId);
   readonly items = computed(() => this.resource.value() ?? []);
   readonly filters = computed(() =>
     readSettledCorrectionFilters(
@@ -284,6 +286,7 @@ export class RectifyAnswersPageComponent {
   });
 
   constructor() {
+    if (this.cohortId) this.cohortContext.loadCohort(this.cohortId);
     effect(() => {
       this.challengeId();
       this.selected.set(null);
