@@ -673,9 +673,13 @@ export class QuestionGeneratorPageComponent {
     return toRetryPayload(request);
   });
 
-  protected readonly materialErrorMessage = computed(
-    () => describeGeneratorError(this.material.error(), this.t).message,
-  );
+  protected readonly materialErrorMessage = computed(() => {
+    const error = this.material.error();
+    const status = httpFailureOf(error)?.status;
+    return status !== undefined && [403, 429, 503].includes(status)
+      ? describeGeneratorError(error, this.t).message
+      : this.i18n.t('theoretical.generator.materialLoadFailed');
+  });
 
   /**
    * The key of the submission being sent. It is reused while the same form is

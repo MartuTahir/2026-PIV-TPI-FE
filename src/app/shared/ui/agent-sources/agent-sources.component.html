@@ -8,14 +8,14 @@
     <ol class="sources">
       @for (citation of citations(); track $index) {
         <li class="source">
-          <p class="source-name">
-            {{ citation.documentName }}
+          <div class="source-header">
+            <p class="source-name">{{ citation.documentName }}</p>
             @if (citation.pageNumber) {
               <span class="source-page">
                 {{ 'agent.sources.page' | t: { page: citation.pageNumber } }}
               </span>
             }
-          </p>
+          </div>
           <blockquote class="source-excerpt">{{ citation.excerpt }}</blockquote>
         </li>
       }

@@ -80,12 +80,6 @@
   margin: 0;
 }
 
-.challenge-mode-toggle {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: calc(-1 * var(--space-1, 0.25rem));
-}
-
 .tabpanel-content {
   display: flex;
   flex-direction: column;

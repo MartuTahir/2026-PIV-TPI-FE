@@ -12,12 +12,16 @@ import {
 /** One audit entry as it arrives after the case-converter interceptor. */
 interface WireModerationAuditItem {
   readonly id: string;
+  readonly cohortId?: string;
   readonly moderatorUserId: string;
+  readonly moderatorDisplayName?: string | null;
   readonly moderatorSystemRole?: string | null;
   readonly isCohortModeratorDelegation?: boolean;
   readonly action?: string | null;
   readonly targetType: ReportTargetType;
   readonly targetId: string;
+  readonly targetPostId?: string | null;
+  readonly targetExcerpt?: string | null;
   readonly reason?: string | null;
   readonly createdAt: string;
 }
@@ -31,13 +35,17 @@ interface WireModerationAuditPage {
 
 const toModerationAuditItem = (wire: WireModerationAuditItem): ModerationAuditItem => ({
   id: wire.id,
+  cohortId: wire.cohortId ?? '',
   createdAt: wire.createdAt,
   moderatorUserId: wire.moderatorUserId,
+  moderatorDisplayName: wire.moderatorDisplayName ?? null,
   moderatorRole: wire.moderatorSystemRole ?? null,
   isDelegated: wire.isCohortModeratorDelegation === true,
   action: wire.action ?? '',
   targetType: wire.targetType,
   targetId: wire.targetId,
+  targetPostId: wire.targetPostId ?? null,
+  targetExcerpt: wire.targetExcerpt ?? null,
   reason: wire.reason ?? null,
 });
 

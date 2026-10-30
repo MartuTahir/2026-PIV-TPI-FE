@@ -44,3 +44,28 @@ every state and takes no commit message; an unknown id answers `404` on `GET /ch
 (demo ids are created on first touch).
 
 `MOCK_AUTH_PORT` also overrides the port of the mock login server (default 8001).
+
+## Fix the bug screenshot scenarios
+
+Use the same authoring mock and proxy commands above, from the branch being reviewed. Leave
+`PRACTICAL_LAUNCH_MOCK` unset: its generic challenge route would override authoring details.
+Sign in as the professor, then open one of these editor routes:
+
+| Route                                              | Preview and save behavior                                                                    |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `/challenges/practical/edit/demo-bugfix-valid`     | A private test detects the bug; the public test passes. Saving succeeds.                     |
+| `/challenges/practical/edit/demo-bugfix-invalid`   | All private tests pass. Saving returns 409 `PRACTICAL_BUG_FIX_PREVIEW_INVALID`.              |
+| `/challenges/practical/edit/demo-bugfix-failed`    | Compilation fails. Saving returns 409 `PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED`.        |
+| `/challenges/practical/edit/demo-bugfix-misplaced` | A test is in `wrong-folder/`. Preview and save return 400 `PRACTICAL_TEST_SOURCE_MISPLACED`. |
+
+Edit a file (for example, add a comment to `Main.java`) to enable **Guardar cambios**.
+Confirm the save prompt with a nonblank commit message. The mock requires `commit_message`
+in the JSON body, including the continuation of a pending validation.
+Every save starts a new validation, independently of **Probar el borrador**, and returns an
+operation/validation pair. The frontend polls the validation and continues the save; rejected
+drafts never replace the stored files. A successful save updates the saved baseline.
+
+These are fixed response fixtures for screenshots, not a Java runner: editing the code does
+not change the scenario's outcome. Pending validations last about 1.5 seconds by default
+(`PRACTICAL_BUGFIX_MOCK_DELAY_MS`). State resets on mock restart. All routes run only when
+`PRACTICAL_AUTHORING_MOCK=1`; the application and production bundles never import these fixtures.

@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { errorCodeMessage } from '../../../../../core/http';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -34,7 +35,6 @@ import {
   ImpactSummary,
   needsConfirmation,
   parseBackendError,
-  requestLevelErrors,
   summarizeImpacts,
   TheoryItem,
   TheoryItemRequest,
@@ -307,14 +307,10 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         this.loadFailed.set(true);
         // Read through `challengeErrorStatus`: in production the auth interceptor wraps the problem in an ApiError.
         const status = challengeErrorStatus(err);
-        if (status === 403 || status === 404) {
-          this.generalError.set(this.i18n.t('theoryBankUi.editor.notFound'));
-        } else {
-          const parsed = parseBackendError(this.i18n, err);
-          this.generalError.set(
-            parsed.generalError ?? this.i18n.t('theoryBankUi.editor.loadFailed'),
-          );
-        }
+        const key = status === 403 ? 'forbidden' : status === 404 ? 'notAvailable' : 'loadFailed';
+        this.generalError.set(
+          errorCodeMessage(err, this.i18n) ?? this.i18n.t(`theoryBankUi.editor.${key}`),
+        );
         this.isLoading.set(false);
       },
     });
@@ -610,13 +606,9 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       return;
     }
     this.fieldErrors.set(parsed.fieldErrors);
-    const general = [
-      parsed.generalError,
-      parsed.fieldErrors['type'],
-      ...requestLevelErrors(parsed.fieldErrors),
-    ].filter(Boolean);
+    const general = [parsed.generalError, ...Object.values(parsed.fieldErrors)].filter(Boolean);
     if (general.length > 0) {
-      this.showError(general.join('; '));
+      this.showError([...new Set(general)].join('; '));
     }
   }
 

@@ -1,5 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { Observable, throwError } from 'rxjs';
 
@@ -11,8 +10,20 @@ import {
   OpenConversationRequest,
   ParticipantRole,
 } from './chat.models';
-import { DirectoryUser } from './admin-support.models';
-import { PlatformDirectoryService } from './platform-directory.service';
+import {
+  ADMIN_SEARCH_MIN_LENGTH,
+  DirectorySearchPage,
+  DirectoryUser,
+} from './admin-support.models';
+
+/**
+ * Chat admin search endpoint (tpi-notifications).
+ * Requires the ADMIN role; returns paginated, cached results.
+ */
+const ADMIN_DIRECTORY_ENDPOINT = '/chat/admin/users';
+
+/** Page size for the admin directory search. */
+const ADMIN_DIRECTORY_PAGE_SIZE = 20;
 
 /** Chat conversations endpoint (get-or-create). */
 const CONVERSATIONS_ENDPOINT = '/notifications/chat/conversations';
@@ -28,26 +39,39 @@ function participantRole(role: string): ParticipantRole | null {
 /**
  * Data access for the admin support console (HU3/5 T08).
  *
- * The global directory is read from users-service (`GET /api/users`) because the
- * chat-side admin search endpoint does not exist yet; the list is filtered in
- * the client. Opening the room uses the shared conversations endpoint: the backend
- * reads `actor`, `peer` and `course`, and `reason` only for an admin room.
+ * The directory is searched server-side via `GET /api/chat/admin/users?q=&page=0&size=20`
+ * (tpi-notifications). The search fires only when the query reaches
+ * {@link ADMIN_SEARCH_MIN_LENGTH} characters, preventing spurious full-table scans.
+ * Opening the room uses the shared conversations endpoint.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminSupportService {
   private readonly http = inject(HttpGenericService);
   private readonly auth = inject(AuthService);
 
-  private readonly platformDirectory = inject(PlatformDirectoryService);
-  private directoryReads = 0;
+  /** The current search query; the admin types into the search input. */
+  readonly search = signal('');
 
   /**
-   * The full platform directory, shared with the chat panel; the console filters it in the
-   * client. The first read reuses the shared one, and `reload()` always reads again.
+   * First-page directory results, reactive to {@link search}.
+   * Stays idle (undefined) while the query is shorter than {@link ADMIN_SEARCH_MIN_LENGTH}.
+   * Pagination is intentionally not exposed: the admin refines the query to narrow results
+   * rather than browsing pages. {@link ADMIN_DIRECTORY_PAGE_SIZE} covers the expected
+   * result set for any non-trivial query.
    */
-  readonly directory = rxResource({
-    stream: () => this.platformDirectory.users({ refresh: this.directoryReads++ > 0 }),
+  readonly directory = this.http.resource<DirectorySearchPage>(() => {
+    const q = this.search().trim();
+    if (q.length < ADMIN_SEARCH_MIN_LENGTH) {
+      return undefined;
+    }
+    return {
+      url: ADMIN_DIRECTORY_ENDPOINT,
+      params: { q, page: '0', size: String(ADMIN_DIRECTORY_PAGE_SIZE) },
+    };
   });
+
+  /** Users returned by the last successful search. */
+  readonly users = computed<readonly DirectoryUser[]>(() => this.directory.value()?.content ?? []);
 
   readonly adminId = computed(() => this.auth.currentUser()?.id ?? null);
 
