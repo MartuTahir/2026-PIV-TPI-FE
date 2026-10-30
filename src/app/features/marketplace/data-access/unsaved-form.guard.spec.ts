@@ -6,7 +6,7 @@ import { FormLeaveConfirmable, unsavedFormGuard } from './unsaved-form.guard';
 
 describe('unsavedFormGuard', () => {
   const route = {} as ActivatedRouteSnapshot;
-  const current = { url: '/marketplace/manage/C1/goals/publish' } as RouterStateSnapshot;
+  const current = { url: '/courses/C1/market/goals/publish' } as RouterStateSnapshot;
 
   function runGuard(page: FormLeaveConfirmable, next?: RouterStateSnapshot): unknown {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -19,11 +19,11 @@ describe('unsavedFormGuard', () => {
     const page: FormLeaveConfirmable = { canLeave: vi.fn(() => false) };
 
     const result = runGuard(page, {
-      url: '/marketplace/manage/C1/goals',
+      url: '/courses/C1/market/goals',
     } as RouterStateSnapshot);
 
     expect(result).toBe(false);
-    expect(page.canLeave).toHaveBeenCalledWith('/marketplace/manage/C1/goals', false, undefined);
+    expect(page.canLeave).toHaveBeenCalledWith('/courses/C1/market/goals', false, undefined);
   });
 
   it('lets the navigation through without asking when there is no next state', () => {

@@ -208,8 +208,7 @@
 }
 
 .xp-boost-name,
-.xp-boost-amount,
-.xp-boost-summary {
+.xp-boost-amount {
   font-size: var(--fs-body);
 }
 
@@ -220,11 +219,6 @@
 .xp-boost-amount {
   color: var(--accent-gold-fill);
   font-weight: 600;
-}
-
-.xp-boost-summary {
-  color: var(--tpi-text-secondary);
-  text-align: right;
 }
 
 /* Prefer the animated XP total; keep the academic bar as fallback for older results. */
@@ -284,16 +278,20 @@ button.seg {
   cursor: pointer;
 }
 
-.xp-journey-segment::before {
+.xp-journey-segment::before,
+.seg::before {
   position: absolute;
   inset-block-start: 50%;
   inset-inline: 0;
-  height: 0.9rem;
   border-inline-start: 1px solid var(--tpi-surface);
   background: var(--segment-color);
   content: '';
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+.xp-journey-segment::before {
+  height: 0.9rem;
   transition:
     opacity 180ms ease,
     height 180ms ease;
@@ -316,13 +314,6 @@ button.seg {
 .xp-journey-segment:last-child::before {
   border-start-end-radius: var(--radius-pill);
   border-end-end-radius: var(--radius-pill);
-}
-
-button.xp-journey-segment:focus-visible {
-  z-index: 1;
-  border-radius: var(--radius-card);
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
 }
 
 button.xp-journey-segment.is-selected::before,
@@ -465,16 +456,16 @@ button.seg.is-selected::before {
   background: transparent;
 }
 
+button.xp-journey-segment:focus-visible,
+.seg:focus-visible {
+  z-index: 1;
+  border-radius: var(--radius-card);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
 .seg::before {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline: 0;
   height: 0.75rem;
-  border-inline-start: 1px solid var(--tpi-surface);
-  background: var(--segment-color);
-  content: '';
-  pointer-events: none;
-  transform: translateY(-50%);
 }
 
 .seg:first-child::before {
@@ -485,13 +476,6 @@ button.seg.is-selected::before {
 .seg:last-of-type::before {
   border-start-end-radius: var(--radius-pill);
   border-end-end-radius: var(--radius-pill);
-}
-
-.seg:focus-visible {
-  z-index: 1;
-  border-radius: var(--radius-card);
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
 }
 
 .seg.pending::before {

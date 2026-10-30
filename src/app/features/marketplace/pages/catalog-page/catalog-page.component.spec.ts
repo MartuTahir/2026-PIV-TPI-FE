@@ -3,6 +3,7 @@ import { provideMarketHeaderTesting } from '../../../../testing/market-header.te
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { Observable, Subject, TimeoutError, of, throwError } from 'rxjs';
@@ -24,6 +25,7 @@ import { elementOf } from '../../../../testing/dom.testing';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseWallet } from '../../data-access/market-header-data.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { MarketplaceService, StorefrontQuery } from '../../data-access/marketplace.service';
 import { fakeStorefront } from '../../data-access/catalog-page.testing';
 import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
@@ -145,6 +147,16 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
   function element(): HTMLElement {
     return elementOf(fixture);
+  }
+
+  /** Opens the store's filters popover and returns its panel (rendered in the overlay). */
+  function filters(): HTMLElement {
+    const frame = fixture.debugElement.query(By.directive(ManageMarketFrameComponent));
+    (frame.componentInstance as ManageMarketFrameComponent).filtersOpen.set(true);
+    fixture.detectChanges();
+    const panel = document.body.querySelector<HTMLElement>('.filters-panel');
+    if (!panel) throw new Error('Filters panel not found');
+    return panel;
   }
 
   function text(selector: string): string {
@@ -347,11 +359,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         element().querySelectorAll<HTMLAnchorElement>('app-course-market-header nav.tpi-tabs a'),
       );
       expect(links.map(a => a.getAttribute('href'))).toEqual([
-        '/marketplace/course/COURSE_PROG4_2026',
-        '/marketplace/course/COURSE_PROG4_2026/catalog',
-        '/marketplace/course/COURSE_PROG4_2026/auctions',
-        '/marketplace/course/COURSE_PROG4_2026/goals',
-        '/marketplace/course/COURSE_PROG4_2026/chests',
+        '/courses/COURSE_PROG4_2026/market',
+        '/courses/COURSE_PROG4_2026/market/catalog',
+        '/courses/COURSE_PROG4_2026/market/auctions',
+        '/courses/COURSE_PROG4_2026/market/goals',
+        '/courses/COURSE_PROG4_2026/market/chests',
       ]);
     });
   });
@@ -362,7 +374,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       expect(element().querySelector('.toolbar-card generic-search-field')).not.toBeNull();
       expect(element().querySelector('.toolbar-card generic-view-toggle')).not.toBeNull();
-      expect(element().querySelector('.filters generic-radio-group')).not.toBeNull();
+      expect(filters().querySelector('generic-radio-group')).not.toBeNull();
       expect(element().querySelector('.hero-art')).toBeNull();
     });
 
@@ -439,7 +451,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       mockValue.set(MIXED);
       fixture.detectChanges();
 
-      const labels = Array.from(element().querySelectorAll('generic-radio-group label')).map(b =>
+      const labels = Array.from(filters().querySelectorAll('generic-radio-group label')).map(b =>
         b.textContent?.trim(),
       );
       expect(labels).toEqual(['Todo (3)', 'Escudos (1)', 'XP (1)', 'Monedas (0)', 'Vidas (1)']);
@@ -450,7 +462,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       search('elixir');
 
-      const labels = Array.from(element().querySelectorAll('generic-radio-group label')).map(b =>
+      const labels = Array.from(filters().querySelectorAll('generic-radio-group label')).map(b =>
         b.textContent?.trim(),
       );
       expect(labels[0]).toBe('Todo (3)');
@@ -462,11 +474,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       expect(names().length).toBe(3);
 
-      element().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
+      filters().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
       fixture.detectChanges();
       expect(names()).toEqual(['Vida épica']);
 
-      element().querySelector<HTMLInputElement>('generic-radio-group input[value="ALL"]')?.click();
+      filters().querySelector<HTMLInputElement>('generic-radio-group input[value="ALL"]')?.click();
       fixture.detectChanges();
       expect(names().length).toBe(3);
     });
@@ -475,7 +487,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       mockValue.set(MIXED);
       fixture.detectChanges();
 
-      element()
+      filters()
         .querySelector<HTMLInputElement>('generic-radio-group input[value="SHIELD"]')
         ?.click();
       search('vida');
@@ -495,7 +507,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       component.sort.set('priceAsc');
       fixture.detectChanges();
       expect(names()).toEqual(['Barato', 'Caro']);
-      element().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
+      filters().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
       fixture.detectChanges();
       expect(names()).toEqual(['Barato']);
       component.clearFilters();
@@ -510,7 +522,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       ]);
       coins(200);
       fixture.detectChanges();
-      element().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
+      filters().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
       fixture.detectChanges();
 
       expect(names()).toEqual(['Disponible']);
@@ -523,30 +535,31 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       coins(300);
 
-      const filters = element().querySelector('.filters')!;
-      expect(filters.textContent).toContain('Me alcanza');
-      expect(filters.textContent).toContain('Solo lo que podés pagar con tus 300 monedas');
+      const panel = filters();
+      expect(panel.textContent).toContain('Me alcanza');
+      expect(panel.textContent).toContain('Solo lo que podés pagar con tus 300 monedas');
       // The backend has no discount field yet, so there is nothing to filter by.
-      expect(filters.textContent).not.toContain('En oferta');
+      expect(panel.textContent).not.toContain('En oferta');
     });
 
     it('disables "Limpiar filtros" until a filter is on, then clears them all', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
-      const clear = (): HTMLButtonElement => buttonText('Limpiar filtros')!;
+      // The search is not a filter: only the type and "Me alcanza" count.
+      const clear = (): HTMLButtonElement =>
+        Array.from(filters().querySelectorAll<HTMLButtonElement>('button')).find(candidate =>
+          candidate.textContent?.trim().startsWith('Limpiar filtros'),
+        )!;
       expect(clear().disabled).toBe(true);
 
-      search('escudo');
+      filters().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
+      fixture.detectChanges();
       expect(clear().disabled).toBe(false);
 
       clear().click();
       fixture.detectChanges();
-      expect(component.searchQuery()).toBe('');
+      expect(component.typeFilter()).toBe('ALL');
       expect(clear().disabled).toBe(true);
-
-      element().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
-      fixture.detectChanges();
-      expect(clear().disabled).toBe(false);
     });
   });
 
@@ -616,7 +629,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(buyable.querySelector('.tpi-offer-name a')).toBeNull();
       // Sold out: the name still leads to the detail page, named by the visible offer name.
       const link = soldOut.querySelector('.tpi-offer-name a');
-      expect(link?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026/offers/2');
+      expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/offers/2');
       expect(link?.textContent?.trim()).toBe('Vida épica');
       expect(link?.hasAttribute('aria-label')).toBe(false);
     });
@@ -769,7 +782,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       component.requestedPage.set(1);
 
-      element()
+      filters()
         .querySelector<HTMLInputElement>('generic-radio-group input[value="SHIELD"]')
         ?.click();
       fixture.detectChanges();
@@ -1068,7 +1081,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         fixture.detectChanges();
       }
 
-      it('follows the order in its heading and keeps the same offers as when idle', () => {
+      it('keeps the same offers as when idle and leaves the order to the owning page', () => {
         renderIn({ width: 1600, height: 900 }, false, true);
         const idleCards = cards().length;
         const idleGrid = element().querySelector('.offers')?.getAttribute('style');
@@ -1078,59 +1091,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         expect(idleCards).toBe(6);
         expect(cards().length).toBe(idleCards);
         expect(element().querySelector('.offers')?.getAttribute('style')).toBe(idleGrid);
-        // No band of its own above the offers: the order sits on the heading's line.
+        // No band of its own above the offers: the owning page places the tracking template.
         expect(element().querySelector('.order-tracking-bar')).toBeNull();
-        const tracking = element().querySelector<HTMLElement>(
-          '.showcase-heading .showcase-tracking',
-        );
-        expect(tracking?.classList).not.toContain('tpi-sr-only');
-        expect(tracking?.querySelector('[aria-live="polite"]')?.textContent).toContain(
-          'Compra en proceso',
-        );
-        expect(tracking?.querySelector('generic-callout')).toBeNull();
-      });
-
-      it('keeps the cancel action reachable in the heading', () => {
-        renderIn({ width: 1600, height: 900 }, false, true);
-        startProcessingOrder();
-
-        const cancel = element().querySelector<HTMLButtonElement>(
-          '.showcase-heading app-cancel-order button',
-        );
-        expect(cancel?.textContent).toContain('Cancelar compra');
-        expect(cancel?.disabled).toBe(false);
-
-        cancel?.click();
-        fixture.detectChanges();
-        expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-          'Cancelar compra',
-        );
-      });
-
-      it('keeps the status region mounted but hidden in the heading with no order to show', () => {
-        renderIn({ width: 1600, height: 900 }, false, true);
-
-        const tracking = element().querySelector<HTMLElement>(
-          '.showcase-heading .showcase-tracking',
-        );
-        expect(tracking?.classList).toContain('tpi-sr-only');
-        expect(tracking?.querySelector('[aria-live="polite"]')).not.toBeNull();
-        expect(tracking?.querySelector('app-cancel-order')).toBeNull();
-      });
-
-      it('offers to check the status in the heading when tracking is interrupted', () => {
-        renderIn({ width: 1600, height: 900 }, false, true);
-        startProcessingOrder();
-        trackingStub.interrupted.set(true);
-        fixture.detectChanges();
-
-        const notice = element().querySelector<HTMLElement>(
-          '.showcase-heading .showcase-interrupted',
-        );
-        expect(notice?.getAttribute('role')).toBe('status');
-        notice?.querySelector<HTMLButtonElement>('generic-button button')?.click();
-        expect(trackingStub.retry).toHaveBeenCalled();
-        expect(cards().length).toBe(6);
+        expect(component.purchaseTracking()).toBeDefined();
       });
     });
   });
@@ -1139,7 +1102,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     it('says nothing matches and clears the filters through the UI', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
-      element().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
+      filters().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
       search('missing');
 
       expect(element().textContent).toContain('Nada coincide con esa búsqueda.');
@@ -1163,7 +1126,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       );
       expect(empty?.querySelector('generic-item-icon')).not.toBeNull();
       expect(text('.count')).toBe('0 objetos');
-      expect(element().querySelector('generic-radio-group')).not.toBeNull();
+      expect(element().querySelector('app-manage-market-frame .filters-trigger')).not.toBeNull();
     });
 
     it('shows card skeletons while the vitrina opens', () => {

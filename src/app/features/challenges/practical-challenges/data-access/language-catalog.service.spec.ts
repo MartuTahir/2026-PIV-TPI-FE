@@ -46,6 +46,13 @@ describe('LanguageCatalogService', () => {
         applicable_dimensions: ['correctness'],
         available_style_checks: [],
         default_style_checks: [],
+        challenge_types: ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'REFACTORING'],
+        refactoring: {
+          supported: true,
+          applicable_dimensions: ['complexity', 'style'],
+          available_style_checks: ['NAMING'],
+          default_style_checks: ['NAMING'],
+        },
       },
     ]);
     TestBed.tick();
@@ -54,6 +61,16 @@ describe('LanguageCatalogService', () => {
     expect(service.descriptor('JAVA')?.availableFrontendKinds).toEqual(['none', 'angular']);
     expect(service.descriptor('JAVASCRIPT')?.availableFrontendKinds).toEqual(['none']);
     expect(service.descriptor('JAVASCRIPT')?.defaultFile).toBe('src/index.js');
+    expect(service.descriptor('JAVASCRIPT')?.challengeTypes).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'REFACTORING',
+    ]);
+    expect(service.descriptor('JAVASCRIPT')?.refactoring).toEqual({
+      supported: true,
+      applicableDimensions: ['complexity', 'style'],
+      availableStyleChecks: ['NAMING'],
+      defaultStyleChecks: ['NAMING'],
+    });
     expect(TestBed.inject(LanguageCatalogService)).toBe(service);
     http.expectNone('/api/practical-challenge/languages');
   });
@@ -117,6 +134,37 @@ describe('LanguageCatalogService', () => {
         { ...baseJavaEntry, availableFrontendKinds: ['none', 'angular', 'none'] },
       ]);
       expect(parsed[0].availableFrontendKinds).toEqual(['none', 'angular']);
+    });
+
+    it('reads the server-driven challenge types and refactoring capability', () => {
+      const parsed = parseCatalog([
+        {
+          ...baseJavaEntry,
+          challenge_types: ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'REFACTORING'],
+          refactoring: {
+            supported: true,
+            applicable_dimensions: ['complexity', 'style'],
+            available_style_checks: ['NAMING'],
+            default_style_checks: ['NAMING'],
+          },
+        },
+      ]);
+      expect(parsed[0].challengeTypes).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'REFACTORING']);
+      expect(parsed[0].refactoring).toEqual({
+        supported: true,
+        applicableDimensions: ['complexity', 'style'],
+        availableStyleChecks: ['NAMING'],
+        defaultStyleChecks: ['NAMING'],
+      });
+    });
+
+    it('ignores a malformed refactoring capability and keeps the language valid', () => {
+      const parsed = parseCatalog([
+        { ...baseJavaEntry, refactoring: { supported: 'yes' } },
+        { ...baseJavaEntry, code: 'JAVA2', refactoring: ['not-an-object'] },
+      ]);
+      expect(parsed[0].refactoring).toBeUndefined();
+      expect(parsed[1].refactoring).toBeUndefined();
     });
 
     it('throws when the catalog or an entry is invalid', () => {

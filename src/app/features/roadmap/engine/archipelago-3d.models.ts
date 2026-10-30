@@ -86,20 +86,22 @@ export interface Island3dNode {
   x: number;
   z: number;
   radius: number;
-  dockX: number;
-  dockZ: number;
-  dockHeading: number;
+  approachX: number;
+  approachZ: number;
+  approachHeading: number;
   group: THREE.Group;
   complete: boolean;
   locked?: boolean;
   selectionGroup?: THREE.Group;
+  shoreline?: IslandCollider[];
   /** Unit of a zone island (HU-58); absent on a unit's island. */
   parentId?: string;
 }
 
 export interface ArchipelagoCallbacks {
   onSelect: (sectionId: string) => void;
-  onDock: (sectionId: string) => void;
+  onNearby: (sectionId: string | null) => void;
+  onPassage?: (direction: 'previous' | 'next' | null) => void;
   onHover?: (sectionId: string | null, screenX: number, screenY: number) => void;
   /** A click that hits no island (the sea, the sky): the page closes the unit's card. */
   onDeselect?: () => void;

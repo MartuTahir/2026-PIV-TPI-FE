@@ -29,6 +29,10 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  readBugFixBaseline: ['PROFESSOR'],
+  runBugFixBaseline: ['PROFESSOR'],
+  readRefactoringBaseline: ['PROFESSOR'],
+  runRefactoringBaseline: ['PROFESSOR'],
   /**
    * Read-only challenge preview: `GET /challenges/{id}/preview` asks `engine-challenge.challenge.read`,
    * which the PROFESSOR, GESTOR and ADMIN packs hold.
@@ -153,7 +157,7 @@ const RULES = {
    * `market.goal-contributors.read`): PROFESSOR and ADMIN only, the GESTOR pack lacks the code.
    */
   readGoalContributors: ['PROFESSOR', 'ADMIN'],
-  /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
+  /** The own item inventory of a course (Accounting `/me/items` authorizes STUDENT by role). */
   viewOwnInventory: ['STUDENT'],
   /**
    * The wallet of Economía (`/accounting`): it lists the student's own enrollments
@@ -278,7 +282,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
   'listOwnCohorts',
   'readCohortById',
-  // `/me/items` answers STUDENT only although the ADMIN pack holds the read code.
+  // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.
   'viewOwnInventory',
 ];
 
@@ -297,6 +301,10 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
+  runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
+  readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
+  runRefactoringBaseline: ['practical-challenge.refactoring-baseline.write'],
   readChallengePool: ['roadmap.challenge.read'],
   createSubject: ['course.course-base.write'],
   editUsers: ['users.users.write'],
@@ -329,7 +337,6 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   correctAttempts: ['engine-challenge.attempt.grade'],
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
-  viewOwnInventory: ['accounting.inventory.read'],
   viewOwnWallet: ['course.enrollment.self'],
   respondSurveys: ['course.surveys.respond'],
   viewOwnAttempts: ['engine-challenge.my-attempt.read'],
