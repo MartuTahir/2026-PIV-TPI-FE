@@ -921,8 +921,8 @@ export class EntityEditorDialogComponent implements OnInit {
   );
 
   setChallengeDifficultyFilter(value: string): void {
-    // La lista ofrece las claves base y las personalizadas de PAR-01: se acepta cualquiera
-    // que esté en las opciones vigentes, o Elegir una clave custom no filtraría nada.
+    // The list offers the base keys and the custom PAR-01 ones: any of the current options is
+    // accepted, or picking a custom key would filter nothing.
     if (this.challengeDifficultyOptions().some(option => option.value === value)) {
       this.challengeDifficultyFilter.set(value);
     }
@@ -2386,6 +2386,56 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly canConfirmChallenge = computed(
     () => !!this.pendingChallengeId() && this.pendingChallengeId() !== this.challengeId(),
   );
+
+  /** Challenge that owns the list's single tab stop, so the list is one Tab away. */
+  private readonly focusedChallengeId = signal<string | null>(null);
+
+  /** Whether this option is the list's tab stop (the focused one, else the first). */
+  protected isChallengeTabStop(challengeId: string): boolean {
+    const focused = this.focusedChallengeId();
+    if (focused) return focused === challengeId;
+    return this.filteredChallenges()[0]?.challengeId === challengeId;
+  }
+
+  /** Keeps the tab stop on the option the person is on. */
+  protected focusChallenge(challengeId: string): void {
+    this.focusedChallengeId.set(challengeId);
+  }
+
+  /**
+   * Keyboard walk of the listbox (APG): arrows move, Home/End jump, and the option under the
+   * focus is the only tab stop. Enter and Space are the button's own click.
+   * @param event key event of the option
+   * @param index position of the option in the filtered list
+   */
+  protected onChallengeKeydown(event: KeyboardEvent, index: number): void {
+    const challenges = this.filteredChallenges();
+    if (challenges.length === 0) return;
+    const last = challenges.length - 1;
+    const next = ((): number | null => {
+      switch (event.key) {
+        case 'ArrowDown':
+          return index === last ? 0 : index + 1;
+        case 'ArrowUp':
+          return index === 0 ? last : index - 1;
+        case 'Home':
+          return 0;
+        case 'End':
+          return last;
+        default:
+          return null;
+      }
+    })();
+    if (next === null) return;
+    event.preventDefault();
+    const target = challenges[next];
+    if (!target) return;
+    this.focusedChallengeId.set(target.challengeId);
+    const options = (event.currentTarget as HTMLElement)
+      .closest('[role="listbox"]')
+      ?.querySelectorAll<HTMLElement>('[role="option"]');
+    options?.[next]?.focus();
+  }
 
   /** Opens the picker with the current challenge as the staged one. */
   openChallengeSelection(): void {

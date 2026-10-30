@@ -20,6 +20,9 @@ export function recoveryNodeOf(
   currentSectionId?: string | null,
 ): RecoveryNode | null {
   const units = withSubsections([...sections]);
+  // A recovery node only counts when it can be taken: a policy without a challenge has
+  // nothing to open. Same rule as `RoadmapStore.isLastRecoveryNode`, so the banner, the
+  // guard and the way out never disagree.
   const candidates = units.flatMap(section =>
     section.activities
       .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId)

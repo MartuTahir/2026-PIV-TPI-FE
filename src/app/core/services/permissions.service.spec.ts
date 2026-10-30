@@ -709,9 +709,9 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
   ];
 
   it('follows the challenge-pool code once the snapshot is ready', () => {
-    // El código vigente es `roadmap.challenge-pool.read`, el mismo que exige el controlador
-    // del pool. Antes se pedía `roadmap.challenge.read`, que ya no existe: con el snapshot
-    // cargado nadie lo tenía y el selector no pedía nada.
+    // The current code is `roadmap.challenge-pool.read`, the same one the pool controller
+    // requires. It used to ask for `roadmap.challenge.read`, which no longer exists: with the
+    // snapshot ready nobody held it and the picker asked for nothing.
     expect(permissionsFor('ADMIN', 'ready', []).can('readChallengePool')).toBe(false);
     TestBed.resetTestingModule();
     expect(

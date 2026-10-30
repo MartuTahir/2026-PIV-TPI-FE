@@ -894,6 +894,27 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(filters?.textContent).toContain('Dificultad');
   });
 
+  it('walks the listbox with the arrow keys and keeps a single tab stop', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.openChallengeSelection();
+    fixture.detectChanges();
+
+    const options = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="option"]'),
+    ];
+    expect(options.length).toBe(2);
+    // APG: the list is one Tab away, not one stop per challenge.
+    expect(options.filter(option => option.getAttribute('tabindex') === '0').length).toBe(1);
+
+    options[0]?.focus();
+    options[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(options[1]);
+    expect(options[1]?.getAttribute('tabindex')).toBe('0');
+    expect(options[0]?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('filters by a custom PAR-01 difficulty the cohort offers', async () => {
     await openChallenge({
       PRACTICAL: {
@@ -922,7 +943,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
     component.setChallengeDifficultyFilter('EXPERT');
 
-    // La opción custom se ofrece en el select y el filtro la aplica de verdad.
+    // The custom option is offered by the select and the filter really applies it.
     expect(component.challengeDifficultyFilter()).toBe('EXPERT');
     expect(component.filteredChallenges().map(c => c.title)).toEqual(['Experta']);
   });

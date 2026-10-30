@@ -2121,8 +2121,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.challenges.getChallenge(activity.challengeId!).subscribe({
       next: challenge =>
         open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
-      // A failed read cannot tell the modality: the exam is a challenge, so theoretical is the safe default.
-      error: () => open('theoretical-challenge'),
+      // A failed read cannot tell the modality: the exam is a challenge, so theoretical is the
+      // safe default. It is logged, because a practical exam would open with the wrong one.
+      error: error => {
+        this.logger.warn('Could not read the challenge type; opening as theoretical', error);
+        open('theoretical-challenge');
+      },
     });
   }
 

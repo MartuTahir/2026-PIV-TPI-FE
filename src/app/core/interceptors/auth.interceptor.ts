@@ -227,6 +227,9 @@ function readProblemBody(body: unknown): unknown {
  * idempotent writes but not for a non-idempotent decision: a lost response is an
  * uncertain state the caller must present, never a silent second POST.
  */
+/** Longest wait the automatic 503 retry will honour, in seconds. */
+const MAX_RETRY_AFTER_SECONDS = 30;
+
 export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
 
 /**
@@ -442,16 +445,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }
           return throwError(() => apiError);
         }
-        const rawRetry = error.headers.get('Retry-After');
         // The contract puts the wait in the body (`params.retryAfterSeconds`); the header is the
-        // fallback. Honouring it avoids re-asking a service that just said it needs 10 seconds.
-        const bodyRetry = Number(apiError.params['retryAfterSeconds']);
-        const retryAfterSeconds =
-          rawRetry !== null && !isNaN(Number(rawRetry))
-            ? Math.max(0, Number(rawRetry))
-            : Number.isFinite(bodyRetry) && bodyRetry > 0
-              ? Math.max(0, bodyRetry)
-              : 1;
+        // fallback. The wait is capped: a service asking for an hour must not leave the request
+        // hanging, so past the cap the failure is shown instead.
+        const bodyParam = apiError.params['retryAfterSeconds'];
+        const headerRaw = error.headers.get('Retry-After');
+        const bodyRetry = bodyParam === undefined ? Number.NaN : Number(bodyParam);
+        const headerRetry = headerRaw === null ? Number.NaN : Number(headerRaw);
+        const asked = Number.isFinite(bodyRetry)
+          ? Math.max(0, bodyRetry)
+          : Number.isFinite(headerRetry)
+            ? Math.max(0, headerRetry)
+            : 1;
+        const retryAfterSeconds = Math.min(asked, MAX_RETRY_AFTER_SECONDS);
         const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
         return timer(retryAfterSeconds * 1000).pipe(
           switchMap(() =>

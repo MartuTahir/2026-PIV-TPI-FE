@@ -407,6 +407,8 @@ describe('PlayComponent', () => {
   });
 
   describe('tower action while an attempt is being created', () => {
+    let routeRoadmapId: string | null = null;
+    let routeGroupId: string | null = null;
     const intentos = (req: { url: string }): boolean => req.url.endsWith('/intentos');
     const eligibility = {
       data: { eligible: true, reason: null, challengeId: null, attemptType: 'NORMAL' },
@@ -437,7 +439,10 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
-                queryParamMap: { get: (): string | null => null },
+                queryParamMap: {
+                  get: (key: string): string | null =>
+                    key === 'roadmap' ? routeRoadmapId : key === 'group' ? routeGroupId : null,
+                },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
@@ -459,7 +464,9 @@ describe('PlayComponent', () => {
       return { fixture, navigate, http: TestBed.inject(HttpTestingController) };
     }
 
-    it('leaves the notice back to the same unit, roadmap and organization', async () => {
+    it('leaves the notice back to the same unit, roadmap and commission', async () => {
+      routeRoadmapId = 'r-practice';
+      routeGroupId = 'g-2';
       const { fixture, navigate } = await renderWithRealAttempts();
       const comp = fixture.componentInstance as unknown as {
         outOfLives: { set(value: { sectionId: string } | null): void };
@@ -471,9 +478,9 @@ describe('PlayComponent', () => {
       comp.outOfLives.set({ sectionId: 'u1-fundamentals' });
       comp.backToRoadmapFromNotice();
 
-      // Sin `?roadmap` la vuelta abriría el roadmap principal, no el que el alumno usa.
+      // Without both params the return opens the primary roadmap and another commission.
       expect(navigate).toHaveBeenCalledWith([`/roadmap/play/${COURSE_SEED_ID}/u1-fundamentals`], {
-        queryParams: { roadmap: 'r-1' },
+        queryParams: { roadmap: 'r-1', group: 'g-2' },
       });
     });
 

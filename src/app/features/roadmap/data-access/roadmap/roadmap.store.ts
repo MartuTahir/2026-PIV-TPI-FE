@@ -1168,14 +1168,23 @@ export class RoadmapStore {
    * something else would leave a student without lives with no way back, so both are refused.
    */
   isLastRecoveryNode(activityId: string): boolean {
+    // Same rule as `recoveryNodeOf`: only a recovery node that can be taken counts.
     const recoveries = withSubsections(this.sections())
       .flatMap(section => section.activities)
-      .filter(activity => activity.livesPolicy === 'RECOVERY');
+      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
     return recoveries.length === 1 && recoveries[0]?.id === activityId;
   }
 
-  /** Whether the open roadmap still owes the teacher a recovery node (each course needs one). */
-  readonly needsRecoveryNode = computed(() => !hasRecoveryNode(this.sections()));
+  /**
+   * Whether the open roadmap still owes the teacher a recovery node. A roadmap that is still
+   * loading, empty or archived has nothing to warn about: the banner would offer an action
+   * with no unit to create the node in.
+   */
+  readonly needsRecoveryNode = computed(() => {
+    const roadmap = this.roadmap();
+    if (!roadmap || roadmap.archived || roadmap.sections.length === 0) return false;
+    return !hasRecoveryNode(this.sections());
+  });
 
   removeActivity(sectionId: string, activityId: string, onOk: () => void = noop): void {
     if (this.isLastRecoveryNode(activityId)) {

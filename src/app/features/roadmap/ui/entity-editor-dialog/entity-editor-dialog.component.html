@@ -292,7 +292,11 @@
                 role="listbox"
                 [attr.aria-label]="'challengePool.label' | t"
               >
-                @for (challenge of filteredChallenges(); track challenge.challengeId) {
+                @for (
+                  challenge of filteredChallenges();
+                  track challenge.challengeId;
+                  let index = $index
+                ) {
                   <button
                     type="button"
                     genericButton
@@ -302,6 +306,9 @@
                     [attr.aria-current]="challenge.challengeId === challengeId() ? 'true' : null"
                     role="option"
                     [attr.aria-selected]="isPendingChallenge(challenge.challengeId)"
+                    [attr.tabindex]="isChallengeTabStop(challenge.challengeId) ? 0 : -1"
+                    (keydown)="onChallengeKeydown($event, index)"
+                    (focus)="focusChallenge(challenge.challengeId)"
                     (click)="stageChallenge(challenge)"
                   >
                     <span class="radio-dot" aria-hidden="true"></span>

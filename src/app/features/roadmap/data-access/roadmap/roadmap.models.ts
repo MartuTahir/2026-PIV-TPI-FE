@@ -587,7 +587,7 @@ export type NodeBlockReason =
   | 'prerequisite_pending'
   | 'unit_prerequisite_pending'
   | 'no_lives'
-  // Hay vidas libres: el desafío de recuperación abre cuando no quede ninguna.
+  // Free lives are left: the recovery challenge opens once there are none.
   | 'lives_available'
   | 'node_unavailable'
   // Accounting or Courses did not answer and there is no fresh data (HT-31, T-31.1).
