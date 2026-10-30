@@ -546,6 +546,8 @@ export interface ChannelMessage {
   readonly poll?: ChatPoll | null;
   /** The voice note of an `AUDIO` line. */
   readonly audio?: ChatAudioAttachment | null;
+  /** A teacher broadcast delivered the line; absent on older backends. */
+  readonly broadcast?: boolean;
 }
 
 /** What a stored chat line holds. */
@@ -574,6 +576,8 @@ export interface ChatLiveMessage {
   readonly authorType?: 'USER' | 'AGENT';
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
+  /** A teacher broadcast delivered the line; absent on older backends. */
+  readonly broadcast?: boolean;
 }
 
 /** The course @agente is preparing an answer to a message of the viewer (private feedback). */
@@ -796,6 +800,8 @@ export interface LocalChatMessage {
   readonly poll?: ChatPoll;
   /** The voice note of an `AUDIO` line. */
   readonly audio?: ChatAudioAttachment;
+  /** Delivered by a teacher broadcast: the bubble carries the megaphone. */
+  readonly broadcast?: boolean;
 }
 
 /**

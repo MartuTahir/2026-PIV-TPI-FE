@@ -299,29 +299,63 @@
   }
 
   @if (pendingRemoval(); as row) {
-    <!-- A node only leaves the map; a material without node is deleted from Courses. -->
-    @let removal = removalTexts(row);
-    <generic-modal
-      [open]="true"
-      [title]="removal.title | t"
-      [subtitle]="titleOf(row)"
-      size="sm"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelRemoval()"
-    >
-      <p class="remove-confirm-lead">{{ removal.lead | t }}</p>
-      <div class="modal-actions" footer>
-        <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button
-          variant="danger"
-          [attr.aria-label]="removal.aria | t: { name: titleOf(row) }"
-          (click)="confirmRemoval()"
-        >
-          {{ removal.confirm | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+    @if (row.kind === 'node') {
+      <!-- Only a node other nodes require gets here: one without dependents is removed at once. -->
+      <generic-modal
+        [open]="true"
+        [title]="'courseMap.deleteDependentsTitle' | t: { name: titleOf(row) }"
+        size="lg"
+        [closeLabel]="'courses.common.close' | t"
+        (closed)="cancelRemoval()"
+      >
+        <p class="remove-confirm-lead">{{ 'courseMap.deleteDependentsLead' | t }}</p>
+        <ul class="remove-dependents">
+          @for (dependent of dependentsOf(row.node.id); track dependent.id) {
+            <li>{{ dependent.name }}</li>
+          }
+        </ul>
+        <p class="remove-confirm-lead">{{ 'courseMap.deleteDependentsAnywayNote' | t }}</p>
+        <div class="modal-actions" footer>
+          <generic-button variant="ghost" (click)="cancelRemoval()">
+            {{ 'courses.common.cancel' | t }}
+          </generic-button>
+          <generic-button
+            variant="danger"
+            [attr.aria-label]="'roadmapNodes.removeConfirmAria' | t: { name: titleOf(row) }"
+            (click)="confirmRemoval()"
+          >
+            {{ 'courseMap.deleteAnyway' | t }}
+          </generic-button>
+          <generic-button variant="primary" cdkFocusInitial (click)="editDependents(row)">
+            {{ 'courseMap.editDependents' | t }}
+          </generic-button>
+        </div>
+      </generic-modal>
+    } @else {
+      <!-- A material without node is deleted from Courses: it always asks first. -->
+      @let removal = removalTexts(row);
+      <generic-modal
+        [open]="true"
+        [title]="removal.title | t"
+        [subtitle]="titleOf(row)"
+        size="sm"
+        [closeLabel]="'courses.common.close' | t"
+        (closed)="cancelRemoval()"
+      >
+        <p class="remove-confirm-lead">{{ removal.lead | t }}</p>
+        <div class="modal-actions" footer>
+          <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
+            {{ 'courses.common.cancel' | t }}
+          </generic-button>
+          <generic-button
+            variant="danger"
+            [attr.aria-label]="removal.aria | t: { name: titleOf(row) }"
+            (click)="confirmRemoval()"
+          >
+            {{ removal.confirm | t }}
+          </generic-button>
+        </div>
+      </generic-modal>
+    }
   }
 </ng-template>

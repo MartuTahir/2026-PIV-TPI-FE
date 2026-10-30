@@ -34,7 +34,9 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { organizationPathPrefix } from '../../../../core/organization/organization-route.util';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
 import { presentedCategory } from '../../data-access/notification-presentation';
@@ -116,6 +118,7 @@ export class NotificationsPageComponent {
   private readonly notices = inject(ChatNoticeDetails);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
+  private readonly navigator = inject(NotificationNavigatorService);
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
@@ -310,15 +313,7 @@ export class NotificationsPageComponent {
     if (!item.isRead) {
       this.service.markAsRead(item.id);
     }
-    if (!item.targetUrl) return;
-    // A chat notice opens the panel on its conversation, or on its list when it has none
-    // (a message request). It never navigates to a chat url.
-    if (this.chatPanel.openFromUrl(item.targetUrl)) return;
-    if (isChatUrl(item.targetUrl)) {
-      this.chatPanel.open();
-      return;
-    }
-    void this.router.navigateByUrl(item.targetUrl);
+    this.navigator.navigate(item, organizationPathPrefix(this.router.url));
   }
 
   private answer(invitation: ExternalInvitation, request: Observable<unknown>): void {

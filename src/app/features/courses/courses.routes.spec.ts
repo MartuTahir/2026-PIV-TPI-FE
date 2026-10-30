@@ -386,6 +386,17 @@ describe('COURSES_ROUTES', () => {
     expect(resolveOf(embedded)(route)).toBe('c-7');
   });
 
+  it('embeds the course market for students under the student guard, except for catalog managers', () => {
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortStudentGuard);
+
+    expect(markets.length).toBe(2);
+    expect(market?.canActivate).toEqual([cohortStudentGuard]);
+    // The student market is skipped for whoever manages the catalog, who falls through to the other.
+    expect(market?.canMatch?.length).toBe(1);
+    expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
+  });
+
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {
     const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
     const calibration = settings?.children?.find(child => child.path === 'calibration');

@@ -787,6 +787,7 @@ export class ChatChannelStateService {
       ...(broadcast.mentions?.length ? { mentions: broadcast.mentions } : {}),
       ...(broadcast.replyTo ? { replyTo: broadcast.replyTo } : {}),
       ...(agent ? { agent: true, citations: broadcast.citations ?? [] } : {}),
+      ...(broadcast.broadcast ? { broadcast: true } : {}),
     });
 
     this.messages.update(list => [...list, incomingMessage]);
@@ -1115,6 +1116,7 @@ export class ChatChannelStateService {
         : {}),
       ...(kind === 'POLL' && item.poll ? { kind, poll: item.poll } : {}),
       ...(kind === 'AUDIO' && item.audio ? { kind, audio: item.audio } : {}),
+      ...(item.broadcast ? { broadcast: true } : {}),
     };
   }
 

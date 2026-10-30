@@ -783,6 +783,30 @@ export class CourseMapPageComponent {
     { initialValue: this.route.snapshot.queryParamMap },
   );
 
+  /**
+   * Node to select on arrival (`?select=`): the map comes back with it after the dependents of a
+   * node to remove were edited. Selected once its node is drawn, then the param leaves the address.
+   */
+  private readonly routeSelectId = toSignal(
+    this.route.queryParamMap.pipe(
+      distinctUntilChanged((a, b) => a.get('select') === b.get('select')),
+    ),
+    { initialValue: this.route.snapshot.queryParamMap },
+  );
+  private readonly selectFromRoute = effect(() => {
+    const id = this.routeSelectId()?.get('select');
+    if (!id || !this.nodes().some(node => node.id === id)) return;
+    untracked(() => {
+      this.select(id);
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { select: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  });
+
   private selectedRoadmapIdFromRoute(): string {
     return this.routeRoadmapId()?.get('roadmap') ?? '';
   }
@@ -3121,7 +3145,7 @@ export class CourseMapPageComponent {
     // A UrlTree keeps `?owner=…&id=…&returnUrl=…` as query params; a string with the query inside
     // was encoded as part of the path and led to the not-found page.
     return this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
-      queryParams: { owner, id, returnUrl: this.router.url },
+      queryParams: { owner, id, roadmap: this.store.roadmapId(), returnUrl: this.router.url },
     });
   }
 
@@ -3537,33 +3561,81 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Asks for confirmation; nothing is removed until {@link confirmRemoveSelected}. */
+  /**
+   * A node nothing depends on is removed at once. One that is a prerequisite of other nodes opens a
+   * dialog instead: edit those nodes' rules first, or remove it anyway.
+   */
   requestRemoveSelected(): void {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId || s.boundary) return;
-    // Deleting is allowed even when other nodes depend on this one: the panel only says so, so the
-    // teacher is not surprised by the backend refusing a delete that would strand content.
-    const connections = this.store.connections();
-    const dependents = connections
-      .filter(connection => connection.nodeOriginId === s.id)
-      .map(connection => connection.nodeDestinationId);
+    const dependents = [
+      ...new Set(
+        this.store
+          .connections()
+          .filter(connection => connection.nodeOriginId === s.id)
+          .map(connection => connection.nodeDestinationId),
+      ),
+    ];
+    const target = { sectionId: s.sectionId, id: s.id, label: s.label };
+    if (dependents.length === 0) {
+      this.removeNow(target);
+      return;
+    }
     this.removeDependents.set(dependents.map(id => ({ id, name: this.nodeNameOf(id) })));
-    this.removeTarget.set({ sectionId: s.sectionId, id: s.id, label: s.label });
+    this.removeTarget.set(target);
   }
 
+  /** «Borrar igual»: the backend drops the plain requirements on it; saved rule groups keep it. */
   confirmRemoveSelected(): void {
     const target = this.removeTarget();
     this.removeTarget.set(null);
-    if (!target) return;
+    this.removeDependents.set([]);
+    if (target) this.removeNow(target);
+  }
+
+  cancelRemoveSelected(): void {
+    this.removeTarget.set(null);
+    this.removeDependents.set([]);
+  }
+
+  /**
+   * «Editar dependientes»: opens the requirements picker of each node that depends on the one to
+   * remove, one after the other (each picker returns to the next), and finally comes back to this
+   * map with that node selected, so it can be removed once nothing depends on it.
+   */
+  editRemoveDependents(): void {
+    const target = this.removeTarget();
+    const dependents = this.removeDependents();
+    if (!target || dependents.length === 0) return;
+    this.removeTarget.set(null);
+    this.removeDependents.set([]);
+    const course = this.store.courseCohortId() ?? '';
+    const back = this.router.createUrlTree([], {
+      relativeTo: this.route,
+      queryParams: { select: target.id },
+      queryParamsHandling: 'merge',
+    });
+    const first = dependents.reduceRight<UrlTree>(
+      (next, dependent) =>
+        this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
+          queryParams: {
+            owner: 'node',
+            id: dependent.id,
+            roadmap: this.store.roadmapId(),
+            returnUrl: this.router.serializeUrl(next),
+          },
+        }),
+      back,
+    );
+    void this.router.navigateByUrl(first);
+  }
+
+  private removeNow(target: { sectionId: string; id: string; label: string }): void {
     this.store.removeActivity(target.sectionId, target.id, () => {
       if (this.selId() === target.id) this.selId.set('');
       // The rule being built belonged to the node that is gone.
       if (this.multiOwnerId() === target.id) this.cancelMultiSelection(false);
     });
-  }
-
-  cancelRemoveSelected(): void {
-    this.removeTarget.set(null);
   }
 
   removeSelectedEdge(): void {

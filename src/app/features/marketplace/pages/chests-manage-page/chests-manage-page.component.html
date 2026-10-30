@@ -44,7 +44,13 @@
         }
       </ng-container>
 
-      <div class="chests-results" [attr.aria-busy]="chestsResource.isLoading()">
+      <!-- Focus target while an action runs and after it: it stays mounted when the cards change. -->
+      <div
+        #results
+        class="chests-results"
+        tabindex="-1"
+        [attr.aria-busy]="chestsResource.isLoading()"
+      >
         @if (chestsResource.isLoading() && allChests().length === 0) {
           <div aria-busy="true">
             <div
@@ -102,6 +108,12 @@
                     [courseId]="courseId()"
                     [chest]="chest"
                     [readOnly]="readOnly()"
+                    [busy]="inFlight() !== null"
+                    [running]="runningOn(chest)"
+                    (publish)="openPublishModal($event)"
+                    (discard)="openDiscardModal($event)"
+                    (deactivate)="deactivate($event)"
+                    (reactivate)="reactivate($event)"
                   />
                 </li>
               }
@@ -114,6 +126,12 @@
                     [courseId]="courseId()"
                     [chest]="chest"
                     [readOnly]="readOnly()"
+                    [busy]="inFlight() !== null"
+                    [running]="runningOn(chest)"
+                    (publish)="openPublishModal($event)"
+                    (discard)="openDiscardModal($event)"
+                    (deactivate)="deactivate($event)"
+                    (reactivate)="reactivate($event)"
                   />
                 </li>
               }
@@ -132,4 +150,29 @@
       </div>
     </app-manage-market-frame>
   </section>
+
+  <generic-confirm-modal
+    [(open)]="publishModalOpen"
+    [title]="'marketplace.chests.manage.list.modals.publishTitle' | t"
+    [message]="
+      'marketplace.chests.manage.list.modals.publishBody' | t: { name: pendingChest()?.name ?? '' }
+    "
+    [confirmLabel]="'marketplace.chests.manage.list.modals.publishConfirm' | t"
+    [cancelLabel]="'marketplace.chests.manage.list.modals.publishKeep' | t"
+    (confirmed)="confirmPublish()"
+    (cancelled)="dismissDialog()"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="discardModalOpen"
+    [title]="'marketplace.chests.manage.list.modals.discardTitle' | t"
+    [message]="
+      'marketplace.chests.manage.list.modals.discardBody' | t: { name: pendingChest()?.name ?? '' }
+    "
+    [confirmLabel]="'marketplace.chests.manage.list.modals.discardConfirm' | t"
+    [cancelLabel]="'marketplace.chests.manage.list.modals.keepDraft' | t"
+    (confirmed)="confirmDiscard()"
+    (cancelled)="dismissDialog()"
+  />
 }
