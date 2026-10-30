@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, ResolveFn, Route, Router, UrlSegment } from '@angular/router';
+import { CanMatchFn, ResolveFn, Route, UrlSegment } from '@angular/router';
 
 import { Observable, map } from 'rxjs';
 
@@ -22,17 +22,9 @@ const sectionTitle =
   () =>
     inject(I18nPort).t(`navbar.items.${item}`);
 
-/** Whether the requested URL is the settings screen, and nothing else under /admin. */
-function isSystemSettings(router: Router, segments: UrlSegment[]): boolean {
-  const attempted = router.currentNavigation()?.finalUrl;
-  const fromNavigation = attempted
-    ? (
-        router.parseUrl(router.serializeUrl(attempted)).root.children['primary']?.segments ?? []
-      ).map(segment => segment.path)
-    : [];
-  const paths = fromNavigation.length > 0 ? fromNavigation : segments.map(segment => segment.path);
-  const scoped = paths[0] === 'o' ? paths.slice(2) : paths;
-  return scoped.length === 2 && scoped[0] === 'admin' && scoped[1] === 'settings';
+/** Whether the matched route is exactly `/admin/settings`, and nothing else under /admin. */
+function isSystemSettings(segments: readonly UrlSegment[]): boolean {
+  return segments.length === 2 && segments[0].path === 'admin' && segments[1].path === 'settings';
 }
 
 /**
@@ -45,7 +37,7 @@ export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapsho
   if (!tokenStore.isAuthenticated()) return true;
 
   const permissions = inject(PermissionsService);
-  const settingsPath = isSystemSettings(inject(Router), segments);
+  const settingsPath = isSystemSettings(segments);
   const result = permissionGuard('openBackoffice')(route, segments, currentSnapshot);
   const settingsOnly = (): boolean => permissions.can('openSystemSettings') && settingsPath;
 
