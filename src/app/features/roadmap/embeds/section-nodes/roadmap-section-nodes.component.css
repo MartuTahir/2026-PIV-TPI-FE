@@ -178,6 +178,23 @@ li.empty {
   margin-top: var(--space-3);
 }
 
+.remove-confirm-lead {
+  margin: 0 0 var(--space-3);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* On a phone the buttons of a dialog drop to a new line instead of leaving it. */
+@media (width <= 40rem) {
+  .modal-actions {
+    flex-wrap: wrap;
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -203,4 +220,10 @@ li[data-jump='true'] {
   z-index: 1;
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
+}
+
+/* Nodes that require the one being removed, listed inside its dialog. */
+.remove-dependents {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-4);
 }

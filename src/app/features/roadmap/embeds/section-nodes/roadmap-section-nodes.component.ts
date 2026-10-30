@@ -1184,13 +1184,59 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Asks to remove a node (from the roadmap) or a material (from Courses, when it is not a node
-   * yet). Both are destructive — a material without node is deleted from the course, not just
-   * unlinked — so both wait for the confirmation modal.
+   * Removes a row. A material without node is deleted from Courses, so it always asks first. A node
+   * nothing depends on leaves the roadmap at once; one other nodes require opens the dialog that
+   * names them, to edit their rules first or remove it anyway.
    */
   removeRow(row: NodeRow): void {
-    if (row.kind === 'node' && !this.unit()) return;
+    if (row.kind === 'node') {
+      const unit = this.unit();
+      if (!unit) return;
+      if (this.dependentsOf(row.node.id).length === 0) {
+        this.store.removeActivity(unit.id, row.node.id);
+        return;
+      }
+    }
     this.pendingRemoval.set(row);
+  }
+
+  /** Nodes whose rule requires `nodeId`, in course order: what blocks a clean removal. */
+  dependentsOf(nodeId: string): { id: string; name: string }[] {
+    const dependents = new Set(
+      connectionsWithoutBoundary(this.store.sections(), this.store.connections())
+        .filter(connection => connection.nodeOriginId === nodeId)
+        .map(connection => connection.nodeDestinationId),
+    );
+    return activitiesOf(this.store.sections())
+      .filter(activity => dependents.has(activity.id))
+      .map(activity => ({ id: activity.id, name: activity.name }));
+  }
+
+  /**
+   * «Editar dependientes»: the requirements picker of each node that requires the one to remove,
+   * one after the other (each returns to the next), and finally back to this page.
+   */
+  editDependents(row: NodeRow): void {
+    if (row.kind !== 'node') return;
+    const dependents = this.dependentsOf(row.node.id);
+    const course = this.store.courseCohortId();
+    this.pendingRemoval.set(null);
+    if (!course || dependents.length === 0) return;
+    const first = dependents.reduceRight<string>(
+      (next, dependent) =>
+        this.router.serializeUrl(
+          this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
+            queryParams: {
+              owner: 'node',
+              id: dependent.id,
+              roadmap: this.store.roadmapId(),
+              returnUrl: next,
+            },
+          }),
+        ),
+      this.router.url,
+    );
+    void this.router.navigateByUrl(first);
   }
 
   /** Texts of the confirmation: a node only leaves the map, a material is deleted from Courses. */

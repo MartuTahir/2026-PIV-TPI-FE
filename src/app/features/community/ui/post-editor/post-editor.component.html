@@ -180,7 +180,7 @@
             [required]="true"
             [disabled]="isBodyDisabled()"
           />
-          @if (!isResolution() && !isEditMode()) {
+          @if (!isResolution() && !isEditMode() && agentAvailable()) {
             <div class="agent-mention">
               <p class="agent-mention-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
               <button

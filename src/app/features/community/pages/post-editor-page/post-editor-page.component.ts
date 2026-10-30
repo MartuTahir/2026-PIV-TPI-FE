@@ -42,6 +42,7 @@ import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
 import { QuestionErrors, QuestionField } from '../../data-access/question-editor.models';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { QuestionEditorService } from '../../data-access/question-editor.service';
 import { questionServerErrors } from '../../data-access/question-editor.validation';
 import { ThreadViewerContext, canEditPost } from '../../data-access/thread-permissions';
@@ -188,6 +189,11 @@ export class PostEditorPageComponent {
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       this.route.snapshot.paramMap.get('cohortId') ??
       '',
+  );
+
+  /** Whether the teacher left the course @agente on, so the editor offers it. */
+  readonly agentAvailable = inject(AgentAvailabilityService).availability(
+    () => this.cohortId() || undefined,
   );
 
   readonly forums = this.store.activeForums;
