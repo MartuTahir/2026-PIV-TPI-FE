@@ -494,9 +494,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await settle();
 
     // Import: exactly one POST /items per approved question, in position order.
-    buttonByText('Importar al banco').click();
+    buttonByText('Añadir 3 preguntas al banco').click();
     await settle();
-    answerDialog('Importar 3');
+    answerDialog('Añadir 3');
     await settle();
     const imported: unknown[] = [];
     for (const position of [1, 2, 3]) {
@@ -516,6 +516,6 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     // Nothing else goes to the bank: the discarded ones (4 and 5) never leave the draft.
     expect(pending(ITEMS_URL, 'POST')).toHaveLength(0);
     expect(text()).toContain('3 creadas en tu banco.');
-    expect(text()).toContain('0 ya estaban importadas.');
+    expect(text()).toContain('0 ya estaban en el banco.');
   });
 });

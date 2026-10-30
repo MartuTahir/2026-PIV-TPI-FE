@@ -8387,18 +8387,24 @@
         "unsupported": "This question type cannot be imported into the bank."
       },
       "title": "Review generated questions",
-      "subtitle": "Review each question: edit, regenerate or discard it. Only approved questions can be imported into your bank.",
+      "subtitle": "Review each question: edit, regenerate or discard it. Only approved questions can be added to the bank.",
       "loading": "Loading the draft…",
       "loadErrorTitle": "We could not open the draft",
       "retry": "Retry",
       "approvePending": "Approve all pending questions",
       "approveSet": "Approve the set and continue",
+      "addTitle": "{{ count }} questions will be added to the course bank",
+      "addTitleNamed": "{{ count }} questions will be added to the bank of {{ course }}",
+      "byType": "Questions by type",
+      "bankNoDifficulty": "The bank does not keep the difficulty you requested: each question is added with its type, statement and options.",
+      "importedCount": "{{ count }} questions are now in the bank",
+      "newRequest": "Make another request",
       "approveSetHint": "When no question is left pending, approve the set: the version closes and you can add the approved questions to the bank.",
       "openVersion": "Open a new version",
       "actionError": "The action could not be completed",
       "approveAnyway": "Approve anyway",
-      "importTitle": "Import to the bank",
-      "importDone": "Import finished",
+      "importTitle": "Add to the bank",
+      "importDone": "We finished adding the questions",
       "questions": "Questions",
       "filterLabel": "Filter questions",
       "filterEmpty": "No questions match this filter",
@@ -8414,9 +8420,9 @@
         "saved": "Question {{ position }} saved.",
         "regenerated": "Question {{ position }} regenerated.",
         "approvedCount": "{{ count }} questions approved.",
-        "approvedSet": "The set is approved. You can import it into your bank.",
+        "approvedSet": "The set is approved. You can add it to the bank.",
         "version": "Version {{ version }} opened.",
-        "imported": "Import finished: {{ created }} created, {{ existing }} already imported, {{ failed }} could not be imported.",
+        "imported": "Finished adding: {{ created }} created, {{ existing }} already there, {{ failed }} could not be added.",
         "discardedCount": "{{ count }} questions were discarded.",
         "restoredCount": "{{ count }} questions went back to pending."
       },
@@ -8431,7 +8437,7 @@
       "countDiscarded": "{{ count }} discarded",
       "progressLabel": "Review progress",
       "progressText": "{{ reviewed }} of {{ total }} questions reviewed",
-      "importButton": "Import to the bank",
+      "importButton": "Add {{ count }} questions to the bank",
       "confirm": {
         "cancel": "Cancel",
         "approvePending": {
@@ -8450,9 +8456,9 @@
           "confirm": "Approve anyway"
         },
         "import": {
-          "title": "Import {{ count }} questions into your bank?",
-          "message": "The approved questions are added to your question bank. Questions already imported are not duplicated.",
-          "confirm": "Import {{ count }}"
+          "title": "Add {{ count }} questions to the bank?",
+          "message": "The approved questions are added to the course bank. Questions already there are not duplicated.",
+          "confirm": "Add {{ count }}"
         },
         "discardSelected": {
           "title": "Discard {{ count }} questions?",
@@ -8460,13 +8466,13 @@
           "confirm": "Discard"
         }
       },
-      "importProgress": "Importing {{ current }} of {{ total }}…",
+      "importProgress": "Adding {{ current }} of {{ total }}…",
       "createdCount": "{{ count }} created in your bank.",
-      "existingCount": "{{ count }} were already imported. Edit them in your bank to make changes.",
+      "existingCount": "{{ count }} were already in the bank. Edit them there to make changes.",
       "outsideCourseCount": "{{ count }} were imported before the bank was per course: they do not show in this course bank.",
-      "goToBank": "Go to the course bank",
+      "goToBank": "Go to the question bank",
       "importFailure": "Question {{ position }}: {{ reason }}",
-      "importing": "Importing…",
+      "importing": "Adding…",
       "versionStatus": {
         "APPROVED": "Approved",
         "IN_REVIEW": "Under review"
@@ -8480,7 +8486,7 @@
       "discardSelected": "Discard selected ({{ count }})",
       "restoreSelected": "Back to pending ({{ count }})",
       "backToTop": "Back to top",
-      "dismissImport": "Close the import summary"
+      "dismissImport": "Close the summary"
     },
     "aiQuiz": {
       "title": "Create a quiz with AI",
@@ -22727,9 +22733,9 @@
         "step3": "An approved version no longer changes: to fix it, open a new version."
       },
       "draftImport": {
-        "title": "Import into the bank",
-        "step1": "Importing copies the approved questions into the question bank of your course.",
-        "step2": "A question that was already imported is not duplicated."
+        "title": "Add to the bank",
+        "step1": "Adding copies the approved questions to the course bank.",
+        "step2": "A question already in the bank is not duplicated."
       }
     },
     "title": "Question bank",

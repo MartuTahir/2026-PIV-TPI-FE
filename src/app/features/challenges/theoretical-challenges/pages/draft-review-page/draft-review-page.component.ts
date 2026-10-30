@@ -22,6 +22,7 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericProgress,
+  GenericSectionCard,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
@@ -48,6 +49,7 @@ import {
   DraftQuestion,
   DraftQuestionReviewStatus,
   DraftView,
+  GENERATED_QUESTION_TYPE_LABELS,
 } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { httpFailureOf } from '../../data-access/question-generator.rules';
@@ -59,7 +61,7 @@ import {
   summarizeImport,
   toImportedItem,
 } from '../../data-access/question-import';
-import { bankUrl } from '../../data-access/course-bank';
+import { GENERATOR_COURSE_PARAM, bankUrl } from '../../data-access/course-bank';
 import {
   DraftQuestionAction,
   DraftQuestionCardComponent,
@@ -126,6 +128,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     GenericIcon,
     GenericIconButton,
     GenericProgress,
+    GenericSectionCard,
     GenericSegmented,
     GenericSkeleton,
     GenericSubtitle,
@@ -205,28 +208,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   {{ 'theoretical.draftReview.approvePending' | t }}
                 </generic-button>
               }
-            } @else {
-              <generic-button variant="secondary" [disabled]="working()" (click)="openVersion()">
-                {{ 'theoretical.draftReview.openVersion' | t }}
-              </generic-button>
-              @if (current.status === 'APPROVED') {
-                <div class="button-with-help">
-                  <!-- ui-review: the only primary of an approved version; "Aprobar el conjunto" shows in review only. -->
-                  <generic-button
-                    variant="primary"
-                    [disabled]="importing() || courseLoading() || importable().length === 0"
-                    (click)="confirming.set('import')"
-                  >
-                    {{
-                      (importing()
-                        ? 'theoretical.draftReview.importing'
-                        : 'theoretical.draftReview.importButton'
-                      ) | t
-                    }}
-                  </generic-button>
-                  <app-help-hint [topic]="help.draftImport" />
-                </div>
-              }
             }
           </div>
         </section>
@@ -264,7 +245,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
             @if (importSummary(); as summary) {
               <generic-callout
                 [tone]="summary.failed.length > 0 ? 'warning' : 'success'"
-                [title]="'theoretical.draftReview.importDone' | t"
+                [title]="importTitle()"
                 [live]="true"
               >
                 <ul class="summary">
@@ -294,10 +275,18 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 <!-- One cell of the callout grid: each [action] takes its own, so apart they wrap. -->
                 <div action class="notice-actions">
                   @if (summary.created > 0) {
-                    <a genericButton variant="secondary" [routerLink]="bankLink()">
+                    <a genericButton variant="primary" [routerLink]="bankLink()">
                       {{ 'theoretical.draftReview.goToBank' | t }}
                     </a>
                   }
+                  <a
+                    genericButton
+                    variant="ghost"
+                    [routerLink]="generatorLink"
+                    [queryParams]="generatorParams()"
+                  >
+                    {{ 'theoretical.draftReview.newRequest' | t }}
+                  </a>
                   <!-- HU120: the questions are already in the bank; closing only hides the summary. -->
                   <button
                     genericIconButton
@@ -311,6 +300,44 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
               </generic-callout>
             }
           </section>
+        }
+
+        @if (current.status === 'APPROVED' && !importedCleanly()) {
+          <!-- HU92: the last step, one card that says what is added and what the bank does not keep. -->
+          <generic-section-card [title]="addTitle()" [headingLevel]="2">
+            <div class="add-to-bank">
+              <ul class="type-chips" [attr.aria-label]="'theoretical.draftReview.byType' | t">
+                @for (chip of typeChips(); track chip.label) {
+                  <li>
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      {{ chip.count }} {{ chip.label }}
+                    </generic-badge>
+                  </li>
+                }
+              </ul>
+              <p class="hint">{{ 'theoretical.draftReview.bankNoDifficulty' | t }}</p>
+              <div class="add-actions">
+                <generic-button variant="ghost" [disabled]="working()" (click)="openVersion()">
+                  {{ 'theoretical.draftReview.openVersion' | t }}
+                </generic-button>
+                <div class="button-with-help">
+                  <generic-button
+                    variant="primary"
+                    [disabled]="importing() || courseLoading() || importable().length === 0"
+                    (click)="confirming.set('import')"
+                  >
+                    {{
+                      importing()
+                        ? ('theoretical.draftReview.importing' | t)
+                        : ('theoretical.draftReview.importButton'
+                          | t: { count: importable().length })
+                    }}
+                  </generic-button>
+                  <app-help-hint [topic]="help.draftImport" />
+                </div>
+              </div>
+            </div>
+          </generic-section-card>
         }
 
         <section class="questions" [attr.aria-label]="'theoretical.draftReview.questions' | t">
@@ -522,6 +549,28 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
       }
 
       /* The selection and its actions on one line, above the list. */
+      .add-to-bank {
+        display: grid;
+        gap: var(--space-3);
+      }
+
+      .type-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .add-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-2);
+      }
+
       .approve-set {
         display: flex;
         flex-wrap: wrap;
@@ -887,12 +936,51 @@ export class DraftReviewPageComponent {
   /** HU111: the bank of the course of the request, where the questions land. */
   protected readonly bankLink = computed(() => bankUrl(this.cohortId()));
 
+  protected readonly generatorLink = ['/challenges/theoretical/generator'];
+  protected readonly generatorParams = computed(() => ({
+    [GENERATOR_COURSE_PARAM]: this.cohortId(),
+  }));
+
+  /** How many of the questions to add are of each type, in the order they first appear. */
+  protected readonly typeChips = computed(() => {
+    const counts = new Map<DraftQuestion['type'], number>();
+    for (const question of this.importable()) {
+      counts.set(question.type, (counts.get(question.type) ?? 0) + 1);
+    }
+    return [...counts].map(([type, count]) => ({
+      count,
+      label: this.t(GENERATED_QUESTION_TYPE_LABELS[type]),
+    }));
+  });
+
+  /** Says the course by its name once the context of the page has it. */
+  protected readonly addTitle = computed(() => {
+    const cohort = this.course.cohort();
+    const name = cohort?.id === this.cohortId() ? cohort.courseBaseName : undefined;
+    const count = this.importable().length;
+    return name
+      ? this.t('theoretical.draftReview.addTitleNamed', { count, course: name })
+      : this.t('theoretical.draftReview.addTitle', { count });
+  });
+
   protected readonly importing = signal(false);
   protected readonly importedCount = signal(0);
   private readonly importResults = signal<ImportResult[] | null>(null);
   protected readonly importSummary = computed(() => {
     const results = this.importResults();
     return results ? summarizeImport(results) : null;
+  });
+
+  /** Everything went in: the success takes the place of the card that offers to add them. */
+  protected readonly importedCleanly = computed(() => this.importSummary()?.failed.length === 0);
+
+  protected readonly importTitle = computed(() => {
+    const summary = this.importSummary();
+    return summary?.failed.length === 0
+      ? this.t('theoretical.draftReview.importedCount', {
+          count: summary.created + summary.existing,
+        })
+      : this.t('theoretical.draftReview.importDone');
   });
 
   /** The action waiting for the professor's confirmation, if any. */

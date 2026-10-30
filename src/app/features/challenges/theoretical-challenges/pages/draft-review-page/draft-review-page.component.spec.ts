@@ -92,7 +92,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   let resource: FakeDraftResource;
   let generator: Record<string, Mock>;
   let importItem: Mock;
-  let cohort: WritableSignal<{ id: string; aiEnabled?: boolean } | null>;
+  let cohort: WritableSignal<{ id: string; aiEnabled?: boolean; courseBaseName?: string } | null>;
   let cohortLoading: WritableSignal<boolean>;
   let cohortError: WritableSignal<string | null>;
 
@@ -114,7 +114,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     };
     importItem = vi.fn();
     // The course of the request, with AI: the switch of the open questions depends on it.
-    cohort = signal<{ id: string; aiEnabled?: boolean } | null>({
+    cohort = signal<{ id: string; aiEnabled?: boolean; courseBaseName?: string } | null>({
       id: 'cohort-1',
       aiEnabled: true,
     });
@@ -295,6 +295,50 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(options()[3].getAttribute('aria-pressed')).toBe('true');
   });
 
+  describe('the step of adding to the bank (HU92)', () => {
+    const approvedDraft = (): DraftView =>
+      draftOf(
+        [
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+          question({ id: 'q-3', position: 3, reviewStatus: 'DISCARDED' }),
+        ],
+        { status: 'APPROVED' },
+      );
+
+    it('says how many go in, by type, and that the bank does not keep the difficulty', () => {
+      const fixture = render(approvedDraft());
+      const chips = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.type-chips generic-badge',
+      );
+
+      expect(text(fixture)).toContain('Se añadirán 2 preguntas al banco del curso');
+      expect([...chips].map(chip => chip.textContent?.trim())).toEqual(['2 Verdadero o falso']);
+      expect(text(fixture)).toContain('El banco no guarda la dificultad que pediste');
+    });
+
+    it('names the course once the page has it', () => {
+      cohort.set({ id: 'cohort-1', courseBaseName: 'Bases de datos' });
+      const fixture = render(approvedDraft());
+
+      expect(text(fixture)).toContain('Se añadirán 2 preguntas al banco de Bases de datos');
+    });
+
+    it('leaves only the success once every question went in', () => {
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      const fixture = render(approvedDraft());
+
+      click(fixture, 'Añadir');
+      answer(fixture, 'Añadir 2');
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.add-to-bank')).toBeNull();
+      expect(text(fixture)).toContain('2 preguntas ya están en el banco');
+      expect(text(fixture)).toContain('Ir al banco de preguntas');
+      expect(text(fixture)).toContain('Realizar otra solicitud');
+    });
+  });
+
   it('HU92 - closes the review after the questions, saying what approving the set does', () => {
     const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
     const host = fixture.nativeElement as HTMLElement;
@@ -466,7 +510,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   it('HU87 CA5 - a draft in review cannot be imported', () => {
     const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
 
-    expect(text(fixture)).not.toContain('Importar al banco');
+    expect(text(fixture)).not.toContain('preguntas al banco');
   });
 
   it('HU87 CA1, CA4, CA6 - imports only the approved questions and summarizes the result', () => {
@@ -494,9 +538,9 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       ),
     );
 
-    click(fixture, 'Importar al banco');
-    expect(dialog(fixture)?.textContent).toContain('¿Importar 3 preguntas a tu banco?');
-    answer(fixture, 'Importar 3');
+    click(fixture, 'Añadir');
+    expect(dialog(fixture)?.textContent).toContain('¿Añadir 3 preguntas al banco?');
+    answer(fixture, 'Añadir 3');
 
     expect(importItem).toHaveBeenCalledTimes(3);
     const origins = importItem.mock.calls.map(call => (call[0] as { origin: unknown }).origin);
@@ -512,7 +556,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       'cohort-1',
     ]);
     expect(text(fixture)).toContain('1 creadas en tu banco.');
-    expect(text(fixture)).toContain('1 ya estaban importadas.');
+    expect(text(fixture)).toContain('1 ya estaban en el banco.');
     expect(text(fixture)).toContain(
       'Pregunta 3: El banco rechazó la pregunta y no pudimos identificar el motivo. Revisá su contenido e intentá de nuevo.',
     );
@@ -523,12 +567,12 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     const fixture = render(
       draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
     );
-    click(fixture, 'Importar al banco');
-    answer(fixture, 'Importar 1');
+    click(fixture, 'Añadir');
+    answer(fixture, 'Añadir 1');
     expect(text(fixture)).toContain('1 creadas en tu banco.');
 
     const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button[aria-label="Cerrar el resumen de la importación"]',
+      'button[aria-label="Cerrar el resumen"]',
     );
     close?.click();
     fixture.detectChanges();
@@ -553,11 +597,11 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       ),
     );
 
-    click(fixture, 'Importar al banco');
-    answer(fixture, 'Importar 2');
+    click(fixture, 'Añadir');
+    answer(fixture, 'Añadir 2');
 
     expect(text(fixture)).toContain('1 creadas en tu banco.');
-    expect(text(fixture)).toContain('1 ya estaban importadas.');
+    expect(text(fixture)).toContain('1 ya estaban en el banco.');
   });
 
   describe('AI correction of the open questions on import', () => {
@@ -587,8 +631,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         .map(element => element.componentInstance as GenericSwitch);
 
     const importAll = (fixture: ComponentFixture<DraftReviewPageComponent>): void => {
-      click(fixture, 'Importar al banco');
-      answer(fixture, 'Importar 3');
+      click(fixture, 'Añadir');
+      answer(fixture, 'Añadir 3');
     };
 
     it('offers one switch per open question, on by default', () => {
@@ -644,9 +688,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       const importButton = fixture.debugElement
         .queryAll(By.directive(GenericButton))
         .find(candidate =>
-          (candidate.nativeElement as HTMLElement).textContent
-            ?.trim()
-            .startsWith('Importar al banco'),
+          (candidate.nativeElement as HTMLElement).textContent?.trim().startsWith('Añadir'),
         )?.componentInstance as GenericButton;
       expect(importButton.disabled()).toBe(true);
       expect(importItem).not.toHaveBeenCalled();
@@ -720,12 +762,12 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       fixture: ComponentFixture<DraftReviewPageComponent>,
     ): HTMLAnchorElement | undefined =>
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).find(link =>
-        link.textContent?.includes('Ver el banco del curso'),
+        link.textContent?.includes('Ir al banco de preguntas'),
       );
 
     const importAll = (fixture: ComponentFixture<DraftReviewPageComponent>): void => {
-      click(fixture, 'Importar al banco');
-      answer(fixture, 'Importar 2');
+      click(fixture, 'Añadir');
+      answer(fixture, 'Añadir 2');
     };
 
     it('HU120 - imports without categories: they are chosen from the bank', () => {
@@ -940,8 +982,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
       );
 
-      const help = helpButton(fixture, 'Importar al banco');
-      expect(help?.closest('.button-with-help')?.textContent).toContain('Importar al banco');
+      const help = helpButton(fixture, 'Añadir al banco');
+      expect(help?.closest('.button-with-help')?.textContent).toContain('preguntas al banco');
     });
   });
 
@@ -1001,14 +1043,14 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     ];
     generator['approveDraft'].mockReturnValue(of(draftOf(reviewed, { status: 'APPROVED' })));
     const fixture = render(draftOf(reviewed));
-    expect(text(fixture)).not.toContain('Importar al banco');
+    expect(text(fixture)).not.toContain('preguntas al banco');
 
     click(fixture, 'Aprobar el conjunto');
     answer(fixture, 'Aprobar la versión');
 
     expect(generator['approveDraft']).toHaveBeenCalledTimes(1);
     expect(generator['approveDraft']).toHaveBeenCalledWith('cohort-1', 'req-1', {});
-    expect(text(fixture)).toContain('Importar al banco');
+    expect(text(fixture)).toContain('preguntas al banco');
     expect(text(fixture)).not.toContain('Aprobar el conjunto');
     expect(text(fixture)).toContain('Abrir una versión nueva');
     expect(cards(fixture).every(card => !card.editable())).toBe(true);
@@ -1029,9 +1071,9 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       ),
     );
 
-    click(fixture, 'Importar al banco');
-    answer(fixture, 'Importar 2');
-    click(fixture, 'Importando');
+    click(fixture, 'Añadir');
+    answer(fixture, 'Añadir 2');
+    click(fixture, 'Añadiendo');
 
     expect(importItem).toHaveBeenCalledTimes(1);
   });
@@ -1087,7 +1129,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
       );
 
-      click(fixture, 'Importar al banco');
+      click(fixture, 'Añadir');
       answer(fixture, 'Cancelar');
 
       expect(importItem).not.toHaveBeenCalled();

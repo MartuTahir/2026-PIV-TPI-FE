@@ -8387,18 +8387,24 @@
         "unsupported": "Este tipo de pregunta no se puede importar al banco."
       },
       "title": "Revisar preguntas generadas",
-      "subtitle": "Revisá cada pregunta: podés editarla, regenerarla o descartarla. Solo las que apruebes se pueden importar a tu banco.",
+      "subtitle": "Revisá cada pregunta: podés editarla, regenerarla o descartarla. Solo las que apruebes se pueden añadir al banco.",
       "loading": "Cargando el borrador…",
       "loadErrorTitle": "No pudimos abrir el borrador",
       "retry": "Reintentar",
       "approvePending": "Aprobar todas las pendientes",
       "approveSet": "Aprobar el conjunto y continuar",
+      "addTitle": "Se añadirán {{ count }} preguntas al banco del curso",
+      "addTitleNamed": "Se añadirán {{ count }} preguntas al banco de {{ course }}",
+      "byType": "Preguntas por tipo",
+      "bankNoDifficulty": "El banco no guarda la dificultad que pediste: cada pregunta se añade con su tipo, su enunciado y sus opciones.",
+      "importedCount": "{{ count }} preguntas ya están en el banco",
+      "newRequest": "Realizar otra solicitud",
       "approveSetHint": "Cuando no quede ninguna pendiente, aprobá el conjunto: la versión se cierra y podés añadir las preguntas aprobadas al banco.",
       "openVersion": "Abrir una versión nueva",
       "actionError": "No se pudo completar la acción",
       "approveAnyway": "Aprobar igual",
-      "importTitle": "Importar al banco",
-      "importDone": "Importación terminada",
+      "importTitle": "Añadir al banco",
+      "importDone": "Terminamos de añadir las preguntas",
       "questions": "Preguntas",
       "filterLabel": "Filtrar preguntas",
       "filterEmpty": "No hay preguntas en este filtro",
@@ -8414,9 +8420,9 @@
         "saved": "Pregunta {{ position }} guardada.",
         "regenerated": "Pregunta {{ position }} regenerada.",
         "approvedCount": "Se aprobaron {{ count }} preguntas.",
-        "approvedSet": "El conjunto quedó aprobado. Ya podés importarlo a tu banco.",
+        "approvedSet": "El conjunto quedó aprobado. Ya podés añadirlo al banco.",
         "version": "Se abrió la versión {{ version }}.",
-        "imported": "Importación terminada: {{ created }} creadas, {{ existing }} ya estaban, {{ failed }} no se pudieron importar.",
+        "imported": "Terminamos de añadir: {{ created }} creadas, {{ existing }} ya estaban, {{ failed }} no se pudieron añadir.",
         "discardedCount": "Se descartaron {{ count }} preguntas.",
         "restoredCount": "{{ count }} preguntas volvieron a pendiente."
       },
@@ -8431,7 +8437,7 @@
       "countDiscarded": "{{ count }} descartadas",
       "progressLabel": "Avance de la revisión",
       "progressText": "{{ reviewed }} de {{ total }} preguntas revisadas",
-      "importButton": "Importar al banco",
+      "importButton": "Añadir {{ count }} preguntas al banco",
       "confirm": {
         "cancel": "Cancelar",
         "approvePending": {
@@ -8450,9 +8456,9 @@
           "confirm": "Aprobar igual"
         },
         "import": {
-          "title": "¿Importar {{ count }} preguntas a tu banco?",
-          "message": "Las preguntas aprobadas se agregan a tu banco de preguntas. Las que ya estaban importadas no se duplican.",
-          "confirm": "Importar {{ count }}"
+          "title": "¿Añadir {{ count }} preguntas al banco?",
+          "message": "Las preguntas aprobadas se agregan al banco del curso. Las que ya estaban no se duplican.",
+          "confirm": "Añadir {{ count }}"
         },
         "discardSelected": {
           "title": "¿Descartar {{ count }} preguntas?",
@@ -8460,13 +8466,13 @@
           "confirm": "Descartar"
         }
       },
-      "importProgress": "Importando {{ current }} de {{ total }}…",
+      "importProgress": "Añadiendo {{ current }} de {{ total }}…",
       "createdCount": "{{ count }} creadas en tu banco.",
-      "existingCount": "{{ count }} ya estaban importadas. Si querés cambiarlas, editalas en tu banco.",
+      "existingCount": "{{ count }} ya estaban en el banco. Si querés cambiarlas, editalas ahí.",
       "outsideCourseCount": "{{ count }} se importaron antes de que el banco fuera por curso: no aparecen en el banco de este curso.",
-      "goToBank": "Ver el banco del curso",
+      "goToBank": "Ir al banco de preguntas",
       "importFailure": "Pregunta {{ position }}: {{ reason }}",
-      "importing": "Importando…",
+      "importing": "Añadiendo…",
       "versionStatus": {
         "APPROVED": "Aprobada",
         "IN_REVIEW": "En revisión"
@@ -8480,7 +8486,7 @@
       "discardSelected": "Descartar seleccionadas ({{ count }})",
       "restoreSelected": "Volver a pendiente ({{ count }})",
       "backToTop": "Volver arriba",
-      "dismissImport": "Cerrar el resumen de la importación"
+      "dismissImport": "Cerrar el resumen"
     },
     "aiQuiz": {
       "title": "Crear cuestionario con IA",
@@ -22727,9 +22733,9 @@
         "step3": "Una versión aprobada ya no cambia: para corregirla, abrí una versión nueva."
       },
       "draftImport": {
-        "title": "Importar al banco",
-        "step1": "Importar copia las preguntas aprobadas a tu banco del curso.",
-        "step2": "Si una pregunta ya estaba importada, no se duplica."
+        "title": "Añadir al banco",
+        "step1": "Añadir copia las preguntas aprobadas al banco del curso.",
+        "step2": "Si una pregunta ya estaba en el banco, no se duplica."
       }
     },
     "title": "Banco de preguntas",
