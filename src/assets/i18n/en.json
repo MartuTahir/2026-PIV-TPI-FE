@@ -7835,6 +7835,9 @@
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
       "empty": "No participants match that name.",
+      "hint": "Select the people you want to add to the group. To message just one person, use Write.",
+      "selected": "Selected ({{ count }})",
+      "remove": "Remove {{ name }}",
       "searching": "Searching people…"
     },
     "firstMessage": {

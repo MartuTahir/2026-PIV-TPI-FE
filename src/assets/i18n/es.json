@@ -7835,6 +7835,9 @@
       "createGroup": "Crear grupo",
       "sent": "Le enviaste una solicitud a {{ name }}",
       "empty": "No hay participantes con ese nombre.",
+      "hint": "Seleccioná a las personas que querés agregar al grupo. Para escribirle a una sola, usá Escribir.",
+      "selected": "Seleccionados ({{ count }})",
+      "remove": "Quitar a {{ name }}",
       "searching": "Buscando personas…"
     },
     "firstMessage": {
