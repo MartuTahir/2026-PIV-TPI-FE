@@ -304,6 +304,16 @@
       (closed)="cancelRemoval()"
     >
       <p class="remove-confirm-lead">{{ removal.lead | t }}</p>
+      @if (row.kind === 'node' && row.resource) {
+        <div class="remove-options">
+          <generic-switch
+            [label]="'roadmapNodes.alsoDeleteResource' | t"
+            [hint]="'roadmapNodes.alsoDeleteResourceHint' | t"
+            [checked]="alsoDeleteResource()"
+            (checkedChange)="alsoDeleteResource.set($event)"
+          />
+        </div>
+      }
       <div class="modal-actions" footer>
         <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
           {{ 'courses.common.cancel' | t }}

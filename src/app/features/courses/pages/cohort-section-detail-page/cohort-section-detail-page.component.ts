@@ -134,8 +134,9 @@ import {
                 <app-rich-content
                   class="section-description"
                   [html]="
-                    current.description ||
+                    sectionContent() ||
                     current.settings.content.html ||
+                    current.description ||
                     ('courses.sectionCard.noDescription' | t)
                   "
                 />
@@ -323,18 +324,39 @@ export class CohortSectionDetailPageComponent {
     () => 0,
     () => 50,
   );
+  readonly settingsResource = this.service.getSectionSettings(() => this.sectionId());
 
   readonly section = computed(() => {
     if (this.resource.error()) return undefined;
-    if (this.facade.canWrite()) return this.resource.value();
-    return (this.sectionsResource.value()?.content ?? []).find(
-      item => item.id === this.sectionId(),
-    );
+    const base = this.facade.canWrite()
+      ? this.resource.value()
+      : (this.sectionsResource.value()?.content ?? []).find(item => item.id === this.sectionId());
+    if (!base) return undefined;
+    const settings = this.settingsResource.value();
+    if (!settings) return base;
+    return {
+      ...base,
+      settings: {
+        ...base.settings,
+        ...settings,
+        content: settings.content ?? base.settings?.content,
+        presentation: settings.presentation ?? base.settings?.presentation,
+        navigation: settings.navigation ?? base.settings?.navigation,
+        studentExperience: settings.studentExperience ?? base.settings?.studentExperience,
+      },
+    };
   });
   /** The `h1` of the page: the section title, or a generic name while it loads or fails. */
   readonly pageTitle = computed(() => {
     this.i18n.lang();
     return this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection');
+  });
+  readonly sectionContent = computed(() => {
+    const current = this.section();
+    const settings = this.settingsResource.value();
+    return (
+      settings?.content?.html ?? current?.settings?.content?.html ?? current?.description ?? ''
+    );
   });
   /**
    * The section text when it is shown from `settings.content` and was written in Markdown, so it is
@@ -343,9 +365,10 @@ export class CohortSectionDetailPageComponent {
    */
   readonly markdownBody = computed(() => {
     const current = this.section();
-    if (!current || current.description) return '';
-    const { format, html } = current.settings.content;
-    return format?.toUpperCase() === 'MARKDOWN' ? html : '';
+    if (!current) return '';
+    const { format } = current.settings.content;
+    const content = this.sectionContent();
+    return format?.toUpperCase() === 'MARKDOWN' ? content : '';
   });
   readonly isLoading = computed(() =>
     this.facade.canWrite() ? this.resource.isLoading() : this.sectionsResource.isLoading(),

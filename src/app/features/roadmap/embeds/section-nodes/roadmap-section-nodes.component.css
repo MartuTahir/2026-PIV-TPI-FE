@@ -182,6 +182,14 @@ li.empty {
   margin: 0 0 var(--space-3);
 }
 
+.remove-options {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface-subtle);
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;

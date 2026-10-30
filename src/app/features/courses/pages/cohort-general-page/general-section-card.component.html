@@ -248,13 +248,13 @@
         >
           <div class="section-body">
             @if (sectionContent()) {
-              @if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
+              @if (sectionFormat() === 'MARKDOWN') {
                 <app-section-markdown
                   class="section-content"
                   [markdown]="sectionContent()"
                   [topHeadingLevel]="4"
                 />
-              } @else if (section().settings.content.format.toUpperCase() === 'PLAIN_TEXT') {
+              } @else if (sectionFormat() === 'PLAIN_TEXT' && !hasHtmlTags(sectionContent())) {
                 <p class="section-content plain-text">
                   {{ sectionContent() }}
                 </p>

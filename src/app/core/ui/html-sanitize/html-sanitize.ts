@@ -110,7 +110,15 @@ export function sanitizeInlineStyle(styleValue: string): string {
  */
 export function cleanRichHtml(html: string): string {
   if (!html || typeof DOMParser === 'undefined') return html ?? '';
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  let content = html;
+  if (/&lt;[a-z/!][^&]*&gt;/i.test(content)) {
+    const unescapeDoc = new DOMParser().parseFromString(content, 'text/html');
+    const unescaped = unescapeDoc.body.textContent ?? '';
+    if (unescaped) {
+      content = unescaped;
+    }
+  }
+  const doc = new DOMParser().parseFromString(content, 'text/html');
   doc.querySelectorAll(BLOCKED_TAGS.join(',')).forEach(node => node.remove());
   doc.body.querySelectorAll('*').forEach(element => {
     // Enforce rel="noopener noreferrer" on target="_blank" links to prevent tabnabbing

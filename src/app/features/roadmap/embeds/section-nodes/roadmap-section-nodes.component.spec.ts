@@ -32,7 +32,7 @@ import { EntityEditorDialogComponent } from '../../ui/entity-editor-dialog/entit
 import { NODE_TYPE_LABEL } from '../../ui/labels';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapUnitSettingsComponent } from '../unit-settings/roadmap-unit-settings.component';
-import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
+import { type NodeRow, RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
 import type { SectionResource } from './section-resource';
 
 describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', () => {
@@ -860,6 +860,60 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.detectChanges();
 
     expect(nodeIds(section.id)).not.toContain(node.id);
+  });
+
+  it('removes both node and resource when alsoDeleteResource is true', () => {
+    const { fixture, section, node } = firstNodeWhere(() => true);
+    const component = fixture.componentInstance;
+    const removedResourceIds: string[] = [];
+    component.removeResource.subscribe(id => removedResourceIds.push(id));
+
+    const mockResource: SectionResource = {
+      id: 'res-10',
+      title: node.name,
+      courseSectionId: section.id,
+      kind: 'FILE',
+      icon: 'pdf',
+      detail: 'PDF',
+      url: null,
+    };
+    const row: NodeRow = { kind: 'node', node, resource: mockResource };
+
+    expect(component.removalTexts(row).title).toBe(
+      'roadmapNodes.removeNodeAndResourceConfirmTitle',
+    );
+
+    component.removeRow(row);
+    expect(component.alsoDeleteResource()).toBe(true);
+
+    component.confirmRemoval();
+    expect(nodeIds(section.id)).not.toContain(node.id);
+    expect(removedResourceIds).toEqual(['res-10']);
+  });
+
+  it('only removes the node when alsoDeleteResource is unchecked', () => {
+    const { fixture, section, node } = firstNodeWhere(() => true);
+    const component = fixture.componentInstance;
+    const removedResourceIds: string[] = [];
+    component.removeResource.subscribe(id => removedResourceIds.push(id));
+
+    const mockResource: SectionResource = {
+      id: 'res-11',
+      title: node.name,
+      courseSectionId: section.id,
+      kind: 'FILE',
+      icon: 'pdf',
+      detail: 'PDF',
+      url: null,
+    };
+    const row: NodeRow = { kind: 'node', node, resource: mockResource };
+
+    component.removeRow(row);
+    component.alsoDeleteResource.set(false);
+
+    component.confirmRemoval();
+    expect(nodeIds(section.id)).not.toContain(node.id);
+    expect(removedResourceIds).toEqual([]);
   });
 
   it('keeps the node when the removal is cancelled', () => {

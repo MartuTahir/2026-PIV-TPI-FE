@@ -15425,7 +15425,12 @@
         "CARD": "Cartão",
         "BANNER": "Banner em destaque",
         "COMPACT": "Compacto"
-      }
+      },
+      "editorMode": "Modo de edição",
+      "modeVisual": "Visual",
+      "modeCode": "Código HTML",
+      "htmlCode": "Código HTML",
+      "codeHelp": "Escreva código HTML diretamente (tags como <button>, <div>, tabelas e estilos)."
     },
     "resourcesEditor": {
       "title": "Recursos da seção",
@@ -20969,7 +20974,11 @@
     "removeConfirmAria": "Confirmar a exclusão do nó {{ name }}",
     "removeConfirm": "Excluir nó",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar o código HTML de «{{ name }}»"
+    "editHtmlAria": "Editar o código HTML de «{{ name }}»",
+    "alsoDeleteResource": "Excluir também o material do curso",
+    "alsoDeleteResourceHint": "Se desativado, o nó é removido do mapa, mas o material permanece na seção.",
+    "removeNodeAndResourceConfirmTitle": "Excluir este item?",
+    "removeNodeAndResourceConfirmLead": "Você pode excluir o nó do mapa e também o material do curso em uma única ação."
   },
   "islandCard": {
     "zoneOf": "🌀 Zona {{ name }}",

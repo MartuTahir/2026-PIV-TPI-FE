@@ -899,6 +899,7 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.participantsResource.reload();
+        this.contextFacade?.notifyParticipantsChanged();
         this.toast.show(this.i18n.t('courses.participants.toasts.withdrawn'), { tone: 'green' });
       },
       error: (err: unknown) => {
@@ -976,6 +977,7 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.participantsResource.reload();
+        this.contextFacade?.notifyParticipantsChanged();
         this.toast.show(this.i18n.t('courses.participants.toasts.reactivated'), { tone: 'green' });
       },
       error: (err: unknown) => {

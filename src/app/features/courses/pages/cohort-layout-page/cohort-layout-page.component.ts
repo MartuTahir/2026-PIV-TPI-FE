@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
@@ -22,6 +22,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
@@ -216,6 +217,7 @@ export class CohortLayoutPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly participantsService = inject(CohortParticipantsService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -252,14 +254,15 @@ export class CohortLayoutPageComponent {
     return this.cohort()?.professorRole === 'GESTOR';
   });
 
-  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() =>
-    this.isGestor() ? this.cohort()?.id : undefined,
-  );
+  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() => {
+    this.facade.participantsRefreshTrigger();
+    return this.isGestor() ? this.cohort()?.id : undefined;
+  });
 
   readonly assignedIds = computed(() =>
-    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()).data.map(
-      professor => professor.professorId,
-    ),
+    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value())
+      .data.filter(professor => professor.activo !== false)
+      .map(professor => professor.professorId),
   );
 
   readonly candidates = signal<ProfessorCandidate[]>([]);
@@ -393,17 +396,53 @@ export class CohortLayoutPageComponent {
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');
 
-    const requests = payload.professorIds.map(id =>
-      this.coursesService
+    const existingProfessors = toCourseCohortProfessorsPaginatedResponse(
+      this.rosterResource.value(),
+    ).data;
+
+    const requests = payload.professorIds.map(id => {
+      const existing = existingProfessors.find(p => p.professorId === id || p.id === id);
+      if (existing && !existing.activo) {
+        const targetId = existing.id ?? id;
+        return this.participantsService
+          .updateProfessorStatus(cohortId, targetId, { active: true })
+          .pipe(
+            catchError(() =>
+              targetId !== id
+                ? this.participantsService.updateProfessorStatus(cohortId, id, { active: true })
+                : throwError(() => new Error('Failed to reactivate professor')),
+            ),
+            map(() => ({ id, success: true, error: null as HttpErrorResponse | null })),
+            catchError((error: HttpErrorResponse) => of({ id, success: false, error })),
+          );
+      }
+      return this.coursesService
         .inviteProfessor(cohortId, {
           professorId: id,
           rol: payload.rol,
         })
         .pipe(
+          catchError((error: HttpErrorResponse) => {
+            if (error.status === 409) {
+              const targetId = existing?.id ?? id;
+              return this.participantsService
+                .updateProfessorStatus(cohortId, targetId, { active: true })
+                .pipe(
+                  catchError(() =>
+                    targetId !== id
+                      ? this.participantsService.updateProfessorStatus(cohortId, id, {
+                          active: true,
+                        })
+                      : throwError(() => error),
+                  ),
+                );
+            }
+            return throwError(() => error);
+          }),
           map(() => ({ id, success: true, error: null as HttpErrorResponse | null })),
           catchError((error: HttpErrorResponse) => of({ id, success: false, error })),
-        ),
-    );
+        );
+    });
 
     forkJoin(requests)
       .pipe(finalize(() => this.isSubmittingAssignment.set(false)))

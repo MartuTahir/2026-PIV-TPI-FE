@@ -1,4 +1,4 @@
-﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -32,6 +32,7 @@ import {
   type GenericIconName,
   type GenericMenuItem,
   GenericModal,
+  GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -170,7 +171,7 @@ interface Editing extends Pick<
  * section that has no node yet. Both look and act the same; the node of a resource is created the
  * first time it is edited or given rules.
  */
-type NodeRow =
+export type NodeRow =
   | { readonly kind: 'node'; readonly node: EditableActivity; readonly resource?: SectionResource }
   | { readonly kind: 'resource'; readonly resource: SectionResource };
 
@@ -245,6 +246,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericDropdown,
     GenericIcon,
     GenericModal,
+    GenericSwitch,
     GenericTitle,
     NgTemplateOutlet,
     TPipe,
@@ -431,6 +433,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
+  readonly alsoDeleteResource = signal(true);
 
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
@@ -1190,6 +1193,14 @@ export class RoadmapSectionNodesComponent {
 
   /** Texts of the confirmation: a node only leaves the map, a material is deleted from Courses. */
   removalTexts(row: NodeRow): { title: string; lead: string; aria: string; confirm: string } {
+    if (row.kind === 'node' && row.resource) {
+      return {
+        title: 'roadmapNodes.removeNodeAndResourceConfirmTitle',
+        lead: 'roadmapNodes.removeNodeAndResourceConfirmLead',
+        aria: 'roadmapNodes.removeConfirmAria',
+        confirm: 'roadmapNodes.removeConfirm',
+      };
+    }
     return row.kind === 'node'
       ? {
           title: 'roadmapNodes.removeConfirmTitle',
@@ -1208,6 +1219,7 @@ export class RoadmapSectionNodesComponent {
   /** Closes the removal confirmation without touching anything. */
   cancelRemoval(): void {
     this.pendingRemoval.set(null);
+    this.alsoDeleteResource.set(true);
   }
 
   /** Removes the node or deletes the material the confirmation was about. */
@@ -1221,6 +1233,10 @@ export class RoadmapSectionNodesComponent {
     }
     const unit = this.unit();
     if (unit) this.store.removeActivity(unit.id, row.node.id);
+    if (row.resource && this.alsoDeleteResource()) {
+      this.removeResource.emit(row.resource.id);
+    }
+    this.alsoDeleteResource.set(true);
   }
 
   edit(row: NodeRow): void {

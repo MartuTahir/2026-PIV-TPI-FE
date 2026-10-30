@@ -57,6 +57,7 @@ interface FakeCohortContextFacade {
   regenerateInvitationCode: ReturnType<typeof vi.fn>;
   setInvitationCode: ReturnType<typeof vi.fn>;
   clearSaveCodeError: ReturnType<typeof vi.fn>;
+  notifyParticipantsChanged?: ReturnType<typeof vi.fn>;
 }
 
 class MockCohortGroupsService {
@@ -426,6 +427,7 @@ describe('CohortParticipantsPageComponent', () => {
       regenerateInvitationCode: vi.fn(),
       setInvitationCode: vi.fn(),
       clearSaveCodeError: vi.fn(),
+      notifyParticipantsChanged: vi.fn(),
     };
     const mockBlobSaver = (blob: Blob, filename: string): void => {
       savedBlobs.push({ blob, filename });

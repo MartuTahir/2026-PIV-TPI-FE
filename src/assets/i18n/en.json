@@ -15469,7 +15469,12 @@
         "CARD": "Card",
         "BANNER": "Featured banner",
         "COMPACT": "Compact"
-      }
+      },
+      "editorMode": "Editor mode",
+      "modeVisual": "Visual",
+      "modeCode": "HTML Code",
+      "htmlCode": "HTML Code",
+      "codeHelp": "Write HTML code directly (tags like <button>, <div>, tables and styles)."
     },
     "resourcesEditor": {
       "title": "Section resources",
@@ -21014,7 +21019,11 @@
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
     "removeConfirm": "Delete node",
     "editHtml": "Edit code",
-    "editHtmlAria": "Edit the HTML code of «{{ name }}»"
+    "editHtmlAria": "Edit the HTML code of «{{ name }}»",
+    "alsoDeleteResource": "Also delete the material from the course",
+    "alsoDeleteResourceHint": "If turned off, the node is removed from the map but the material remains in the section.",
+    "removeNodeAndResourceConfirmTitle": "Delete this item?",
+    "removeNodeAndResourceConfirmLead": "You can delete the node from the map and also the course material in a single action."
   },
   "islandCard": {
     "complete": "✅ Completed",

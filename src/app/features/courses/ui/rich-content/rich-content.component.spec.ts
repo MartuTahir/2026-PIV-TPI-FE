@@ -26,6 +26,13 @@ describe('RichContentComponent', () => {
     expect(host.querySelector('pre code')?.textContent).toBe('x = 1');
   });
 
+  it('decodes entity-encoded markup so tags render as real HTML elements', () => {
+    const host = render('&lt;p&gt;Hola &lt;strong&gt;mundo&lt;/strong&gt;&lt;/p&gt;');
+
+    expect(host.querySelector('p')?.textContent).toBe('Hola mundo');
+    expect(host.querySelector('strong')?.textContent).toBe('mundo');
+  });
+
   it('keeps style attributes and links', () => {
     const host = render('<p style="color: red"><a href="https://example.org">link</a></p>');
 
