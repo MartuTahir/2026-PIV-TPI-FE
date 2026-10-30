@@ -216,7 +216,7 @@ export interface CourseChannelMessage {
               </span>
             }
             <span class="message__quote-text">
-              {{ quote.available ? quote.text : ('chat.reply.unavailable' | t) }}
+              {{ quote.available ? quoteText(quote.text) : ('chat.reply.unavailable' | t) }}
             </span>
           </div>
         }
@@ -902,8 +902,13 @@ export class ChannelMessageItemComponent {
 
   protected readonly cleanText = computed(() => {
     const { text, agent, citations } = this.message();
-    return agent && (citations?.length ?? 0) > 0 ? stripInlineCitations(text) : text;
+    return agent && (citations?.length ?? 0) > 0 ? stripInlineCitations(text, citations) : text;
   });
+
+  /** Preview of the answered message, without the inline `(ver archivo.pdf)` of an agent answer. */
+  protected quoteText(text: string | null): string {
+    return text === null ? '' : stripInlineCitations(text);
+  }
 
   private async copyText(): Promise<void> {
     try {

@@ -74,4 +74,26 @@ describe('AgentNoteComponent', () => {
     expect(host.textContent).toContain('Se alcanzó el límite del agente. Probá más tarde.');
     expect(host.querySelector('app-agent-sources')).toBeNull();
   });
+
+  it('shows the answer without its inline source reference when the note has sources', () => {
+    const host = render(
+      note({
+        contentMarkdown: 'Una pila es LIFO (ver apunte.pdf).',
+        citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
+      }),
+    );
+
+    expect(host.querySelector('.agent-note-text')?.textContent).toBe('Una pila es LIFO.');
+  });
+
+  it('shows the status line when nothing is left of the text after the sources are removed', () => {
+    const host = render(
+      note({
+        contentMarkdown: '(ver apunte.pdf)',
+        citations: [{ documentName: 'apunte.pdf', excerpt: 'LIFO' }],
+      }),
+    );
+
+    expect(host.querySelector('.agent-note-text')).toBeNull();
+  });
 });

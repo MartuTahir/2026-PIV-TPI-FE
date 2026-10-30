@@ -73,12 +73,45 @@ describe('AgentSourcesComponent', () => {
     const chevron = host.querySelector('.agent-sources-chevron');
     expect(chevron?.classList).toContain('is-open');
 
-    // Mouse leave
+    // Mouse leave: it closes after a short pause, not at once
+    vi.useFakeTimers();
     container.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(component.isOpen()).toBe(true);
+    vi.advanceTimersByTime(150);
     fixture.detectChanges();
+    vi.useRealTimers();
 
     expect(component.isOpen()).toBe(false);
     expect(host.querySelector('.sources')).toBeNull();
+  });
+
+  it('keeps the sources open when the mouse comes back before the pause ends', () => {
+    const host = render(sampleCitations);
+    const container = host.querySelector<HTMLElement>('.agent-sources')!;
+
+    vi.useFakeTimers();
+    container.dispatchEvent(new MouseEvent('mouseenter'));
+    container.dispatchEvent(new MouseEvent('mouseleave'));
+    container.dispatchEvent(new MouseEvent('mouseenter'));
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+
+    expect(component.isOpen()).toBe(true);
+  });
+
+  it('does not open on hover where the device cannot hover, only on click', () => {
+    const matchMediaSpy = vi
+      .spyOn(window, 'matchMedia')
+      .mockReturnValue({ matches: false } as MediaQueryList);
+    const host = render(sampleCitations);
+    const container = host.querySelector<HTMLElement>('.agent-sources')!;
+
+    container.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(component.isOpen()).toBe(false);
+
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')!.click();
+    expect(component.isOpen()).toBe(true);
+    matchMediaSpy.mockRestore();
   });
 
   it('pins the sources open on click so they stay open after mouseleave, and closes on next click', () => {
@@ -95,7 +128,10 @@ describe('AgentSourcesComponent', () => {
     expect(host.querySelector('.sources')).not.toBeNull();
 
     // Mouse leave does NOT close while pinned
+    vi.useFakeTimers();
     container.dispatchEvent(new MouseEvent('mouseleave'));
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
     fixture.detectChanges();
 
     expect(component.isOpen()).toBe(true);
@@ -123,5 +159,32 @@ describe('AgentSourcesComponent', () => {
 
     expect(component.isOpen()).toBe(false);
     expect(host.querySelector('.sources')).toBeNull();
+  });
+
+  it('closes sources opened only by hover on Escape, without letting the key reach other layers', () => {
+    const host = render(sampleCitations);
+    host.querySelector<HTMLElement>('.agent-sources')!.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(component.isOpen()).toBe(true);
+
+    const reached = vi.fn();
+    document.addEventListener('keydown', reached);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.removeEventListener('keydown', reached);
+    fixture.detectChanges();
+
+    expect(component.isOpen()).toBe(false);
+    expect(reached).not.toHaveBeenCalled();
+  });
+
+  it('lets Escape through to other layers while the sources are closed', () => {
+    render(sampleCitations);
+    const reached = vi.fn();
+    document.addEventListener('keydown', reached);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.removeEventListener('keydown', reached);
+
+    expect(reached).toHaveBeenCalledOnce();
   });
 });

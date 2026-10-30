@@ -106,4 +106,21 @@ describe('agent models', () => {
       'Ver (ver apunte (v2).pdf) aparte',
     );
   });
+
+  it('removes references to the cited documents even without a known file extension', () => {
+    const citations = [
+      { documentName: 'Apunte Unidad 3', excerpt: 'LIFO' },
+      { documentName: 'clase (1).ipynb', pageNumber: 2, excerpt: 'Pila' },
+    ];
+
+    expect(stripInlineCitations('Una pila es LIFO (ver Apunte Unidad 3).', citations)).toBe(
+      'Una pila es LIFO.',
+    );
+    expect(stripInlineCitations('Pila (fuente: clase (1).ipynb, pág. 2) y cola.', citations)).toBe(
+      'Pila y cola.',
+    );
+    expect(stripInlineCitations('Ver (ver Otro apunte) aparte', citations)).toBe(
+      'Ver (ver Otro apunte) aparte',
+    );
+  });
 });

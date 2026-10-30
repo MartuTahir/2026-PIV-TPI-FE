@@ -666,6 +666,28 @@ describe('ChannelMessageItemComponent', () => {
       expect(messageText?.textContent).not.toContain('(ver TUP_4C_PIV_BE_TEO_U3_Docker.pdf)');
     });
 
+    it('keeps a (ver archivo.pdf) in the text when the agent message has no citations', () => {
+      const element = render({
+        ...answer,
+        citations: [],
+        text: 'Mirá la guía (ver guia.pdf)',
+      });
+
+      expect(element.querySelector('.message__text')?.textContent).toContain('(ver guia.pdf)');
+    });
+
+    it('strips the file reference of a document cited without extension', () => {
+      const element = render({
+        ...answer,
+        text: 'Una pila es LIFO (ver Apunte Unidad 3)',
+        citations: [{ documentName: 'Apunte Unidad 3', excerpt: 'LIFO' }],
+      });
+
+      expect(element.querySelector('.message__text')?.textContent?.trim()).toBe(
+        'Una pila es LIFO',
+      );
+    });
+
     it('draws no sources control when the agent message has no citations', () => {
       const element = render({ ...answer, citations: [] });
 

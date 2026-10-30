@@ -31,16 +31,15 @@ export class AgentNoteComponent {
     () => AGENT_NOTE_STATUSES.find(status => status === this.note().status) ?? 'FAILED',
   );
 
-  /** The note has text to show: an answer or the abstention of the agent. */
-  readonly hasText = computed(
-    () => this.status() === 'READY' && !!this.note().contentMarkdown?.trim(),
-  );
-
   /** The answer without its inline `(ver archivo.pdf)`: the sources are listed below it. */
   readonly text = computed(() => {
     const { contentMarkdown, citations } = this.note();
-    return (citations?.length ?? 0) > 0 ? stripInlineCitations(contentMarkdown ?? '') : contentMarkdown;
+    const content = contentMarkdown ?? '';
+    return (citations?.length ?? 0) > 0 ? stripInlineCitations(content, citations) : content;
   });
+
+  /** The note has text to show: an answer or the abstention of the agent. */
+  readonly hasText = computed(() => this.status() === 'READY' && this.text().trim().length > 0);
 
   /** i18n key of the line shown instead of a text. */
   readonly statusKey = computed(() => `community.agentNote.status.${this.status()}`);
