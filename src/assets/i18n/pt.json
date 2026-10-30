@@ -453,7 +453,8 @@
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Revise e confirme o impacto do recálculo antes de salvar.",
       "THEORY_ITEM_COURSE_ARCHIVED": "Este curso está arquivado e não aceita alterações nas perguntas.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "Você não tem permissão para concluir esta ação no curso.",
-      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "O questionário e o desafio não pertencem ao mesmo curso. Abra novamente o editor a partir do desafio."
+      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "O questionário e o desafio não pertencem ao mesmo curso. Abra novamente o editor a partir do desafio.",
+      "ROADMAP_PROPERTY_UNKNOWN": "O serviço de roadmap não reconhece um dado deste nó, então ele não foi salvo. A plataforma está em uma versão anterior a esta tela: salve o nó sem assistentes de IA e avise quem a administra."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",

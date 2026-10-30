@@ -453,7 +453,8 @@
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Review and confirm the recalculation impact before saving.",
       "THEORY_ITEM_COURSE_ARCHIVED": "This course is archived and its questions cannot be changed.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "You do not have permission to complete this action in the course.",
-      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "The quiz and challenge do not belong to the same course. Open the editor from the challenge again."
+      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "The quiz and challenge do not belong to the same course. Open the editor from the challenge again.",
+      "ROADMAP_PROPERTY_UNKNOWN": "The roadmap service does not recognise one of this node's fields, so it was not saved. The platform is behind this screen: save the node without AI assistants and tell whoever runs it."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",

@@ -2022,7 +2022,19 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     // `null` is «no override», not «off»: the challenge and the cohort decide again.
     expect(saved().usesAi).toBeNull();
-    expect(saved().aiRoles).toBeNull();
+    // `ai_roles` is sent only when the node asks for assistants: «absent» is already «inherit»,
+    // and a backend without the field rejects the whole node if it travels empty.
+    expect(saved().aiRoles).toBeUndefined();
+  });
+
+  it('does not send the assistants of the node when it asks for none', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+
+    // A node with no assistant picks: the body must not carry `ai_roles`, which a deployed
+    // roadmap-service does not know and rejects as `ROADMAP_PROPERTY_UNKNOWN`.
+    expect(saved().aiRoles).toBeUndefined();
   });
 
   it('saves the assistants the node asks for', async () => {

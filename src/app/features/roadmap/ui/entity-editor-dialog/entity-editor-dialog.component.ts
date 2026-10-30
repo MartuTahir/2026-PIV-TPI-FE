@@ -3055,12 +3055,13 @@ export class EntityEditorDialogComponent implements OnInit {
         : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
       usesAi: this.aiAllowed() ? (this.aiOrigin() === 'own' ? this.usesAi() : null) : false,
-      // `null` gives the challenge's own assistants back; absent leaves the node as it is.
-      aiRoles: this.supportsChallengeConfig()
-        ? this.aiOrigin() === 'own'
+      // Only when the node asks for assistants of its own. A backend that does not know `ai_roles`
+      // closes the node schema and rejects the whole create, and «absent» already means «the
+      // challenge's own assistants»: sending an empty list or a `null` there broke every save.
+      aiRoles:
+        this.supportsChallengeConfig() && this.aiRoles().length > 0
           ? [...this.aiRoles()]
-          : null
-        : undefined,
+          : undefined,
     };
   }
 
