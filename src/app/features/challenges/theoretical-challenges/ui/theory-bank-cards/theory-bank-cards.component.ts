@@ -51,7 +51,18 @@ interface BankCard {
           <generic-card padding="md">
             <div class="card">
               <div class="card-top">
-                <generic-badge size="sm" [tone]="toneOf(card.item)">{{ card.type }}</generic-badge>
+                <div class="card-badges">
+                  <generic-badge size="sm" [tone]="toneOf(card.item)">
+                    {{ card.type }}
+                  </generic-badge>
+                  <generic-badge
+                    size="sm"
+                    [tone]="card.used ? 'primary' : 'neutral'"
+                    [appearance]="card.used ? 'soft' : 'outline'"
+                  >
+                    {{ card.usage }}
+                  </generic-badge>
+                </div>
                 <span class="card-version">{{ card.version }}</span>
                 <generic-dropdown
                   class="card-menu"
@@ -75,13 +86,6 @@ interface BankCard {
               </h3>
               <p class="card-categories">{{ card.categories }}</p>
               <div class="card-foot">
-                <generic-badge
-                  size="sm"
-                  [tone]="card.used ? 'primary' : 'neutral'"
-                  [appearance]="card.used ? 'soft' : 'outline'"
-                >
-                  {{ card.usage }}
-                </generic-badge>
                 <span class="card-date">{{ card.edited }}</span>
               </div>
             </div>

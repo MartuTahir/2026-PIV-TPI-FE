@@ -609,6 +609,52 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.title()).toBe('Guía de la unidad');
   });
 
+  it('allows dropping a file into the upload modal dropzone', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    await fixture.whenStable();
+
+    component.openUploadModal();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const dropzone = host.querySelector('.dropzone');
+    expect(dropzone).not.toBeNull();
+
+    const file = new File(['content'], 'archivo.pdf', { type: 'application/pdf' });
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [file] },
+    } as unknown as DragEvent;
+    component.onUploadDrop(dropEvent);
+    fixture.detectChanges();
+
+    expect(component.selectedUploadFiles()).toEqual([file]);
+  });
+
+  it('rejects invalid dropped file and sets upload error in entity editor', () => {
+    const invalidFile = new File(['binary'], 'virus.exe', { type: 'application/x-msdownload' });
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [invalidFile] },
+    } as unknown as DragEvent;
+    component.onUploadDrop(dropEvent);
+    fixture.detectChanges();
+
+    expect(component.selectedUploadFiles()).toEqual([]);
+    expect(component.uploadError()).toBeTruthy();
+  });
+
+  it('clears upload error when closing upload modal', () => {
+    component.uploadError.set('Error de archivo');
+    component.closeUploadModal();
+    expect(component.uploadError()).toBe('');
+  });
+
   it('opens the external resource modal for links and videos', async () => {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;

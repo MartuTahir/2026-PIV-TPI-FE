@@ -302,6 +302,7 @@
       <aside class="community-aside" [attr.aria-label]="'community.about.title' | t">
         <app-community-about
           [name]="community()?.name ?? null"
+          [description]="selectedForum()?.description ?? null"
           [stats]="side.stats()"
           [statsLoading]="side.statsLoading()"
           [statsFailed]="side.statsFailed()"
