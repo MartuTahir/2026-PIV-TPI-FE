@@ -298,7 +298,6 @@ export class CommunityPageComponent {
 
   /** Create/edit drawer state. `editingForum` is null while creating. */
   readonly isFormOpen = signal(false);
-  private readonly forumDrawer = viewChild('forumDrawer', { read: GenericDrawer });
   private readonly forumForm = viewChild(CommunityForumFormComponent);
   /** True while the "discard the changes?" confirmation of the forum drawer is up. */
   readonly isForumDiscardConfirmOpen = signal(false);
@@ -533,16 +532,6 @@ export class CommunityPageComponent {
       return;
     }
     this.isFormOpen.set(false);
-  }
-
-  /**
-   * The kit drawer closes itself before it emits `closed`. Open it again right away, so it stays on
-   * screen while the person decides; it closes for good only through the open signal.
-   * TODO(ui-kit#218): replace this re-open with the kit's cancellable close once it ships.
-   */
-  onForumDrawerClosed(): void {
-    this.forumDrawer()?.open.set(true);
-    this.closeForm();
   }
 
   confirmForumDiscard(): void {

@@ -323,7 +323,6 @@
 
 <!-- Create / edit drawer. The form is rendered only while open, so it always starts fresh. -->
 <generic-drawer
-  #forumDrawer
   [open]="isFormOpen()"
   side="right"
   size="md"
@@ -339,7 +338,8 @@
   "
   [closeLabel]="'community.forums.drawer.close' | t"
   [dismissable]="!isSubmitting() && !isForumDiscardConfirmOpen()"
-  (closed)="onForumDrawerClosed()"
+  [confirmClose]="true"
+  (closeRequested)="closeForm()"
 >
   @if (isFormOpen()) {
     <app-community-forum-form
