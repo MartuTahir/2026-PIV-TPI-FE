@@ -9,7 +9,6 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { DirectoryUser } from './admin-support.models';
 import { AdminSupportService } from './admin-support.service';
-import { PlatformDirectoryService } from './platform-directory.service';
 
 type RequestFn = () => HttpResourceRequest | string | undefined;
 
@@ -47,10 +46,6 @@ describe('AdminSupportService', () => {
       providers: [
         { provide: HttpGenericService, useValue: httpStub },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'admin-1' }) } },
-        {
-          provide: PlatformDirectoryService,
-          useValue: { users: (): Observable<DirectoryUser[]> => of([]) },
-        },
       ],
     });
     service = TestBed.inject(AdminSupportService);

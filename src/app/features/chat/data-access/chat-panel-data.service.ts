@@ -46,7 +46,6 @@ import type {
 import { normalizeCourseChannel } from './chat.models';
 import { ChatService } from './chat.service';
 import type { RosterPerson } from './course-people.logic';
-import { PlatformDirectoryService, directoryRows } from './platform-directory.service';
 import {
   chatPhase,
   chatRole,
@@ -54,6 +53,9 @@ import {
   directoryRequest,
   rosterPerson,
 } from './course-people.logic';
+
+/** Staff directory endpoint (tpi-notifications, first page of 50, cached with Redis). */
+const STAFF_DIRECTORY_URL = '/notifications/chat/directory?scope=all&page=0&size=50';
 
 /** One person returned by `GET /api/notifications/chat/directory`. */
 interface ChatDirectoryPerson {
@@ -96,7 +98,6 @@ export class ChatPanelDataService {
   private readonly http = inject(HttpGenericService);
   private readonly coursesService = inject(CoursesService);
   private readonly directory = inject(ChatPeopleDirectory);
-  private readonly platformDirectory = inject(PlatformDirectoryService);
   private readonly mute = inject(ChatMuteService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
@@ -546,7 +547,7 @@ export class ChatPanelDataService {
     const role = this.actorRole();
     if (role !== 'PROFESSOR') return;
     this.http
-      .get<ChatDirectoryPage>('/notifications/chat/directory?scope=all&page=0&size=50')
+      .get<ChatDirectoryPage>(STAFF_DIRECTORY_URL)
       .pipe(
         catchError(() => of<ChatDirectoryPage>({ content: [] })),
         takeUntilDestroyed(this.destroyRef),
