@@ -29,7 +29,7 @@ import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace
 
       <ul class="draft-conflict-summary">
         @for (change of changes(); track change.path) {
-          <li class="draft-conflict-item draft-conflict-item--{{ change.kind }}">
+          <li class="draft-conflict-item draft-conflict-item-{{ change.kind }}">
             <span class="draft-conflict-path">{{ change.path }}</span>
             <span class="draft-conflict-kind">{{ kindLabel(change.kind) }}</span>
           </li>
