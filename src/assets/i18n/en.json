@@ -8978,7 +8978,8 @@
         "emptyTitle": "No results",
         "emptyBody": "There is no data for the chosen period and filters.",
         "allCourses": "All courses",
-        "unnamedCourse": "Unnamed course"
+        "unnamedCourse": "Unnamed course",
+        "unknownChallenge": "Unidentified challenge"
       },
       "form": {
         "label": "Report definition",
