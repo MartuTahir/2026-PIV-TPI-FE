@@ -1,10 +1,16 @@
-import { Type } from '@angular/core';
+import { signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
+import { Observable, of } from 'rxjs';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import {
+  CapabilityLoadState,
+  UserCapabilitiesService,
+} from '../../core/services/user-capabilities.service';
 import { meWithRole } from '../../testing/me-with-role.testing';
+import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -283,6 +289,36 @@ describe('COURSES_ROUTES', () => {
     expect(result).toBeInstanceOf(UrlTree);
     expect((result as UrlTree).toString()).toBe('/dashboard');
   });
+
+  for (const path of ['grades/corrections', 'grades/appeals']) {
+    it(`opens ${path} with the theoretical correction code its backend asks for, not the engine one`, () => {
+      const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);
+      const grants = new Set<string>();
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set('PROFESSOR');
+      tokenStore.authenticated.set(true);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>('ready'),
+              has: (permission: string): boolean => grants.has(permission),
+              ensureLoaded: (): Observable<CapabilityLoadState> => of('ready'),
+            },
+          },
+        ],
+      });
+
+      grants.add('engine-challenge.attempt.grade');
+      expect(runCanMatchGuard(route?.canMatch?.[0]) instanceof UrlTree).toBe(true);
+
+      grants.add('theoretical-challenge.correction.write');
+      expect(runCanMatchGuard(route?.canMatch?.[0])).toBe(true);
+    });
+  }
 
   it('mounts the professor appeals next to the correction queue, for the same roles (HU122)', async () => {
     const children = routeAt(':cohortId').children ?? [];

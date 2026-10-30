@@ -417,7 +417,8 @@ export const COURSES_ROUTES: Routes = [
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',
         title: titleOf('courses.routes.gradesCorrections.title'),
-        canMatch: [permissionGuard('correctAttempts')],
+        // The queue is the theoretical one: its backend asks for the theoretical correction code.
+        canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
@@ -434,7 +435,8 @@ export const COURSES_ROUTES: Routes = [
         // the only route to them: the professor reaches theory from the course, not /challenges.
         path: 'grades/appeals',
         title: titleOf('courses.routes.gradesAppeals.title'),
-        canMatch: [permissionGuard('correctAttempts')],
+        // Resolving an appeal regrades the answer: the same code as the correction queue.
+        canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(
