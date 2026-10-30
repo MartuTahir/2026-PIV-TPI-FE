@@ -141,7 +141,7 @@ describe('CommunityDiscoveryComponent trending topics', () => {
 });
 
 describe('CommunityDiscoveryComponent post actions', () => {
-  const card = (id: string): FeedCard =>
+  const card = (id: string, score = 5): FeedCard =>
     ({
       id,
       title: `Publicación ${id}`,
@@ -154,7 +154,7 @@ describe('CommunityDiscoveryComponent post actions', () => {
       avatarUrl: null,
       createdAt: '2026-10-17T12:00:00Z',
       createdAgo: 'hace 2 horas',
-      score: 0,
+      score,
       answersCount: 0,
       myVote: 0,
       excerpt: null,

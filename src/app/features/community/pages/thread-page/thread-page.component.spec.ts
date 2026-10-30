@@ -2419,7 +2419,7 @@ describe('ThreadPageComponent', () => {
       const lists = root().querySelectorAll('app-comment-thread');
       expect(lists.length).toBe(2);
       expect(lists[0].textContent).toContain('Mi aclaración');
-      expect(lists[0].textContent).toContain('Comentario eliminado');
+      expect(lists[0].textContent).not.toContain('Comentario eliminado');
       expect(lists[1].textContent).toContain('Sobre tu respuesta');
     });
 
