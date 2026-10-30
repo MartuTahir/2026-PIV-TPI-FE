@@ -70,28 +70,26 @@
       }
     </div>
     @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
-      @if (asksModality()) {
-        <div class="field nochg practical-only">
-          <div class="lbl">
-            <label for="modality">
-              <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
-              <span class="req">*</span>
-            </label>
-            <app-field-help placement="right" field="modality" />
-          </div>
-          <generic-select
-            id="modality"
-            class="field-select"
-            [label]="'challengeCreate.ui.definition.modality' | t"
-            [labelHidden]="true"
-            [value]="practicalType()"
-            (valueChange)="practicalType.set($event)"
-            [options]="practicalTypeOptions()"
-            [disabled]="disabled() || readOnly()"
-            [required]="true"
-          />
+      <div class="field nochg practical-only">
+        <div class="lbl">
+          <label for="modality">
+            <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
+            <span class="req">*</span>
+          </label>
+          <app-field-help placement="right" field="modality" />
         </div>
-      }
+        <generic-select
+          id="modality"
+          class="field-select"
+          [label]="'challengeCreate.ui.definition.modality' | t"
+          [labelHidden]="true"
+          [value]="practicalType()"
+          (valueChange)="onPracticalTypeChange($event)"
+          [options]="practicalTypeOptions()"
+          [disabled]="disabled() || readOnly()"
+          [required]="true"
+        />
+      </div>
       <div class="field practical-only">
         <div class="lbl">
           <label for="language">

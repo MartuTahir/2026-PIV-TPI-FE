@@ -197,6 +197,8 @@
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
       [challengeUnavailable]="e.challengeUnavailable ?? false"
+      [currentUserId]="currentUserId()"
+      [isAdmin]="isAdmin()"
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"

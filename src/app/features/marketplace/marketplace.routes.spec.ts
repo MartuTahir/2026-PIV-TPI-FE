@@ -71,7 +71,10 @@ function screenPath(router: Router): string {
 /** The real `market` route of the course shell, exactly as COURSES_ROUTES declares it. */
 function courseMarketRoute(): Route {
   const cohortShell = COURSES_ROUTES.find(route => route.path === ':cohortId');
-  const market = cohortShell?.children?.find(route => route.path === 'market');
+  // The student's market comes first; the professor's is the one that lazy-loads MANAGE_COURSE_ROUTES.
+  const market = cohortShell?.children?.find(
+    route => route.path === 'market' && !!route.loadChildren,
+  );
   if (!market) throw new Error('COURSES_ROUTES no longer declares :cohortId/market');
   return market;
 }
@@ -363,28 +366,21 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
   });
 });
 
-describe('MARKETPLACE_ROUTES · course market sections', () => {
-  it('resolves /marketplace/course/:courseId/auctions', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/c-1/auctions');
-
-    expect(router.url).toBe('/marketplace/course/c-1/auctions');
-    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(matched?.routeConfig?.path).toBe('course/:courseId/auctions');
-  });
-
+describe('MARKETPLACE_ROUTES · legacy student course market', () => {
   it.each([
-    ['/marketplace/course/c-1/goals', 'course/:courseId/goals'],
-    ['/marketplace/course/c-1/goals/42', 'course/:courseId/goals/:goalId'],
-  ])('resolves %s to %s', async (url, expectedPath) => {
-    const router = setup(['STUDENT']);
+    ['/marketplace/course/c-1', '/courses/c-1/market'],
+    ['/marketplace/course/c-1/auctions', '/courses/c-1/market/auctions'],
+    ['/marketplace/course/c-1/goals/g-1', '/courses/c-1/market/goals/g-1'],
+    ['/marketplace/course/c-1/chests', '/courses/c-1/market/chests'],
+    ['/marketplace/course/c-1/orders', '/courses/c-1/market'],
+    ['/marketplace/course/c-1/inventory', '/courses/c-1/market'],
+    ['/marketplace/course/c-1/goals?tab=open#top', '/courses/c-1/market/goals?tab=open#top'],
+  ])('redirects %s to %s inside the course shell', async (legacyUrl, redirectedUrl) => {
+    const router = setup(['PROFESSOR']);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(url);
+    await harness.navigateByUrl(legacyUrl);
 
-    expect(router.url).toBe(url);
-    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(matched?.routeConfig?.path).toBe(expectedPath);
+    expect(router.url).toBe(redirectedUrl);
   });
 });
 
@@ -409,42 +405,6 @@ describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
       expect(router.url).toBe('/marketplace');
     },
   );
-
-  it.each([['/marketplace/course/c-1/offers/7', 'course/:courseId/offers/:offerId']])(
-    'resolves %s under the course',
-    async (url, path) => {
-      const router = setup(['STUDENT']);
-      const harness = await RouterTestingHarness.create();
-      await harness.navigateByUrl(url);
-
-      expect(router.url).toBe(url);
-      expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(path);
-    },
-  );
-});
-
-describe('course inventory route', () => {
-  it('keeps the per-course item list reachable from the course market', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/c-1/inventory');
-    expect(router.url).toBe('/marketplace/course/c-1/inventory');
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(
-      'course/:courseId/inventory',
-    );
-  });
-});
-
-describe('personal course purchase history route', () => {
-  it('keeps the selected course in the personal-history route', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/course-1/orders');
-    expect(router.url).toBe('/marketplace/course/course-1/orders');
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.paramMap.get('courseId')).toBe(
-      'course-1',
-    );
-  });
 });
 
 describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
@@ -488,17 +448,5 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
     ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);
-  });
-});
-
-describe('course chests student route', () => {
-  it('resolves student chests route under the course', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/c-1/chests');
-    expect(router.url).toBe('/marketplace/course/c-1/chests');
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(
-      'course/:courseId/chests',
-    );
   });
 });
