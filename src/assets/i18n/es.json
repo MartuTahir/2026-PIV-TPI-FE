@@ -8752,6 +8752,7 @@
         "back": "Volver al intento",
         "loading": "Cargando tus respuestas...",
         "loadErrorTitle": "No pudimos abrir tus respuestas",
+        "retry": "Reintentar",
         "notFound": "No encontramos un intento disponible para revisar. Volvé a abrirlo desde el desafío.",
         "forbidden": "No tenés permiso para consultar estas respuestas. Volvé al desafío.",
         "generic": "El servicio de desafíos teóricos no respondió. Probá de nuevo en un rato.",

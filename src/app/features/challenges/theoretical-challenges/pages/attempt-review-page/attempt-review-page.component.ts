@@ -215,6 +215,11 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
       } @else if (errorKey(); as key) {
         <generic-callout tone="danger" [title]="'theoretical.attempt.review.loadErrorTitle' | t">
           <p>{{ key | t }}</p>
+          @if (canRetryLoad()) {
+            <generic-button action variant="secondary" size="sm" (click)="retryLoad()">
+              {{ 'theoretical.attempt.review.retry' | t }}
+            </generic-button>
+          }
         </generic-callout>
       } @else if (review(); as current) {
         @if (!current.submitted) {
@@ -771,6 +776,16 @@ export class AttemptReviewPageComponent {
       review.status === 'GRADED' &&
       review.questions.some(question => this.isAppealable(question))
     );
+  }
+
+  /** Whether reading the review again can help: a forbidden or missing attempt will not change. */
+  protected readonly canRetryLoad = computed(
+    () => this.errorKey() === 'theoretical.attempt.review.generic',
+  );
+
+  /** Reads the review again after a failed read. */
+  protected retryLoad(): void {
+    this.load(this.attemptId());
   }
 
   /** Reads the appeals again after a failed read. */

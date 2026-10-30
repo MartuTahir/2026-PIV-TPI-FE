@@ -220,6 +220,37 @@ describe('AttemptReviewPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length).toBe(0);
   });
 
+  it('offers to retry a load that failed for a reason that may pass, and reads it again', () => {
+    service.load.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    render();
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout generic-button'),
+    ).find(button => button.textContent?.trim() === 'Reintentar');
+
+    expect(retry).toBeDefined();
+
+    retry!.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(service.load).toHaveBeenCalledTimes(2);
+    expect(text()).not.toContain('No pudimos abrir tus respuestas');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('does not offer to retry when the attempt is forbidden or missing', () => {
+    for (const status of [403, 404]) {
+      service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      render();
+
+      expect(text()).toContain('No pudimos abrir tus respuestas');
+      expect(text()).not.toContain('Reintentar');
+    }
+  });
+
   it('explains permission and availability without asserting ownership or existence', () => {
     service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     render();
