@@ -436,46 +436,48 @@
                         <strong>{{ resource.title }}</strong>
                         <span>{{ 'entityEditor.uploadedResourceStatus' | t }}</span>
                       </span>
-                      @if (canReplaceResource(resource)) {
+                      <span class="row-actions">
+                        @if (canReplaceResource(resource)) {
+                          <generic-button
+                            variant="quiet"
+                            size="sm"
+                            [iconOnly]="true"
+                            [disabled]="uploadingResource()"
+                            [ariaLabel]="
+                              'entityEditor.replaceResourceAria' | t: { name: resource.title }
+                            "
+                            (click)="replaceResource(resource)"
+                          >
+                            <generic-icon name="upload" [size]="16" />
+                          </generic-button>
+                        }
+                        @if (canEditResource(resource)) {
+                          <generic-button
+                            variant="quiet"
+                            size="sm"
+                            [iconOnly]="true"
+                            [ariaLabel]="
+                              'entityEditor.editResourceAria' | t: { name: resource.title }
+                            "
+                            (click)="editResource(resource)"
+                          >
+                            <generic-icon name="edit" [size]="16" />
+                          </generic-button>
+                        }
                         <generic-button
                           variant="quiet"
                           size="sm"
                           [iconOnly]="true"
-                          [disabled]="uploadingResource()"
+                          [destructive]="true"
+                          [disabled]="removingResourceId() === resource.id"
                           [ariaLabel]="
-                            'entityEditor.replaceResourceAria' | t: { name: resource.title }
+                            'entityEditor.removePublishedResourceAria' | t: { name: resource.title }
                           "
-                          (click)="replaceResource(resource)"
+                          (click)="askRemovePublishedResource(resource)"
                         >
-                          <generic-icon name="upload" [size]="16" />
+                          <generic-icon name="trash" [size]="16" />
                         </generic-button>
-                      }
-                      @if (canEditResource(resource)) {
-                        <generic-button
-                          variant="quiet"
-                          size="sm"
-                          [iconOnly]="true"
-                          [ariaLabel]="
-                            'entityEditor.editResourceAria' | t: { name: resource.title }
-                          "
-                          (click)="editResource(resource)"
-                        >
-                          <generic-icon name="edit" [size]="16" />
-                        </generic-button>
-                      }
-                      <generic-button
-                        variant="quiet"
-                        size="sm"
-                        [iconOnly]="true"
-                        [destructive]="true"
-                        [disabled]="removingResourceId() === resource.id"
-                        [ariaLabel]="
-                          'entityEditor.removePublishedResourceAria' | t: { name: resource.title }
-                        "
-                        (click)="askRemovePublishedResource(resource)"
-                      >
-                        <generic-icon name="trash" [size]="16" />
-                      </generic-button>
+                      </span>
                     </li>
                   }
                 </ul>
