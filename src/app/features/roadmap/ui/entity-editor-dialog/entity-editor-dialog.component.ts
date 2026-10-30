@@ -853,7 +853,7 @@ export class EntityEditorDialogComponent implements OnInit {
       .challenges.filter(
         c =>
           (type === 'ALL' || c.type === type) &&
-          (difficulty === 'ALL' || c.difficulty === difficulty) &&
+          (difficulty === 'ALL' || c.difficulty.toUpperCase() === difficulty) &&
           (!query || c.title.toLowerCase().includes(query)),
       )
       .sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title));
@@ -867,16 +867,24 @@ export class EntityEditorDialogComponent implements OnInit {
     }));
   });
 
+  /**
+   * Difficulty filter of the picker: the keys of the cohort's PAR-01 catalogue plus the three base
+   * ones, so a custom key is listed too and no option appears twice.
+   */
   readonly challengeDifficultyOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    const keys = new Set<string>(['BASIC', 'MEDIUM', 'ADVANCED', ...this.difficultyKeys()]);
     return [
       { value: 'ALL', label: this.i18n.t('entityEditor.challengeList.allDifficulties') },
-      ...(['BASIC', 'MEDIUM', 'ADVANCED'] as const).map(value => ({
-        value,
-        label: this.i18n.t(`entityEditor.difficulties.${value}`),
-      })),
+      ...[...keys].map(value => ({ value, label: this.difficultyLabel(value) })),
     ];
   });
+
+  /** Keys the cohort's PAR-01 catalogue offers, normalized like the rest of the editor reads them. */
+  private readonly difficultyKeys = computed<readonly string[]>(() =>
+    // Uppercased so a cohort key never duplicates a base one; the filter compares that way too.
+    this.difficultyOptionsInput().map(option => option.key.toUpperCase()),
+  );
 
   /** Entries of the menu of a column title: the options of its filter, the first one clears it. */
   private filterItems(options: readonly GenericSelectOption[]): GenericMenuItem[] {
@@ -1977,13 +1985,14 @@ export class EntityEditorDialogComponent implements OnInit {
               retries: this.allowedRetriesField(),
             });
       case 'difficulty':
+        // A custom PAR-01 key has no entry in the dictionary: `difficultyLabel` humanises it.
         return this.difficultyOrigin() === 'inherit'
           ? this.i18n.t('entityEditor.overrides.inheritedDifficulty', {
-              value: this.i18n.t('entityEditor.difficulties.' + this.difficulty()),
+              value: this.difficultyLabel(this.difficulty()),
               xp: this.difficultyXp(),
             })
           : this.i18n.t('entityEditor.overrides.ownDifficulty', {
-              value: this.i18n.t('entityEditor.difficulties.' + this.difficulty()),
+              value: this.difficultyLabel(this.difficulty()),
               xp: this.difficultyXp(),
             });
       case 'lives':
@@ -2473,8 +2482,9 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Difficulty the teacher can change: it decides the XP the node awards. */
   readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    // The value is normalized like `difficulty()` keeps it, so the select matches the current key.
     return this.difficultyOptionsInput().map(option => ({
-      value: option.key,
+      value: toNodeDifficulty(option.key),
       label: this.difficultyLabel(option.key),
     }));
   });

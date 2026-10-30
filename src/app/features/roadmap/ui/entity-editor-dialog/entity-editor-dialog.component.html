@@ -312,7 +312,7 @@
                         {{ 'entityEditor.challengeList.types.' + challenge.type | t }}
                         @if (challenge.difficulty) {
                           · {{ 'entityEditor.challengeList.difficulty' | t }}:
-                          {{ 'entityEditor.difficulties.' + challenge.difficulty | t }}
+                          {{ difficultyLabel(challenge.difficulty) }}
                         }
                       </span>
                     </span>
@@ -652,7 +652,7 @@
                       <generic-badge tone="neutral" appearance="soft" size="sm">
                         {{
                           'entityEditor.challengeSummary.difficulty'
-                            | t: { value: 'entityEditor.difficulties.' + difficulty() | t }
+                            | t: { value: difficultyLabel(difficulty()) }
                         }}
                       </generic-badge>
                       <generic-badge tone="neutral" appearance="soft" size="sm">
@@ -976,9 +976,7 @@
                     )
                       | t
                         : {
-                            value:
-                              'entityEditor.difficulties.' +
-                                (inherited().difficulty ?? difficulty()) | t,
+                            value: difficultyLabel(inherited().difficulty ?? difficulty()),
                           }
                   }}
                 </span>

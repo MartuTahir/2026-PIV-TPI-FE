@@ -1914,6 +1914,35 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(text()).not.toContain('entityEditor.difficulty');
   });
 
+  it('names a custom PAR-01 difficulty everywhere, never with its raw key', async () => {
+    await openChallenge();
+    fixture.componentRef.setInput('difficultyOptionsInput', [
+      { key: 'expert', xp: 900 },
+      { key: 'medium', xp: 250 },
+    ]);
+    await fixture.whenStable();
+
+    component.setDifficultyOrigin('own');
+    fixture.detectChanges();
+    component.difficultyValue = 'expert';
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+
+    // The card, the group header and the summary all read the humanised name.
+    expect(component.difficultyLabel('expert')).toBe('Expert');
+    expect(component.summaryOf('difficulty')).toContain('Expert');
+    expect(text()).toContain('Expert');
+    expect(text()).not.toContain('entityEditor.difficulties.expert');
+
+    // The picker filter lists the cohort's key too, without dropping the base ones.
+    const filter = component.challengeDifficultyOptions().map(option => option.value);
+    expect(filter).toEqual(
+      expect.arrayContaining(['ALL', 'BASIC', 'MEDIUM', 'ADVANCED', 'EXPERT']),
+    );
+    // No duplicated option when a cohort key repeats a base one.
+    expect(new Set(filter).size).toBe(filter.length);
+  });
+
   it('offers only consuming or recovering a life, never the LLM', async () => {
     await openChallenge();
 
