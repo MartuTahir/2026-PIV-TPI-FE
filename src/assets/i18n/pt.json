@@ -19426,7 +19426,7 @@
       "days": "em {{ days }} dias"
     },
     "group": {
-      "untitled": "Desafio {{ position }}",
+      "untitled": "Desafio sem nome ({{ position }})",
       "teacherDue": "Seu prazo vence {{ timeLeft }}; depois, as respostas passam para a IA",
       "teacherDueWithDate": "Seu prazo vence {{ timeLeft }} ({{ when }})",
       "closes": "A correção fecha {{ timeLeft }}",
@@ -19441,7 +19441,9 @@
       "since": "Aberto desde {{ from }}",
       "done": "Tudo corrigido",
       "start": "Corrigir",
-      "review": "Ver corrigidas"
+      "review": "Ver corrigidas",
+      "urgent": "Vence {{ timeLeft }}",
+      "actionOn": "{{ action }}: {{ subject }}"
     },
     "focus": {
       "back": "Voltar",
@@ -19458,7 +19460,7 @@
       "stateCurrent": "a que você está vendo",
       "gradedBadge": "Corrigida",
       "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio",
-      "doneDescription": "As notas já estão registradas. Toque em um número para ver como você corrigiu cada uma."
+      "nextChallenge": "Continuar com {{ title }}"
     },
     "row": {
       "suspect": "Suspeita",
@@ -19519,6 +19521,31 @@
       "gradeRange": "A pontuação deve estar entre 0 e {{ max }}.",
       "gradeDecimals": "Use até 2 casas decimais."
     },
+    "gradeHint": "Enter registra a nota e passa para a próxima resposta.",
+    "presets": {
+      "label": "Atalhos de nota",
+      "zero": "0",
+      "half": "Metade",
+      "max": "Máximo",
+      "set": "Colocar {{ value }} de nota"
+    },
+    "view": {
+      "label": "Visualização dos desafios a corrigir",
+      "cards": "Cartões",
+      "cardsTitle": "Ver os desafios como cartões",
+      "list": "Lista",
+      "listTitle": "Ver os desafios em uma tabela"
+    },
+    "table": {
+      "challenge": "Desafio",
+      "pending": "Estado",
+      "progress": "Corrigidas",
+      "teacherDue": "Seu prazo vence",
+      "closes": "A correção fecha",
+      "action": "Ação"
+    },
+    "listNoun": "desafios",
+    "listPagination": "Páginas de desafios a corrigir",
     "errors": {
       "forbidden": "Você não tem permissão para corrigir esta resposta.",
       "notAvailable": "Esta resposta não está disponível para correção nesta conta.",
@@ -27181,6 +27208,7 @@
       "progress": "Progresso da resposta",
       "purged": "As fotos do texto já não são conservadas: foram apagadas em {{ date }}, quando a integridade da tentativa foi resolvida."
     },
+    "flagsExplanation": "Alertas de integridade abertos nesta resposta, como texto colado de fora ou saídas da prova. Não mudam a nota: revise-os em Revisão de integridade.",
     "refreshState": "Atualizar o estado dos alertas",
     "refreshingState": "Consultando o estado…"
   },
