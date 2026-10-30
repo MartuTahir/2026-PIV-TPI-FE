@@ -363,7 +363,9 @@ export interface CourseChannelMessage {
       background: var(--bg-surface-alt, var(--tpi-surface));
       box-shadow: 0 8px 18px rgb(0 0 0 / 12%);
       color: var(--text-primary, var(--tpi-text));
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      word-break: normal;
+      hyphens: none;
     }
 
     .message--me {
@@ -560,14 +562,16 @@ export interface CourseChannelMessage {
       font-size: var(--fs-small);
       font-weight: 700;
       min-width: 0;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      word-break: normal;
     }
 
     .message__quote-text {
       display: -webkit-box;
       overflow: hidden;
       font-size: var(--fs-small);
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      word-break: normal;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       min-width: 0;
@@ -580,8 +584,11 @@ export interface CourseChannelMessage {
     .message__text {
       margin: 0;
       min-width: 0;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      word-break: normal;
+      hyphens: none;
       line-height: 1.4;
+      white-space: pre-wrap;
     }
 
     .message--blocked .message__text {
@@ -639,7 +646,8 @@ export interface CourseChannelMessage {
       font-weight: 700;
       text-decoration: underline;
       text-underline-offset: 0.2em;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      word-break: break-all;
       min-width: 0;
     }
 

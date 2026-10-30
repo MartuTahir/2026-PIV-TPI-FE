@@ -96,7 +96,7 @@
   font-weight: 700;
   color: var(--tpi-text);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .source-page {
@@ -116,6 +116,8 @@
   font-style: italic;
   line-height: 1.5;
   white-space: pre-line;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
   min-width: 0;
 }
