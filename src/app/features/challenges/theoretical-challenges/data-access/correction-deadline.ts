@@ -1,7 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
 import { I18nPort } from '../../../../core/i18n';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { errorCode, errorStatus } from '../../../../core/http';
 
 /**
  * The message of the 409 the service answers when a grade arrives after the
@@ -38,21 +36,11 @@ export const formatTimeLeft = (i18n: I18nPort, dueAt: string, now: Date): string
 };
 
 /**
- * Whether a failed grade means the correction cutoff already passed. The
- * service answers a problem+json, which the auth interceptor turns into an
- * `ApiError` with the message in `detail`; a body without it still arrives as
- * the raw `HttpErrorResponse` (HU96 inspection). The text only classifies the
- * failure: it is never shown.
+ * Only the stable domain code proves that the correction cutoff passed.
+ * A generic conflict or a legacy sentence cannot establish that cause.
  * @param error the failed `POST /corrections/{id}`
  * @returns true for the cutoff 409, false for any other error
  */
 export const isCorrectionExpired = (error: unknown): boolean => {
-  if (error instanceof ApiError) {
-    return error.problem.status === 409 && error.problem.detail === CORRECTION_EXPIRED_MESSAGE;
-  }
-  return (
-    error instanceof HttpErrorResponse &&
-    error.status === 409 &&
-    (error.error as { message?: string } | null)?.message === CORRECTION_EXPIRED_MESSAGE
-  );
+  return errorStatus(error) === 409 && errorCode(error) === 'THEORY_CORRECTION_DEADLINE_PASSED';
 };

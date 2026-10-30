@@ -25,6 +25,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
+import { ChestOfferOption, toChestOfferOptions } from '../../data-access/chest-prize-offers';
 import { ChestRequest, ChestWarning } from '../../data-access/chest.models';
 import { FormLeave } from '../../data-access/form-leave';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
@@ -38,7 +39,7 @@ import {
   marketProblemOf,
 } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { ChestFormComponent, ChestOfferOption } from '../../ui/chest-form/chest-form.component';
+import { ChestFormComponent } from '../../ui/chest-form/chest-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 /**
@@ -97,16 +98,13 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
   readonly offersResource = this.catalogManage.catalogResource(() => this.courseId());
 
   readonly availableOffers = computed<readonly ChestOfferOption[]>(() => {
-    const raw = this.offersResource.value() ?? [];
-    return raw
-      .filter(o => ['SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'].includes(o.itemType))
-      .map(o => ({
-        id: o.id,
-        name: o.name,
-        coinPrice: o.coinPrice,
-        itemType: o.itemType,
-      }));
+    // A resource in error state throws on `value()`.
+    if (this.offersResource.error()) return [];
+    return toChestOfferOptions(this.offersResource.value() ?? []);
   });
+
+  /** Where the prize picker sends the professor when no offer can be a prize. */
+  readonly createOfferLink = computed(() => this.link(this.courseId(), 'publish'));
 
   readonly isSubmitting = signal(false);
   readonly serverErrors = signal<ApiFieldErrors>({});

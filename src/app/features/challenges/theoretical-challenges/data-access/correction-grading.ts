@@ -1,8 +1,38 @@
 import { I18nPort } from '../../../../core/i18n';
+import { errorCodeMessage, errorStatus } from '../../../../core/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { CorrectionAnswer } from './manual-correction.models';
+import { parseBackendError } from './theory-bank.models';
 
 /** Minimum characters of the reason when modifying a grade; kept at 10 so the manual correction does not change. */
 export const MIN_REASON_LENGTH = 10;
+
+/** Rejection of a grade, with field problems kept next to the professor's input. */
+export function correctionFailure(
+  i18n: I18nPort,
+  error: unknown,
+): {
+  message: string;
+  reason?: string;
+  points?: string;
+} {
+  const fields = errorStatus(error) === 400 ? parseBackendError(i18n, error).fieldErrors : {};
+  const key =
+    (
+      {
+        403: 'manualCorrection.errors.forbidden',
+        404: 'manualCorrection.errors.notAvailable',
+        409: 'manualCorrection.errors.conflict',
+      } as Readonly<Record<number, string>>
+    )[errorStatus(error)] ?? 'manualCorrection.errors.operationFailed';
+  return {
+    message:
+      errorCodeMessage(error, i18n) ??
+      i18n.t(httpStatusOf(error) === 0 ? 'manualCorrection.settleFailed' : key),
+    reason: fields['reason'],
+    points: fields['points'],
+  };
+}
 
 /** A zero grade also counts as previously settled. */
 export const isAlreadySettled = (item: CorrectionAnswer): boolean =>

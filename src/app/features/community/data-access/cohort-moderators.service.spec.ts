@@ -8,9 +8,13 @@ import { environment } from '../../../../environments/environment';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { describeCommunityFailure } from './community.errors';
+import type { ModeratorQuery } from './community.models';
 import { CohortModeratorsService } from './cohort-moderators.service';
 
 const URL = `${environment.apiUrl}/community/cohorts/cohort-1/moderators`;
+
+/** First page, newest first, every status. */
+const QUERY: ModeratorQuery = { page: 0, size: 10, sort: 'ASSIGNED_AT', direction: 'DESC' };
 
 describe('CohortModeratorsService', () => {
   let service: CohortModeratorsService;
@@ -30,31 +34,53 @@ describe('CohortModeratorsService', () => {
   afterEach(() => controller.verify());
 
   it('lists the assignments and reads them in camelCase', async () => {
-    const promise = firstValueFrom(service.list('cohort-1'));
+    const promise = firstValueFrom(service.list('cohort-1', QUERY));
 
-    const request = controller.expectOne(URL);
+    const request = controller.expectOne(r => r.url === URL);
     expect(request.request.method).toBe('GET');
-    request.flush([
-      {
-        id: 'a-1',
-        student_user_id: 'user-2',
-        assigned_by_user_id: 'user-9',
-        assigned_at: '2026-10-19T12:00:00Z',
-        expires_at: null,
-        revoked_at: '2026-10-20T12:00:00Z',
-        revoked_by_user_id: 'user-9',
-        reason: 'helps a lot',
-        revocation_reason: 'term ended',
-        active: false,
-      },
-    ]);
+    request.flush({
+      items: [
+        {
+          id: 'a-1',
+          student_user_id: 'user-2',
+          assigned_by_user_id: 'user-9',
+          assigned_at: '2026-10-19T12:00:00Z',
+          expires_at: null,
+          revoked_at: '2026-10-20T12:00:00Z',
+          revoked_by_user_id: 'user-9',
+          reason: 'helps a lot',
+          revocation_reason: 'term ended',
+          active: false,
+        },
+      ],
+      page: 0,
+      size: 10,
+      total: 1,
+      active_student_ids: ['user-3'],
+    });
 
-    const [first] = await promise;
+    const page = await promise;
+    const [first] = page.items;
+    expect(page.total).toBe(1);
+    expect(page.activeStudentIds).toEqual(['user-3']);
     expect(first.studentUserId).toBe('user-2');
     expect(first.assignedByUserId).toBe('user-9');
     expect(first.revokedByUserId).toBe('user-9');
     expect(first.revocationReason).toBe('term ended');
     expect(first.active).toBe(false);
+  });
+
+  it('asks the backend for the page, the order and only the filters that are set', () => {
+    service.list('cohort-1', QUERY).subscribe();
+    service.list('cohort-1', { ...QUERY, status: 'REVOKED', search: 'ana', page: 2 }).subscribe();
+
+    const [plain, filtered] = controller.match(r => r.url === URL);
+    expect(plain.request.params.toString()).toBe('page=0&size=10&sort=ASSIGNED_AT&direction=DESC');
+    expect(filtered.request.params.toString()).toBe(
+      'page=2&size=10&sort=ASSIGNED_AT&direction=DESC&status=REVOKED&search=ana',
+    );
+    plain.flush({ items: [], page: 0, size: 10, total: 0, active_student_ids: [] });
+    filtered.flush({ items: [], page: 2, size: 10, total: 0, active_student_ids: [] });
   });
 
   it('assigns a moderator with a snake_case body', async () => {
@@ -105,7 +131,7 @@ describe('CohortModeratorsService', () => {
   });
 
   it('keeps list, assign and revoke failures out of the global error toast', () => {
-    service.list('cohort-1').subscribe();
+    service.list('cohort-1', QUERY).subscribe();
     service.assign('cohort-1', { studentUserId: 'user-2' }).subscribe();
     service.revoke('cohort-1', 'user-2', { revocationReason: 'x' }).subscribe();
 
@@ -173,7 +199,7 @@ describe('CohortModeratorsService', () => {
 
     it('maps 403 on list to the forbidden message', async () => {
       const error = await failureOf(
-        firstValueFrom(service.list('cohort-1')),
+        firstValueFrom(service.list('cohort-1', QUERY)),
         403,
         problem(403, 'access-denied'),
       );
