@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortFacade } from '../../../courses/data-access/cohort.facade';
@@ -93,6 +94,8 @@ async function createPage(
       provideSpanishI18n(),
       provideRouter([]),
       { provide: Harbor3dService, useValue: harbor3d },
+      // Audio playback has its own suite; jsdom's play() does not return a browser promise.
+      { provide: StageMusicService, useValue: { select: vi.fn(), stop: vi.fn() } },
       { provide: AvatarModularService, useValue: avatars },
       { provide: CohortFacade, useValue: new CohortFacadeStub() },
       { provide: AccountingService, useValue: new AccountingServiceStub() },
