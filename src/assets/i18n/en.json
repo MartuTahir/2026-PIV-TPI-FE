@@ -23332,6 +23332,7 @@
         "legacy": "This challenge uses the original layout and cannot receive components yet. Your draft was not changed.",
         "notRepresentable": "This challenge stack (for example SQL or standalone TypeScript) cannot be described as components yet. Your draft was not changed.",
         "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
+        "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
       }

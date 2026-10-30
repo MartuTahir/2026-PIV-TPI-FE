@@ -4800,6 +4800,87 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ]);
     });
 
+    describe('a response that arrives late', () => {
+      const proposal = {
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/web-2/package.json', content: '{}' },
+        ],
+        proposedDeletedPaths: [],
+      } as unknown as ScaffoldPreviewWire;
+      const deferred = (): Subject<ScaffoldPreviewWire> => {
+        const pending = new Subject<ScaffoldPreviewWire>();
+        const store = fixture.componentInstance.componentAdd;
+        vi.spyOn(store, 'preview').mockReturnValue(pending);
+        vi.spyOn(fixture.componentInstance, 'componentAddUnavailable').mockReturnValue(null);
+        return pending;
+      };
+
+      it('is ignored after the challenge changes, which also resets the dialog and busy state', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION, content: '{}' },
+        ]);
+        const pending = deferred();
+        fixture.componentInstance.openComponentAdd();
+        fixture.componentInstance.addComponent(intent);
+        expect(fixture.componentInstance.componentAddBusy()).toBe(true);
+
+        fixture.componentRef.setInput('challengeId', 'challenge-2');
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+        expect(fixture.componentInstance.componentAddOpen()).toBe(false);
+        expect(pending.observed).toBe(false);
+
+        pending.next(proposal);
+
+        const paths = fixture.componentInstance.draftFiles().map(file => file.path);
+        expect(paths).not.toContain('components/web-2/package.json');
+        expect(
+          fixture.componentInstance.draftFiles().find(f => f.path === COMPOSITION)?.content,
+        ).toBe('{}');
+        expect(toast.show).not.toHaveBeenCalledWith(
+          'success',
+          expect.any(String),
+          expect.any(String),
+          expect.any(Number),
+        );
+      });
+
+      it('is discarded when the draft composition changed after the request', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION, content: '{}' },
+        ]);
+        const pending = deferred();
+        fixture.componentInstance.openComponentAdd();
+        fixture.componentInstance.addComponent(intent);
+
+        fixture.componentInstance.draftFiles.update(files =>
+          files.map(file =>
+            file.path === COMPOSITION ? { ...file, content: '{"newer":1}' } : file,
+          ),
+        );
+        pending.next(proposal);
+
+        const files = fixture.componentInstance.draftFiles();
+        expect(files.find(file => file.path === COMPOSITION)?.content).toBe('{"newer":1}');
+        expect(files.map(file => file.path)).not.toContain('components/web-2/package.json');
+        expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+        expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          expect.stringContaining('borrador cambió'),
+          8000,
+        );
+      });
+    });
+
     it('keeps the draft and the dialog when the preview is rejected, and rebases on a stale baseline', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);

@@ -19,7 +19,15 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
-import { catchError, firstValueFrom, of, switchMap, throwError } from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  firstValueFrom,
+  of,
+  type Subscription,
+  switchMap,
+  throwError,
+} from 'rxjs';
 
 import {
   GenericButton,
@@ -1863,6 +1871,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly componentAdd = inject(ComponentAddStore);
   readonly componentAddOpen = signal(false);
   readonly componentAddBusy = signal(false);
+  /** The pending add-component request, dropped when the page switches to another challenge. */
+  private componentAddRequest: Subscription | null = null;
+  private componentAddGeneration = 0;
   readonly componentAddDiagnostics = signal<readonly ComponentAddDiagnostic[]>([]);
   /** Why no component can be added now, in the author's language; null when one can. */
   readonly componentAddUnavailable = computed<string | null>(() => {
@@ -2487,6 +2498,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.previousRefactoringBaselineId = null;
         this.expectedRefactoringTemplateCommit.set(undefined);
         this.rerunningRefactoringBaseline.set(false);
+        this.resetComponentAdd();
         this.resetCopilot();
       }
       if (
@@ -3849,6 +3861,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.componentAddBusy() || this.componentAddUnavailable() !== null) return;
     this.componentAddBusy.set(true);
     this.componentAddDiagnostics.set([]);
+    const generation = this.componentAddGeneration;
+    const challengeId = this.challengeId();
+    // A response that arrives after the page moved to another challenge must not reach its draft.
+    const isCurrent = (): boolean =>
+      generation === this.componentAddGeneration && challengeId === this.challengeId();
+    // The composition the backend builds the scaffold from; the merge only applies it while the
+    // draft still holds that same copy.
+    let sentComposition: string | undefined;
     // Once the draft holds a composition document (the first add proposed it and it is not saved
     // yet), the next component builds on that copy instead of asking for a first one again.
     const draftHasComposition = this.draftFiles().some(file => file.path === COMPOSITION_PATH);
@@ -3856,9 +3876,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.componentAdd.needsInitial() && !draftHasComposition
         ? this.componentAdd.initialPreview(this.service.editorBaselineRefs(), this.draftFiles())
         : of<ScaffoldPreviewWire | null>(null);
-    initial$
+    this.componentAddRequest?.unsubscribe();
+    this.componentAddRequest = initial$
       .pipe(
         switchMap(first => {
+          if (!isCurrent()) return EMPTY;
           if (first) {
             const outcome = toScaffoldOutcome(first);
             if (outcome.kind === 'rejected') {
@@ -3868,20 +3890,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               throw new InitialCompositionClash();
             }
           }
-          return this.componentAdd.preview(
-            intent,
-            this.service.editorBaselineRefs(),
-            this.draftFiles(),
-          );
+          const sent = this.draftFiles();
+          sentComposition = sent.find(file => file.path === COMPOSITION_PATH)?.content;
+          return this.componentAdd.preview(intent, this.service.editorBaselineRefs(), sent);
         }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: wire => {
+          if (!isCurrent()) return;
           this.componentAddBusy.set(false);
           const outcome = toScaffoldOutcome(wire);
           if (outcome.kind === 'proposed') {
-            this.mergeComponentScaffold(intent, outcome.files);
+            this.mergeComponentScaffold(intent, outcome.files, sentComposition);
             return;
           }
           this.componentAddDiagnostics.set(outcome.diagnostics);
@@ -3903,6 +3924,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           }
         },
         error: (error: unknown) => {
+          if (!isCurrent()) return;
           this.componentAddBusy.set(false);
           if (error instanceof InitialCompositionRejected) {
             this.rejectInitialComposition(error.codes);
@@ -3925,6 +3947,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           );
         },
       });
+  }
+
+  /** Drops the pending add-component request and its dialog state when the challenge changes. */
+  private resetComponentAdd(): void {
+    this.componentAddGeneration++;
+    this.componentAddRequest?.unsubscribe();
+    this.componentAddRequest = null;
+    this.componentAddBusy.set(false);
+    this.componentAddOpen.set(false);
+    this.componentAddDiagnostics.set([]);
   }
 
   /**
@@ -3975,12 +4007,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /**
    * Adds the proposed files to the draft. Only `.tpi/composition.json` may replace a draft file
    * (the backend built it from the draft's own copy); any other path already in the draft stops
-   * the merge before anything changes.
+   * the merge before anything changes. The proposal was built from the composition sent with the
+   * request: if the draft's copy changed while it was pending, the proposal is discarded so it
+   * cannot overwrite the newer content.
    */
   private mergeComponentScaffold(
     intent: ComponentAddIntent,
     proposed: readonly { path: string; content: string }[],
+    sentComposition: string | undefined,
   ): void {
+    const currentComposition = this.draftFiles().find(file => file.path === COMPOSITION_PATH);
+    if (currentComposition?.content !== sentComposition) {
+      this.toast.show(
+        'warning',
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.draftChanged'),
+        8000,
+      );
+      return;
+    }
     const taken = new Set(this.draftFiles().map(file => file.path));
     const clash = proposed.some(file => file.path !== COMPOSITION_PATH && taken.has(file.path));
     if (clash) {
