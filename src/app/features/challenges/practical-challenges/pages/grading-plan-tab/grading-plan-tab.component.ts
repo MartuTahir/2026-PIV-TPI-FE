@@ -153,6 +153,8 @@ export class GradingPlanTabComponent {
   readonly aiOffered = computed(() => this.aiEnabled() === true);
   /** Language of the challenge; the plan only applies to it. */
   readonly language = input('JAVA');
+  /** Challenge type being authored; refactoring uses its own rubric metadata. */
+  readonly challengeType = input<string | undefined>(undefined);
 
   private readonly service = inject(GradingPlanService);
   private readonly languageCatalog = inject(LanguageCatalogService);
@@ -218,7 +220,13 @@ export class GradingPlanTabComponent {
   readonly conflictNotice = signal(false);
 
   // Language: what it weighs and which style checks it offers.
-  private readonly descriptor = computed(() => this.languageCatalog.descriptor(this.language()));
+  private readonly descriptor = computed(() => {
+    const listed = this.languageCatalog.descriptor(this.language());
+    if (!listed || this.challengeType()?.toUpperCase() !== 'REFACTORING' || !listed.refactoring) {
+      return listed;
+    }
+    return { ...listed, ...listed.refactoring };
+  });
   /**
    * Without a descriptor (the catalog failed or does not offer the language) what the language
    * weighs is unknown: the saved plan is shown as stored, never reduced to correctness, and
