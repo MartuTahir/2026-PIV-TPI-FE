@@ -678,3 +678,12 @@ export interface CohortStats {
   /** Median seconds to the first answer, or null while there is no answer yet. */
   medianFirstResponseSeconds: number | null;
 }
+
+/**
+ * A published challenge of a cohort, as Roadmap lists it for the resolution picker.
+ * `title` is `null` when the challenge engine could not provide it.
+ */
+export interface CohortChallenge {
+  challengeId: string;
+  title: string | null;
+}

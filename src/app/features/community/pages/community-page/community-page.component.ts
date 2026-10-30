@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { map } from 'rxjs';
@@ -52,7 +52,9 @@ import { CommunityStore } from '../../data-access/community.store';
 import { ActiveFilter, activeFilters, statusOfQuery } from '../../data-access/feed-filters';
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
+import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
 import { moderationErrorKey } from '../../data-access/post-moderation';
+import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import {
   loadRecentSearches,
   pushRecentSearch,
@@ -382,6 +384,68 @@ export class CommunityPageComponent {
   readonly featureAction = computed(() =>
     this.featureTarget()?.isFeatured ? 'UNFEATURE' : 'FEATURE',
   );
+
+  /** Who is looking, for the ⋮ menu of each card (the cards decide what they may offer). */
+  readonly viewer = computed<ThreadViewerContext | null>(() => {
+    const me = this.store.me();
+    if (!me) return null;
+    return {
+      userId: me.userId,
+      cohortRole: me.cohortRole,
+      isStaff:
+        me.cohortRole === 'PROFESSOR' || me.cohortRole === 'ADMIN' || me.cohortRole === 'GESTOR',
+      isReadOnly: this.isReadOnly(),
+      permissions: me.permissions,
+    };
+  });
+
+  /** «Editar» of a card: the unified editor, which brings the person back to the thread. */
+  editPost(postId: string): void {
+    void this.router.navigate(['/courses', this.cohortId(), 'community', 'posts', postId, 'edit']);
+  }
+
+  /** Post waiting for the delete confirmation, or null. */
+  readonly deleteTargetId = signal<string | null>(null);
+  readonly isDeleteConfirmOpen = signal(false);
+  private readonly isDeleting = signal(false);
+
+  requestDelete(postId: string): void {
+    this.deleteTargetId.set(postId);
+    this.isDeleteConfirmOpen.set(true);
+  }
+
+  cancelDelete(): void {
+    this.isDeleteConfirmOpen.set(false);
+    this.deleteTargetId.set(null);
+  }
+
+  /** Deletes the post and drops it from the lists in place: no reload, so the scroll stays. */
+  confirmDelete(): void {
+    const postId = this.deleteTargetId();
+    if (!postId || this.isDeleting()) return;
+    this.isDeleting.set(true);
+    this.communityService
+      .deletePost(postId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.finishDelete();
+          this.feed.removePost(postId);
+          this.discovery.removePost(postId);
+          this.notify('community.thread.deleteConfirm.successPost', {});
+        },
+        error: (err: unknown) => {
+          this.finishDelete();
+          this.notify(postDeleteErrorKey(err), {}, 'danger');
+        },
+      });
+  }
+
+  private finishDelete(): void {
+    this.isDeleting.set(false);
+    this.isDeleteConfirmOpen.set(false);
+    this.deleteTargetId.set(null);
+  }
 
   /** Asking needs the permission, a writable community and a forum that is not archived. */
   readonly canAskInForum = computed(

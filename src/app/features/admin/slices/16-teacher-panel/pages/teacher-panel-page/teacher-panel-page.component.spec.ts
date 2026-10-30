@@ -1581,7 +1581,10 @@ describe('TeacherPanelPageComponent', () => {
 
     it('knownCourseIds_catalogUnavailableForAnAdmin_offersTheCoursesOfTheOverviewAlertsAndKpis', () => {
       // GIVEN: only an ADMIN reads the platform KPIs
+      // The optional KPI dependency is selected when the panel is constructed, after the session exists.
+      fixture.destroy();
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      fixture = TestBed.createComponent(TeacherPanelPageComponent);
       dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT'), dashboardAlert('ALL')]);
       dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI'), dashboardKpi(null)]);
       fixture.detectChanges();

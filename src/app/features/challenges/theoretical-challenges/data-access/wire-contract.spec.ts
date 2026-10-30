@@ -420,7 +420,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
 
     const { fieldErrors } = parseBackendError(i18n, error);
     expect(Object.keys(fieldErrors)).toEqual(['criterion.correct_index']);
-    expect(fieldErrors['criterion.correct_index']).toBe('Debe marcar la opción correcta');
+    expect(fieldErrors['criterion.correct_index']).toBe('Marcá la opción correcta.');
   });
 
   // Riesgo: las claves de un JSON libre (payload, criterion, response) no son parte del contrato

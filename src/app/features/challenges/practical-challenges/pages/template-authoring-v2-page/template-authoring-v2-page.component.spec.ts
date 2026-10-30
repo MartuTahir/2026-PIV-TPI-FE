@@ -57,6 +57,7 @@ import {
 } from '../../data-access/challenge-authoring.service';
 import {
   AUTHORING_DRAFT_VERSION,
+  draftFilesSignature,
   readAuthoringDraft,
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
@@ -2319,6 +2320,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.refactoringPreview()).toBeNull();
     });
 
+    it('does not announce a preview that ended after the draft changed', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      const current = signal<Record<string, unknown>>({
+        previewId: 'preview-1',
+        status: 'PENDING',
+        metrics,
+        baselineMetrics: metrics,
+        complexityImprovementPct: 16.67,
+        styleRegressionPct: 0,
+        minComplexityImprovementPct: 10,
+        maxStyleRegressionPct: 0,
+        failingTests: [],
+        passingTests: [],
+        reason: null,
+        requestedAt: '2026-01-01T00:00:00Z',
+        completedAt: null,
+      });
+      api.refactoringPreview.hasValue = (): boolean => true;
+      api.refactoringPreview.value = (): unknown => current();
+      refactoringPreviewSignature.set('previous-draft');
+      renderRefactoring();
+      toast.show.mockClear();
+
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      current.set({ ...current(), status: 'READY', passingTests: ['MainTest#works'] });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.refactoringPreviewStale()).toBe(true);
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
     it('keeps a preview stale when the draft changed before re-entering the page', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
@@ -2520,6 +2553,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring();
 
       expect(fixture.componentInstance.refactoringBaselineForbidden()).toBe(true);
+      expect(text('[data-testid="refactoring-run-status"]')).toBe(
+        'Validación guardada: Sin permiso',
+      );
       expect(retryReadButton()).toBeUndefined();
       expect(retryRunButton()).toBeUndefined();
       expect(toast.show).toHaveBeenCalledWith(
@@ -2604,6 +2640,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
       expect(previewFiles).toEqual([{ path: 'Main.java', content: 'class Main {}' }]);
       expect(typeof previewSignature).toBe('string');
+    });
+
+    it('does not stale the preview for documentation-only changes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderRefactoring([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'README.md', content: '# Starter' },
+      ]);
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
+      expect(previewFiles).toEqual([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'README.md', content: '# Starter' },
+      ]);
+      expect(previewSignature).toBe(
+        draftFilesSignature([{ path: 'Main.java', content: 'class Main {}' }]),
+      );
     });
 
     it('retries a failed starter validation', () => {
@@ -2750,7 +2805,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('tells what to change instead of sending a draft without Java sources', () => {
+    it('tells what to change instead of sending a draft without source files', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
       renderRefactoring([{ path: 'README.md', content: '# Calc' }]);
@@ -2759,7 +2814,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledWith(
-        'El borrador necesita al menos un archivo .java para probarlo.',
+        'El borrador necesita al menos un archivo de código del lenguaje del desafío para probarlo.',
       );
     });
 
