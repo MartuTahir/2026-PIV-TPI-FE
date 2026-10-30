@@ -210,17 +210,19 @@
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }
 
-        <app-save-bar
-          [status]="saveBarStatus()"
-          [dirty]="isDirty()"
-          [blockerKey]="saveBlocker()?.key ?? null"
-          [blockerText]="saveBlocker()?.text ?? ''"
-          [showToTop]="showToTop()"
-          (save)="onSave()"
-          (blockedSave)="onBlockedSave()"
-          (review)="reviewFirstError()"
-          (toTop)="scrollToTop()"
-        />
+        @if (showSaveBar()) {
+          <app-save-bar
+            [status]="saveBarStatus()"
+            [dirty]="isDirty()"
+            [blockerKey]="saveBlocker()?.key ?? null"
+            [blockerText]="saveBlocker()?.text ?? ''"
+            [showToTop]="showToTop()"
+            (save)="onSave()"
+            (blockedSave)="onBlockedSave()"
+            (review)="reviewFirstError()"
+            (toTop)="scrollToTop()"
+          />
+        }
       }
     }
   }

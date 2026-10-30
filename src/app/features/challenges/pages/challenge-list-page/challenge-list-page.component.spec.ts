@@ -267,12 +267,12 @@ describe('ChallengeListPageComponent', () => {
   });
 
   it('keeps the visible page size on the pager while a title search aggregates the wider catalog', () => {
-    const matches = Array.from({ length: 8 }, (_, index) => ({
+    const matches = Array.from({ length: 12 }, (_, index) => ({
       ...createdChallenge,
       id: 'match-' + index,
       title: 'Recursion ' + index,
     }));
-    value.set({ content: matches, page: 0, size: 100, totalElements: 8, totalPages: 1 });
+    value.set({ content: matches, page: 0, size: 100, totalElements: 12, totalPages: 1 });
 
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     const component = fixture.componentInstance;
@@ -290,8 +290,8 @@ describe('ChallengeListPageComponent', () => {
     const pager = fixture.debugElement.query(By.directive(GenericPagination));
     const rendered = pager?.componentInstance as GenericPagination | undefined;
     expect(rendered).toBeDefined();
-    expect(rendered!.pageSize()).toBe(5);
-    expect(component.paginationInfo()).toEqual({ page: 0, totalElements: 8, totalPages: 2 });
+    expect(rendered!.pageSize()).toBe(10);
+    expect(component.paginationInfo()).toEqual({ page: 0, totalElements: 12, totalPages: 2 });
   });
 
   it('keeps the catalog table mounted with the current page items during page navigation while loading the next page', () => {
@@ -504,19 +504,20 @@ describe('ChallengeListPageComponent', () => {
 
     it('restores the challenge of the back link when it lives on another page', () => {
       const target: Challenge = { ...publishedChallenge, id: 'challenge-far', title: 'Lejano' };
-      const fillers = [1, 2, 3, 4, 5].map(index => ({
+      // Ten fillers push the target past the first page of ten items.
+      const fillers = Array.from({ length: 10 }, (_, index) => ({
         ...publishedChallenge,
         id: 'filler-' + index,
       }));
       value.set({
         content: [publishedChallenge],
         page: 0,
-        size: 5,
-        totalElements: 6,
+        size: 10,
+        totalElements: 11,
         totalPages: 2,
       });
       getOwnChallenges.mockReturnValue(
-        of({ content: [...fillers, target], page: 0, size: 100, totalElements: 6, totalPages: 1 }),
+        of({ content: [...fillers, target], page: 0, size: 100, totalElements: 11, totalPages: 1 }),
       );
       queryParams.next(convertToParamMap({ challenge: 'challenge-far' }));
 
@@ -524,7 +525,7 @@ describe('ChallengeListPageComponent', () => {
 
       expect(readFilters().page).toBe(1);
 
-      value.set({ content: [target], page: 1, size: 5, totalElements: 6, totalPages: 2 });
+      value.set({ content: [target], page: 1, size: 10, totalElements: 11, totalPages: 2 });
       TestBed.tick();
 
       expect(page.selectedChallenge()).toEqual(target);
@@ -719,7 +720,7 @@ describe('ChallengeListPageComponent', () => {
   it('queries server pagination and includes archived challenges without inventing totals', () => {
     expect(readFilters()).toEqual({
       page: 0,
-      size: 5,
+      size: 10,
       status: 'ALL',
       type: 'ALL',
       difficulty: 'ALL',
@@ -755,10 +756,10 @@ describe('ChallengeListPageComponent', () => {
       page.updateFilters({ search: ' Recursion ' });
       TestBed.tick();
       expect(readFilters().search).toBeUndefined();
-      expect(readFilters().size).toBe(5);
+      expect(readFilters().size).toBe(10);
 
       vi.advanceTimersByTime(299);
-      expect(readFilters().size).toBe(5);
+      expect(readFilters().size).toBe(10);
 
       vi.advanceTimersByTime(1);
       expect(readFilters().search).toBeUndefined();
@@ -773,7 +774,7 @@ describe('ChallengeListPageComponent', () => {
       page.updateFilters({ search: 'recur' });
       TestBed.tick();
       vi.advanceTimersByTime(200);
-      expect(readFilters().size).toBe(5);
+      expect(readFilters().size).toBe(10);
 
       vi.advanceTimersByTime(100);
       expect(readFilters().search).toBeUndefined();
@@ -789,7 +790,7 @@ describe('ChallengeListPageComponent', () => {
       page.updateFilters({ search: '' });
       TestBed.tick();
       expect(readFilters().search).toBeUndefined();
-      expect(readFilters().size).toBe(5);
+      expect(readFilters().size).toBe(10);
     });
 
     it('treats a blank search as no search', () => {
@@ -797,7 +798,7 @@ describe('ChallengeListPageComponent', () => {
       TestBed.tick();
       vi.advanceTimersByTime(1000);
       expect(readFilters().search).toBeUndefined();
-      expect(readFilters().size).toBe(5);
+      expect(readFilters().size).toBe(10);
     });
 
     it('resetFilters drops an applied search without waiting', () => {
@@ -809,7 +810,7 @@ describe('ChallengeListPageComponent', () => {
       page.resetFilters();
       TestBed.tick();
       expect(readFilters().search).toBeUndefined();
-      expect(readFilters().size).toBe(5);
+      expect(readFilters().size).toBe(10);
       expect(page.activeFilterCount()).toBe(0);
     });
 
@@ -885,7 +886,7 @@ describe('ChallengeListPageComponent', () => {
         page.updateFilters({ search: 'other' });
         TestBed.tick();
         expect(readFilters().page).toBe(2);
-        expect(readFilters().size).toBe(5);
+        expect(readFilters().size).toBe(10);
 
         vi.advanceTimersByTime(300);
         TestBed.tick();
@@ -895,13 +896,13 @@ describe('ChallengeListPageComponent', () => {
         expect(readFilters().size).toBe(100);
         expect(page.activeFilters().page).toBe(0);
 
-        // The aggregated response carries matches from any server page; the first five are shown.
-        const matches = Array.from({ length: 8 }, (_, index) => ({
+        // The aggregated response carries matches from any server page; the first ten are shown.
+        const matches = Array.from({ length: 12 }, (_, index) => ({
           ...createdChallenge,
           id: 'match-' + index,
           title: 'Other challenge ' + index,
         }));
-        value.set({ content: matches, page: 0, size: 100, totalElements: 8, totalPages: 1 });
+        value.set({ content: matches, page: 0, size: 100, totalElements: 12, totalPages: 1 });
 
         expect(page.currentChallenges().map(challenge => challenge.id)).toEqual([
           'match-0',
@@ -909,8 +910,13 @@ describe('ChallengeListPageComponent', () => {
           'match-2',
           'match-3',
           'match-4',
+          'match-5',
+          'match-6',
+          'match-7',
+          'match-8',
+          'match-9',
         ]);
-        expect(page.paginationInfo()).toEqual({ page: 0, totalElements: 8, totalPages: 2 });
+        expect(page.paginationInfo()).toEqual({ page: 0, totalElements: 12, totalPages: 2 });
       } finally {
         vi.useRealTimers();
       }
@@ -919,12 +925,13 @@ describe('ChallengeListPageComponent', () => {
     it('resets snapshot and page immediately when the teacher clears a search', () => {
       vi.useFakeTimers();
       try {
-        const matches = Array.from({ length: 10 }, (_, index) => ({
+        // Eleven matches are two pages of ten: the second page exists while the search is on.
+        const matches = Array.from({ length: 11 }, (_, index) => ({
           ...createdChallenge,
           id: 'match-' + index,
           title: 'Search match ' + index,
         }));
-        value.set({ content: matches, page: 0, size: 100, totalElements: 10, totalPages: 1 });
+        value.set({ content: matches, page: 0, size: 100, totalElements: 11, totalPages: 1 });
 
         page.updateFilters({ search: 'Search' });
         TestBed.tick();
@@ -942,7 +949,7 @@ describe('ChallengeListPageComponent', () => {
 
         expect(page.page()).toBe(0);
         expect(readFilters().page).toBe(0);
-        expect(readFilters().size).toBe(5);
+        expect(readFilters().size).toBe(10);
         expect(page.snapshot()).toBeUndefined();
       } finally {
         vi.useRealTimers();
@@ -1582,7 +1589,7 @@ describe('ChallengeListPageComponent', () => {
       expect(localStorage.getItem(CATALOG_VIEW_KEY)).toBe('cards');
     });
 
-    it('keeps filters and page when the view changes', () => {
+    it('keeps filters and the first visible row when the view changes', () => {
       value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 8, totalPages: 2 });
       page.setStatus('DRAFT');
       page.setPage(1);
@@ -1590,7 +1597,9 @@ describe('ChallengeListPageComponent', () => {
       page.setViewMode('cards');
 
       expect(page.viewMode()).toBe('cards');
-      expect(readFilters().page).toBe(1);
+      // The cards page holds more rows: the page moves so the first visible row stays in place.
+      expect(readFilters().page).toBe(0);
+      expect(readFilters().size).toBe(12);
       expect(readFilters().status).toBe('DRAFT');
     });
   });

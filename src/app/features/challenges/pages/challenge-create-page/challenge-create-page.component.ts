@@ -50,6 +50,7 @@ import { LanguageCatalogService } from '../../practical-challenges/data-access/l
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
+import { TeachingDestinationPickerComponent } from '../../practical-challenges/ui/teaching-destination-picker/teaching-destination-picker.component';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
 import {
   ChallengeType as PracticalChallengeType,
@@ -133,6 +134,7 @@ const isWorkspaceType = (value: string): boolean =>
     GenericEmptyState,
     GenericIcon,
     GenericSkeleton,
+    TeachingDestinationPickerComponent,
   ],
   templateUrl: './challenge-create-page.component.html',
   // Split in cascade order so each sheet stays under the per-stylesheet budget.
@@ -219,6 +221,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (!this.isEditing()) return 'challengeCreate.ui.page.continue';
     return this.canContinueToContent() ? 'challengeForm.saveAndContinue' : 'challengeForm.save';
   });
+  /** Cohort chosen without a course origin; undefined until the professor picks one. */
+  readonly manualDestination = signal<TeachingDestination | undefined>(undefined);
   /** URL context identifies the cohort, not its parent course. Resolve both from writable assignments. */
   readonly practicalDestination = computed<TeachingDestination | undefined>(() => {
     if (this.createdDestination()) return this.createdDestination();
@@ -230,9 +234,31 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       const cohort = options.cohorts.find(option => option.value === cohortId);
       return cohort ? { courseId: cohort.courseId, cohortId: cohort.value } : undefined;
     }
-    const first = options.cohorts[0];
-    return first ? { courseId: first.courseId, cohortId: first.value } : undefined;
+    // A single cohort is unambiguous and still picked as before; several are never chosen for the
+    // professor: the picker asks which one, so no challenge lands on the wrong commission.
+    if (options.cohorts.length === 1) {
+      const only = options.cohorts[0];
+      return { courseId: only.courseId, cohortId: only.value };
+    }
+    const chosen = options.cohorts.find(
+      option => option.value === this.manualDestination()?.cohortId,
+    );
+    return chosen ? { courseId: chosen.courseId, cohortId: chosen.value } : undefined;
   });
+  /**
+   * Several cohorts and no course origin: the professor has to choose the destination, so the
+   * picker replaces the "no cohort available" note while the options are usable.
+   */
+  readonly cohortPickerVisible = computed(
+    () =>
+      this.needsPracticalPreparation() &&
+      !this.teaching.loading() &&
+      !this.teaching.error() &&
+      this.teaching.enabled() &&
+      !this.hasCourseDestinationContext() &&
+      !this.createdDestination() &&
+      this.teaching.options().cohorts.length > 1,
+  );
   readonly practicalConfigurationValid = computed(
     () =>
       !!this.practicalDestination() &&
@@ -1066,7 +1092,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         notice.nativeElement.focus();
         return;
       }
-      this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
+      this.errorMessage.set(
+        this.i18n.t(
+          this.cohortPickerVisible() && !this.practicalDestination()
+            ? 'challengeForm.practical.chooseCohort'
+            : 'challengeForm.practical.destinationRequired',
+        ),
+      );
       return;
     }
 
@@ -1471,6 +1503,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.createdContext = null;
     this.createdChallenge.set(null);
     this.createdDestination.set(undefined);
+    this.manualDestination.set(undefined);
     this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     this.programmingLanguage.set(ProgrammingLanguage.Java);
     this.frontendKind.set('none');

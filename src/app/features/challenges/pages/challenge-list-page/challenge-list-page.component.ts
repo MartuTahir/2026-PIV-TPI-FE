@@ -87,8 +87,8 @@ import {
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
-/** Rows per catalog page; the side panel height is sized for it. */
-const CATALOG_PAGE_SIZE = 5;
+/** Rows per catalog page by presentation: the platform standard is 10 in list, 12 in cards. */
+const CATALOG_PAGE_SIZES: Record<ViewMode, number> = { list: 10, cards: 12 };
 /** Largest page supported by the challenge service, used to search all loaded titles. */
 const CATALOG_SEARCH_SIZE = 100;
 
@@ -177,9 +177,12 @@ export class ChallengeListPageComponent {
       this.permissionsService.can('listOwnCohorts'),
   );
 
+  /** Cards or list presentation of the same challenges; switching keeps the visible rows in place. */
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(CATALOG_VIEW_KEY, 'list'));
+
   readonly activeFilters = signal<ChallengeFilters>({
     ...DEFAULT_CHALLENGE_FILTERS,
-    size: CATALOG_PAGE_SIZE,
+    size: CATALOG_PAGE_SIZES[this.viewMode()],
   });
   readonly material = signal('ALL');
   /** Title query applied locally after typing pauses. */
@@ -191,8 +194,6 @@ export class ChallengeListPageComponent {
   });
   readonly filtersOpen = signal(false);
   readonly filtersPanelId = 'challenge-catalog-filters';
-  /** Cards or list presentation of the same challenges; switching keeps filters and page. */
-  readonly viewMode = signal<ViewMode>(readPersistedViewMode(CATALOG_VIEW_KEY, 'list'));
   /** Id of the details region disclosed by the row triggers (`aria-controls` target). */
   readonly panelId = CATALOG_PANEL_ID;
 
@@ -547,10 +548,16 @@ export class ChallengeListPageComponent {
     }));
   }
 
-  /** Switching the layout keeps the filters, the page and the loaded data. */
+  /** Switching the layout keeps the filters and the first visible row: the page size changes. */
   setViewMode(mode: ViewMode): void {
+    const previous = this.viewMode();
     this.viewMode.set(mode);
     persistViewMode(CATALOG_VIEW_KEY, mode);
+    if (mode === previous) return;
+    const size = CATALOG_PAGE_SIZES[mode];
+    const current = this.activeFilters();
+    if (current.size === size) return;
+    this.updateFilters({ size, page: Math.floor((current.page * current.size) / size) });
   }
 
   /** Every criterion resetFilters clears, so the reset button count matches what it undoes. */
@@ -568,7 +575,10 @@ export class ChallengeListPageComponent {
 
   resetFilters(): void {
     this.clearSelection();
-    this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: CATALOG_PAGE_SIZE });
+    this.activeFilters.set({
+      ...DEFAULT_CHALLENGE_FILTERS,
+      size: CATALOG_PAGE_SIZES[this.viewMode()],
+    });
     this.material.set('ALL');
   }
 
