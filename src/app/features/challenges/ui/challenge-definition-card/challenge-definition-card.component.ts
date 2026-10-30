@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericCallout,
   GenericCarousel,
   GenericCarouselOption,
   GenericSegmented,
@@ -29,6 +30,7 @@ import { TechnologySelectorComponent } from '../../practical-challenges/ui/techn
   selector: 'app-challenge-definition-card',
   standalone: true,
   imports: [
+    GenericCallout,
     GenericCarousel,
     GenericSegmented,
     GenericSelect,

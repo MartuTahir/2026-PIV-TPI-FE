@@ -47,6 +47,16 @@ export class FakeTechnologySelectionStore {
   readonly challengeType = signal<string | undefined>(undefined);
   readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
   readonly dropped = signal<readonly string[]>([]);
+  readonly droppedNames = computed(() =>
+    this.dropped()
+      .map(id => this.options().find(option => option.id === id)?.name ?? id)
+      .join(', '),
+  );
+  readonly notStandaloneIds = computed(() =>
+    this.options()
+      .filter(option => this.notStandaloneForType(option))
+      .map(option => option.id),
+  );
   readonly chosenFunction = signal<ExecutionFunction | null>(null);
   readonly questions = computed(() => this.result()?.questions ?? []);
   readonly asksFunction = computed(() =>
