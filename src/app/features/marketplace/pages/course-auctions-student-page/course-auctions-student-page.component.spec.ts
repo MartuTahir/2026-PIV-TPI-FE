@@ -245,7 +245,11 @@ describe('CourseAuctionsStudentPageComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('generic-skeleton')).toBeNull();
     expect(el.querySelectorAll('app-student-auction-card').length).toBe(2);
-    expect(el.querySelector('section.results')?.getAttribute('aria-busy')).toBe('true');
+    expect(
+      el
+        .querySelector('section.results[aria-labelledby="auctions-count"]')
+        ?.getAttribute('aria-busy'),
+    ).toBe('true');
 
     // The new list arrives; its own bids are still on their way.
     const pending = vi.spyOn(mockAuctionService, 'fetchOwnBids').mockReturnValue(NEVER);
