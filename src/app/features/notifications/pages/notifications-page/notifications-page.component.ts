@@ -34,6 +34,11 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import {
+  scopeOrganizationPath,
+  organizationPathPrefix,
+} from '../../../../core/organization/organization-route.util';
+import { fallbackRouteForNotification } from '../../data-access/notification-route';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
@@ -310,15 +315,15 @@ export class NotificationsPageComponent {
     if (!item.isRead) {
       this.service.markAsRead(item.id);
     }
-    if (!item.targetUrl) return;
-    // A chat notice opens the panel on its conversation, or on its list when it has none
-    // (a message request). It never navigates to a chat url.
-    if (this.chatPanel.openFromUrl(item.targetUrl)) return;
-    if (isChatUrl(item.targetUrl)) {
+    const target = item.targetUrl ?? fallbackRouteForNotification(item);
+    if (!target) return;
+    if (this.chatPanel.openFromUrl(target)) return;
+    if (isChatUrl(target)) {
       this.chatPanel.open();
       return;
     }
-    void this.router.navigateByUrl(item.targetUrl);
+    const prefix = organizationPathPrefix(this.router.url);
+    void this.router.navigateByUrl(scopeOrganizationPath(prefix, target));
   }
 
   private answer(invitation: ExternalInvitation, request: Observable<unknown>): void {

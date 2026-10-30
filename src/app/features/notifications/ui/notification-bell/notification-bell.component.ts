@@ -31,6 +31,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { fallbackRouteForNotification } from '../../data-access/notification-route';
 import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
@@ -291,16 +292,14 @@ export class NotificationBellComponent {
     this.peek.set(null);
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    if (!item.targetUrl) return;
-    // A chat notice opens the chat panel on its conversation, including the mentioned message.
-    // One without a conversation (a message request) opens the panel on its list.
-    // A role without the panel never reaches this click: those notices are not listed.
-    if (this.chatPanel.openFromUrl(item.targetUrl)) return;
-    if (isChatUrl(item.targetUrl)) {
+    const target = item.targetUrl ?? fallbackRouteForNotification(item);
+    if (!target) return;
+    if (this.chatPanel.openFromUrl(target)) return;
+    if (isChatUrl(target)) {
       this.chatPanel.open();
       return;
     }
-    void this.router.navigateByUrl(scopeOrganizationPath(this.routePrefix(), item.targetUrl));
+    void this.router.navigateByUrl(scopeOrganizationPath(this.routePrefix(), target));
   }
 
   /** Leaves the panel for the channel settings tab of the history page. */
