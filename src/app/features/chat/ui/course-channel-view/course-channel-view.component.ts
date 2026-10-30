@@ -180,51 +180,91 @@ let nextMentionListId = 0;
       </header>
 
       @if (pinned().length > 0) {
-        <ul class="channel__pins" [attr.aria-label]="'chat.pins.title' | t">
-          @for (pin of pinned(); track pin.id) {
-            <li class="channel__pin">
-              <button
-                genericButton
-                variant="quiet"
-                type="button"
-                class="channel__pin-note"
-                [attr.title]="'chat.pins.goTo' | t"
-                (click)="goToPinned(pin.id)"
-              >
-                <span class="channel__pin-head">
+        <div
+          class="channel__pins-accordion"
+          [class.channel__pins-accordion--open]="!pinsCollapsed()"
+        >
+          <button
+            genericButton
+            variant="quiet"
+            class="channel__pins-header"
+            type="button"
+            [attr.aria-expanded]="!pinsCollapsed()"
+            [attr.aria-label]="'chat.pins.title' | t"
+            (click)="pinsCollapsed.update(v => !v)"
+          >
+            <svg
+              class="channel__pin-clip"
+              viewBox="0 0 24 24"
+              width="13"
+              height="13"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              aria-hidden="true"
+            >
+              <path d="M16 6.5v8a4 4 0 0 1-8 0V7a2.5 2.5 0 0 1 5 0v7a1 1 0 0 1-2 0V8" />
+            </svg>
+            <span class="channel__pins-label">{{ 'chat.pins.title' | t }}</span>
+            <span class="channel__pins-count">{{ pinned().length }}</span>
+            <svg
+              class="channel__pins-chevron"
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          @if (!pinsCollapsed()) {
+            <ul class="channel__pins" [attr.aria-label]="'chat.pins.title' | t">
+              @for (pin of pinned(); track pin.id) {
+                <li class="channel__pin">
+                  <button
+                    genericButton
+                    variant="quiet"
+                    type="button"
+                    class="channel__pin-note"
+                    [attr.title]="'chat.pins.goTo' | t"
+                    (click)="goToPinned(pin.id)"
+                  >
+                    @if (pin.authorName) {
+                      <span class="channel__pin-author">{{ pin.authorName }}</span>
+                    }
+                    <span class="channel__pin-text">{{ pin.text }}</span>
+                  </button>
                   <svg
-                    class="channel__pin-clip"
+                    class="channel__pin-arrow"
                     viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
+                    width="12"
+                    height="12"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="1.75"
+                    stroke-width="2"
                     aria-hidden="true"
                   >
-                    <path d="M16 6.5v8a4 4 0 0 1-8 0V7a2.5 2.5 0 0 1 5 0v7a1 1 0 0 1-2 0V8" />
+                    <path d="M5 12h14m-7-7 7 7-7 7" />
                   </svg>
-                  <span class="channel__pin-badge">{{ 'chat.pins.badge' | t }}</span>
-                  @if (pin.authorName) {
-                    <span class="channel__pin-author">{{ pin.authorName }}</span>
-                  }
-                </span>
-                <span class="channel__pin-text">{{ pin.text }}</span>
-              </button>
-              <button
-                genericIconButton
-                type="button"
-                class="channel__pin-remove"
-                [disabled]="pinBusy()"
-                [attr.aria-label]="'chat.pins.unpin' | t"
-                [attr.title]="'chat.pins.unpin' | t"
-                (click)="pinToggle.emit({ messageId: pin.id, pin: false })"
-              >
-                <generic-icon name="close" [size]="12" />
-              </button>
-            </li>
+                  <button
+                    genericIconButton
+                    type="button"
+                    class="channel__pin-remove"
+                    [disabled]="pinBusy()"
+                    [attr.aria-label]="'chat.pins.unpin' | t"
+                    [attr.title]="'chat.pins.unpin' | t"
+                    (click)="pinToggle.emit({ messageId: pin.id, pin: false })"
+                  >
+                    <generic-icon name="close" [size]="12" />
+                  </button>
+                </li>
+              }
+            </ul>
           }
-        </ul>
+        </div>
       }
       @if (pinError(); as message) {
         <generic-callout tone="warning" [title]="'chat.pins.errorTitle' | t">
@@ -489,89 +529,139 @@ let nextMentionListId = 0;
       margin: 0;
     }
 
-    .channel__pins {
-      display: grid;
-      gap: 0.25rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .channel__pin {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.25rem;
-      min-width: 0;
-      padding-inline-end: 0.25rem;
-      border-inline-start: 3px solid var(--tpi-warning);
+    /* ── Accordion container ── */
+    .channel__pins-accordion {
+      border: 1px solid var(--tpi-border);
       border-radius: var(--radius-control, 0.5rem);
-      background: var(--bg-surface-alt, var(--tpi-surface));
+      overflow: hidden;
     }
 
-    .channel__pin-note {
-      display: grid;
-      flex: 1 1 0;
-      grid-template-columns: minmax(0, 1fr);
-      justify-items: stretch;
-      gap: 0.15rem;
-      min-width: 0;
-      padding: 0.4rem 0.5rem;
-      border: 0;
-      border-radius: inherit;
-      background: transparent;
-      color: var(--text-primary, var(--tpi-text));
-      font: inherit;
-      font-size: var(--fs-small);
-      line-height: 1.3;
-      text-align: start;
-      cursor: pointer;
-    }
-
-    .channel__pin-note:hover {
-      background: color-mix(in srgb, var(--tpi-warning) 12%, transparent);
-    }
-
-    .channel__pin-head {
+    /* ── Accordion header (always visible) ── */
+    .channel__pins-header {
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 0.3rem;
+      gap: 0.375rem;
       width: 100%;
-      min-width: 0;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
+      padding: 0.4rem 0.625rem;
+      border: 0;
+      background: var(--bg-surface-alt, var(--tpi-surface));
+      color: var(--tpi-warning);
+      font: inherit;
+      font-size: var(--fs-small);
+      font-weight: 500;
+      cursor: pointer;
+      text-align: start;
     }
 
-    .channel__pin-badge {
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
+    .channel__pins-header:hover {
+      background: color-mix(
+        in srgb,
+        var(--tpi-warning) 8%,
+        var(--bg-surface-alt, var(--tpi-surface))
+      );
     }
 
     .channel__pin-clip {
       flex: none;
       transform: rotate(-40deg);
-      color: var(--tpi-text-secondary);
     }
 
-    .channel__pin-text {
-      display: -webkit-box;
+    .channel__pins-label {
+      flex: 1 1 0;
       min-width: 0;
-      overflow: hidden;
-      overflow-wrap: anywhere;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
+    }
+
+    .channel__pins-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.125rem;
+      height: 1.125rem;
+      padding: 0 0.3rem;
+      border-radius: 100px;
+      background: color-mix(in srgb, var(--tpi-warning) 20%, transparent);
+      font-size: var(--fs-micro);
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .channel__pins-chevron {
+      flex: none;
+      transition: transform 0.18s ease;
+    }
+
+    .channel__pins-accordion--open .channel__pins-chevron {
+      transform: rotate(180deg);
+    }
+
+    /* ── Accordion body: the list of pins ── */
+    .channel__pins {
+      display: grid;
+      margin: 0;
+      padding: 0.25rem 0;
+      list-style: none;
+      border-top: 1px solid var(--tpi-border);
+      background: var(--tpi-bg, #f9fafb);
+    }
+
+    .channel__pin {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      min-width: 0;
+      padding-inline: 0.25rem 0.375rem;
+      border-inline-start: 3px solid var(--tpi-warning);
+      margin: 0.2rem 0.5rem;
+      border-radius: 0 var(--radius-control, 0.375rem) var(--radius-control, 0.375rem) 0;
+      background: var(--bg-surface-alt, var(--tpi-surface));
+    }
+
+    .channel__pin-note {
+      display: flex;
+      flex: 1 1 0;
+      align-items: baseline;
+      gap: 0.375rem;
+      min-width: 0;
+      padding: 0.35rem 0.375rem;
+      border: 0;
+      background: transparent;
+      color: var(--text-primary, var(--tpi-text));
+      font: inherit;
+      font-size: var(--fs-small);
+      line-height: 1.35;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .channel__pin-note:hover {
+      background: color-mix(in srgb, var(--tpi-warning) 10%, transparent);
+      border-radius: 0 var(--radius-control, 0.375rem) var(--radius-control, 0.375rem) 0;
     }
 
     .channel__pin-author {
+      flex: none;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-micro);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .channel__pin-author::after {
+      content: ':';
+    }
+
+    .channel__pin-text {
+      flex: 1 1 0;
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .channel__pin-author::before {
-      content: '· ';
+    .channel__pin-arrow {
+      flex: none;
+      color: var(--tpi-text-secondary);
+      opacity: 0.5;
     }
 
     .channel__pin-remove {
@@ -580,7 +670,6 @@ let nextMentionListId = 0;
       place-items: center;
       width: 1.5rem;
       height: 1.5rem;
-      margin-block-start: 0.25rem;
       padding: 0;
       border: 0;
       background: transparent;
@@ -658,6 +747,32 @@ let nextMentionListId = 0;
       width: 2.375rem;
       height: 2.375rem;
       padding: 0;
+      color: var(--tpi-text-secondary);
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease,
+        transform 120ms ease;
+    }
+
+    .channel__actions button.channel__control:not(.channel__send):hover:not(:disabled) {
+      border-color: var(--tpi-text-secondary);
+      background: var(--bg-surface-alt);
+      color: var(--tpi-text);
+    }
+
+    .channel__actions button.channel__control:not(.channel__send):active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .channel__actions button.channel__control {
+        transition: none;
+      }
+
+      .channel__actions button.channel__control:active:not(:disabled) {
+        transform: none;
+      }
     }
 
     /* Send: the platform's light blue, rounded like its neighbours, dimmed while there is nothing to send. */
@@ -835,7 +950,7 @@ export class CourseChannelViewComponent {
 
   /** Tool open above the composer. */
   readonly tool = signal<'none' | 'poll' | 'audio'>('none');
-  /** Whether the "Anclados" accordion is collapsed (starts open). */
+  /** Whether the "Anclados" accordion is collapsed (starts closed by default). */
   readonly pinsCollapsed = signal(true);
 
   toggleTool(tool: 'poll' | 'audio'): void {

@@ -45,7 +45,6 @@ import type {
 } from './chat.models';
 import { normalizeCourseChannel } from './chat.models';
 import { ChatService } from './chat.service';
-import type { DirectoryUser } from './admin-support.models';
 import type { RosterPerson } from './course-people.logic';
 import { PlatformDirectoryService, directoryRows } from './platform-directory.service';
 import {
@@ -55,6 +54,20 @@ import {
   directoryRequest,
   rosterPerson,
 } from './course-people.logic';
+
+/** One person returned by `GET /api/notifications/chat/directory`. */
+interface ChatDirectoryPerson {
+  readonly userId: string;
+  readonly firstNames: string | null;
+  readonly lastNames: string | null;
+  readonly fullName: string | null;
+  readonly role: string;
+}
+
+/** Paginated response from `GET /api/notifications/chat/directory`. */
+interface ChatDirectoryPage {
+  readonly content: readonly ChatDirectoryPerson[];
+}
 
 /** Loading lifecycle of the floating chat panel data. */
 export type ChatPanelDataStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -411,8 +424,8 @@ export class ChatPanelDataService {
       conversations: this.conversations(),
       unread: this.unreadState(),
       muted: this.mute.muted(),
-      nameOf: (userId: string) => this.directory.nameOf(userId),
-      roleOf: (userId: string) => this.directory.roleOf(userId),
+      nameOf: (userId: string): string | null => this.directory.nameOf(userId),
+      roleOf: (userId: string): string | null => this.directory.roleOf(userId),
       locale: this.i18n.locale(),
     };
     const courseRows = this.courses().flatMap(course =>
@@ -520,41 +533,37 @@ export class ChatPanelDataService {
   }
 
   /**
-   * Admins and professors from the staff directory (`users.directory.read`). A professor's
-   * directory never lists ADMIN accounts, so the administrators come from `/users/admin-contacts`
-   * (DEC-57) instead. A forbidden call stays empty.
+   * Professors the signed-in professor may see in the floating panel, loaded from
+   * `GET /api/notifications/chat/directory?scope=all` (tpi-notifications, paginates up
+   * to 50 per request, cached server-side with Redis).
+   *
+   * Only PROFESSOR needs to load this on init: professors see admins to contact them.
+   * ADMINs do not use this method — their directory search is driven by
+   * AdminSupportService reactively when they type a query.
+   * A forbidden or failed call stays empty silently.
    */
   private loadStaff(): void {
     const role = this.actorRole();
-    if (role !== 'ADMIN' && role !== 'PROFESSOR') return;
-    const directory$ = this.platformDirectory
-      .users()
-      .pipe(catchError(() => of<readonly DirectoryUser[]>([])));
-    const adminContacts$ =
-      role === 'PROFESSOR'
-        ? this.http
-            .get<readonly DirectoryUser[]>('/users/admin-contacts')
-            .pipe(catchError(() => of<readonly DirectoryUser[]>([])))
-        : of<readonly DirectoryUser[]>([]);
-    forkJoin([directory$, adminContacts$])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([users, admins]) => {
-        const rows = [
-          ...directoryRows(users),
-          ...directoryRows(admins).map(admin => ({ ...admin, role: 'ADMIN' })),
-        ];
-        const seen = new Set<string>();
-        const people = rows.flatMap(user => {
-          const staffRole = chatRole(user.role);
+    if (role !== 'PROFESSOR') return;
+    this.http
+      .get<ChatDirectoryPage>('/notifications/chat/directory?scope=all&page=0&size=50')
+      .pipe(
+        catchError(() => of<ChatDirectoryPage>({ content: [] })),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(page => {
+        const people = (page.content ?? []).flatMap(person => {
+          const staffRole = chatRole(person.role);
           if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
-          const name = `${user.firstNames ?? ''} ${user.lastNames ?? ''}`.trim();
-          if (!user.id || !name || seen.has(user.id)) return [];
-          seen.add(user.id);
+          const name =
+            person.fullName?.trim() ??
+            `${person.firstNames ?? ''} ${person.lastNames ?? ''}`.trim();
+          if (!person.userId || !name) return [];
           return [
             {
-              userId: user.id,
+              userId: person.userId,
               name,
-              legajo: user.legajo ?? null,
+              legajo: null,
               role: staffRole,
             },
           ];

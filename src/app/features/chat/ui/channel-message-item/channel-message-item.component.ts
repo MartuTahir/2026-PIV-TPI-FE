@@ -156,9 +156,20 @@ export interface CourseChannelMessage {
           <app-institutional-message-badge />
         }
         @if (message().agent) {
-          <generic-badge tone="secondary" appearance="soft" size="sm">
-            {{ 'agent.badge' | t }}
-          </generic-badge>
+          <span class="message__agent-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+              <path d="M8 1l1.5 3.5L13 6l-3.5 1.5L8 11l-1.5-3.5L3 6l3.5-1.5L8 1Z" opacity=".9" />
+              <path
+                d="M13 10l.8 1.8L15.6 12l-1.8.8L13 14.6l-.8-1.8L10.4 12l1.8-.8L13 10Z"
+                opacity=".6"
+              />
+              <path
+                d="M4 11l.5 1.2 1.2.5-1.2.5L4 14.4l-.5-1.2L2.3 12.7l1.2-.5L4 11Z"
+                opacity=".45"
+              />
+            </svg>
+          </span>
+          <span class="message__agent-label">{{ 'agent.badge' | t }}</span>
         }
         @if (message().pinned) {
           <generic-badge tone="neutral" appearance="outline" size="sm">
@@ -643,6 +654,53 @@ export interface CourseChannelMessage {
     :host(.message-compact) .message__text {
       font-size: var(--fs-ui);
       line-height: 1.35;
+    }
+
+    /* Agent bubble: distinct indigo tint, stronger border, no rounded bottom-left (comes from AI). */
+    .message--agent:not(.message--blocked):not(.message--review) {
+      background: color-mix(in srgb, var(--tpi-primary, #6366f1) 9%, var(--tpi-bg, #fff));
+      border: 1.5px solid color-mix(in srgb, var(--tpi-primary, #6366f1) 30%, transparent);
+      border-radius: 0.35rem 1.15rem 1.15rem 1.15rem;
+      box-shadow: none;
+      color: var(--tpi-text);
+    }
+
+    .message--agent .message__meta {
+      gap: 0.3rem;
+    }
+
+    .message--agent .message__name,
+    .message--agent .message__meta .trigger,
+    .message--agent ::ng-deep .trigger {
+      color: var(--tpi-text) !important;
+    }
+
+    /* Spark icon + label in the meta: rendered instead of the generic-badge. */
+    .message__agent-icon {
+      display: inline-flex;
+      align-items: center;
+      color: var(--tpi-primary, #6366f1);
+    }
+
+    .message__agent-label {
+      font-size: var(--fs-micro, 0.7rem);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--tpi-primary, #6366f1);
+      opacity: 0.85;
+    }
+
+    /* Agent text: slightly looser line-height for better readability of longer answers. */
+    .message--agent .message__text {
+      line-height: 1.55;
+    }
+
+    /* Sources section sits in a contained block below the text. */
+    .message--agent app-agent-sources {
+      margin-top: 0.25rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid color-mix(in srgb, var(--tpi-primary, #6366f1) 20%, transparent);
     }
   `,
   host: { '[class.message-compact]': 'compact' },
