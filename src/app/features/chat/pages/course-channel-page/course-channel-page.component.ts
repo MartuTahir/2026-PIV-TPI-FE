@@ -324,6 +324,7 @@ export class CourseChannelPageComponent {
       authorName: message.agent ? this.agentName() : this.people.nameOf(message.authorId),
       agent: message.agent ?? false,
       citations: message.citations ?? [],
+      broadcast: message.broadcast === true,
       authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
