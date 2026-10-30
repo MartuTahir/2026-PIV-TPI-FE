@@ -133,6 +133,7 @@
 
 .tree-count {
   flex: none;
+  margin-inline: var(--space-1);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: var(--tpi-surface-2, var(--tpi-bg));

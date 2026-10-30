@@ -74,9 +74,6 @@
           </svg>
         }
         <span class="tree-name">{{ item.name }}</span>
-        @if (item.kind === 'section') {
-          <span class="tree-count">{{ item.count }}</span>
-        }
       </button>
       @if (item.kind === 'node' && nodeMenus().get(item.id); as menu) {
         <generic-dropdown
@@ -95,6 +92,9 @@
           [items]="menu"
           (itemSelect)="sectionAction.emit({ id: item.id, action: $event.id })"
         />
+      }
+      @if (item.kind === 'section') {
+        <span class="tree-count">{{ item.count }}</span>
       }
     </div>
   }
