@@ -28,7 +28,9 @@ function job(overrides: Partial<ReportExportJob> = {}): ReportExportJob {
     format: 'CSV',
     courseId: 'CURS-2W2',
     downloadUrl: null,
-    expiresAt: '2026-10-05T15:30:00',
+    // Explicit offset: the panel shows the platform zone (UTC-3), so a string without one
+    // would read differently on a machine whose own zone is not Argentina.
+    expiresAt: '2026-10-05T15:30:00-03:00',
     createdAt: null,
     completedAt: null,
     errorMessage: null,
