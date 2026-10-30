@@ -2264,6 +2264,30 @@
           "name": "Reported editor paste",
           "help": "The agent reported a paste. This alone does not identify the text's source or demonstrate improper assistance."
         },
+        "previewWindowOpened": {
+          "name": "Application preview opened",
+          "help": "The application reported that the preview window of the student's web page was opened. It shows the page was run, not that it works or what was seen in it."
+        },
+        "previewWindowClosed": {
+          "name": "Application preview closed",
+          "help": "The application reported that the preview window was closed and how long it stayed open. It does not describe what was seen or done in it."
+        },
+        "devtoolsOpened": {
+          "name": "Browser developer tools opened",
+          "help": "The application reported that the developer tools were opened in the preview. They are allowed: what was done in them is not recorded, and changing the page from there leaves no other trace."
+        },
+        "devtoolsClosed": {
+          "name": "Browser developer tools closed",
+          "help": "The application reported that the developer tools were closed and how long they stayed open. What the preview shows during that span does not prove by itself what the code does."
+        },
+        "browserConsoleSummary": {
+          "name": "Preview console summary",
+          "help": "The application reported how many errors and warnings the page wrote to the console, with the most frequent errors shortened and without secrets. It does not include the other messages and does not show a student fault by itself."
+        },
+        "appQuit": {
+          "name": "Application closed during the work",
+          "help": "The application reported that it was closed while an attempt or a setup was in progress. It explains a pause in the later evidence; it is not a penalty and does not prove improper conduct."
+        },
         "sessionStarted": {
           "name": "Server-started session",
           "help": "The server recorded session start. Lifecycle and connectivity are separate axes; starting does not mean staying online throughout."
