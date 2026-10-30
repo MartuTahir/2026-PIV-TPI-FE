@@ -339,7 +339,7 @@ function errorCode(error: unknown): string | undefined {
       <!-- «Repositorio de GitHub» opens as a panel like the other buttons of the menu. -->
       <generic-drawer
         [open]="true"
-        size="xl"
+        size="lg"
         [title]="'courses.repositorySelection.title' | t"
         [closeLabel]="'common.actions.close' | t"
         [confirmClose]="true"
