@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { finalize } from 'rxjs';
+import { TimeoutError, finalize } from 'rxjs';
 
 import {
   GenericButton,
@@ -18,8 +18,10 @@ import {
   GenericCheckbox,
   GenericConfirmModal,
   GenericInput,
+  GenericOptionCards,
   GenericSectionCard,
   GenericPagination,
+  type GenericOptionCard,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -55,6 +57,7 @@ const MAX_CHIPS = 12;
     GenericCheckbox,
     GenericConfirmModal,
     GenericInput,
+    GenericOptionCards,
     GenericSectionCard,
     GenericPagination,
   ],
@@ -73,6 +76,8 @@ export class CourseCreditAdministrationComponent {
   readonly canWrite = input(false);
   readonly rosterComplete = input(false);
   readonly poolReady = input(false);
+  /** The service answered that the course has no credit budget: there is nothing to distribute. */
+  readonly poolUnconfigured = input(false);
   readonly pending = computed(() => {
     const scope = this.scope();
     return scope ? this.commands.pending(scope.subjectId, scope.cohortId) : undefined;
@@ -184,9 +189,33 @@ export class CourseCreditAdministrationComponent {
       !!this.scope() &&
       !this.saving(),
   );
+  /** The two operations, each explained, so that replacing a total is never mistaken for adding. */
+  readonly modeOptions = computed<GenericOptionCard[]>(() =>
+    (['topUp', 'allocation'] as const).map(mode => ({
+      value: mode,
+      title: this.t(mode),
+      description: this.t(`${mode}Description`),
+      disabled: !this.editable(),
+    })),
+  );
+  /** Operation the texts speak of: the pending one while it waits for a retry. */
+  readonly shownMode = computed(() => this.pending()?.mode ?? this.mode());
+  setMode(value: string | undefined): void {
+    if (this.editable()) this.mode.set(value === 'allocation' ? 'allocation' : 'topUp');
+  }
   readonly confirmation = computed(() => {
     const command = this.pending() ?? this.reviewed() ?? this.currentCommand();
     if (!command || !isValidCreditAllocation(command.credits)) return '';
+    if (command.mode === 'allocation') {
+      // An absolute total is per student: multiplying it would read as an amount being added.
+      const replaced = this.t('confirmAllocation', {
+        credits: formatCreditDecimal(command.credits, this.i18n.locale()),
+        count: command.studentIds.length,
+      });
+      return command.reason
+        ? `${replaced} ${this.t('confirmReason', { reason: command.reason })}`
+        : replaced;
+    }
     return this.t('confirmIncrement', {
       credits: formatCreditDecimal(command.credits, this.i18n.locale()),
       count: command.studentIds.length,
@@ -338,38 +367,60 @@ export class CourseCreditAdministrationComponent {
                 : [],
             ),
           );
-          const available = availableCredits(error);
-          this.error.set(
-            available === null
-              ? userErrorMessage(error, this.i18n)
-              : this.t('budgetExceeded', {
-                  available: formatCreditDecimal(available, this.i18n.locale()),
-                }),
-          );
+          this.error.set(this.commandError(error));
         },
       });
   }
+  /**
+   * What a rejected or unanswered command says. The extensions of the contract (available and
+   * minimum credits, seconds to wait) are optional: each sentence is used only when its value came.
+   */
+  private commandError(error: unknown): string {
+    if (error instanceof TimeoutError) return this.t('timeout');
+    const body = errorBody(error);
+    const available = problemNumber(body, 'availableCredits');
+    if (available !== null && isProblem(body, 'budget_exceeded', 'LLM_ALLOCATION_EXCEEDS_BUDGET'))
+      return this.t('budgetExceeded', {
+        available: formatCreditDecimal(available, this.i18n.locale()),
+      });
+    const minimum = problemNumber(body, 'minimumCredits');
+    if (minimum !== null && isProblem(body, 'invalid_amount', 'LLM_AMOUNT_BELOW_MINIMUM'))
+      return this.t('belowMinimum', {
+        minimum: formatCreditDecimal(minimum, this.i18n.locale()),
+      });
+    // Same key with another payload, or the same operation still running: it stays pending with
+    // its key, and a new key is never made up to send it again.
+    const message = isProblem(body, 'idempotency_conflict', 'LLM_IDEMPOTENCY_KEY_REUSED')
+      ? this.t('idempotencyConflict')
+      : userErrorMessage(error, this.i18n);
+    const wait = problemNumber(body, 'retryAfter');
+    return wait === null ? message : `${message} ${this.t('retryAfter', { seconds: wait })}`;
+  }
+}
+
+/** Whether a problem body is the given contract error, by its `error` or its `code`. */
+function isProblem(body: Record<string, unknown> | null, error: string, code: string): boolean {
+  return body?.['error'] === error || body?.['code'] === code;
 }
 
 /**
- * Credits the course pool still admits, when the service rejected a write for exceeding it
- * (409 `budget_exceeded`, `available_credits`, also in `params.availableCredits`). The value is
- * shown as sent: the front never computes what is missing.
+ * A whole number the service added to a problem, as sent: in camelCase once the interceptor
+ * converted the body, in snake_case if it did not, or inside `params`. Never computed here.
  */
-function availableCredits(error: unknown): string | null {
-  const body = errorBody(error);
-  if (body?.['error'] !== 'budget_exceeded' && body?.['code'] !== 'LLM_ALLOCATION_EXCEEDS_BUDGET')
-    return null;
+function problemNumber(body: Record<string, unknown> | null, name: string): string | null {
+  if (!body) return null;
   const params = body['params'];
   const candidates = [
-    body['availableCredits'],
-    body['available_credits'],
+    body[name],
+    body[name.replace(/[A-Z]/g, letter => '_' + letter.toLowerCase())],
     typeof params === 'object' && params !== null
-      ? (params as Record<string, unknown>)['availableCredits']
+      ? (params as Record<string, unknown>)[name]
       : undefined,
   ];
   const value = candidates.find(
-    (candidate): candidate is string => typeof candidate === 'string' && /^\d+$/.test(candidate),
+    (candidate): candidate is string | number =>
+      (typeof candidate === 'string' || typeof candidate === 'number') &&
+      /^\d+$/.test(String(candidate)),
   );
-  return value ?? null;
+  return value === undefined ? null : String(value);
 }

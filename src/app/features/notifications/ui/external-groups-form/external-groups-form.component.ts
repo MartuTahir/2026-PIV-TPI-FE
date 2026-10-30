@@ -19,9 +19,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericInput,
-  GenericSelect,
   GenericSpinner,
-  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { AppDateTimePipe } from '../../../../core/format';
@@ -29,14 +27,12 @@ import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import type {
-  DiscordBotInviteResponse,
-  DiscordGuildChannelView,
   TelegramBindCodeResponse,
   UpdateExternalGroupRequest,
 } from '../../data-access/external-groups.model';
 import { telegramAppHref } from '../../data-access/telegram-app-link';
 
-/** Docente form: student invite links, Telegram bind-code, Discord bot invite and channel. */
+/** Docente form: student invite links and Telegram bind-code. */
 @Component({
   selector: 'app-external-groups-form',
   standalone: true,
@@ -46,7 +42,6 @@ import { telegramAppHref } from '../../data-access/telegram-app-link';
     GenericButton,
     GenericButtonStyle,
     GenericInput,
-    GenericSelect,
     GenericSpinner,
     HelpHintComponent,
     TPipe,
@@ -61,22 +56,12 @@ export class ExternalGroupsFormComponent {
 
   readonly saving = input(false);
   readonly bind = input<TelegramBindCodeResponse | null>(null);
-  readonly discordInvite = input<DiscordBotInviteResponse | null>(null);
-  readonly invitingDiscord = input(false);
   readonly initialTelegramUrl = input('');
   readonly initialTelegramThreadId = input<number | null>(null);
-  readonly initialDiscordUrl = input('');
-  readonly initialDiscordThreadId = input<string | null>(null);
-  readonly initialDiscordThreadName = input<string | null>(null);
-  readonly initialDiscordChannelId = input<string | null>(null);
-  readonly discordGuildId = input<string | null>(null);
-  readonly discordBotReady = input(false);
-  readonly discordChannels = input<readonly DiscordGuildChannelView[]>([]);
   readonly disabled = input(false);
 
   readonly saved = output<UpdateExternalGroupRequest>();
   readonly requestBindCode = output<void>();
-  readonly requestDiscordInvite = output<void>();
   readonly requestRefresh = output<void>();
 
   readonly telegramOpenHref = computed(() => telegramAppHref(this.bind()?.deep_link));
@@ -90,22 +75,6 @@ export class ExternalGroupsFormComponent {
   readonly telegramThreadId = savedField(
     () => this.initialTelegramThreadId(),
     value => value?.toString() ?? '',
-  );
-  readonly discordInviteUrl = savedField(
-    () => this.initialDiscordUrl(),
-    value => value,
-  );
-  readonly discordThreadId = savedField(
-    () => this.initialDiscordThreadId(),
-    value => value ?? '',
-  );
-  readonly discordThreadName = savedField(
-    () => this.initialDiscordThreadName(),
-    value => value ?? '',
-  );
-  readonly discordChannelId = savedField(
-    () => this.initialDiscordChannelId(),
-    value => value ?? '',
   );
 
   /** Set by the first save, so the topic error shows from then on and updates live. */
@@ -122,20 +91,10 @@ export class ExternalGroupsFormComponent {
   });
   private readonly telegramThreadField = viewChild<GenericInput>('telegramThreadField');
 
-  readonly channelOptions = computed<GenericSelectOption[]>(() =>
-    this.discordChannels().map(channel => ({ value: channel.id, label: `#${channel.name}` })),
-  );
-
   readonly telegramTopicTopic: HelpTopic = {
     id: 'telegramTopic',
     titleKey: 'notifications.help.telegramTopicTitle',
     stepKeys: ['notifications.help.telegramTopicStep1', 'notifications.help.telegramTopicStep2'],
-  };
-
-  readonly discordThreadTopic: HelpTopic = {
-    id: 'discordThread',
-    titleKey: 'notifications.help.discordThreadTitle',
-    stepKeys: ['notifications.help.discordThreadStep1', 'notifications.help.discordThreadStep2'],
   };
 
   submit(): void {
@@ -157,10 +116,6 @@ export class ExternalGroupsFormComponent {
     this.saved.emit({
       telegram_invite_url: emptyToNull(this.telegramInviteUrl()),
       telegram_thread_id: telegramThreadNum,
-      discord_invite_url: emptyToNull(this.discordInviteUrl()),
-      discord_thread_id: emptyToNull(this.discordThreadId()),
-      discord_thread_name: emptyToNull(this.discordThreadName()),
-      discord_channel_id: emptyToNull(this.discordChannelId()),
     });
   }
 }

@@ -421,7 +421,6 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.invitationCode).toBe('NEW-CODE');
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
     expect(facade.isRegeneratingCode()).toBe(false);
-    expect(facade.regenerateCodeError()).toBe('');
   });
 
   it('does not merge a code returned after switching to another cohort', () => {
@@ -457,7 +456,7 @@ describe('CohortContextFacade', () => {
     expect(coursesService.regenerateCalls).toBe(0);
   });
 
-  it('shows a translated message, not the backend detail, when regenerating the code fails', () => {
+  it('leaves a failed regeneration to the interceptor toast and keeps the code', () => {
     facade.setCohort(mockCohort);
     coursesService.regenerateResponse = throwError(
       () => new ApiError(problemDetail('El código no se puede regenerar.'), 'validation'),
@@ -465,7 +464,6 @@ describe('CohortContextFacade', () => {
 
     facade.regenerateInvitationCode();
 
-    expect(facade.regenerateCodeError()).toBe('No se pudo regenerar el código de invitación.');
     expect(facade.isRegeneratingCode()).toBe(false);
     expect(facade.cohort()?.invitationCode).toBe('INV-100');
   });

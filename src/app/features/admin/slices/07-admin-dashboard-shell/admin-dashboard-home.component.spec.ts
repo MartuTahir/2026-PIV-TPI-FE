@@ -1,9 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, signal } from '@angular/core';
+import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
@@ -40,6 +40,27 @@ const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
 const COURSE_CATALOG = '/course/course-cohorts/me?page=0&size=100';
 const panelOf = (course: string): string => `/backoffice/reports/courses/${course}/teacher`;
+const OVERVIEW = '/backoffice/reports/platform/overview';
+
+/** Fields of the U1/C1/A2 contracts (#1783) the home previews do not read. */
+const COURSE_CONTRACT_FIELDS = { totalEnrollments: 0, activeEnrollments: 0, totalProfessors: 0 };
+const USER_CONTRACT_FIELDS = {
+  activeLast24h: 0,
+  activeLast7d: 0,
+  activeLast30d: 0,
+  twoFactorEnabledPct: 0,
+  signups: [],
+};
+const ACCOUNTING_CONTRACT_FIELDS = {
+  coinsEarned: 0,
+  coinsSpent: 0,
+  coinsInCirculation: 0,
+  coinsReserved: 0,
+  avgCoinsPerStudent: 0,
+  livesLost: 0,
+  studentsWithoutLives: 0,
+  cohortsWithAccounts: 0,
+};
 
 const courseCatalog = (courses: readonly { id: string; name: string }[]): unknown => ({
   content: courses.map(course => ({
@@ -113,10 +134,29 @@ const panel = (courseId: string, red: number, yellow: number, green: number): un
   freshness: null,
 });
 
+/** Snapshot of the whole platform; the blocks other than `AVAILABLE` come with no values. */
+const overview = (
+  status: 'AVAILABLE' | 'NO_DATA' | 'INSUFFICIENT_SAMPLE' = 'AVAILABLE',
+  [red, yellow, green]: [number, number, number] = [4, 6, 20],
+): unknown => ({
+  generatedAt: '2026-10-27T12:00:00Z',
+  riskDistribution:
+    status === 'AVAILABLE'
+      ? {
+          status,
+          enrollments: red + yellow + green,
+          levels: { RED: red, YELLOW: yellow, GREEN: green },
+        }
+      : { status, enrollments: null, levels: null },
+  approvalRate: { status: 'AVAILABLE', pct: 71.4, resolvedChallenges: 120 },
+});
+
 /** What the backend answers, by endpoint; anything not listed answers an empty list. */
 type Responses = Record<string, unknown>;
 
 const HEALTHY: Responses = {
+  // First: its url also contains the one of the satisfaction list.
+  [OVERVIEW]: overview(),
   [ALERTS]: [alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)],
   [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
@@ -139,12 +179,17 @@ const HEALTHY: Responses = {
 describe('AdminDashboardHomeComponent', () => {
   let fixture: ComponentFixture<AdminDashboardHomeComponent>;
   let http: HttpTestingController;
+  /** Urls the app asked for while the test settled, to tell what it did not ask for. */
+  let requested: string[] = [];
+  /** What the session may do right now: a test changes it to move the permission snapshot. */
+  let granted: WritableSignal<readonly Capability[] | 'all'>;
 
   function create(
     allowed: readonly Capability[] | 'all',
     dashboardOverrides: Partial<AdminDashboardsService> = {},
   ): void {
     TestBed.resetTestingModule();
+    granted = signal(allowed);
     TestBed.configureTestingModule({
       imports: [AdminDashboardHomeComponent],
       providers: [
@@ -157,10 +202,11 @@ describe('AdminDashboardHomeComponent', () => {
           provide: AdminDashboardsService,
           useValue: {
             courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
-            hasAccountingSource: true,
             getCourseMetrics: (): ReturnType<AdminDashboardsService['getCourseMetrics']> =>
               of({
                 totalCourses: 3,
+
+                ...COURSE_CONTRACT_FIELDS,
                 activeCourses: 1,
                 plannedCourses: 1,
                 finishedCourses: 1,
@@ -173,6 +219,8 @@ describe('AdminDashboardHomeComponent', () => {
             getUserMetrics: (): ReturnType<AdminDashboardsService['getUserMetrics']> =>
               of({
                 totalUsers: 17,
+
+                ...USER_CONTRACT_FIELDS,
                 activeUsers: 16,
                 roleDistribution: [{ label: 'STUDENT', value: 17 }],
                 statusDistribution: [
@@ -183,6 +231,8 @@ describe('AdminDashboardHomeComponent', () => {
             getAccountingMetrics: (): ReturnType<AdminDashboardsService['getAccountingMetrics']> =>
               of({
                 totalCoins: 1200,
+
+                ...ACCOUNTING_CONTRACT_FIELDS,
                 totalLives: 9,
                 courseBalances: [
                   { courseId: 'C-1', courseName: 'Curso 1', coins: 800, lives: 6 },
@@ -195,10 +245,14 @@ describe('AdminDashboardHomeComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (c: Capability): boolean =>
-              allowed === 'all' ||
-              allowed.includes(c) ||
-              (c === 'pickTeacherPanelCourse' && allowed.includes('editGlobalConfig')),
+            can: (c: Capability): boolean => {
+              const now = granted();
+              return (
+                now === 'all' ||
+                now.includes(c) ||
+                (c === 'pickTeacherPanelCourse' && now.includes('editGlobalConfig'))
+              );
+            },
           },
         },
       ],
@@ -207,6 +261,7 @@ describe('AdminDashboardHomeComponent', () => {
       remove: { imports: [ManagerHomeComponent] },
       add: { imports: [ManagerHomeStub] },
     });
+    requested = [];
     if (allowed === 'all' || allowed.includes('editGlobalConfig')) {
       TestBed.inject(TokenStoreService).setFromMe({
         ...meWithRole('ADMIN'),
@@ -224,6 +279,81 @@ describe('AdminDashboardHomeComponent', () => {
     await settle();
 
     expect(host().querySelector('.changes')).toBeNull();
+  });
+
+  describe('recent changes card', () => {
+    const feed = (): (string | undefined)[] =>
+      Array.from(host().querySelectorAll('.feed li span'), span => span.textContent?.trim());
+    const auditLink = (): string | null | undefined =>
+      host()
+        .querySelector('#changes-title')
+        ?.closest('.panel-head')
+        ?.querySelector('a')
+        ?.getAttribute('href');
+
+    it('shows the card and reads the audit for an organization admin that may read it', async () => {
+      create(['editGlobalConfig', 'readAdministrativeAudit']);
+      await settle();
+
+      expect(host().querySelector('.changes')).not.toBeNull();
+      expect(feed()).toEqual(['Parámetro confirmado', 'MODEL_RETIRED']);
+      expect(auditLink()).toBe('/admin/audit');
+    });
+
+    it('links the card to the audit of the organization the admin is in', async () => {
+      const url = vi.spyOn(Router.prototype, 'url', 'get').mockReturnValue('/o/tup/admin');
+      try {
+        create(['editGlobalConfig', 'readAdministrativeAudit']);
+        await settle();
+
+        expect(auditLink()).toBe('/o/tup/admin/audit');
+      } finally {
+        url.mockRestore();
+      }
+    });
+
+    it('shows no card and asks nothing for an admin that may not read the audit', async () => {
+      create(['editGlobalConfig']);
+      http.expectNone(request => request.url.includes(AUDIT));
+      await settle();
+
+      expect(host().querySelector('.changes')).toBeNull();
+    });
+
+    it('shows no card and asks nothing in a platform session, which cannot read the audit', async () => {
+      // A platform account reads the platform access, but the audit is the organization's
+      create(['editGlobalConfig', 'readPlatformAccess']);
+      http.expectNone(request => request.url.includes(AUDIT));
+      await settle();
+
+      expect(host().querySelector('.changes')).toBeNull();
+      expect(
+        Array.from(host().querySelectorAll('a'), link => link.getAttribute('href')),
+      ).not.toContain('/platform/audit');
+    });
+
+    it('keeps offering every course with data to a platform session, and only the catalog to an organization', async () => {
+      const legacy: Responses = {
+        ...HEALTHY,
+        [ALERTS]: [alert('legacy-alert', 'LEGACY-1')],
+        [PLATFORM]: [kpi(null, 90), kpi('LEGACY-1', 50)],
+        [panelOf('LEGACY-1')]: panel('LEGACY-1', 1, 1, 1),
+      };
+
+      // GIVEN / WHEN a platform session sees a course the catalog does not list
+      create(['editGlobalConfig', 'readPlatformAccess']);
+      await settle(legacy);
+
+      // THEN it is offered: the platform is not limited to a catalog
+      expect(fixture.componentInstance.seenCourseIds()).toEqual(['LEGACY-1']);
+
+      // WHEN an organization admin reads the same data
+      create(['editGlobalConfig', 'readAdministrativeAudit']);
+      await settle(legacy);
+
+      // THEN the course outside the organization catalog is not offered
+      expect(fixture.componentInstance.seenCourseIds()).toEqual([]);
+    });
   });
 
   /** Lets the resources apply what they were answered and the effects ask for what comes next. */
@@ -245,6 +375,7 @@ describe('AdminDashboardHomeComponent', () => {
         return;
       }
       for (const request of open) {
+        requested.push(request.request.urlWithParams);
         const path = Object.keys(responses).find(candidate =>
           request.request.urlWithParams.includes(candidate),
         );
@@ -258,6 +389,14 @@ describe('AdminDashboardHomeComponent', () => {
     }
   }
 
+  /** Lets the overview load on the whole platform and then opens one course with the picker. */
+  async function openCourse(course: string, responses: Responses = HEALTHY): Promise<void> {
+    await settle(responses);
+    fixture.componentInstance.selectCourse(course);
+    fixture.detectChanges();
+    await settle(responses);
+  }
+
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   /** What the course picker offers, as it lists it. */
   const pickerOptions = (): { value: string; label: string }[] =>
@@ -265,6 +404,9 @@ describe('AdminDashboardHomeComponent', () => {
       fixture.debugElement.query(By.directive(CoursePickerComponent))
         .componentInstance as CoursePickerComponent
     ).options();
+  /** The courses of the picker, without its first choice (the whole platform). */
+  const courseOptions = (): { value: string; label: string }[] =>
+    pickerOptions().filter(option => option.value !== '');
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
   const statTexts = (): string[] =>
     Array.from(host().querySelectorAll('a.stat')).map(stat =>
@@ -294,6 +436,7 @@ describe('AdminDashboardHomeComponent', () => {
 
       expect(leftColumn?.querySelector('.dashboard-shortcuts')).not.toBeNull();
       expect(links.length).toBe(3);
+      // The home opens on the whole platform, so the courses dashboard carries no course.
       expect(links.map(link => link.getAttribute('href'))).toEqual([
         '/admin/dashboards?tab=users',
         '/admin/dashboards?tab=courses',
@@ -337,21 +480,12 @@ describe('AdminDashboardHomeComponent', () => {
       ).toEqual(['Usuarios', 'Cursos', 'Economía']);
     });
 
-    it('offers no accounting shortcut while there is no real accounting source', async () => {
-      create('all', { hasAccountingSource: false });
-      await settle();
-
-      const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut'));
-      expect(links.map(link => link.getAttribute('href'))).toEqual([
-        '/admin/dashboards?tab=users',
-        '/admin/dashboards?tab=courses',
-      ]);
-    });
-
     it('shows a loading state instead of a false zero chart while the course catalog loads', async () => {
       const courseCatalogState = signal<'idle' | 'loading' | 'ready' | 'error'>('loading');
       const emptyCourseMetrics: CourseMetricsData = {
         totalCourses: 0,
+
+        ...COURSE_CONTRACT_FIELDS,
         activeCourses: 0,
         plannedCourses: 0,
         finishedCourses: 0,
@@ -377,6 +511,8 @@ describe('AdminDashboardHomeComponent', () => {
     it('shows an unavailable state rather than a zero chart when the course catalog has no results', async () => {
       const emptyCourseMetrics: CourseMetricsData = {
         totalCourses: 0,
+
+        ...COURSE_CONTRACT_FIELDS,
         activeCourses: 0,
         plannedCourses: 0,
         finishedCourses: 0,
@@ -409,6 +545,8 @@ describe('AdminDashboardHomeComponent', () => {
 
       userMetrics.next({
         totalUsers: 1,
+
+        ...USER_CONTRACT_FIELDS,
         activeUsers: 1,
         roleDistribution: [{ label: 'STUDENT', value: 1 }],
         statusDistribution: [{ label: 'ACTIVE', value: 1 }],
@@ -437,12 +575,16 @@ describe('AdminDashboardHomeComponent', () => {
     it('uses localized fallback labels for unknown statuses', () => {
       const users: UserMetricsData = {
         totalUsers: 1,
+
+        ...USER_CONTRACT_FIELDS,
         activeUsers: 0,
         roleDistribution: [{ label: 'STUDENT', value: 1 }],
         statusDistribution: [{ label: 'CUSTOM_PENDING', value: 1 }],
       };
       const courses: CourseMetricsData = {
         totalCourses: 1,
+
+        ...COURSE_CONTRACT_FIELDS,
         activeCourses: 0,
         plannedCourses: 0,
         finishedCourses: 0,
@@ -469,8 +611,9 @@ describe('AdminDashboardHomeComponent', () => {
       expect(stats[0]).toContain('Alertas abiertas');
       expect(stats[0]).toContain('3');
       expect(stats[1]).toContain('Alumnos en riesgo alto');
-      expect(stats[1]).toContain('6');
-      expect(stats[1]).toContain('de 120');
+      expect(stats[1]).toContain('4');
+      expect(stats[1]).toContain('de 30');
+      expect(stats[1]).toContain('Toda la plataforma (matrículas)');
       expect(stats[2]).toContain('82%');
       expect(stats[2]).toContain('312 respuestas');
       expect(stats[3]).toContain('1');
@@ -479,24 +622,27 @@ describe('AdminDashboardHomeComponent', () => {
         Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
       ).toEqual([
         '/admin/alerts',
-        '/admin/reports/teacher/C-1',
+        '/admin/reports/teacher',
         '/admin/reports/kpis',
         '/admin/ingestion',
       ]);
     });
 
-    it('asks for the panel of the course with the most open alerts', async () => {
+    it('opens on the whole platform, without asking for the panel of any course', async () => {
       create('all');
       await settle();
 
-      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+      expect(requested.some(url => url.includes('/teacher'))).toBe(false);
     });
 
     it('uses catalog names in the picker, risk hint and satisfaction rows', async () => {
       create('all');
-      await settle();
+      await openCourse('C-1');
 
-      expect(pickerOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
+      expect(courseOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
       expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
       expect(statTexts()[1]).toContain('Programación IV');
       expect(text()).toContain('Redes');
@@ -512,7 +658,7 @@ describe('AdminDashboardHomeComponent', () => {
         ]),
       });
 
-      expect(pickerOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
+      expect(courseOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
     });
 
     it('does not ask T02 (Cursos) for the platform, nor offers it as a course', async () => {
@@ -522,7 +668,7 @@ describe('AdminDashboardHomeComponent', () => {
         [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
       });
 
-      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      expect(courseOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
     });
 
     it('uses an organization catalog course when alert and KPI data contains a legacy id', async () => {
@@ -535,13 +681,24 @@ describe('AdminDashboardHomeComponent', () => {
 
       expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
       expect(fixture.componentInstance.seenCourseIds()).toEqual([]);
+      // Without backoffice.overview.read there is no "whole platform" option.
       expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
       http.expectNone(request => request.urlWithParams.includes('TUP-BO-FIX-2026'));
     });
 
+    it('offers no whole platform and never reads the overview without backoffice.overview.read', async () => {
+      create(['editGlobalConfig']);
+      await settle();
+
+      expect(fixture.componentInstance.canReadPlatformOverview()).toBe(false);
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+    });
+
     it('says a course has no name, never shows its id, when T02 (Cursos) does not give one', async () => {
       create('all');
-      await settle({
+      await openCourse('C-1', {
         ...HEALTHY,
         [COURSE_CATALOG]: courseCatalog([
           { id: 'C-1', name: '' },
@@ -549,9 +706,9 @@ describe('AdminDashboardHomeComponent', () => {
         ]),
       });
 
-      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      expect(courseOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
       // Two unnamed courses are told apart by a handle, and the picked one reads as unnamed.
-      expect(pickerOptions().every(option => option.label.startsWith('Curso sin nombre'))).toBe(
+      expect(courseOptions().every(option => option.label.startsWith('Curso sin nombre'))).toBe(
         true,
       );
       expect(fixture.componentInstance.selectedCourseName()).toBe('Curso sin nombre');
@@ -605,6 +762,7 @@ describe('AdminDashboardHomeComponent', () => {
         [ALERTS]: [],
         [FRESHNESS]: [source('T02', false, 5)],
         [PLATFORM]: [kpi(null, 90)],
+        [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
       });
 
       expect(text()).toContain('Todo en orden');
@@ -652,9 +810,9 @@ describe('AdminDashboardHomeComponent', () => {
         span.textContent?.trim(),
       );
       expect(feed).toEqual([
-        'Cambio de parámetro PAR-01',
+        'Actualización de parámetro PAR-01',
         'Parámetro PAR-13 confirmado',
-        'Cambio de parámetro',
+        'Actualización de parámetro',
       ]);
     });
 
@@ -671,7 +829,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('draws the risk of the course in a donut by default, without the cards beside it', async () => {
       create('all');
-      await settle();
+      await openCourse('C-1');
 
       const section = host().querySelector('#risk-title')?.closest('section');
       expect(section?.querySelector('generic-chart')).not.toBeNull();
@@ -683,7 +841,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('switches to one card per level, with its count and share in text, and back to the donut', async () => {
       create('all');
-      await settle();
+      await openCourse('C-1');
       const section = (): Element | null | undefined =>
         host().querySelector('#risk-title')?.closest('section');
       const pick = (label: string): void => {
@@ -718,7 +876,7 @@ describe('AdminDashboardHomeComponent', () => {
     it('opens the risk block in the view the admin left it in', async () => {
       localStorage.setItem(RISK_VIEW_KEY, 'levels');
       create('all');
-      await settle();
+      await openCourse('C-1');
 
       expect(host().querySelectorAll('a.risk-level').length).toBe(3);
       expect(
@@ -801,7 +959,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('opens the teacher panel filtered by the level that was touched', async () => {
       create('all');
-      await settle();
+      await openCourse('C-1');
       showRiskLevels();
 
       const links = Array.from(host().querySelectorAll('a.risk-level'));
@@ -815,7 +973,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('says the course has no risk computed yet instead of drawing an empty donut', async () => {
       create('all');
-      await settle({ ...HEALTHY, [panelOf('C-1')]: panel('C-1', 0, 0, 0) });
+      await openCourse('C-1', { ...HEALTHY, [panelOf('C-1')]: panel('C-1', 0, 0, 0) });
 
       const risk = host().querySelector('#risk-title')?.closest('section');
       expect(risk?.textContent).toContain('Sin alumnos con riesgo calculado');
@@ -870,7 +1028,10 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('separates students without a computed risk from the classified population', async () => {
         create('all');
-        await settle(withStudents([student('RED', null, null), student(null, null, null)], null));
+        await openCourse(
+          'C-1',
+          withStudents([student('RED', null, null), student(null, null, null)], null),
+        );
 
         expect(statTexts()[1]).toContain('de 2');
         expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([1, 0, 0]);
@@ -890,7 +1051,10 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('keeps the total students when nobody has a computed risk', async () => {
         create('all');
-        await settle(withStudents([student(null, null, null), student(null, null, null)], null));
+        await openCourse(
+          'C-1',
+          withStudents([student(null, null, null), student(null, null, null)], null),
+        );
 
         expect(riskText()).toContain('Sin alumnos con riesgo calculado');
         expect(statTexts()[1]).toContain('de 2');
@@ -901,14 +1065,15 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('tells the approval of the course and when its risk was computed', async () => {
         create('all');
-        await settle(withStudents([student('GREEN', 'GREEN', null)], 72.4));
+        await openCourse('C-1', withStudents([student('GREEN', 'GREEN', null)], 72.4));
 
         expect(riskText()).toContain('Aprobación del curso 72 % · Calculado hace 2 h');
       });
 
       it('says how many students got worse and how many better since the previous computation', async () => {
         create('all');
-        await settle(
+        await openCourse(
+          'C-1',
           withStudents(
             [
               student('RED', 'YELLOW', null),
@@ -927,14 +1092,15 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('says nothing about the evolution before there is a previous computation', async () => {
         create('all');
-        await settle(withStudents([student('RED', null, null)], null));
+        await openCourse('C-1', withStudents([student('RED', null, null)], null));
 
         expect(riskText()).not.toContain('desde el cálculo anterior');
       });
 
       it('lists the most frequent reasons among the students at high or medium risk', async () => {
         create('all');
-        await settle(
+        await openCourse(
+          'C-1',
           withStudents(
             [
               student('RED', null, 'INACTIVITY_GT_10_DAYS,LIVES_EXHAUSTED'),
@@ -958,7 +1124,10 @@ describe('AdminDashboardHomeComponent', () => {
 
       it('lists no reasons when nobody is at risk', async () => {
         create('all');
-        await settle(withStudents([student('GREEN', null, 'APPROVAL_RATE_GE_70')], null));
+        await openCourse(
+          'C-1',
+          withStudents([student('GREEN', null, 'APPROVAL_RATE_GE_70')], null),
+        );
 
         expect(host().querySelector('.risk-reasons')).toBeNull();
       });
@@ -1066,11 +1235,30 @@ describe('AdminDashboardHomeComponent', () => {
       expect(host().querySelector('.updated-row')).toBeNull();
     });
 
-    it('reads every 5 seconds', () => {
-      expect(HOME_REFRESH_MS).toBe(5000);
+    it('reads every 5 minutes', () => {
+      expect(HOME_REFRESH_MS).toBe(300000);
     });
 
-    it('reads every block again every 5 seconds on its own, until the overview is left', async () => {
+    it('reads nothing again before the 5 minutes and reads once when they are reached', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        create('all');
+        await settle();
+
+        vi.advanceTimersByTime(HOME_REFRESH_MS - 1);
+        await tick();
+        http.expectNone(() => true);
+
+        vi.advanceTimersByTime(1);
+        await tick();
+        const again = http.match(() => true).map(req => req.request.url);
+        expect(again.filter(url => url.includes(ALERTS)).length).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reads every block again every 5 minutes on its own, until the overview is left', async () => {
       // Only the interval is faked: settle() still waits on real timeouts.
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
@@ -1098,7 +1286,7 @@ describe('AdminDashboardHomeComponent', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
         create('all');
-        await settle();
+        await openCourse('C-1');
         expect(host().querySelector('generic-callout')).toBeNull();
 
         // WHEN every request of the next read fails
@@ -1191,16 +1379,182 @@ describe('AdminDashboardHomeComponent', () => {
         remove.mockRestore();
       }
     });
+  });
 
-    it('asks to pick a course instead of drawing an empty chart while none is selected', async () => {
+  describe('for the whole platform', () => {
+    const withOverview = (value: unknown = overview()): Responses => ({
+      ...HEALTHY,
+      [OVERVIEW]: value,
+    });
+
+    async function pickWholePlatform(responses: Responses): Promise<void> {
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle(responses);
+    }
+
+    it('offers the whole platform as the first choice of the course picker', async () => {
       create('all');
-      await settle({ ...HEALTHY, [ALERTS]: [], [PLATFORM]: [kpi(null, 90)] });
+      await settle(withOverview());
 
+      expect(pickerOptions()[0]).toEqual({ value: '', label: 'Toda la plataforma' });
+    });
+
+    it('selectCourse_emptyValue_showsThePlatformRiskWithoutReadingAnyCoursePanel', async () => {
+      // GIVEN
+      const responses = withOverview();
+      create('all');
+      await openCourse('C-1', responses);
+      requested = [];
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN: the figures are the ones of the snapshot, counted per enrollment
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
       expect(fixture.componentInstance.selectedCourse()).toBeNull();
-      expect(text()).toContain('Elegí un curso');
-      expect(
-        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
-      ).toBeNull();
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+      expect(requested.some(url => url.includes('/teacher'))).toBe(false);
+      expect(fixture.componentInstance.highRiskStudents()).toBe(4);
+      expect(statTexts()[1]).toContain('de 30');
+      expect(statTexts()[1]).toContain('Toda la plataforma (matrículas)');
+    });
+
+    it('selectCourse_emptyValue_linksToThePanelPickerAndHidesWhatOnlyACourseHas', async () => {
+      // GIVEN
+      const responses = withOverview();
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+      showRiskLevels();
+
+      // THEN
+      expect(fixture.componentInstance.riskRoute()).toEqual(['/admin/reports/teacher']);
+      expect(text()).toContain('13 % de las matrículas con riesgo calculado');
+      expect(text()).toContain('Aprobación de la plataforma 71 %');
+      expect(host().querySelector('.risk-trend')).toBeNull();
+      expect(host().querySelector('.risk-reasons')).toBeNull();
+    });
+
+    it('selectCourse_emptyValue_namesTheEnrollmentsInTheAttentionQueue', async () => {
+      // GIVEN
+      const responses = withOverview();
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN
+      expect(text()).toContain('4 matrículas en riesgo alto');
+    });
+
+    it('selectCourse_emptyValue_saysThereIsNotEnoughDataWhenTheSampleIsInsufficient', async () => {
+      // GIVEN
+      const responses = withOverview(overview('INSUFFICIENT_SAMPLE'));
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN: never a zero that reads as "no risk"
+      expect(fixture.componentInstance.platformRiskGap()).toBe('INSUFFICIENT_SAMPLE');
+      expect(fixture.componentInstance.highRiskStudents()).toBeNull();
+      expect(text()).toContain('Muestra insuficiente');
+      expect(host().querySelector('generic-chart.risk-donut')).toBeNull();
+    });
+
+    it('selectCourse_emptyValue_saysThereIsNoRiskYetWhenNothingWasComputed', async () => {
+      // GIVEN
+      const responses = withOverview(overview('NO_DATA'));
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN
+      expect(fixture.componentInstance.platformRiskGap()).toBe('NO_DATA');
+      expect(text()).toContain('Sin alumnos con riesgo calculado');
+      expect(text()).toContain('los alumnos de la plataforma empiezan a resolver desafíos');
+    });
+
+    it('selectCourse_emptyValue_failsTheRiskBlockWhenTheSnapshotCannotBeRead', async () => {
+      // GIVEN
+      const responses = withOverview(FAIL);
+      create('all');
+      await settle(responses);
+
+      // WHEN
+      await pickWholePlatform(responses);
+
+      // THEN
+      expect(fixture.componentInstance.riskState()).toBe('error');
+      expect(text()).not.toContain('Elegí un curso');
+    });
+
+    it('selectCourse_courseAfterThePlatform_goesBackToThePanelOfThatCourse', async () => {
+      // GIVEN
+      const responses = withOverview();
+      create('all');
+      await settle(responses);
+      await pickWholePlatform(responses);
+
+      // WHEN
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      await settle(responses);
+
+      // THEN
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-2');
+      expect(statTexts()[1]).toContain('de 33');
+    });
+
+    it('selectCourse_aCourse_stopsReadingTheSnapshot', async () => {
+      // GIVEN
+      create('all');
+      await settle(withOverview());
+
+      // WHEN
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      requested = [];
+      await settle(withOverview());
+
+      // THEN
+      expect(requested.some(url => url.includes(panelOf('C-2')))).toBe(true);
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+    });
+
+    it('showRiskLevels_platform_linksEachLevelToThePlatformPanel', async () => {
+      // GIVEN
+      create('all');
+      await settle(withOverview());
+
+      // WHEN
+      showRiskLevels();
+
+      // THEN: the platform panel (#1716) opens filtered by the level
+      const links = host().querySelectorAll<HTMLAnchorElement>('a.risk-level');
+      expect(links.length).toBe(3);
+      expect(links[0].getAttribute('href')).toContain('/admin/reports/teacher?risk=');
+    });
+
+    it('showRiskLevels_platformWithoutPlatformPanel_listsTheLevelsWithoutLinks', async () => {
+      // GIVEN
+      create(['editGlobalConfig', 'viewPlatformOverview']);
+      await settle(withOverview());
+
+      // WHEN
+      showRiskLevels();
+
+      // THEN: without the platform panel the level is read, not opened
+      expect(host().querySelectorAll('.risk-levels .risk-level').length).toBe(3);
+      expect(host().querySelector('a.risk-level')).toBeNull();
     });
   });
 
@@ -1250,7 +1604,7 @@ describe('AdminDashboardHomeComponent', () => {
     create(['viewAlerts']);
 
     http.expectNone(request => request.url.includes(ALERTS));
-    expect(TestBed.inject(BackofficeStatusService).activeAlerts).toBeUndefined();
+    expect(TestBed.inject(BackofficeStatusService).activeAlerts.status()).toBe('idle');
   });
 
   it('does not request or display platform freshness in an organization admin dashboard', async () => {
@@ -1262,5 +1616,121 @@ describe('AdminDashboardHomeComponent', () => {
     expect(
       Array.from(host().querySelectorAll('a')).map(link => link.getAttribute('href')),
     ).not.toContain('/admin/ingestion');
+  });
+
+  // #1713/#1791: the capability snapshot arrives after the page is built and can change while it is
+  // open, so what the page reads follows it instead of the answer it got when it was built.
+  describe('when the permissions change with the page open', () => {
+    it('reads the overview of the whole platform once its permission is granted', async () => {
+      // GIVEN: an organization ADMIN without backoffice.overview.read
+      create(['editGlobalConfig']);
+      await settle();
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+
+      // WHEN: the snapshot arrives and grants it
+      requested = [];
+      granted.set(['editGlobalConfig', 'viewPlatformOverview']);
+      fixture.detectChanges();
+      await settle();
+
+      // THEN: the page opens on the whole platform and reads its snapshot
+      expect(fixture.componentInstance.canReadPlatformOverview()).toBe(true);
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+      expect(fixture.componentInstance.studentsInCourse()).toBe(30);
+    });
+
+    it('stops reading and hides everything when the snapshot takes the ADMIN permission away', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        // GIVEN: the role fallback let an ADMIN in while the snapshot was loading
+        create('all');
+        await settle();
+        const status = TestBed.inject(BackofficeStatusService);
+        expect(status.activeAlertCount()).toBe(3);
+        expect(fixture.componentInstance.studentsInCourse()).toBe(30);
+
+        // WHEN: the snapshot is ready and denies it
+        requested = [];
+        granted.set([]);
+        fixture.detectChanges();
+        await settle();
+        vi.advanceTimersByTime(HOME_REFRESH_MS * 2);
+        fixture.detectChanges();
+
+        // THEN: nothing is read again, and the data that was loaded is gone
+        http.expectNone(() => true);
+        expect(requested).toEqual([]);
+        expect(host().querySelector('a.stat')).toBeNull();
+        expect(status.activeAlerts.status()).toBe('idle');
+        expect(status.activeAlertCount()).toBe(0);
+        expect(status.staleSourceCount()).toBe(0);
+        expect(fixture.componentInstance.highRiskStudents()).toBeNull();
+        expect(fixture.componentInstance.studentsInCourse()).toBe(0);
+        expect(fixture.componentInstance.recentChanges()).toEqual([]);
+        expect(fixture.componentInstance.satisfactionRows()).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('drops the recent changes and stops reading the audit when its permission is revoked', async () => {
+      // GIVEN
+      create(['editGlobalConfig', 'readAdministrativeAudit']);
+      await settle();
+      expect(fixture.componentInstance.recentChanges().length).toBe(2);
+
+      // WHEN
+      requested = [];
+      granted.set(['editGlobalConfig']);
+      fixture.detectChanges();
+      await settle();
+
+      // THEN
+      expect(fixture.componentInstance.recentChanges()).toEqual([]);
+      expect(host().querySelector('.changes')).toBeNull();
+      expect(requested.some(url => url.includes(AUDIT))).toBe(false);
+    });
+
+    it('drops the platform overview, and offers a course instead, when its permission is revoked', async () => {
+      // GIVEN
+      create(['editGlobalConfig', 'viewPlatformOverview']);
+      await settle();
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.studentsInCourse()).toBe(30);
+
+      // WHEN
+      requested = [];
+      granted.set(['editGlobalConfig']);
+      fixture.detectChanges();
+      await settle();
+
+      // THEN: the picked scope is not the platform any more, and no overview is read or shown
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+      expect(fixture.componentInstance.platformRiskGap()).toBeNull();
+    });
+
+    it('reads again, as a new session, when another organization takes over with the same permissions', async () => {
+      // GIVEN
+      create(['editGlobalConfig', 'readAdministrativeAudit']);
+      await settle();
+      expect(fixture.componentInstance.recentChanges().length).toBe(2);
+
+      // WHEN: the same account is now in another organization, and its audit is empty
+      TestBed.inject(TokenStoreService).setFromMe({
+        ...meWithRole('ADMIN'),
+        organizationId: 'org-other',
+      });
+      requested = [];
+      fixture.detectChanges();
+      await settle({ ...HEALTHY, [AUDIT]: { items: [], total: 0, next_offset: null } });
+
+      // THEN: it asked again, and the changes of the first organization are not left on screen
+      expect(requested.some(url => url.includes(AUDIT))).toBe(true);
+      expect(fixture.componentInstance.recentChanges()).toEqual([]);
+    });
   });
 });

@@ -1,9 +1,10 @@
-<section class="import-page" aria-labelledby="import-title">
-  <header class="import-header">
-    <h1 id="import-title" class="page-title">{{ 'theoryBankUi.import.title' | t }}</h1>
-    <p class="intro">{{ 'theoryBankUi.import.intro' | t }}</p>
-  </header>
-
+<app-page
+  class="import-page"
+  [title]="'theoryBankUi.import.title' | t"
+  [subtitle]="'theoryBankUi.import.intro' | t"
+  [backLink]="bankReturnTree()"
+  [backLabel]="'theoryBankUi.import.result.backToBank' | t"
+>
   <generic-card padding="md">
     <ol class="steps">
       <li class="step">
@@ -237,4 +238,4 @@
       </div>
     </section>
   }
-</section>
+</app-page>

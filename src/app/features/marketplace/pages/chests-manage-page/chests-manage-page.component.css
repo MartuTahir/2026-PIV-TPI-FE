@@ -9,6 +9,16 @@
   gap: var(--space-4);
 }
 
+.search-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.search-hint:not(:empty) {
+  margin-top: var(--space-1);
+}
+
 .count {
   margin: 0;
   color: var(--text-secondary);
@@ -26,6 +36,11 @@
   display: grid;
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* The empty state quotes the search: a long word without spaces must wrap, not widen the card. */
+.chests-results generic-empty-state {
+  overflow-wrap: anywhere;
 }
 
 .chests-results:focus {
@@ -58,13 +73,28 @@
   }
 }
 
+/*
+ * The list owns the tracks of ui/chest-manage-row (art, name, facts, actions), like `.goals-list`:
+ * each row is a subgrid, so the facts and the actions line up whatever buttons a status offers.
+ */
 .chests-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(min(12rem, 40%), 1fr) repeat(2, minmax(0, max-content));
+  gap: var(--space-3) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.chests-list > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.chests-list > li {
+  display: grid;
+  grid-template-columns: subgrid;
 }
 
 .chest-item {

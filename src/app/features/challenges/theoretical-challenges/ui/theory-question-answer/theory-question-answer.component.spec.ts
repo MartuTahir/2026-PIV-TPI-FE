@@ -209,8 +209,8 @@ describe('TheoryQuestionAnswerComponent', () => {
       });
       const el = fixture.nativeElement as HTMLElement;
 
-      expect(el.querySelector('select[aria-label="Hueco 1"]')).not.toBeNull();
-      expect(el.querySelector('select[aria-label="Hueco 2"]')).not.toBeNull();
+      expect(el.querySelector('select[aria-label="Espacio 1"]')).not.toBeNull();
+      expect(el.querySelector('select[aria-label="Espacio 2"]')).not.toBeNull();
     });
 
     it('names the select of each matching row by its left item', () => {
@@ -332,10 +332,10 @@ describe('TheoryQuestionAnswerComponent', () => {
     ): HTMLElement => {
       // Selects name their own `<select>`; inputs still carry the name on the kit host.
       const element = (fixture.nativeElement as HTMLElement)
-        .querySelector<HTMLElement>(`[aria-label="Hueco ${number}"]`)
+        .querySelector<HTMLElement>(`[aria-label="Espacio ${number}"]`)
         ?.closest<HTMLElement>('generic-select, generic-input');
       if (!element) {
-        throw new Error(`Hueco ${number} not found`);
+        throw new Error(`Espacio ${number} not found`);
       }
       return element;
     };
@@ -434,7 +434,7 @@ describe('TheoryQuestionAnswerComponent', () => {
 
       expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
       expect(
-        (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Hueco 1"]'),
+        (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Espacio 1"]'),
       ).toBeNull();
 
       const text = blank(fixture, 2).querySelector('input')!;

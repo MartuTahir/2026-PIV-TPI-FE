@@ -25,17 +25,14 @@
         {{ (editingIndex() !== null ? 'courses.links.editTitle' : 'courses.links.newTitle') | t }}
       </h4>
 
-      @if (formError()) {
-        <p class="form-error" role="alert">{{ formError() }}</p>
-      }
-
       <div class="form-fields">
         <generic-input
           [label]="'courses.links.name' | t"
           [placeholder]="'courses.links.namePlaceholder' | t"
           [disabled]="disabled()"
           [value]="formName()"
-          (valueChange)="formName.set($event)"
+          [error]="nameError()"
+          (valueChange)="formName.set($event); nameError.set('')"
         />
 
         <generic-input
@@ -45,7 +42,8 @@
           [maxlength]="maxDescriptionLength"
           [hint]="formDescription().length + ' / ' + maxDescriptionLength"
           [value]="formDescription()"
-          (valueChange)="formDescription.set($event)"
+          [error]="descriptionError()"
+          (valueChange)="formDescription.set($event); descriptionError.set('')"
         />
 
         <generic-input
@@ -53,7 +51,8 @@
           placeholder="https://..."
           [disabled]="disabled()"
           [value]="formUrl()"
-          (valueChange)="formUrl.set($event)"
+          [error]="urlError()"
+          (valueChange)="formUrl.set($event); urlError.set('')"
         />
       </div>
 

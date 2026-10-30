@@ -55,7 +55,11 @@ export class CommunityForumActionsComponent {
     const toggle: ForumMenuAction = this.forum()?.isArchived ? 'restore' : 'archive';
     return [
       { id: 'edit', label: this.i18n.t('community.forums.actions.edit') },
-      { id: toggle, label: this.i18n.t(`community.forums.actions.${toggle}`) },
+      {
+        id: toggle,
+        label: this.i18n.t(`community.forums.actions.${toggle}`),
+        danger: toggle === 'archive',
+      },
     ];
   });
 

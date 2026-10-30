@@ -8,29 +8,26 @@
       </div>
       <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
     </div>
-    @if (panel()) {
+    <!-- Without freshness (or without sources to measure it from) there is nothing true to show. -->
+    @if (panel() && hasFreshness()) {
       <div class="header-actions">
-        @if (hasFreshness()) {
-          <app-freshness-header-badge [stats]="freshnessStats()" />
-        } @else {
-          <!-- The shared badge words an empty list as "no ingestion sources", which says
-               nothing true about a report whose backend simply did not report freshness. -->
-          <generic-badge tone="neutral">
-            {{ 'admin.teacherPanel.page.freshnessUnknown' | t }}
-          </generic-badge>
-        }
+        <app-freshness-header-badge [stats]="freshnessStats()" />
       </div>
     }
   </header>
 
   <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
   <div class="course-selection-bar">
-    <app-teacher-panel-course-form
-      class="course-picker-control"
-      [courseId]="course()"
-      [extraCourseIds]="knownCourseIds()"
-      (courseSelected)="onCourseSelected($event)"
-    />
+    <!-- An account that only reads the whole platform has no course to pick. -->
+    @if (!aggregateOnly()) {
+      <app-teacher-panel-course-form
+        class="course-picker-control"
+        [courseId]="course()"
+        [allowPlatform]="canSeePlatform()"
+        [extraCourseIds]="knownCourseIds()"
+        (courseSelected)="onCourseSelected($event)"
+      />
+    }
 
     @if (courseHeading(); as heading) {
       <!-- The course by its name; when no name could be read it says so, never the identifier. -->
@@ -38,10 +35,15 @@
         <generic-title [level]="2">{{ heading.name }}</generic-title>
         <p class="course-detail">{{ heading.detail }}</p>
       </div>
+    } @else if (isPlatform()) {
+      <div class="course-heading">
+        <generic-title [level]="2">{{ 'admin.teacherPanel.page.platformTitle' | t }}</generic-title>
+        <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
+      </div>
     }
   </div>
 
-  @if (!course()) {
+  @if (!course() && !isPlatform()) {
     <generic-empty-state
       [title]="'admin.teacherPanel.page.pickCourseTitle' | t"
       [description]="'admin.teacherPanel.page.pickCourseBody' | t"
@@ -134,10 +136,13 @@
             [selected]="trendFilter()"
             (chosen)="onTrendFilterChange($event)"
           />
-          <generic-button variant="secondary" size="sm" type="button" (click)="openComparator()">
-            <generic-icon name="users" tone="primary" />
-            {{ 'admin.teacherPanel.page.compare' | t }}
-          </generic-button>
+          <!-- The comparator picks students by id: on the platform a student has a row per course. -->
+          @if (!isPlatform()) {
+            <generic-button variant="secondary" size="sm" type="button" (click)="openComparator()">
+              <generic-icon name="users" tone="primary" />
+              {{ 'admin.teacherPanel.page.compare' | t }}
+            </generic-button>
+          }
         </div>
       </div>
 

@@ -663,88 +663,71 @@ describe('ChatPanelDataService', () => {
     expect(result.existingConversationId).toBe('conv-1');
   });
 
-  it('searches staff for an admin even when no course is selected', () => {
+  it('loads no staff up front for an admin: the directory search is driven by the admin support service', () => {
     tokenStub.roles.set(['ADMIN']);
-    httpStub.handler = (endpoint: string): Observable<unknown> =>
-      endpoint === '/users'
-        ? of([
-            {
-              id: 'ada',
-              firstNames: 'Ada',
-              lastNames: 'Lovelace',
-              email: 'ada@utn.edu.ar',
-              role: 'ADMIN',
-            },
-            {
-              id: 'luis',
-              firstNames: 'Luis',
-              lastNames: 'Gómez',
-              email: 'luis@utn.edu.ar',
-              role: 'PROFESSOR',
-            },
-          ])
-        : of({ content: [] });
 
     service.load();
     coursesStub.cohorts$.next([]);
     coursesStub.cohorts$.complete();
 
-    expect(service.searchPeople(null, 'lui').map(result => result.userId)).toEqual(['luis']);
-    expect(service.peopleFor(null).map(person => person.userId)).toEqual(['ada', 'luis']);
+    expect(httpStub.calls.some(call => call.includes('/chat/directory'))).toBe(false);
+    expect(httpStub.calls).not.toContain('/users');
+    expect(service.searchPeople(null, 'lui')).toEqual([]);
+    expect(service.peopleFor(null)).toEqual([]);
   });
 
-  it('still loads staff when the cohorts call fails for an admin', () => {
+  it('still reaches ready when the cohorts call fails for an admin', () => {
     tokenStub.roles.set(['ADMIN']);
-    httpStub.handler = (endpoint: string): Observable<unknown> =>
-      endpoint === '/users'
-        ? of([
-            {
-              id: 'ada',
-              firstNames: 'Ada',
-              lastNames: 'Lovelace',
-              email: 'ada@utn.edu.ar',
-              role: 'ADMIN',
-            },
-          ])
-        : of({ content: [] });
 
     service.load();
     coursesStub.cohorts$.error(new Error('cohorts down'));
 
     expect(service.status()).toBe('ready');
-    expect(httpStub.calls).toContain('/users');
-    expect(service.searchPeople(null, 'ada').map(result => result.userId)).toEqual(['ada']);
   });
 
   it('adds the organization administrators to the staff of a professor', () => {
     tokenStub.roles.set(['PROFESSOR']);
-    httpStub.handler = (endpoint: string): Observable<unknown> => {
-      if (endpoint === '/users') {
-        return of([
-          {
-            id: 'luis',
-            firstNames: 'Luis',
-            lastNames: 'Gómez',
-            email: 'luis@utn.edu.ar',
-            role: 'PROFESSOR',
-          },
-        ]);
-      }
-      if (endpoint === '/users/admin-contacts') {
-        return of([{ id: 'ada', firstNames: 'Ada', lastNames: 'Lovelace' }]);
-      }
-      return of({ content: [] });
-    };
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('/notifications/chat/directory')
+        ? of({
+            content: [
+              {
+                userId: 'ada',
+                firstNames: 'Ada',
+                lastNames: 'Lovelace',
+                fullName: null,
+                role: 'ADMIN',
+              },
+              {
+                userId: 'luis',
+                firstNames: 'Luis',
+                lastNames: 'Gómez',
+                fullName: null,
+                role: 'PROFESSOR',
+              },
+              {
+                userId: 'ana',
+                firstNames: 'Ana',
+                lastNames: 'Pérez',
+                fullName: null,
+                role: 'STUDENT',
+              },
+            ],
+          })
+        : of({ content: [] });
 
     service.load();
     coursesStub.cohorts$.next([]);
     coursesStub.cohorts$.complete();
 
-    expect(httpStub.calls).toContain('/users/admin-contacts');
+    expect(httpStub.calls).toContain('/notifications/chat/directory?scope=all&page=0&size=50');
     expect(directory.roleOf('ada')).toBe('ADMIN');
-    // A refused list only leaves the administrators out: no global toast.
-    const adminContacts = httpStub.calls.indexOf('/users/admin-contacts');
-    expect(httpStub.options[adminContacts]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(directory.roleOf('luis')).toBe('PROFESSOR');
+    // Only staff is kept: a student of the directory is not offered to a professor here.
+    expect(directory.roleOf('ana')).toBeNull();
+    // A refused list only leaves the staff out: no global toast.
+    const staff = httpStub.calls.findIndex(url => url.startsWith('/notifications/chat/directory'));
+    expect(httpStub.options[staff]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('never calls the admin users service during a student search', () => {

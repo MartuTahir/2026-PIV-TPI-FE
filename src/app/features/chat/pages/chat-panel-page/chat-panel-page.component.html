@@ -83,7 +83,7 @@
     } @else if (newGroupOpen()) {
       <app-chat-compose-list
         [people]="composePeople()"
-        [query]="trimmedQuery()"
+        [loading]="searchLoading()"
         [busy]="creatingGroup() || opening()"
         [error]="newGroupError()"
         (write)="writeTo($event)"
@@ -284,7 +284,7 @@
         } @else if (newGroupOpen()) {
           <app-chat-compose-list
             [people]="composePeople()"
-            [query]="trimmedQuery()"
+            [loading]="searchLoading()"
             [busy]="creatingGroup() || opening()"
             [error]="newGroupError()"
             (write)="writeTo($event)"

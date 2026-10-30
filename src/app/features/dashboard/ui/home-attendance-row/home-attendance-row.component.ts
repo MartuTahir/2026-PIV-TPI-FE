@@ -92,13 +92,11 @@ export class HomeAttendanceRowComponent {
   readonly flaggedChange = output<{ cohortId: string; count: number }>();
 
   // Quiet: each row shows its own "could not load" with a retry.
-  protected readonly mine = this.attendance.myHistory(
-    () => (this.isStudent() ? this.cohortId() : undefined),
-    { quiet: true },
+  protected readonly mine = this.attendance.myHistory(() =>
+    this.isStudent() ? this.cohortId() : undefined,
   );
-  protected readonly all = this.attendance.history(
-    () => (this.isStudent() ? undefined : this.cohortId()),
-    { quiet: true },
+  protected readonly all = this.attendance.history(() =>
+    this.isStudent() ? undefined : this.cohortId(),
   );
   protected readonly current = computed(() => (this.isStudent() ? this.mine : this.all));
   protected readonly flaggedCount = computed(() => this.all.value()?.summary.flaggedCount ?? 0);

@@ -93,6 +93,7 @@ export class GoldenSetProfilePageComponent {
 
   /** Rubric templates ask the ADMIN role in llm-service, not the calibration read code. */
   readonly canManageTemplates = computed(() => this.permissions.can('viewAiRubricTemplates'));
+  readonly canReadGoldenSet = computed(() => this.permissions.can('viewInstitutionalGoldenSet'));
 
   /** Help of the heading of the page. */
   protected readonly help = GOLDEN_SET_PROFILE_HELP_TOPICS;

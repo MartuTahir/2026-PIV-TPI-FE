@@ -68,6 +68,14 @@ function inlineErrorOptions(): { context: HttpContext } {
 }
 
 /**
+ * Options for a call shared with other features: only the screens that show the failure
+ * themselves pass `quiet`, the rest keep the global toast.
+ */
+function quietOptions(quiet: boolean | undefined): { context?: HttpContext } {
+  return quiet ? inlineErrorOptions() : {};
+}
+
+/**
  * Example data-access service for the Courses feature.
  *
  * This is intentionally a minimal scaffolding example. Replace the
@@ -151,11 +159,15 @@ export class CoursesService {
     );
   }
 
-  /** Replaces the invitation code with a custom one chosen by the professor or manager. */
+  /**
+   * Replaces the invitation code with a custom one chosen by the professor or manager.
+   * The code modal explains the failure next to the field, so no global toast.
+   */
   setInvitationCode(cohortId: string, invitationCode: string): Observable<CourseCohortResponse> {
     return this.httpService.put<CourseCohortResponse, SetInvitationCodeRequest>(
       `/course/course-cohorts/${cohortId}/invitation-code`,
       { invitationCode },
+      inlineErrorOptions(),
     );
   }
 
@@ -316,8 +328,8 @@ export class CoursesService {
   /**
    * Declarative query resource to fetch the cohorts of the authenticated user
    * (any role, see {@link getMyCohorts}).
-   * Dynamically tracks signal reads for status, page, and size. `quiet` skips the
-   * global error toast, for screens that show the failure themselves.
+   * Dynamically tracks signal reads for status, page, and size.
+   * `quiet` skips the global toast for a screen that shows the load error itself.
    */
   getMyCohortsResource(
     statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
@@ -335,8 +347,10 @@ export class CoursesService {
       if (status && status !== 'ALL') {
         params.set('status', status);
       }
-      const url = `/course/course-cohorts/me?${params.toString()}`;
-      return options.quiet ? { url, ...inlineErrorOptions() } : url;
+      return {
+        url: `/course/course-cohorts/me?${params.toString()}`,
+        ...quietOptions(options.quiet),
+      };
     });
   }
 
@@ -346,6 +360,7 @@ export class CoursesService {
    * The search term is matched against the institutional email, the
    * principal identifier of the student in the unified padron (BE-2),
    * sourced from the unified ENROLLMENT_REQUESTS entity.
+   * Its callers show the failure (or absorb it), so no global toast.
    */
   getCohortRosterResource(
     cohortId: () => string | null | undefined,
@@ -365,7 +380,10 @@ export class CoursesService {
       if (query) {
         params.set('search', query);
       }
-      return `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`;
+      return {
+        url: `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`,
+        ...inlineErrorOptions(),
+      };
     });
   }
 
@@ -389,85 +407,89 @@ export class CoursesService {
    * Includes fallback to /course-cohorts/me if the direct /course-cohorts/{id} endpoint
    * is not yet available in the backend environment, and recovers course base name
    * when the backend returns it empty, and completes the professors with the staff
-   * assigned after the cohort was created. `quiet` skips the global error toast of every
-   * request, for callers that show the failure themselves.
+   * assigned after the cohort was created.
+   * `quiet` skips the global toast for a screen that shows the load error itself. When the
+   * fallback does not find the cohort either, the original error (403, 404...) reaches the caller.
    */
   getCohortById(id: string, options: { quiet?: boolean } = {}): Observable<CourseCohortDetail> {
-    const errorOptions = (): { context: HttpContext } | undefined =>
-      options.quiet ? inlineErrorOptions() : undefined;
-    const detail$ = this.httpService.get<CourseCohortDetail>(
-      `/course/course-cohorts/${id}`,
-      errorOptions(),
-    );
-    return detail$.pipe(
-      switchMap(cohort => {
-        const needsCourseBaseName = !cohort.courseBaseName && !cohort.settings?.['displayName'];
+    return this.httpService
+      .get<CourseCohortDetail>(`/course/course-cohorts/${id}`, quietOptions(options.quiet))
+      .pipe(
+        switchMap(cohort => {
+          const needsCourseBaseName = !cohort.courseBaseName && !cohort.settings?.['displayName'];
 
-        const nameObs$ = needsCourseBaseName
-          ? this.httpService
-              .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`, errorOptions())
-              .pipe(
-                map(page => page.content.find(c => c.id === id)?.courseBaseName ?? ''),
-                catchError(() => of('')),
-              )
-          : of(cohort.courseBaseName);
+          const nameObs$ = needsCourseBaseName
+            ? this.httpService
+                .get<CourseCohortPageResponse>(
+                  `/course/course-cohorts/me?size=100`,
+                  inlineErrorOptions(),
+                )
+                .pipe(
+                  map(page => page.content.find(c => c.id === id)?.courseBaseName ?? ''),
+                  catchError(() => of('')),
+                )
+            : of(cohort.courseBaseName);
 
-        // The settings only hold the professors chosen when the cohort was created:
-        // the participants endpoint also lists the ones assigned afterwards.
-        return forkJoin({ name: nameObs$, staff: this.getCohortTeachingStaff(id) }).pipe(
-          map(({ name, staff }) => {
-            const profs = cohortTeachingTeam(cohort.settings, staff);
-            const staffChanged = staff.active.length > 0 || staff.withdrawn.length > 0;
-            if (!staffChanged && (cohort.courseBaseName || !name)) {
-              return cohort;
-            }
-            const updatedSettings = cohort.settings ? { ...cohort.settings } : {};
-            if (staffChanged) {
-              updatedSettings['professors'] = profs;
-            }
-            return {
-              ...cohort,
-              courseBaseName: cohort.courseBaseName || name,
-              ...(cohort.settings !== undefined || staffChanged
-                ? { settings: updatedSettings }
-                : {}),
-            };
-          }),
-        );
-      }),
-      catchError(() => {
-        // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
-        // is not yet merged: look up within professor's cohorts (/me).
-        return this.httpService
-          .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`, errorOptions())
-          .pipe(
-            map(page => {
-              const match = page.content.find(c => c.id === id);
-              if (!match) {
-                throw new Error('Curso no encontrado.');
+          // The settings only hold the professors chosen when the cohort was created:
+          // the participants endpoint also lists the ones assigned afterwards.
+          return forkJoin({ name: nameObs$, staff: this.getCohortTeachingStaff(id) }).pipe(
+            map(({ name, staff }) => {
+              const profs = cohortTeachingTeam(cohort.settings, staff);
+              const staffChanged = staff.active.length > 0 || staff.withdrawn.length > 0;
+              if (!staffChanged && (cohort.courseBaseName || !name)) {
+                return cohort;
+              }
+              const updatedSettings = cohort.settings ? { ...cohort.settings } : {};
+              if (staffChanged) {
+                updatedSettings['professors'] = profs;
               }
               return {
-                id: match.id,
-                courseBaseId: '',
-                courseBaseName: match.courseBaseName,
-                status: match.status,
-                startDate: match.startDate,
-                endDate: match.endDate,
-                professorRole: match.professorRole,
-                invitationCode: match.invitationCode,
-                settings: match.settings,
-                aiEnabled: match.aiEnabled,
-                authoringEnabled: match.authoringEnabled,
-                calibrationStatus: match.calibrationStatus,
-                shortDescription: match.shortDescription ?? match.courseBaseShortDescription,
-                longDescription: match.longDescription ?? match.courseBaseLongDescription,
-                courseBaseShortDescription: match.courseBaseShortDescription,
-                courseBaseLongDescription: match.courseBaseLongDescription,
-              } satisfies CourseCohortDetail;
+                ...cohort,
+                courseBaseName: cohort.courseBaseName || name,
+                ...(cohort.settings !== undefined || staffChanged
+                  ? { settings: updatedSettings }
+                  : {}),
+              };
             }),
           );
-      }),
-    );
+        }),
+        catchError((originalError: unknown) => {
+          // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
+          // is not yet merged: look up within professor's cohorts (/me).
+          return this.httpService
+            .get<CourseCohortPageResponse>(
+              `/course/course-cohorts/me?size=100`,
+              inlineErrorOptions(),
+            )
+            .pipe(
+              map(page => {
+                const match = page.content.find(c => c.id === id);
+                if (!match) {
+                  throw originalError;
+                }
+                return {
+                  id: match.id,
+                  courseBaseId: '',
+                  courseBaseName: match.courseBaseName,
+                  status: match.status,
+                  startDate: match.startDate,
+                  endDate: match.endDate,
+                  professorRole: match.professorRole,
+                  invitationCode: match.invitationCode,
+                  settings: match.settings,
+                  aiEnabled: match.aiEnabled,
+                  authoringEnabled: match.authoringEnabled,
+                  calibrationStatus: match.calibrationStatus,
+                  shortDescription: match.shortDescription ?? match.courseBaseShortDescription,
+                  longDescription: match.longDescription ?? match.courseBaseLongDescription,
+                  courseBaseShortDescription: match.courseBaseShortDescription,
+                  courseBaseLongDescription: match.courseBaseLongDescription,
+                } satisfies CourseCohortDetail;
+              }),
+              catchError(() => throwError(() => originalError)),
+            );
+        }),
+      );
   }
 
   /**
@@ -527,7 +549,10 @@ export class CoursesService {
    */
   getMembership(id: string): Observable<CohortMembershipResponse> {
     return this.httpService
-      .get<CohortMembershipResponse>(`/course/course-cohorts/${id}/membership`)
+      .get<CohortMembershipResponse>(
+        `/course/course-cohorts/${id}/membership`,
+        inlineErrorOptions(),
+      )
       .pipe(
         catchError(() => {
           return this.getCohortById(id).pipe(
@@ -554,6 +579,7 @@ export class CoursesService {
   /**
    * Declarative query resource listing the professors already assigned to a
    * course cohort. The cohort id signal drives automatic re-fetches on navigation.
+   * The layout shows the failure in the assignment modal, so no global toast.
    * @param courseCohortId Signal returning the cohort identifier (or undefined).
    */
   listCourseCohortProfessors(
@@ -564,12 +590,16 @@ export class CoursesService {
       if (!id) {
         return undefined;
       }
-      return `/course/course-cohorts/${id}/professors?page=0&size=20&sort=professorId,asc`;
+      return {
+        url: `/course/course-cohorts/${id}/professors?page=0&size=20&sort=professorId,asc`,
+        ...inlineErrorOptions(),
+      };
     });
   }
 
   /**
-   * Assigns a user as professor (write or read-only) to a course cohort.
+   * Assigns a user as professor (write or read-only) to a course cohort. The assignment modal
+   * sends one per professor and sums up the failures itself, so no global toast.
    * @param courseCohortId Identifier of the course cohort to assign the professor to.
    * @param payload Contains the user id and the professor role to grant.
    */
@@ -580,21 +610,21 @@ export class CoursesService {
     return this.httpService.post<CourseCohortProfessorItem, InviteProfessorRequest>(
       `/course/course-cohorts/${courseCohortId}/professors`,
       payload,
+      inlineErrorOptions(),
     );
   }
 
   /**
    * Declarative query resource to fetch the enrollments of a cohort, optionally
    * filtered by status. Used by the "Solicitudes Pendientes" page with a fixed
-   * PENDING filter, but reusable for any status. `quiet` skips the global error toast, for
-   * screens that show the failure themselves.
+   * PENDING filter, but reusable for any status. Every caller shows the load error itself,
+   * so no global toast.
    */
   getCohortEnrollmentsResource(
     cohortIdSignal: () => string | undefined,
     statusSignal?: () => EnrollmentStatus | undefined,
     pageSignal?: () => number,
     sizeSignal?: () => number,
-    options: { quiet?: boolean } = {},
   ): HttpResourceRef<EnrollmentPageResponse | undefined> {
     return this.httpService.resource<EnrollmentPageResponse>(() => {
       const cohortId = cohortIdSignal();
@@ -610,8 +640,10 @@ export class CoursesService {
       if (status) {
         params.set('status', status);
       }
-      const url = `/course/course-cohorts/${cohortId}/enrollments?${params.toString()}`;
-      return options.quiet ? { url, ...inlineErrorOptions() } : url;
+      return {
+        url: `/course/course-cohorts/${cohortId}/enrollments?${params.toString()}`,
+        ...inlineErrorOptions(),
+      };
     });
   }
 
@@ -642,11 +674,15 @@ export class CoursesService {
     );
   }
 
-  /** Reactivates a previously withdrawn enrollment or pending roster participant. */
+  /**
+   * Reactivates a previously withdrawn enrollment or pending roster participant. A one-off
+   * action: the page toasts the failure. The request skips the global toast, which stays silent on validation and access errors.
+   */
   reactivateEnrollment(enrollmentId: string): Observable<EnrollmentResponse> {
     return this.httpService.post<EnrollmentResponse, Record<string, never>>(
       `/course/enrollments/${enrollmentId}/reactivate`,
       {},
+      inlineErrorOptions(),
     );
   }
 
@@ -667,17 +703,28 @@ export class CoursesService {
     );
   }
 
-  /** Reads the effective Courses parameters for one cohort, including its revision. */
+  /**
+   * Reads the effective Courses parameters for one cohort, including its revision.
+   * The parameters page shows the load error itself, so no global toast.
+   */
   getCohortParametersResource(
     cohortId: () => string | null | undefined,
   ): HttpResourceRef<CohortParametersConfiguration | undefined> {
     return this.httpService.resource<CohortParametersConfiguration>(() => {
       const id = cohortId();
-      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/configuration` : undefined;
+      return id
+        ? {
+            url: `/course/course-cohorts/${encodeURIComponent(id)}/configuration`,
+            ...inlineErrorOptions(),
+          }
+        : undefined;
     });
   }
 
-  /** Creates or updates only the cohort parameter overrides supplied by the editor. */
+  /**
+   * Creates or updates only the cohort parameter overrides supplied by the editor.
+   * The editor shows the failure next to the form, so no global toast.
+   */
   patchCohortParameters(
     cohortId: string,
     revision: number,
@@ -686,11 +733,17 @@ export class CoursesService {
     return this.httpService.patch<CohortParametersConfiguration, CohortParametersPatchRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/configuration`,
       payload,
-      { headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` } },
+      {
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+        ...inlineErrorOptions(),
+      },
     );
   }
 
-  /** Removes a cohort override so Courses resolves the current global default again. */
+  /**
+   * Removes a cohort override so Courses resolves the current global default again.
+   * The editor shows the failure next to the form, so no global toast.
+   */
   restoreCohortParameter(
     cohortId: string,
     key: string,
@@ -698,7 +751,7 @@ export class CoursesService {
   ): Observable<CohortParametersConfiguration> {
     return this.httpService.delete<CohortParametersConfiguration>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/configuration/${encodeURIComponent(key)}`,
-      { headers: { 'If-Match': `"${revision}"` } },
+      { headers: { 'If-Match': `"${revision}"` }, ...inlineErrorOptions() },
     );
   }
 
@@ -709,6 +762,7 @@ export class CoursesService {
    * The filter keeps its camelCase name on purpose: query parameters are not
    * converted by `caseConverterInterceptor`, and Courses keeps them camelCase
    * (its snake_case migration renamed HTTP bodies only).
+   * The invitations page shows the load error itself, so no global toast.
    */
   getCohortInvitationRosterResource(
     cohortId: () => string | null | undefined,
@@ -733,21 +787,32 @@ export class CoursesService {
       if (invitationStatus && invitationStatus !== 'ALL') {
         params.set('invitationStatus', invitationStatus);
       }
-      return `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`;
+      return {
+        url: `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`,
+        ...inlineErrorOptions(),
+      };
     });
   }
 
-  /** Counters of every invitation status for one cohort. */
+  /** Counters of every invitation status for one cohort; the page shows the load error itself. */
   getInvitationSummaryResource(
     cohortId: () => string | null | undefined,
   ): HttpResourceRef<InvitationSummary | undefined> {
     return this.httpService.resource<InvitationSummary>(() => {
       const id = cohortId();
-      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/invitations/summary` : '';
+      return id
+        ? {
+            url: `/course/course-cohorts/${encodeURIComponent(id)}/invitations/summary`,
+            ...inlineErrorOptions(),
+          }
+        : '';
     });
   }
 
-  /** Asks Courses to invite every entry nobody invited yet. */
+  /**
+   * Asks Courses to invite every entry nobody invited yet. A one-off action: its failure is the
+   * global toast.
+   */
   sendPendingInvitations(cohortId: string): Observable<SendInvitationsResponse> {
     return this.httpService.post<SendInvitationsResponse, Record<string, never>>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/send`,
@@ -755,7 +820,10 @@ export class CoursesService {
     );
   }
 
-  /** Invites the given entries again, rotating their links. */
+  /**
+   * Invites the given entries again, rotating their links. The page shows which entries were
+   * refused; a failed request is the global toast.
+   */
   resendInvitations(
     cohortId: string,
     rosterEntryIds: string[],
@@ -786,6 +854,7 @@ export class CoursesService {
     return mapBlobProblem(
       this.httpService.getBlob(
         `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/report/csv${query ? `?${query}` : ''}`,
+        inlineErrorOptions(),
       ),
       this.i18n,
     );
