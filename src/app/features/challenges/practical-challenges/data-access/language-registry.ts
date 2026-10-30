@@ -45,6 +45,8 @@ export interface LanguageDefinition {
   readonly privateTestFile?: string;
   readonly testExtension: string;
   readonly testNamePattern: RegExp | null;
+  /** Exact file-name endings the backend treats as test sources. */
+  readonly testNameEndings: readonly string[];
   readonly scaffolding: readonly { readonly path: string; readonly content: string }[];
   readonly setupPaths: Readonly<Record<TemplateFileKind, string>>;
   readonly setupExamples: Readonly<Record<TemplateFileKind, string>>;
@@ -89,6 +91,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     testFile: 'MainTest.java',
     testExtension: '.java',
     testNamePattern: null,
+    testNameEndings: ['Test.java', 'Tests.java', 'IT.java'],
     scaffolding: (['readme', 'pom', 'main', 'test-public', 'test-private'] as const).map(kind => ({
       path: buildFilePath(kind, EXAMPLE_FILE_NAME[kind]),
       content: buildFileContent(kind),
@@ -124,6 +127,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     privateTestFile: 'index.spec.js',
     testExtension: '.test.js',
     testNamePattern: /\.(test|spec)\.js$/i,
+    testNameEndings: ['.test.js', '.spec.js', '.test.mjs', '.spec.mjs', '.test.cjs', '.spec.cjs'],
     setupPaths: {
       readme: 'README.md',
       pom: 'package.json',
@@ -195,6 +199,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     testFile: '',
     testExtension: '',
     testNamePattern: null,
+    testNameEndings: [],
     // A SQL challenge has no project: its template is the statement, an optional starter and the key.
     scaffolding: [
       { path: 'README.md', content: '# Challenge\n\nDescribe the task and the tables involved.\n' },
@@ -244,6 +249,7 @@ export function languageDefinition(
       testFile: '',
       testExtension: '',
       testNamePattern: null,
+      testNameEndings: [],
       scaffolding: [],
       setupPaths: {
         readme: 'README.md',

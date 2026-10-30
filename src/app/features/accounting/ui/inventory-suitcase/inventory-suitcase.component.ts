@@ -84,6 +84,8 @@ export type SuitcaseDragData =
 export class InventorySuitcaseComponent {
   /** Name of the backpack, e.g. "Maleta de Angular Avanzado". */
   readonly label = input.required<string>();
+  /** Menu layout: backpack beside its compartments when the container has enough room. */
+  readonly horizontal = input(false);
   readonly backpack = input.required<CourseBackpack>();
   readonly model = input<ItemModelBuilder | null>(null);
   readonly stashMove = input<StashMove | null>(null);

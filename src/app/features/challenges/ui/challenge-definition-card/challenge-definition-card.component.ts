@@ -20,7 +20,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
-import { ProgrammingLanguage } from '../../practical-challenges/data-access/practical-challenges.models';
 import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
 import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyCompositionSummaryComponent } from '../../practical-challenges/ui/technology-composition-summary/technology-composition-summary.component';
@@ -78,14 +77,6 @@ export class ChallengeDefinitionCardComponent {
   readonly descriptionError = input('');
   readonly typeError = input('');
   readonly difficultyError = input('');
-
-  /**
-   * Whether the modality is asked. SQL has a single modality, the query, and the kind of task is
-   * picked in the SQL setup, so its field would only repeat it.
-   */
-  readonly asksModality = computed(
-    () => this.programmingLanguage() !== String(ProgrammingLanguage.Sql),
-  );
 
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();

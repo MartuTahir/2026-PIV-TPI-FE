@@ -63,14 +63,14 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(elementOf(fixture).querySelector('.practical-only')).toBeNull();
   });
 
-  it('does not ask for the modality of an SQL challenge, which the SQL setup picks', () => {
+  it('asks for the modality of an SQL challenge too, which can be a query or an inline type', () => {
     component.programmingLanguage.set('JAVA');
     fixture.detectChanges();
     expect(elementOf(fixture).querySelector('#modality')).not.toBeNull();
 
     component.programmingLanguage.set('SQL');
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('#modality')).toBeNull();
+    expect(elementOf(fixture).querySelector('#modality')).not.toBeNull();
     expect(elementOf(fixture).querySelector('app-technology-selector')).not.toBeNull();
   });
 

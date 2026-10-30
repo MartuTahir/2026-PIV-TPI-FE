@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
@@ -9,7 +9,80 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
-import { IntegrityReviewDetailPageComponent } from './integrity-review-detail-page.component';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  IntegrityReviewDetailPageComponent,
+  integrityContactErrorKey,
+  resolutionErrorKey,
+} from './integrity-review-detail-page.component';
+
+describe('integrity rejection selection', () => {
+  const raw = (status: number, body: Record<string, unknown>): HttpErrorResponse =>
+    new HttpErrorResponse({ status, error: { status, ...body } });
+  const wrapped = (status: number, body: Record<string, unknown>): ApiError =>
+    new ApiError(
+      {
+        type: 'about:blank',
+        status,
+        title: '',
+        detail: 'diagnostic',
+        instance: '',
+        requestId: '',
+        params: {},
+        ...body,
+      },
+      null,
+    );
+  it.each([raw, wrapped])(
+    'separates a resolved alert from an unknown conflict in both HTTP representations',
+    make => {
+      const resolved = make(409, { code: 'THEORY_INTEGRITY_FLAG_RESOLVED' });
+      const conflict = make(409, { code: 'CONFLICT', detail: 'la alerta ya fue resuelta' });
+      expect(integrityContactErrorKey(resolved)).toBe('integrityContactUi.resolved');
+      expect(resolutionErrorKey(resolved)).toBe('errors.byCode.THEORY_INTEGRITY_FLAG_RESOLVED');
+      expect(integrityContactErrorKey(conflict)).toBe('integrityContactUi.conflict');
+      expect(resolutionErrorKey(conflict)).toBe('integrityResolution.errors.conflict');
+      expect(integrityContactErrorKey(make(403, {}))).toBe('integrityContactUi.forbidden');
+      expect(resolutionErrorKey(make(403, {}))).toBe('integrityResolution.errors.forbidden');
+      expect(integrityContactErrorKey(make(404, {}))).toBe('integrityContactUi.notAvailable');
+      expect(resolutionErrorKey(make(404, {}))).toBe('integrityResolution.errors.notFound');
+    },
+  );
+  it.each([raw, wrapped])(
+    'uses field rules for validation and does not label every server failure uncertain',
+    make => {
+      expect(
+        integrityContactErrorKey(
+          make(400, {
+            errors: [
+              {
+                field: 'message',
+                code: 'VALIDATION_TOO_LONG',
+                params: { rule: 'integrity.message.too_long', max: 500 },
+              },
+            ],
+          }),
+        ),
+      ).toBe('integrityContactUi.invalid');
+      expect(
+        integrityContactErrorKey(
+          make(400, {
+            errors: [
+              { field: 'message', code: 'UNKNOWN', params: { rule: 'unknown.future_rule' } },
+            ],
+          }),
+        ),
+      ).toBe('integrityContactUi.operationFailed');
+      expect(integrityContactErrorKey(make(500, {}))).toBe('integrityContactUi.operationFailed');
+      expect(integrityContactErrorKey(make(0, {}))).toBe('integrityContactUi.uncertain');
+    },
+  );
+  it('keeps a non-HTTP failure contextual instead of diagnosing a network outage', () => {
+    expect(integrityContactErrorKey(new Error('local error'))).toBe(
+      'integrityContactUi.operationFailed',
+    );
+  });
+});
 
 const RESOLUTION: IntegrityResolution = {
   flagId: 'f-1',
@@ -180,7 +253,8 @@ describe('IntegrityReviewDetailPageComponent', () => {
 
     const dismissed = flagSection(host, 'Salió del examen');
     expect(dismissed.querySelector('app-integrity-flag-actions')).toBeNull();
-    expect(dismissed.querySelector('button')).toBeNull();
+    expect(buttonWith(dismissed, 'Actualizar historial')).toBeTruthy();
+    expect(buttonWith(dismissed, 'Descartar')).toBeUndefined();
   });
 
   it('a confirmed discard sends the PATCH for that alert and reloads the review (HU116)', () => {
@@ -197,6 +271,18 @@ describe('IntegrityReviewDetailPageComponent', () => {
     request.flush(RESOLUTION);
     fixture.detectChanges();
 
+    expect(reload).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('reconciles an uncertain resolution with the server without repeating the write', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    discardFirstAlert(host);
+    http.expectOne(req => req.method === 'PATCH').error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'No pudimos confirmar la resolución de la alerta.',
+    );
     expect(reload).toHaveBeenCalledTimes(1);
     http.verify();
   });
@@ -223,7 +309,19 @@ describe('IntegrityReviewDetailPageComponent', () => {
     discardFirstAlert(host);
     http
       .expectOne(req => req.method === 'PATCH')
-      .flush({ code: 'reason.invalid' }, { status: 400, statusText: 'Bad Request' });
+      .flush(
+        {
+          code: 'BAD_REQUEST',
+          errors: [
+            {
+              field: 'reason',
+              code: 'VALIDATION_REQUIRED',
+              params: { rule: 'integrity.reason.required', min: 10 },
+            },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
     fixture.detectChanges();
 
     expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(

@@ -1862,6 +1862,60 @@ describe('ChallengeContentPageComponent', () => {
     expect(files[2].content).toContain('# Suma');
   });
 
+  it('authors an inline challenge on the main source of its language', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.BugHunting,
+      language: 'JAVASCRIPT',
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [
+      { path: 'src/index.js', content: 'a\nb\nc\n' },
+    ];
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.inlineSource()).toBe('a\nb\nc\n');
+
+    fixture.componentInstance.onInlineKey({
+      type: ChallengeType.BugHunting,
+      scoringMode: 'ALL_OR_NOTHING',
+      answerMode: 'OPTIONS',
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
+      blanks: [],
+    });
+
+    const key = fixture.componentInstance
+      .draft()
+      .find(file => file.path === 'tests/answer-key.yml');
+    expect((JSON.parse(key?.content ?? '{}') as { source: string }).source).toBe('src/index.js');
+  });
+
+  it('authors an SQL inline challenge on its starter script', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.CodeCompletion,
+      language: 'SQL',
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [];
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isInline()).toBe(true);
+    expect(fixture.componentInstance.isSql()).toBe(false);
+    fixture.componentInstance.onInlineSource('SELECT /*@blank id=col@*/ FROM t;');
+
+    const draft = fixture.componentInstance.draft();
+    expect(draft.find(file => file.path === 'starter.sql')?.content).toBe(
+      'SELECT /*@blank id=col@*/ FROM t;',
+    );
+    const key = draft.find(file => file.path === 'tests/answer-key.yml');
+    expect((JSON.parse(key?.content ?? '{}') as { source: string }).source).toBe('starter.sql');
+  });
+
   it('adopts the refs of the template at seeding and those of the repository after a save', () => {
     serviceStub.challenge.hasValue = (): boolean => true;
     serviceStub.challenge.value = (): unknown => ({

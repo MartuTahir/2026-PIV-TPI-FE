@@ -572,6 +572,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return refused?.settings === this.settings() ? refused.fields : [];
   });
 
+  /** The engine's item refusal stays next to the switch until the submitted settings change. */
+  readonly itemsRefusalMessage = computed(() => {
+    this.i18n.lang();
+    return this.refusedSettingsFields().some(
+      field => field === 'itemsAllowed' || field === 'allowedItemEffects',
+    )
+      ? this.i18n.t('challengeSettings.validation.effectsRefused')
+      : '';
+  });
+
   /** Score scale of the form: the threshold has to stay inside it. */
   readonly maximumThreshold = computed(() => this.settings().maxScore);
 
@@ -1302,7 +1312,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     type: PracticalChallengeType,
   ): [language: string | undefined, frontendKind: string | undefined] {
     const language = fixedLanguageOf(type) ?? this.programmingLanguage();
-    if (language !== String(ProgrammingLanguage.Java)) return [language, undefined];
+    // Refactoring is a single-project challenge: it never carries a frontend.
+    if (
+      type === PracticalChallengeType.Refactoring ||
+      language !== String(ProgrammingLanguage.Java)
+    ) {
+      return [language, undefined];
+    }
     const frontendKind = this.frontendKind();
     return [undefined, frontendKind === 'none' ? undefined : frontendKind];
   }

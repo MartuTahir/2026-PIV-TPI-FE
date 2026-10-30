@@ -1,4 +1,7 @@
 import { I18nPort } from '../../../../core/i18n';
+import { errorBody, errorCode, errorCodeMessage, errorStatus } from '../../../../core/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { parseBackendError } from './theory-bank.models';
 import { reasonError } from './correction-grading';
 import { gradeError, typedCents } from './grade-input';
 import { formatCents, toScaleCents } from './grade-scale';
@@ -13,6 +16,44 @@ import {
 
 /** Largest batch the back accepts (cap of 100). */
 export const BULK_BATCH_SIZE = 100;
+
+const BULK_ERROR_CODES: ReadonlySet<string> = new Set([
+  'EXPIRED',
+  'NOT_FOUND',
+  'INVALID_POINTS',
+  'RECALCULATION_PENDING',
+  'THEORY_CORRECTION_STATE_CONFLICT',
+  'THEORY_CORRECTION_INVALID_REQUEST',
+]);
+
+/** The cause of a rejected batch comes from its contract, never from its legacy sentence. */
+export function bulkBatchError(error: unknown, i18n: I18nPort): string {
+  if (httpStatusOf(error) === null) return i18n.t('rectifyAnswers.bulk.operationFailed');
+  if (errorCode(error) === 'THEORY_CORRECTION_BULK_TOO_LARGE') {
+    const params = errorBody(error)?.['params'];
+    const max =
+      params && typeof params === 'object' ? (params as Record<string, unknown>)['max'] : undefined;
+    return typeof max === 'number' && Number.isSafeInteger(max) && max > 0
+      ? i18n.t('rectifyAnswers.bulk.batchErrorTooLarge', { max })
+      : i18n.t('rectifyAnswers.bulk.batchLimitUnknown');
+  }
+  const known = errorCodeMessage(error, i18n);
+  if (known) return known;
+  if (errorStatus(error) === 400) {
+    const fields = Object.values(parseBackendError(i18n, error).fieldErrors);
+    return [...new Set([i18n.t('rectifyAnswers.bulk.batchErrorRejected'), ...fields])].join(' ');
+  }
+  const key =
+    (
+      {
+        0: 'rectifyAnswers.bulk.batchNetworkError',
+        403: 'rectifyAnswers.bulk.forbidden',
+        404: 'rectifyAnswers.bulk.notAvailable',
+        409: 'rectifyAnswers.bulk.conflict',
+      } as Readonly<Record<number, string>>
+    )[errorStatus(error)] ?? 'rectifyAnswers.bulk.operationFailed';
+  return i18n.t(key);
+}
 
 /** Splits the correction ids into batches of at most the given size (100 by default). */
 export function chunkCorrectionIds(
@@ -174,7 +215,7 @@ export function summarizeBulkErrors(
 
   for (const item of results) {
     if (item.status === 'FAILED') {
-      const code = item.error ?? 'unknown';
+      const code = item.error && BULK_ERROR_CODES.has(item.error) ? item.error : 'unknown';
       counts.set(code, (counts.get(code) ?? 0) + 1);
     }
   }

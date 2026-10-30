@@ -600,7 +600,7 @@ describe('ChallengeCreatePageComponent', () => {
       'course-base-1',
       PracticalChallengeType.Refactoring,
       DESTINATION_COHORT_ID,
-      undefined,
+      'JAVA',
       undefined,
       JAVA_COMPOSITION,
     );
