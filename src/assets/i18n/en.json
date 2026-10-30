@@ -2985,10 +2985,10 @@
     },
     "remove": "Archive",
     "loadContent": "Add content",
-    "editQuestions": "Edit questions",
+    "editQuestions": "Edit quiz",
     "quizEdit": {
       "title": "Quiz",
-      "action": "Edit questions",
+      "action": "Edit quiz",
       "archived": "This challenge is archived: its questions can no longer be edited."
     },
     "create": "Create challenge",
@@ -4846,7 +4846,9 @@
         "penaltyYes": "Subtracts what the question is worth",
         "penaltyNo": "Worth 0"
       },
-      "previousStep": "Back to the previous step"
+      "previousStep": "Back to the previous step",
+      "classicOnly": "Classic only",
+      "classicOnlyHint": "It has long text or code: it does not fit the arcade, so the student answers it in the Classic view."
     },
     "back": "Challenge catalog",
     "title": "My quiz",
@@ -4854,11 +4856,16 @@
       "title": "Edit quiz",
       "loading": "Loading the quiz…",
       "attemptsTitle": "This quiz already has attempts",
-      "attempts": "In progress: {{ open }} · Submitted: {{ submitted }}. They keep their version and grade; the next attempts get the one you save.",
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
-      "backToCatalog": "Back to the challenges"
+      "backToCatalog": "Back to the challenges",
+      "submittedCount": "This quiz has {{ count }} submissions.",
+      "submittedCountOne": "This quiz has 1 submission.",
+      "openCount": "{{ count }} open attempts keep the questions and points they started with.",
+      "openCountOne": "1 open attempt keeps the questions and points it started with.",
+      "addingQuestions": "Adding questions does not change the grades already given: attempts started afterwards get them.",
+      "correctingKey": "Correcting a question's answer key recalculates the grades of its submissions: they can go up or down. Before saving you will see how many."
     },
     "information": {
       "title": "Quiz information",
@@ -7695,7 +7702,7 @@
       "presetPlaceholder": "Choose a rubric...",
       "defaultOption": "{{ title }} (recommended)",
       "fieldLabel": "Grading criterion for the AI (optional)",
-      "fieldHint": "The AI applies it when it suggests a grade. It is separate from the rubric above, which whoever grades reads. The student never sees it.",
+      "fieldHint": "The AI applies it when it suggests a grade. It is separate from the rubric, which whoever grades reads. The student never sees it.",
       "fieldPlaceholder": "What a good answer has to say and how the grade is split",
       "improve": "Improve with AI",
       "suggesting": "Asking the assistant for a proposal...",
@@ -7885,7 +7892,8 @@
           "incorrect": "Incorrect",
           "penalized": "Incorrect, with a penalty",
           "pending": "Pending correction"
-        }
+        },
+        "manuallyAdjusted": "Grade adjusted by the professor"
       },
       "result": {
         "title": "Result",
@@ -19115,7 +19123,7 @@
     "gapN": "Gap",
     "removeGap": "Remove gap",
     "markCorrectForGap": "Mark as the correct answer for this gap",
-    "openTitle": "Prompt and rubric",
+    "openTitle": "Open answer",
     "openHelp": "You grade it: the quiz is graded later.",
     "aiCorrectionLabel": "Correct with AI",
     "aiCorrectionHint": "The AI suggests a score and feedback for each answer; you decide in the correction queue.",
@@ -19246,7 +19254,6 @@
       "mwMismatch": "The number of «_» markers ({{ markers }}) does not match the configured gaps ({{ gaps }}).",
       "mwGapMinOptions": "Gap {{ n }} needs at least 2 options.",
       "mwGapBlank": "In gap {{ n }}, some options are not filled in.",
-      "openMissingPrompt": "The prompt is missing.",
       "clozeMissingText": "The text with the blanks is missing.",
       "clozeNoBlanks": "The text has no blanks: write _ where each blank goes.",
       "clozeCountMismatch": "Blanks in the text: {{ count }}; configured blanks: {{ rows }}. Check the text.",
@@ -19272,7 +19279,10 @@
       "WEIGHTED": "With weights"
     },
     "partialLabel": "Give a partial score for each right answer",
-    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
+    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
+    "openManualHint": "The statement is the prompt: the student reads it and you grade the answer.",
+    "correctorTitle": "For the corrector (AI)",
+    "correctorSummary": "It comes from the AI or from the import. Review it before saving."
   },
   "contentPage": {
     "editStatement": "Edit statement",
@@ -19474,7 +19484,11 @@
       "plankTake": "Take «{{ word }}» (E)",
       "plankBring": "Bring a plank"
     },
-    "roleDescription": "walkway"
+    "roleDescription": "walkway",
+    "rewardCalculating": "Calculating your coins…",
+    "rewardHeading": "Rewards",
+    "rewardCoins": "coins",
+    "rewardLives": "lives"
   },
   "arcadeAssets": {
     "scene": {
@@ -22148,6 +22162,12 @@
         "course_cohort": {
           "not_member": "You are not a teacher with edit permission in the course of this challenge",
           "mismatch": "This challenge is already published in another course"
+        },
+        "points": {
+          "has_attempts": "There are open attempts: the scores they have already seen stay frozen. Close those attempts before changing the scores. Existing submissions are recalculated and their grade may go up or down."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "There are open attempts: the type of a question cannot change until they close. You can fix the key without changing the type."
         }
       },
       "item_import": {
@@ -22424,7 +22444,30 @@
       "question": "Question {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recalculations",
       "recalculationsOne": "1 recalculation",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "confirmQuiz": "Confirm and recalculate",
+      "studentsTitle": "Submissions whose grade changes",
+      "increased": "{{ count }} submissions go up.",
+      "increasedOne": "1 submission goes up.",
+      "decreased": "{{ count }} submissions go down.",
+      "decreasedOne": "1 submission goes down.",
+      "unchanged": "{{ count }} submissions stay the same.",
+      "unchangedOne": "1 submission stays the same.",
+      "passedToFailed": "Pass to fail: {{ count }}.",
+      "passedToFailedOne": "Pass to fail: 1.",
+      "failedToPassed": "Fail to pass: {{ count }}.",
+      "failedToPassedOne": "Fail to pass: 1.",
+      "incompatible": "{{ count }} submissions cannot be recalculated.",
+      "incompatibleOne": "1 submission cannot be recalculated.",
+      "manualTotal": "{{ count }} submissions have a total grade set by hand: it is kept and left for you to decide.",
+      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide.",
+      "studentsCaption": "Grades per submission",
+      "studentsDelivery": "Submission",
+      "studentsPrevious": "Previous grade",
+      "studentsNext": "New grade",
+      "studentsNoGrade": "No grade",
+      "studentsManualTotal": "Manual grade kept",
+      "studentsMore": "{{ count }} more, not listed."
     },
     "categories": {
       "manage": "Categories",
@@ -22481,7 +22524,9 @@
       "noMatch": "No results for “{{ q }}”",
       "editorTitle": "Categories",
       "savedNoVersion": "The categories were saved. The question stays in version {{ number }}.",
-      "assignFailedDetail": "The question categories could not be updated. Review the selection and try again."
+      "assignFailedDetail": "The question categories could not be updated. Review the selection and try again.",
+      "prevPage": "Previous categories",
+      "nextPage": "More categories"
     },
     "questionsNoun": "questions",
     "clearSearchLabel": "Clear the search",
@@ -22683,7 +22728,21 @@
     "correctOne": "{{ correct }} of {{ total }} question correct",
     "correctMany": "{{ correct }} of {{ total }} questions correct",
     "detail": "Detail by question",
-    "points": "{{ points }} pts"
+    "points": "{{ points }} pts",
+    "reward": {
+      "title": "Attempt reward",
+      "heading": "Rewards",
+      "correcting": "Correcting your submission…",
+      "settling": "Calculating your coins and lives…",
+      "coinsLabel": "Coins",
+      "livesLabel": "Lives",
+      "xpLabel": "XP",
+      "adjusted": "Grade change adjustment",
+      "nothing": "Your submission did not change your coins or lives.",
+      "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
+      "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed."
+    },
+    "manuallyAdjusted": "Grade adjusted by the professor"
   },
   "quizList": {
     "gradeScaleRange": "0 to {{ max }}",
@@ -22719,7 +22778,9 @@
     "emptyTitle": "You have no theoretical challenges yet",
     "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
     "open": "Open",
-    "openNamed": "Open {{ title }}"
+    "openNamed": "Open {{ title }}",
+    "editQuiz": "Edit quiz",
+    "editQuizNamed": "Edit the quiz of {{ title }}"
   },
   "presentationMode": {
     "legend": "Play mode",
@@ -22727,7 +22788,8 @@
     "classicDescription": "The questions one at a time, on a simple screen.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
-    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
+    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?",
+    "arcadeBlocked": "This quiz has long questions or code: it can only be answered in Classic mode."
   },
   "typewriter": {
     "saved": "Answer saved: {{ text }}",
@@ -22770,7 +22832,8 @@
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "corrections": "Pending grading",
-    "integrity": "Integrity review"
+    "integrity": "Integrity review",
+    "recalculation": "Recalculation conflicts"
   },
   "teacherAppeals": {
     "title": "Pending appeals",
@@ -30050,6 +30113,130 @@
       "previous": "Previous recommendation",
       "next": "Next recommendation",
       "page": "Recommendation {{page}}"
+    }
+  },
+  "recalculationConflicts": {
+    "title": "Recalculation conflicts",
+    "subtitle": "When a change to the questions recalculates grades, it can clash with a grade you set by hand or with a manual score. Resolve them here. The student does not appear on this screen.",
+    "emptyTitle": "No pending conflicts",
+    "emptyDescription": "When a recalculation clashes with a grade or score of yours, you will see it here.",
+    "loading": "Looking for recalculation conflicts…",
+    "loadErrorTitle": "We could not load the conflicts",
+    "loadErrorDescription": "Check your connection and try again.",
+    "retry": "Retry",
+    "errorTitle": "We could not save your decision",
+    "resolveFailed": "The decision was not applied. Check the list: if the conflict is gone, it was resolved somewhere else.",
+    "keptNotice": "You kept your grade.",
+    "usedCalculatedNotice": "The grade went back to the calculated one.",
+    "totalGrades": {
+      "title": "Total grades set by hand",
+      "description": "A recalculation proposes another total grade for these attempts. Choose which one stays in force.",
+      "attempt": "Attempt {{ id }}",
+      "content": "Content {{ id }}",
+      "yours": "Your grade: {{ grade }}",
+      "calculated": "Calculated grade: {{ grade }}",
+      "keep": "Keep my grade",
+      "keepAria": "Keep my grade for attempt {{ id }}",
+      "useCalculated": "Go back to the calculated one",
+      "useCalculatedAria": "Go back to the calculated grade for attempt {{ id }}",
+      "keepTitle": "Keep your grade?",
+      "keepMessage": "The grade you set by hand stays in force and the recalculation does not change it. The decision is recorded.",
+      "useCalculatedTitle": "Go back to the calculated grade?",
+      "useCalculatedMessage": "The grade set by hand is replaced by the calculated one, and the student sees the change. The decision is recorded.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
+    "points": {
+      "title": "Manual scores above the new maximum",
+      "description": "A recalculation lowered the maximum of these answers and your score no longer fits. Grade them again from the correction queue.",
+      "answer": "Answer {{ id }}",
+      "yours": "Your score: {{ points }}",
+      "newMax": "New maximum: {{ points }}",
+      "currentMax": "Current maximum: {{ points }}",
+      "hint": "Your score is above the new maximum, so the answer has to be graded again.",
+      "goCorrections": "Go to pending grading"
+    }
+  },
+  "teacherAttempt": {
+    "title": "Attempt delivery",
+    "back": "Back to grades",
+    "loading": "Loading the delivery...",
+    "loadErrorTitle": "We could not open the delivery",
+    "loadError": "The theoretical challenges service did not respond. Try again in a while.",
+    "retry": "Retry",
+    "summary": "Delivery summary",
+    "student": "Student",
+    "studentUnknown": "Student without a name available",
+    "status": {
+      "OPEN": "In progress",
+      "DEADLINE_PASSED": "Expired without delivery",
+      "UNDER_REVIEW": "Under review",
+      "GRADED": "Graded",
+      "NO_ANSWERS": "No answers",
+      "CORRECTION_EXPIRED": "Correction expired",
+      "CLOSED_BY_ENGINE": "Closed by the engine",
+      "LATE_REJECTED": "Late delivery rejected"
+    },
+    "effectiveGrade": "Effective total grade",
+    "manuallyAdjusted": "Grade adjusted by the professor",
+    "savedTitle": "Changes saved",
+    "saved": "The grade was recorded in the rectification history.",
+    "questionsTitle": "Questions",
+    "answerHidden": "This delivery does not show the answer key.",
+    "question": "Question {{ number }}",
+    "studentAnswer": "Student answer",
+    "answerKey": "Key",
+    "points": "{{ obtained }} of {{ possible }}",
+    "pointsPending": "No points out of {{ possible }}",
+    "noCorrection": "This question has no correction that can be changed from here.",
+    "feedback": "Feedback to the student",
+    "pointsLabel": "Points (maximum {{ max }})",
+    "preview": {
+      "title": "Grade preview",
+      "pending": "Unapplied changes",
+      "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "firstGrade": "With these points the total grade would be {{ to }}.",
+      "noChanges": "No changes to the points.",
+      "manualTitle": "The professor adjusted the grade",
+      "manualNote": "Changing a question does not modify the adjusted grade. This preview does not change the grade until you correct it."
+    },
+    "rectify": {
+      "title": "Correct the grade"
+    },
+    "totalLabel": "Total grade (out of {{ max }})",
+    "reasonLabel": "Reason for the change",
+    "reasonHint": "Optional. It is kept in the rectification history.",
+    "actions": {
+      "discard": "Discard",
+      "correct": "Correct",
+      "saving": "Saving..."
+    },
+    "rectifications": {
+      "title": "Rectification history",
+      "empty": "There have been no rectifications yet.",
+      "change": "{{ previous }} → {{ next }}",
+      "noReason": "no reason given",
+      "actor": "Teacher",
+      "origin": {
+        "MANUAL_UPDATE": "Question points",
+        "TOTAL_ADJUSTMENT": "Total grade adjusted",
+        "RECALCULATION": "Recalculated",
+        "INTEGRITY": "Integrity",
+        "OTHER": "Grade change"
+      }
+    },
+    "errors": {
+      "title": "The correction was not saved",
+      "invalid": "Check this value.",
+      "saveFailed": "We could not save the changes. Check the data and try again.",
+      "pointsRange": "Points must be between 0 and {{ max }}.",
+      "totalRange": "The total grade must be between 0 and {{ max }}."
+    },
+    "leave": {
+      "title": "Leave with unapplied changes",
+      "message": "You have changes you did not correct. If you leave now they are lost.",
+      "confirm": "Leave anyway",
+      "cancel": "Keep editing"
     }
   }
 }

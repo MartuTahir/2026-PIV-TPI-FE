@@ -2986,10 +2986,10 @@
     },
     "remove": "Arquivar",
     "loadContent": "Carregar conteúdo",
-    "editQuestions": "Editar perguntas",
+    "editQuestions": "Editar questionário",
     "quizEdit": {
       "title": "Questionário",
-      "action": "Editar perguntas",
+      "action": "Editar questionário",
       "archived": "Este desafio está arquivado: suas perguntas não poderão mais ser editadas."
     },
     "create": "Criar desafio",
@@ -4846,7 +4846,9 @@
         "penaltyYes": "Subtrai o que a pergunta vale",
         "penaltyNo": "Vale 0"
       },
-      "previousStep": "Voltar ao passo anterior"
+      "previousStep": "Voltar ao passo anterior",
+      "classicOnly": "Somente Clássico",
+      "classicOnlyHint": "Tem texto longo ou código: não cabe no arcade, então o aluno responde na vista Clássica."
     },
     "back": "Catálogo de Desafios",
     "title": "Meu questionário",
@@ -4854,11 +4856,16 @@
       "title": "Editar questionário",
       "loading": "Carregando o questionário…",
       "attemptsTitle": "Este questionário já tem tentativas",
-      "attempts": "Em andamento: {{ open }} · Entregues: {{ submitted }}. Mantêm a versão e a nota; as próximas tentativas recebem a que você salvar.",
       "failedTitle": "Não foi possível carregar o questionário",
       "failed": "Tente novamente em alguns instantes. Se o problema persistir, volte para a lista.",
       "retry": "Tentar novamente",
-      "backToCatalog": "Voltar aos desafios"
+      "backToCatalog": "Voltar aos desafios",
+      "submittedCount": "Este questionário tem {{ count }} entregas.",
+      "submittedCountOne": "Este questionário tem 1 entrega.",
+      "openCount": "{{ count }} tentativas abertas mantêm as perguntas e pontuações com que começaram.",
+      "openCountOne": "1 tentativa aberta mantém as perguntas e pontuações com que começou.",
+      "addingQuestions": "Adicionar perguntas não muda as notas já dadas: as tentativas iniciadas depois as recebem.",
+      "correctingKey": "Corrigir o gabarito de uma pergunta recalcula as notas das suas entregas: podem subir ou cair. Antes de salvar você verá quantas."
     },
     "information": {
       "title": "Informações do questionário",
@@ -7694,7 +7701,7 @@
       "presetPlaceholder": "Escolha uma rubrica...",
       "defaultOption": "{{ title }} (recomendada)",
       "fieldLabel": "Critério de correção para a IA (opcional)",
-      "fieldHint": "É aplicado pela IA ao sugerir uma nota. É à parte da rubrica acima, que quem corrige lê. O aluno nunca o vê.",
+      "fieldHint": "É aplicado pela IA ao sugerir uma nota. É à parte da rubrica, que quem corrige lê. O aluno nunca o vê.",
       "fieldPlaceholder": "O que uma boa resposta precisa dizer e como a nota é distribuída",
       "improve": "Melhorar com IA",
       "suggesting": "Pedindo uma proposta ao assistente...",
@@ -7884,7 +7891,8 @@
           "incorrect": "Incorreto",
           "penalized": "Incorreto, com penalidade",
           "pending": "Correção pendente"
-        }
+        },
+        "manuallyAdjusted": "Nota ajustada pelo professor"
       },
       "result": {
         "title": "Resultado",
@@ -19113,7 +19121,7 @@
     "gapN": "Lacuna",
     "removeGap": "Excluir lacuna",
     "markCorrectForGap": "Marcar como resposta correta para esta lacuna",
-    "openTitle": "Enunciado e rubrica",
+    "openTitle": "Resposta aberta",
     "openHelp": "Você a corrige: o questionário é corrigido depois.",
     "aiCorrectionLabel": "Corrigir com IA",
     "aiCorrectionHint": "A IA sugere uma nota e um retorno para cada resposta; você decide na fila de correção.",
@@ -19244,7 +19252,6 @@
       "mwMismatch": "A quantidade de marcadores «_» ({{ markers }}) não coincide com as lacunas configuradas ({{ gaps }}).",
       "mwGapMinOptions": "A lacuna {{ n }} precisa de pelo menos 2 opções.",
       "mwGapBlank": "Na lacuna {{ n }}, faltam completar opções.",
-      "openMissingPrompt": "Falta o enunciado.",
       "clozeMissingText": "Falta o texto com as lacunas.",
       "clozeNoBlanks": "O texto não tem lacunas: escreva _ onde fica cada lacuna.",
       "clozeCountMismatch": "Lacunas no texto: {{ count }}; lacunas configuradas: {{ rows }}. Revise o texto.",
@@ -19270,7 +19277,10 @@
       "WEIGHTED": "Com pesos"
     },
     "partialLabel": "Dar pontuação parcial para cada acerto",
-    "partialDescription": "Se você desativar, só soma se marcar exatamente todas as corretas. Nos dois casos, uma incorreta anula a pergunta."
+    "partialDescription": "Se você desativar, só soma se marcar exatamente todas as corretas. Nos dois casos, uma incorreta anula a pergunta.",
+    "openManualHint": "O enunciado é a consigna: o aluno o lê e você corrige a resposta.",
+    "correctorTitle": "Para o corretor (IA)",
+    "correctorSummary": "Vem da IA ou da importação. Revise antes de salvar."
   },
   "contentPage": {
     "statementPreviewLabel": "Pré-visualização do enunciado",
@@ -19472,7 +19482,11 @@
       "plankTake": "Tirar «{{ word }}» (E)",
       "plankBring": "Traga uma prancha"
     },
-    "roleDescription": "passarela"
+    "roleDescription": "passarela",
+    "rewardCalculating": "Calculando suas moedas…",
+    "rewardHeading": "Recompensas",
+    "rewardCoins": "moedas",
+    "rewardLives": "vidas"
   },
   "arcadeAssets": {
     "scene": {
@@ -22146,6 +22160,12 @@
         "course_cohort": {
           "not_member": "Você não é docente com permissão de edição no curso deste desafio",
           "mismatch": "Este desafio já está publicado em outro curso"
+        },
+        "points": {
+          "has_attempts": "Há tentativas abertas: as pontuações que elas já viram ficam congeladas. Feche essas tentativas antes de alterar as pontuações. As entregas existentes são recalculadas e a nota pode subir ou descer."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "Há tentativas abertas: o tipo de uma pergunta não pode mudar até que elas sejam fechadas. Você pode corrigir a chave sem mudar o tipo."
         }
       },
       "item_import": {
@@ -22422,7 +22442,30 @@
       "question": "Pergunta {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recálculos",
       "recalculationsOne": "1 recálculo",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "confirmQuiz": "Confirmar e recalcular",
+      "studentsTitle": "Entregas que mudam de nota",
+      "increased": "{{ count }} entregas sobem.",
+      "increasedOne": "1 entrega sobe.",
+      "decreased": "{{ count }} entregas caem.",
+      "decreasedOne": "1 entrega cai.",
+      "unchanged": "{{ count }} entregas ficam iguais.",
+      "unchangedOne": "1 entrega fica igual.",
+      "passedToFailed": "Passam de aprovado a reprovado: {{ count }}.",
+      "passedToFailedOne": "Passa de aprovado a reprovado: 1.",
+      "failedToPassed": "Passam de reprovado a aprovado: {{ count }}.",
+      "failedToPassedOne": "Passa de reprovado a aprovado: 1.",
+      "incompatible": "{{ count }} entregas não podem ser recalculadas.",
+      "incompatibleOne": "1 entrega não pode ser recalculada.",
+      "manualTotal": "{{ count }} entregas têm a nota total fixada à mão: ela é mantida e fica para você decidir.",
+      "manualTotalOne": "1 entrega tem a nota total fixada à mão: ela é mantida e fica para você decidir.",
+      "studentsCaption": "Notas por entrega",
+      "studentsDelivery": "Entrega",
+      "studentsPrevious": "Nota anterior",
+      "studentsNext": "Nota nova",
+      "studentsNoGrade": "Sem nota",
+      "studentsManualTotal": "Nota manual mantida",
+      "studentsMore": "Mais {{ count }}, que não são listadas."
     },
     "categories": {
       "manage": "Categorias",
@@ -22479,7 +22522,9 @@
       "noMatch": "Sem resultados para «{{ q }}»",
       "editorTitle": "Categorias",
       "savedNoVersion": "As categorias foram salvas. A questão ainda está na versão {{ number }}.",
-      "assignFailedDetail": "As categorias de perguntas não puderam ser atualizadas. Revise a seleção e tente novamente."
+      "assignFailedDetail": "As categorias de perguntas não puderam ser atualizadas. Revise a seleção e tente novamente.",
+      "prevPage": "Categorias anteriores",
+      "nextPage": "Mais categorias"
     },
     "questionsNoun": "perguntas",
     "clearSearchLabel": "Limpar pesquisa",
@@ -22681,7 +22726,21 @@
     "correctOne": "{{ correct }} de {{ total }} pergunta correta",
     "correctMany": "{{ correct }} de {{ total }} perguntas corretas",
     "detail": "Detalhe por pergunta",
-    "points": "{{ points }} pts"
+    "points": "{{ points }} pts",
+    "reward": {
+      "title": "Recompensa da tentativa",
+      "heading": "Recompensas",
+      "correcting": "Corrigindo sua entrega…",
+      "settling": "Calculando suas moedas e suas vidas…",
+      "coinsLabel": "Moedas",
+      "livesLabel": "Vidas",
+      "xpLabel": "XP",
+      "adjusted": "Ajuste por mudança de nota",
+      "nothing": "Sua entrega não mudou suas moedas nem suas vidas.",
+      "pendingManual": "Pendente de correção. Você verá suas moedas e suas vidas quando o professor corrigir sua entrega.",
+      "timeout": "Suas moedas e suas vidas ainda não chegaram. Elas são somadas à sua conta assim que forem processadas."
+    },
+    "manuallyAdjusted": "Nota ajustada pelo professor"
   },
   "quizList": {
     "gradeScaleRange": "0 a {{ max }}",
@@ -22717,7 +22776,9 @@
     "emptyTitle": "Você ainda não tem desafios teóricos",
     "emptyDescription": "Crie um desafio teórico do catálogo para vê-lo aqui.",
     "open": "Abrir",
-    "openNamed": "Abrir {{ title }}"
+    "openNamed": "Abrir {{ title }}",
+    "editQuiz": "Editar questionário",
+    "editQuizNamed": "Editar o questionário de {{ title }}"
   },
   "presentationMode": {
     "legend": "Modo de jogo",
@@ -22725,7 +22786,8 @@
     "classicDescription": "As perguntas uma a uma, em uma tela simples.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Uma passarela 2D: o mascote caminha e os personagens fazem as perguntas a ele.",
-    "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?"
+    "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?",
+    "arcadeBlocked": "Este questionário tem perguntas longas ou com código: só pode ser respondido no modo Clássico."
   },
   "typewriter": {
     "saved": "Resposta salva: {{ text }}",
@@ -22768,7 +22830,8 @@
     "quizzes": "Meus desafios teóricos",
     "bank": "Banco de perguntas",
     "corrections": "Correção pendente",
-    "integrity": "Revisão de integridade"
+    "integrity": "Revisão de integridade",
+    "recalculation": "Conflitos de recálculo"
   },
   "teacherAppeals": {
     "title": "Recursos pendentes",
@@ -30048,6 +30111,130 @@
       "previous": "Recomendação anterior",
       "next": "Próxima recomendação",
       "page": "Recomendação {{page}}"
+    }
+  },
+  "recalculationConflicts": {
+    "title": "Conflitos de recálculo",
+    "subtitle": "Quando uma mudança nas perguntas recalcula notas, pode colidir com uma nota que você lançou à mão ou com uma pontuação manual. Resolva-os aqui. O aluno não aparece nesta tela.",
+    "emptyTitle": "Não há conflitos pendentes",
+    "emptyDescription": "Quando um recálculo colidir com uma nota ou pontuação sua, você a verá aqui.",
+    "loading": "Buscando conflitos de recálculo…",
+    "loadErrorTitle": "Não conseguimos carregar os conflitos",
+    "loadErrorDescription": "Verifique sua conexão e tente novamente.",
+    "retry": "Tentar de novo",
+    "errorTitle": "Não conseguimos salvar sua decisão",
+    "resolveFailed": "A decisão não foi aplicada. Confira a lista: se o conflito sumiu, foi resolvido em outro lugar.",
+    "keptNotice": "Você manteve sua nota.",
+    "usedCalculatedNotice": "A nota voltou à calculada.",
+    "totalGrades": {
+      "title": "Notas totais lançadas à mão",
+      "description": "Um recálculo propõe outra nota total para estas tentativas. Escolha qual fica vigente.",
+      "attempt": "Tentativa {{ id }}",
+      "content": "Conteúdo {{ id }}",
+      "yours": "Sua nota: {{ grade }}",
+      "calculated": "Nota calculada: {{ grade }}",
+      "keep": "Manter minha nota",
+      "keepAria": "Manter minha nota da tentativa {{ id }}",
+      "useCalculated": "Voltar à calculada",
+      "useCalculatedAria": "Voltar à nota calculada da tentativa {{ id }}",
+      "keepTitle": "Manter sua nota?",
+      "keepMessage": "A nota que você lançou à mão continua vigente e o recálculo não a muda. A decisão fica registrada.",
+      "useCalculatedTitle": "Voltar à nota calculada?",
+      "useCalculatedMessage": "A nota lançada à mão é substituída pela calculada, e o aluno vê a mudança. A decisão fica registrada.",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "points": {
+      "title": "Pontuações manuais acima do novo máximo",
+      "description": "Um recálculo baixou o máximo destas respostas e sua pontuação já não cabe. Corrija-as de novo pela fila de correção.",
+      "answer": "Resposta {{ id }}",
+      "yours": "Sua pontuação: {{ points }}",
+      "newMax": "Novo máximo: {{ points }}",
+      "currentMax": "Máximo vigente: {{ points }}",
+      "hint": "Sua pontuação supera o novo máximo, então a resposta precisa ser corrigida de novo.",
+      "goCorrections": "Ir para a correção pendente"
+    }
+  },
+  "teacherAttempt": {
+    "title": "Entrega da tentativa",
+    "back": "Voltar às notas",
+    "loading": "Carregando a entrega...",
+    "loadErrorTitle": "Não foi possível abrir a entrega",
+    "loadError": "O serviço de desafios teóricos não respondeu. Tente de novo em instantes.",
+    "retry": "Tentar de novo",
+    "summary": "Resumo da entrega",
+    "student": "Aluno",
+    "studentUnknown": "Aluno sem nome disponível",
+    "status": {
+      "OPEN": "Em andamento",
+      "DEADLINE_PASSED": "Vencido sem entrega",
+      "UNDER_REVIEW": "Em correção",
+      "GRADED": "Avaliado",
+      "NO_ANSWERS": "Sem respostas",
+      "CORRECTION_EXPIRED": "Correção vencida",
+      "CLOSED_BY_ENGINE": "Fechado pelo motor",
+      "LATE_REJECTED": "Entrega tardia rejeitada"
+    },
+    "effectiveGrade": "Nota total efetiva",
+    "manuallyAdjusted": "Nota ajustada pelo professor",
+    "savedTitle": "Alterações salvas",
+    "saved": "A nota foi registrada no histórico de retificações.",
+    "questionsTitle": "Perguntas",
+    "answerHidden": "Esta entrega não mostra a chave das respostas.",
+    "question": "Pergunta {{ number }}",
+    "studentAnswer": "Resposta do aluno",
+    "answerKey": "Chave",
+    "points": "{{ obtained }} de {{ possible }}",
+    "pointsPending": "Sem pontuação de {{ possible }}",
+    "noCorrection": "Esta pergunta não tem uma correção que possa ser alterada daqui.",
+    "feedback": "Devolução ao aluno",
+    "pointsLabel": "Pontuação (máximo {{ max }})",
+    "preview": {
+      "title": "Prévia da nota",
+      "pending": "Alterações não aplicadas",
+      "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "firstGrade": "Com estas pontuações a nota total ficaria em {{ to }}.",
+      "noChanges": "Sem alterações nas pontuações.",
+      "manualTitle": "A nota foi ajustada pelo professor",
+      "manualNote": "Alterar uma pergunta não modifica a nota ajustada. Esta prévia não muda a nota até que você corrija."
+    },
+    "rectify": {
+      "title": "Corrigir a nota"
+    },
+    "totalLabel": "Nota total (de {{ max }})",
+    "reasonLabel": "Motivo da alteração",
+    "reasonHint": "Opcional. Fica no histórico de retificações.",
+    "actions": {
+      "discard": "Descartar",
+      "correct": "Corrigir",
+      "saving": "Salvando..."
+    },
+    "rectifications": {
+      "title": "Histórico de retificações",
+      "empty": "Ainda não houve retificações.",
+      "change": "{{ previous }} → {{ next }}",
+      "noReason": "sem motivo indicado",
+      "actor": "Professor",
+      "origin": {
+        "MANUAL_UPDATE": "Pontuação de uma pergunta",
+        "TOTAL_ADJUSTMENT": "Nota total ajustada",
+        "RECALCULATION": "Recalculada",
+        "INTEGRITY": "Por integridade",
+        "OTHER": "Alteração de nota"
+      }
+    },
+    "errors": {
+      "title": "A correção não foi salva",
+      "invalid": "Verifique este dado.",
+      "saveFailed": "Não foi possível salvar as alterações. Verifique os dados e tente de novo.",
+      "pointsRange": "A pontuação tem que estar entre 0 e {{ max }}.",
+      "totalRange": "A nota total tem que estar entre 0 e {{ max }}."
+    },
+    "leave": {
+      "title": "Sair com alterações não aplicadas",
+      "message": "Você tem alterações que não corrigiu. Se sair agora, elas se perdem.",
+      "confirm": "Sair mesmo assim",
+      "cancel": "Continuar editando"
     }
   }
 }

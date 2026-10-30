@@ -223,11 +223,12 @@ export interface OrderingCriterion {
 }
 
 /**
- * `OPEN_ANSWER` (HU13): the instructions the student reads. The statement
- * travels apart, in `statement`, as in every other type.
+ * `OPEN_ANSWER` (HU13): the instructions the student reads, when they are written apart from the
+ * statement. Optional: without them the student reads the statement, which travels in `statement`
+ * as in every other type.
  */
 export interface OpenAnswerPayload {
-  instructions: string;
+  instructions?: string;
 }
 
 /**
@@ -627,6 +628,52 @@ export function summarizeImpacts(
 }
 
 /**
+ * Body of `POST /items/impact-preview`: every edit of one save, the same bodies the PUT would send, and the
+ * passing grade when the screen knows it (otherwise left out: the backend then sends no pass changes). They are
+ * simulated together, so a delivery that answers two edited questions is counted once with the grade it ends up
+ * with, not once per edit.
+ */
+export interface EditsImpactRequest {
+  questionEdits: { itemId: number; question: TheoryItemRequest }[];
+  passThreshold?: number;
+}
+
+/**
+ * One delivery whose grade the edit would change (`students` of the impact preview). Only the delivery
+ * id travels to the screen, never the student: the screen shows it shortened.
+ */
+export interface EditImpactStudent {
+  deliveryId: string;
+  /** The grade the delivery has now, on 100 (CI-69). */
+  previousGrade: number;
+  /** The grade after the edit, on 100; null when the delivery gets none. */
+  newGrade: number | null;
+  /**
+   * `READY` (the grade would be set), `INCOMPATIBLE`, `PENDING`, or `MANUAL_TOTAL`: the professor fixed the total
+   * by hand, so the recalculation does not change it and `newGrade` is only what the answers would give.
+   */
+  status: string;
+}
+
+/**
+ * What a recalculating edit would do to the deliveries already graded, from
+ * `POST /items/impact-preview`. Nothing is saved. The pass counts are null when the request did not
+ * send `passThreshold`.
+ */
+export interface EditImpactPreview {
+  increased: number;
+  decreased: number;
+  unchanged: number;
+  passedToFailed: number | null;
+  failedToPassed: number | null;
+  /** TODO-WIRE: the meaning of "incompatible" (deliveries the edit cannot re-grade) is not confirmed by the front. */
+  incompatibleCount: number;
+  /** Deliveries whose total grade the professor fixed by hand: the recalculation leaves them in conflict. */
+  manualTotalCount: number;
+  students: EditImpactStudent[];
+}
+
+/**
  * Map of field keys (e.g. 'statement', 'payload.options', 'criterion.pairs') to their validation message.
  */
 export type FieldErrors = Record<string, string>;
@@ -785,6 +832,8 @@ export const ERROR_CODES: readonly string[] = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  'content.points.has_attempts',
+  'content.edit.type_change_with_open_attempts',
   'item.category.name.required',
   'item.category.name.too_long',
   'item.category.name_taken',

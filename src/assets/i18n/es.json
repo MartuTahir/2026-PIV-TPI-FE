@@ -2985,10 +2985,10 @@
     },
     "remove": "Archivar",
     "loadContent": "Cargar contenido",
-    "editQuestions": "Editar preguntas",
+    "editQuestions": "Editar cuestionario",
     "quizEdit": {
       "title": "Cuestionario",
-      "action": "Editar preguntas",
+      "action": "Editar cuestionario",
       "archived": "Este desafío está archivado: sus preguntas ya no se pueden editar."
     },
     "create": "Crear desafío",
@@ -4720,7 +4720,7 @@
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "splitEvenly": "Repartir parejo",
+      "splitEvenly": "Repartir equitativamente",
       "newQuestion": "Nueva pregunta",
       "moveQuestion": "Mover la pregunta {{ position }}",
       "moveHint": "Arrastrá, o usá las flechas arriba y abajo",
@@ -4741,7 +4741,7 @@
         "MATCHING": "Une cada elemento con su par.",
         "ORDERING": "Pone los elementos en orden.",
         "SHORT_ANSWER": "Escribe una palabra o frase corta.",
-        "MISSING_WORD": "Completa los huecos de un texto.",
+        "MISSING_WORD": "Completa los espacios de un texto.",
         "OPEN_ANSWER": "Desarrolla; la corregís a mano.",
         "CLOZE": "Varias respuestas dentro de un texto.",
         "TRUE_FALSE": "Elige verdadero o falso.",
@@ -4817,8 +4817,8 @@
           "title": "Clásico"
         }
       },
-      "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
-      "splitEvenlyHelp": "¿Qué hace «Repartir parejo»?",
+      "splitEvenlyTitle": "Divide el 100 en partes iguales entre todas las preguntas y libera los puntajes que habías fijado.",
+      "splitEvenlyHelp": "¿Qué hace «Repartir equitativamente»?",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
@@ -4846,7 +4846,9 @@
         "penaltyYes": "Resta lo que vale la pregunta",
         "penaltyNo": "Vale 0"
       },
-      "previousStep": "Volver al paso anterior"
+      "previousStep": "Volver al paso anterior",
+      "classicOnly": "Solo Clásico",
+      "classicOnlyHint": "Tiene texto largo o código: en el arcade no entra entero, así que el alumno la responde en la vista Clásico."
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
@@ -4854,11 +4856,16 @@
       "title": "Editar cuestionario",
       "loading": "Cargando el cuestionario…",
       "attemptsTitle": "Este cuestionario ya tiene intentos",
-      "attempts": "En curso: {{ open }} · Entregados: {{ submitted }}. Conservan su versión y su nota; los próximos intentos reciben la que guardes.",
       "failedTitle": "No pudimos cargar el cuestionario",
       "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
       "retry": "Reintentar",
-      "backToCatalog": "Volver a los desafíos"
+      "backToCatalog": "Volver a los desafíos",
+      "submittedCount": "Este cuestionario tiene {{ count }} entregas.",
+      "submittedCountOne": "Este cuestionario tiene 1 entrega.",
+      "openCount": "{{ count }} intentos abiertos conservan las preguntas y puntajes con los que empezaron.",
+      "openCountOne": "1 intento abierto conserva las preguntas y puntajes con los que empezó.",
+      "addingQuestions": "Agregar preguntas no cambia las notas ya dadas: los intentos que empiecen después las reciben.",
+      "correctingKey": "Corregir la clave de una pregunta recalcula las notas de sus entregas: pueden subir o bajar. Antes de guardar vas a ver cuántas."
     },
     "information": {
       "title": "Información del cuestionario",
@@ -5017,15 +5024,15 @@
     "mode": {
       "navigation": "Navegación",
       "navigationFree": "Libre",
-      "navigationForward": "Solo avanzar",
+      "navigationForward": "Secuencial",
       "navigationFreeHint": "Puede volver a preguntas anteriores y cambiar sus respuestas.",
       "navigationForwardHint": "Cada respuesta queda fija al pasar a la siguiente pregunta.",
       "randomOrder": "Orden aleatorio",
       "randomOrderOnHint": "Cada intento ve su propio orden, que queda guardado.",
-      "randomOrderOffHint": "Todos ven el orden en que las armaste.",
+      "randomOrderOffHint": "Todos ven el orden de carga.",
       "randomOrderReview": "Orden de las preguntas",
       "randomOrderOn": "Aleatorio, uno por intento",
-      "randomOrderOff": "El que armaste",
+      "randomOrderOff": "Predeterminado",
       "level": "Forma del nivel",
       "walkway": "Pasarela",
       "towerSoon": "Torre (Próximamente)",
@@ -7695,7 +7702,7 @@
       "presetPlaceholder": "Elegí una rúbrica...",
       "defaultOption": "{{ title }} (recomendada)",
       "fieldLabel": "Criterio de corrección para la IA (opcional)",
-      "fieldHint": "Lo aplica la IA al sugerir una nota. Es aparte de la rúbrica de arriba, que lee quien corrige. El alumno nunca lo ve.",
+      "fieldHint": "Lo aplica la IA al sugerir una nota. Es aparte de la rúbrica, que lee quien corrige. El alumno nunca lo ve.",
       "fieldPlaceholder": "Qué tiene que decir una buena respuesta y cómo se reparte la nota",
       "improve": "Mejorar con IA",
       "suggesting": "Pidiéndole una propuesta al asistente...",
@@ -7796,7 +7803,7 @@
         "sequentialHint": "Se avanza en orden con «Siguiente»."
       },
       "errors": {
-        "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
+        "forwardOnly": "Este cuestionario es secuencial: una respuesta ya fijada no se puede cambiar ni borrar.",
         "save": "No pudimos confirmar que tus últimas respuestas se hayan guardado. Volvé a intentar guardarlas.",
         "submit": "No pudimos confirmar la entrega. Volvé a abrir el intento desde el desafío para consultar su estado antes de entregar otra vez.",
         "notFound": "No encontramos un intento disponible para vos. Volvé a abrirlo desde el desafío.",
@@ -7873,7 +7880,7 @@
         "noChoice": "Sin elegir",
         "true": "Verdadero",
         "false": "Falso",
-        "gap": "Hueco {{ number }}",
+        "gap": "Espacio {{ number }}",
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
@@ -7885,7 +7892,8 @@
           "incorrect": "Incorrecta",
           "penalized": "Incorrecta, con penalización",
           "pending": "Pendiente de corrección"
-        }
+        },
+        "manuallyAdjusted": "Nota ajustada por el profesor"
       },
       "result": {
         "title": "Resultado",
@@ -7985,9 +7993,9 @@
         "itemDistinct": "Los elementos tienen que ser distintos entre sí.",
         "itemLength": "Cada elemento admite hasta {{ max }} caracteres.",
         "text": "El texto tiene que tener entre {{ min }} y {{ max }} caracteres.",
-        "gapCount": "El texto tiene que tener entre {{ min }} y {{ max }} huecos marcados con ___.",
-        "markers": "El texto tiene {{ markers }} huecos marcados con ___ y hay {{ count }} definidos.",
-        "gap": "Hueco {{ number }}: {{ message }}",
+        "gapCount": "El texto tiene que tener entre {{ min }} y {{ max }} espacios marcados con ___.",
+        "markers": "El texto tiene {{ markers }} espacios marcados con ___ y hay {{ count }} definidos.",
+        "gap": "Espacio {{ number }}: {{ message }}",
         "gapOptions": "Tiene que tener entre {{ min }} y {{ max }} opciones completas.",
         "expectedValue": "El valor esperado tiene que ser un número.",
         "tolerance": "El margen tiene que ser un número mayor o igual a 0.",
@@ -8319,9 +8327,9 @@
         "OPEN_ANSWER": "Desarrollar la respuesta con sus palabras.",
         "MATCHING": "Unir cada elemento con su par.",
         "ORDERING": "Poner los pasos o elementos en orden.",
-        "MISSING_WORD": "Elegir la palabra que falta en cada hueco.",
+        "MISSING_WORD": "Elegir la palabra que falta en cada espacio.",
         "NUMERIC": "Responder con un número, con margen de error.",
-        "CLOZE": "Completar un texto con varios huecos."
+        "CLOZE": "Completar un texto con varios espacios."
       },
       "dismiss": "Cerrar el aviso",
       "materialLoadFailed": "No se pudo cargar el material del curso. Volvé a consultar la lista para continuar."
@@ -8386,29 +8394,29 @@
       "removeItemLabel": "Quitar el elemento de la posición {{ number }}",
       "addItem": "Agregar elemento",
       "moved": "Elemento movido a la posición {{ number }}.",
-      "text": "Texto con huecos",
-      "textHint": "Marcá cada hueco con ___ (tres guiones bajos).",
+      "text": "Texto con espacios",
+      "textHint": "Marcá cada espacio con ___ (tres guiones bajos).",
       "textLabel": "Texto:",
-      "gap": "Hueco {{ number }}",
-      "gapOption": "Opción {{ option }} del hueco {{ number }}",
-      "gapCorrect": "Opción correcta del hueco {{ number }}",
+      "gap": "Espacio {{ number }}",
+      "gapOption": "Opción {{ option }} del espacio {{ number }}",
+      "gapCorrect": "Opción correcta del espacio {{ number }}",
       "addOption": "Agregar opción",
       "removeOption": "Quitar la última opción",
-      "removeOptionLabel": "Quitar la última opción del hueco {{ number }}",
+      "removeOptionLabel": "Quitar la última opción del espacio {{ number }}",
       "expectedValue": "Valor esperado",
       "tolerance": "Margen (±)",
       "expectedValueLabel": "Valor esperado:",
       "toleranceLabel": "Margen: ± {{ value }}",
       "exact": "Valor exacto, sin margen",
-      "blankType": "Tipo del hueco {{ number }}",
-      "points": "Puntos del hueco {{ number }}",
+      "blankType": "Tipo del espacio {{ number }}",
+      "points": "Puntos del espacio {{ number }}",
       "blankSummary": "{{ type }} · Puntos: {{ points }}",
       "total": "Total de puntos: {{ total }}",
-      "blankOption": "Opción {{ option }} del hueco {{ number }}",
-      "blankCorrect": "Opción correcta del hueco {{ number }}",
-      "blankWord": "Respuesta esperada del hueco {{ number }} (una palabra)",
-      "blankValue": "Valor esperado del hueco {{ number }}",
-      "blankTolerance": "Margen (±) del hueco {{ number }}",
+      "blankOption": "Opción {{ option }} del espacio {{ number }}",
+      "blankCorrect": "Opción correcta del espacio {{ number }}",
+      "blankWord": "Respuesta esperada del espacio {{ number }} (una palabra)",
+      "blankValue": "Valor esperado del espacio {{ number }}",
+      "blankTolerance": "Margen (±) del espacio {{ number }}",
       "pairTitle": "Par {{ number }}",
       "sourceLine": "Fuente: {{ name }}, pág. {{ page }}",
       "select": "Seleccionar la pregunta {{ number }}"
@@ -19107,15 +19115,15 @@
     "expectedNumeric": "Valor correcto",
     "numericPlaceholder": "Ej: 42 o 3.14",
     "tolerance": "Tolerancia (±)",
-    "mwTitle": "Texto con huecos",
-    "mwHelp": "Escribí el texto y marcá cada hueco con «___» (o con el botón). Cada hueco trae sus opciones: marcá la correcta. Para sacar un hueco, borrá su «___».",
-    "insertMarker": "+ Insertar hueco «___»",
+    "mwTitle": "Texto con espacios",
+    "mwHelp": "Escribí el texto y marcá cada espacio con «___» (o con el botón). Cada espacio trae sus opciones: marcá la correcta. Para sacar un espacio, borrá su «___».",
+    "insertMarker": "+ Insertar espacio «___»",
     "paragraphPlaceholder": "Ej: En la arquitectura limpia, las entidades ___ de los frameworks, mientras que los casos de uso ___ la lógica de aplicación.",
-    "gapsConfig": "Configuración de huecos ({{ count }})",
-    "gapN": "Hueco",
-    "removeGap": "Eliminar hueco",
-    "markCorrectForGap": "Marcar como respuesta correcta para este hueco",
-    "openTitle": "Consigna y rúbrica",
+    "gapsConfig": "Configuración de espacios ({{ count }})",
+    "gapN": "Espacio",
+    "removeGap": "Eliminar espacio",
+    "markCorrectForGap": "Marcar como respuesta correcta para este espacio",
+    "openTitle": "Respuesta abierta",
     "openHelp": "La corregís vos: el cuestionario se corrige en diferido.",
     "aiCorrectionLabel": "Corregir con IA",
     "aiCorrectionHint": "La IA propone una nota y una devolución para cada respuesta; vos decidís en la cola de corrección.",
@@ -19123,16 +19131,16 @@
     "promptPlaceholder": "Ej.: «Explicalo con un ejemplo propio»",
     "rubricLabel": "Rúbrica (opcional)",
     "rubricPlaceholder": "Qué vas a mirar al corregir. El alumno no la ve.",
-    "clozeTitle": "Texto con huecos",
-    "clozeHelp": "Escribí _ (un guion bajo suelto, con espacio alrededor; podés poner más para que se vea el espacio) donde va cada hueco. Cada hueco tiene su propio tipo de respuesta y sus puntos; los puntos de todos los huecos tienen que sumar {{ total }}.",
+    "clozeTitle": "Texto con espacios",
+    "clozeHelp": "Escribí _ (un guion bajo suelto, con espacio alrededor; podés poner más para que se vea el espacio) donde va cada espacio. Cada espacio tiene su propio tipo de respuesta y sus puntos; los puntos de todos los espacios tienen que sumar {{ total }}.",
     "clozePlaceholder": "Por ejemplo: Java corre sobre la ___ y lo creó ___.",
-    "clozeSumOk": "Los huecos suman {{ total }} puntos",
-    "clozeSumBad": "Los huecos suman {{ sum }} de {{ total }} puntos",
-    "blankN": "Hueco",
+    "clozeSumOk": "Los espacios suman {{ total }} puntos",
+    "clozeSumBad": "Los espacios suman {{ sum }} de {{ total }} puntos",
+    "blankN": "Espacio",
     "answerType": "Tipo de respuesta",
     "points": "Puntos",
     "markCorrectOption": "Marcar como opción correcta",
-    "blankCorrectAnswer": "Respuesta correcta del hueco",
+    "blankCorrectAnswer": "Respuesta correcta del espacio",
     "acceptedAny": "Se acepta cualquiera de estas respuestas, sin distinguir mayúsculas.",
     "removeAnswer": "Eliminar la respuesta {{ n }}",
     "addAcceptedAnswer": "+ Agregar respuesta",
@@ -19217,12 +19225,12 @@
       "varMinMax": "La variable {{ n }} tiene que tener un mínimo menor que su máximo.",
       "varIntegerBounds": "La variable {{ n }} es entera: sus límites tienen que ser enteros.",
       "varDecimalBounds": "La variable {{ n }} es decimal: sus límites admiten hasta 2 decimales.",
-      "blankPoints": "El hueco {{ n }} tiene que valer un número entero de puntos, mayor que 0.",
-      "blankMinOptions": "El hueco {{ n }} necesita al menos 2 opciones.",
-      "blankPrefix": "Hueco {{ n }}: {{ message }}",
-      "blankNeedsAnswer": "El hueco {{ n }} necesita al menos una respuesta aceptada.",
-      "blankExpectedNumber": "El valor esperado del hueco {{ n }} tiene que ser un número.",
-      "blankTolerance": "La tolerancia del hueco {{ n }} tiene que ser un número mayor o igual que 0.",
+      "blankPoints": "El espacio {{ n }} tiene que valer un número entero de puntos, mayor que 0.",
+      "blankMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
+      "blankPrefix": "Espacio {{ n }}: {{ message }}",
+      "blankNeedsAnswer": "El espacio {{ n }} necesita al menos una respuesta aceptada.",
+      "blankExpectedNumber": "El valor esperado del espacio {{ n }} tiene que ser un número.",
+      "blankTolerance": "La tolerancia del espacio {{ n }} tiene que ser un número mayor o igual que 0.",
       "calcSimpleOneVar": "La calculada simple tiene una sola variable.",
       "calcNeedVariable": "Falta declarar al menos una variable.",
       "calcMaxVars": "Puede tener como máximo {{ max }} variables.",
@@ -19240,17 +19248,16 @@
       "numExpected": "Ingresá un número como valor esperado.",
       "numToleranceInvalid": "Ingresá un número mayor o igual que 0 como tolerancia.",
       "numToleranceNegative": "La tolerancia no puede ser negativa.",
-      "mwMissingText": "Falta el texto con huecos.",
+      "mwMissingText": "Falta el texto con espacios.",
       "mwNoMarker": "El texto debe contener al menos un marcador «_».",
       "mwNoGaps": "Configurá al menos un hueco.",
-      "mwMismatch": "La cantidad de marcadores «_» ({{ markers }}) no coincide con los huecos configurados ({{ gaps }}).",
-      "mwGapMinOptions": "El hueco {{ n }} necesita al menos 2 opciones.",
-      "mwGapBlank": "En el hueco {{ n }}, faltan completar opciones.",
-      "openMissingPrompt": "Falta la consigna.",
-      "clozeMissingText": "Falta el texto con los huecos.",
-      "clozeNoBlanks": "El texto no tiene huecos: escribí _ donde va cada hueco.",
-      "clozeCountMismatch": "Huecos en el texto: {{ count }}; huecos configurados: {{ rows }}. Revisá el texto.",
-      "clozeSum": "Los huecos suman {{ sum }} puntos y tienen que sumar {{ total }}.",
+      "mwMismatch": "La cantidad de marcadores «_» ({{ markers }}) no coincide con los espacios configurados ({{ gaps }}).",
+      "mwGapMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
+      "mwGapBlank": "En el espacio {{ n }}, faltan completar opciones.",
+      "clozeMissingText": "Falta el texto con los espacios.",
+      "clozeNoBlanks": "El texto no tiene espacios: escribí _ donde va cada espacio.",
+      "clozeCountMismatch": "Espacios en el texto: {{ count }}; espacios configurados: {{ rows }}. Revisá el texto.",
+      "clozeSum": "Los espacios suman {{ sum }} puntos y tienen que sumar {{ total }}.",
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
       "weightOne": "El peso de la opción {{ n }} tiene que ser un número entero entre -100 y 100 %.",
       "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números enteros entre -100 y 100 %.",
@@ -19272,7 +19279,10 @@
       "WEIGHTED": "Con pesos"
     },
     "partialLabel": "Dar puntaje parcial por cada acierto",
-    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
+    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta.",
+    "openManualHint": "El enunciado es la consigna: el alumno lo lee y vos corregís su respuesta.",
+    "correctorTitle": "Para el corrector (IA)",
+    "correctorSummary": "Viene de la IA o de la importación. Revisalo antes de guardar."
   },
   "contentPage": {
     "editStatement": "Editar consigna",
@@ -19422,7 +19432,7 @@
     "yourChoice": "(tu elección)",
     "notCollected": "(sin juntar)",
     "keepWalking": "Seguir caminando",
-    "gapN": "Hueco {{ n }}",
+    "gapN": "Espacio {{ n }}",
     "soundOn": "Sonido: sí",
     "soundOff": "Sonido: no",
     "exitQuestion": "¿Estás seguro de que querés entregar?",
@@ -19469,12 +19479,16 @@
       "scrollDone": "Ya lo juntaste: n.º {{ n }}",
       "altarReturn": "Devolver los pergaminos (E)",
       "altarCollect": "Juntá los pergaminos en orden",
-      "plankOther": "Esa tabla va en otro hueco",
+      "plankOther": "Esa tabla va en otro espacio",
       "plankPut": "Poner «{{ carried }}» (E)",
       "plankTake": "Sacar «{{ word }}» (E)",
       "plankBring": "Traé una tabla"
     },
-    "roleDescription": "pasarela"
+    "roleDescription": "pasarela",
+    "rewardCalculating": "Calculando tus monedas…",
+    "rewardHeading": "Recompensas",
+    "rewardCoins": "monedas",
+    "rewardLives": "vidas"
   },
   "arcadeAssets": {
     "scene": {
@@ -19526,7 +19540,7 @@
       },
       "BRIDGE": {
         "label": "Puente",
-        "hint": "Puente: el alumno completa los huecos del puente con las tablas del suelo."
+        "hint": "Puente: el alumno completa los espacios del puente con las tablas del suelo."
       },
       "SCROLLS": {
         "label": "Pergaminos",
@@ -19549,8 +19563,8 @@
         "hint": "Atril: el alumno escribe la respuesta en el pergamino del atril."
       },
       "CLOZE": {
-        "label": "Huecos",
-        "hint": "Huecos: el alumno completa cada hueco del texto con su puerta, su máquina de escribir o su calculadora."
+        "label": "Espacios",
+        "hint": "Espacios: el alumno completa cada espacio del texto con su puerta, su máquina de escribir o su calculadora."
       },
       "DIALOG": {
         "label": "Diálogo",
@@ -21994,10 +22008,10 @@
           },
           "missing_word": {
             "interaction_invalid": "El tipo de interacción no es válido",
-            "text_required": "El texto con marcadores de hueco es obligatorio",
+            "text_required": "El texto con marcadores de espacio es obligatorio",
             "gaps_min_size": "Configurá al menos un hueco.",
-            "gaps_marker_mismatch": "La cantidad de marcadores ___ no coincide con los huecos configurados",
-            "options_min_size": "Cada hueco debe tener al menos 2 opciones"
+            "gaps_marker_mismatch": "La cantidad de marcadores ___ no coincide con los espacios configurados",
+            "options_min_size": "Cada espacio debe tener al menos 2 opciones"
           },
           "drag_and_drop_image": {
             "image_url_required": "Falta la imagen de fondo",
@@ -22012,7 +22026,7 @@
             "duplicated": "Hay identificadores de opción repetidos"
           },
           "cloze": {
-            "text_required": "El texto con los huecos no puede estar vacío",
+            "text_required": "El texto con los espacios no puede estar vacío",
             "blanks_mismatch": "Tiene que haber una configuración por cada ___ del texto"
           },
           "calculated": {
@@ -22084,17 +22098,17 @@
             "tolerance_negative": "La tolerancia no puede ser negativa"
           },
           "missing_word": {
-            "gaps_count_mismatch": "Los criterios de corrección no coinciden con los huecos",
-            "correct_index_out_of_range": "La opción correcta de un hueco está fuera de rango"
+            "gaps_count_mismatch": "Los criterios de corrección no coinciden con los espacios",
+            "correct_index_out_of_range": "La opción correcta de un espacio está fuera de rango"
           },
           "colliding_keys": "El criterio de corrección trae el mismo dato dos veces",
           "cloze": {
-            "blanks_required": "Tiene que haber al menos un hueco",
-            "unsupported_subtype": "El tipo de un hueco no es válido",
+            "blanks_required": "Tiene que haber al menos un espacio",
+            "unsupported_subtype": "El tipo de un espacio no es válido",
             "total_points_required": "Falta el puntaje total",
-            "points_required": "Cada hueco necesita sus puntos",
-            "points_must_be_positive": "Los puntos de cada hueco tienen que ser mayores que 0",
-            "points_sum_mismatch": "Los puntos de los huecos tienen que sumar el total"
+            "points_required": "Cada espacio necesita sus puntos",
+            "points_must_be_positive": "Los puntos de cada espacio tienen que ser mayores que 0",
+            "points_sum_mismatch": "Los puntos de los espacios tienen que sumar el total"
           },
           "calculated": {
             "must_be_object": "El criterio de la pregunta calculada no es válido",
@@ -22148,6 +22162,12 @@
         "course_cohort": {
           "not_member": "No sos docente con permiso de edición en el curso de este desafío",
           "mismatch": "Este desafío ya está publicado en otro curso"
+        },
+        "points": {
+          "has_attempts": "Hay intentos abiertos: sus puntajes ya vistos quedan congelados. Cerrá esos intentos antes de cambiar los puntajes. Las entregas existentes se recalculan y su nota puede subir o bajar."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "Hay intentos abiertos: no se puede cambiar el tipo de una pregunta hasta que se cierren. Podés corregir la clave sin cambiar el tipo."
         }
       },
       "item_import": {
@@ -22291,13 +22311,13 @@
           "step1": "El alumno responde con un número; con tolerancia 0 solo vale el valor exacto."
         },
         "MISSING_WORD": {
-          "step1": "Escribís un párrafo con huecos «___» y el alumno elige la opción correcta de cada uno."
+          "step1": "Escribís un párrafo con espacios «___» y el alumno elige la opción correcta de cada uno."
         },
         "OPEN_ANSWER": {
           "step1": "El alumno responde con sus palabras y la corregís vos, en diferido."
         },
         "CLOZE": {
-          "step1": "Un texto con varios huecos, cada uno con su propio tipo de respuesta y sus puntos."
+          "step1": "Un texto con varios espacios, cada uno con su propio tipo de respuesta y sus puntos."
         },
         "CALCULATED": {
           "step1": "El sistema sortea valores para las variables del enunciado y corrige con tu fórmula."
@@ -22424,7 +22444,30 @@
       "question": "Pregunta {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recálculos",
       "recalculationsOne": "1 recálculo",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "confirmQuiz": "Confirmar y recalcular",
+      "studentsTitle": "Entregas que cambian de nota",
+      "increased": "Suben {{ count }} entregas.",
+      "increasedOne": "Sube 1 entrega.",
+      "decreased": "Bajan {{ count }} entregas.",
+      "decreasedOne": "Baja 1 entrega.",
+      "unchanged": "Quedan igual {{ count }} entregas.",
+      "unchangedOne": "Queda igual 1 entrega.",
+      "passedToFailed": "Pasan de aprobado a desaprobado: {{ count }}.",
+      "passedToFailedOne": "Pasa de aprobado a desaprobado: 1.",
+      "failedToPassed": "Pasan de desaprobado a aprobado: {{ count }}.",
+      "failedToPassedOne": "Pasa de desaprobado a aprobado: 1.",
+      "incompatible": "{{ count }} entregas no se pueden recalcular.",
+      "incompatibleOne": "1 entrega no se puede recalcular.",
+      "manualTotal": "{{ count }} entregas tienen la nota total fijada a mano: se conserva y queda para que decidas.",
+      "manualTotalOne": "1 entrega tiene la nota total fijada a mano: se conserva y queda para que decidas.",
+      "studentsCaption": "Notas por entrega",
+      "studentsDelivery": "Entrega",
+      "studentsPrevious": "Nota anterior",
+      "studentsNext": "Nota nueva",
+      "studentsNoGrade": "Sin nota",
+      "studentsManualTotal": "Se conserva la nota manual",
+      "studentsMore": "Y {{ count }} más, que no se listan."
     },
     "categories": {
       "manage": "Categorías",
@@ -22481,7 +22524,9 @@
       "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}.",
-      "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo."
+      "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.",
+      "prevPage": "Categorías anteriores",
+      "nextPage": "Más categorías"
     },
     "questionsNoun": "preguntas",
     "clearSearchLabel": "Borrar la búsqueda",
@@ -22627,7 +22672,7 @@
     "pairFor": "Pareja de {{ item }}",
     "moveUp": "Subir",
     "moveDown": "Bajar",
-    "gap": "Hueco {{ n }}",
+    "gap": "Espacio {{ n }}",
     "gapUnavailable": "Este hueco no se puede responder desde esta pantalla.",
     "viewShort": "Respuesta corta",
     "viewNumeric": "Respuesta numérica",
@@ -22683,7 +22728,21 @@
     "correctOne": "{{ correct }} de {{ total }} pregunta correcta",
     "correctMany": "{{ correct }} de {{ total }} preguntas correctas",
     "detail": "Detalle por pregunta",
-    "points": "{{ points }} pts"
+    "points": "{{ points }} pts",
+    "reward": {
+      "title": "Recompensa del intento",
+      "heading": "Recompensas",
+      "correcting": "Corrigiendo tu entrega…",
+      "settling": "Calculando tus monedas y tus vidas…",
+      "coinsLabel": "Monedas",
+      "livesLabel": "Vidas",
+      "xpLabel": "XP",
+      "adjusted": "Ajuste por cambio de nota",
+      "nothing": "Tu entrega no cambió tus monedas ni tus vidas.",
+      "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",
+      "timeout": "Tus monedas y tus vidas todavía no llegaron. Se suman a tu cuenta apenas se procesen."
+    },
+    "manuallyAdjusted": "Nota ajustada por el profesor"
   },
   "quizList": {
     "gradeScaleRange": "0 a {{ max }}",
@@ -22719,7 +22778,9 @@
     "emptyTitle": "Todavía no tenés desafíos teóricos",
     "emptyDescription": "Creá un desafío teórico desde el catálogo para verlo acá.",
     "open": "Abrir",
-    "openNamed": "Abrir {{ title }}"
+    "openNamed": "Abrir {{ title }}",
+    "editQuiz": "Editar cuestionario",
+    "editQuizNamed": "Editar el cuestionario de {{ title }}"
   },
   "presentationMode": {
     "legend": "Modo de juego",
@@ -22727,7 +22788,8 @@
     "classicDescription": "Las preguntas de a una, en una pantalla simple.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
-    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
+    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?",
+    "arcadeBlocked": "Este cuestionario tiene preguntas largas o con código: solo se puede resolver en modo Clásico."
   },
   "typewriter": {
     "saved": "Respuesta guardada: {{ text }}",
@@ -22770,7 +22832,8 @@
     "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "corrections": "Corrección pendiente",
-    "integrity": "Revisión de integridad"
+    "integrity": "Revisión de integridad",
+    "recalculation": "Conflictos de recálculo"
   },
   "teacherAppeals": {
     "title": "Apelaciones pendientes",
@@ -30050,6 +30113,130 @@
       "previous": "Recomendación anterior",
       "next": "Recomendación siguiente",
       "page": "Recomendación {{page}}"
+    }
+  },
+  "recalculationConflicts": {
+    "title": "Conflictos de recálculo",
+    "subtitle": "Cuando un cambio en las preguntas recalcula notas, puede chocar con una nota que pusiste a mano o con un puntaje manual. Resolvelos acá. El alumno no aparece en esta pantalla.",
+    "emptyTitle": "No hay conflictos pendientes",
+    "emptyDescription": "Cuando un recálculo choque con una nota o un puntaje tuyo, lo vas a ver acá.",
+    "loading": "Buscando conflictos de recálculo…",
+    "loadErrorTitle": "No pudimos cargar los conflictos",
+    "loadErrorDescription": "Revisá tu conexión y volvé a intentar.",
+    "retry": "Reintentar",
+    "errorTitle": "No pudimos guardar tu decisión",
+    "resolveFailed": "La decisión no se aplicó. Revisá la lista: si el conflicto ya no está, desapareció porque se resolvió en otro lado.",
+    "keptNotice": "Conservaste tu nota.",
+    "usedCalculatedNotice": "La nota volvió a la calculada.",
+    "totalGrades": {
+      "title": "Notas totales cargadas a mano",
+      "description": "Un recálculo propone otra nota total para estos intentos. Elegí cuál queda vigente.",
+      "attempt": "Intento {{ id }}",
+      "content": "Contenido {{ id }}",
+      "yours": "Tu nota: {{ grade }}",
+      "calculated": "Nota calculada: {{ grade }}",
+      "keep": "Conservar mi nota",
+      "keepAria": "Conservar mi nota del intento {{ id }}",
+      "useCalculated": "Volver a la calculada",
+      "useCalculatedAria": "Volver a la nota calculada del intento {{ id }}",
+      "keepTitle": "¿Conservar tu nota?",
+      "keepMessage": "La nota que cargaste a mano sigue vigente y el recálculo no la cambia. La decisión queda registrada.",
+      "useCalculatedTitle": "¿Volver a la nota calculada?",
+      "useCalculatedMessage": "La nota cargada a mano se reemplaza por la calculada, y el alumno ve el cambio. La decisión queda registrada.",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "points": {
+      "title": "Puntajes manuales por encima del máximo nuevo",
+      "description": "Un recálculo bajó el máximo de estas respuestas y tu puntaje ya no entra. Corregilas desde la cola de corrección.",
+      "answer": "Respuesta {{ id }}",
+      "yours": "Tu puntaje: {{ points }}",
+      "newMax": "Máximo nuevo: {{ points }}",
+      "currentMax": "Máximo vigente: {{ points }}",
+      "hint": "Tu puntaje supera el máximo nuevo, así que hay que volver a corregir la respuesta.",
+      "goCorrections": "Ir a la corrección pendiente"
+    }
+  },
+  "teacherAttempt": {
+    "title": "Entrega del intento",
+    "back": "Volver a las calificaciones",
+    "loading": "Cargando la entrega...",
+    "loadErrorTitle": "No pudimos abrir la entrega",
+    "loadError": "El servicio de desafíos teóricos no respondió. Probá de nuevo en un rato.",
+    "retry": "Reintentar",
+    "summary": "Resumen de la entrega",
+    "student": "Alumno",
+    "studentUnknown": "Alumno sin nombre disponible",
+    "status": {
+      "OPEN": "En curso",
+      "DEADLINE_PASSED": "Vencido sin entregar",
+      "UNDER_REVIEW": "En corrección",
+      "GRADED": "Calificado",
+      "NO_ANSWERS": "Sin respuestas",
+      "CORRECTION_EXPIRED": "Corrección vencida",
+      "CLOSED_BY_ENGINE": "Cerrado por el motor",
+      "LATE_REJECTED": "Entrega tardía rechazada"
+    },
+    "effectiveGrade": "Nota total efectiva",
+    "manuallyAdjusted": "Nota ajustada por el profesor",
+    "savedTitle": "Cambios guardados",
+    "saved": "La nota quedó registrada en el historial de rectificaciones.",
+    "questionsTitle": "Preguntas",
+    "answerHidden": "Esta entrega no muestra la clave de las respuestas.",
+    "question": "Pregunta {{ number }}",
+    "studentAnswer": "Respuesta del alumno",
+    "answerKey": "Clave",
+    "points": "{{ obtained }} de {{ possible }}",
+    "pointsPending": "Sin puntaje de {{ possible }}",
+    "noCorrection": "Esta pregunta no tiene una corrección que se pueda cambiar desde acá.",
+    "feedback": "Devolución al alumno",
+    "pointsLabel": "Puntaje (máximo {{ max }})",
+    "preview": {
+      "title": "Vista previa de la nota",
+      "pending": "Cambios sin aplicar",
+      "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "firstGrade": "Con estos puntajes la nota total quedaría en {{ to }}.",
+      "noChanges": "Sin cambios en los puntajes.",
+      "manualTitle": "La nota la ajustó el profesor",
+      "manualNote": "Cambiar una pregunta no modifica la nota ajustada. Esta vista previa no cambia la nota hasta que la corrijas."
+    },
+    "rectify": {
+      "title": "Corregir la nota"
+    },
+    "totalLabel": "Nota total (de {{ max }})",
+    "reasonLabel": "Motivo del cambio",
+    "reasonHint": "Opcional. Queda en el historial de rectificaciones.",
+    "actions": {
+      "discard": "Descartar",
+      "correct": "Corregir",
+      "saving": "Guardando..."
+    },
+    "rectifications": {
+      "title": "Historial de rectificaciones",
+      "empty": "Todavía no hubo rectificaciones.",
+      "change": "{{ previous }} → {{ next }}",
+      "noReason": "sin motivo indicado",
+      "actor": "Docente",
+      "origin": {
+        "MANUAL_UPDATE": "Puntaje de una pregunta",
+        "TOTAL_ADJUSTMENT": "Nota total ajustada",
+        "RECALCULATION": "Recalculada",
+        "INTEGRITY": "Por integridad",
+        "OTHER": "Cambio de nota"
+      }
+    },
+    "errors": {
+      "title": "No se guardó la corrección",
+      "invalid": "Revisá este dato.",
+      "saveFailed": "No pudimos guardar los cambios. Revisá los datos e intentá de nuevo.",
+      "pointsRange": "El puntaje tiene que estar entre 0 y {{ max }}.",
+      "totalRange": "La nota total tiene que estar entre 0 y {{ max }}."
+    },
+    "leave": {
+      "title": "Salir con cambios sin aplicar",
+      "message": "Tenés cambios que no corregiste. Si salís ahora se pierden.",
+      "confirm": "Salir igual",
+      "cancel": "Seguir editando"
     }
   }
 }
