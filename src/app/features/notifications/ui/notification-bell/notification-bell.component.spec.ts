@@ -148,6 +148,7 @@ describe('NotificationBellComponent', () => {
         {
           provide: Router,
           useValue: {
+            url: '/notifications',
             parseUrl: new DefaultUrlSerializer().parse,
             serializeUrl: new DefaultUrlSerializer().serialize,
             navigateByUrl: (url: string): Promise<boolean> => {

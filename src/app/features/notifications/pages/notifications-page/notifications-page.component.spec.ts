@@ -115,6 +115,7 @@ describe('NotificationsPageComponent', () => {
   let http: HttpStub;
   let queryParams: BehaviorSubject<ParamMap>;
   let router: {
+    url: string;
     parseUrl: DefaultUrlSerializer['parse'];
     serializeUrl: DefaultUrlSerializer['serialize'];
     navigate: ReturnType<typeof vi.fn>;
@@ -178,6 +179,7 @@ describe('NotificationsPageComponent', () => {
   beforeEach(() => {
     http = new HttpStub();
     router = {
+      url: '/notifications',
       parseUrl: new DefaultUrlSerializer().parse,
       serializeUrl: new DefaultUrlSerializer().serialize,
       navigate: vi.fn().mockResolvedValue(true),
