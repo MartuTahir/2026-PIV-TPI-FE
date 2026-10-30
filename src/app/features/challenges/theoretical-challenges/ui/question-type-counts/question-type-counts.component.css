@@ -21,7 +21,6 @@
   border-block-end: 1px solid var(--tpi-border);
 }
 
-/* The buttons on their own line, so the meter below takes the whole width. */
 .actions {
   margin-block-start: var(--space-3);
   display: flex;

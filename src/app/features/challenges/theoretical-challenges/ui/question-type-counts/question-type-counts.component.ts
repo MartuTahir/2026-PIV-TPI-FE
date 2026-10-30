@@ -11,7 +11,7 @@ import {
   model,
 } from '@angular/core';
 
-import { GenericButton, GenericDropdown, GenericMenuItem, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericButton, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -53,7 +53,7 @@ const TYPE_HINTS: Record<GeneratedQuestionType, string> = {
  */
 @Component({
   selector: 'app-question-type-counts',
-  imports: [CountFieldComponent, GenericButton, GenericDropdown, GenericProgress, TPipe],
+  imports: [CountFieldComponent, GenericButton, GenericDropdown, TPipe],
   template: `
     @if (shown().length === 0) {
       <p class="hint">{{ 'theoretical.generator.form.typesEmpty' | t }}</p>
@@ -96,13 +96,6 @@ const TYPE_HINTS: Record<GeneratedQuestionType, string> = {
         {{ 'theoretical.generator.form.spreadEvenly' | t }}
       </generic-button>
     </div>
-    <generic-progress
-      [value]="total()"
-      [max]="max"
-      [label]="'theoretical.generator.form.totalLabel' | t"
-      [valueText]="'theoretical.generator.form.totalOf' | t: { count: total(), max: max }"
-      [showValue]="true"
-    />
   `,
   styleUrl: './question-type-counts.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

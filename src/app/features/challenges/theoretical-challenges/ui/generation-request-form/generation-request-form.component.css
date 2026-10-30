@@ -3,7 +3,7 @@
   gap: var(--space-4);
 }
 
-/* The disclosure draws the card; the fieldset only groups the fields for assistive tech. */
+/* The section card draws the card; the fieldset only groups the fields for assistive tech. */
 .group {
   display: grid;
   gap: var(--space-3);
@@ -11,6 +11,15 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* The difficulties follow the types inside the same section. */
+.difficulty {
+  margin-block-start: var(--space-5);
+}
+
+legend {
+  padding: 0;
 }
 
 .hint,
@@ -40,11 +49,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* The three levels side by side; they stack on a narrow screen. */

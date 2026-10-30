@@ -15,13 +15,14 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericDisclosure,
   GenericInput,
   GenericProgress,
+  GenericSectionCard,
   GenericTextarea,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TPipe } from '../../../../../core/i18n';
 
 import { CountFieldComponent } from '../count-field/count-field.component';
 import { GenerationMaterialPickerComponent } from '../generation-material-picker/generation-material-picker.component';
@@ -70,8 +71,9 @@ const FIELD_GROUPS: readonly {
 ];
 
 /**
- * Form of a generation request (HU85, HU120): the material, the questions by type, how they
- * spread among the difficulties, and an optional focus topic and instructions.
+ * Form of a generation request (HU85, HU92, HU120), in three open sections: the material, the
+ * questions by type and how they spread among the difficulties, and an optional focus topic
+ * and instructions.
  * Presentational: it edits the value and emits the submission; the page validates, sends
  * and shows the result.
  */
@@ -83,22 +85,23 @@ const FIELD_GROUPS: readonly {
     QuestionTypeCountsComponent,
     GenericButton,
     GenericCallout,
-    GenericDisclosure,
     GenericInput,
     GenericProgress,
+    GenericSectionCard,
     GenericTextarea,
+    GenericTitle,
     TPipe,
   ],
   template: `
     <form class="generation-form" novalidate (submit)="$event.preventDefault(); submitted.emit()">
       <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
 
-      <generic-disclosure
-        icon="pdf"
-        [title]="'theoretical.generator.form.material' | t"
-        [summary]="materialSummary()"
-        [open]="materialOpen()"
-        (openChange)="materialOpen.set($event)"
+      <generic-section-card
+        [title]="'1. ' + ('theoretical.generator.form.material' | t)"
+        [headingLevel]="2"
+        [status]="
+          'theoretical.generator.form.chosen' | t: { count: chosenCount(), max: maxDocuments }
+        "
       >
         <fieldset
           class="group"
@@ -119,14 +122,12 @@ const FIELD_GROUPS: readonly {
             <p id="documents-error" class="field-error">{{ errors().documents }}</p>
           }
         </fieldset>
-      </generic-disclosure>
+      </generic-section-card>
 
-      <generic-disclosure
-        icon="quiz"
-        [title]="'theoretical.generator.form.questionsByType' | t"
-        [summary]="'theoretical.generator.form.total' | t: { count: total() }"
-        [open]="questionsOpen()"
-        (openChange)="questionsOpen.set($event)"
+      <generic-section-card
+        [title]="'2. ' + ('theoretical.generator.form.quantityTypeDifficulty' | t)"
+        [headingLevel]="2"
+        [status]="'theoretical.generator.form.total' | t: { count: total() }"
       >
         <fieldset
           class="group"
@@ -134,7 +135,7 @@ const FIELD_GROUPS: readonly {
           [attr.aria-describedby]="questionsDescribedBy()"
         >
           <legend class="visually-hidden">
-            {{ 'theoretical.generator.form.questionsByType' | t }}
+            {{ 'theoretical.generator.form.quantityTypeDifficulty' | t }}
           </legend>
           <p id="type-hint" class="hint">
             {{ 'theoretical.generator.form.typeSplitHint' | t: { count: types.length } }}
@@ -158,24 +159,18 @@ const FIELD_GROUPS: readonly {
             </p>
           }
         </fieldset>
-      </generic-disclosure>
 
-      <generic-disclosure
-        icon="star"
-        [title]="'theoretical.generator.form.difficultySplit' | t"
-        [summary]="difficultySummary()"
-        [open]="difficultyOpen()"
-        (openChange)="difficultyOpen.set($event)"
-      >
         <fieldset
-          class="group"
+          class="group difficulty"
           data-group="difficulty"
           [attr.aria-describedby]="
             'difficulty-sum' + (errors().difficultyCount ? ' difficulty-error' : '')
           "
         >
-          <legend class="visually-hidden">
-            {{ 'theoretical.generator.form.difficultySplit' | t }}
+          <legend>
+            <generic-title [level]="3">
+              {{ 'theoretical.generator.form.difficultyTotal' | t }}
+            </generic-title>
           </legend>
           <div class="levels">
             @for (difficulty of difficulties; track difficulty) {
@@ -216,17 +211,17 @@ const FIELD_GROUPS: readonly {
             </p>
           }
         </fieldset>
-      </generic-disclosure>
+      </generic-section-card>
 
-      <generic-disclosure
-        icon="edit"
-        [title]="'theoretical.generator.form.optional' | t"
-        [summary]="'theoretical.generator.form.optionalSummary' | t"
-        [open]="optionalOpen()"
-        (openChange)="optionalOpen.set($event)"
+      <generic-section-card
+        [title]="'3. ' + ('theoretical.generator.form.topicAndInstructions' | t)"
+        [headingLevel]="2"
+        [status]="'theoretical.generator.form.optionalBadge' | t"
       >
         <fieldset class="group" data-group="optional">
-          <legend class="visually-hidden">{{ 'theoretical.generator.form.optional' | t }}</legend>
+          <legend class="visually-hidden">
+            {{ 'theoretical.generator.form.topicAndInstructions' | t }}
+          </legend>
           <generic-input
             [label]="'theoretical.generator.form.focus' | t"
             [hint]="'theoretical.generator.form.focusHint' | t: { max: focusTopicMax }"
@@ -248,7 +243,7 @@ const FIELD_GROUPS: readonly {
             (valueChange)="patch({ instructions: $event })"
           />
         </fieldset>
-      </generic-disclosure>
+      </generic-section-card>
 
       @if (violations().length > 0) {
         <generic-callout
@@ -264,23 +259,20 @@ const FIELD_GROUPS: readonly {
         </generic-callout>
       }
 
-      <div class="actions">
-        <generic-button type="submit" variant="primary" [disabled]="disabled()">
-          {{
-            (submitting()
-              ? 'theoretical.generator.form.sending'
-              : 'theoretical.generator.form.generate'
-            ) | t
-          }}
-        </generic-button>
-      </div>
+      <generic-button type="submit" variant="primary" block [disabled]="disabled()">
+        {{
+          (submitting()
+            ? 'theoretical.generator.form.sending'
+            : 'theoretical.generator.form.generate'
+          ) | t
+        }}
+      </generic-button>
     </form>
   `,
   styleUrl: './generation-request-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GenerationRequestFormComponent {
-  private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -319,38 +311,10 @@ export class GenerationRequestFormComponent {
 
   protected readonly disabled = computed(() => this.submitting());
 
-  /**
-   * The material starts folded, its summary saying what is chosen; it opens by itself when
-   * its field fails, and then stays as the professor leaves it.
-   */
-  protected readonly materialOpen = linkedSignal<string | undefined, boolean>({
-    source: () => this.errors().documents,
-    computation: (message, previous) => !!message || (previous?.value ?? false),
-  });
-  /** The other groups start open, and open again when their field fails. */
-  protected readonly questionsOpen = linkedSignal(() =>
-    this.reopenOn(this.errors().typeCount ?? this.errors().totalQuestions),
+  /** How many documents are chosen, said in the badge of the material. */
+  protected readonly chosenCount = computed(
+    () => chosenMaterial(this.material(), this.value().documents).length,
   );
-  protected readonly difficultyOpen = linkedSignal(() =>
-    this.reopenOn(this.errors().difficultyCount),
-  );
-  protected readonly optionalOpen = linkedSignal(() =>
-    this.reopenOn(this.errors().focusTopic ?? this.errors().instructions),
-  );
-
-  /** What is chosen, said in the folded material: how many and their names. */
-  protected readonly materialSummary = computed(() => {
-    this.i18n.lang();
-    const chosen = chosenMaterial(this.material(), this.value().documents);
-    if (chosen.length === 0) {
-      return this.i18n.t('theoretical.generator.form.chosenEmpty');
-    }
-    const count = this.i18n.t('theoretical.generator.form.chosen', {
-      count: chosen.length,
-      max: MAX_DOCUMENTS,
-    });
-    return `${count} · ${chosen.map(item => item.document.name).join(', ')}`;
-  });
 
   /** The questions asked for: the sum of the questions of each type. */
   protected readonly total = computed(() => totalQuestionsOf(this.value()));
@@ -363,17 +327,6 @@ export class GenerationRequestFormComponent {
 
   /** How many questions the difficulties take; it has to match the total. */
   protected readonly assigned = computed(() => assignedDifficultyOf(this.value().difficultyCount));
-
-  /** The folded difficulty says each level, "Fácil 3 · Media 5 · Difícil 2". */
-  protected readonly difficultySummary = computed(() => {
-    this.i18n.lang();
-    return this.difficulties
-      .map(
-        difficulty =>
-          `${this.i18n.t(this.difficultyLabels[difficulty])} ${this.difficultyCount(difficulty) || 0}`,
-      )
-      .join(' · ');
-  });
 
   /** What the difficulties were last set to, by the professor or by a loaded request. */
   private lastRescaled: DifficultyCount | undefined;
@@ -389,8 +342,7 @@ export class GenerationRequestFormComponent {
 
   /**
    * HU120: after a send that did not validate, takes the focus to the first group that failed,
-   * in screen order, opening it if the professor had folded it: to its empty field, or else to
-   * its first control. The page calls it with the errors it is about to pass in.
+   * in screen order: to its empty field, or else to its first control. The page calls it with the errors it is about to pass in.
    * @param errors the errors of the failed send
    */
   focusFirstError(errors: GenerationFormErrors): void {
@@ -398,8 +350,7 @@ export class GenerationRequestFormComponent {
     if (!failed) {
       return;
     }
-    this.groupOpen[failed.name].set(true);
-    // The group may only render its fields once open, with the errors already shown.
+    // After the render that shows the errors, which can change the fields of the group.
     afterNextRender(
       () => {
         const group = this.host.nativeElement.querySelector(`[data-group="${failed.name}"]`);
@@ -415,21 +366,6 @@ export class GenerationRequestFormComponent {
       },
       { injector: this.injector },
     );
-  }
-
-  private readonly groupOpen = {
-    documents: this.materialOpen,
-    questions: this.questionsOpen,
-    difficulty: this.difficultyOpen,
-    optional: this.optionalOpen,
-  };
-
-  /**
-   * Reads the message of a group only so the group opens again when it changes.
-   * @param _message the field error that, when it changes, opens the group
-   */
-  private reopenOn(_message: string | undefined): boolean {
-    return true;
   }
 
   /** The most a level can take: what it has plus the questions not spread yet. */

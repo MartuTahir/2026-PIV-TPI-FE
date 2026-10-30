@@ -6,7 +6,7 @@ import en from '../../../../../../assets/i18n/en.json';
 import { I18nPort } from '../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { GenericDisclosure, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericSectionCard, GenericTextarea } from '@2026-p4-fe/ui';
 
 import {
   DEFAULT_GENERATION_FORM,
@@ -37,12 +37,12 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent ?? '';
   const value = (): GenerationFormValue => fixture.componentInstance.value();
-  const groups = (): GenericDisclosure[] =>
+  const sections = (): GenericSectionCard[] =>
     fixture.debugElement
-      .queryAll(By.directive(GenericDisclosure))
-      .map(element => element.componentInstance as GenericDisclosure);
-  const group = (title: string): GenericDisclosure =>
-    groups().find(candidate => candidate.title() === title)!;
+      .queryAll(By.directive(GenericSectionCard))
+      .map(element => element.componentInstance as GenericSectionCard);
+  const section = (title: string): GenericSectionCard =>
+    sections().find(candidate => candidate.title() === title)!;
   const countField = (label: string): CountFieldComponent =>
     fixture.debugElement
       .queryAll(By.directive(CountFieldComponent))
@@ -59,43 +59,70 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
     fixture.detectChanges();
   };
 
-  it('shows the groups as disclosures: the material folded, the rest open', () => {
-    expect(groups().map(disclosure => [disclosure.title(), disclosure.open()])).toEqual([
-      ['Material del curso', false],
-      ['Preguntas por tipo', true],
-      ['Dificultad', true],
-      ['Indicaciones opcionales', true],
+  it('shows three numbered sections, all open, with a badge each', () => {
+    expect(sections().map(card => [card.title(), card.status()])).toEqual([
+      ['1. Material', 'Elegidos: 0 de 5'],
+      ['2. Cantidad, tipo y dificultad', 'Total: 10 preguntas'],
+      ['3. Tema e indicaciones', 'Opcional'],
     ]);
+    expect(host().querySelector('generic-disclosure')).toBeNull();
+    expect(host().querySelector('[data-group="documents"]')).not.toBeNull();
   });
 
-  it('says what is chosen in the summary of the folded material', () => {
-    expect(group('Material del curso').summary()).toBe('Todavía no elegiste documentos.');
+  it('keeps the difficulties in the section of the quantity, under their total', () => {
+    const quantity = fixture.debugElement
+      .queryAll(By.directive(GenericSectionCard))
+      .find(card => (card.componentInstance as GenericSectionCard).title().startsWith('2.'))!
+      .nativeElement as HTMLElement;
 
+    expect(quantity.querySelector('[data-group="difficulty"] legend')?.textContent).toContain(
+      'Total por dificultad',
+    );
+    expect(quantity.querySelector('[data-group="questions"]')).not.toBeNull();
+  });
+
+  it('keeps the topic and the instructions as two fields of one section', () => {
+    const topic = host().querySelector('[data-group="optional"]')!;
+
+    expect(topic.querySelector('generic-input')).not.toBeNull();
+    expect(topic.querySelector('generic-textarea')).not.toBeNull();
+  });
+
+  it('sends with one full-width button', () => {
+    const submit = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .map(element => element.componentInstance as GenericButton)
+      .find(button => button.type() === 'submit')!;
+
+    expect(submit.block()).toBe(true);
+  });
+
+  it('says how many documents are chosen in the badge of the material', () => {
     fixture.componentRef.setInput('value', {
       ...DEFAULT_GENERATION_FORM,
       documents: [{ documentId: 'doc-2', pageFrom: null, pageTo: null }],
     });
     fixture.detectChanges();
 
-    expect(group('Material del curso').summary()).toBe('Elegidos: 1 de 5 · Guia.pdf');
+    expect(section('1. Material').status()).toBe('Elegidos: 1 de 5');
   });
 
-  it('opens the material by itself when its field fails', () => {
+  it('shows the error of the material in its section', () => {
     fixture.componentRef.setInput('errors', { documents: 'Elegí al menos un documento.' });
     fixture.detectChanges();
 
-    expect(group('Material del curso').open()).toBe(true);
     expect(text()).toContain('Elegí al menos un documento.');
   });
 
   it('the total is the sum of the questions by type', () => {
-    expect(group('Preguntas por tipo').summary()).toBe('Total: 10 preguntas');
+    const quantity = '2. Cantidad, tipo y dificultad';
+    expect(section(quantity).status()).toBe('Total: 10 preguntas');
 
     typeCounts().counts.set({ ...DEFAULT_GENERATION_FORM.typeCount, cloze: 2 });
     fixture.detectChanges();
 
     expect(value().typeCount.cloze).toBe(2);
-    expect(group('Preguntas por tipo').summary()).toBe('Total: 12 preguntas');
+    expect(section(quantity).status()).toBe('Total: 12 preguntas');
   });
 
   it('a new total spreads among the difficulties with their proportions', () => {

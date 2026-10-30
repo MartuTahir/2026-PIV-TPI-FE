@@ -156,15 +156,10 @@ describe('QuestionTypeCountsComponent (HU120)', () => {
     });
   });
 
-  it('shows the total against the limit of 30 in its meter', () => {
+  it('has no meter of the total against the limit', () => {
     render();
 
-    const meter = fixture.debugElement.query(By.directive(GenericProgress))
-      .componentInstance as GenericProgress;
-
-    expect(meter.value()).toBe(10);
-    expect(meter.max()).toBe(30);
-    expect(meter.valueText()).toBe('10 de 30');
+    expect(fixture.debugElement.query(By.directive(GenericProgress))).toBeNull();
   });
 
   it('says so when no type is chosen', () => {
