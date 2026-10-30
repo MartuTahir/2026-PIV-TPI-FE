@@ -34,7 +34,8 @@ export const CYBERPUNK_SCENE: SceneArt = {
     ink: '#e8f6ff',
     // The neon border would glow around the light ink: the outline is the dark board.
     outline: '#160c33',
-    accent: '#2ff3ff',
+    // Violet, not the neon cyan: the buttons and the title bar of the signs stay in the scene's magenta and violet.
+    accent: '#b377ff',
     accentInk: '#160c33',
     // The steel board with neon edges and the magenta ribbon, drawn for this world (see its CREDITS.md).
     art: {
