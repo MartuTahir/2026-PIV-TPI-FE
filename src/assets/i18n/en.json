@@ -6980,7 +6980,43 @@
           "viewToggleCards": "Cards",
           "viewToggleList": "List",
           "viewToggleCardsTitle": "View as cards",
-          "viewToggleListTitle": "View as list"
+          "viewToggleListTitle": "View as list",
+          "actions": {
+            "viewDetail": "View details",
+            "publish": "Publish",
+            "publishing": "Publishing…",
+            "edit": "Edit",
+            "discardDraft": "Discard draft",
+            "discarding": "Discarding…",
+            "deactivate": "Deactivate",
+            "deactivating": "Deactivating…",
+            "reactivate": "Reactivate",
+            "reactivating": "Reactivating…",
+            "rowLabel": "{{ action }}: {{ name }}"
+          },
+          "modals": {
+            "publishTitle": "Publish the chest?",
+            "publishBody": "“{{ name }}” will be on sale in the course market. After that, its prizes and weights are fixed.",
+            "publishConfirm": "Publish",
+            "publishKeep": "Not yet",
+            "discardTitle": "Discard the draft?",
+            "discardBody": "“{{ name }}” and its prizes are deleted and cannot be recovered.",
+            "discardConfirm": "Discard draft",
+            "keepDraft": "Keep draft"
+          },
+          "toasts": {
+            "published": "You published “{{ name }}”.",
+            "reactivated": "You reactivated “{{ name }}”: it is on sale again.",
+            "deactivated": "You deactivated “{{ name }}”: it can no longer be bought.",
+            "discarded": "You discarded the draft “{{ name }}”.",
+            "notDrawable": "It cannot be published: the chest needs at least one prize and one rarity with weight and prizes. Edit it and try again.",
+            "failed": {
+              "publish": "The chest could not be published. Try again in a few seconds.",
+              "reactivate": "The chest could not be reactivated. Try again in a few seconds.",
+              "deactivate": "The chest could not be deactivated. Try again in a few seconds.",
+              "discardDraft": "The draft could not be discarded. Try again in a few seconds."
+            }
+          }
         },
         "warningTexts": {
           "PRIZE_WORTH_MORE_THAN_CHEST": {
@@ -15598,6 +15634,7 @@
       "urlPlaceholder": "https://…",
       "type": "Resource type",
       "chooseFile": "Choose file",
+      "dropOrSelect": "Drag and drop a file here, or",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
       "publishResource": "Publish resource",
       "uploadTitle": "Upload file",

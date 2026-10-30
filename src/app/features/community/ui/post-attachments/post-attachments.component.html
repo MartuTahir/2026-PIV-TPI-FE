@@ -153,20 +153,22 @@
             </div>
 
             <div class="item-actions">
-              <button
-                genericButton
-                variant="link"
-                size="sm"
-                type="button"
-                (click)="onDownload(attachment)"
-                [attr.aria-label]="
-                  'community.thread.attachments.downloadAria'
-                    | t: { filename: displayName(attachment) }
-                "
-              >
-                <generic-icon name="arrow-down" [size]="14" />
-                <span>{{ 'community.thread.attachments.download' | t }}</span>
-              </button>
+              <generic-tooltip [text]="'community.thread.attachments.download' | t">
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  (click)="onDownload(attachment)"
+                  [attr.aria-label]="
+                    'community.thread.attachments.downloadAria'
+                      | t: { filename: displayName(attachment) }
+                  "
+                >
+                  <generic-icon name="arrow-down" [size]="14" aria-hidden="true" />
+                </button>
+              </generic-tooltip>
 
               @if (canDelete(attachment)) {
                 <generic-tooltip [text]="'community.thread.attachments.delete' | t">
