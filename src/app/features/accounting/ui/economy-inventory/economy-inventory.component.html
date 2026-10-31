@@ -48,7 +48,14 @@
       appHelpHintBesideTitle="generic-section-card.catalog header h2"
       [topic]="help.available"
     />
-    <app-item-ledger class="ledger" [entries]="itemLedger" />
+    <app-item-ledger
+      class="ledger"
+      [entries]="ledgerEntries()"
+      [courseId]="course().courseId"
+      [loading]="ledgerLoading()"
+      [error]="ledgerError()"
+      (retry)="ledgerRetry.emit()"
+    />
   }
   <!-- Share the same live items and interactions between the full catalog and the menu strip. -->
   <ng-template #catalogContent>

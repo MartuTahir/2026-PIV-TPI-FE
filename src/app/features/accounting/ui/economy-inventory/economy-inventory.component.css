@@ -8,7 +8,7 @@
   position: relative;
   display: grid;
   grid-template-areas: 'bag items ledger';
-  grid-template-columns: minmax(0, 28.7rem) minmax(0, 1fr) minmax(0, 22rem);
+  grid-template-columns: minmax(0, 28.7rem) minmax(0, 1fr) minmax(0, 24rem);
   gap: var(--space-4);
   align-items: start;
 }
@@ -221,7 +221,7 @@
    row hints to wrap in two lines and its slots in use to sit beside the backpack. */
 @media (width < 1400px) {
   .inventory {
-    grid-template-columns: minmax(0, 25.2rem) minmax(0, 1fr) minmax(0, 20rem);
+    grid-template-columns: minmax(0, 25.2rem) minmax(0, 1fr) minmax(0, 22rem);
   }
 }
 

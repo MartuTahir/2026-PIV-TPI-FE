@@ -72,7 +72,7 @@ import {
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { tileScope } from '../../data-access/item-art';
-import { ITEM_LEDGER_PREVIEW } from '../../data-access/item-ledger';
+import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { InventoryFiltersComponent } from '../inventory-filters/inventory-filters.component';
 import type { FilterMenu } from '../inventory-filters/inventory-filters.component';
@@ -174,13 +174,18 @@ export class EconomyInventoryComponent {
   /** Key of the message about the last save, when it did not go through. */
   readonly saveError = input<string | null>(null);
 
+  /** Item movements of the ledger beside the list; the map menu does not show it. */
+  readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
+  readonly ledgerLoading = input(false);
+  readonly ledgerError = input(false);
+
   /** Emitted with every instance that must stay EQUIPPED after a change of the backpack. */
   readonly selectionChange = output<string[]>();
+  /** Asks to read the item ledger again after a failure. */
+  readonly ledgerRetry = output<void>();
 
   /** Definition of the item statuses, in the help button beside the title. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
-  // TODO(accounting): the page passes the real ledger once the backend merges it.
-  protected readonly itemLedger = ITEM_LEDGER_PREVIEW;
 
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);

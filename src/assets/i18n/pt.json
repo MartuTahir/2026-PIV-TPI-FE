@@ -14836,14 +14836,23 @@
     "itemLedger": {
       "title": "Movimentações de itens",
       "empty": "Você ainda não comprou nem usou itens neste curso.",
-      "types": {
-        "purchase": "Compra",
-        "use": "Uso"
+      "loading": "Carregando as movimentações de itens",
+      "kinds": {
+        "ACQUIRED": "Compra",
+        "REVOKED": "Revogação",
+        "RESOLVED": "Uso em desafio",
+        "CHARGE_RESTORED": "Uso devolvido",
+        "RECTIFICATION_SPENT": "Uso por retificação",
+        "RECTIFICATION_RESTORED": "Uso devolvido por retificação",
+        "other": "Outra movimentação"
       },
       "units": {
-        "one": "unidade",
-        "other": "unidades"
-      }
+        "unitOne": "unidade",
+        "unitOther": "unidades",
+        "useOne": "uso",
+        "useOther": "usos"
+      },
+      "seeMore": "Ver todas as movimentações de itens"
     },
     "errors": {
       "session-expired": {
@@ -15034,13 +15043,16 @@
         "reversed": "Revertido",
         "item": "Item comprado",
         "itemFallback": "Item de mercado",
-        "itemLoading": "Carregando o item adquirido"
+        "itemLoading": "Carregando o item adquirido",
+        "movedItem": "Item",
+        "usesLeft": "Usos restantes"
       },
       "resource": "Recurso",
       "resources": {
         "all": "Todos",
         "coins": "Moedas",
-        "lives": "Vidas"
+        "lives": "Vidas",
+        "items": "Itens"
       },
       "searchLabel": "Tipo de movimento",
       "searchPlaceholder": "Compra, desafio, vida…",
@@ -15107,7 +15119,10 @@
           "LIFE_PURCHASE_CREDIT": "Vida comprada no Mercado",
           "LIFE_REVERSAL": "Reversão de um movimento"
         }
-      }
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemsErrorTitle": "Não foi possível carregar as movimentações de itens",
+      "itemsErrorDescription": "Suas movimentações de moedas e vidas continuam disponíveis. Tente novamente em alguns minutos."
     },
     "help": {
       "coins": {

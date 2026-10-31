@@ -36,6 +36,8 @@ import {
   customWindow,
   hasChallengeMovements,
   isMovementResourceFilter,
+  itemsToWalletMovements,
+  mergeMovements,
   isMovementScope,
   periodMonths,
   periodStart,
@@ -61,6 +63,7 @@ import type {
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { courseSwitcherNames } from './course-switcher-names';
+import { toItemLedgerEntries } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
   MovementItemService,
@@ -449,6 +452,19 @@ export class AccountingPageComponent {
   private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
 
   /**
+   * Item ledger, read only where it shows: the whole of it beside the equipment, the picked period
+   * in the full list. Auctions are coins only, so that list does not ask for it.
+   */
+  protected readonly itemMovements = this.api.myItemsMovementsResource(() => {
+    const courseId = this.courseId();
+    if (courseId && this.isInventory()) return { courseId, size: MOVEMENTS_PAGE_SIZE };
+    return this.isMovements() && this.scope() !== 'auctions' ? this.movementsQuery() : undefined;
+  });
+  protected readonly itemLedger = computed(() =>
+    toItemLedgerEntries(this.itemMovements.hasValue() ? this.itemMovements.value().content : []),
+  );
+
+  /**
    * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
    * keep the attempt id and no name. Its failure answers an empty page, so the movements keep
    * the name of their kind.
@@ -471,9 +487,12 @@ export class AccountingPageComponent {
       this.challengeTitles(),
     ),
   );
-  /** Movements of the full list: every one, or only the auctions won. */
+  /** Movements of the full list: every one with the items, or only the auctions won. */
   protected readonly listedMovements = computed(() =>
-    scopeMovements(this.movements(), this.scope()),
+    mergeMovements(
+      scopeMovements(this.movements(), this.scope()),
+      itemsToWalletMovements(this.itemLedger(), (key, params) => this.label(key, params)),
+    ),
   );
   /** Latest movements of the wallet, newest first. */
   protected readonly recentMovements = computed(() => this.movements().slice(0, RECENT_COUNT));
@@ -495,14 +514,20 @@ export class AccountingPageComponent {
   protected readonly truncatedAt = computed(() => {
     const coins = this.coinsResource.value();
     const lives = this.livesResource.value();
+    const items = this.itemMovements.hasValue() ? this.itemMovements.value() : undefined;
     const cuts = [
       isCut(coins) ? coins!.content.length : 0,
       isCut(lives) ? lives!.content.length : 0,
+      isCut(items) ? items!.content.length : 0,
     ].filter(len => len > 0);
     return cuts.length > 0 ? Math.max(...cuts) : null;
   });
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
+  );
+  /** Waits for the items too, so the full list does not move when they arrive. */
+  protected readonly listLoading = computed(
+    () => this.movementsLoading() || this.itemMovements.isLoading(),
   );
   protected readonly movementsError = computed(
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
