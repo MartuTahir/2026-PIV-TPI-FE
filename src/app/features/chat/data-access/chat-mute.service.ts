@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, tap, throwError } from 'rxjs';
 
+import { valueOr } from '../../../core/http';
 import type { ChannelMuteState } from './chat.models';
 import { ChatService } from './chat.service';
 
@@ -21,7 +22,7 @@ export class ChatMuteService {
   /** Flag every loaded conversation reports, keyed by channel id. */
   private readonly storedMuted = computed<ReadonlyMap<string, boolean>>(() => {
     const map = new Map<string, boolean>();
-    for (const conversation of this.chat.conversations.value() ?? []) {
+    for (const conversation of valueOr(this.chat.conversations, undefined) ?? []) {
       map.set(conversation.id, conversation.muted);
     }
     return map;

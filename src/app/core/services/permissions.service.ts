@@ -29,6 +29,20 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
+   * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
+   */
+  manageChallengeVariants: ['PROFESSOR'],
+  /** Listing the pool rows (`practical-challenge.challenge.read`); a read-only teacher of the cohort may read them. */
+  readChallengeVariants: ['PROFESSOR'],
+  /**
+   * Recalculating the grades of a challenge row after its grading plan changed (preview, start and conflict
+   * decisions). The recalculation controller requires `practical-challenge.rubric.read` on the class and
+   * `practical-challenge.rubric.write` on the starts and the decisions, so the write code is the one offered; the
+   * backend's edit rule then decides per challenge row, as for the variants.
+   */
+  recalculateGrades: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -39,10 +53,9 @@ const RULES = {
    */
   previewChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
-   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The backend
-   * decides it by role — ADMIN, GESTOR or the professor in charge of the cohort — and there is no
-   * permission code to ask for: `roadmap.challenge.read` is not in the catalogue, so requiring it
-   * left the picker asking for nothing. Students never ask for it.
+   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The catalogue
+   * code is `roadmap.challenge-pool.read`, the same one `ChallengePoolController` requires; the
+   * role stays as the fallback for a snapshot that has not loaded. Students never ask for it.
    */
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
@@ -415,6 +428,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editGlobalConfig: ['backoffice.org-reports.read'],
   viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
   readUsers: ['users.users.read'],
+  readChallengePool: ['roadmap.challenge-pool.read'],
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
   editRoadmap: ['roadmap.graph.write'],
@@ -424,6 +438,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  manageChallengeVariants: ['practical-challenge.challenge.write'],
+  readChallengeVariants: ['practical-challenge.challenge.read'],
+  recalculateGrades: ['practical-challenge.rubric.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],

@@ -2098,4 +2098,93 @@ describe('RoadmapStore', () => {
       expect(store.roadmap()?.relations).toEqual([]);
     });
   });
+
+  describe('removeSection() and the recovery node', () => {
+    it('refuses to delete the unit that keeps the last recovery node', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const recovery: Activity = {
+        ...unit.activities[0],
+        livesPolicy: 'RECOVERY',
+        challengeId: 'challenge-recovery',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({ ...current, sections: [{ ...unit, activities: [recovery] }] }),
+      );
+      store.syncSections();
+      const remove = vi.spyOn(port, 'removeSection');
+      const failure = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.removeSection(unit.id, vi.fn(), onError);
+
+      expect(remove).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalled();
+      expect(failure.mock.calls[0][0]).toContain('recuperación');
+    });
+  });
+
+  describe('sectionsMissingRecovery (one per unit)', () => {
+    it('asks for a recovery node in every top-level unit, not once per roadmap', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      expect(store.sectionsMissingRecovery().map(section => section.id)).toEqual(
+        store.sections().map(section => section.id),
+      );
+
+      const recovery = {
+        ...current.sections[0].activities[0],
+        livesPolicy: 'RECOVERY' as const,
+        challengeId: 'challenge-recovery',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map((section, index) =>
+            index === 0 ? { ...section, activities: [recovery] } : section,
+          ),
+        }),
+      );
+      store.syncSections();
+
+      // The first unit is covered; the rest still owe theirs.
+      expect(store.sectionsMissingRecovery().map(section => section.id)).not.toContain(
+        current.sections[0].id,
+      );
+      expect(store.sectionsMissingRecovery().length).toBe(store.sections().length - 1);
+      expect(store.needsRecoveryNode()).toBe(true);
+    });
+
+    it('does not count a recovery node that lives in a subsection of the unit', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const recovery = {
+        ...current.sections[0].activities[0],
+        livesPolicy: 'RECOVERY' as const,
+        challengeId: 'challenge-recovery',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map((section, index) =>
+            index === 0
+              ? {
+                  ...section,
+                  subsections: [{ ...section, id: 'zone-1', activities: [recovery] }],
+                }
+              : section,
+          ),
+        }),
+      );
+      store.syncSections();
+
+      expect(store.sectionsMissingRecovery().map(section => section.id)).toContain(
+        current.sections[0].id,
+      );
+    });
+  });
 });

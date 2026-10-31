@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { Injector } from '@angular/core';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,7 +65,15 @@ describe('ChatBlockService', () => {
   it('blocks with POST /blocks/{userId} and remembers it', () => {
     service.block(BRUNO).subscribe();
 
-    expect(http.post).toHaveBeenCalledWith('/notifications/chat/blocks/user-bruno', {});
+    const [url, body, options] = http.post.mock.calls[0] as unknown as [
+      string,
+      unknown,
+      { context: HttpContext },
+    ];
+    expect(url).toBe('/notifications/chat/blocks/user-bruno');
+    expect(body).toEqual({});
+    // The conversation reports a failed block itself: no global toast on top.
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(service.isBlocked(BRUNO)).toBe(true);
   });
 
@@ -73,7 +82,12 @@ describe('ChatBlockService', () => {
 
     service.unblock(BRUNO).subscribe();
 
-    expect(http.delete).toHaveBeenCalledWith('/notifications/chat/blocks/user-bruno');
+    const [url, options] = http.delete.mock.calls[0] as unknown as [
+      string,
+      { context: HttpContext },
+    ];
+    expect(url).toBe('/notifications/chat/blocks/user-bruno');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(service.isBlocked(BRUNO)).toBe(false);
   });
 

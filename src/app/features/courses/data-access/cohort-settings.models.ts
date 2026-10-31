@@ -134,16 +134,19 @@ export const COHORT_VISIBILITY_OPTIONS: { value: 'PUBLIC' | 'PRIVATE'; label: st
 
 const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 
-/** Reads the configurable data from a cohort `settings` object, ignoring unknown or malformed values. */
+/**
+ * Reads the configurable data from a cohort `settings` object, ignoring unknown or malformed values.
+ * The case converter delivers every key in camelCase, so only the camelCase contract is read.
+ */
 export function readCohortSettings(
   settings: Record<string, unknown> | null | undefined,
 ): CohortSettings {
-  const text = (camelKey: string, snakeKey?: string): string => {
-    const value = settings?.[camelKey] ?? (snakeKey ? settings?.[snakeKey] : undefined);
+  const text = (key: string): string => {
+    const value = settings?.[key];
     return typeof value === 'string' ? value : '';
   };
   const modality = text('modality');
-  const rawMaxStudents = settings?.['maxStudents'] ?? settings?.['max_students'];
+  const rawMaxStudents = settings?.['maxStudents'];
   const rawTags = settings?.['tags'];
   let tags: string[] = [];
   if (Array.isArray(rawTags)) {
@@ -157,16 +160,13 @@ export function readCohortSettings(
   const rawVisibility = text('visibility');
   const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
   const integerOrNull = (
-    camelKey: 'invitationLinkTtlHours' | 'registrationAlertDays',
-    snakeKey: string,
+    key: 'invitationLinkTtlHours' | 'registrationAlertDays',
   ): number | null => {
-    const value = settings?.[camelKey] ?? settings?.[snakeKey];
+    const value = settings?.[key];
     return typeof value === 'number' && Number.isInteger(value) ? value : null;
   };
   const gitOrganization =
-    text('gitOrganization', 'git_organization') ||
-    text('organization') ||
-    text('githubOrganization', 'github_organization');
+    text('gitOrganization') || text('organization') || text('githubOrganization');
   const rawLinks = settings?.['generalLinks'];
   let generalLinks: CourseGeneralLink[] = [];
   if (Array.isArray(rawLinks)) {
@@ -185,15 +185,14 @@ export function readCohortSettings(
       }))
       .filter(l => l.name.trim().length > 0 || l.url.trim().length > 0);
   }
-  const storedShortDescription = text('shortDescription', 'short_description');
-  const longDescription = text('longDescription', 'long_description');
+  const storedShortDescription = text('shortDescription');
+  const longDescription = text('longDescription');
   const legacyDescription = text('description');
   const description = storedShortDescription || legacyDescription || longDescription;
   // Cohorts saved before the short/long split only have `description`: read it as the short one.
   // The long description never falls back to the short one, so it can be left empty.
   const shortDescription = storedShortDescription || (longDescription ? '' : legacyDescription);
-  const displayName =
-    text('displayName', 'display_name') || text('name', 'cohortName') || text('cohort_name');
+  const displayName = text('displayName') || text('name') || text('cohortName');
   return {
     displayName,
     description,
@@ -201,19 +200,19 @@ export function readCohortSettings(
     longDescription,
     color: text('color'),
     modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
-    startTime: text('startTime', 'start_time'),
-    endTime: text('endTime', 'end_time'),
+    startTime: text('startTime'),
+    endTime: text('endTime'),
     classroom: text('classroom'),
-    enrollmentStartDate: text('enrollmentStartDate', 'enrollment_start_date'),
-    enrollmentDeadline: text('enrollmentDeadline', 'enrollment_deadline'),
+    enrollmentStartDate: text('enrollmentStartDate'),
+    enrollmentDeadline: text('enrollmentDeadline'),
     maxStudents:
       typeof rawMaxStudents === 'number' && Number.isInteger(rawMaxStudents) && rawMaxStudents > 0
         ? rawMaxStudents
         : null,
     tags,
     visibility,
-    invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours', 'invitation_link_ttl_hours'),
-    registrationAlertDays: integerOrNull('registrationAlertDays', 'registration_alert_days'),
+    invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours'),
+    registrationAlertDays: integerOrNull('registrationAlertDays'),
     gitOrganization,
     generalLinks,
   };

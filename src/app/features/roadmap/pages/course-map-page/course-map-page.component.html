@@ -26,9 +26,17 @@
           @if (item.hidden) {
             <span class="legend-hidden">{{ 'courseMap.hiddenEdge' | t }}</span>
           }
+          <generic-switch
+            [checked]="item.hidden"
+            [label]="'courseMap.hideTypeFromStudent' | t"
+            (checkedChange)="toggleHiddenType(item.type, $event)"
+          />
         </li>
       }
     </ul>
+    @if (requiresHidden()) {
+      <p class="legend-note" role="status">{{ 'courseMap.requiresHiddenNote' | t }}</p>
+    }
     <!-- What a circle means, written: the glyph alone is not a label. -->
     <ul class="map-legend" [attr.aria-label]="'courseMap.legendKinds' | t">
       @for (kind of kindLegend(); track kind.key) {
@@ -134,6 +142,20 @@
   @if (hasNoVisibleRoadmaps()) {
     <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
       <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
+    </generic-callout>
+  }
+  @if (!hasNoVisibleRoadmaps() && store.needsRecoveryNode()) {
+    <!-- A course without a recovery node leaves a student out of lives with no way back. -->
+    <generic-callout
+      class="recovery-required"
+      tone="danger"
+      [live]="false"
+      [title]="'recoveryRequired.title' | t"
+    >
+      <p>{{ 'recoveryRequired.body' | t }}</p>
+      <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
+        {{ 'recoveryRequired.action' | t }}
+      </generic-button>
     </generic-callout>
   }
   <div class="map-body" [hidden]="hasNoVisibleRoadmaps()">
@@ -1144,6 +1166,7 @@
     <app-entity-editor-dialog
       kind="node"
       [heading]="d.heading | t"
+      [nodeId]="d.nodeId"
       [isNew]="d.isNew"
       [initialTitle]="d.title"
       [initialDescription]="d.description"
@@ -1157,11 +1180,15 @@
       [initialIconKey]="d.iconKey"
       [initialContentId]="d.contentId"
       [initialDifficulty]="d.difficulty"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [initialAvailableFrom]="d.availableFrom"
       [initialAvailableUntil]="d.availableUntil"
       [initialAllowedRetries]="d.allowedRetries"
       [initialTimeLimitMinutes]="d.timeLimitMinutes ?? undefined"
       [initialLivesPolicy]="d.livesPolicy ?? 'STANDARD'"
+      [recoveryOnly]="d.recoveryOnly ?? false"
       [initialUsesAi]="d.usesAi ?? false"
       [aiEnabled]="aiEnabled()"
       [initialItemEffects]="d.itemEffects"

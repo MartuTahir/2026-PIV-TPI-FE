@@ -65,6 +65,9 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'manageChallengeVariants',
+    'readChallengeVariants',
+    'recalculateGrades',
     'readBugFixBaseline',
     'runBugFixBaseline',
     'readRefactoringBaseline',
@@ -736,6 +739,9 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
+    ['manageChallengeVariants', 'practical-challenge.challenge.write'],
+    ['readChallengeVariants', 'practical-challenge.challenge.read'],
+    ['recalculateGrades', 'practical-challenge.rubric.write'],
     ['readTheoreticalChallenges', 'theoretical-challenge.content.read'],
     ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
@@ -751,6 +757,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['pickTeacherPanelCourse', 'course.cohort.read'],
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
     ['manageBadges', 'roadmap.badges.read'],
+    ['readChallengePool', 'roadmap.challenge-pool.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
     ['viewUserStats', 'users.stats.read'],
     ['viewOrganizationEconomy', 'accounting.economy.read'],
@@ -767,16 +774,15 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortAiConsumption', 'llm.budget.read'],
   ];
 
-  it('reads the challenge pool by role, because its code is not in the catalogue', () => {
-    // `roadmap.challenge.read` was dropped from the backend catalogue: a ready snapshot never
-    // grants it, so asking for the pool depended on a code nobody holds and no request left.
-    const admin = permissionsFor('ADMIN', 'ready', []);
-    expect(admin.can('readChallengePool')).toBe(true);
-  });
-
-  it('never lets a student read the challenge pool', () => {
-    const student = permissionsFor('STUDENT', 'ready', ['roadmap.graph.write']);
-    expect(student.can('readChallengePool')).toBe(false);
+  it('follows the challenge-pool code once the snapshot is ready', () => {
+    // The current code is `roadmap.challenge-pool.read`, the same one the pool controller
+    // requires. It used to ask for `roadmap.challenge.read`, which no longer exists: with the
+    // snapshot ready nobody held it and the picker asked for nothing.
+    expect(permissionsFor('ADMIN', 'ready', []).can('readChallengePool')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['roadmap.challenge-pool.read']).can('readChallengePool'),
+    ).toBe(true);
   });
 
   for (const [capability, code] of MAPPED) {
