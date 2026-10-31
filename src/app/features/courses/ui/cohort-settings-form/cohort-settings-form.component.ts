@@ -139,17 +139,18 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           (openChange)="toggleSection('general', $event)"
         >
           <div class="group">
-            <generic-select
-              class="subject-select"
-              [label]="'courses.settingsForm.subject' | t"
-              [hint]="subjectHint()"
-              [options]="subjectOptions()"
-              [disabled]="locked() || subjectOptions().length < 2"
-              [value]="selectsReady() ? courseBaseId() : ''"
-              (valueChange)="courseBaseId.set($event)"
-            />
+            <!-- Subject, name and audience side by side: the three things that identify the course. -->
+            <div class="three-columns">
+              <generic-select
+                class="subject-select"
+                [label]="'courses.settingsForm.subject' | t"
+                [hint]="subjectHint()"
+                [options]="subjectOptions()"
+                [disabled]="locked() || subjectOptions().length < 2"
+                [value]="selectsReady() ? courseBaseId() : ''"
+                (valueChange)="courseBaseId.set($event)"
+              />
 
-            <div class="two-columns">
               <div>
                 <generic-input
                   [label]="'courses.settingsForm.displayName' | t"
