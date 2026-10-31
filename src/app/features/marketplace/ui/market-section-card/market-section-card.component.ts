@@ -43,6 +43,8 @@ export interface MarketFeaturedItem {
   readonly facts: readonly { readonly text: string; readonly coins?: boolean }[];
   /** Completion from 0 to 100; draws a bar under the facts. */
   readonly progress?: number;
+  /** Accessible name of the bar; falls back to the item name. */
+  readonly progressLabel?: string;
 }
 
 /** Smallest zoom of the content: below it the text would no longer be readable. */
@@ -100,7 +102,6 @@ const MIN_SCALE = 0.9;
                 <generic-skeleton variant="title" />
                 <generic-skeleton variant="text" [lines]="2" />
               </div>
-              <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
             } @else if (link(); as route) {
               @if (featured(); as item) {
                 <p class="featured-name">{{ item.name }}</p>
@@ -120,9 +121,11 @@ const MIN_SCALE = 0.9;
                     tone="gold"
                     [value]="item.progress"
                     [max]="100"
-                    [ariaLabel]="item.name"
+                    [ariaLabel]="item.progressLabel ?? item.name"
                   />
                 }
+              } @else if (error()) {
+                <p>{{ 'marketplace.dashboard.loadFailed' | t }}</p>
               } @else {
                 <p>{{ description() }}</p>
               }
@@ -161,6 +164,8 @@ export class MarketSectionCardComponent {
   readonly featured = input<MarketFeaturedItem | null>(null);
   /** The section's data is still on its way: the card draws a skeleton instead of its text. */
   readonly loading = input(false);
+  /** The section's data failed to load: the card says so instead of showing its description. */
+  readonly error = input(false);
 
   protected readonly titleId = `market-section-title-${nextId++}`;
 
@@ -178,6 +183,7 @@ export class MarketSectionCardComponent {
       this.heading(),
       this.featured(),
       this.loading(),
+      this.error(),
     ],
     computation: () => 1,
   });
@@ -189,6 +195,7 @@ export class MarketSectionCardComponent {
       this.heading(),
       this.featured(),
       this.loading(),
+      this.error(),
     ],
     computation: () => false,
   });

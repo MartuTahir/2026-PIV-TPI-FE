@@ -183,7 +183,10 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                     </generic-button>
                   </div>
                 } @else if (isBusy()) {
-                  <!-- The roulette itself is the feedback; the draw is announced via sr-only. -->
+                  <!-- The roulette is the feedback; without motion this text stands in for it. -->
+                  <span class="muted busy-text" aria-hidden="true">
+                    {{ 'marketplace.chests.student.spinning' | t }}
+                  </span>
                 } @else if (!hasEnoughBalance()) {
                   <span class="muted error-text">
                     {{

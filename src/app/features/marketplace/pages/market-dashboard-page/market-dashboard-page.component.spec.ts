@@ -321,14 +321,44 @@ describe('MarketDashboardPageComponent', () => {
     }
   });
 
-  it('keeps the general descriptions when a section has nothing to highlight or fails', () => {
+  it('keeps the general description when a section has nothing to highlight', () => {
+    const [auction] = Array.from(element().querySelectorAll('app-market-section-card'));
+    expect(element().querySelector('.featured-name')).toBeNull();
+    expect(auction.querySelector('.soon p')?.textContent).toContain('la vas a encontrar acá');
+  });
+
+  it('says a section failed to load instead of showing its description', () => {
     chestsValue.set([{ chestId: 2, name: 'Cofre barato', coinPrice: 50 }] as ChestStudentView[]);
     featuredError.set(new Error('offline'));
     fixture.detectChanges();
 
     expect(element().querySelector('.featured-name')).toBeNull();
+    for (const card of Array.from(element().querySelectorAll('app-market-section-card'))) {
+      expect(card.querySelector('.soon p')?.textContent).toContain('No pudimos cargar');
+      expect(card.querySelector('a')).not.toBeNull();
+    }
+  });
+
+  it('announces the loading once for the three cards', () => {
+    featuredLoading.set(true);
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('[role="status"]').length).toBe(1);
+  });
+
+  it('reads a zoneless auction deadline as UTC and falls back to the template id', () => {
+    const utc = (offsetMs: number): string =>
+      new Date(Date.now() + offsetMs).toISOString().slice(0, 19);
+    const hour = 3_600_000;
+    auctionsValue.set([
+      // Closed an hour ago in UTC: read as browser time it would look still open in UTC-3.
+      { id: 'closed', status: 'OPEN', endsAt: utc(-hour), lot: { name: 'Cerrada' } },
+      { id: 'open', status: 'OPEN', endsAt: utc(hour), lot: { name: '', templateId: 'tpl-1' } },
+    ] as StudentAuctionItem[]);
+    fixture.detectChanges();
+
     const [auction] = Array.from(element().querySelectorAll('app-market-section-card'));
-    expect(auction.querySelector('.soon p')?.textContent).toContain('la vas a encontrar acá');
+    expect(auction.querySelector('.featured-name')?.textContent?.trim()).toBe('tpl-1');
   });
 
   it('shows the resources bar with the lives, shields and items values', () => {

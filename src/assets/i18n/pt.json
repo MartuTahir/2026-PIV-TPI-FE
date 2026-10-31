@@ -6118,7 +6118,8 @@
       "closes": "Encerra em {{ date }}",
       "auctionBid": "Lance atual: {{ amount }}",
       "auctionBase": "A partir de {{ amount }}",
-      "goalProgress": "{{ confirmed }} de {{ target }} ({{ percent }}%)"
+      "goalProgress": "{{ confirmed }} de {{ target }} ({{ percent }}%)",
+      "loadFailed": "Não foi possível carregar esta seção."
     },
     "studentAuctions": {
       "title": "Leilões de cursos",

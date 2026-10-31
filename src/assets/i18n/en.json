@@ -6119,7 +6119,8 @@
       "closes": "Closes {{ date }}",
       "auctionBid": "Current bid: {{ amount }}",
       "auctionBase": "From {{ amount }}",
-      "goalProgress": "{{ confirmed }} of {{ target }} ({{ percent }}%)"
+      "goalProgress": "{{ confirmed }} of {{ target }} ({{ percent }}%)",
+      "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
       "title": "Course auctions",

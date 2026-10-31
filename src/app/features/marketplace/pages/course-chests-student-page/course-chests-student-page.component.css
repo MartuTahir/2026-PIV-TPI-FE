@@ -181,6 +181,17 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Only for people who asked for less motion: the roulette stands still, so the text says it is busy. */
+.busy-text {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy-text {
+    display: inline;
+  }
+}
+
 .error-text {
   color: var(--accent-danger);
 }

@@ -27,6 +27,7 @@ import { CourseGoalsStudentService } from '../../data-access/course-goals-studen
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { formatGoalDate } from '../../data-access/goal-student-display';
 import { itemIconOf } from '../../data-access/item-icon';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
 import {
@@ -92,6 +93,9 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           }
         </section>
       }
+      @if (auctions.isLoading() || goals.isLoading() || chests.isLoading()) {
+        <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
+      }
       <div class="dashboard" [class.no-shop]="!showInventory() && !canManageCatalog()">
         @if (showInventory()) {
           <generic-card class="shop-widget" padding="md">
@@ -128,6 +132,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
           [featured]="featuredAuction()"
           [loading]="auctions.isLoading()"
+          [error]="!!auctions.error()"
         />
         <app-market-section-card
           icon="users"
@@ -137,6 +142,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
           [featured]="featuredGoal()"
           [loading]="goals.isLoading()"
+          [error]="!!goals.error()"
         />
         <app-market-section-card
           icon="key"
@@ -146,6 +152,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [linkLabel]="'marketplace.dashboard.viewChests' | t"
           [featured]="featuredChest()"
           [loading]="chests.isLoading()"
+          [error]="!!chests.error()"
         />
       </div>
     </section>
@@ -181,9 +188,12 @@ export class MarketDashboardPageComponent {
 
   private readonly i18n = inject(I18nPort);
   protected readonly auctions = inject(CourseAuctionsStudentService).openAuctions(this.ownCourse);
+  // The service returns goals newest first and ignores `sort`, so the closest to its target is
+  // picked here: ask for the largest page the endpoint allows (100) to see every open goal.
+  // ponytail: a course with over 100 open goals can miss the leader; add a server-side sort then.
   protected readonly goals = inject(CourseGoalsStudentService).list(this.ownCourse, () => ({
     page: 0,
-    size: 20,
+    size: 100,
     statuses: ['OPEN'],
   }));
   protected readonly chests = inject(ChestStudentService).chests(this.ownCourse);
@@ -192,10 +202,14 @@ export class MarketDashboardPageComponent {
   protected readonly featuredAuction = computed<MarketFeaturedItem | null>(() => {
     if (this.auctions.error()) return null;
     const now = Date.now();
+    // tpi-market sends zoneless UTC times: `Date.parse` would read them in the browser's zone.
+    const endsAt = (a: { endsAt?: string | null }): number =>
+      parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
     const next = (this.auctions.value() ?? [])
-      .filter(a => a.status === 'OPEN' && a.endsAt && Date.parse(a.endsAt) > now)
-      .sort((a, b) => Date.parse(a.endsAt!) - Date.parse(b.endsAt!))[0];
-    const name = next?.lot?.name ?? next?.lot?.templateId;
+      .filter(a => a.status === 'OPEN' && endsAt(a) > now)
+      .sort((a, b) => endsAt(a) - endsAt(b))[0];
+    // An empty name (not just a missing one) falls back to the template id.
+    const name = [next?.lot?.name, next?.lot?.templateId].find(Boolean);
     if (!next || !name) return null;
     const { lot } = next;
     const icon = itemIconOf(lot?.itemType, lot, lot?.configuration);
@@ -235,6 +249,7 @@ export class MarketDashboardPageComponent {
       },
       facts: [{ text: progress, coins: true }, { text: this.closes(goal.closesAt) }],
       progress: Math.min(100, goal.progressPercent),
+      progressLabel: `${goal.title}: ${progress}`,
     };
   });
 

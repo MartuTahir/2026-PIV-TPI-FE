@@ -6119,7 +6119,8 @@
       "closes": "Cierra el {{ date }}",
       "auctionBid": "Oferta actual: {{ amount }}",
       "auctionBase": "Desde {{ amount }}",
-      "goalProgress": "{{ confirmed }} de {{ target }} ({{ percent }}%)"
+      "goalProgress": "{{ confirmed }} de {{ target }} ({{ percent }}%)",
+      "loadFailed": "No pudimos cargar esta sección."
     },
     "studentAuctions": {
       "title": "Subastas del curso",
