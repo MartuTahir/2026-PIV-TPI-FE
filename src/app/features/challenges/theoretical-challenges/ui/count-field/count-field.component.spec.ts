@@ -1,3 +1,5 @@
+import { GenericIcon, GenericInput } from '@2026-p4-fe/ui';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -137,5 +139,29 @@ describe('CountFieldComponent (HU120)', () => {
     host()
       .querySelectorAll('button')
       .forEach(candidate => expect(candidate.disabled).toBe(true));
+  });
+
+  it('draws the stepper buttons alike: the same box and icons of one size', () => {
+    const decrease = host().querySelector<HTMLButtonElement>('.stepper button:first-child')!;
+    const increase = host().querySelector<HTMLButtonElement>('.stepper button:last-child')!;
+    const plus = fixture.debugElement.query(By.directive(GenericIcon))
+      .componentInstance as GenericIcon;
+
+    expect(decrease.textContent?.trim()).toBe('');
+    expect(decrease.querySelector('svg')?.getAttribute('width')).toBe('16');
+    expect(plus.size()).toBe(16);
+    expect(decrease.classList.contains('tpi-sm')).toBe(false);
+    expect(increase.classList.contains('tpi-sm')).toBe(false);
+  });
+
+  it('joins the stepper in one piece: the field takes its width from the piece, not from its digits', () => {
+    const pieces = [...host().querySelector('.stepper')!.children].map(child =>
+      child.tagName.toLowerCase(),
+    );
+    const field = fixture.debugElement.query(By.directive(GenericInput))
+      .componentInstance as GenericInput;
+
+    expect(pieces).toEqual(['button', 'generic-input', 'button']);
+    expect(field.chars()).toBeUndefined();
   });
 });

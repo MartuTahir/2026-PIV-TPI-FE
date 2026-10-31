@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  ViewEncapsulation,
   computed,
   inject,
   input,
@@ -38,22 +39,22 @@ let nextId = 0;
         }
       </div>
       <div class="stepper">
-        <!-- TODO(ui-kit#K6): the kit has no minus icon. -->
+        <!-- TODO(ui-kit#K6): the kit has no minus icon; this one matches the bar of its plus. -->
         <button
           genericIconButton
           type="button"
-          size="sm"
           [attr.aria-label]="'theoretical.generator.form.decrease' | t: { label: label() }"
           [disabled]="disabled() || !(value() > 0)"
           (click)="step(-1)"
         >
-          −
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M4 11h16v2H4z" />
+          </svg>
         </button>
         <generic-input
           class="field"
           inputmode="numeric"
           labelHidden
-          [chars]="2"
           [label]="label()"
           [ariaDescribedBy]="hint() ? hintId : ''"
           [disabled]="disabled()"
@@ -63,12 +64,11 @@ let nextId = 0;
         <button
           genericIconButton
           type="button"
-          size="sm"
           [attr.aria-label]="'theoretical.generator.form.increase' | t: { label: label() }"
           [disabled]="disabled() || value() >= max()"
           (click)="step(1)"
         >
-          <generic-icon name="plus" />
+          <generic-icon name="plus" [size]="16" />
         </button>
       </div>
       @if (note()) {
@@ -78,17 +78,18 @@ let nextId = 0;
         <button
           genericIconButton
           type="button"
-          size="sm"
           [attr.aria-label]="removeLabel()"
           [disabled]="disabled()"
           (click)="removed.emit()"
         >
-          <generic-icon name="close" />
+          <generic-icon name="close" [size]="16" />
         </button>
       }
     </div>
   `,
   styleUrl: './count-field.component.css',
+  // The stepper is one piece with the field of the kit: its sheet is global, prefixed by this tag.
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CountFieldComponent {
