@@ -172,7 +172,8 @@
             [required]="true"
             [maxlength]="nameMaxLength()"
             [error]="titleFieldError()"
-            [(value)]="title"
+            [value]="title()"
+            (valueChange)="onTitleEdited($event)"
           />
 
           <generic-textarea

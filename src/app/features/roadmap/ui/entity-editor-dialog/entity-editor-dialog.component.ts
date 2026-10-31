@@ -1591,6 +1591,12 @@ export class EntityEditorDialogComponent implements OnInit {
     this.challengeSelected.emit(challenge.challengeId);
   }
 
+  /** The teacher typed their own title: it is no longer the one the dialog proposed (T-36). */
+  onTitleEdited(value: string): void {
+    this.title.set(value);
+    this.titleFromChallenge = false;
+  }
+
   /**
    * Whether the form can be saved: it needs a title and, for a challenge node, a challenge of the
    * Motor. Without one the backend rejects the node (400), so saving is not offered; the pool

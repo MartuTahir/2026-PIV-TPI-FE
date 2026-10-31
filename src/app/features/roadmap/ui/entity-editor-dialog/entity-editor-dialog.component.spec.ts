@@ -1162,6 +1162,30 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(component.title()).toBe('Nombre que escribió el profe');
   });
 
+  it('keeps the name the teacher typed over the proposal when another challenge is picked', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.title.set('');
+
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    expect(component.title()).toBe('Quiz de memoria');
+
+    // The teacher types their own name in the title field (the real input, not the signal).
+    const titleInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-input input',
+    );
+    if (!titleInput) throw new Error('the title field is missing');
+    titleInput.value = 'Nombre propio del profe';
+    titleInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(component.title()).toBe('Nombre propio del profe');
+
+    // Another pick proposes its own title, but not over a name the teacher typed.
+    component.chooseAnotherChallenge();
+    component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
+
+    expect(component.title()).toBe('Nombre propio del profe');
+  });
+
   it('names a node without one when it opens with its challenge already linked', async () => {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
