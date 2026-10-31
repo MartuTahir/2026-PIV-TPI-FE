@@ -1,5 +1,6 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
 import es from '../../../../../assets/i18n/es.json';
 
@@ -2351,5 +2352,52 @@ describe('EntityEditorDialogComponent — challenge created notice', () => {
     fixture.detectChanges();
     expect(component.challengeCreatedNotice()).toBe(false);
     expect(text()).not.toContain('Desafío creado correctamente');
+  });
+});
+
+describe('EntityEditorDialogComponent (history tab)', () => {
+  const entry = {
+    nodeId: 'n-1',
+    editedBy: 'u-1',
+    editedAt: '2026-10-30T10:00:00Z',
+    changedFields: ['name'],
+    affectedStudents: 3,
+  };
+  const getNodeEditLog = vi.fn(() => of([entry]));
+
+  async function open(isNew: boolean): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), { provide: RoadmapDataPort, useValue: { getNodeEditLog } }],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', isNew);
+    fixture.componentRef.setInput('nodeId', 'n-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('loads the log only when the tab opens and lists the edit', async () => {
+    getNodeEditLog.mockClear();
+    const fixture = await open(false);
+    expect(getNodeEditLog).not.toHaveBeenCalled();
+
+    fixture.componentInstance.activeTab.set('history');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(getNodeEditLog).toHaveBeenCalledWith('n-1');
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('u-1');
+    expect(text).toContain('name');
+  });
+
+  it('has no history tab on a new node', async () => {
+    const fixture = await open(true);
+
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
   });
 });

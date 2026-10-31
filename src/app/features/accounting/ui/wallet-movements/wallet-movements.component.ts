@@ -30,6 +30,7 @@ import {
   filterMovements,
   groupMovementsByDay,
   isMovementPeriod,
+  isMovementResourceFilter,
   summarizeMovements,
 } from '../../data-access/accounting-movements';
 import type {
@@ -47,7 +48,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
-const RESOURCES = ['all', 'coins', 'lives'] as const;
+const RESOURCES = ['all', 'coins', 'lives', 'xp'] as const;
 
 /** Movements shown per page of the list until the student picks another size. */
 export const MOVEMENTS_PER_PAGE = 20;
@@ -140,8 +141,14 @@ export class WalletMovementsComponent {
     () => this.resource() !== 'all' || this.query().trim() !== '',
   );
   private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
+  // A 24-hour clock in every language: no AM/PM anywhere in the app.
   private readonly clock = computed(
-    () => new Intl.DateTimeFormat(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' }),
+    () =>
+      new Intl.DateTimeFormat(this.i18n.locale(), {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }),
   );
   private readonly fullDate = computed(
     () =>
@@ -152,6 +159,7 @@ export class WalletMovementsComponent {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
+        hour12: false,
       }),
   );
 
@@ -203,7 +211,7 @@ export class WalletMovementsComponent {
   );
 
   protected onResourceChange(value: string): void {
-    if (value === 'all' || value === 'coins' || value === 'lives') {
+    if (isMovementResourceFilter(value)) {
       this.resource.set(value);
     }
   }
@@ -255,12 +263,16 @@ export class WalletMovementsComponent {
     if (resource === 'lives') {
       return this.text(`accounting.movements.units.${one ? 'lifeOne' : 'lifeOther'}`);
     }
+    // XP is XP, one or many.
+    if (resource === 'xp') {
+      return this.text('accounting.movements.units.xp');
+    }
     return this.text(`accounting.movements.units.${one ? 'coinOne' : 'coinOther'}`);
   }
 
-  /** Net change of each resource in a day, e.g. `+40 monedas · −1 vida`. */
+  /** Net change of each resource in a day, e.g. `+40 monedas · −1 vida · +50 XP`. */
   private dayNet(movements: readonly WalletMovement[]): string {
-    const resources: MovementResource[] = ['coins', 'lives'];
+    const resources: MovementResource[] = ['coins', 'lives', 'xp'];
     return resources
       .map(resource => ({
         resource,
