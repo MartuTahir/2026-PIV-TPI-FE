@@ -40,7 +40,12 @@
   } @else {
     @if (!editable()) {
       <generic-callout tone="info" [title]="'courses.calibration.caseEditor.readOnlyTitle' | t">
-        {{ 'admin.goldenSetCases.case.readOnlyBody' | t }}
+        {{
+          (!canManage()
+            ? 'admin.goldenSetCases.readOnlyPermission'
+            : 'admin.goldenSetCases.case.readOnlyBody'
+          ) | t
+        }}
       </generic-callout>
     }
 

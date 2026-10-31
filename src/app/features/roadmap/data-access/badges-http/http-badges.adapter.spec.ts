@@ -248,6 +248,7 @@ describe('HttpBadgesAdapter', () => {
         criterionValue: 500,
         nodeId: null,
         iconCode: 'GENERIC_STAR',
+        iconTier: null,
       });
       req.flush(envelope);
 
@@ -283,6 +284,7 @@ describe('HttpBadgesAdapter', () => {
         criterionValue: null,
         nodeId: 'node-uuid-789',
         iconCode: 'GENERIC_SWORD',
+        iconTier: null,
       });
       req.flush({ success: true, data: {} });
     });
@@ -312,6 +314,7 @@ describe('HttpBadgesAdapter', () => {
         criterionValue: null,
         nodeId: 'node-7',
         iconCode: 'GENERIC_GEM',
+        iconTier: null,
       });
       req.flush({
         success: true,
@@ -584,6 +587,75 @@ describe('HttpBadgesAdapter', () => {
 
       expect(apiError instanceof BadgesApiError).toBe(true);
       expect(apiError?.status).toBe(403);
+    });
+  });
+
+  describe('getLevelCount', () => {
+    const URL = `/api/roadmap/courses/${COURSE_ID}/effective-parameters`;
+
+    // The interceptor of the app turns every response into camelCase before the adapter reads it.
+    it('counts the levels of the course curve, bare or inside the envelope', () => {
+      const counts: (number | null)[] = [];
+      const curve = [
+        { level: 1, xpRequired: 0 },
+        { level: 2, xpRequired: 500 },
+        { level: 3, xpRequired: 1200 },
+      ];
+
+      adapter.getLevelCount(COURSE_ID).subscribe(n => counts.push(n));
+      httpTesting.expectOne(URL).flush({ levelCurve: curve });
+      adapter.getLevelCount(COURSE_ID).subscribe(n => counts.push(n));
+      httpTesting.expectOne(URL).flush({ data: { levelCurve: curve }, success: true });
+
+      expect(counts).toEqual([3, 3]);
+    });
+
+    it('answers null when the course sends no curve', () => {
+      let count: number | null | undefined;
+
+      adapter.getLevelCount(COURSE_ID).subscribe(n => (count = n));
+      httpTesting.expectOne(URL).flush({ levelCurve: [] });
+
+      expect(count).toBeNull();
+    });
+  });
+
+  describe('setHidden', () => {
+    const URL = `/api/roadmap/courses/${COURSE_ID}/badges/b-sys/hidden`;
+
+    it('PUTs the flag and maps the badge with its hidden state', () => {
+      let badge: { badgeId: string; hidden?: boolean } | undefined;
+
+      adapter.setHidden(COURSE_ID, 'b-sys', true).subscribe(b => (badge = b));
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ hidden: true });
+      req.flush({
+        success: true,
+        timestamp: '',
+        data: {
+          id: 'b-sys',
+          origin: 'SYSTEM',
+          type: 'CROSS_CUTTING',
+          name: 'Explorador',
+          description: '',
+          iconCode: 'badge_explorer',
+          hidden: true,
+        },
+      });
+
+      expect(badge?.badgeId).toBe('b-sys');
+      expect(badge?.hidden).toBe(true);
+    });
+
+    it('wraps a 400 (not a system badge) into BadgesApiError', () => {
+      let error: unknown;
+
+      adapter.setHidden(COURSE_ID, 'b-sys', true).subscribe({ error: (e: unknown) => (error = e) });
+      httpTesting.expectOne(URL).flush({}, { status: 400, statusText: 'Bad Request' });
+
+      expect(error instanceof BadgesApiError).toBe(true);
+      expect((error as BadgesApiError).status).toBe(400);
     });
   });
 });

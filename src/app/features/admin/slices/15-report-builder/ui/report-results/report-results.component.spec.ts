@@ -281,12 +281,12 @@ describe('ReportResultsComponent', () => {
     expect(component.totalPages()).toBe(1);
   });
 
-  it('render_freshnessNotReported_saysSoWithoutBreaking', async () => {
+  it('render_freshnessNotReported_showsNoFreshnessNoticeWithoutBreaking', async () => {
     // GIVEN / WHEN: ReportRunResponseDto.freshness has no default in the backend
     await render(response({ freshness: null }));
 
     // THEN
-    expect(text()).toContain('Frescura no informada');
+    expect(text()).not.toContain('Frescura no informada');
     expect(text()).not.toContain('desactualizados');
   });
 
@@ -381,5 +381,60 @@ describe('ReportResultsComponent', () => {
 
     // THEN: whitespace is sanitized and the name resolves correctly
     expect(component.rows()[0]['COURSE']).toBe('Programación IV');
+  });
+
+  it('rows_groupedByChallenge_showTheTitleOrSayItIsUnidentified_neverTheId', async () => {
+    // GIVEN
+    const named = '9b2f0d6e-3c1a-4f8e-a2b4-6d7c8e9f0a1b';
+    const unnamed = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+    await render(
+      response({
+        groupBy: ['CHALLENGE'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [
+          { dimensions: { CHALLENGE: ` ${named} ` }, values: { ACTIVE_STUDENTS: 7 } },
+          { dimensions: { CHALLENGE: unnamed }, values: { ACTIVE_STUDENTS: 4 } },
+          { dimensions: { CHALLENGE: 'UNKNOWN' }, values: { ACTIVE_STUDENTS: 2 } },
+          { dimensions: { CHALLENGE: ' unknown ' }, values: { ACTIVE_STUDENTS: 1 } },
+          { dimensions: {}, values: { ACTIVE_STUDENTS: 1 } },
+        ],
+      }),
+    );
+
+    // WHEN
+    fixture.componentRef.setInput('challengeNames', new Map([[named, 'Recursión']]));
+    fixture.detectChanges();
+
+    // THEN: a resolved title; untitled and UNKNOWN share one placeholder; a missing value is marked
+    expect(component.rows().map(row => row['CHALLENGE'])).toEqual([
+      'Recursión',
+      'Desafío sin identificar',
+      'Desafío sin identificar',
+      'Desafío sin identificar',
+      MISSING_VALUE,
+    ]);
+  });
+
+  it('language_changed_translatesTheChallengePlaceholder', async () => {
+    // GIVEN
+    await render(
+      response({
+        groupBy: ['CHALLENGE'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [
+          { dimensions: { CHALLENGE: 'b6c0e3b7-b776-41a0-9ea9-d12681b0cfe9' }, values: {} },
+          { dimensions: { CHALLENGE: 'UNKNOWN' }, values: {} },
+        ],
+      }),
+    );
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // THEN
+    expect(component.rows().map(row => row['CHALLENGE'])).toEqual([
+      'Unidentified challenge',
+      'Unidentified challenge',
+    ]);
   });
 });

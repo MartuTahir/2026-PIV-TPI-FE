@@ -598,6 +598,31 @@ describe('ChannelMessageItemComponent', () => {
     });
   });
 
+  describe('message delivered by a teacher broadcast', () => {
+    const notice: CourseChannelMessage = {
+      id: 'b-1',
+      text: 'Aviso para todos',
+      from: 'them',
+      authorRole: 'PROFESSOR',
+      status: 'DELIVERED',
+    };
+
+    it('draws the megaphone with a name a screen reader announces', () => {
+      const element = render({ ...notice, broadcast: true });
+
+      expect(element.querySelector('app-chat-broadcast-icon')).not.toBeNull();
+      expect(element.querySelector('.message__broadcast')?.textContent).toContain(
+        'Mensaje de difusión',
+      );
+    });
+
+    it('draws no megaphone on a message typed in the room', () => {
+      const element = render(notice);
+
+      expect(element.querySelector('app-chat-broadcast-icon')).toBeNull();
+    });
+  });
+
   describe('answer of the course @agente', () => {
     const answer: CourseChannelMessage = {
       id: 'agent-1',
@@ -611,18 +636,67 @@ describe('ChannelMessageItemComponent', () => {
       citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
     };
 
-    it('shows the badge and the sources, without a profile card', () => {
+    it('shows the badge and the sources toggle in its own bubble, without a profile card', () => {
       const element = render(answer);
 
       expect(element.textContent).toContain('IA del curso');
-      expect(element.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
+      expect(element.querySelector('.message')?.classList).toContain('message--agent');
+      const sourcesHost = element.querySelector('app-agent-sources');
+      expect(sourcesHost).not.toBeNull();
+      const toggle = sourcesHost?.querySelector<HTMLButtonElement>('.agent-sources-toggle');
+      expect(toggle).not.toBeNull();
+      expect(toggle?.getAttribute('aria-label')).toBe('Ver fragmentos de las fuentes');
+
+      // Click to open sources
+      toggle?.click();
+      fixture.detectChanges();
+      expect(sourcesHost?.textContent).toContain('apunte.pdf');
+      expect(sourcesHost?.textContent).toContain('LIFO');
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
     });
 
-    it('draws no sources for a person', () => {
+    it('strips inline citations like (ver archivo.pdf) from the agent message text', () => {
+      const element = render({
+        ...answer,
+        text: 'Docker es una plataforma de contenedores (ver TUP_4C_PIV_BE_TEO_U3_Docker.pdf)',
+      });
+
+      const messageText = element.querySelector('.message__text');
+      expect(messageText?.textContent?.trim()).toBe('Docker es una plataforma de contenedores');
+      expect(messageText?.textContent).not.toContain('(ver TUP_4C_PIV_BE_TEO_U3_Docker.pdf)');
+    });
+
+    it('keeps a (ver archivo.pdf) in the text when the agent message has no citations', () => {
+      const element = render({
+        ...answer,
+        citations: [],
+        text: 'Mirá la guía (ver guia.pdf)',
+      });
+
+      expect(element.querySelector('.message__text')?.textContent).toContain('(ver guia.pdf)');
+    });
+
+    it('strips the file reference of a document cited without extension', () => {
+      const element = render({
+        ...answer,
+        text: 'Una pila es LIFO (ver Apunte Unidad 3)',
+        citations: [{ documentName: 'Apunte Unidad 3', excerpt: 'LIFO' }],
+      });
+
+      expect(element.querySelector('.message__text')?.textContent?.trim()).toBe('Una pila es LIFO');
+    });
+
+    it('draws no sources control when the agent message has no citations', () => {
+      const element = render({ ...answer, citations: [] });
+
+      expect(element.querySelector('app-agent-sources')).toBeNull();
+    });
+
+    it('keeps a person out of the agent bubble and draws no sources for them', () => {
       const element = render({ ...answer, agent: false, authorRole: 'STUDENT' });
 
       expect(element.textContent).not.toContain('IA del curso');
+      expect(element.querySelector('.message')?.classList).not.toContain('message--agent');
       expect(element.querySelector('app-agent-sources')).toBeNull();
     });
   });

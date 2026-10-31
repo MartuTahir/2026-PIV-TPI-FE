@@ -97,21 +97,19 @@ export class BreadcrumbService {
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
-    if (
-      section &&
-      section.path !== '/platform' &&
-      !HOME_PATHS.has(section.path) &&
-      !sources.some(s => s.replacesSection)
-    ) {
-      trail.push({
-        label: this.i18n.t(section.labelKey),
-        path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
-      });
-    }
+    const sectionCrumb: PageCrumb | null =
+      section && section.path !== '/platform' && !HOME_PATHS.has(section.path)
+        ? {
+            label: this.i18n.t(section.labelKey),
+            path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
+          }
+        : null;
+    if (sectionCrumb && !sources.some(s => s.replacesSection)) trail.push(sectionCrumb);
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    trail.push(...this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root)));
+    const routes = this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root));
+    trail.push(...this.withoutSectionRoute(routes, sectionCrumb));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
@@ -163,6 +161,24 @@ export class BreadcrumbService {
   bindParentCrumb(parent: () => PageCrumb | null): void {
     this.parents.update(list => [...list, parent]);
     inject(DestroyRef).onDestroy(() => this.parents.update(list => list.filter(p => p !== parent)));
+  }
+
+  /**
+   * Leaves out the crumb of the shell section's own route (titled like the section for the browser
+   * tab) and the child routes that inherit that title: the section crumb, or the page crumbs that
+   * replace it, already stand for it, and crumbs a page binds ahead of the routes would otherwise
+   * put it back further down the trail. Matched by path and label, so a later route titled like
+   * the section stays.
+   */
+  private withoutSectionRoute(routeTrail: PageCrumb[], section: PageCrumb | null): PageCrumb[] {
+    if (!section) return routeTrail;
+    const start = routeTrail.findIndex(
+      crumb => crumb.path === section.path && crumb.label === section.label,
+    );
+    if (start < 0) return routeTrail;
+    let end = start + 1;
+    while (routeTrail[end]?.label === section.label) end++;
+    return [...routeTrail.slice(0, start), ...routeTrail.slice(end)];
   }
 
   /** Puts the crumb a page named as its parent in the place of the route crumb above the page. */

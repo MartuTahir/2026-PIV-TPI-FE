@@ -49,13 +49,20 @@ export class TrustedDevicesSettingsService {
   /**
    * Skips the case converter like the rest of the parameters: only single-word fields are read.
    * The settings screen shows a failed read beside the field, with a retry: no global toast.
+   * `enabled` keeps the request off a session that may not edit the SYS settings (for example a
+   * person who only holds the organization Git grant).
    */
-  settingResource(): HttpResourceRef<TrustedDevicesSetting | undefined> {
+  settingResource(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<TrustedDevicesSetting | undefined> {
     return this.http.resource<TrustedDevicesSetting>(
-      () => ({
-        url: `${PARAMETERS_ENDPOINT}/${encodeURIComponent(TRUSTED_DEVICES_PARAMETER_KEY)}`,
-        context: skipErrorToast(skipCaseConversion()),
-      }),
+      () =>
+        enabled()
+          ? {
+              url: `${PARAMETERS_ENDPOINT}/${encodeURIComponent(TRUSTED_DEVICES_PARAMETER_KEY)}`,
+              context: skipErrorToast(skipCaseConversion()),
+            }
+          : undefined,
       { parse: toTrustedDevicesSetting },
     );
   }

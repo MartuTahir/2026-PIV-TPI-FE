@@ -150,6 +150,8 @@ export interface PostResponse {
 export interface PostAttachment {
   id: string;
   postId?: string;
+  answerId?: string | null;
+  commentId?: string | null;
   filename: string;
   fileSize: number;
   contentType: string;
@@ -225,6 +227,7 @@ export interface PostComment {
   authorUserId: string;
   author: PostAuthor;
   contentText: string | null;
+  attachments?: PostAttachment[];
   isHidden: boolean;
   isDeleted: boolean;
   createdAt: string;
@@ -255,6 +258,7 @@ export interface ThreadAnswer {
   createdAt: string;
   updatedAt: string;
   comments?: PostComment[];
+  attachments?: PostAttachment[];
 }
 
 /** Statuses of a note of the agent, as community stores them (2026-10-22). */
@@ -387,6 +391,18 @@ export type ModerationAction = 'HIDE' | 'RESTORE' | 'DUPLICATE' | 'FEATURE' | Po
 
 /** Moderation actions that change the state of a question rather than its visibility. */
 export type PostModerationAction = 'CLOSE' | 'REOPEN' | 'LOCK' | 'UNLOCK';
+
+/**
+ * Action shown in the inline moderation panel of a question.
+ */
+export type PostModerationPanelAction =
+  PostModerationAction | 'FEATURE' | 'UNFEATURE' | 'DUPLICATE';
+
+/** What the moderator wrote: the reason and, for a duplicate, the original question. */
+export interface ModerationSubmission {
+  readonly reason: string;
+  readonly canonicalPostId?: string;
+}
 
 /** One statement a report can be resolved with. */
 export type ReportResolution = Exclude<ReportStatus, 'PENDING'>;

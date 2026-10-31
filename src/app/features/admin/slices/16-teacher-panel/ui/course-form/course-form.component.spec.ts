@@ -176,6 +176,59 @@ describe('TeacherPanelCourseFormComponent', () => {
     expect(selected).toEqual([]);
   });
 
+  it('pick_wholePlatformWhenOffered_asksForIt', () => {
+    // GIVEN: a course on screen and the whole platform offered
+    fixture.componentRef.setInput('allowPlatform', true);
+    fixture.componentRef.setInput('courseId', 'c-redes');
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.pick('');
+
+    // THEN
+    expect(selected).toEqual(['']);
+  });
+
+  it('pick_emptyValueWhenThePlatformIsNotOffered_asksForNothing', () => {
+    // GIVEN
+    fixture.componentRef.setInput('courseId', 'c-redes');
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.pick('');
+
+    // THEN
+    expect(selected).toEqual([]);
+  });
+
+  it('pick_wholePlatformAlreadyOnScreen_doesNotAskForItAgain', () => {
+    // GIVEN: no course, so the whole platform is on screen
+    fixture.componentRef.setInput('allowPlatform', true);
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.pick('');
+
+    // THEN
+    expect(selected).toEqual([]);
+  });
+
+  it('render_course_offersTheWholePlatformFirstOnlyWhenAllowed', () => {
+    // GIVEN
+    fixture.componentRef.setInput('allowPlatform', true);
+    fixture.detectChanges();
+
+    // WHEN
+    input().click();
+    fixture.detectChanges();
+
+    // THEN
+    const options = Array.from(host().querySelectorAll('[role="option"]')).map(option =>
+      (option.textContent ?? '').trim(),
+    );
+    expect(options[0]).toBe('Toda la plataforma');
+  });
+
   it('render_courseOnScreenOutsideTheList_isStillShownInsteadOfAnEmptyField', () => {
     fixture.componentRef.setInput('courseId', 'c-other');
     fixture.detectChanges();

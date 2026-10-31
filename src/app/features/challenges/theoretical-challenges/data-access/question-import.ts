@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
-import { HttpGenericService, errorBody } from '../../../../core/http';
+import { HttpGenericService, RequestOptions, errorBody } from '../../../../core/http';
 import { ProblemFieldError } from '../../../../core/models/problem-details.model';
 
 import { TheoryTranslate } from './theory-translate';
@@ -358,10 +358,15 @@ export class QuestionImportService {
    * @param cohortId HU111: the course of the generation request, where the question lands
    * @returns the item and whether it was created now
    */
-  importItem(request: ImportedItemRequest, cohortId: string): Observable<ImportedItem> {
+  importItem(
+    request: ImportedItemRequest,
+    cohortId: string,
+    options: RequestOptions = {},
+  ): Observable<ImportedItem> {
     return this.http
       .postResponse<ImportedTheoryItem>(ITEMS_PATH, request, {
         params: { [COHORT_PARAM]: cohortId },
+        ...options,
       })
       .pipe(
         switchMap(response => {

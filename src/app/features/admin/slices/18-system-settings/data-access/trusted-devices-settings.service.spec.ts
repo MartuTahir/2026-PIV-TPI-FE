@@ -63,6 +63,17 @@ describe('TrustedDevicesSettingsService', () => {
     expect(resource.value()).toEqual({ devices: 5 });
   });
 
+  it('settingResource_disabled_makesNoRequest', () => {
+    // GIVEN / WHEN
+    const resource = TestBed.runInInjectionContext(() => service.settingResource(() => false));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone('/api/backoffice/parameters/PAR-27');
+    expect(resource.value()).toBeUndefined();
+    resource.destroy();
+  });
+
   it('settingResource_valueOutOfRange_endsInErrorInsteadOfShowingIt', async () => {
     // GIVEN
     const resource = TestBed.runInInjectionContext(() => service.settingResource());

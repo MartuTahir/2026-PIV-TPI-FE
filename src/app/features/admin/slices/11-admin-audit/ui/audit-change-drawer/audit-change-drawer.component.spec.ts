@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import { AuditChangeDrawerComponent, COPIED_FEEDBACK_MS } from './audit-change-drawer.component';
+import { AuditChangeDrawerComponent } from './audit-change-drawer.component';
 
 const CHANGE: AuditEntry = {
   eventId: 'evt-1',
@@ -19,8 +19,9 @@ const CHANGE: AuditEntry = {
 describe('AuditChangeDrawerComponent (S3-15)', () => {
   let fixture: ComponentFixture<AuditChangeDrawerComponent>;
 
-  const render = (entry: AuditEntry | null): HTMLElement => {
+  const render = (entry: AuditEntry | null, actor = ''): HTMLElement => {
     fixture.componentRef.setInput('entry', entry);
+    fixture.componentRef.setInput('actor', actor);
     fixture.componentRef.setInput('heading', entry?.summaryLabel ?? '');
     fixture.componentRef.setInput('subtitle', 'Cambio de parámetro · 20/10/2026 14:30');
     fixture.detectChanges();
@@ -53,8 +54,83 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     // THEN
     expect(page.querySelector('app-audit-diff')).not.toBeNull();
     expect(page.textContent).toContain('Intentos por desafío');
-    expect(page.textContent).toContain('Motivo:');
+    expect(page.textContent).toContain('Motivo');
     expect(page.textContent).toContain('Ajuste de la cátedra');
+  });
+
+  /** Text of the drawer's summary sentence. */
+  const summary = (page: HTMLElement): string | undefined =>
+    page.querySelector('.summary')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  /** Label and value of every line of the drawer's context list. */
+  const context = (page: HTMLElement): string | undefined =>
+    page.querySelector('generic-data-list.context')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('plainChange_summarizesWhoChangedWhatFromBeforeToAfter', () => {
+    // GIVEN / WHEN
+    const page = render(CHANGE, 'Ana Pérez');
+
+    // THEN
+    expect(summary(page)).toBe('Ana Pérez actualizó «Intentos por desafío» de 3 a 5.');
+  });
+
+  it('creation_summarizesWhoCreatedTheParameter', () => {
+    // GIVEN
+    const creation: AuditEntry = {
+      ...CHANGE,
+      eventType: 'PARAMETER_DEFINITION_CREATED',
+      oldValue: null,
+      newValue: { param_key: 'PAR-30', default_value: 500 },
+    };
+
+    // WHEN
+    const page = render(creation, 'Ana Pérez');
+
+    // THEN
+    expect(summary(page)).toBe('Ana Pérez creó el parámetro «Intentos por desafío».');
+  });
+
+  it('objectChange_summarizesWithoutRepeatingTheComparison', () => {
+    // GIVEN
+    const change: AuditEntry = {
+      ...CHANGE,
+      oldValue: { initial_lives: 3, max_lives: 3 },
+      newValue: { initial_lives: 5, max_lives: 3 },
+    };
+
+    // WHEN
+    const page = render(change, 'Ana Pérez');
+
+    // THEN
+    expect(summary(page)).toBe('Ana Pérez actualizó «Intentos por desafío».');
+  });
+
+  it('changeWithoutActor_summarizesWithoutNamingAnyone', () => {
+    // GIVEN / WHEN
+    const page = render(CHANGE, '');
+
+    // THEN
+    expect(summary(page)).toBe('«Intentos por desafío» se actualizó de 3 a 5.');
+  });
+
+  it('context_listsWhoActedAndTheReason', () => {
+    // GIVEN / WHEN
+    const page = render(CHANGE, 'Ana Pérez');
+
+    // THEN
+    expect(context(page)).toContain('Responsable');
+    expect(context(page)).toContain('Ana Pérez');
+    expect(context(page)).toContain('Motivo');
+    expect(context(page)).toContain('Ajuste de la cátedra');
+  });
+
+  it('context_withoutActorOrReason_saysNeitherWasRecorded', () => {
+    // GIVEN an omitted reason is stored as an empty text
+    const page = render({ ...CHANGE, payload: { resource: 'PAR-13', reason: '' } }, '');
+
+    // THEN
+    expect(context(page)).toContain('Responsable no identificado');
+    expect(context(page)).toContain('Sin motivo registrado');
   });
 
   it('withEntry_explainsBeforeAndAfterBesideItsHeadingNotInsideIt', () => {
@@ -92,7 +168,10 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     // THEN
     const triggers = page.querySelectorAll('app-help-hint button[aria-haspopup]');
     expect(triggers).toHaveLength(1);
-    expect(page.textContent).toContain('nuevo registro');
+    // A creation lists the initial values: no "Antes" column repeating "nuevo registro"
+    expect(page.textContent).toContain('Registro nuevo');
+    expect(page.textContent).toContain('Valor inicial');
+    expect(page.textContent).not.toContain('nuevo registro');
   });
 
   it('helpOpen_escape_closesOnlyTheHelpAndGivesTheFocusBackToItsButton', async () => {
@@ -134,127 +213,39 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     expect(page.querySelector('app-help-hint')).toBeNull();
   });
 
-  describe('trace', () => {
-    const TRACEPARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
-    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  it('entryWithTrace_neverShowsTheTraceToTheAdmin', () => {
+    // GIVEN a trace id is an implementation detail: it answers none of the ADMIN's questions
+    const trace = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
 
-    afterEach(() => {
-      vi.useRealTimers();
-      if (originalClipboard) {
-        Object.defineProperty(navigator, 'clipboard', originalClipboard);
-      } else {
-        Reflect.deleteProperty(navigator, 'clipboard');
-      }
-    });
+    // WHEN
+    const page = render({ ...CHANGE, correlationId: trace });
 
-    /** Replaces the read-only `navigator.clipboard` of jsdom with a spy. */
-    function stubClipboard(): ReturnType<typeof vi.fn> {
-      const writeText = vi.fn().mockResolvedValue(undefined);
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-      return writeText;
-    }
+    // THEN
+    expect(page.textContent).not.toContain(trace);
+    expect(page.textContent).not.toContain('Datos técnicos');
+    expect(page.querySelector('.trace-id')).toBeNull();
+  });
 
-    it('entryWithTrace_showsItWhole', () => {
-      // GIVEN
-      const entry: AuditEntry = { ...CHANGE, correlationId: TRACEPARENT };
+  it('entryTitledByItsName_saysItIsTheCurrentName', () => {
+    // GIVEN the backend sends the parameter's name of today, not the one it had then
 
-      // WHEN
-      const page = render(entry);
+    // WHEN
+    const page = render(CHANGE);
 
-      // THEN: support needs the whole id, not a preview
-      expect(page.querySelector('.trace-id')?.textContent?.trim()).toBe(TRACEPARENT);
-      expect(page.textContent).toContain('Traza');
-    });
+    // THEN
+    expect(page.textContent).toContain(
+      'Es el nombre actual: pudo ser otro cuando se registró el cambio.',
+    );
+  });
 
-    it('entryWithoutTrace_saysNoneWasRecorded', () => {
-      // GIVEN
-      const entry: AuditEntry = { ...CHANGE, correlationId: '  ' };
+  it('entryWithoutAName_saysNothingAboutTheName', () => {
+    // GIVEN an entry titled by its key or its event
 
-      // WHEN
-      const page = render(entry);
+    // WHEN
+    const page = render({ ...CHANGE, summaryLabel: null });
 
-      // THEN
-      expect(page.querySelector('.trace-id')).toBeNull();
-      expect(page.textContent).toContain('Sin traza registrada');
-    });
-
-    it('copyButton_click_copiesTheTraceAndAnnouncesIt', async () => {
-      // GIVEN
-      vi.useFakeTimers();
-      const writeText = stubClipboard();
-      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
-      const button = page.querySelector<HTMLButtonElement>('.trace button');
-
-      // WHEN
-      button?.click();
-      await Promise.resolve();
-      fixture.detectChanges();
-
-      // THEN
-      expect(button?.getAttribute('aria-label')).toBe('Copiar traza');
-      expect(writeText).toHaveBeenCalledWith(TRACEPARENT);
-      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('Traza copiada');
-    });
-
-    it('copyButton_clipboardRefusesTheWrite_announcesNothing', async () => {
-      // GIVEN
-      const writeText = stubClipboard();
-      writeText.mockRejectedValue(new Error('NotAllowedError'));
-      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
-
-      // WHEN
-      await fixture.componentInstance.copyTrace(TRACEPARENT);
-      fixture.detectChanges();
-
-      // THEN: "copied" is never said for a trace the clipboard did not take
-      expect(fixture.componentInstance.copied()).toBeNull();
-      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
-    });
-
-    it('copyTrace_withATraceThatIsNotText_neverTouchesTheClipboard', async () => {
-      // GIVEN a malformed payload reached the drawer
-      const writeText = stubClipboard();
-      render({ ...CHANGE, correlationId: TRACEPARENT });
-
-      // WHEN
-      await fixture.componentInstance.copyTrace(42);
-      fixture.detectChanges();
-
-      // THEN
-      expect(writeText).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.copied()).toBeNull();
-    });
-
-    it('copyTrace_withoutAClipboard_announcesNothing', async () => {
-      // GIVEN a browser where the clipboard API is not exposed
-      Reflect.deleteProperty(navigator, 'clipboard');
-      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
-
-      // WHEN
-      await fixture.componentInstance.copyTrace(TRACEPARENT);
-      fixture.detectChanges();
-
-      // THEN: the button still works, it just has nothing to confirm
-      expect(fixture.componentInstance.copied()).toBeNull();
-      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
-    });
-
-    it('copyButton_afterTheFeedbackTime_goesBackToCopy', async () => {
-      // GIVEN
-      vi.useFakeTimers();
-      stubClipboard();
-      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
-      page.querySelector<HTMLButtonElement>('.trace button')?.click();
-      await Promise.resolve();
-
-      // WHEN
-      vi.advanceTimersByTime(COPIED_FEEDBACK_MS);
-      fixture.detectChanges();
-
-      // THEN
-      expect(fixture.componentInstance.copied()).toBeNull();
-      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
-    });
+    // THEN
+    expect(page.textContent).not.toContain('Es el nombre actual');
   });
 
   it('backendEnglishReason_isShownTranslated', () => {

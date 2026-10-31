@@ -19,7 +19,6 @@ import {
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { DEFAULT_PET } from '../../../challenges/theoretical-challenges/data-access/student-pet';
 import { WellbeingHeroComponent } from '../../../notifications/wellbeing/ui/wellbeing-hero/wellbeing-hero.component';
 import { WellbeingTrendComponent } from '../../../notifications/wellbeing/ui/wellbeing-trend/wellbeing-trend.component';
 import { MenuPetPreviewComponent } from './menu-pet-preview.component';
@@ -78,12 +77,7 @@ import {
         >
           @switch (selected()) {
             @case ('score') {
-              <app-wellbeing-hero
-                [data]="value"
-                [pet]="fallbackPet"
-                [compact]="true"
-                [customPet]="true"
-              >
+              <app-wellbeing-hero [data]="value" [compact]="true" [customPet]="true">
                 @if (active()) {
                   <app-menu-pet-preview wellbeingPet />
                 }
@@ -209,7 +203,6 @@ import {
 export class MenuWellbeingComponent {
   readonly courseId = input('');
   readonly active = input(true);
-  protected readonly fallbackPet = DEFAULT_PET;
   protected readonly selected = signal('score');
   protected readonly improvementPage = signal(0);
   private readonly i18n = inject(I18nPort);

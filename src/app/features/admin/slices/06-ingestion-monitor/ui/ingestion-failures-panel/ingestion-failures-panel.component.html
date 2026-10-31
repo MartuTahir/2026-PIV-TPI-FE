@@ -1,0 +1,167 @@
+<div
+  class="toolbar"
+  role="search"
+  [attr.aria-label]="'admin.backoffice.ingestion.monitor.failures.filtersLabel' | t"
+>
+  <generic-select
+    [label]="'admin.backoffice.ingestion.monitor.filters.source' | t"
+    [options]="sourceOptions()"
+    [value]="sourceTeam()"
+    (valueChange)="setSource($event)"
+  />
+  <generic-select
+    [label]="'admin.backoffice.ingestion.monitor.filters.status' | t"
+    [options]="statusOptions()"
+    [value]="status()"
+    (valueChange)="setStatus($event)"
+  />
+  <generic-select
+    [label]="'admin.backoffice.ingestion.monitor.filters.stage' | t"
+    [options]="stageOptions()"
+    [value]="stage()"
+    (valueChange)="setStage($event)"
+  />
+</div>
+
+<!-- Errors counted before V57 exist only as a number: said, never shown as rows. -->
+@if (withoutDetail() > 0) {
+  <generic-callout
+    tone="info"
+    [title]="'admin.backoffice.ingestion.monitor.failures.withoutDetailTitle' | t"
+  >
+    <p>
+      {{
+        'admin.backoffice.ingestion.monitor.failures.withoutDetail' | t: { count: withoutDetail() }
+      }}
+    </p>
+  </generic-callout>
+}
+
+@if (reloadFailed()) {
+  <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">
+    <p>{{ 'admin.backoffice.ingestion.monitor.failures.reloadFailed' | t }}</p>
+    <generic-button action variant="ghost" size="sm" (click)="reload()">
+      {{ 'admin.backoffice.ingestion.retry' | t }}
+    </generic-button>
+  </generic-callout>
+}
+
+@if (!hasPage() && resource.isLoading()) {
+  <div role="status" aria-busy="true">
+    <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.monitor.failures.loading' | t }}</span>
+    <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+  </div>
+} @else if (!hasPage() && resource.error()) {
+  <generic-callout
+    tone="danger"
+    [title]="'admin.backoffice.ingestion.monitor.failures.errorTitle' | t"
+  >
+    <p>{{ 'admin.backoffice.ingestion.monitor.failures.error' | t }}</p>
+    <generic-button action variant="ghost" size="sm" (click)="reload()">
+      {{ 'admin.backoffice.ingestion.retry' | t }}
+    </generic-button>
+  </generic-callout>
+} @else if (rows().length === 0) {
+  <generic-empty-state
+    [title]="'admin.backoffice.ingestion.monitor.failures.emptyTitle' | t"
+    [description]="'admin.backoffice.ingestion.monitor.failures.emptyDescription' | t"
+  />
+} @else {
+  <generic-table
+    [columns]="columns()"
+    [rows]="rows()"
+    [searchable]="false"
+    [pageSize]="pageSize"
+    [total]="total()"
+    [page]="page()"
+    (pageChange)="page.set($event)"
+    rowKey="id"
+    [selectedRowKey]="selected()?.id ?? null"
+    [expandOnRowClick]="false"
+    [caption]="'admin.backoffice.ingestion.monitor.failures.caption' | t"
+    [paginationLabels]="{
+      noun: 'admin.backoffice.ingestion.monitor.failures.noun' | t,
+      showingLabel: 'common.pagination.showing' | t,
+      ofLabel: 'common.pagination.of' | t,
+      navLabel: 'admin.backoffice.ingestion.monitor.failures.navLabel' | t,
+      previousLabel: 'common.pagination.previous' | t,
+      nextLabel: 'common.pagination.next' | t,
+      pageLabel: 'common.pagination.page' | t,
+    }"
+    (rowClick)="open($event)"
+  >
+    <ng-template genericTableCell="status" let-row>
+      <generic-status-label [label]="row.status" [tone]="row.tone" />
+    </ng-template>
+  </generic-table>
+}
+
+<generic-drawer
+  [open]="detail() !== null"
+  side="right"
+  size="md"
+  [title]="detail()?.title ?? ''"
+  [subtitle]="detail()?.subtitle ?? ''"
+  [closeLabel]="'admin.backoffice.ingestion.monitor.close' | t"
+  (closed)="close()"
+>
+  @if (detail(); as current) {
+    <div class="detail">
+      <generic-status-label [label]="current.status" [tone]="current.tone" />
+
+      <section class="detail-block">
+        <h3>
+          {{
+            (current.causeKnown
+              ? 'admin.backoffice.ingestion.monitor.failures.whatHappened'
+              : 'admin.backoffice.ingestion.monitor.failures.whatHappenedUnknown'
+            ) | t
+          }}
+        </h3>
+        <p>{{ current.cause }}</p>
+        @if (current.attempts) {
+          <p>{{ current.attempts }}</p>
+        }
+      </section>
+
+      <section class="detail-block">
+        <h3>{{ 'admin.backoffice.ingestion.monitor.failures.action' | t }}</h3>
+        <p>{{ current.action }}</p>
+      </section>
+
+      <dl class="fields">
+        <dt>{{ 'admin.backoffice.ingestion.monitor.failures.fieldSource' | t }}</dt>
+        <dd>{{ current.source }}</dd>
+        <dt>{{ 'admin.backoffice.ingestion.monitor.failures.fieldEventType' | t }}</dt>
+        <dd>{{ current.eventType }}</dd>
+        <dt>{{ 'admin.backoffice.ingestion.monitor.failures.fieldProblem' | t }}</dt>
+        <dd>{{ current.problem }}</dd>
+        <dt>{{ 'admin.backoffice.ingestion.monitor.failures.fieldFailedAt' | t }}</dt>
+        <dd>{{ current.failedAt }}</dd>
+        @if (current.recoveredAt) {
+          <dt>{{ 'admin.backoffice.ingestion.monitor.failures.fieldRecoveredAt' | t }}</dt>
+          <dd>{{ current.recoveredAt }}</dd>
+        }
+      </dl>
+
+      <!-- For whoever investigates: folded, so the plain explanation comes first. -->
+      <generic-disclosure
+        [title]="'admin.backoffice.ingestion.monitor.failures.technicalTitle' | t"
+        [summary]="'admin.backoffice.ingestion.monitor.failures.technicalSummary' | t"
+      >
+        <dl class="fields">
+          @if (current.failure.detail) {
+            <dt>{{ 'admin.backoffice.ingestion.monitor.failures.techMessage' | t }}</dt>
+            <dd>
+              <pre class="technical">{{ current.failure.detail }}</pre>
+            </dd>
+          }
+          <dt>{{ 'admin.backoffice.ingestion.monitor.failures.techLocation' | t }}</dt>
+          <dd>{{ current.location }}</dd>
+          <dt>{{ 'admin.backoffice.ingestion.monitor.failures.techCopy' | t }}</dt>
+          <dd>{{ current.copy }}</dd>
+        </dl>
+      </generic-disclosure>
+    </div>
+  }
+</generic-drawer>

@@ -42,15 +42,6 @@ class CoursesServiceStub {
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
   archiveCourseCohort = vi.fn();
   activateCourseCohort = vi.fn();
-  getCohortRosterResource = vi.fn(
-    () =>
-      ({
-        value: signal(undefined),
-        isLoading: signal(false),
-        error: signal<unknown>(null),
-        reload: vi.fn(),
-      }) as unknown as HttpResourceRef<undefined>,
-  );
   getCohortParametersResource = vi.fn(
     () =>
       ({
@@ -208,7 +199,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     );
     await settle();
 
-    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1');
+    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1', { quiet: true });
     expect(approved.calibrationRequirement()).toBe('met');
     expect(approved.aiCalibrationHint()).toBe('');
 
@@ -371,7 +362,9 @@ describe('CohortSettingsPageComponent (integration)', () => {
     saveBarButton('Guardar cambios').click();
     await settle();
 
-    expect(root().querySelector('.save-status')?.classList).toContain('is-error');
+    expect(root().querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+      'No se guardaron los cambios',
+    );
     expect(displayNameInput().value).toBe('Comisión 2');
     expect(section('general').classList).toContain('is-modified');
   });
@@ -488,7 +481,6 @@ describe('CohortSettingsPageComponent (integration)', () => {
 describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
   let harness: RouterTestingHarness;
   let controller: HttpTestingController;
-  let service: CoursesService;
   let facade: CohortContextFacade;
 
   const cohort: CourseCohortDetail = {
@@ -607,13 +599,6 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       ],
     });
     controller = TestBed.inject(HttpTestingController);
-    service = TestBed.inject(CoursesService);
-    vi.spyOn(service, 'getCohortRosterResource').mockReturnValue({
-      value: signal(undefined),
-      isLoading: signal(false),
-      error: signal<unknown>(null),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<undefined>);
     facade = TestBed.inject(CohortContextFacade);
     harness = await RouterTestingHarness.create();
   });

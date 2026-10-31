@@ -25,11 +25,11 @@ import {
   GenericPageLoading,
   GenericTabItem,
   GenericTabs,
-  ToastService,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
@@ -154,7 +154,11 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private readonly sectionContents = this.contents.listContents(
     () => (this.editing() ? this.courseCohortId() : undefined),
     () => this.section()?.id,
+    undefined,
+    { quiet: true },
   );
+  /** The repository being changed could not be looked up: the form cannot be shown. */
+  readonly editedLoadFailed = computed(() => this.editing() && !!this.sectionContents.error());
   readonly edited = computed<CourseContent | null>(() => {
     const items = this.sectionContents.hasValue() ? (this.sectionContents.value() ?? []) : [];
     const match = items.find(item => item.id === this.contentId());
@@ -379,13 +383,12 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     request.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.token.set('');
-        this.toast.show(
+        this.toast.success(
           this.i18n.t(
             contentId
               ? 'courses.repositorySelection.updated'
               : 'courses.repositorySelection.published',
           ),
-          { tone: 'success' },
         );
         this.leaveAllowed = true;
         this.exit();
@@ -397,6 +400,11 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
 
   cancel(): void {
     this.requestClose();
+  }
+
+  /** Looks the repository being changed up again after a failed read. */
+  reloadEdited(): void {
+    this.sectionContents.reload();
   }
 
   /**

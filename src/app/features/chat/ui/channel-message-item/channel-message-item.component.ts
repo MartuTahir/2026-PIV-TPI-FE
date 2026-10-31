@@ -27,12 +27,13 @@ import {
 import { ChatAudioSourceState } from '../../data-access/chat-audio-playback.service';
 import { linkSegments, mentionSegments } from '../../data-access/chat-mentions.logic';
 import { ReplyQuote } from '../../data-access/chat-reply.logic';
-import { AgentCitation } from '../../../../shared/agent/agent.models';
+import { AgentCitation, stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { ChatAudioMessageComponent } from '../chat-audio-message/chat-audio-message.component';
 import { ChatPollCardComponent } from '../chat-poll-card/chat-poll-card.component';
+import { ChatBroadcastIconComponent } from '../chat-broadcast-icon/chat-broadcast-icon.component';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
@@ -67,10 +68,12 @@ export interface CourseChannelMessage {
   readonly highlighted?: boolean;
   /** The message this one answers, already with the author named (HU3/22). */
   readonly replyTo?: ReplyQuote;
-  /** Written by the course @agente: it gets its badge and its sources. */
+  /** Written by the course @agente: it gets its badge, its own bubble and its sources. */
   readonly agent?: boolean;
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
+  /** Delivered by a teacher broadcast: the bubble carries the megaphone. */
+  readonly broadcast?: boolean;
   /** True when the viewer has reported this message; shows the "En revisión" indicator. */
   readonly reported?: boolean;
   /** pending while moderation decides; cleared once the message is allowed to stand. */
@@ -112,6 +115,7 @@ export interface CourseChannelMessage {
     GenericButtonStyle,
     GenericIcon,
     GenericPopover,
+    ChatBroadcastIconComponent,
     InstitutionalMessageBadgeComponent,
     AgentSourcesComponent,
     ResolvedPersonNameComponent,
@@ -123,6 +127,7 @@ export interface CourseChannelMessage {
       class="message"
       tabindex="-1"
       [class.message--me]="message().from === 'me'"
+      [class.message--agent]="message().agent"
       [class.message--professor]="isTeacher()"
       [class.message--role-admin]="message().authorRole === 'ADMIN'"
       [class.message--role-student]="message().authorRole === 'STUDENT'"
@@ -131,11 +136,15 @@ export interface CourseChannelMessage {
       [class.message--highlighted]="message().highlighted"
       [class.message--pending]="isPending()"
       [class.message--with-menu]="hasMenu()"
+      [class.message--poll]="message().kind === 'POLL'"
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
     >
       <div class="message__meta">
         @if (miniProfileUserId(); as userId) {
-          <app-user-mini-profile [userId]="userId" [name]="heading() || userId">
+          <app-user-mini-profile
+            [userId]="userId"
+            [name]="heading() || ('chat.panel.unknownPerson' | t)"
+          >
             @if (heading(); as name) {
               <span class="message__name">{{ name }}</span>
             } @else {
@@ -151,10 +160,27 @@ export interface CourseChannelMessage {
         @if (showInstitutional()) {
           <app-institutional-message-badge />
         }
+        @if (message().broadcast) {
+          <span class="message__broadcast" [attr.title]="'chat.teacherDirect.broadcastLabel' | t">
+            <app-chat-broadcast-icon />
+            <span class="message__sr-only">{{ 'chat.teacherDirect.broadcastLabel' | t }}</span>
+          </span>
+        }
         @if (message().agent) {
-          <generic-badge tone="secondary" appearance="soft" size="sm">
-            {{ 'agent.badge' | t }}
-          </generic-badge>
+          <span class="message__agent-icon" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+              <path d="M8 1l1.5 3.5L13 6l-3.5 1.5L8 11l-1.5-3.5L3 6l3.5-1.5L8 1Z" opacity=".9" />
+              <path
+                d="M13 10l.8 1.8L15.6 12l-1.8.8L13 14.6l-.8-1.8L10.4 12l1.8-.8L13 10Z"
+                opacity=".6"
+              />
+              <path
+                d="M4 11l.5 1.2 1.2.5-1.2.5L4 14.4l-.5-1.2L2.3 12.7l1.2-.5L4 11Z"
+                opacity=".45"
+              />
+            </svg>
+          </span>
+          <span class="message__agent-label">{{ 'agent.badge' | t }}</span>
         }
         @if (message().pinned) {
           <generic-badge tone="neutral" appearance="outline" size="sm">
@@ -189,7 +215,7 @@ export interface CourseChannelMessage {
               </span>
             }
             <span class="message__quote-text">
-              {{ quote.available ? quote.text : ('chat.reply.unavailable' | t) }}
+              {{ quote.available ? quoteText(quote.text) : ('chat.reply.unavailable' | t) }}
             </span>
           </div>
         }
@@ -227,7 +253,7 @@ export interface CourseChannelMessage {
             }
           </p>
         }
-        @if (message().agent) {
+        @if (message().agent && (message().citations?.length ?? 0) > 0) {
           <app-agent-sources [citations]="message().citations ?? []" />
         }
         @if (message().status === 'SENDING') {
@@ -325,14 +351,20 @@ export interface CourseChannelMessage {
       position: relative;
       display: grid;
       box-sizing: border-box;
+      /* minmax(0, 1fr): a long unbroken word or file name wraps instead of widening the bubble. */
+      grid-template-columns: minmax(0, 1fr);
+      min-width: 0;
       gap: 0.35rem;
-      max-width: min(36rem, 100%);
+      max-width: min(36rem, 90%);
       padding: 0.8rem 1rem;
       border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
       background: var(--bg-surface-alt, var(--tpi-surface));
       box-shadow: 0 8px 18px rgb(0 0 0 / 12%);
       color: var(--text-primary, var(--tpi-text));
+      overflow-wrap: break-word;
+      word-break: normal;
+      hyphens: none;
     }
 
     .message--me {
@@ -387,14 +419,12 @@ export interface CourseChannelMessage {
       .message:not(.message--blocked):not(.message--review),
     :host-context(:root:not([data-appearance='sober']))
       .message--me:not(.message--blocked):not(.message--review) {
-      border-radius: var(--radius-card);
       box-shadow: var(--press-offset) var(--press-offset) 0 #000;
     }
 
     :host-context([data-appearance='sober']) .message:not(.message--blocked):not(.message--review),
     :host-context([data-appearance='sober'])
       .message--me:not(.message--blocked):not(.message--review) {
-      border-radius: var(--radius-card);
       box-shadow: var(--shadow-card, none);
     }
 
@@ -403,6 +433,7 @@ export interface CourseChannelMessage {
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
+      min-width: 0;
     }
 
     /* A small down arrow in the corner of the bubble: it takes no room of its own. */
@@ -517,6 +548,8 @@ export interface CourseChannelMessage {
     /* The answered message above the text, as in a messaging app: a bar, its author and two lines. */
     .message__quote {
       display: grid;
+      min-width: 0;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--space-1);
       padding: var(--space-1) var(--space-2);
       border-left: 3px solid color-mix(in srgb, currentColor 60%, transparent);
@@ -527,15 +560,20 @@ export interface CourseChannelMessage {
     .message__quote-name {
       font-size: var(--fs-small);
       font-weight: 700;
+      min-width: 0;
+      overflow-wrap: break-word;
+      word-break: normal;
     }
 
     .message__quote-text {
       display: -webkit-box;
       overflow: hidden;
       font-size: var(--fs-small);
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      word-break: normal;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
+      min-width: 0;
     }
 
     .message__quote--unavailable .message__quote-text {
@@ -544,8 +582,16 @@ export interface CourseChannelMessage {
 
     .message__text {
       margin: 0;
-      overflow-wrap: anywhere;
+      min-width: 0;
+      overflow-wrap: break-word;
+      word-break: normal;
+      hyphens: none;
       line-height: 1.4;
+    }
+
+    /* Only the plain-text spans keep their line breaks: the template's own spaces stay collapsed. */
+    .message__text > span {
+      white-space: pre-wrap;
     }
 
     .message--blocked .message__text {
@@ -559,6 +605,15 @@ export interface CourseChannelMessage {
 
     .message--pending .message__status {
       opacity: 1;
+    }
+
+    .message--poll {
+      width: 100%;
+      max-width: 100%;
+    }
+
+    :host:has(.message--poll) {
+      justify-content: flex-start;
     }
 
     .message__status {
@@ -595,6 +650,7 @@ export interface CourseChannelMessage {
       text-decoration: underline;
       text-underline-offset: 0.2em;
       overflow-wrap: anywhere;
+      min-width: 0;
     }
 
     .message__mention:focus-visible,
@@ -607,6 +663,12 @@ export interface CourseChannelMessage {
     .message--highlighted {
       outline: 3px solid var(--tpi-warning);
       outline-offset: 2px;
+    }
+
+    .message__broadcast {
+      display: inline-flex;
+      align-items: center;
+      color: var(--text-muted);
     }
 
     .message__sr-only {
@@ -622,7 +684,8 @@ export interface CourseChannelMessage {
     /* Inside the chat panel: smaller text, tighter bubble and no glow, as in the panel mock. */
     :host(.message-compact) .message {
       gap: var(--space-1);
-      max-width: 88%;
+      max-width: 90%;
+      min-width: 0;
       padding: var(--space-2) var(--space-3);
       box-shadow: none;
     }
@@ -630,6 +693,52 @@ export interface CourseChannelMessage {
     :host(.message-compact) .message__text {
       font-size: var(--fs-ui);
       line-height: 1.35;
+    }
+
+    /* Agent bubble: distinct indigo tint, stronger border, no rounded bottom-left (comes from AI). */
+    .message--agent:not(.message--blocked):not(.message--review) {
+      background: color-mix(in srgb, var(--tpi-primary, #6366f1) 9%, var(--tpi-bg, #fff));
+      border: 1.5px solid color-mix(in srgb, var(--tpi-primary, #6366f1) 30%, transparent);
+      border-radius: 0.35rem 1.15rem 1.15rem 1.15rem;
+      box-shadow: none;
+      color: var(--tpi-text);
+    }
+
+    .message--agent .message__meta {
+      gap: 0.3rem;
+    }
+
+    .message--agent .message__name,
+    .message--agent .message__meta .trigger,
+    .message--agent ::ng-deep .trigger {
+      color: var(--tpi-text) !important;
+    }
+
+    /* Spark icon + label in the meta: rendered instead of the generic-badge. */
+    .message__agent-icon {
+      display: inline-flex;
+      align-items: center;
+      color: var(--tpi-primary, #6366f1);
+    }
+
+    .message__agent-label {
+      font-size: var(--fs-micro, 0.7rem);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--tpi-primary, #6366f1);
+      opacity: 0.85;
+    }
+
+    /* Agent text: slightly looser line-height for better readability of longer answers. */
+    .message--agent .message__text {
+      line-height: 1.55;
+    }
+
+    /* Sources section sits in a contained block below the text. */
+    .message--agent app-agent-sources {
+      display: block;
+      min-width: 0;
     }
   `,
   host: { '[class.message-compact]': 'compact' },
@@ -790,9 +899,19 @@ export class ChannelMessageItemComponent {
     }
   }
 
+  protected readonly cleanText = computed(() => {
+    const { text, agent, citations } = this.message();
+    return agent && (citations?.length ?? 0) > 0 ? stripInlineCitations(text, citations) : text;
+  });
+
+  /** Preview of the answered message, without the inline `(ver archivo.pdf)` of an agent answer. */
+  protected quoteText(text: string | null): string {
+    return text === null ? '' : stripInlineCitations(text);
+  }
+
   private async copyText(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this.message().text);
+      await navigator.clipboard.writeText(this.cleanText());
       this.toast.success(this.i18n.t('chat.channel.copied'));
     } catch {
       // No clipboard in an insecure context, or the browser refused it.
@@ -803,7 +922,7 @@ export class ChannelMessageItemComponent {
   readonly showInstitutional = computed(() => this.institutional() && this.isTeacher());
 
   readonly segments = computed(() =>
-    mentionSegments(this.message().text, this.message().mentions ?? []).flatMap(segment =>
+    mentionSegments(this.cleanText(), this.message().mentions ?? []).flatMap(segment =>
       segment.mention ? [segment] : linkSegments(segment.text),
     ),
   );
