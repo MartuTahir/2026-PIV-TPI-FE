@@ -35,6 +35,7 @@ import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
+import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import {
   contentDetails,
   contentIconName,
@@ -107,6 +108,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     GenericIcon,
     PrerequisiteChipsComponent,
     RepositoryFolderTreeComponent,
+    RepositorySelectionDrawerComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
@@ -617,6 +619,19 @@ export class SectionResourcesContainerComponent {
     return this.nodes()?.addContent() ?? false;
   }
 
+  /** Whether the repository side sheet of a unit of its own roadmap is open. */
+  readonly repositoryDrawerOpen = signal(false);
+
+  /**
+   * The repository side sheet published, saved or was discarded: the node dialog opens again with
+   * its draft, and the repository published meanwhile gets linked to the new reading.
+   */
+  onRepositoryFinished(): void {
+    this.repositoryDrawerOpen.set(false);
+    this.contentsResource.reload();
+    this.nodes()?.resumeAfterResource();
+  }
+
   /** «Añadir contenido → Repositorio de GitHub» in a unit of its own roadmap. */
   addRepository(): void {
     this.nodes()?.addRepository();
@@ -633,11 +648,18 @@ export class SectionResourcesContainerComponent {
       return;
     }
     if (this.roadmapOnly()) {
-      // Only a unit of its own roadmap asks for a repository here; it is published for the course.
-      const page = target === 'repository' ? ['repository'] : ['resources', 'new'];
-      void this.router.navigate(['/courses', this.courseCohortId(), 'general', ...page], {
-        queryParams: { returnUrl: this.router.url },
-      });
+      // Only a unit of its own roadmap asks for a repository here; it is published for the course,
+      // in a side sheet over this page.
+      if (target === 'repository') {
+        this.repositoryDrawerOpen.set(true);
+        return;
+      }
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
+        {
+          queryParams: { returnUrl: this.router.url },
+        },
+      );
       return;
     }
     void this.router.navigate(

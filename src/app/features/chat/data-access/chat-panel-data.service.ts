@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { skipErrorToast } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -13,9 +14,16 @@ import type {
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
+import { ChatMessageRequestsService } from './chat-message-requests.service';
 import { ChatMuteService } from './chat-mute.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
-import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
+import type {
+  GroupRowsArgs,
+  IndividualRowsArgs,
+  PanelCourse,
+  PanelRow,
+  PendingRecipient,
+} from './chat-panel.logic';
 import {
   courseTag,
   courseUnread,
@@ -98,6 +106,7 @@ export class ChatPanelDataService {
   private readonly directory = inject(ChatPeopleDirectory);
   private readonly platformDirectory = inject(PlatformDirectoryService);
   private readonly mute = inject(ChatMuteService);
+  private readonly messageRequests = inject(ChatMessageRequestsService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
@@ -211,7 +220,8 @@ export class ChatPanelDataService {
     this.statusState.set('loading');
     this.loadStaff();
     this.coursesService
-      .getMyCohorts('ACTIVE')
+      // The panel shows its own error state, so the failure raises no global toast.
+      .getMyCohorts('ACTIVE', undefined, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: cohorts => {
@@ -229,9 +239,14 @@ export class ChatPanelDataService {
       });
   }
 
-  /** Refreshes only the unread counts, leaving the loaded lists untouched. */
+  /**
+   * Refreshes the unread counts and the requests the caller sent, leaving the loaded lists untouched.
+   * A person may accept or refuse a request at any time and nothing pushes the acceptance, so reading
+   * them with every refresh keeps "Pendiente" from outliving the answer.
+   */
   refreshUnread(): void {
     this.loadUnread();
+    this.messageRequests.loadSent();
   }
 
   /**
@@ -427,6 +442,7 @@ export class ChatPanelDataService {
       nameOf: (userId: string): string | null => this.directory.nameOf(userId),
       roleOf: (userId: string): string | null => this.directory.roleOf(userId),
       locale: this.i18n.locale(),
+      pendingRecipients: this.pendingRecipients(),
     };
     const courseRows = this.courses().flatMap(course =>
       individualRows({ ...shared, courseId: course.id }).map(row => ({
@@ -436,6 +452,31 @@ export class ChatPanelDataService {
     );
     const unbound = individualRows({ ...shared, courseId: null });
     return [...courseRows, ...unbound];
+  }
+
+  /** Who each room with a request of the caller that nobody accepted was addressed to, by room id. */
+  private pendingRecipients(): ReadonlyMap<string, PendingRecipient> {
+    return new Map(
+      this.messageRequests.sent().map(request => [
+        request.channelId,
+        {
+          recipientId: request.recipientId,
+          recipientName: request.recipientName,
+          status: request.status,
+        },
+      ]),
+    );
+  }
+
+  /**
+   * State of the caller's request in a direct room that nobody accepted, or null for any other room:
+   * the composer stays shut while the person has not answered, and for good once they refused.
+   */
+  sentRequestStatus(channelId: string | null | undefined): 'PENDING' | 'DECLINED' | null {
+    if (!channelId) return null;
+    return (
+      this.messageRequests.sent().find(request => request.channelId === channelId)?.status ?? null
+    );
   }
 
   /**
@@ -540,13 +581,15 @@ export class ChatPanelDataService {
    * Only PROFESSOR needs to load this on init: professors see admins to contact them.
    * ADMINs do not use this method — their directory search is driven by
    * AdminSupportService reactively when they type a query.
-   * A forbidden or failed call stays empty silently.
+   * A forbidden or failed call stays empty silently, without the global toast.
    */
   private loadStaff(): void {
     const role = this.actorRole();
     if (role !== 'PROFESSOR') return;
     this.http
-      .get<ChatDirectoryPage>('/notifications/chat/directory?scope=all&page=0&size=50')
+      .get<ChatDirectoryPage>('/notifications/chat/directory?scope=all&page=0&size=50', {
+        context: skipErrorToast(),
+      })
       .pipe(
         catchError(() => of<ChatDirectoryPage>({ content: [] })),
         takeUntilDestroyed(this.destroyRef),
@@ -610,11 +653,15 @@ export class ChatPanelDataService {
       .subscribe(() => this.statusState.set('ready'));
   }
 
-  /** One role of a course roster, tolerating a failing request. */
+  /**
+   * One role of a course roster, tolerating a failing request. The panel reads it on its own and a
+   * refusal (a roster this role may not list) only leaves those names out, so it raises no toast.
+   */
   private roster$(cohortId: string, role: RosterRole): Observable<CohortParticipantPageResponse> {
     return this.http
       .get<CohortParticipantPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants?role=${role}&page=0&size=100`,
+        { context: skipErrorToast() },
       )
       .pipe(
         catchError(() => of<CohortParticipantPageResponse>({ content: [] })),

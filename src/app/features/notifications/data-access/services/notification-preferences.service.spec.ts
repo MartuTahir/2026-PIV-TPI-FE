@@ -1,8 +1,9 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import {
   NotificationPreferencesResponse,
@@ -110,6 +111,16 @@ describe('NotificationPreferencesService (HU2/29)', () => {
       updatePayload,
       expect.anything(),
     );
+    // A caller that does not report the failure itself keeps the global toast.
+    const [, , options] = httpMock.put.mock.calls[0] as [string, unknown, { context: HttpContext }];
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(false);
+  });
+
+  it('skips the global toast for a caller that reports the failure itself', () => {
+    service.updatePreferences({ sound_enabled: false }, { quiet: true }).subscribe();
+
+    const [, , options] = httpMock.put.mock.calls[0] as [string, unknown, { context: HttpContext }];
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('handles HTTP error during load gracefully', () => {

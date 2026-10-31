@@ -28,7 +28,7 @@ function job(overrides: Partial<ReportExportJob> = {}): ReportExportJob {
     format: 'CSV',
     courseId: 'CURS-2W2',
     downloadUrl: null,
-    expiresAt: '2026-10-05T15:30:00',
+    expiresAt: '2026-10-05T18:30:00Z',
     createdAt: null,
     completedAt: null,
     errorMessage: null,

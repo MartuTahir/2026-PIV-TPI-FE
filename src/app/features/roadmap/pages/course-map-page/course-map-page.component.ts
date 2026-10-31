@@ -724,21 +724,28 @@ export class CourseMapPageComponent {
     ),
     { initialValue: this.route.snapshot.queryParamMap },
   );
-  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
-    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
-    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
-      value: group.id,
-      label: group.name,
-    })),
-  ]);
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => {
+    const groups = (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+      group => ({ value: group.id, label: group.name }),
+    );
+    // With a single group there is no "all groups" choice, and the selector stays hidden.
+    return groups.length === 1
+      ? groups
+      : [{ value: '', label: this.i18n.t('courseEditor.commissionSelect.all') }, ...groups];
+  });
+  /** The group in the address, or the only group of the course. */
+  private readonly effectiveGroupId = computed(() => {
+    const groups = this.commissionOptions();
+    return this.selectedGroupId().get('group') ?? (groups.length === 1 ? groups[0].value : null);
+  });
   readonly visibleRoadmaps = computed(() =>
     roadmapsVisibleToGroup(
       this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []),
-      this.selectedGroupId().get('group'),
+      this.effectiveGroupId(),
     ),
   );
   readonly hasNoVisibleRoadmaps = computed(
-    () => !!this.selectedGroupId().get('group') && this.visibleRoadmaps().length === 0,
+    () => !!this.effectiveGroupId() && this.visibleRoadmaps().length === 0,
   );
   readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
     this.visibleRoadmaps().map(roadmap => ({
@@ -2180,6 +2187,23 @@ export class CourseMapPageComponent {
       cssClass: `legend-${type.toLowerCase().replace(/_/g, '-')}`,
     }));
   });
+
+  /**
+   * Hides or shows one relation type for the student: replaces the whole list, then re-reads the
+   * graph so the map draws the new state. The two clicks of a fast teacher cannot overwrite each
+   * other because the list is rebuilt from the graph that came back.
+   */
+  toggleHiddenType(type: CatalogRelationType, hide: boolean): void {
+    const hidden = new Set(this.graphView()?.hiddenTypes ?? []);
+    if (hide) hidden.add(type);
+    else hidden.delete(type);
+    this.store.setHiddenRelationTypes([...hidden], () => this.graphTick.update(tick => tick + 1));
+  }
+
+  /** `REQUIRES` hidden changes only the drawing: the unlock keeps working. */
+  readonly requiresHidden = computed(
+    () => this.graphView()?.hiddenTypes.includes('REQUIRES') ?? false,
+  );
 
   /**
    * The units the map draws, with the roman numeral each circle carries: the legend names the unit

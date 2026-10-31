@@ -1553,6 +1553,23 @@ export class RoadmapStore {
     });
   }
 
+  /** Replaces the relation types the student does not see (HU-65 CA3). */
+  setHiddenRelationTypes(
+    types: readonly CatalogRelationType[],
+    onOk?: () => void,
+    onError?: (err: unknown) => void,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.setHiddenRelationTypes(courseCohortId, types).subscribe({
+      next: () => onOk?.(),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.hiddenTypesFailed')));
+        onError?.(err);
+      },
+    });
+  }
+
   /**
    * Saves the unlock rules of a node (HU-13): the mode and the full list of prerequisites.
    * `onError` lets the form keep what the teacher chose and show why it was rejected.

@@ -770,6 +770,21 @@ describe('SectionResourcesContainerComponent', () => {
         { queryParams: { returnUrl: router.url } },
       );
     });
+
+    it('asks for the repository of a unit of its own roadmap in a side sheet, not another page', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('roadmapOnly', true);
+
+      fixture.componentInstance.openSectionResources('repository');
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.repositoryDrawerOpen()).toBe(true);
+
+      fixture.componentInstance.onRepositoryFinished();
+
+      expect(fixture.componentInstance.repositoryDrawerOpen()).toBe(false);
+    });
   });
   describe('exam modality of a boss node', () => {
     const bossNode = {

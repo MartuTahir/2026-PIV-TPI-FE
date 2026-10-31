@@ -1,9 +1,12 @@
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -177,8 +180,22 @@ describe('ManualCorrectionPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: ManualCorrectionService, useValue: service },
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
       ],
     });
+  });
+
+  it('oculta la acción de corregir al GESTOR', () => {
+    TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+    pendingValue.set([answer()]);
+    const fixture = render('content-1');
+    expect(text(fixture)).not.toContain('Asentar nota');
+    expect(host(fixture).querySelector('app-correction-grade-form')).not.toBeNull();
   });
 
   describe('the challenges (HU123)', () => {
@@ -244,7 +261,9 @@ describe('ManualCorrectionPageComponent', () => {
 
       const grading = render('content-1');
       expect(host(grading).hasAttribute('data-hide-course-header')).toBe(true);
-      expect(host(grading).hasAttribute('data-fit-viewport')).toBe(true);
+      // The list fits the window; the correction of one challenge uses the page scroll.
+      expect(host(cards).hasAttribute('data-fit-viewport')).toBe(true);
+      expect(host(grading).hasAttribute('data-fit-viewport')).toBe(false);
     });
   });
 
@@ -263,6 +282,22 @@ describe('ManualCorrectionPageComponent', () => {
     fixture.componentRef.setInput('showTheoryNav', false);
     fixture.detectChanges();
     expect(host(fixture).querySelector('app-theory-nav')).toBeNull();
+  });
+
+  it('offers the integrity review of the course only inside a course', () => {
+    const link = (
+      fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    ): HTMLAnchorElement | null =>
+      host(fixture).querySelector('.page-actions a[href*="/challenges/theoretical/integrity"]');
+    expect(link(render())).toBeNull();
+
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
+      '/courses/cohort-9/grades/corrections',
+    );
+    const inCourse = link(render());
+    expect(inCourse?.getAttribute('href')).toBe(
+      '/challenges/theoretical/integrity?cohortId=cohort-9',
+    );
   });
 
   it('HU56: never shows who wrote the answer, even if the response carried it', () => {
@@ -595,7 +630,7 @@ describe('ManualCorrectionPageComponent', () => {
       pendingValue.set([answer({ rubric: null })]);
 
       const card = host(render('content-1')).querySelector('[data-correction]')!;
-      expect(card.querySelector('.columns.single')).not.toBeNull();
+      expect(card.querySelector('.rubric-card')).toBeNull();
       expect(card.querySelector('.ai-block')).toBeNull();
     });
 

@@ -157,7 +157,12 @@ export class GeneralSectionCardComponent {
 
   /** HTML or plain text body for the expanded section body. */
   readonly sectionContent = computed(() => {
-    return this.section().settings.content.html || this.section().description || '';
+    const html = this.section().settings.content.html?.trim() || '';
+    const desc = this.section().description?.trim() || '';
+    if (!html || html === desc || html.replace(/<[^>]*>/g, '').trim() === desc) {
+      return '';
+    }
+    return html;
   });
 
   readonly sectionExpanded = linkedSignal({

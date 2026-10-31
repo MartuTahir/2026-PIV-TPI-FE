@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
+import { vi } from 'vitest';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import {
@@ -7,11 +9,27 @@ import {
   provideSystemSettingsTesting,
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PracticalEnvironmentService } from '../../../challenges/practical-challenges/data-access/practical-environment.service';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
 import { CohortStudentPanelComponent } from './cohort-student-panel.component';
 
 describe('CohortStudentPanelComponent', () => {
   let fixture: ComponentFixture<CohortStudentPanelComponent>;
+
+  const pinnedImage = `ghcr.io/2026-p4-be/tpi-desktop@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`;
+  const environmentValue = signal<{ imageRef: string | null } | undefined>({
+    imageRef: pinnedImage,
+  });
+  const environmentStub = {
+    environment: {
+      value: environmentValue,
+      hasValue: (): boolean => environmentStub.environment.value() !== undefined,
+      isLoading: signal(false),
+      error: signal<unknown>(undefined),
+      reload: vi.fn<() => void>(),
+    },
+    reload: vi.fn<() => void>(),
+  };
 
   const stats: StudentCourseStats = {
     lives: 3,
@@ -35,7 +53,12 @@ describe('CohortStudentPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortStudentPanelComponent],
-      providers: [provideSpanishI18n(), provideSystemSettingsTesting(), provideRouter([])],
+      providers: [
+        provideSpanishI18n(),
+        provideSystemSettingsTesting(),
+        provideRouter([]),
+        { provide: PracticalEnvironmentService, useValue: environmentStub },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortStudentPanelComponent);
     fixture.componentRef.setInput('courseId', 'cohort-1');
@@ -103,5 +126,32 @@ describe('CohortStudentPanelComponent', () => {
 
     expect(host().querySelector('.xp-item')).toBeNull();
     expect(host().textContent).toContain('1/3');
+  });
+
+  it('offers the IDE download only when the course works with GitHub', () => {
+    expect(host().querySelector('app-practical-environment-button')).toBeNull();
+
+    fixture.componentRef.setInput('hasGitOrganization', true);
+    fixture.detectChanges();
+
+    const button = host().querySelector<HTMLButtonElement>(
+      'app-practical-environment-button button',
+    );
+    expect(button?.textContent?.trim()).toBe('IDE');
+    expect(button?.classList).toContain('tpi-btn-secondary');
+  });
+
+  it('opens the practical environment with the pinned pull command', () => {
+    fixture.componentRef.setInput('hasGitOrganization', true);
+    fixture.detectChanges();
+
+    host().querySelector<HTMLButtonElement>('app-practical-environment-button button')?.click();
+    fixture.detectChanges();
+
+    const dialog = host().querySelector('generic-modal [role="dialog"]');
+    expect(dialog?.textContent).toContain('Entorno de prácticos');
+    expect(dialog?.textContent).toContain('docker pull');
+    expect(dialog?.textContent).toContain(pinnedImage);
+    expect(dialog?.textContent).toContain('Docker Desktop');
   });
 });

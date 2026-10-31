@@ -346,6 +346,26 @@ describe('AdminDashboardsService', () => {
       expect(metrics.courseBalances.length).toBe(1);
     });
     expect(mockAccountingSource.getAccountingData).toHaveBeenCalledWith('2026-10-18', '2026-10-25');
+    expect(service.hasAccountingSource).toBe(true);
+  });
+
+  it('has no accounting source when the provider answers null, so it offers no made-up zeros', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        AdminDashboardsService,
+        { provide: AdminCourseCatalogService, useValue: mockCourseCatalog },
+        { provide: AdminUsersService, useValue: mockUsersService },
+        { provide: ADMIN_ACCOUNTING_SOURCE, useValue: null },
+      ],
+    });
+    const withoutSource = TestBed.inject(AdminDashboardsService);
+    const emitted: unknown[] = [];
+
+    withoutSource.getAccountingMetrics().subscribe(metrics => emitted.push(metrics));
+
+    expect(withoutSource.hasAccountingSource).toBe(false);
+    expect(emitted).toEqual([]);
   });
 
   it('should fetch market metrics from M1 market sales summary', () => {

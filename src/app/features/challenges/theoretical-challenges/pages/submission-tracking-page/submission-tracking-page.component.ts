@@ -61,8 +61,12 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.challenges,
     this.challengeId,
   );
-  readonly contentId = this.contentResources.contentId;
-  readonly appealsResource = this.appealsService.resource(this.contentId);
+  readonly hasQuiz = this.contentResources.hasQuiz;
+  // Counted per challenge, so the appeals of every version add up; without a quiz there is none.
+  readonly appealsResource = this.appealsService.resource(
+    () => (this.hasQuiz() ? this.challengeId() : undefined),
+    () => this.context()?.cohortId,
+  );
 
   readonly appealsCount = computed(() => this.appealsResource.value()?.pending);
 
@@ -82,7 +86,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
 
   readonly appealsValue = computed<string | number>(() => {
     if (this.isAppealsLoading()) return '—';
-    if (this.hasAppealsError() || !this.contentId()) return '—';
+    if (this.hasAppealsError() || !this.hasQuiz()) return '—';
     return this.appealsCount() ?? '—';
   });
 
@@ -97,7 +101,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     if (this.hasAppealsError()) {
       return this.i18n.t('submissionTracking.appealsError');
     }
-    if (!this.contentId()) {
+    if (!this.hasQuiz()) {
       return this.i18n.t('submissionTracking.appealsNoContent');
     }
     return this.i18n.t('submissionTracking.appealsTooltip');
@@ -142,6 +146,15 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         state: { studentName },
       },
     );
+  }
+
+  /** The integrity alerts of this challenge in this course: the review reads both from its URL. */
+  openIntegrity(): void {
+    const context = this.context();
+    if (context)
+      void this.rectificationRouter.navigate(['/challenges/theoretical/integrity'], {
+        queryParams: { cohortId: context.cohortId, challengeId: context.challengeId },
+      });
   }
 
   rectify(): void {

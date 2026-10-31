@@ -77,7 +77,7 @@ describe('section.models', () => {
     it('describes a visible section (green, check, text label)', () => {
       const config = visibilityConfig(true);
       expect(es.t(config.label)).toBe('Visible');
-      expect(config.tone).toBe('green');
+      expect(config.tone).toBe('success');
       expect(config.icon).toBe('check');
       expect(es.t(config.ariaLabel)).toContain('visible');
     });

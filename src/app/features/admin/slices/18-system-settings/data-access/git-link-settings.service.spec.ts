@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { GitLinkSettingsService } from './git-link-settings.service';
 
@@ -36,7 +37,10 @@ describe('GitLinkSettingsService', () => {
     TestBed.tick();
 
     // THEN
-    http.expectOne('/api/users/admin/settings/git-link').flush({
+    const req = http.expectOne('/api/users/admin/settings/git-link');
+    // The settings screen shows a failure beside the switch.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush({
       git_link_required: true,
       updated_at: '2026-10-19T10:00:00Z',
       updated_by: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
@@ -57,6 +61,8 @@ describe('GitLinkSettingsService', () => {
     const req = http.expectOne('/api/users/admin/settings/git-link');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ git_link_required: false });
+    // The settings screen shows the failure next to the switch and in its save summary.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       git_link_required: false,
       updated_at: '2026-10-19T10:00:00Z',

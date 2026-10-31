@@ -36,6 +36,8 @@ import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../practical-challenges/data-access/grading-plan.service';
 import { challengeEndpoint } from '../../practical-challenges/data-access/practical-challenges.service';
@@ -332,6 +334,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       [...versions].sort((left, right) => right.versionNumber - left.versionNumber)[0]
     );
   });
+  /** The read-only view of a challenge dado de baja: its data is no longer shown. */
+  readonly archivedView = computed(
+    () =>
+      (this.readOnly() || this.activatedRoute?.snapshot.data['readOnly'] === true) &&
+      this.catalogResource.value()?.status === 'ARCHIVED',
+  );
+
   readonly isReadOnly = computed(
     () =>
       this.readOnly() ||
@@ -341,10 +350,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly fieldsDisabled = computed(
     () => this.submitting() || this.isReadOnly() || !!this.createdChallenge(),
   );
+  readonly cancelButtonKey = computed(() => {
+    return this.isReadOnly() ? 'challengeForm.backToCourse' : 'challengeForm.cancel';
+  });
   /** Course-section context carried by the entry URL, propagated to the next authoring screen. */
   readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParamMap() ?? null),
   );
+  readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
   /**
    * Course of a challenge being edited when the URL carries none: the practical-challenge service
    * knows it. Without it an edit could not tell whether the course allows AI, and a challenge
@@ -369,7 +382,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const id = own?.['courseCohortId'] ?? own?.['course_cohort_id'];
     return typeof id === 'string' && id ? id : null;
   });
-  /** Fresh read of the origin cohort on every visit: the cached teaching list is not trusted for AI. */
+  /** Fresh read of the origin cohort on every visit: used for breadcrumbs and AI permission. */
   readonly aiCohortResource = inject(HttpGenericService).resource<CourseCohortDetail>(() => {
     const id = this.aiCohortId();
     if (!id) return undefined;
@@ -928,6 +941,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.pendingType.set(null);
   }
 
+  cancelTypeReplacement(): void {
+    this.pendingType.set(null);
+  }
+
   /** Name of a modality, as the selector shows it. */
   typeLabel(type: string): string {
     return this.i18n.t('contentPage.type.' + type);
@@ -947,6 +964,42 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   constructor() {
     this.prefillFromEntryUrl();
+    // The way back is the course the challenge belongs to, not the catalog: the entry link's own
+    // return URL when it carried one, else the course home. Until the course answers (or when the
+    // challenge has none) the route's "Desafíos" crumb stays.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const context = this.authoringContext();
+      if (context.origin !== 'course') return null;
+      const courseId = this.courseCohortId();
+      if (!courseId) return null;
+      const course = this.aiCohortResource.hasValue() ? this.aiCohortResource.value() : undefined;
+      const returnPath = context.returnUrl ?? `/courses/${courseId}/general`;
+      if (course?.id === courseId) {
+        return [
+          {
+            label: this.i18n.t('navbar.items.courses'),
+            path: '/courses',
+          },
+          {
+            label: cohortDisplayName(course),
+            path: returnPath,
+          },
+        ];
+      }
+      if (this.aiCohortResource.error()) {
+        return [
+          {
+            label: this.i18n.t('navbar.items.courses'),
+            path: '/courses',
+          },
+          {
+            label: this.i18n.t('challengeForm.courseCrumb'),
+            path: returnPath,
+          },
+        ];
+      }
+      return null;
+    });
     afterNextRender(
       () => {
         setTimeout(() => {
@@ -1434,7 +1487,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         state: nodeHandBackState(context, id),
       });
     }
-    return this.router.navigate(['/challenges']);
+    return this.leaveAuthoring();
   }
 
   private saveExistingChallenge(
@@ -1503,12 +1556,15 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Leaves for the course section that opened the page, or for the catalog when
-   * the entry carried no safe return path.
+   * Leaves for the course section that opened the page, or for the course itself when the entry
+   * carried no safe return path.
    */
   private leaveAuthoring(): Promise<boolean> {
-    const { returnUrl } = this.authoringContext();
-    return returnUrl ? this.router.navigateByUrl(returnUrl) : this.router.navigate(['/challenges']);
+    const { returnUrl, courseCohortId } = this.authoringContext();
+    return this.router.navigateByUrl(
+      returnUrl ??
+        (courseCohortId ? `/courses/${encodeURIComponent(courseCohortId)}/general` : '/courses'),
+    );
   }
 
   /**

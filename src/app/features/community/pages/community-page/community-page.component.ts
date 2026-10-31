@@ -50,6 +50,7 @@ import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-fo
 import { Forum, UpdateForumRequest, VoteValue } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { ActiveFilter, activeFilters, statusOfQuery } from '../../data-access/feed-filters';
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
@@ -210,6 +211,7 @@ export class CommunityPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    bindCohortCrumb();
     afterNextRender(() => {
       // jsdom and old browsers: keep the wide layout.
       if (typeof ResizeObserver === 'undefined') return;
@@ -295,6 +297,9 @@ export class CommunityPageComponent {
 
   /** Create/edit drawer state. `editingForum` is null while creating. */
   readonly isFormOpen = signal(false);
+  private readonly forumForm = viewChild(CommunityForumFormComponent);
+  /** True while the "discard the changes?" confirmation of the forum drawer is up. */
+  readonly isForumDiscardConfirmOpen = signal(false);
   readonly editingForum = signal<Forum | null>(null);
   readonly isSubmitting = signal(false);
   readonly fieldErrors = signal<ForumFieldErrors>({});
@@ -303,6 +308,11 @@ export class CommunityPageComponent {
   /** Forum waiting for the archive confirmation. */
   readonly isArchiveConfirmOpen = signal(false);
   readonly forumToArchive = signal<Forum | null>(null);
+
+  /** Forum waiting for the delete confirmation (the post delete below has its own state). */
+  readonly isForumDeleteConfirmOpen = signal(false);
+  readonly forumToDelete = signal<Forum | null>(null);
+  private readonly isForumDeleting = signal(false);
 
   /** Question editor drawer. The editor page is rendered only while it is open. */
   readonly isQuestionDrawerOpen = signal(false);
@@ -515,9 +525,26 @@ export class CommunityPageComponent {
     this.isFormOpen.set(true);
   }
 
+  /**
+   * Cancel, or the drawer's own close (X, Escape, backdrop). A draft with changes is only dropped
+   * after the person confirms it.
+   */
   closeForm(): void {
     if (this.isSubmitting()) return;
+    if (this.forumForm()?.dirty()) {
+      this.isForumDiscardConfirmOpen.set(true);
+      return;
+    }
     this.isFormOpen.set(false);
+  }
+
+  confirmForumDiscard(): void {
+    this.isForumDiscardConfirmOpen.set(false);
+    this.isFormOpen.set(false);
+  }
+
+  cancelForumDiscard(): void {
+    this.isForumDiscardConfirmOpen.set(false);
   }
 
   submitForm(value: ForumFormValue): void {
@@ -573,6 +600,48 @@ export class CommunityPageComponent {
   restoreForum(): void {
     const forum = this.selectedForum();
     if (forum?.isArchived) this.changeArchivedState(forum, false);
+  }
+
+  /** Deleting cannot be undone, so it is always confirmed. The backend refuses a forum with posts. */
+  requestForumDelete(): void {
+    const forum = this.selectedForum();
+    if (!forum) return;
+    this.forumToDelete.set(forum);
+    this.isForumDeleteConfirmOpen.set(true);
+  }
+
+  cancelForumDelete(): void {
+    this.isForumDeleteConfirmOpen.set(false);
+    this.forumToDelete.set(null);
+  }
+
+  /**
+   * Deletes the forum and drops it from the list in place. If it was the selected one the page goes
+   * to «All forums», the only view that still exists for it; the list is not reloaded.
+   */
+  confirmForumDelete(): void {
+    const forum = this.forumToDelete();
+    this.cancelForumDelete();
+    if (!forum || this.isForumDeleting()) return;
+    this.isForumDeleting.set(true);
+    this.communityService
+      .deleteForum(forum.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isForumDeleting.set(false);
+          const wasSelected = this.store.selectedForumId() === forum.id;
+          this.store.removeForum(forum.id);
+          if (wasSelected) this.navigateToForum(null);
+          this.notify('community.forums.toast.deleted', { title: forum.title });
+        },
+        error: (err: unknown) => {
+          this.isForumDeleting.set(false);
+          const failure = toForumMutationError(err);
+          const key = failure.kind === 'unknown' ? null : failure.messageKey;
+          this.notify(key ?? 'community.forums.errors.deleteUnknown', {}, 'danger');
+        },
+      });
   }
 
   /** Forum and tab the editor sends the user back to. */
@@ -640,7 +709,9 @@ export class CommunityPageComponent {
     const request: UpdateForumRequest = { isArchived };
     this.communityService.updateForum(forum.id, request).subscribe({
       next: saved => {
-        this.refreshForums(saved, null);
+        // The server order does not depend on the archived flag, so the forum is swapped in place:
+        // no list request, and the feed behind the selected forum keeps its results.
+        this.store.upsertForum(saved);
         this.notify(
           isArchived ? 'community.forums.toast.archived' : 'community.forums.toast.restored',
           { title: saved.title },

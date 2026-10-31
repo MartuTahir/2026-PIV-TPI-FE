@@ -48,6 +48,11 @@ export interface BackendInventoryItem {
   maxCharges?: number;
   /** Uses left before the instance is consumed. */
   remainingUses?: number;
+  // Sent by Accounting since tpi-accounting#390; null on items bought before it or without a choice.
+  /** Icon shape the professor chose in Mercado (1 to 4 on a shield, 1 to 3 on a boost). */
+  iconShape?: number | null;
+  /** Icon colour the professor chose in Mercado, one of the `GenericItemIcon` variants. */
+  iconVariant?: string | null;
 }
 
 /** Inventory of one student in one course (`InventoryResponse`). */
@@ -113,6 +118,30 @@ export interface BackendLivesMovement {
   createdDatetime: string;
   reversionOfId: string | null;
   reversedByEntryId: string | null;
+}
+
+/** Kinds of item movement the ledger lists (`ItemTransitionType`, without the internal ones). */
+export type BackendItemMovementType =
+  | 'ACQUIRED'
+  | 'REVOKED'
+  | 'RESOLVED'
+  | 'CHARGE_RESTORED'
+  | 'RECTIFICATION_SPENT'
+  | 'RECTIFICATION_RESTORED';
+
+/** One entry of the item ledger (`ItemMovementEntryResponse`). */
+export interface BackendItemMovement {
+  id: string;
+  itemInstanceId: string;
+  itemName: string;
+  itemType: string;
+  movementType: BackendItemMovementType;
+  remainingUsesAfter: number;
+  maxCharges: number;
+  /** Attempt that caused it; null in `ACQUIRED` and `REVOKED`. */
+  challengeId: string | null;
+  orderId: string;
+  createdDatetime: string;
 }
 
 /** Item history row, ADMIN only (`ItemHistoryEntryResponse`). */

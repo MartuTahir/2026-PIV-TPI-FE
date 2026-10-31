@@ -254,7 +254,24 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     fixture.detectChanges();
 
     expect(text(fixture)).toContain(es.challengePool.label);
+    expect(text(fixture)).not.toMatch(/Motor/i);
     expect(text(fixture)).toContain('250 XP');
+  });
+
+  it('never mentions Motor in challenge type hints and callouts', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'practical-challenge';
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toMatch(/Motor/i);
+
+    component.nodeTypeValue = 'theoretical-challenge';
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toMatch(/Motor/i);
   });
 
   it('offers the challenges of the selected modality', async () => {
@@ -1079,5 +1096,40 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     await fixture.whenStable();
 
     expect(fixture.componentInstance.difficulty()).toBe('very_hard');
+  });
+
+  it('shows challenge created notice when restored draft has challengeCreatedNotice flag', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeType.set('theoretical-challenge');
+    fixture.componentRef.setInput('initialDraft', {
+      sectionId: 'u1',
+      nodeType: 'theoretical-challenge',
+      position: '',
+      name: 'Desafío Nuevo',
+      description: '',
+      contentId: '',
+      challengeId: 'new-challenge',
+      challengeCreatedNotice: true,
+      difficulty: 'MEDIUM',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: false,
+      available: false,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    } satisfies NodeWizardDraft);
+    fixture.detectChanges();
+
+    expect(component.challengeCreatedNotice()).toBe(true);
+    expect(text(fixture)).toContain('Desafío creado correctamente');
+    expect(component.poolNotice()).toContain('Desafío creado correctamente');
+
+    component.onChallengeSelect('another-challenge');
+    expect(component.challengeCreatedNotice()).toBe(false);
   });
 });

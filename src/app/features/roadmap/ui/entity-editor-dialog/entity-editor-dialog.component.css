@@ -403,7 +403,8 @@
   }
 }
 
-.archived-notice {
+.archived-notice,
+.created-notice {
   display: block;
   margin-bottom: var(--tpi-space-3);
 }
@@ -1138,4 +1139,14 @@
  */
 generic-textarea ::ng-deep textarea {
   resize: none;
+}
+
+/* ---------------------------------------------------------------- history tab */
+
+.edit-log {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

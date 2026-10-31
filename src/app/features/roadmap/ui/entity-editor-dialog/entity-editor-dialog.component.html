@@ -651,6 +651,17 @@
               </generic-tooltip>
             </header>
 
+            @if (challengeCreatedNotice()) {
+              <generic-callout
+                class="created-notice"
+                tone="success"
+                [live]="false"
+                [title]="'entityEditor.challengeCreatedTitle' | t"
+              >
+                {{ 'entityEditor.challengeCreatedBody' | t }}
+              </generic-callout>
+            }
+
             @if (archivedChallengeChosen()) {
               <generic-callout tone="danger" [title]="'entityEditor.challengeArchivedTitle' | t">
                 {{ 'entityEditor.challengeArchivedBody' | t }}
@@ -1165,6 +1176,39 @@
               {{ 'entityEditor.overrides.resetAll' | t }}
             </generic-button>
           </div>
+        }
+      </section>
+    }
+
+    <!-- HISTORIAL -->
+    @if (showTabs() && activeTab() === 'history' && showHistory()) {
+      <section
+        class="editor-panel"
+        role="tabpanel"
+        [id]="tabPanelId('history')"
+        [attr.aria-labelledby]="tabTabId('history')"
+      >
+        @if (editLogFailed()) {
+          <generic-callout tone="danger">{{ 'entityEditor.history.failed' | t }}</generic-callout>
+        } @else if (editLog(); as entries) {
+          @if (entries.length === 0) {
+            <p>{{ 'entityEditor.history.empty' | t }}</p>
+          } @else {
+            <ul class="edit-log">
+              @for (entry of entries; track entry.editedAt) {
+                <li>
+                  <strong>{{ entry.editedAt | date: 'short' }}</strong>
+                  · {{ 'entityEditor.history.author' | t }}: {{ entry.editedBy ?? '—' }}
+                  <br />
+                  {{ 'entityEditor.history.fields' | t }}: {{ entry.changedFields.join(', ') }}
+                  <br />
+                  {{ 'entityEditor.history.affected' | t }}: {{ entry.affectedStudents }}
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <p role="status">{{ 'entityEditor.history.loading' | t }}</p>
         }
       </section>
     }

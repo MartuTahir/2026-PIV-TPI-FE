@@ -20,6 +20,7 @@ import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import { ChallengeCalibrationPanelComponent } from './challenge-calibration-panel.component';
 
@@ -81,6 +82,7 @@ describe('ChallengeCalibrationPanelComponent', () => {
   let checkedIds: () => { courseId: string; runId: string } | undefined;
   let draft: FakeResource<ChallengeOverlay>;
   let api: Record<string, ReturnType<typeof vi.fn>>;
+  let activeOptions: unknown;
 
   /** @returns the run id the panel is checking, if any */
   const checkedRunId = (): string | undefined => checkedIds()?.runId;
@@ -134,7 +136,15 @@ describe('ChallengeCalibrationPanelComponent', () => {
         { provide: ChallengeCalibrationService, useValue: api },
         {
           provide: CourseCalibrationRunsService,
-          useValue: { activeResource: (): FakeResource<ActiveCalibration> => active },
+          useValue: {
+            activeResource: (
+              _courseId: unknown,
+              options?: unknown,
+            ): FakeResource<ActiveCalibration> => {
+              activeOptions = options;
+              return active;
+            },
+          },
         },
         {
           provide: CourseGoldenSetsService,
@@ -154,6 +164,13 @@ describe('ChallengeCalibrationPanelComponent', () => {
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
 
   afterEach(() => vi.useRealTimers());
+
+  it('readsTheActiveCalibrationAndTheRunChecksWithoutTheGlobalToast', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+
+    expect(activeOptions).toBe(QUIET_WIRE);
+    expect(api['runResource']).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
+  });
 
   it('anOwnCalibrationShowsAsTheChallengesAndOffersToInheritAgain', () => {
     const host = render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
@@ -181,7 +198,7 @@ describe('ChallengeCalibrationPanelComponent', () => {
 
     expect(text(host)).toContain('courses.calibration.challenge.none.title');
     const link = host.querySelector<HTMLAnchorElement>('a[genericButton]');
-    expect(link?.getAttribute('href')).toBe(`/courses/${COURSE}/settings/calibration`);
+    expect(link?.getAttribute('href')).toBe(`/courses/${COURSE}/ai-consumption/calibration`);
     expect(host.querySelector('.own')).toBeNull();
   });
 

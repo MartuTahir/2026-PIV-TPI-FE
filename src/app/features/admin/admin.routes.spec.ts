@@ -16,6 +16,7 @@ import {
   SUB_SCREENS,
   matchScreen,
 } from '../../core/layout/navigation/backoffice-catalog';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { AUTHENTICATED_SHELL_ROUTE } from '../../core/routing/authenticated-shell.routes';
 import { Role } from '../../core/models/auth.model';
 import { Capability } from '../../core/services/permissions.service';
@@ -246,6 +247,22 @@ describe('ADMIN_ROUTES', () => {
     expect(historyIndex).toBeLessThan(parametersIndex);
   });
 
+  it('asks before leaving a golden set case with unsaved changes', () => {
+    const caseRoute = BACKOFFICE_ROUTES.find(
+      route => route.path === 'llm/golden-set/cases/:versionId/cases/:caseId',
+    );
+
+    expect(caseRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
+  it('asks before leaving a rubric template with unsaved changes', () => {
+    const editorRoute = BACKOFFICE_ROUTES.find(
+      route => route.path === 'llm/golden-set/rubric-templates/:id',
+    );
+
+    expect(editorRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('redirects unknown sub-routes to the root admin path', () => {
     const wildcardRoute = BACKOFFICE_ROUTES.find(route => route.path === '**');
     expect(wildcardRoute).toBeDefined();
@@ -398,7 +415,7 @@ describe('ADMIN_ROUTES', () => {
     // llm-service asks the human ADMIN role on templates, whatever the pack holds.
     for (const path of ['llm/golden-set/rubric-templates']) {
       it(`sends a GESTOR holding the calibration codes away from "${path}"`, () => {
-        signInWithPermissions(['GESTOR'], ['llm.calibrations.read', 'llm.rubric.read']);
+        signInWithPermissions(['GESTOR'], ['llm.calibrations.read', 'llm.rubric-template.read']);
 
         const [result] = runCanMatch(path);
 

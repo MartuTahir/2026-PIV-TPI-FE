@@ -554,6 +554,16 @@ export interface Connection {
  * Closed catalog of relation types defined by DEC-018 (HU-65). `REQUIRES` is the only one that
  * blocks the target; the other four are informative.
  */
+/** One edit of a node (HU-41 CA6): who changed it, when, which fields and who had progress. */
+export interface NodeEditLogEntry {
+  nodeId: string;
+  /** User id of the professor; null when the edit has no author. */
+  editedBy: string | null;
+  editedAt: string;
+  changedFields: string[];
+  affectedStudents: number;
+}
+
 export type CatalogRelationType =
   'REQUIRES' | 'RECOMMENDS' | 'BELONGS_TO' | 'PART_OF' | 'RELATED_TO';
 

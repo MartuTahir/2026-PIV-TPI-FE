@@ -15,7 +15,6 @@ import {
   Injector,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -25,7 +24,6 @@ import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
-  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -34,7 +32,6 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -65,7 +62,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
+import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
@@ -137,18 +134,16 @@ function errorCode(error: unknown): string | undefined {
   standalone: true,
   imports: [
     EntityEditorDialogComponent,
-    OverlayFocusDirective,
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
-    GenericDrawer,
     GenericEmptyState,
     GenericIcon,
     GenericSelect,
     GenericSpinner,
-    RepositorySelectionPageComponent,
+    RepositorySelectionDrawerComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionEditorDrawerComponent,
@@ -177,10 +172,10 @@ function errorCode(error: unknown): string | undefined {
           <div class="content-toolbar">
             @if (
               (canWrite() || isStudent()) &&
-              (commissionOptions().length > 1 || hasMultipleRoadmaps() || selectedGroupId())
+              (commissionOptions().length > 1 || hasMultipleRoadmaps())
             ) {
               <div class="content-toolbar-filters">
-                @if (canWrite() && (commissionOptions().length > 1 || selectedGroupId())) {
+                @if (canWrite() && commissionOptions().length > 1) {
                   <generic-select
                     class="commission-select"
                     [ariaLabel]="'courseEditor.commissionSelect.label' | t"
@@ -359,21 +354,11 @@ function errorCode(error: unknown): string | undefined {
       />
     }
     @if (repositorySection(); as target) {
-      <!-- «Repositorio de GitHub» opens as a panel like the other buttons of the menu. -->
-      <generic-drawer
-        [open]="true"
-        size="lg"
-        [title]="'courses.repositorySelection.title' | t"
-        [closeLabel]="'common.actions.close' | t"
-        [confirmClose]="true"
-        (closeRequested)="closeRepositoryPanel()"
-      >
-        <app-repository-selection-page
-          [embedded]="true"
-          [sectionId]="target.linkedCourseSectionId ?? target.id"
-          (finished)="onRepositoryFinished()"
-        />
-      </generic-drawer>
+      <!-- «Repositorio de GitHub» opens as a side sheet like the other buttons of the menu. -->
+      <app-repository-selection-drawer
+        [sectionId]="target.linkedCourseSectionId ?? target.id"
+        (finished)="onRepositoryFinished()"
+      />
     }
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
@@ -550,10 +535,16 @@ export class CohortGeneralPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('roadmap'))),
     { initialValue: this.route.snapshot.queryParamMap.get('roadmap') },
   );
-  readonly selectedGroupId = toSignal(
+  private readonly routeGroupId = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('group'))),
     { initialValue: this.route.snapshot.queryParamMap.get('group') },
   );
+  /** With a single group there is no "all groups" choice: that group is the selection. */
+  readonly selectedGroupId = computed(() => this.routeGroupId() ?? this.onlyGroupId());
+  private readonly onlyGroupId = computed(() => {
+    const groups = this.groupsResource.error() ? [] : (this.groupsResource.value() ?? []);
+    return groups.length === 1 ? groups[0].id : null;
+  });
 
   private readonly roadmapCourseIdSignal = computed(() =>
     this.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
@@ -610,13 +601,14 @@ export class CohortGeneralPageComponent {
     }));
   });
 
-  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
-    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
-    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
-      value: group.id,
-      label: group.name,
-    })),
-  ]);
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => {
+    const groups = (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+      group => ({ value: group.id, label: group.name }),
+    );
+    return groups.length === 1
+      ? groups
+      : [{ value: '', label: this.i18n.t('courseEditor.commissionSelect.all') }, ...groups];
+  });
 
   readonly isNonPrimaryRoadmap = computed(() => {
     if (!this.canWrite() && !this.isStudent()) return false;
@@ -938,6 +930,9 @@ export class CohortGeneralPageComponent {
     }
     if (targetAction === 'add-resource' || targetAction === 'add-challenge') {
       this.assistantOpen.set(true);
+      // The action is a one-shot intent. Left in the URL, it reopens the assistant on the next
+      // visit to the same address: a reload, the history, or the redirect back from sign-in.
+      this.clearIntentParams();
     }
 
     effect(() => {
@@ -1404,6 +1399,19 @@ export class CohortGeneralPageComponent {
     this.assistantSaving.set(false);
   }
 
+  /**
+   * Consumes the one-shot intent of the address (`?sectionId=…&action=…`) once it was applied, so
+   * the assistant and the expanded units do not come back on the next visit to the same URL.
+   */
+  private clearIntentParams(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { action: null, sectionId: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
   /** Saves the assistant node once, in the unit chosen in the stepper; a second click is ignored. */
   onAssistantSave(result: NodeWizardResult): void {
     if (this.assistantSaving()) return;
@@ -1604,19 +1612,8 @@ export class CohortGeneralPageComponent {
     this.repositorySection.set(section);
   }
 
-  /** Section whose repository panel is open; null when it is closed. */
+  /** Section whose repository side sheet is open; null when it is closed. */
   readonly repositorySection = signal<SectionResponse | null>(null);
-  private readonly repositoryPanel = viewChild(RepositorySelectionPageComponent);
-
-  /**
-   * The drawer was asked to close (X, Escape, backdrop): the panel decides, since it may hold unsaved
-   * choices. The drawer stays open (`confirmClose`) until the panel says it is `finished`.
-   */
-  closeRepositoryPanel(): void {
-    const panel = this.repositoryPanel();
-    if (panel) panel.requestClose();
-    else this.repositorySection.set(null);
-  }
 
   /** The panel published, saved or was discarded: close it and show what changed. */
   onRepositoryFinished(): void {
