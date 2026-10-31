@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n/i18n.port';
+import { provideSpanishI18n, provideSwitchableI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthPrefs } from './auth-prefs';
 
 describe('AuthPrefs', () => {
@@ -32,6 +33,32 @@ describe('AuthPrefs', () => {
     expect(root.getAttribute('aria-label')).toBeTruthy();
     expect(switches.length).toBe(2);
     switches.forEach(item => expect(item.querySelectorAll('button').length).toBe(2));
+  });
+
+  it('render_beforeSigningIn_offersTheLanguageSwitch', () => {
+    // GIVEN
+    const root = render();
+
+    // THEN
+    expect(root.querySelector('app-language-switcher generic-select')).not.toBeNull();
+  });
+
+  it('render_whenLanguageChanges_labelsTheGroupAsPreferencesInThatLanguage', async () => {
+    // GIVEN
+    TestBed.configureTestingModule({ providers: [provideSwitchableI18n()] });
+    const fixture = TestBed.createComponent(AuthPrefs);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    // THEN
+    expect(root.getAttribute('aria-label')).toBe('Preferencias');
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    // THEN
+    expect(root.getAttribute('aria-label')).toBe('Preferences');
   });
 
   it('setTheme_whenUnselectedOptionClicked_updatesAppTheme', () => {
