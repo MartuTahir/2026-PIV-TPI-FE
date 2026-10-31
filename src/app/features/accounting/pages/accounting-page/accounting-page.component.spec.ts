@@ -51,9 +51,19 @@ const failureOf = (state: State | undefined): unknown =>
 const apiError = (status: number, error: string, requestId?: string): HttpErrorResponse =>
   new HttpErrorResponse({ status, error: { status, error, requestId } });
 
+/**
+ * Like the real `httpResource`, `value()` throws while the resource is in error, so a test of a
+ * failure proves the page reads it with `hasValue()` (or `valueOr`) and does not break.
+ */
 const stubResource = <T>(value: T | undefined, state: State = {}): HttpResourceRef<T | undefined> =>
   ({
-    value: () => value,
+    value: () => {
+      if (state.error) {
+        throw new Error('Resource is currently in an error state', { cause: failureOf(state) });
+      }
+      return value;
+    },
+    hasValue: () => !state.error && value !== undefined,
     isLoading: () => state.loading ?? false,
     error: () => failureOf(state),
     reload: vi.fn<() => void>(),
@@ -515,7 +525,7 @@ describe('AccountingPageComponent', () => {
       expect(rows(host)).toEqual(['Desafío aprobado']);
     });
 
-    it('keeps the list working when Roadmap fails, and says the XP has no detail', async () => {
+    it('keeps the coins and the lives listed when Roadmap fails, only without XP rows', async () => {
       const { host } = await open('/accounting/movements', {
         coins: movementsPage([coin('a')], 1),
         xpState: { error: true },

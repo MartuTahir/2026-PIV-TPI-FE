@@ -63,8 +63,7 @@ export const roadmapXpHistoryEndpoint = (courseId: string): string =>
  * XP movements of the signed-in student, from the Roadmap microservice (Tema 10), which owns XP.
  * Accounting does not handle XP: this feature only reads it to list it beside the coins and the
  * lives. A failure is quiet (`SKIP_ERROR_TOAST`): the wallet keeps working with the two ledgers,
- * and the XP card says it has no detail. Roadmap only serves this route once the change of its
- * issue #349 is published, so a 404 is an expected answer for now.
+ * and the movements list shows the coins and the lives without XP rows.
  */
 @Injectable({ providedIn: 'root' })
 export class RoadmapXpApiService {

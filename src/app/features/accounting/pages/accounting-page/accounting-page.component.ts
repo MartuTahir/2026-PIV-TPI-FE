@@ -77,6 +77,7 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
@@ -460,8 +461,8 @@ export class AccountingPageComponent {
 
   /**
    * The own XP movements, from Roadmap. Its history takes no period, so the whole page is read
-   * once per course and narrowed here. A failure (Roadmap serves the route only since its #349)
-   * leaves the XP out of the list instead of breaking it: the two ledgers are Accounting's.
+   * once per course and narrowed here. A failure leaves the XP out of the list instead of breaking
+   * it: the two ledgers are Accounting's.
    */
   private readonly xpResource = this.roadmapXp.myXpHistoryResource(() => {
     const courseId = this.courseId();
@@ -471,7 +472,8 @@ export class AccountingPageComponent {
   /** XP movements of the period: Roadmap cannot narrow them, so the window is applied here. */
   private readonly xpMovements = computed((): readonly BackendXpMovement[] => {
     const window = this.movementsWindow();
-    const rows = this.xpResource.value()?.data ?? [];
+    // `valueOr`, not `value()`: a failed read would throw here and take the ledgers down with it.
+    const rows = valueOr(this.xpResource, undefined)?.data ?? [];
     if (!window) {
       return [];
     }
@@ -491,8 +493,8 @@ export class AccountingPageComponent {
    */
   private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
     hasChallengeMovements(
-      this.coinsResource.value()?.content ?? [],
-      this.livesResource.value()?.content ?? [],
+      valueOr(this.coinsResource, undefined)?.content ?? [],
+      valueOr(this.livesResource, undefined)?.content ?? [],
       this.xpMovements(),
     ),
   );
@@ -502,8 +504,8 @@ export class AccountingPageComponent {
 
   protected readonly movements = computed(() =>
     toWalletMovements(
-      this.coinsResource.value()?.content ?? [],
-      this.livesResource.value()?.content ?? [],
+      valueOr(this.coinsResource, undefined)?.content ?? [],
+      valueOr(this.livesResource, undefined)?.content ?? [],
       (key, params) => this.label(key, params),
       this.challengeTitles(),
       this.xpMovements(),
@@ -536,9 +538,9 @@ export class AccountingPageComponent {
    * shown. The XP page says its total in the envelope instead of a `totalElements`.
    */
   protected readonly truncatedAt = computed(() => {
-    const coins = this.coinsResource.value();
-    const lives = this.livesResource.value();
-    const xp = this.xpResource.value();
+    const coins = valueOr(this.coinsResource, undefined);
+    const lives = valueOr(this.livesResource, undefined);
+    const xp = valueOr(this.xpResource, undefined);
     const xpCut = xp && xp.pagination.totalItems > xp.data.length ? xp.data.length : 0;
     const cuts = [
       isCut(coins) ? coins!.content.length : 0,
