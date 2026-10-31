@@ -1,9 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-import { GenericButtonStyle, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericNavTabLink,
+  GenericNavTabs,
+  GenericTitle,
+  type GenericNavTabItem,
+} from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
@@ -27,7 +32,8 @@ interface StudentAttendanceTab {
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
-    GenericButtonStyle,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericTitle,
     HelpHintComponent,
     TPipe,
@@ -40,21 +46,20 @@ interface StudentAttendanceTab {
           <generic-title [level]="1">{{ 'courses.attendance.mine.title' | t }}</generic-title>
           <app-help-hint [topic]="help.attendancePercent" />
         </div>
-        <nav class="tabs" [attr.aria-label]="'courses.attendance.nav.aria' | t">
-          @for (tab of tabs; track tab.path) {
+        <generic-nav-tabs [items]="navItems()" [navLabel]="'courses.attendance.nav.aria' | t">
+          <ng-template genericNavTabLink let-item>
             <a
-              genericButton
-              variant="quiet"
-              size="sm"
-              routerLinkActive="active"
-              ariaCurrentWhenActive="page"
-              [routerLinkActiveOptions]="{ exact: tab.exact }"
-              [routerLink]="tabLink(tab)"
+              class="tpi-tab"
+              [routerLink]="item.href"
+              routerLinkActive
+              #active="routerLinkActive"
+              [routerLinkActiveOptions]="{ exact: item.id === '' }"
+              [attr.aria-current]="active.isActive ? 'page' : null"
             >
-              {{ tab.label | t }}
+              {{ item.label }}
             </a>
-          }
-        </nav>
+          </ng-template>
+        </generic-nav-tabs>
       </header>
 
       <router-outlet />
@@ -86,17 +91,6 @@ interface StudentAttendanceTab {
       gap: var(--space-1);
       min-width: 0;
     }
-
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .tabs a.active {
-      background: var(--bg-surface-alt);
-      box-shadow: inset 0 0 0 2px var(--accent-primary);
-    }
   `,
 })
 export class AttendanceStudentLayoutPageComponent {
@@ -104,6 +98,7 @@ export class AttendanceStudentLayoutPageComponent {
   protected readonly help = COURSES_HELP_TOPICS;
 
   private readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   /** Cohort bound from the route; the facade covers a router that does not inherit params. */
   readonly cohortId = input<string>();
@@ -119,4 +114,14 @@ export class AttendanceStudentLayoutPageComponent {
     const base = ['/courses', this.activeCohortId() ?? '', 'my-attendance'];
     return tab.path ? [...base, tab.path] : base;
   }
+
+  /** The tabs in the language of the interface, as the kit tab bar reads them. */
+  protected readonly navItems = computed<GenericNavTabItem[]>(() => {
+    this.i18n.lang();
+    return this.tabs.map(tab => ({
+      id: tab.path,
+      label: this.i18n.t(tab.label),
+      href: this.tabLink(tab).join('/'),
+    }));
+  });
 }
