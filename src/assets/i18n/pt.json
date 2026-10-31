@@ -28188,6 +28188,7 @@
       },
       "errors": {
         "submitFailed": "Não foi possível postar a resposta. Tente novamente mais tarde.",
+        "answerAttachmentsFailed": "Sua resposta foi publicada, mas não conseguimos enviar: {{ filenames }}.",
         "acceptFailed": "Não foi possível atualizar o status da solução. Tente novamente mais tarde.",
         "locked": "Esta publicação está bloqueada.",
         "readOnly": "A comunidade está no modo somente leitura.",
@@ -28493,13 +28494,16 @@
     },
     "side": {
       "tags": {
-        "title": "Tags populares"
+        "title": "Tags populares",
+        "error": "Não foi possível carregar as tags."
       },
       "unanswered": {
-        "title": "Ajude um colega"
+        "title": "Ajude um colega",
+        "error": "Não foi possível carregar as perguntas sem resposta."
       },
       "featured": {
-        "title": "Destacadas"
+        "title": "Destacadas",
+        "error": "Não foi possível carregar as publicações destacadas."
       }
     },
     "management": {

@@ -3,6 +3,7 @@ import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-i
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, map } from 'rxjs';
 
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
 import { ToastService } from '../../../core/services/toast.service';
@@ -77,7 +78,7 @@ export class CommunityFeedStore {
     if (forumId) params['forum_id'] = forumId;
     if (query.q) params['q'] = query.q;
     if (query.tag) params['tag'] = query.tag;
-    return { url: `/community/cohorts/${cohortId}/posts`, params };
+    return { url: `/community/cohorts/${cohortId}/posts`, params, context: skipErrorToast() };
   });
 
   /** The last page answered. A resource in error throws on `value()`, so it is read only when it has one. */

@@ -28055,6 +28055,7 @@
       },
       "errors": {
         "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
+        "answerAttachmentsFailed": "Publicamos tu respuesta, pero no pudimos subir: {{ filenames }}.",
         "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde.",
         "locked": "Esta publicación está bloqueada.",
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
@@ -28360,13 +28361,16 @@
     },
     "side": {
       "tags": {
-        "title": "Etiquetas populares"
+        "title": "Etiquetas populares",
+        "error": "No pudimos cargar las etiquetas."
       },
       "unanswered": {
-        "title": "Ayudá a un compañero"
+        "title": "Ayudá a un compañero",
+        "error": "No pudimos cargar las preguntas sin responder."
       },
       "featured": {
-        "title": "Destacadas"
+        "title": "Destacadas",
+        "error": "No pudimos cargar las publicaciones destacadas."
       }
     },
     "management": {
