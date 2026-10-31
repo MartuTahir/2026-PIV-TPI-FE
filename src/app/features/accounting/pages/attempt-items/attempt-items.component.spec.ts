@@ -56,7 +56,9 @@ describe('AttemptItemsComponent', () => {
     vi.useRealTimers();
   });
 
-  function render(inputs: { courseId?: string | null; settled?: boolean } = {}): void {
+  function render(
+    inputs: { courseId?: string | null; settled?: boolean; open?: boolean } = {},
+  ): void {
     fixture.componentRef.setInput(
       'courseId',
       inputs.courseId === undefined ? 'c-1' : inputs.courseId,
@@ -64,6 +66,7 @@ describe('AttemptItemsComponent', () => {
     fixture.componentRef.setInput('challengeId', 'chal-1');
     fixture.componentRef.setInput('attemptId', 'att-1');
     fixture.componentRef.setInput('settled', inputs.settled ?? false);
+    fixture.componentRef.setInput('open', inputs.open ?? false);
     fixture.detectChanges();
   }
 
@@ -146,7 +149,7 @@ describe('AttemptItemsComponent', () => {
   });
 
   it('takes the items from Accounting when it says which challenge reserved them', async () => {
-    render();
+    render({ open: true });
     await answer([
       unit('a', 'Escudo', 'RESERVED', { reservedChallengeId: 'chal-1' }),
       unit('other', 'Bomba', 'RESERVED', { reservedChallengeId: 'chal-2' }),
@@ -154,6 +157,15 @@ describe('AttemptItemsComponent', () => {
 
     expect(rowsText()).toEqual(['Escudo']);
     expect(readAttemptItems('att-1')?.items.map(item => item.id)).toEqual(['a']);
+  });
+
+  it('does not take a reservation as the entry before the page knows the attempt is open', async () => {
+    // A finished attempt whose grade has not arrived yet: the reservation may be another attempt's.
+    render();
+    await answer([unit('a', 'Escudo', 'RESERVED', { reservedChallengeId: 'chal-1' })]);
+
+    expect(box()).toBeNull();
+    expect(readAttemptItems('att-1')).toBeNull();
   });
 
   it('tells which items the result spent and which went back, once it is settled', async () => {

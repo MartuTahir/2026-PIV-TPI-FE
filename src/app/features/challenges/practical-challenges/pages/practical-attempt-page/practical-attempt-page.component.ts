@@ -9,6 +9,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
@@ -145,7 +146,8 @@ interface CodeSegment {
         [courseId]="entryCourseId"
         [challengeId]="entryChallengeId"
         [attemptId]="id"
-        [settled]="result() !== undefined"
+        [settled]="settled()"
+        [open]="view()?.status === 'IN_PROGRESS'"
       />
     }
     @if (attemptResource.error()) {
@@ -170,7 +172,7 @@ interface CodeSegment {
       </generic-callout>
     } @else if (isSql()) {
       <!-- An SQL attempt reads its statement, schema and script from /sql, not from /inline. -->
-      <app-sql-attempt [attemptId]="attemptId()" />
+      <app-sql-attempt #sql [attemptId]="attemptId()" />
     } @else if (view(); as attempt) {
       <section class="attempt" aria-labelledby="inline-title">
         <header class="attempt-header">
@@ -666,6 +668,14 @@ export class PracticalAttemptPageComponent {
         : undefined)
     );
   });
+
+  /** The SQL attempt, which reads its own result: the page leaves it to it. */
+  private readonly sqlAttempt = viewChild<Pick<SqlAttemptComponent, 'result'>>('sql');
+
+  /** Whether the attempt has its grade, read by the page or, for an SQL attempt, by its screen. */
+  readonly settled = computed(
+    () => this.result() !== undefined || this.sqlAttempt()?.result() !== undefined,
+  );
 
   readonly resultUnavailable = computed(
     () =>

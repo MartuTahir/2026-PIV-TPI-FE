@@ -187,6 +187,12 @@ export class AttemptItemsComponent {
   readonly attemptId = input.required<string>();
   /** True once the attempt has its result: the items are then read again to tell what was spent. */
   readonly settled = input(false);
+  /**
+   * True once the page knows the attempt is still being answered. Only then are the items
+   * Accounting reserved for the challenge taken as the ones it entered with: read before the grade
+   * of a finished attempt arrives, they could be another attempt's reservation.
+   */
+  readonly open = input(false);
 
   private readonly accounting = inject(AccountingApiService);
   private readonly i18n = inject(I18nPort);
@@ -219,11 +225,11 @@ export class AttemptItemsComponent {
 
   constructor() {
     // Without the entry of the roadmap, Accounting can still name what it reserved for the
-    // challenge: it is kept, so the result can tell what became of it.
+    // challenge while the attempt is open: it is kept, so the result can tell what became of it.
     effect(() => {
       const inventory = this.items.hasValue() ? this.items.value() : undefined;
       const challengeId = this.challenge();
-      if (!inventory || !challengeId || this.settled()) return;
+      if (!inventory || !challengeId || this.settled() || !this.open()) return;
       untracked(() => {
         if (this.entered()) return;
         const reserved = reservedFor(inventory.items ?? [], challengeId);

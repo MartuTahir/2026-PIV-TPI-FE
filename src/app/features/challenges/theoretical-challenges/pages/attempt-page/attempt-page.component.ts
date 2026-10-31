@@ -368,6 +368,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             [challengeId]="view()?.challengeId ?? null"
             [attemptId]="attemptId()"
             [settled]="submitted()"
+            [open]="result()?.status === 'OPEN'"
           />
         </header>
       }
@@ -448,6 +449,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   [challengeId]="view()?.challengeId ?? null"
                   [attemptId]="attemptId()"
                   [settled]="submitted()"
+                  [open]="result()?.status === 'OPEN'"
                 />
               </div>
               <div sceneCornerEnd class="scene-controls">
