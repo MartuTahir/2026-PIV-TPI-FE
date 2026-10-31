@@ -40,6 +40,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { stickyInsetOf } from '../../../../core/layout/page/sticky-inset';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
@@ -76,7 +77,7 @@ import {
   PostModerationPanelComponent,
 } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
-import { columnStickyTop, stickyInsetOf } from './community-sticky-top';
+import { columnStickyTop } from './community-sticky-top';
 
 /** Width (rem) below which the page is one column. */
 const NARROW_REM = 48;
