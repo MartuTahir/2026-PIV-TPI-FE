@@ -9,9 +9,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericButton,
   GenericButtonStyle,
-  GenericCallout,
   GenericCard,
   GenericEmptyState,
   GenericSkeleton,
@@ -19,6 +17,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { userErrorMessage } from '../../data-access/http-error.utils';
 import { PendingSurvey } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
@@ -32,10 +31,9 @@ import { SurveysService } from '../../data-access/surveys.service';
   standalone: true,
   imports: [
     RouterLink,
-    GenericButton,
+    ErrorStateComponent,
     GenericButtonStyle,
     GenericCard,
-    GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
@@ -54,12 +52,12 @@ import { SurveysService } from '../../data-access/surveys.service';
           <generic-skeleton variant="card" />
         </div>
       } @else if (error()) {
-        <generic-callout tone="danger" [title]="'surveys.list.errorTitle' | t">
-          <p>{{ error() }}</p>
-          <generic-button variant="ghost" size="sm" (click)="loadPendingSurveys()">
-            {{ 'surveys.list.retry' | t }}
-          </generic-button>
-        </generic-callout>
+        <app-error-state
+          [title]="'surveys.list.errorTitle' | t"
+          [description]="error() ?? ''"
+          [retryLabel]="'surveys.list.retry' | t"
+          (retry)="loadPendingSurveys()"
+        />
       } @else if (pendingSurveys().length === 0) {
         <generic-empty-state
           [title]="'surveys.list.emptyTitle' | t"
