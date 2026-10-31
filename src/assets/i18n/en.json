@@ -356,7 +356,7 @@
       "COURSE_SECTION_NESTING_NOT_ALLOWED": "Subsections can be nested up to {{ max }} levels.",
       "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "You cannot change your own role or remove yourself from the course.",
       "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Your role does not allow that change on this participant.",
-      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active lead professor.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active person in charge: a Manager or a Professor with edit access.",
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
       "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
@@ -15963,8 +15963,8 @@
       "clonedTitle": "Course cloned",
       "activatedTitle": "Course activated",
       "activateErrorTitle": "Couldn't activate the course",
-      "activateHelpAi": "Check the roster and the calibration before trying again.",
-      "activateHelp": "Check the roster before trying again.",
+      "activateHelpAi": "Check that the AI calibration is still approved before trying again.",
+      "activateHelp": "Select “Activate course” to review the requirements and try again.",
       "archivedTitle": "Course archived",
       "archivedBody": "The course is now archived and read-only.",
       "archiveErrorTitle": "Couldn't archive the course",
@@ -15978,11 +15978,10 @@
       "requirementState": {
         "met": "Done",
         "unmet": "Missing",
-        "checking": "Checking…",
-        "unknown": "Couldn't check"
+        "checking": "Checking…"
       },
       "requirements": {
-        "roster": "The roster must have at least one active student.",
+        "saved": "The settings have no unsaved changes.",
         "calibration": "The AI calibration must be approved."
       },
       "activate": "Activate course",
@@ -15992,7 +15991,6 @@
       "aiSwitch": "Use AI",
       "aiBlocked": "To activate the course, the AI calibration must be approved.",
       "aiBlockedActive": "To enable AI in an active course, the AI calibration must be approved.",
-      "activateUnsaved": "Save or discard your changes before activating the course.",
       "aiEnabled": "AI enabled",
       "aiDisabled": "AI disabled",
       "authoringSwitch": "Allow AI practical authoring",
@@ -16000,8 +15998,7 @@
       "authoringNeedsAiHint": "Authoring is saved; to use it, turn on the course AI.",
       "activateModalTitle": "Activate course",
       "activateModalSubtitle": "This enables the course and generates its invitation code.",
-      "activateQuestionAi": "Do you confirm the roster and calibration are ready to activate",
-      "activateQuestion": "Do you confirm the roster is ready to activate",
+      "activateQuestion": "Do you confirm you want to activate",
       "activatingAria": "Activating course",
       "activating": "Activating...",
       "confirmActivation": "Confirm activation",
@@ -16016,7 +16013,7 @@
       "readOnlyAccess": "You have read-only access to this course: you can view its settings, but not change them.",
       "activationErrors": {
         "forbidden": "You don't have permission to activate this course. Only the Manager and professors with edit permission can do it.",
-        "conflict": "The course doesn't meet the requirements to be activated yet: it must be a Draft, have at least one active student in the roster and, if it uses AI, an approved calibration.",
+        "conflict": "The course doesn't meet the requirements to be activated yet: it must be a Draft and, if it uses AI, have an approved calibration.",
         "generic": "Couldn't activate the course. Try again in a few minutes."
       },
       "configErrors": {
@@ -16115,17 +16112,7 @@
         "cancel": "Keep editing"
       },
       "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
-      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active.",
-      "activationReadiness": {
-        "title": "Activation readiness status",
-        "description": "Review the conditions before setting this cohort to Active.",
-        "datesValid": "Course date range configured",
-        "datesInvalid": "Valid start and end dates are required",
-        "calibrationApproved": "AI calibration approved",
-        "calibrationPending": "AI calibration pending approval",
-        "calibrationNotRequired": "AI calibration not required (AI disabled)",
-        "rosterInfo": "Student roster (optional to activate)"
-      }
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
       "identification": "Identification",
