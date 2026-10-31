@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 
-import { GenericButton, GenericEmptyState, GenericSelect, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSelect, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 
 import { TeachingDestination, TeachingOptions } from '../../../data-access/teaching-options.models';
 
 /** Shared presentational picker: no network calls and no implicit submission on selection. */
 @Component({
   selector: 'app-teaching-destination-picker',
-  imports: [GenericButton, GenericEmptyState, GenericSelect, GenericSpinner, TPipe],
+  imports: [ErrorStateComponent, GenericEmptyState, GenericSelect, GenericSpinner, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset [disabled]="disabled()" [attr.aria-busy]="loading()">
@@ -17,14 +18,13 @@ import { TeachingDestination, TeachingOptions } from '../../../data-access/teach
       @if (loading()) {
         <generic-spinner [label]="'teachingDestination.loading' | t" />
       } @else if (failed()) {
-        <generic-empty-state
-          role="status"
+        <!-- The only message of the failure: the reads behind it do not toast. -->
+        <app-error-state
           [title]="'teachingDestination.failed' | t"
           [description]="'teachingDestination.failedHint' | t"
+          [retryLabel]="'teachingDestination.retry' | t"
+          (retry)="retry.emit()"
         />
-        <generic-button variant="ghost" type="button" (click)="retry.emit()">
-          {{ 'teachingDestination.retry' | t }}
-        </generic-button>
       } @else if (!options().cohorts.length) {
         <generic-empty-state
           [title]="'teachingDestination.empty' | t"

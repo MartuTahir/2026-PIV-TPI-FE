@@ -27,27 +27,36 @@ export class ReviewMarksService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * The marks of an attempt, newest first. It re-fetches when the attempt changes.
+   * The marks of an attempt, newest first. It re-fetches when the attempt changes. Not toasted:
+   * the list shows its own error state with Retry.
    * @param attemptId the attempt
    * @returns the resource of the marks
    */
   marks(attemptId: Signal<string | undefined>): HttpResourceRef<readonly ReviewMark[] | undefined> {
     return this.http.resource<readonly ReviewMark[]>(() => {
       const id = attemptId();
-      return id ? reviewMarksEndpoint(id) : undefined;
+      return id
+        ? { url: reviewMarksEndpoint(id), context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
+        : undefined;
     });
   }
 
   /**
    * The affirmed mark of the caller's own attempt. The endpoint answers 204 when there is
-   * nothing to show, which the resource reports as a null body.
+   * nothing to show, which the resource reports as a null body. Not toasted: the review shows
+   * "could not check the teacher review" itself.
    * @param attemptId the attempt
    * @returns the resource of the mark
    */
   myMark(attemptId: Signal<string | undefined>): HttpResourceRef<MyReviewMark | null | undefined> {
     return this.http.resource<MyReviewMark | null>(() => {
       const id = attemptId();
-      return id ? myReviewMarkEndpoint(id) : undefined;
+      return id
+        ? {
+            url: myReviewMarkEndpoint(id),
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
     });
   }
 
@@ -69,7 +78,8 @@ export class ReviewMarksService {
   }
 
   /**
-   * Moves one mark to another state.
+   * Moves one mark to another state. Not toasted: the marks section shows "could not save the
+   * mark" itself.
    * @param attemptId the attempt
    * @param markId the mark
    * @param state the target state
@@ -85,6 +95,7 @@ export class ReviewMarksService {
     return this.http.post<ReviewMark, { state: ReviewState; note?: string }>(
       `${reviewMarksEndpoint(attemptId)}/${markId}/state`,
       { state, note },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 }
