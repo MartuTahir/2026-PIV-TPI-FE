@@ -14,4 +14,6 @@ export const environment = {
   gradingPlanEnabled: true,
   // Step editor of course chests (US-14145). Off until it can save (Taiga #14156).
   chestStepEditorEnabled: false,
+  // Variant pools of a practical challenge. Off until the pool is validated visually (see environment.ts).
+  variantsEnabled: false,
 };
