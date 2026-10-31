@@ -39,6 +39,10 @@ describe('AgentNoteComponent', () => {
 
     expect(host.querySelector('aside')?.getAttribute('aria-label')).toBe('Nota del agente');
     expect(host.querySelector('.agent-note-text')?.textContent?.trim()).toBe('Una pila es LIFO.');
+    const toggle = host.querySelector<HTMLButtonElement>('.agent-sources-toggle');
+    expect(toggle).not.toBeNull();
+    toggle?.click();
+    fixture.detectChanges();
     expect(host.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
   });
 
@@ -107,6 +111,28 @@ describe('AgentNoteComponent', () => {
 
     expect(host.textContent).toContain('Se alcanzó el límite del agente. Probá más tarde.');
     expect(host.querySelector('app-agent-sources')).toBeNull();
+  });
+
+  it('shows the answer without its inline source reference when the note has sources', () => {
+    const host = render(
+      note({
+        contentMarkdown: 'Una pila es LIFO (ver apunte.pdf).',
+        citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
+      }),
+    );
+
+    expect(host.querySelector('.agent-note-text')?.textContent?.trim()).toBe('Una pila es LIFO.');
+  });
+
+  it('shows the status line when nothing is left of the text after the sources are removed', () => {
+    const host = render(
+      note({
+        contentMarkdown: '(ver apunte.pdf)',
+        citations: [{ documentName: 'apunte.pdf', excerpt: 'LIFO' }],
+      }),
+    );
+
+    expect(host.querySelector('.agent-note-text')).toBeNull();
   });
 
   it('says it could not answer when the note was blocked', () => {

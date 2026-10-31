@@ -16,8 +16,10 @@
   min-height: 25rem;
 }
 
+/* Below this width (e.g. at 200% zoom) the wrapper scrolls sideways instead of cutting the cells. */
 .participants-table {
   width: 100%;
+  min-width: 62rem;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--fs-small);
@@ -47,11 +49,11 @@ td.name-cell {
   max-width: 32%;
 }
 
+/* Fixed width: the longest role ("Profesor de solo lectura") plus the edit chevron fits whole. */
 col.role-col,
 th.role-col,
 td.role-cell {
-  width: 15%;
-  max-width: 15%;
+  width: 15rem;
 }
 
 col.group-col,

@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { computed, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
@@ -22,11 +22,11 @@ class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
   readonly rosterLoading = signal(false);
   readonly rosterError = signal<unknown>(undefined);
-  readonly rosterHasValue = computed(() => !this.rosterError() && this.rosterValue() !== undefined);
 
   readonly rosterResource = {
     value: this.rosterValue,
-    hasValue: this.rosterHasValue,
+    // Reads `value` through the resource so a test that spies on it is honored.
+    hasValue: () => this.rosterResource.value() !== undefined,
     isLoading: this.rosterLoading,
     error: this.rosterError,
     reload: vi.fn<() => void>(),
@@ -332,6 +332,10 @@ describe('CohortLayoutPageComponent', () => {
     });
 
     it('handles partial failures safely: reloads roster for successful ones, keeps failed selected for retry and details error', () => {
+      // A 409 on invite falls back to reactivating the professor: make that fail too.
+      vi.spyOn(TestBed.inject(CohortParticipantsService), 'updateProfessorStatus').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'CONFLICT' } })),
+      );
       vi.spyOn(coursesService, 'inviteProfessor').mockImplementation((_cohortId, req) => {
         if (req.professorId === 'prof-1') {
           return of({
@@ -343,11 +347,12 @@ describe('CohortLayoutPageComponent', () => {
             createdAt: '2026-10-15T00:00:00Z',
           });
         }
+        // A 409 now means "already assigned, reactivate" and succeeds, so fail with a server error.
         return throwError(
           () =>
             new HttpErrorResponse({
-              status: 400,
-              error: { code: 'BAD_REQUEST' },
+              status: 500,
+              error: { code: 'INTERNAL_ERROR' },
             }),
         );
       });
@@ -367,6 +372,7 @@ describe('CohortLayoutPageComponent', () => {
 
       // Partial success must still reload roster to update assignedIds
       expect(reloadSpy).toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBeGreaterThan(0);
       // Modal remains open so user can see and retry
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       // Only the failed ID remains selected for retry
@@ -396,6 +402,7 @@ describe('CohortLayoutPageComponent', () => {
       });
 
       expect(reloadSpy).not.toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBe(0);
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual(['prof-1']);
       expect(fixture.componentInstance.assignmentError()).toContain('No tenés permisos');

@@ -25,7 +25,7 @@
       } @else if (hasText()) {
         <app-community-markdown
           class="agent-note-text"
-          [source]="note().contentMarkdown"
+          [source]="text()"
           [topHeadingLevel]="topHeadingLevel()"
         />
         <app-agent-sources [citations]="note().citations ?? []" />

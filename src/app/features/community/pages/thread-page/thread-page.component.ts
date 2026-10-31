@@ -104,6 +104,13 @@ import { tagTone } from '../../ui/community-post-card/community-post-card.compon
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 
+/** Status the backend always leaves after these actions; UNLOCK restores a previous one, so it refreshes. */
+const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>> = {
+  CLOSE: 'CLOSED',
+  REOPEN: 'OPEN',
+  LOCK: 'LOCKED',
+};
+
 /**
  * Container page displaying a complete community question thread,
  * its answers with accepted solution marking, and an answer submission form.
@@ -802,7 +809,12 @@ export class ThreadPageComponent implements OnInit {
             isDuplicate ? 'community.duplicate.toast' : `community.postModeration.toast.${action}`,
           ),
         );
-        this.refreshPostState(post.id);
+        const status = STATUS_AFTER_ACTION[action];
+        if (status) {
+          this.post.update(p => (p ? { ...p, status } : p));
+        } else {
+          this.refreshPostState(post.id);
+        }
         this.focusPostHeading();
       },
       is409 => {

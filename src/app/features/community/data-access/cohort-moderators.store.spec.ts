@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { ApiError, type ProblemDetails } from '../../../core/models/problem-details.model';
 import type {
   CohortParticipant,
@@ -156,6 +157,7 @@ describe('CohortModeratorsStore', () => {
     TestBed.configureTestingModule({
       providers: [
         CohortModeratorsStore,
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'prof-1' }) } },
         { provide: CohortModeratorsService, useValue: moderators },
         {
           provide: CohortParticipantsService,
@@ -466,12 +468,13 @@ describe('CohortModeratorsStore', () => {
     expect(store.loading()).toBe(false);
   });
 
-  it('assigns, refreshes and reports success', async () => {
+  it('assigns and adds the returned moderator without listing again', async () => {
     const store = setup();
+    const listCallsBefore = moderators.list.mock.calls.length;
     const saving: boolean[] = [];
     moderators.assign.mockImplementation(() => {
       saving.push(store.saving());
-      return of(moderator('new'));
+      return of(moderator('new', { studentUserId: 'student-1' }));
     });
 
     const ok = await store.assign({ studentUserId: 'student-1', reason: 'helps' });
@@ -483,7 +486,45 @@ describe('CohortModeratorsStore', () => {
     });
     expect(saving).toEqual([true]);
     expect(store.saving()).toBe(false);
-    expect(moderators.list).toHaveBeenCalledTimes(1);
+    expect(moderators.list).toHaveBeenCalledTimes(listCallsBefore);
+    expect(store.rows().find(r => r.id === 'new')?.status).toBe('active');
+    expect(store.total()).toBe(1);
+    expect(store.activeStudentIds().has('student-1')).toBe(true);
+  });
+
+  it('keeps a full first page at its size when it adds the new moderator on top', async () => {
+    const full = Array.from({ length: 10 }, (_, i) => moderator(String(i)));
+    moderators.list.mockReturnValue(of({ ...historyOf(full), total: 25 }));
+    const store = setup();
+    store.load();
+
+    await store.assign({ studentUserId: 'student-new' });
+
+    expect(store.rows().map(r => r.id)).toEqual(['new', ...full.slice(0, 9).map(m => m.id)]);
+    expect(store.total()).toBe(26);
+  });
+
+  it('lists the page again after assigning when only the backend knows where the row lands', async () => {
+    const store = setup();
+    store.setSearch('ana');
+    const listCallsBefore = moderators.list.mock.calls.length;
+
+    await store.assign({ studentUserId: 'student-new' });
+
+    expect(moderators.list).toHaveBeenCalledTimes(listCallsBefore + 1);
+  });
+
+  it('leaves a revoked-only history as it is after assigning', async () => {
+    const store = setup();
+    store.setStatus('REVOKED');
+    const listCallsBefore = moderators.list.mock.calls.length;
+
+    await store.assign({ studentUserId: 'student-new' });
+
+    expect(moderators.list).toHaveBeenCalledTimes(listCallsBefore);
+    expect(store.rows()).toEqual([]);
+    expect(store.total()).toBe(0);
+    expect(store.activeStudentIds().has('student-new')).toBe(true);
   });
 
   it('ignores a second assign while the first one is still running', async () => {
@@ -552,8 +593,13 @@ describe('CohortModeratorsStore', () => {
     expect(store.actionError()).toBeNull();
   });
 
-  it('revokes, refreshes and reports success', async () => {
+  it('revokes and marks the row revoked without listing again', async () => {
+    moderators.list.mockReturnValue(
+      of(historyOf([moderator('1', { studentUserId: 'student-1' })])),
+    );
     const store = setup();
+    store.load();
+    const listCallsBefore = moderators.list.mock.calls.length;
 
     const ok = await store.revoke('student-1', 'left the course');
 
@@ -561,8 +607,37 @@ describe('CohortModeratorsStore', () => {
     expect(moderators.revoke).toHaveBeenCalledWith('cohort-1', 'student-1', {
       revocationReason: 'left the course',
     });
-    expect(moderators.list).toHaveBeenCalledTimes(1);
+    expect(moderators.list).toHaveBeenCalledTimes(listCallsBefore);
+    const row = store.rows().find(r => r.id === '1');
+    expect(row?.status).toBe('revoked');
+    expect(row?.revokedByUserId).toBe('prof-1');
+    expect(row?.revocationReason).toBe('left the course');
+    expect(store.total()).toBe(1);
+    expect(store.activeStudentIds().has('student-1')).toBe(false);
     expect(store.saving()).toBe(false);
+  });
+
+  it('lists the page again after revoking when the row leaves an active-only history', async () => {
+    moderators.list.mockReturnValue(
+      of(historyOf([moderator('1', { studentUserId: 'student-1' })])),
+    );
+    const store = setup();
+    store.setStatus('ACTIVE');
+    const listCallsBefore = moderators.list.mock.calls.length;
+
+    await store.revoke('student-1', 'left the course');
+
+    expect(moderators.list).toHaveBeenCalledTimes(listCallsBefore + 1);
+  });
+
+  it('leaves an expired-only history as it is after revoking', async () => {
+    const store = setup();
+    store.setStatus('EXPIRED');
+    const listCallsBefore = moderators.list.mock.calls.length;
+
+    await store.revoke('student-1', 'left the course');
+
+    expect(moderators.list).toHaveBeenCalledTimes(listCallsBefore);
   });
 
   it('routes a revoke 404 to the action error, not to a field', async () => {
