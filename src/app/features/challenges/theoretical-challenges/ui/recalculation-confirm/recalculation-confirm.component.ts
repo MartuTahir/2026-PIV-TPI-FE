@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import {
   AffectedContent,
   EditImpactPreview,
@@ -40,7 +41,14 @@ export type ImpactCountKey =
  */
 @Component({
   selector: 'app-recalculation-confirm',
-  imports: [GenericButton, GenericCallout, GenericDrawer, GenericTextarea, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericDrawer,
+    GenericTextarea,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   templateUrl: './recalculation-confirm.component.html',
   styleUrl: './recalculation-confirm.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

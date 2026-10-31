@@ -261,6 +261,33 @@ describe('TeacherCatalogTableComponent', () => {
     expect(actions.some(a => a.id === 'history')).toBe(false);
   });
 
+  describe('pool badge', () => {
+    it('names the variants of a pool without counting the base', async () => {
+      fixture.componentRef.setInput('variantCounts', new Map([[draft.id, 3]]));
+      await fixture.whenStable();
+
+      expect(element.querySelector('.pool-badge')?.textContent).toContain('2 variantes');
+    });
+
+    it('shows no badge for a challenge without variants or missing from the list', async () => {
+      fixture.componentRef.setInput('variantCounts', new Map([[draft.id, 1]]));
+      await fixture.whenStable();
+      expect(element.querySelector('.pool-badge')).toBeNull();
+
+      fixture.componentRef.setInput('variantCounts', new Map());
+      await fixture.whenStable();
+      expect(element.querySelector('.pool-badge')).toBeNull();
+    });
+
+    it('shows the badge in the cards view as well', async () => {
+      fixture.componentRef.setInput('variantCounts', new Map([[draft.id, 2]]));
+      fixture.componentRef.setInput('viewMode', 'cards');
+      await fixture.whenStable();
+
+      expect(element.querySelector('.pool-badge')?.textContent).toContain('1 variante');
+    });
+  });
+
   describe('attempt tracking action', () => {
     const published: Challenge = { ...draft, id: 'published-1', status: 'PUBLISHED' };
 

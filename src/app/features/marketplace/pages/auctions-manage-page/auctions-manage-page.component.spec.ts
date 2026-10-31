@@ -312,6 +312,27 @@ describe('AuctionsManagePageComponent', () => {
 
     expect(names().length).toBe(3);
     expect(text()).toContain('Todavía no podemos mostrar las subastas finalizadas');
+    // Without the history, the ended and cancelled filters would always be empty.
+    expect(fixture.componentInstance.statusOptions().map(option => option.value)).toEqual([
+      'ALL',
+      'OPEN',
+      'SCHEDULED',
+      'DRAFT',
+    ]);
+  });
+
+  it('offers the ended and cancelled filters when the history answers', async () => {
+    await render();
+    await answer();
+
+    expect(fixture.componentInstance.statusOptions().map(option => option.value)).toEqual([
+      'ALL',
+      'OPEN',
+      'SCHEDULED',
+      'DRAFT',
+      'ENDED',
+      'CANCELLED',
+    ]);
   });
 
   it('shows the error state when the open auctions fail, and retries', async () => {
@@ -498,6 +519,41 @@ describe('AuctionsManagePageComponent', () => {
     });
     request.flush({ id: 'draft-1', status: 'SCHEDULED', mode: 'BLIND', version: 2 });
     TestBed.tick();
+    flushReloads();
+    await settle();
+  });
+
+  it('keeps the schedule dialog open with the chosen date when scheduling fails', async () => {
+    await render();
+    await answer();
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    buttonNamed('Programar', cardOf('Turbo de XP'))?.click();
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.scheduleAt.set('2026-10-28T09:00');
+    page.confirmSchedule();
+    http
+      .expectOne(`${BASE}/draft-1/schedule`)
+      .flush({}, { status: 500, statusText: 'Internal Server Error' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(page.scheduleOpen()).toBe(true);
+    expect(page.scheduleAt()).toBe('2026-10-28T09:00');
+    expect(page.busyId()).toBeNull();
+    // One message, inside the dialog, instead of a toast.
+    expect(page.scheduleFailure()).toBeTruthy();
+    expect(error).not.toHaveBeenCalled();
+
+    // A second try goes out for the same auction.
+    page.confirmSchedule();
+    expect(page.scheduleFailure()).toBeNull();
+    http
+      .expectOne(`${BASE}/draft-1/schedule`)
+      .flush({ id: 'draft-1', status: 'SCHEDULED', mode: 'BLIND', version: 2 });
+    TestBed.tick();
+    expect(page.scheduleOpen()).toBe(false);
     flushReloads();
     await settle();
   });

@@ -27,6 +27,18 @@ export interface PlatformOrganization {
   readonly primaryColor?: string | null;
 }
 
+/** Name the tenant shows at sign-in: its display name when set, otherwise its registered name. */
+export function organizationBrandName(organization: PlatformOrganization): string {
+  const displayName = organization.displayName?.trim() ?? '';
+  return displayName.length > 0 ? displayName : organization.name;
+}
+
+/** Logo URL for an avatar, or `undefined` when blank so the avatar falls back to initials. */
+export function organizationLogoSrc(organization: PlatformOrganization): string | undefined {
+  const logoUrl = organization.logoUrl?.trim() ?? '';
+  return logoUrl.length > 0 ? logoUrl : undefined;
+}
+
 /** Request body for creating an organization and inviting its first administrator. */
 export interface CreatePlatformOrganizationRequest {
   readonly slug: string;

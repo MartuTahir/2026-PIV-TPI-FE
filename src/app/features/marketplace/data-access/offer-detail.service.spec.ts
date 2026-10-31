@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { OfferDetailService } from './offer-detail.service';
 
@@ -52,6 +53,8 @@ describe('OfferDetailService', () => {
 
     const req = http.expectOne(r => r.url.endsWith('/market/offers/42'));
     expect(req.request.method).toBe('GET');
+    // The page shows its own error states.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(BOOST_OFFER_WIRE);
     await TestBed.inject(ApplicationRef).whenStable();
 

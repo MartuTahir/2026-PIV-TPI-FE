@@ -243,6 +243,19 @@ describe('EconomyInventoryComponent', () => {
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
+  it('does not place the picked item in a free slot while the page saves', () => {
+    click(poolTile('Libro de Signals'));
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    click(rows()[1].querySelector<HTMLButtonElement>('generic-item-slot button.tpi-ready'));
+
+    expect(
+      titles('.compartment:nth-child(2)').some(title => title.startsWith('Libro de Signals')),
+    ).toBe(false);
+    expect(selection).not.toHaveBeenCalled();
+  });
+
   it('equips the double-clicked item in the slot the student chose, then the next free one', () => {
     show({
       ...course,
