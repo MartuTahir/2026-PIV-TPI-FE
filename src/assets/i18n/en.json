@@ -11725,6 +11725,7 @@
         "test": "Test",
         "testSlot": "Test {{ slot }}",
         "removeBackup": "Remove backup {{ n }}",
+        "inUseTitle": "In use",
         "moveCard": "Move {{ name }}. Drag it or use the arrow keys to change the order.",
         "view": {
           "label": "Models view",

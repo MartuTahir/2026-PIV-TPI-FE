@@ -11725,6 +11725,7 @@
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
         "removeBackup": "Quitar respaldo {{ n }}",
+        "inUseTitle": "En uso",
         "moveCard": "Mover {{ name }}. Arrastralo o usá las flechas para cambiar el orden.",
         "view": {
           "label": "Vista de modelos",

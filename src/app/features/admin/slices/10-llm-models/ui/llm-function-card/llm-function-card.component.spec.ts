@@ -341,7 +341,8 @@ describe('LlmFunctionCardComponent', () => {
     const dropped: string[] = [];
     card.dropCandidate.subscribe(id => dropped.push(id));
 
-    expect(text(host)).toContain('En uso: claude-sonnet-5-5 · Anthropic');
+    expect(text(host)).toContain('En uso');
+    expect(text(host)).toContain('claude-sonnet-5-5 · Anthropic');
     expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
     expect(card.showSelectors()).toBe(false);
     expect(card.status().text).toBe('Candidato pendiente');
@@ -378,7 +379,8 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    expect(text(host)).toContain('En uso: ninguno');
+    expect(text(host)).toContain('En uso');
+    expect(text(host)).toContain('ninguno');
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -510,7 +512,7 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('OK · 210 ms');
   });
 
-  it('aSavedModelHasASingleProbar_andThePickedOneGetsItsOwnOnlyWhenItChanges', () => {
+  it('aSingleModelFunctionLooksLikeTheTutorChain_withOneBoxAndItsProbarInside', () => {
     const probar = (host: HTMLElement): number =>
       Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
         button.textContent?.includes('Probar'),
@@ -521,12 +523,19 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
+    // The title stays outside the box; the box holds the selector and its tests.
+    const boxes = Array.from(document.querySelectorAll('.tier-card'));
+    expect(boxes.length).toBe(1);
+    expect(boxes[0].querySelector('.tier-label')).toBeNull();
+    expect(document.querySelector('.tier-title .tier-label')?.textContent).toContain('Modelo');
+    expect(document.querySelector('.active-card')).toBeNull();
     expect(probar(host)).toBe(1);
 
+    // Picking another model keeps one set of tests, now for the one being picked.
     card.pick(0, 'p2|claude-haiku-5-5');
     fixture.detectChanges();
 
-    expect(probar(host)).toBe(2);
+    expect(probar(host)).toBe(1);
   });
 
   describe('recommended models', () => {

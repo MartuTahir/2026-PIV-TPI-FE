@@ -676,3 +676,24 @@ generic-select {
   top: 50%;
   transform: translateY(-50%);
 }
+
+/* The single-model views of the platform: titles outside the boxes, as in the Tutor chain. */
+.single-tiers {
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* A long "model · provider" wraps inside the box instead of widening the drawer. */
+.single-tiers .model-name {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.single-tiers .tier-card + .tier-title {
+  margin-top: var(--space-3);
+}
+
+.inherit-note {
+  margin: var(--space-2) 0 0;
+}
