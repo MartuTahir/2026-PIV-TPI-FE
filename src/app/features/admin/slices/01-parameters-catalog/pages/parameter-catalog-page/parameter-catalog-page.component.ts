@@ -163,14 +163,20 @@ export class ParameterCatalogPageComponent {
   /**
    * Row menu entries computed per row:
    * - read-only sessions see all items disabled.
+   * - organization administrators cannot change platform-only parameters.
    * - deprecated parameters disable edit and restore actions while keeping history accessible
    *   (unreachable today: `GET /parameters` never returns DEPRECATED).
    */
   rowMenuFor(row: GenericTableRow): GenericMenuItem[] {
     const isReadOnly = this.isReadOnly();
     const isDeprecated = Boolean(row['isDeprecated']);
+    const isPlatformOnlyInOrganization =
+      this.organizationMode() && row['scope'] === 'PLATFORM';
     return this.rowActions().map(item => {
       if (isReadOnly) {
+        return { ...item, disabled: true };
+      }
+      if (isPlatformOnlyInOrganization && (item.id === 'edit' || item.id === 'restore')) {
         return { ...item, disabled: true };
       }
       if (isDeprecated && (item.id === 'edit' || item.id === 'restore')) {
@@ -388,6 +394,7 @@ export class ParameterCatalogPageComponent {
       description: param.description ?? '',
       dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       origin: param.origin ?? null,
+      scope: param.scope ?? null,
       readiness: param.readiness ?? null,
       drift: param.drift ?? false,
       ownerMicroservice: param.ownerMicroservice ?? null,
@@ -533,7 +540,11 @@ export class ParameterCatalogPageComponent {
    * @returns whether the drawer opened; a read-only role cannot open it.
    */
   openEditModal(param: GlobalParameter): boolean {
-    if (this.isReadOnly() || param.status === 'DEPRECATED') {
+    if (
+      this.isReadOnly() ||
+      param.status === 'DEPRECATED' ||
+      (this.organizationMode() && param.scope === 'PLATFORM')
+    ) {
       return false;
     }
     this.historyKey.set(null);
@@ -565,7 +576,11 @@ export class ParameterCatalogPageComponent {
       return false;
     }
     const param = this.allParameters().find(p => p.key === key);
-    if (!param || param.status === 'DEPRECATED') {
+    if (
+      !param ||
+      param.status === 'DEPRECATED' ||
+      (this.organizationMode() && param.scope === 'PLATFORM')
+    ) {
       return false;
     }
     this.restoreError.set(null);

@@ -832,6 +832,32 @@ describe('ParameterCatalogPageComponent', () => {
     expect(actionsMenuOf('PAR-01')?.querySelector('button')?.disabled).toBe(false);
   });
 
+  it('should disable platform parameter mutations for an organization administrator', async () => {
+    const platformParameter: GlobalParameter = { ...apiParameters[0], scope: 'PLATFORM' };
+    await createFixture({ value: [platformParameter] });
+
+    const row = fixture.componentInstance.rows().find(item => item['key'] === platformParameter.key);
+    const actions = fixture.componentInstance.rowMenuFor(row!);
+
+    expect(actions.find(item => item.id === 'edit')?.disabled).toBe(true);
+    expect(actions.find(item => item.id === 'history')?.disabled).not.toBe(true);
+    expect(actions.find(item => item.id === 'restore')?.disabled).toBe(true);
+    expect(fixture.componentInstance.openEditModal(platformParameter)).toBe(false);
+    expect(fixture.componentInstance.openRestoreConfirm(platformParameter.key)).toBe(false);
+  });
+
+  it('should keep platform parameter mutations enabled outside an organization session', async () => {
+    sessionOrganizationId.set(null);
+    const platformParameter: GlobalParameter = { ...apiParameters[0], scope: 'PLATFORM' };
+    await createFixture({ value: [platformParameter] });
+
+    const row = fixture.componentInstance.rows().find(item => item['key'] === platformParameter.key);
+    const actions = fixture.componentInstance.rowMenuFor(row!);
+
+    expect(actions.find(item => item.id === 'edit')?.disabled).not.toBe(true);
+    expect(fixture.componentInstance.openEditModal(platformParameter)).toBe(true);
+  });
+
   it('should open the modal with the current value of the parameter', async () => {
     await createFixture();
 
