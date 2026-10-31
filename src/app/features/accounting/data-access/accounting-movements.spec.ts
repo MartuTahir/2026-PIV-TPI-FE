@@ -239,6 +239,48 @@ describe('movement origin and state', () => {
     expect(forfeited.title).toBe('Monedas perdidas en una meta colectiva');
   });
 
+  it('names every ledger entry of a grade rectification as a correction', () => {
+    const coins: BackendCoinsMovement['movementType'][] = [
+      'CHALLENGE_ADJUSTMENT_CREDIT',
+      'CHALLENGE_ADJUSTMENT_DEBIT',
+    ];
+    const lives: BackendLivesMovement['movementType'][] = [
+      'CHALLENGE_LOSS_ADJUSTMENT_DEBIT',
+      'CHALLENGE_LOSS_ADJUSTMENT_CREDIT',
+      'CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT',
+      'CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT',
+    ];
+    const rows = rowOf(
+      coins.map((type, index) => coin(`c${index}`, 10, at, null, type)),
+      lives.map((movementType, index) => ({ ...life(`l${index}`, 1, at), movementType })),
+    );
+
+    expect(rows.map(row => row.title)).toEqual(Array(6).fill('Corrección de nota'));
+  });
+
+  it('adds the challenge to the name of a correction when the attempt is known', () => {
+    const titles = new Map([['a-1', 'Recursión']]);
+    const entry = {
+      ...coin('c', -10, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT'),
+      sourceReferenceId: 'a-1',
+    };
+
+    const [row] = toWalletMovements([entry], [], translateEs, titles);
+
+    expect(row.title).toBe('Corrección de nota - Recursión');
+    expect(hasChallengeMovements([entry], [])).toBe(true);
+  });
+
+  it('counts a correction on the side of what was gained, never as a spend', () => {
+    const rows = rowOf([
+      coin('a', 100, at),
+      coin('d', -40, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT'),
+      coin('u', 5, at, null, 'CHALLENGE_ADJUSTMENT_CREDIT'),
+    ]);
+
+    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 65, coinsSpent: 0 });
+  });
+
   it('names a movement type the front does not know yet, instead of showing its key', () => {
     const unknown = (type: string): BackendCoinsMovement['movementType'] =>
       type as BackendCoinsMovement['movementType'];

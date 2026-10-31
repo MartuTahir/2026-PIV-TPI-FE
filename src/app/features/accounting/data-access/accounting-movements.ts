@@ -155,6 +155,15 @@ export function customWindow(
 }
 
 /**
+ * Name of every entry Accounting writes when a professor rectifies a grade. Coins, lives and XP
+ * share it: the student sees one "Corrección de nota", and the sign says which way it went.
+ */
+const GRADE_CORRECTION_KEY = 'accounting.movements.kinds.xp.RECTIFICATION';
+
+/** {@link GRADE_CORRECTION_KEY} followed by the title of the challenge. */
+const GRADE_CORRECTION_CHALLENGE_KEY = 'accounting.movements.withChallenge.xp.RECTIFICATION';
+
+/**
  * i18n key of the name of each coins movement. Exhaustive over the known types, so a type added
  * to the DTO does not compile until it has a name.
  */
@@ -164,6 +173,8 @@ export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'
   AUCTION_WIN_DEBIT: 'accounting.movements.kinds.coins.AUCTION_WIN_DEBIT',
   COLLECTIVE_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_PURCHASE_DEBIT',
   COLLECTIVE_FORFEIT_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_FORFEIT_DEBIT',
+  CHALLENGE_ADJUSTMENT_CREDIT: GRADE_CORRECTION_KEY,
+  CHALLENGE_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
   COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
 };
 
@@ -173,8 +184,24 @@ export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'
   CHALLENGE_DEDUCT: 'accounting.movements.kinds.lives.CHALLENGE_DEDUCT',
   CHALLENGE_RECOVERY_CREDIT: 'accounting.movements.kinds.lives.CHALLENGE_RECOVERY_CREDIT',
   LIFE_PURCHASE_CREDIT: 'accounting.movements.kinds.lives.LIFE_PURCHASE_CREDIT',
+  CHALLENGE_LOSS_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
+  CHALLENGE_LOSS_ADJUSTMENT_CREDIT: GRADE_CORRECTION_KEY,
+  CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
+  CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT: GRADE_CORRECTION_KEY,
   LIFE_REVERSAL: 'accounting.movements.kinds.lives.LIFE_REVERSAL',
 };
+
+/** Ledger entries of a grade rectification, in either ledger. */
+export const GRADE_CORRECTION_TYPES: ReadonlySet<string> = new Set<
+  BackendCoinsMovement['movementType'] | BackendLivesMovement['movementType']
+>([
+  'CHALLENGE_ADJUSTMENT_CREDIT',
+  'CHALLENGE_ADJUSTMENT_DEBIT',
+  'CHALLENGE_LOSS_ADJUSTMENT_DEBIT',
+  'CHALLENGE_LOSS_ADJUSTMENT_CREDIT',
+  'CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT',
+  'CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT',
+]);
 
 /**
  * Name of a movement whose type the front does not know yet. The types are a compile-time union
@@ -195,7 +222,7 @@ export type XpMovementKind =
 
 /** i18n key of the name of each XP movement kind. */
 export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
-  RECTIFICATION: 'accounting.movements.kinds.xp.RECTIFICATION',
+  RECTIFICATION: GRADE_CORRECTION_KEY,
   POST_PASS_REPEAT: 'accounting.movements.kinds.xp.POST_PASS_REPEAT',
   APPROVED: 'accounting.movements.kinds.xp.APPROVED',
   DISAPPROVED: 'accounting.movements.kinds.xp.DISAPPROVED',
@@ -279,7 +306,11 @@ export type Translate = (key: string, params?: Record<string, string>) => string
  */
 const CHALLENGE_COIN_KINDS: Readonly<
   Partial<Record<BackendCoinsMovement['movementType'], string>>
-> = { CHALLENGE_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_CREDIT' };
+> = {
+  CHALLENGE_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_CREDIT',
+  CHALLENGE_ADJUSTMENT_CREDIT: GRADE_CORRECTION_CHALLENGE_KEY,
+  CHALLENGE_ADJUSTMENT_DEBIT: GRADE_CORRECTION_CHALLENGE_KEY,
+};
 
 /**
  * Same as {@link CHALLENGE_COIN_KINDS} for lives: the title already says it was a challenge, so
@@ -290,6 +321,10 @@ const CHALLENGE_LIFE_KINDS: Readonly<
 > = {
   CHALLENGE_DEDUCT: 'accounting.movements.withChallenge.CHALLENGE_DEDUCT',
   CHALLENGE_RECOVERY_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_RECOVERY_CREDIT',
+  CHALLENGE_LOSS_ADJUSTMENT_DEBIT: GRADE_CORRECTION_CHALLENGE_KEY,
+  CHALLENGE_LOSS_ADJUSTMENT_CREDIT: GRADE_CORRECTION_CHALLENGE_KEY,
+  CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT: GRADE_CORRECTION_CHALLENGE_KEY,
+  CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT: GRADE_CORRECTION_CHALLENGE_KEY,
 };
 
 /**
@@ -364,7 +399,10 @@ export function toWalletMovements(
         entry,
       ),
       auction: entry.movementType === 'AUCTION_WIN_DEBIT',
-      reversal: entry.movementType === 'COINS_REVERSAL',
+      // A lowered grade corrects what was gained, it is not a spend; a raised one is a plain gain.
+      reversal:
+        entry.movementType === 'COINS_REVERSAL' ||
+        entry.movementType === 'CHALLENGE_ADJUSTMENT_DEBIT',
       reversed: Boolean(entry.reversedByEntryId),
       orderId: ORDER_KINDS.has(entry.movementType) ? entry.sourceReferenceId : null,
       occurredAt: new Date(entry.createdDatetime),

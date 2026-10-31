@@ -24,6 +24,7 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { ACCOUNTING_ENDPOINTS } from '../../../accounting/data-access/accounting-http/accounting-endpoints';
 import { historyParams } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { GRADE_CORRECTION_TYPES } from '../../../accounting/data-access/accounting-movements';
 import {
   BackendCoinsMovement,
   BackendHistoryPage,
@@ -130,8 +131,14 @@ export function summarizeMovements(
     lives: ownLives.reduce((sum, entry) => sum + entry.quantity, 0),
     count: ownCoins.length + ownLives.length,
     adjusted:
-      ownCoins.some(entry => entry.movementType === 'COINS_REVERSAL') ||
-      ownLives.some(entry => entry.movementType === 'LIFE_REVERSAL'),
+      ownCoins.some(
+        entry =>
+          entry.movementType === 'COINS_REVERSAL' || GRADE_CORRECTION_TYPES.has(entry.movementType),
+      ) ||
+      ownLives.some(
+        entry =>
+          entry.movementType === 'LIFE_REVERSAL' || GRADE_CORRECTION_TYPES.has(entry.movementType),
+      ),
   };
 }
 
