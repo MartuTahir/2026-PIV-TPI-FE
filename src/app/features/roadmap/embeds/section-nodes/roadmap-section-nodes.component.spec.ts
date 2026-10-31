@@ -2438,6 +2438,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       challengeId: 'motor-new-1',
       difficulty: 'BASIC',
       available: false,
+      challengeCreatedNotice: true,
     });
     expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.wizard?.name).toBe('Bucles');
     expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.form.title).toBe('Bucles');
@@ -2545,6 +2546,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       difficulty: 'BASIC',
       livesPolicy: 'RECOVERY',
       available: true,
+      challengeCreatedNotice: true,
     });
     expect(location.getState()).not.toHaveProperty('createdChallengeForNode');
   });

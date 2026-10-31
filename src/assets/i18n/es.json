@@ -1432,8 +1432,8 @@
     "settings": "Configuración",
     "basicInformation": "Datos básicos",
     "optionalDetails": "Descripción y fecha límite",
-    "backToCatalog": "Volver al catálogo",
     "backToCourse": "Volver al curso",
+    "courseCrumb": "Curso",
     "backToList": "Volver a la lista",
     "close": "Cerrar",
     "cancel": "Cancelar",
@@ -5393,7 +5393,7 @@
       "failedTitle": "No pudimos cargar el cuestionario",
       "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
       "retry": "Reintentar",
-      "backToCatalog": "Volver a los desafíos",
+      "backToChallenge": "Volver a la edición del desafío",
       "submittedCount": "Este cuestionario tiene {{ count }} entregas.",
       "submittedCountOne": "Este cuestionario tiene 1 entrega.",
       "openCount": "{{ count }} intentos abiertos conservan las preguntas y puntajes con los que empezaron.",
@@ -15117,21 +15117,21 @@
     "carousel": {}
   },
   "challengePool": {
-    "label": "Desafío del Motor",
+    "label": "Desafío",
     "placeholder": "Elegí el desafío…",
-    "loading": "Cargando los desafíos del Motor",
+    "loading": "Cargando los desafíos",
     "errorTitle": "No se pudieron cargar los desafíos",
     "errorKeep": "No pudimos conectar con el servicio de desafíos. El desafío vinculado no se modificará hasta que se restablezca la conexión.",
     "errorRetry": "El servicio de desafíos no respondió. Volvé a intentar para poder elegir un desafío.",
     "retry": "Reintentar",
     "emptyTitle": "Sin desafíos disponibles",
-    "emptyBody": "El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor y volvé a buscar.",
+    "emptyBody": "El catálogo no tiene desafíos de este tipo. Creá uno y volvé a buscar.",
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "currentArchived": "Desafío dado de baja en el catálogo",
     "untitled": "Desafío sin título",
-    "required": "El desafío del Motor es obligatorio.",
-    "blocked": "Elegí un desafío del Motor para continuar.",
+    "required": "El desafío es obligatorio.",
+    "blocked": "Elegí un desafío para continuar.",
     "toggle": "Desplegar lista de desafíos",
     "emptyFilter": "No se encontraron desafíos que coincidan con la búsqueda",
     "clear": "Borrar la búsqueda"
@@ -16137,6 +16137,23 @@
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
       "count": "{{ count }} desafíos con intentos",
+      "cards": {
+        "ariaLabel": "Intentos por desafío",
+        "bestScore": "Mejor nota",
+        "viewAttempts": "Historial de intentos"
+      },
+      "table": {
+        "challenge": "Desafío",
+        "status": "Estado",
+        "score": "Nota",
+        "attempts": "Intentos",
+        "lastSubmission": "Última entrega",
+        "actions": "Acciones",
+        "caption": "Desafíos del curso con su estado, calificación e intentos",
+        "ariaLabel": "Tabla de intentos por desafío",
+        "noSubmission": "Sin entregas",
+        "viewAttempts": "Ver historial de intentos de {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafíos",
       "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío."
@@ -21701,8 +21718,8 @@
     },
     "typeDesc": {
       "theory": "Material de lectura con enlace externo, sin evaluación ni XP.",
-      "theoretical-challenge": "Preguntas teóricas; requiere un desafío del catálogo del Motor.",
-      "practical-challenge": "Ejercicio práctico; requiere un desafío del catálogo del Motor.",
+      "theoretical-challenge": "Preguntas teóricas; requiere un desafío del catálogo.",
+      "practical-challenge": "Ejercicio práctico; requiere un desafío del catálogo.",
       "boss": "Desafío de cierre (no seleccionable en el asistente).",
       "milestone": "Marca de avance (no seleccionable en el asistente)."
     },
@@ -21831,7 +21848,7 @@
     "mandatoryNode": "Obligatorio",
     "optionalNode": "Opcional",
     "challengeUnavailable": "Desafío dado de baja",
-    "challengeUnavailableHint": "El Motor dio de baja el desafío de este nodo y los alumnos ya no lo pueden hacer. Editalo, elegí otro desafío y volvé a marcarlo como disponible.",
+    "challengeUnavailableHint": "Este desafío fue dado de baja y los alumnos ya no lo pueden hacer. Editalo, elegí otro desafío y volvé a marcarlo como disponible.",
     "nodesCount": "{{ n }} nodos",
     "visitedCount": "{{ n }} visitados",
     "edit": "Editar",
@@ -21998,6 +22015,8 @@
     "moveRejected": "No se puede mover el nodo: {{ reason }}."
   },
   "entityEditor": {
+    "challengeCreatedTitle": "Desafío creado correctamente",
+    "challengeCreatedBody": "El desafío fue creado con éxito y quedó seleccionado para esta actividad.",
     "challengeSource": "Origen del desafío",
     "challengeTabs": {
       "existing": "Desafío existente",
@@ -25017,7 +25036,6 @@
     "pendingChange": "{{ count }} cambio pendiente de guardar.",
     "pendingChanges": "{{ count }} cambios pendientes de guardar.",
     "unchanged": "Sin cambios",
-    "backToChallenges": "Regresar",
     "cancel": "Cancelar",
     "saving": "Guardando…",
     "save": "Guardar cambios",
@@ -25145,8 +25163,8 @@
     "exitCourse": "Volver al curso",
     "exitBlockedPrompt": "Tenés un prompt de IA pendiente de aprobación. Revisalo y aprobalo para poder salir.",
     "exitCourseHint": "Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.",
-    "exitChallenges": "Volver a desafíos",
-    "exitChallengesHint": "Cierra la edición y vuelve al listado de desafíos. Si hay cambios sin guardar, te pregunta antes."
+    "exitChallenges": "Volver a la edición",
+    "exitChallengesHint": "Cierra el editor y vuelve a los datos básicos del desafío. Si hay cambios sin guardar, te pregunta antes."
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -31198,7 +31216,7 @@
   "challengePreview": {
     "title": "Vista previa del desafío",
     "subtitle": "Contenido de solo lectura. No inicia intentos ni consume vidas, monedas ni ítems.",
-    "back": "Volver a Desafíos",
+    "back": "Volver a Cursos",
     "loading": "Cargando la vista previa…",
     "errorTitle": "No pudimos cargar la vista previa",
     "errorDescription": "Revisá tu conexión o volvé a intentarlo.",

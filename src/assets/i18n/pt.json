@@ -1432,8 +1432,8 @@
     "settings": "Configurações",
     "basicInformation": "Dados básicos",
     "optionalDetails": "Descrição e prazo",
-    "backToCatalog": "Voltar ao catálogo",
     "backToCourse": "Voltar ao curso",
+    "courseCrumb": "Curso",
     "backToList": "Voltar à lista",
     "close": "Fechar",
     "cancel": "Cancelar",
@@ -5393,7 +5393,7 @@
       "failedTitle": "Não foi possível carregar o questionário",
       "failed": "Tente novamente em alguns instantes. Se o problema persistir, volte para a lista.",
       "retry": "Tentar novamente",
-      "backToCatalog": "Voltar aos desafios",
+      "backToChallenge": "Voltar à edição do desafio",
       "submittedCount": "Este questionário tem {{ count }} entregas.",
       "submittedCountOne": "Este questionário tem 1 entrega.",
       "openCount": "{{ count }} tentativas abertas mantêm as perguntas e pontuações com que começaram.",
@@ -16137,6 +16137,23 @@
     "attempts": {
       "description": "Revise suas tentativas deste curso e abra o retorno para cada desafio corrigido.",
       "count": "{{ count }} desafios com tentativas",
+      "cards": {
+        "ariaLabel": "Tentativas por desafio",
+        "bestScore": "Melhor nota",
+        "viewAttempts": "Histórico de tentativas"
+      },
+      "table": {
+        "challenge": "Desafio",
+        "status": "Status",
+        "score": "Nota",
+        "attempts": "Tentativas",
+        "lastSubmission": "Última entrega",
+        "actions": "Ações",
+        "caption": "Desafios do curso com status, nota e tentativas",
+        "ariaLabel": "Tabela de tentativas por desafio",
+        "noSubmission": "Sem entregas",
+        "viewAttempts": "Ver histórico de tentativas de {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafios",
       "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio."
@@ -21998,6 +22015,8 @@
     "moveRejected": "Não é possível mover o nó: {{ reason }}."
   },
   "entityEditor": {
+    "challengeCreatedTitle": "Desafio criado com sucesso",
+    "challengeCreatedBody": "O desafio foi criado com sucesso e foi selecionado para esta atividade.",
     "challengeList": {
       "difficulty": "Dificuldade",
       "allDifficulties": "Todos",
@@ -25150,7 +25169,6 @@
     "pendingChange": "{{ count }} alteração pendente de salvamento.",
     "pendingChanges": "{{ count }} alterações pendentes de salvamento.",
     "unchanged": "Sem alterações",
-    "backToChallenges": "Voltar",
     "cancel": "Cancelar",
     "saving": "Salvando…",
     "save": "Salvar alterações",
@@ -25276,8 +25294,8 @@
     "exitCourse": "Voltar ao curso",
     "exitBlockedPrompt": "Há um prompt de IA aguardando sua aprovação. Revise e aprove para sair.",
     "exitCourseHint": "Fecha a edição e volta ao curso. Se houver alterações não salvas, pergunta antes.",
-    "exitChallenges": "Voltar aos desafios",
-    "exitChallengesHint": "Fecha a edição e volta à lista de desafios. Se houver alterações não salvas, pergunta antes.",
+    "exitChallenges": "Voltar à edição",
+    "exitChallengesHint": "Fecha o editor e volta aos dados básicos do desafio. Se houver alterações não salvas, pergunta antes.",
     "saveConflict": "O template mudou no repositório desde que você o abriu. Combinamos suas alterações com a versão atual: revise-as e salve novamente.",
     "saveRefsUnavailable": "Não foi possível ler a versão atual do template. Não salvamos para não sobrescrever alterações. Recarregue a página e tente novamente."
   },
@@ -30507,7 +30525,7 @@
   "challengePreview": {
     "title": "Prévia do desafio",
     "subtitle": "Conteúdo somente leitura. Não inicia tentativas nem consome vidas, moedas ou itens.",
-    "back": "Voltar aos Desafios",
+    "back": "Voltar aos Cursos",
     "loading": "Carregando a prévia…",
     "errorTitle": "Não foi possível carregar a prévia",
     "errorDescription": "Verifique sua conexão e tente novamente.",

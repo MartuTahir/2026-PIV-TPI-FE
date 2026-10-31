@@ -1432,8 +1432,8 @@
     "settings": "Settings",
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
-    "backToCatalog": "Back to catalog",
     "backToCourse": "Back to course",
+    "courseCrumb": "Course",
     "backToList": "Back to list",
     "close": "Close",
     "cancel": "Cancel",
@@ -5393,7 +5393,7 @@
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
-      "backToCatalog": "Back to the challenges",
+      "backToChallenge": "Back to challenge editing",
       "submittedCount": "This quiz has {{ count }} submissions.",
       "submittedCountOne": "This quiz has 1 submission.",
       "openCount": "{{ count }} open attempts keep the questions and points they started with.",
@@ -15117,21 +15117,21 @@
     "carousel": {}
   },
   "challengePool": {
-    "label": "Engine challenge",
+    "label": "Challenge",
     "placeholder": "Pick the challenge…",
-    "loading": "Loading the Engine challenges",
+    "loading": "Loading the challenges",
     "errorTitle": "The challenges could not be loaded",
     "errorKeep": "We could not connect to the challenges service. The linked challenge will not change until the connection is back.",
     "errorRetry": "The challenges service did not answer. Try again to pick a challenge.",
     "retry": "Retry",
     "emptyTitle": "No challenges available",
-    "emptyBody": "The Engine catalog has no challenges of this type. Create one in the Engine and search again.",
+    "emptyBody": "The catalog has no challenges of this type. Create one and search again.",
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived in the catalog",
     "untitled": "Untitled challenge",
-    "required": "The Engine challenge is required.",
-    "blocked": "Pick an Engine challenge to continue.",
+    "required": "The challenge is required.",
+    "blocked": "Pick a challenge to continue.",
     "toggle": "Toggle challenges list",
     "emptyFilter": "No challenges found matching the search",
     "clear": "Clear the search"
@@ -16137,6 +16137,23 @@
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
       "count": "{{ count }} challenges with attempts",
+      "cards": {
+        "ariaLabel": "Attempts by challenge",
+        "bestScore": "Best score",
+        "viewAttempts": "Attempt history"
+      },
+      "table": {
+        "challenge": "Challenge",
+        "status": "Status",
+        "score": "Score",
+        "attempts": "Attempts",
+        "lastSubmission": "Last submission",
+        "actions": "Actions",
+        "caption": "Course challenges with their status, grade and attempts",
+        "ariaLabel": "Attempts by challenge table",
+        "noSubmission": "No submissions",
+        "viewAttempts": "View attempt history for {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "challenges",
       "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
@@ -21701,8 +21718,8 @@
     },
     "typeDesc": {
       "theory": "Reading material with an external link, with no assessment or XP.",
-      "theoretical-challenge": "Theoretical questions; it needs a challenge from the Engine catalog.",
-      "practical-challenge": "Practical exercise; it needs a challenge from the Engine catalog.",
+      "theoretical-challenge": "Theoretical questions; it needs a challenge from the catalog.",
+      "practical-challenge": "Practical exercise; it needs a challenge from the catalog.",
       "boss": "Closing challenge (not selectable in the assistant).",
       "milestone": "Progress mark (not selectable in the assistant)."
     },
@@ -21831,7 +21848,7 @@
     "mandatoryNode": "Mandatory",
     "optionalNode": "Optional",
     "challengeUnavailable": "Challenge archived",
-    "challengeUnavailableHint": "The Engine archived the challenge of this node and students can no longer take it. Edit it, pick another challenge and mark it as available again.",
+    "challengeUnavailableHint": "This challenge was archived and students can no longer take it. Edit it, pick another challenge and mark it as available again.",
     "nodesCount": "{{ n }} nodes",
     "visitedCount": "{{ n }} visited",
     "edit": "Edit",
@@ -21998,6 +22015,8 @@
     "moveRejected": "The node cannot be moved: {{ reason }}."
   },
   "entityEditor": {
+    "challengeCreatedTitle": "Challenge created successfully",
+    "challengeCreatedBody": "The challenge was created successfully and has been selected for this activity.",
     "challengeSource": "Challenge source",
     "challengeTabs": {
       "existing": "Existing challenge",
@@ -25017,7 +25036,6 @@
     "pendingChange": "{{ count }} change pending save.",
     "pendingChanges": "{{ count }} changes pending save.",
     "unchanged": "No changes",
-    "backToChallenges": "Back",
     "cancel": "Cancel",
     "saving": "Saving…",
     "save": "Save changes",
@@ -25145,8 +25163,8 @@
     "exitCourse": "Back to course",
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
-    "exitChallenges": "Back to challenges",
-    "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first."
+    "exitChallenges": "Back to editing",
+    "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -31198,7 +31216,7 @@
   "challengePreview": {
     "title": "Challenge preview",
     "subtitle": "Read-only content. It does not start attempts or consume lives, coins or items.",
-    "back": "Back to Challenges",
+    "back": "Back to Courses",
     "loading": "Loading the preview…",
     "errorTitle": "We could not load the preview",
     "errorDescription": "Check your connection and try again.",
