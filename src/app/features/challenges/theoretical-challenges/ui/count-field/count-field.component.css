@@ -27,6 +27,15 @@ app-count-field .hint {
   color: var(--tpi-text-secondary);
 }
 
+/* The same width for every name, so the steppers of a line start at the same distance. */
+app-count-field .row.compact {
+  flex-wrap: nowrap;
+}
+
+app-count-field .row.compact .text {
+  flex: 0 0 4rem;
+}
+
 /* One piece: the buttons and the field share a single border. */
 app-count-field .stepper {
   display: inline-flex;

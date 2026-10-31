@@ -268,8 +268,6 @@ describe('GenerationRequestFormComponent in English (HU92)', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Opcional.');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('#type-hint')?.textContent?.trim(),
-    ).toBe(
-      'You can ask for up to 30 questions per request. Calculated and drag-and-drop types are created by hand in the bank.',
-    );
+    ).toBe('You can ask for up to 30 questions per request.');
   });
 });

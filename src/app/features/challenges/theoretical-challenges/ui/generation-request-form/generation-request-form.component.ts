@@ -200,6 +200,7 @@ const FIELD_GROUPS: readonly {
                 <span class="dot" [attr.data-level]="difficulty" aria-hidden="true"></span>
                 <app-count-field
                   class="level-count"
+                  compact
                   [label]="difficultyLabels[difficulty] | t"
                   [value]="difficultyCount(difficulty)"
                   [max]="roomForDifficulty(difficulty)"

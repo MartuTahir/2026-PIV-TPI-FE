@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -31,7 +32,7 @@ let nextId = 0;
   selector: 'app-count-field',
   imports: [GenericIcon, GenericIconButton, GenericInput, TPipe],
   template: `
-    <div class="row">
+    <div class="row" [class.compact]="compact()">
       <div class="text">
         <span class="name" aria-hidden="true">{{ label() }}</span>
         @if (hint()) {
@@ -93,6 +94,8 @@ export class CountFieldComponent {
   protected readonly hintId = `count-field-hint-${nextId++}`;
 
   readonly label = input.required<string>();
+  /** Keeps the name beside its stepper, for several counters on one line. */
+  readonly compact = input(false, { transform: booleanAttribute });
   /** A short line under the row, about what is counted. */
   readonly hint = input('');
   /** Text beside the field, like the share of the request ("50 %"). */

@@ -270,7 +270,6 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
       expect(text(fixture)).toContain('Se añadirán 2 preguntas al banco del curso');
       expect([...chips].map(chip => chip.textContent?.trim())).toEqual(['2 Verdadero o falso']);
-      expect(text(fixture)).toContain('El banco no guarda la dificultad que pediste');
     });
 
     it('names the course once the page has it', () => {
@@ -644,6 +643,14 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     beforeEach(() => {
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
       categoryService.create.mockReset();
+    });
+
+    it('adds no explanations to the card', () => {
+      const fixture = render(approvedDraft());
+      const content = (fixture.nativeElement as HTMLElement).textContent;
+
+      expect(content).not.toContain('no guarda la dificultad');
+      expect(content).not.toContain('Elegí las categorías');
     });
 
     it('numbers each row like the menu that names it', () => {

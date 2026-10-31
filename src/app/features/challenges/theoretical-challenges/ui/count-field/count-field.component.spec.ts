@@ -165,6 +165,15 @@ describe('CountFieldComponent (HU120)', () => {
     expect(field.chars()).toBeUndefined();
   });
 
+  it('keeps the name beside its stepper when it is compact', () => {
+    expect(host().querySelector('.row')?.classList.contains('compact')).toBe(false);
+
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.row')?.classList.contains('compact')).toBe(true);
+  });
+
   it('draws the steps with the icons of the kit', () => {
     const icons = fixture.debugElement
       .queryAll(By.directive(GenericIcon))

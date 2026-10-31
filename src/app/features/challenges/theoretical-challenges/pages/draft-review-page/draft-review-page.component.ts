@@ -316,9 +316,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   }
                 </ul>
               </div>
-              <p class="hint">{{ 'theoretical.draftReview.bankNoDifficulty' | t }}</p>
               <div class="categories-head">
-                <p class="hint">{{ 'theoretical.draftReview.categories.hint' | t }}</p>
                 <app-draft-category-menu
                   emptyKey="theoretical.draftReview.categories.forAll"
                   [categories]="categories()"
@@ -717,10 +715,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
 
       .categories-head {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2) var(--space-4);
+        justify-content: flex-end;
       }
 
       .preview-row:first-child {

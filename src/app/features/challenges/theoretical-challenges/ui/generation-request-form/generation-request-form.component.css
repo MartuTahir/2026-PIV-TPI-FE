@@ -72,7 +72,7 @@ legend {
 }
 
 .level-count {
-  flex: 1;
+  flex: none;
 }
 
 .hint,
