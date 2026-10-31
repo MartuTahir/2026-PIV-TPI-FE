@@ -8,7 +8,9 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 
 beforeEach(() =>
   TestBed.configureTestingModule({
-    providers: [{ provide: CohortContextFacade, useValue: { cohort: () => null } }],
+    providers: [
+      { provide: CohortContextFacade, useValue: { cohort: () => null, isLoading: () => false } },
+    ],
   }),
 );
 
@@ -54,12 +56,20 @@ describe('AppealQueueService (HU122)', () => {
 
   it('filtra la cola por cohorte', () => {
     TestBed.overrideProvider(CohortContextFacade, {
-      useValue: { cohort: () => ({ id: 'cohort-1' }) },
+      useValue: { cohort: () => ({ id: 'cohort-1' }), isLoading: () => false },
     });
     const { resource } = setup();
     expect((resource.mock.calls[0]?.[0] as () => string)()).toBe(
       `${APPEALS_PATH}?cohortId=cohort-1`,
     );
+  });
+
+  it('no pide la cola mientras carga el curso', () => {
+    TestBed.overrideProvider(CohortContextFacade, {
+      useValue: { cohort: () => null, isLoading: () => true },
+    });
+    const { resource } = setup();
+    expect((resource.mock.calls[0]?.[0] as () => string | undefined)()).toBeUndefined();
   });
 
   it('resolves an appeal with the decision, the new grade and the answer, without a toast', () => {

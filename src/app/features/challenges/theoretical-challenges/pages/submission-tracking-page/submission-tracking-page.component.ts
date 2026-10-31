@@ -62,8 +62,9 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.challengeId,
   );
   readonly contentId = this.contentResources.contentId;
+  // Counted per challenge, so the appeals of every version add up; without a quiz there is none.
   readonly appealsResource = this.appealsService.resource(
-    this.contentId,
+    () => (this.contentId() ? this.challengeId() : undefined),
     () => this.context()?.cohortId,
   );
 

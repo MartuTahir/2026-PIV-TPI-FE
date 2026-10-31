@@ -316,6 +316,11 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(appealsServiceMock.resource.mock.calls[0]?.[0]()).toBeUndefined();
   });
 
+  it('cuenta las apelaciones por desafío, para sumar las de todas sus versiones', () => {
+    render();
+    expect(appealsServiceMock.resource.mock.calls[0]?.[0]()).toBe('challenge-1');
+  });
+
   it('incluye tooltip y texto accesible con la descripción de apelaciones pendientes', () => {
     appealsValue.set({ pending: 2 });
     const fixture = render();
