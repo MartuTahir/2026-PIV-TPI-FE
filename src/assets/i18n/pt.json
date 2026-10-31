@@ -2251,6 +2251,12 @@
         "citeHint": "Uma presunção ou uma marca grave precisa de pelo menos dois fatos citados.",
         "removeFact": "Remover citação",
         "validationHint": "Escolha motivo e gravidade e escreva entre 20 e 2000 caracteres. Acima de uma observação, cite dois fatos distintos. Ao confirmar, o aluno verá o fundamento.",
+        "fieldErrors": {
+          "motive": "Escolha o motivo.",
+          "severity": "Escolha a gravidade.",
+          "rationale": "Escreva o fundamento com entre 20 e 2000 caracteres.",
+          "citations": "Cite pelo menos dois fatos diferentes para esta gravidade."
+        },
         "error": "Não foi possível salvar a marca",
         "errorDetail": "Revise a justificativa e os fatos citados e tente novamente.",
         "submit": "Marcar e afirmar",
@@ -20148,6 +20154,7 @@
     "notOpenBody": "Volte ao desafio e abra-o de novo.",
     "statusTitle": "Status do aplicativo",
     "lastSignal": "Último sinal recebido: {{ time }}",
+    "statusStale": "Não conseguimos atualizar o status. Mostramos o último que conhecemos e seguimos tentando.",
     "requestFailedTitle": "Não foi possível solicitar o código",
     "requestAnother": "Gerar outro código",
     "generate": "Gerar código",
@@ -24530,7 +24537,17 @@
       "label": "Ponto de partida",
       "placeholder": "Escolha um ponto de partida",
       "option": "{{ name }}",
-      "custom": "Personalizado"
+      "custom": "Personalizado",
+      "hint": "Carregue um nível já pronto e ajuste-o ao seu gosto. Se mudar algo, passa para Personalizada.",
+      "replaceConfirm": {
+        "title": "Substituir as avaliações?",
+        "message": "O ponto de partida substitui todas as avaliações do rascunho, e as alterações que você não salvou são perdidas.",
+        "confirm": "Substituir"
+      }
+    },
+    "conflictNotice": {
+      "title": "A rubrica mudou enquanto você a editava",
+      "body": "Alguém salvou outra versão. Se você carregar a versão atual, perde as alterações que fez. Se continuar editando, salve de novo quando terminar."
     },
     "dimensions": {
       "correctness": "Correção",
@@ -24546,7 +24563,6 @@
     "saving": "Salvando…",
     "saved": "Rubrica salva. Aplica-se a novas tentativas.",
     "saveError": "A rubrica não pôde ser salva. Verifique os dados e tente novamente.",
-    "conflict": "A rubrica mudou enquanto você a editava. Carregamos a versão atual: revise-a e salve-a novamente.",
     "dimensionHints": {
       "correctness": "Se a solução cumpre o enunciado e passa nos testes automáticos.",
       "performance": "Quanto tempo a solução leva e quanta memória usa.",
@@ -24732,7 +24748,6 @@
       "CRITERION_PARTIAL": "Um critério ativo cobre apenas parte do seu significado nesta linguagem.",
       "generic": "Verifique esta informação."
     },
-    "saveInvalid": "A rubrica tem erros. Revise os avisos marcados e salve de novo.",
     "gradingPlan": {
       "title": "Plano de avaliação",
       "intro": "Um só plano com o que o sistema corrige e o que a IA corrige. Os pesos são percentuais da nota final e precisam somar exatamente 100%. Ao salvar, é criada uma versão candidata: ela é ativada sozinha se nenhuma avaliação de IA estiver esperando que você aprove o prompt dela.",
@@ -25697,8 +25712,14 @@
     "saveError": "Não foi possível salvar as alterações",
     "rubricSaveBlocked": "Corrija os problemas com a rubrica para poder salvá-la.",
     "savedFilesRubricPending": "Os arquivos foram salvos. A rubrica continua com alterações pendentes.",
+    "rubricNotSaved": "A rubrica não foi salva: ela tem problemas marcados na aba Rubrica.",
     "saveErrorTitle": "Não foi possível salvar as alterações",
-    "draftOutdated": "O template mudou no servidor. Descartamos o rascunho local para evitar perder arquivos.",
+    "draftRebased": "O template mudou no servidor desde que você começou este rascunho. Mantivemos suas alterações sobre a nova versão.",
+    "useRepositoryConfirm": {
+      "title": "Usar a versão do repositório?",
+      "message": "Suas alterações nos arquivos em conflito ({{ count }}) são substituídas pela versão do repositório. Esta ação não pode ser desfeita.",
+      "confirm": "Usar a versão do repositório"
+    },
     "newFile": "Criar arquivo",
     "newFolder": "Criar pasta",
     "fromTemplate": "Criar a partir do template",
@@ -26516,10 +26537,6 @@
       "emptySubmit": "Escreva sua consulta antes de entregar.",
       "submitted": "Entrega concluída"
     },
-    "submitted": {
-      "title": "Você entregou sua consulta",
-      "body": "A versão atual foi enviada para avaliação. O resultado aparece abaixo assim que estiver pronto."
-    },
     "reset": {
       "title": "Voltar ao texto inicial?",
       "body": "Sua consulta atual será substituída pelo texto inicial do exercício.",
@@ -27315,8 +27332,8 @@
     "limitsEdit": {
       "title": "Perfil e limites",
       "cancel": "Cancelar",
-      "save": "Salvar",
-      "dirty": "Você tem alterações não salvas",
+      "save": "Aplicar",
+      "dirty": "Você tem alterações não aplicadas. Elas são salvas com o Salvar da página.",
       "discardTitle": "Descartar as alterações?",
       "discardMessage": "Voltam o perfil e os limites que você tinha antes de abrir esta seção.",
       "discard": "Descartar",
@@ -29452,7 +29469,6 @@
       "descriptionPlaceholder": "Por exemplo: A solução passa nos testes sem modificar os casos.",
       "weight": "Peso (%)",
       "weightHint": "Entre 0,01 e 100. A soma de todos os critérios deve ser exatamente 100.",
-      "id": "Identificador: {{ id }}",
       "add": "Adicionar critério",
       "remove": "Remover critério",
       "empty": "Ainda não há critérios. Adicione pelo menos um."
@@ -29465,7 +29481,6 @@
       "titlePlaceholder": "Por exemplo: Como detalhar a pontuação",
       "content": "Instruções",
       "contentPlaceholder": "Escreva as instruções que o avaliador deve seguir.",
-      "id": "Identificador: {{ id }}",
       "add": "Adicionar seção",
       "remove": "Remover seção",
       "empty": "Não há instruções privadas. Você pode salvar sem nenhuma."

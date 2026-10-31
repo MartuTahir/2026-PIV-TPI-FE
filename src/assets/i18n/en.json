@@ -2251,6 +2251,12 @@
         "citeHint": "A presumption or a grave mark needs at least two cited facts.",
         "removeFact": "Remove citation",
         "validationHint": "Choose a motive and severity, and write 20–2000 characters. Above an observation, cite two different facts. The student will see the rationale when you confirm.",
+        "fieldErrors": {
+          "motive": "Choose the reason.",
+          "severity": "Choose the severity.",
+          "rationale": "Write the rationale with 20 to 2000 characters.",
+          "citations": "Cite at least two different facts for this severity."
+        },
         "error": "The mark could not be saved",
         "errorDetail": "Check the rationale and the cited facts, and try again.",
         "submit": "Mark and affirm",
@@ -20220,6 +20226,7 @@
     "notOpenBody": "Go back to the challenge and open it again.",
     "statusTitle": "App status",
     "lastSignal": "Last signal received: {{ time }}",
+    "statusStale": "We could not refresh the status. This is the last one we know, and we keep trying.",
     "requestFailedTitle": "The code could not be requested",
     "requestAnother": "Generate another code",
     "generate": "Generate code",
@@ -24602,7 +24609,17 @@
       "label": "Starting point",
       "placeholder": "Choose a starting point",
       "option": "{{ name }}",
-      "custom": "Custom"
+      "custom": "Custom",
+      "hint": "Load a ready-made level and adjust it. If you change anything, it becomes Custom.",
+      "replaceConfirm": {
+        "title": "Replace the evaluations?",
+        "message": "The starting point replaces every evaluation of the draft, and the changes you did not save are lost.",
+        "confirm": "Replace"
+      }
+    },
+    "conflictNotice": {
+      "title": "The rubric changed while you were editing it",
+      "body": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, save again when you are done."
     },
     "dimensions": {
       "correctness": "Correctness",
@@ -24618,7 +24635,6 @@
     "saving": "Saving…",
     "saved": "Rubric saved. It applies to new attempts.",
     "saveError": "The rubric could not be saved. Check the values and try again.",
-    "conflict": "The rubric changed while you were editing it. We loaded the current version: review it and save again.",
     "dimensionHints": {
       "correctness": "Whether the solution meets the statement and passes the automated tests.",
       "performance": "How long the solution takes and how much memory it uses.",
@@ -24804,7 +24820,6 @@
       "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
       "generic": "Check this value."
     },
-    "saveInvalid": "The rubric has errors. Review the marked notices and save again.",
     "gradingPlan": {
       "title": "Evaluation plan",
       "intro": "One plan with what the system grades and what the AI grades. Weights are percentages of the final grade and must add up to exactly 100 %. Saving creates a candidate version: it activates by itself unless an AI evaluation is waiting for its prompt to be approved.",
@@ -25624,8 +25639,14 @@
     "saveError": "Could not save changes",
     "rubricSaveBlocked": "Fix the rubric problems before it can be saved.",
     "savedFilesRubricPending": "The files were saved. The rubric still has pending changes.",
+    "rubricNotSaved": "The rubric was not saved: it has problems marked in the Rubric tab.",
     "saveErrorTitle": "Could not save changes",
-    "draftOutdated": "The template changed on the server. We discarded the local draft to avoid losing files.",
+    "draftRebased": "The template changed on the server since you started this draft. We kept your changes on top of the new version.",
+    "useRepositoryConfirm": {
+      "title": "Use the repository version?",
+      "message": "Your changes in the conflicting files ({{ count }}) are replaced by the repository version. This cannot be undone.",
+      "confirm": "Use the repository version"
+    },
     "newFile": "Create file",
     "newFolder": "Create folder",
     "fromTemplate": "Create from template",
@@ -26455,10 +26476,6 @@
       "emptySubmit": "Write your query before submitting.",
       "submitted": "Submission done"
     },
-    "submitted": {
-      "title": "You submitted your query",
-      "body": "The current version was sent for grading. The result shows below as soon as it is ready."
-    },
     "reset": {
       "title": "Go back to the starting text?",
       "body": "Your current query is replaced by the text the exercise starts with.",
@@ -27254,8 +27271,8 @@
     "limitsEdit": {
       "title": "Profile and limits",
       "cancel": "Cancel",
-      "save": "Save",
-      "dirty": "You have unsaved changes",
+      "save": "Apply",
+      "dirty": "You have changes not applied yet. They are saved with the page Save.",
       "discardTitle": "Discard the changes?",
       "discardMessage": "The profile and the limits go back to what they were before you opened this section.",
       "discard": "Discard",
@@ -29391,7 +29408,6 @@
       "descriptionPlaceholder": "For example: The solution passes the tests without changing the cases.",
       "weight": "Weight (%)",
       "weightHint": "Between 0.01 and 100. All criteria must add up to exactly 100.",
-      "id": "Identifier: {{ id }}",
       "add": "Add criterion",
       "remove": "Remove criterion",
       "empty": "There are no criteria yet. Add at least one."
@@ -29404,7 +29420,6 @@
       "titlePlaceholder": "For example: How to detail the score",
       "content": "Instructions",
       "contentPlaceholder": "Write the guidance the evaluator must follow.",
-      "id": "Identifier: {{ id }}",
       "add": "Add section",
       "remove": "Remove section",
       "empty": "No private instructions. You can save without any."
