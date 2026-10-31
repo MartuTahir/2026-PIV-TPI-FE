@@ -19,6 +19,7 @@ import { finalize, map, Observable, of, switchMap } from 'rxjs';
 import { type GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
+import { userErrorMessage } from '../../../../core/http';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -458,13 +459,13 @@ export class CourseAiPanelComponent {
   private fail(use: PersonalKeyUse, failure: unknown): void {
     this.setBusy(use, false);
     const problem = toProviderProblem(failure);
+    // A refusal (4xx) keeps its own reason (its code, or its agreed type); only a failure of the
+    // service itself gets the "not available" text.
     this.toast.error(
       this.i18n.t('admin.llm.common.failedTitle'),
-      this.i18n.t(
-        problem.status === 0 || problem.status >= 500
-          ? 'admin.llm.common.unavailable'
-          : 'admin.llm.common.unexpected',
-      ),
+      problem.status === 0 || problem.status >= 500
+        ? this.i18n.t('admin.llm.common.unavailable')
+        : userErrorMessage(failure, this.i18n, this.i18n.t('admin.llm.common.unexpected')),
     );
     this.cards.reload();
   }

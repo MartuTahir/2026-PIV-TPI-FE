@@ -133,7 +133,7 @@ export interface AssignPrefill {
       </form>
 
       <div footer class="assign-actions">
-        <button genericButton type="button" variant="secondary" (click)="cancel()">
+        <button genericButton type="button" variant="ghost" (click)="cancel()">
           {{ 'community.moderators.assign.cancel' | t }}
         </button>
         <button

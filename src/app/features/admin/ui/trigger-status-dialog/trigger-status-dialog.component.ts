@@ -7,7 +7,6 @@ import {
   inject,
   input,
   output,
-  signal,
 } from '@angular/core';
 import { FormControl, FormGroup, NonNullableFormBuilder, Validators } from '@angular/forms';
 
@@ -59,7 +58,7 @@ interface StatusForm {
         ) | t
       "
       [closeLabel]="'admin.triggers.statusDialog.close' | t"
-      [dismissable]="!isSubmitting()"
+      [dismissable]="!submitting()"
       (closed)="onCancel()"
     >
       <div class="dialog-body">
@@ -101,19 +100,25 @@ interface StatusForm {
           [required]="true"
           [rows]="3"
           [value]="form.controls.modificationReason.value"
-          [disabled]="isBlockedBySystem() || isSubmitting()"
+          [disabled]="isBlockedBySystem() || submitting()"
           [error]="isReasonInvalid() ? ('admin.triggers.statusDialog.reasonRequired' | t) : ''"
           (valueChange)="onReasonChange($event)"
         />
+
+        @if (error(); as message) {
+          <generic-callout tone="danger" [title]="'admin.triggers.catalog.operationErrorTitle' | t">
+            {{ message }}
+          </generic-callout>
+        }
       </div>
 
       <div footer class="modal-footer">
-        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="onCancel()">
+        <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
           {{ 'admin.triggers.statusDialog.cancel' | t }}
         </generic-button>
         <generic-button
           [variant]="isDeactivating() ? 'danger' : 'primary'"
-          [disabled]="isBlockedBySystem() || isSubmitting()"
+          [disabled]="isBlockedBySystem() || submitting()"
           [ariaLabel]="
             isBlockedBySystem()
               ? ('admin.triggers.statusDialog.blockedAction' | t)
@@ -123,7 +128,7 @@ interface StatusForm {
           "
           (click)="onConfirm()"
         >
-          @if (isSubmitting()) {
+          @if (submitting()) {
             {{ 'admin.triggers.statusDialog.processing' | t }}
           } @else {
             {{
@@ -211,8 +216,11 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
   /** Emitted when the operation is cancelled */
   readonly cancelled = output<void>();
 
-  /** Progress indicator for pending network request */
-  readonly isSubmitting = signal(false);
+  /** The change is on its way: the buttons stay disabled and the dialog cannot be dismissed. */
+  readonly submitting = input(false);
+
+  /** Why the last attempt failed; the dialog stays open with the reason typed so it can retry. */
+  readonly error = input<string | null>(null);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -283,7 +291,7 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
   }
 
   onCancel(): void {
-    if (!this.isSubmitting()) {
+    if (!this.submitting()) {
       this.cancelled.emit();
     }
   }

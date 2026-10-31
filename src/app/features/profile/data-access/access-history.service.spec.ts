@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { AccessHistoryService } from './access-history.service';
 
@@ -62,6 +63,8 @@ describe('AccessHistoryService (users-service access-history wire contract)', ()
 
     const request = http.expectOne('/api/users/me/access-history?page=1&size=10');
     expect(request.request.method).toBe('GET');
+    // The panel shows a failed read itself and absorbs the 400 of a page that no longer exists.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(PAGE_WIRE);
     await TestBed.inject(ApplicationRef).whenStable();
 

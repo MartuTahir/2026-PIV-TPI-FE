@@ -801,6 +801,57 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
     });
   });
 
+  describe('Messages delivered by a teacher broadcast', () => {
+    beforeEach(() => service.initializeChannel('channel-101'));
+
+    const live = (extra: Record<string, unknown> = {}): void =>
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'm-1',
+        channelId: 'channel-101',
+        authorId: 'teacher-1',
+        body: 'Aviso para todos',
+        createdAt: '2026-10-22T12:00:00Z',
+        ...extra,
+      });
+
+    it('marks the live line a broadcast delivered', () => {
+      live({ broadcast: true });
+
+      expect(service.messages()[0].broadcast).toBe(true);
+    });
+
+    it('leaves a live line typed in the room unmarked', () => {
+      live({ broadcast: false });
+
+      expect(service.messages()[0].broadcast).toBeUndefined();
+    });
+
+    it('marks the broadcast lines of the history and only those', () => {
+      service.seedDelivered(
+        [
+          {
+            id: 'b-1',
+            authorId: 'teacher-1',
+            authorRole: 'PROFESSOR',
+            content: 'Aviso',
+            createdAt: '2026-10-22T12:00:00Z',
+            broadcast: true,
+          },
+          {
+            id: 'b-2',
+            authorId: 'teacher-1',
+            authorRole: 'PROFESSOR',
+            content: 'Hola',
+            createdAt: '2026-10-22T12:01:00Z',
+          },
+        ],
+        'user-99',
+      );
+
+      expect(service.messages().map(message => message.broadcast)).toEqual([undefined, true]);
+    });
+  });
+
   describe('The course @agente', () => {
     const MINE = 'mine-1';
     const replyToMine = {

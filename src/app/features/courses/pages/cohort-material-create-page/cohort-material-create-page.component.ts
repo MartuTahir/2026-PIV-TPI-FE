@@ -5,6 +5,7 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { contentErrorMessage } from '../../data-access/course-content-error';
 import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CONTENT_URL_MAX_LENGTH,
@@ -120,9 +121,9 @@ export class CohortMaterialCreatePageComponent {
     this.requestError.set('');
     this.contentService.publish(cohortId, draft).subscribe({
       next: () => this.goBack(),
-      error: () => {
+      error: (error: unknown) => {
         this.uploading.set(false);
-        this.requestError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
+        this.requestError.set(contentErrorMessage(error, this.i18n));
       },
     });
   }

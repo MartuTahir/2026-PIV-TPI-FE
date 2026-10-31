@@ -6,9 +6,13 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * - coursesOverview: Details course catalog volume, cohorts, and active/planned/finished status.
  * - usersOverview: Explains account volume, role distribution, and identity activity statuses.
  * - accountingOverview: Summarizes economy health, ledger coin circulation, and available student lives.
+ * - marketOverview: Outlines sales volume, revenue, order execution, and published market offers.
  */
 export const ADMIN_DASHBOARDS_HELP_TOPICS: Readonly<
-  Record<'overview' | 'coursesOverview' | 'usersOverview' | 'accountingOverview', HelpTopic>
+  Record<
+    'overview' | 'coursesOverview' | 'usersOverview' | 'accountingOverview' | 'marketOverview',
+    HelpTopic
+  >
 > = {
   overview: {
     id: 'overview',
@@ -44,6 +48,15 @@ export const ADMIN_DASHBOARDS_HELP_TOPICS: Readonly<
       'admin.dashboards.help.accountingOverview.step1',
       'admin.dashboards.help.accountingOverview.step2',
       'admin.dashboards.help.accountingOverview.step3',
+    ],
+  },
+  marketOverview: {
+    id: 'marketOverview',
+    titleKey: 'admin.dashboards.help.marketOverview.title',
+    stepKeys: [
+      'admin.dashboards.help.marketOverview.step1',
+      'admin.dashboards.help.marketOverview.step2',
+      'admin.dashboards.help.marketOverview.step3',
     ],
   },
 };

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { InMemoryInventoryAdapter } from './in-memory-inventory.adapter';
 import type { InventoryView } from './inventory.models';
-import { MAX_LIVES } from '../mocks/inventory.seed';
+import { DEMO_INITIAL_LIVES, inventorySeed } from '../mocks/inventory.seed';
 
 const COURSE = 'course-1';
 
@@ -16,11 +16,21 @@ function read(adapter: InMemoryInventoryAdapter): Promise<InventoryView> {
 }
 
 describe('InMemoryInventoryAdapter', () => {
+  it('can seed a course above three lives without turning the fixture into a universal maximum', () => {
+    const larger = inventorySeed('course-large', 'student', 5);
+    expect(larger.currentLives).toBe(5);
+    expect(larger.freeLives).toBe(4);
+    const empty = inventorySeed('course-empty', 'student', 0);
+    expect(empty.currentLives).toBe(0);
+    expect(empty.reservedLives).toBe(0);
+    expect(empty.freeLives).toBe(0);
+  });
+
   it('returns the seeded inventory with 3 lives, 1 reserved and 2 free', async () => {
     const view = await read(make());
-    expect(view.currentLives).toBe(MAX_LIVES);
+    expect(view.currentLives).toBe(DEMO_INITIAL_LIVES);
     expect(view.reservedLives).toBe(1);
-    expect(view.freeLives).toBe(MAX_LIVES - 1);
+    expect(view.freeLives).toBe(DEMO_INITIAL_LIVES - 1);
     expect(view.stale).toBe(false);
     expect(view.notice).toBeNull();
     expect(view.items.length).toBeGreaterThan(0);

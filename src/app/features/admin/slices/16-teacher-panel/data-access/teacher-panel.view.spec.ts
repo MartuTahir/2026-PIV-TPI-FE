@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { GenericTableRow } from '@2026-p4-fe/ui';
 
 import { FakeI18nPort, englishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import {
   LivesConfig,
@@ -33,10 +34,12 @@ import {
   livesSourceNoteKey,
   MAX_DRAWN_HEARTS,
   pageWindow,
+  platformRowKey,
   riskFilterItems,
   riskWords,
   rowStudentIds,
   sameIds,
+  studentIdOfRowKey,
   DETAIL_ACTION,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
@@ -81,6 +84,30 @@ describe('rowStudentIds', () => {
 
     // WHEN / THEN: nothing like "undefined" is ever looked up
     expect(rowStudentIds(rows)).toEqual(['stu-1', 'stu-2']);
+  });
+
+  it('rowStudentIds_rowsOfThePlatform_lookUpTheStudentNotTheCourse', () => {
+    // GIVEN: the same student in two courses
+    const rows: GenericTableRow[] = [
+      { id: platformRowKey('C-1', 'stu-1') },
+      { id: platformRowKey('C-2', 'stu-1') },
+    ];
+
+    // WHEN / THEN
+    expect(rowStudentIds(rows)).toEqual(['stu-1', 'stu-1']);
+  });
+});
+
+describe('platformRowKey', () => {
+  it('platformRowKey_sameStudentInTwoCourses_givesTwoKeys', () => {
+    // GIVEN / WHEN / THEN
+    expect(platformRowKey('C-1', 'stu-1')).not.toBe(platformRowKey('C-2', 'stu-1'));
+  });
+
+  it('studentIdOfRowKey_keyOrPlainId_givesTheStudent', () => {
+    // GIVEN / WHEN / THEN
+    expect(studentIdOfRowKey(platformRowKey('C-1', 'stu-1'))).toBe('stu-1');
+    expect(studentIdOfRowKey('stu-1')).toBe('stu-1');
   });
 });
 
@@ -859,6 +886,23 @@ describe('toTableRows', () => {
     expect(row['id']).toBe('stu-1');
   });
 
+  it('toTableRows_withCourseNames_keysTheRowByCourseAndSaysItsCourse', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf({ courseId: 'C-2' }), courseId => `Curso ${courseId}`);
+
+    // THEN
+    expect(row['id']).toBe(platformRowKey('C-2', 'stu-1'));
+    expect(row['course']).toBe('Curso C-2');
+  });
+
+  it('toTableRows_withoutCourseNames_hasNoCourseCell', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['course']).toBeUndefined();
+  });
+
   it('toTableRows_student_putsNameAndEmailInOneCell', () => {
     // GIVEN / WHEN
     const [row] = toTableRows(rowOf());
@@ -1287,6 +1331,30 @@ describe('describePanelFailure', () => {
 
     // THEN
     expect(result.message).not.toContain('teacher not assigned');
+  });
+
+  it('describePanelFailure_problemDetailsFromTheInterceptor_readsItsStatus', () => {
+    // GIVEN: the interceptor turns every problem+json answer into an ApiError
+    const apiError = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'x',
+          status,
+          detail: 'denied by rule X',
+          instance: '/x',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    // WHEN / THEN
+    expect(describePanelFailure(apiError(403)).title).toBe('Sin acceso a este curso');
+    expect(describePanelFailure(apiError(403)).retryable).toBe(false);
+    expect(describePanelFailure(apiError(404)).title).toBe('Curso no encontrado');
+    expect(describePanelFailure(apiError(400)).retryable).toBe(false);
+    expect(isAccessDenied(apiError(403))).toBe(true);
+    expect(isAccessDenied(apiError(500))).toBe(false);
   });
 
   for (const status of [401, 503]) {

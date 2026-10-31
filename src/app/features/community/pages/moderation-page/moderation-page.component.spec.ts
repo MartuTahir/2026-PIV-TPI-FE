@@ -15,13 +15,16 @@ import type {
   CohortCommunity,
   CohortMe,
   CohortPermissions,
+  ModerationActionResponse,
   ModerationAuditQuery,
   ReportItem,
   ReportPage,
   ReportPageQuery,
 } from '../../data-access/community.models';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
 import { ModerationPageComponent } from './moderation-page.component';
 import { ModeratorsPanelComponent } from './moderators-panel/moderators-panel.component';
 
@@ -135,6 +138,7 @@ describe('ModerationPageComponent', () => {
   let fixture: ComponentFixture<ModerationPageComponent>;
   let host: HTMLElement;
   let communityStore: CommunityStore;
+  const cohortLoader = { retry: vi.fn() };
   let pageResource: PageResource;
   let pageQuery: () => ReportPageQuery | undefined;
   let auditQuery: () => ModerationAuditQuery | undefined;
@@ -176,6 +180,7 @@ describe('ModerationPageComponent', () => {
             moderate,
           },
         },
+        { provide: CommunityCohortLoader, useValue: cohortLoader },
         {
           provide: MiniProfileService,
           useValue: {
@@ -313,6 +318,18 @@ describe('ModerationPageComponent', () => {
       ),
     ).toBe(true);
     expect(pageQuery()).toBeUndefined();
+  });
+
+  it('retries the permissions without reloading the document', () => {
+    communityStore.setLoading(false);
+    communityStore.setError('community.errorState');
+    fixture.detectChanges();
+
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-callout button'))
+      .find(button => button.textContent?.trim() === 'Reintentar')
+      ?.click();
+
+    expect(cohortLoader.retry).toHaveBeenCalledWith('cohort-1', null);
   });
 
   it('has no button to manage moderators in the header: they are a tab of the screen', () => {
@@ -619,10 +636,22 @@ describe('ModerationPageComponent', () => {
     expect(pageResource.reload).toHaveBeenCalled();
   });
 
-  it('runs a hide decision with the reason the moderator wrote, and re-reads the tray', () => {
+  it('runs a hide decision with the reason the moderator wrote, and applies it to the tray', () => {
+    const moderated: ModerationActionResponse = {
+      targetType: 'POST',
+      targetId: 'post-1',
+      action: 'HIDE',
+      hidden: true,
+      reportId: 'report-1',
+      reportStatus: 'RESOLVED',
+    };
     moderate.mockReturnValue({
-      subscribe: (observer: { next: () => void }) => observer.next(),
+      subscribe: (observer: { next: (value: ModerationActionResponse) => void }) =>
+        observer.next(moderated),
     });
+    const applyDecision = vi
+      .spyOn(fixture.debugElement.injector.get(ModerationQueueStore), 'applyDecision')
+      .mockImplementation(() => undefined);
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     fixture.detectChanges();
@@ -655,7 +684,7 @@ describe('ModerationPageComponent', () => {
       reason: 'insultos',
       reportId: 'report-1',
     });
-    expect(pageResource.reload).toHaveBeenCalled();
+    expect(applyDecision).toHaveBeenCalledWith(report(), 'RESOLVED', true);
     expect(
       TestBed.inject(ToastService)
         .toasts()
@@ -695,9 +724,13 @@ describe('ModerationPageComponent', () => {
   });
 
   it('closes a report as dismissed through the resolution endpoint, not the moderation one', () => {
+    const dismissed = report({ status: 'DISMISSED', targetHidden: false });
     resolveReport.mockReturnValue({
-      subscribe: (observer: { next: () => void }) => observer.next(),
+      subscribe: (observer: { next: (value: ReportItem) => void }) => observer.next(dismissed),
     });
+    const applyDecision = vi
+      .spyOn(fixture.debugElement.injector.get(ModerationQueueStore), 'applyDecision')
+      .mockImplementation(() => undefined);
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     fixture.detectChanges();
@@ -730,6 +763,7 @@ describe('ModerationPageComponent', () => {
       resolutionNotes: 'no incumple',
     });
     expect(moderate).not.toHaveBeenCalled();
+    expect(applyDecision).toHaveBeenCalledWith(report(), 'DISMISSED', false);
   });
 
   it('sends the moderator to the thread of the reported question', () => {
@@ -988,7 +1022,7 @@ describe('ModerationPageComponent', () => {
     pageResource.set({ items: [], page: 0, size: 10, total: 0 });
     fixture.detectChanges();
 
-    expect(host.querySelector('generic-empty-state')).toBeNull();
+    expect(host.querySelector('.moderation-panel > generic-empty-state')).toBeNull();
     expect(host.querySelector('app-community-moderation-table')).not.toBeNull();
   });
 

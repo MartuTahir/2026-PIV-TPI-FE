@@ -13,6 +13,7 @@ import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -368,7 +369,9 @@ describe('COURSES_ROUTES', () => {
   });
 
   it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
-    const market = (routeAt(':cohortId').children ?? []).find(child => child.path === 'market');
+    // The cohort also has a student market (matched first); the professor one has no canMatch.
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortProfessorGuard);
     const resolveCourseId = market?.resolve?.['courseId'] as (
       route: ActivatedRouteSnapshot,
     ) => string;
@@ -377,7 +380,19 @@ describe('COURSES_ROUTES', () => {
     } as unknown as ActivatedRouteSnapshot;
 
     expect(market?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(market?.canMatch).toBeUndefined();
     expect(resolveCourseId(route)).toBe('c-7');
+  });
+
+  it('embeds the course market for students under the student guard, except for catalog managers', () => {
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortStudentGuard);
+
+    expect(markets.length).toBe(2);
+    expect(market?.canActivate).toEqual([cohortStudentGuard]);
+    // The student market is skipped for whoever manages the catalog, who falls through to the other.
+    expect(market?.canMatch?.length).toBe(1);
+    expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
   });
 
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {
@@ -399,6 +414,24 @@ describe('COURSES_ROUTES', () => {
       'runs/:runId',
       'rubrics/:versionId',
       'golden-sets/:versionId',
+    ]);
+  });
+
+  it('asks before leaving a calibration editor with unsaved edits, not its lists', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+    const calibration = settings?.children?.find(child => child.path === 'calibration');
+    const at = (path: string): Route | undefined =>
+      calibration?.children?.find(child => child.path === path);
+
+    const packs = at('rubric-packs')?.children ?? [];
+    expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
+      leaveConfirmationGuard,
+    ]);
+    expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
+    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([leaveConfirmationGuard]);
+    const goldenSet = at('golden-sets/:versionId')?.children ?? [];
+    expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
+      leaveConfirmationGuard,
     ]);
   });
 

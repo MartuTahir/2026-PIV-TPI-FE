@@ -169,6 +169,34 @@ describe('NotificationFiltersComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
   });
 
+  it('shows invalid range error interactively and emits when corrected without losing draft', () => {
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, to: '2026-10-10' });
+
+    // User enters a 'from' date that is after 'to'
+    fire(GenericInput, 'valueChange', '2026-10-20', 0);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
+    expect(emitted).toEqual([]);
+
+    // User adjusts 'to' to be after 'from'
+    fire(GenericInput, 'valueChange', '2026-10-25', 1);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Rango inválido');
+    expect(emitted).toEqual([
+      { ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-20', to: '2026-10-25' },
+    ]);
+  });
+
+  it('allows filtering by only "to" date when "from" is empty', () => {
+    create('full');
+
+    fire(GenericInput, 'valueChange', '2026-10-20', 1);
+
+    expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, from: null, to: '2026-10-20' }]);
+  });
+
   it('does not offer a clear button', () => {
     create('full', { ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true });
 

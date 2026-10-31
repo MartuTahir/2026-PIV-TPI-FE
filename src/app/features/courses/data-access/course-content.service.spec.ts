@@ -5,6 +5,7 @@ import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { CourseContent, CourseContentCreated } from './course-content.models';
 import { CourseContentService } from './course-content.service';
 
@@ -357,10 +358,12 @@ describe('CourseContentService', () => {
       await firstValueFrom(service.getDownloadUrl('k1', true));
       await firstValueFrom(service.deleteContent('k1'));
 
-      expect(typeof http.resourceRequest).toBe('string');
-      expect(http.posts.every(post => post.options === undefined)).toBe(true);
-      expect(http.getOptions[0]).toBeUndefined();
-      expect(http.deleteOptions[0]).toBeUndefined();
+      // Some requests skip the global toast, but none skips the case conversion.
+      const request = http.resourceRequest as HttpResourceRequest | undefined;
+      expect(request?.context?.get(SKIP_CASE_CONVERSION)).not.toBe(true);
+      expect(http.posts.some(post => post.options?.context?.get(SKIP_CASE_CONVERSION))).toBe(false);
+      expect(http.getOptions[0]?.context?.get(SKIP_CASE_CONVERSION)).not.toBe(true);
+      expect(http.deleteOptions[0]?.context?.get(SKIP_CASE_CONVERSION)).not.toBe(true);
     });
 
     it('sends camelCase names in the payload', async () => {
@@ -389,6 +392,14 @@ describe('CourseContentService', () => {
         '/course/course-contents/k1/download-url?disposition=inline',
         '/course/course-contents/k1/download-url?disposition=attachment',
       ]);
+    });
+
+    it('keeps the global toast for an open or a download, and skips it for a load', async () => {
+      await firstValueFrom(service.getDownloadUrl('k1', true));
+      await firstValueFrom(service.getDownloadUrl('k1', true, { quiet: true }));
+
+      expect(http.getOptions[0]).toBeUndefined();
+      expect(http.getOptions[1]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('deletes content by id', async () => {
@@ -462,7 +473,7 @@ describe('CourseContentService', () => {
       });
     });
 
-    it('refreshes a repository with an empty body, without the global toast', async () => {
+    it('refreshes a repository with an empty body; the viewer toasts a failure', async () => {
       await firstValueFrom(service.refreshRepository('k1'));
 
       const [refresh] = http.posts;

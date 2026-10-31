@@ -29,14 +29,20 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  readBugFixBaseline: ['PROFESSOR'],
+  runBugFixBaseline: ['PROFESSOR'],
+  readRefactoringBaseline: ['PROFESSOR'],
+  runRefactoringBaseline: ['PROFESSOR'],
   /**
    * Read-only challenge preview: `GET /challenges/{id}/preview` asks `engine-challenge.challenge.read`,
    * which the PROFESSOR, GESTOR and ADMIN packs hold.
    */
   previewChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
-   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`, staff-only:
-   * `roadmap.challenge.read` plus course ownership). Students never ask for it.
+   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The backend
+   * decides it by role — ADMIN, GESTOR or the professor in charge of the cohort — and there is no
+   * permission code to ask for: `roadmap.challenge.read` is not in the catalogue, so requiring it
+   * left the picker asking for nothing. Students never ask for it.
    */
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
@@ -77,6 +83,24 @@ const RULES = {
   /** System settings: only the write has a code (reads are open to any signed-in account). */
   manageSystemSettings: ['ADMIN'],
   /**
+   * Entering the settings screen: its owner writes SYS settings, and the organization Git grant
+   * opens the same screen with only the Git fieldset visible. The page, not this capability,
+   * decides which sections each grant may change.
+   */
+  openSystemSettings: ['ADMIN'],
+  /**
+   * The GitHub installation of the person's own organization (`backoffice.git.write`, scoped to
+   * the organization). It has no role fallback: only the granted code opens it, so a platform
+   * account or an ADMIN without the grant gets nothing.
+   */
+  manageOrganizationGit: [],
+  /**
+   * The Users platform-wide git-link onboarding switch (`PlatformSettingsController`,
+   * `users.platform-settings.write`, held only by the platform pack). Platform-only: an
+   * organization session never gets it, and there is no role fallback.
+   */
+  managePlatformGitLinkSettings: [],
+  /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
    * `backoffice.alerts.read` for the notices of the courses they teach and gets 403 here.
@@ -88,6 +112,11 @@ const RULES = {
    * holds inside an organization.
    */
   readAdministrativeAudit: ['ADMIN'],
+  /**
+   * The users and access history (users-service `GET /users/admin/audit`, `users.audit.read`,
+   * organization scope, ADMIN pack). Its own code: a pack with only the Backoffice one gets 403.
+   */
+  readUsersAudit: ['ADMIN'],
   /** Alert thresholds: even reading them needs the write code (`AlertThresholdController`). */
   manageAlertThresholds: ['ADMIN'],
   /**
@@ -95,6 +124,11 @@ const RULES = {
    * so the PROFESSOR pack that holds `backoffice.csat.read` would only get 403s.
    */
   viewPlatformKpis: ['ADMIN'],
+  /**
+   * The aggregates of every course of the organization in the Backoffice overview (Backoffice
+   * `GET /reports/platform/overview`, `backoffice.overview.read`, legacy role ADMIN).
+   */
+  viewPlatformOverview: ['ADMIN'],
   /** The dynamic report builder and its exports. */
   useReportBuilder: ['ADMIN'],
   /**
@@ -114,6 +148,9 @@ const RULES = {
   viewAiModels: ['ADMIN'],
   viewAiConsumption: ['ADMIN'],
   viewAiCalibration: ['ADMIN'],
+  /** Institutional cases require their own read/write codes and the backend conditional legacy ADMIN gate. */
+  viewInstitutionalGoldenSet: ['ADMIN'],
+  manageInstitutionalGoldenSet: ['ADMIN'],
   /**
    * Institutional rubric templates (`/admin/rubric-templates`: `llm.rubric.read` to list,
    * `llm.rubric.write` to change). The service also asks the human ADMIN role, so both must hold.
@@ -144,7 +181,23 @@ const RULES = {
   /** The teacher panel; T02 checks course membership for each request. */
   viewTeacherPanel: ['ADMIN'],
   /**
-   * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badge.read`). The
+   * The teacher panel of every course of the organization together (Backoffice
+   * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
+   * only ever sees their own courses; the GESTOR pack holds the code but develop gives the
+   * organization-wide report scope to ADMIN only, so the role must hold as well.
+   */
+  viewPlatformTeacherPanel: ['ADMIN'],
+  /**
+   * Entering the teacher panel without a course (`/admin/reports/teacher` and its menu entry): the
+   * panel of one course (`viewTeacherPanel`) or the one of every course together
+   * (`viewPlatformTeacherPanel`). Never decided on its own: `can()` asks those two, so the code and
+   * the role of each stay the single source and an ADMIN that only holds the aggregate code is not
+   * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
+   * `viewTeacherPanel`. This role table is only their union.
+   */
+  openTeacherPanel: ['ADMIN'],
+  /**
+   * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badges.read`). The
    * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.
    */
   manageBadges: ['PROFESSOR', 'ADMIN'],
@@ -153,6 +206,28 @@ const RULES = {
    * `market.goal-contributors.read`): PROFESSOR and ADMIN only, the GESTOR pack lacks the code.
    */
   readGoalContributors: ['PROFESSOR', 'ADMIN'],
+  /**
+   * Community numbers of the cohort summary tab (Community `GET /cohorts/{id}/stats`,
+   * `community.audit.read`, staff of the cohort). The PROFESSOR, GESTOR and ADMIN packs hold the
+   * code, the same roles that are offered the tab.
+   */
+  readCohortCommunityStats: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Risk levels and approval of the cohort summary tab (Backoffice
+   * `GET /reports/courses/{id}/teacher`, `backoffice.reports.read`, legacy roles ADMIN and
+   * PROFESSOR).
+   */
+  readCohortRiskSummary: ['PROFESSOR', 'ADMIN'],
+  /**
+   * CSAT and NPS of the cohort summary tab (Backoffice `GET /reports/courses/{id}/kpis`,
+   * `backoffice.csat.read`, legacy roles ADMIN and PROFESSOR).
+   */
+  readCohortSurveyKpis: ['PROFESSOR', 'ADMIN'],
+  /**
+   * AI tutor usage of the cohort summary tab (LLM `GET /courses/{cohort}/ai-consumption`,
+   * `llm.budget.read`, legacy roles ADMIN, GESTOR and PROFESSOR).
+   */
+  readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` authorizes STUDENT by role). */
   viewOwnInventory: ['STUDENT'],
   /**
@@ -204,8 +279,9 @@ const RULES = {
    */
   readCohortById: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /**
-   * The light read of every source's freshness (T12 `GET /reports/health/freshness`). The backend
-   * serves it to ADMIN without organization context; an organization ADMIN gets no request.
+   * The ingestion monitor and the light read of every source's freshness (T12
+   * `GET /reports/health/freshness`, `/reports/ingestion/**`). The backend serves them to the
+   * organization ADMIN: the counters are platform-wide, failures and events are the organization's.
    */
   followSourcesFreshness: ['ADMIN'],
   editUsers: ['ADMIN', 'GESTOR'],
@@ -257,6 +333,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformPacks',
   'manageBasePacks',
   'managePlatformOrganizationDomains',
+  'managePlatformGitLinkSettings',
   'viewPlatformUserStats',
 ];
 
@@ -265,6 +342,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
  * would open them to a role the service still rejects, so both must hold.
  */
 const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
+  'openSystemSettings',
   'managePersonalAiKeys',
   'manageAiProviders',
   'manageAiModels',
@@ -275,12 +353,33 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'manageTerms',
   'viewAlerts',
   'viewPlatformKpis',
+  'viewPlatformTeacherPanel',
   // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
   'listOwnCohorts',
   'readCohortById',
   // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.
   'viewOwnInventory',
 ];
+
+/**
+ * Capabilities that are the union of others: they have no code or role rule of their own, so a
+ * change to a delegate reaches them too.
+ */
+const COMPOSED_CAPABILITIES: Partial<Record<Capability, readonly Capability[]>> = {
+  openTeacherPanel: ['viewTeacherPanel', 'viewPlatformTeacherPanel'],
+};
+
+/**
+ * Capabilities the backend gates on the ADMIN role only for accounts that still carry legacy
+ * roles; a role-less human is decided by the permission snapshot alone.
+ */
+const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
+  'viewInstitutionalGoldenSet',
+  'manageInstitutionalGoldenSet',
+];
+
+/** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
+const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
@@ -297,7 +396,10 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
-  readChallengePool: ['roadmap.challenge.read'],
+  readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
+  runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
+  readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
+  runRefactoringBaseline: ['practical-challenge.refactoring-baseline.write'],
   createSubject: ['course.course-base.write'],
   editUsers: ['users.users.write'],
   manageUserRoles: ['users.roles.write'],
@@ -317,6 +419,11 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageOrganizationEmailDomains: ['users.organization.write'],
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
+  viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
+  readCohortCommunityStats: ['community.audit.read'],
+  readCohortRiskSummary: ['backoffice.reports.read'],
+  readCohortSurveyKpis: ['backoffice.csat.read'],
+  readCohortAiConsumption: ['llm.budget.read'],
   readPlatformAccounts: ['platform.account.read'],
   managePlatformAccounts: ['platform.account.write'],
   readPlatformAccess: ['platform.access.read'],
@@ -345,11 +452,16 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readParameters: ['backoffice.parameter.read', 'backoffice.parameters.write'],
   manageParameters: ['backoffice.parameters.write'],
   manageSystemSettings: ['backoffice.settings.write'],
+  openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
+  manageOrganizationGit: ['backoffice.git.write'],
+  managePlatformGitLinkSettings: ['users.platform-settings.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
+  readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
+  viewPlatformOverview: ['backoffice.overview.read'],
   useReportBuilder: ['backoffice.reports.read', 'backoffice.reports.write'],
   saveReportTemplates: ['backoffice.reports.write'],
   manageNotificationTriggers: ['notifications.triggers.write'],
@@ -357,11 +469,13 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewAiModels: ['llm.catalog.read', 'llm.catalog.write'],
   viewAiConsumption: ['llm.consumption.read', 'llm.consumption.write'],
   viewAiCalibration: ['llm.calibrations.read'],
+  viewInstitutionalGoldenSet: ['llm.golden-set.read'],
+  manageInstitutionalGoldenSet: ['llm.golden-set.write'],
   manageAiProviders: ['llm.provider.write'],
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
   startInstitutionalCalibration: ['llm.calibration.write'],
-  manageBadges: ['roadmap.badge.read'],
+  manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],
   viewUserStats: ['users.stats.read'],
   viewPlatformUserStats: ['platform.user-stats.read'],
@@ -389,21 +503,30 @@ export class PermissionsService {
    * once it is `ready`, and finally the role table `RULES`. While the snapshot is `loading` or
    * failed (`error`), organization capabilities fall back to the role table, so a Users outage
    * does not hide the whole app; platform capabilities have no usable role and stay `false`
-   * (fail closed).
+   * (fail closed). A composed capability is true when any of its delegates is.
    */
   can(capability: Capability): boolean {
+    const delegates = COMPOSED_CAPABILITIES[capability];
+    if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];
     const isPlatformCapability = PLATFORM_CAPABILITIES.includes(capability);
     const organizationId = this.tokenStore.organizationId();
+    if (organizationId === null && !isPlatformCapability) return false;
+    if (isPlatformCapability && organizationId !== null) return false;
+    // GoldenSet keeps ADMIN only when legacy roles are present; a role-less human is
+    // decided by the permission snapshot (GoldenSetAuthorization in llm-service).
     if (
-      organizationId === null &&
-      !isPlatformCapability &&
-      capability !== 'followSourcesFreshness'
+      ADMIN_WHEN_LEGACY_ROLES.includes(capability) &&
+      this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
+      !this.tokenStore.hasAnyRole(['ADMIN'])
     ) {
       return false;
     }
-    if (isPlatformCapability && organizationId !== null) return false;
-    if (capability === 'followSourcesFreshness' && organizationId !== null) return false;
+    // Writes fail closed: until the snapshot is ready the role table would offer them to a
+    // read-only ADMIN.
+    if (WRITE_NEEDS_SNAPSHOT.includes(capability) && this.capabilities.state() !== 'ready') {
+      return false;
+    }
     if (
       ROLE_BOUND_CAPABILITIES.includes(capability) &&
       !this.tokenStore.hasAnyRole(RULES[capability])

@@ -68,6 +68,7 @@ describe('AttendanceSettingsStore', () => {
         requestedCohort = cohortId;
         return {
           value,
+          hasValue: () => error() === undefined && value() !== undefined,
           error,
           isLoading: loading,
           reload,

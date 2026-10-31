@@ -129,6 +129,21 @@ describe('practical challenge authorization', () => {
     expect(deniedResult).toBeInstanceOf(UrlTree);
   });
 
+  it('restricts the retest page to the professors who author challenges and loads it lazily', () => {
+    const retestRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'retest/:challengeId',
+    );
+    const guards = retestRoute?.canMatch ?? [];
+    expect(guards).toHaveLength(1);
+    expect(retestRoute?.loadComponent).toBeDefined();
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+
+    role.set('STUDENT');
+    expect(runGuard(guards[0])).toBeInstanceOf(UrlTree);
+  });
+
   it('asks the setup page before leaving it with unsaved work', () => {
     const setupRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'setup/:challengeId',

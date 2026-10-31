@@ -1,46 +1,81 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { concatMap, Observable } from 'rxjs';
+import { concatMap, Observable, of, tap } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
-  GenericCallout,
   GenericCard,
-  GenericCheckbox,
   GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
+  GenericDropdown,
   GenericEmptyState,
+  GenericFilterChips,
   GenericInput,
   GenericModal,
-  GenericPagination,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
-  GenericTableRowDetail,
-  GenericTabs,
-  GenericTextarea,
-  GenericTooltip,
-  GenericViewToggle,
 } from '@2026-p4-fe/ui';
-import type { GenericTableColumn, GenericTableRow, GenericTabItem, ViewMode } from '@2026-p4-fe/ui';
+import type {
+  GenericMenuItem,
+  GenericFilterChipOption,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   AccessScope,
   PermissionCatalogueItem,
   PermissionPack,
   PermissionRole,
 } from '../../data-access/access-admin.models';
+import { SaveBarComponent } from '../../ui/save-bar/save-bar.component';
+import { latched } from '../../data-access/latched-permission';
 import { AccessAdminService } from '../../data-access/access-admin.service';
+import { ORGANIZATION_HELP_TOPICS } from '../../help-topics';
+import {
+  PermissionBrowserComponent,
+  PermissionBrowserItem,
+  PermissionBulkToggle,
+  PermissionToggle,
+} from '../../ui/permission-browser/permission-browser.component';
+
+/** Same limits as `PackWriteRequests` in Users. */
+const KEY_MAX_LENGTH = 60;
+const NAME_MAX_LENGTH = 120;
+const DESCRIPTION_MAX_LENGTH = 500;
+
+type PageView = 'packs' | 'editor';
+
+/** The administrator pack keeps these so an organization can always manage packs and access. */
+const ADMIN_GOVERNANCE: ReadonlySet<string> = new Set([
+  'users.pack.read',
+  'users.pack.write',
+  'users.access.read',
+  'users.access.write',
+]);
 
 function mutationErrorKey(error: unknown): string {
   if (!(error instanceof ApiError)) return 'organization.permissions.errors.generic';
@@ -60,42 +95,39 @@ function mutationErrorKey(error: unknown): string {
   }
 }
 
-function readPackViewMode(key: string): ViewMode {
-  try {
-    return localStorage.getItem(key) === 'cards' ? 'cards' : 'list';
-  } catch {
-    return 'list';
-  }
+function toCamel(value: string): string {
+  return value.replace(/[-_ ]+([a-z0-9])/gi, (_, char: string) => char.toUpperCase());
 }
 
-/** Separates permission packs, role baselines, and account access navigation by scope. */
+/** Roles and packs of one scope: a role's permissions, the pack table and the pack editor. */
 @Component({
   selector: 'app-permissions-admin-page',
   standalone: true,
   imports: [
     GenericBadge,
+    GenericCard,
     GenericButton,
     GenericButtonStyle,
-    GenericCallout,
-    GenericCard,
-    GenericCheckbox,
     GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
+    GenericDropdown,
     GenericEmptyState,
     GenericInput,
     GenericModal,
-    GenericPagination,
+    GenericFilterChips,
+    GenericSearchField,
     GenericSelect,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
-    GenericTableRowDetail,
+    HelpHintBesideTitleDirective,
+    HelpHintComponent,
+    NgTemplateOutlet,
     OverlayFocusDirective,
-    GenericTabs,
-    GenericTextarea,
-    GenericTooltip,
-    GenericViewToggle,
+    PageComponent,
+    PermissionBrowserComponent,
+    SaveBarComponent,
     RouterLink,
     TPipe,
   ],
@@ -105,55 +137,64 @@ function readPackViewMode(key: string): ViewMode {
 })
 export class PermissionsAdminPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
   private readonly service = inject(AccessAdminService);
+  private readonly toast = inject(ToastService);
+  private readonly capabilities = inject(UserCapabilitiesService);
 
   protected readonly scope: AccessScope =
     this.route.snapshot.data['scope'] === 'platform' ? 'platform' : 'organization';
-  private readonly packViewKey = `tpi.view.${this.scope}.permissions.packs`;
-  readonly activeTab = signal('packs');
-  readonly packViewMode = signal<ViewMode>(readPackViewMode(this.packViewKey));
-  readonly packPage = signal(0);
-  readonly packPageSize = signal(this.packViewMode() === 'cards' ? 6 : 8);
-  readonly selectedRole = signal<PermissionRole>(
-    this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : 'STUDENT',
-  );
-  readonly packKey = signal('');
-  readonly packNameInput = signal('');
-  readonly packDescriptionInput = signal('');
-  readonly selectedPermissionCodes = signal<string[]>([]);
-  readonly editingPackId = signal<string | null>(null);
-  readonly packEditorOpen = signal(false);
-  readonly savingPack = signal(false);
-  readonly mutationError = signal<string | null>(null);
-  readonly mutationSuccess = signal<string | null>(null);
-  readonly deleteTarget = signal<PermissionPack | null>(null);
-  readonly deleteConfirmationOpen = signal(false);
-  readonly deletingPack = signal(false);
-  readonly defaultTarget = signal<PermissionPack | null>(null);
-  readonly defaultTargetRole = signal<PermissionRole>(
-    this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : 'STUDENT',
-  );
-  readonly defaultConfirmationOpen = signal(false);
-  readonly settingDefault = signal(false);
+  protected readonly help = ORGANIZATION_HELP_TOPICS;
 
-  protected readonly canRead = computed(() =>
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  /** The screen on show lives in the URL (`?view=packs|editor`), so the header's back link works. */
+  protected readonly view = computed<PageView>(() => {
+    const view = this.queryParams().get('view');
+    return view === 'editor' ? 'editor' : 'packs';
+  });
+  protected readonly selectedRole = signal<PermissionRole>(
+    this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : 'STUDENT',
+  );
+  protected readonly detailPack = signal<PermissionPack | null>(null);
+
+  protected readonly editingPackId = signal<string | null>(null);
+  protected readonly packKey = signal('');
+  protected readonly packNameInput = signal('');
+  protected readonly packDescriptionInput = signal('');
+  protected readonly createFrom = signal('');
+  /** Role whose new accounts receive the pack; empty for none. */
+  protected readonly defaultRole = signal('');
+  protected readonly selectedCodes = signal<ReadonlySet<string>>(new Set<string>());
+  protected readonly savingPack = signal(false);
+  protected readonly packSubmitted = signal(false);
+
+  protected readonly deleteTarget = signal<PermissionPack | null>(null);
+  protected readonly deleteConfirmationOpen = signal(false);
+  protected readonly deletingPack = signal(false);
+  protected readonly defaultTarget = signal<PermissionPack | null>(null);
+  protected readonly defaultTargetRole = signal<PermissionRole>(
+    this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : 'STUDENT',
+  );
+  protected readonly defaultConfirmationOpen = signal(false);
+  protected readonly settingDefault = signal(false);
+
+  protected readonly canRead = latched(() =>
     this.permissions.can(
       this.scope === 'platform' ? 'readPlatformAccess' : 'readOrganizationPacks',
     ),
   );
-  protected readonly canManage = computed(() =>
+  protected readonly canManage = latched(() =>
     this.permissions.can(
       this.scope === 'platform' ? 'managePlatformPacks' : 'manageOrganizationPacks',
     ),
   );
   protected readonly catalogue = this.service.catalogue(() => this.scope);
   protected readonly packs = this.service.packs(() => this.scope);
-  protected readonly rolePack = this.service.rolePack(
-    () => this.scope,
-    () => this.selectedRole(),
-  );
+
   protected readonly scopedCatalogue = computed(() =>
     (this.catalogue.value() ?? []).filter(item => item.scope.toLowerCase() === this.scope),
   );
@@ -170,83 +211,159 @@ export class PermissionsAdminPageComponent {
         : ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
     return roles.map(role => ({ value: role, label: this.roleLabel(role) }));
   });
-  protected readonly tabs = computed<GenericTabItem[]>(() => [
-    { id: 'packs', label: this.i18n.t('organization.permissions.tabs.packs') },
-    { id: 'roles', label: this.i18n.t('organization.permissions.tabs.roles') },
-    { id: 'accounts', label: this.i18n.t('organization.permissions.tabs.accounts') },
+
+  // ---- Packs view -------------------------------------------------------------------------
+  protected readonly query = signal('');
+  protected readonly typeFilter = signal<string[]>([]);
+  protected readonly defaultFilter = signal<string[]>([]);
+  protected readonly typeOptions = computed<GenericFilterChipOption[]>(() => [
+    { value: 'base', label: this.i18n.t('organization.permissions.view.typeBase') },
+    { value: 'custom', label: this.i18n.t('organization.permissions.view.typeCustom') },
   ]);
-  protected readonly visiblePagePacks = computed(() => {
-    const start = this.packPage() * this.packPageSize();
-    return this.visiblePacks().slice(start, start + this.packPageSize());
+  protected readonly defaultOptions = computed<GenericFilterChipOption[]>(() => [
+    ...this.roleOptions().map(option => ({ value: option.value, label: option.label })),
+    { value: 'none', label: this.i18n.t('organization.permissions.view.none') },
+  ]);
+  private readonly filteredPacks = computed(() => {
+    const text = this.query().trim().toLowerCase();
+    const type = this.typeFilter();
+    const defaultFor = this.defaultFilter();
+    return this.visiblePacks().filter(pack => {
+      const role = this.packDefaultRole(pack);
+      return (
+        (type.length === 0 || type.includes(this.isCustomPack(pack) ? 'custom' : 'base')) &&
+        (defaultFor.length === 0 || defaultFor.includes(role ?? 'none')) &&
+        (!text ||
+          `${this.packName(pack)} ${pack.key} ${this.packDescription(pack)}`
+            .toLowerCase()
+            .includes(text))
+      );
+    });
   });
-  protected readonly packPageSizeOptions = computed(() =>
-    this.packViewMode() === 'cards' ? [6, 12] : [8, 16],
-  );
   protected readonly packColumns = computed<GenericTableColumn[]>(() => [
     {
       key: 'name',
-      header: this.i18n.t('organization.permissions.table.pack'),
+      header: this.i18n.t('organization.permissions.view.tableColumns.pack'),
       sortable: true,
     },
     {
       key: 'description',
-      header: this.i18n.t('organization.permissions.table.description'),
+      header: this.i18n.t('organization.permissions.view.tableColumns.description'),
+      priority: 'secondary',
+    },
+    {
+      key: 'type',
+      header: this.i18n.t('organization.permissions.view.tableColumns.type'),
+      sortable: true,
+    },
+    {
+      key: 'defaultFor',
+      header: this.i18n.t('organization.permissions.view.tableColumns.default'),
+      sortable: true,
     },
     {
       key: 'permissionCount',
-      header: this.i18n.t('organization.permissions.table.permissions'),
+      header: this.i18n.t('organization.permissions.view.tableColumns.permissions'),
+      sortable: true,
       align: 'center',
     },
-    { key: 'scope', header: this.i18n.t('organization.permissions.table.scope') },
-    { key: 'defaultForRole', header: this.i18n.t('organization.permissions.table.default') },
     {
       key: 'actions',
-      header: this.i18n.t('organization.permissions.table.action'),
+      header: this.i18n.t('organization.permissions.table.actions'),
+      align: 'right',
     },
   ]);
+  /** Packs that are the default of a role come first, in role order; the rest keep their order. */
+  private readonly orderedPacks = computed(() => {
+    const roleOrder = this.roleOptions().map(option => option.value);
+    const rank = (pack: PermissionPack): number => {
+      const role = this.packDefaultRole(pack);
+      return role ? roleOrder.indexOf(role) : roleOrder.length;
+    };
+    return [...this.filteredPacks()].sort((first, second) => rank(first) - rank(second));
+  });
   protected readonly packRows = computed<GenericTableRow[]>(() =>
-    this.visiblePagePacks().map(pack => ({
-      packId: pack.id,
-      name: this.packName(pack),
-      description: this.packDescription(pack),
-      permissionCount: this.packPermissionItems(pack).length,
-      scope: this.scopeLabel(),
-      defaultForRole: this.packDefaultLabel(pack),
-      actions: '',
-    })),
+    this.orderedPacks().map(pack => {
+      const defaultRole = this.packDefaultRole(pack);
+      return {
+        packId: pack.id,
+        name: this.packName(pack),
+        key: pack.key,
+        description: this.packDescription(pack),
+        type: this.packTypeLabel(pack),
+        modified: pack.customized === true,
+        defaultFor: defaultRole
+          ? this.roleLabel(defaultRole)
+          : this.i18n.t('organization.permissions.view.none'),
+        permissionCount: this.packPermissionCount(pack),
+        actions: '',
+      };
+    }),
   );
-  protected readonly scopedRolePack = computed(() => {
-    const rolePack = this.rolePack.value();
-    return rolePack && this.packIsInScope(rolePack.pack) ? rolePack : undefined;
+
+  // ---- Editor -----------------------------------------------------------------------------
+  protected readonly editingPack = computed(
+    () => this.visiblePacks().find(pack => pack.id === this.editingPackId()) ?? null,
+  );
+  protected readonly editingFactoryPack = computed(() => {
+    const pack = this.editingPack();
+    return pack && this.isFactoryPack(pack) ? pack : null;
   });
-  protected readonly defaultPackForSelectedRole = computed(() =>
-    this.visiblePacks().find(pack => this.packDefaultRole(pack) === this.selectedRole()),
-  );
-  protected readonly defaultRoleNotReported = computed(() =>
-    this.visiblePacks().some(pack => pack.defaultForRole === true && !this.packDefaultRole(pack)),
-  );
-  protected readonly defaultRoleInfoAvailable = computed(() =>
-    this.visiblePacks().some(
-      pack => pack.defaultForRole !== undefined && pack.defaultForRole !== null,
-    ),
-  );
-  protected readonly rolePermissionItems = computed(() => {
-    const codes = this.scopedRolePack()?.pack.permissions ?? [];
-    return this.permissionItems(codes);
+  protected readonly editorItems = computed(() => {
+    const hideGovernance = this.editingFactoryPack()?.key.toUpperCase() === 'ADMIN';
+    return this.browserItems()
+      .filter(item => !(hideGovernance && ADMIN_GOVERNANCE.has(item.code)))
+      .map(item => ({ ...item, locked: !this.capabilities.has(item.code) }));
   });
-  protected readonly selectedPermissionItems = computed(() =>
-    this.permissionItems(this.selectedPermissionCodes()),
+  protected readonly keyError = computed(() =>
+    this.fieldProblem(this.packKey(), KEY_MAX_LENGTH, 'keyTooLong'),
   );
+  protected readonly nameError = computed(() =>
+    this.fieldProblem(this.packNameInput(), NAME_MAX_LENGTH, 'nameTooLong'),
+  );
+  protected readonly descriptionError = computed(() =>
+    this.packDescriptionInput().trim().length > DESCRIPTION_MAX_LENGTH
+      ? this.i18n.t('organization.permissions.validation.descriptionTooLong')
+      : '',
+  );
+  protected readonly defaultRoleOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('organization.permissions.view.none') },
+    ...this.roleOptions(),
+  ]);
+  /** True when some permission of the catalogue is not held by the signed-in account. */
+  protected readonly hasLockedPermissions = computed(() =>
+    this.editorItems().some(item => item.locked),
+  );
+  protected readonly createFromOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('organization.permissions.view.createdFromEmpty') },
+    ...this.visiblePacks().map(pack => ({ value: pack.id, label: this.packName(pack) })),
+  ]);
+  protected readonly roleMenuItems = computed<GenericMenuItem[]>(() =>
+    this.roleOptions().map(option => ({ id: String(option.value), label: option.label })),
+  );
+  protected readonly fieldsLocked = computed(() => {
+    const pack = this.editingPack();
+    return !!pack && this.scope !== 'platform';
+  });
+
+  protected readonly detailItems = computed(() => {
+    const pack = this.detailPack();
+    return pack ? this.browserItems(new Set(pack.permissions)) : [];
+  });
+  protected readonly detailAreas = computed(() => {
+    const groups = new Map<string, { label: string; items: PermissionBrowserItem[] }>();
+    for (const item of this.detailItems()) {
+      const group = groups.get(item.area) ?? { label: item.areaLabel, items: [] };
+      group.items.push(item);
+      groups.set(item.area, group);
+    }
+    return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
+  });
+
   protected readonly deleteTitle = computed(() => {
     const pack = this.deleteTarget();
     return this.i18n.t('organization.permissions.deletePackTitle', {
       name: pack ? this.packName(pack) : '',
-    });
-  });
-  protected readonly editPermissionsDescription = computed(() => {
-    const pack = this.visiblePacks().find(item => item.id === this.editingPackId());
-    return this.i18n.t('organization.permissions.editPermissionsDescription', {
-      name: pack ? this.packName(pack) : this.packNameInput(),
     });
   });
   protected readonly defaultTitle = computed(() => {
@@ -261,16 +378,33 @@ export class PermissionsAdminPageComponent {
       role: this.roleLabel(this.defaultTargetRole()),
     }),
   );
-  protected readonly accountDirectoryLink = computed(() => {
-    if (this.scope === 'platform') return '/platform/accounts';
-    const slug =
-      this.route.snapshot.paramMap.get('slug') ??
-      this.route.pathFromRoot
-        .map(route => route.snapshot.paramMap.get('slug'))
-        .find(value => value !== null);
-    return slug ? `/o/${encodeURIComponent(slug)}/admin/users` : '/admin/users';
+  protected readonly selectedCountLabel = computed(() => {
+    const count = this.selectedCodes().size;
+    return this.i18n.t(
+      count === 1
+        ? 'organization.permissions.view.selectedCountOne'
+        : 'organization.permissions.view.selectedCount',
+      { count },
+    );
+  });
+  protected readonly editorTitle = computed(() => {
+    const pack = this.editingPack();
+    return pack
+      ? this.i18n.t('organization.permissions.view.editTitle', { name: this.packName(pack) })
+      : this.i18n.t('organization.permissions.view.createTitle');
   });
 
+  /** Packs and the pack editor are views of this route (`?view=`): they add their own crumbs. */
+  private readonly pageCrumbs = computed<PageCrumb[]>(() => {
+    this.queryParams();
+    return this.view() === 'editor' ? [{ label: this.editorTitle() }] : [];
+  });
+
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(this.pageCrumbs);
+  }
+
+  // ---- Labels -----------------------------------------------------------------------------
   protected roleLabel(role: PermissionRole): string {
     const key: Record<PermissionRole, string> = {
       STUDENT: 'organization.permissions.roles.student',
@@ -280,24 +414,6 @@ export class PermissionsAdminPageComponent {
       PLATFORM_SUPER_ADMIN: 'organization.permissions.roles.platformSuperAdmin',
     };
     return this.i18n.t(key[role]);
-  }
-
-  protected permissionItem(code: string): PermissionCatalogueItem | undefined {
-    return this.scopedCatalogue().find(item => item.code === code);
-  }
-
-  protected permissionLabel(code: string): string {
-    const item = this.permissionItem(code);
-    if (!item) return this.i18n.t('organization.permissions.unknownPermissionLabel');
-    if (this.i18n.lang() === 'en' && item.labelEn?.trim()) return item.labelEn;
-    return item.label || this.i18n.t('organization.permissions.unknownPermissionLabel');
-  }
-
-  protected permissionDescription(code: string): string {
-    const item = this.permissionItem(code);
-    if (!item) return '';
-    if (this.i18n.lang() === 'en' && item.descriptionEn?.trim()) return item.descriptionEn;
-    return item.description || '';
   }
 
   protected packName(pack: PermissionPack): string {
@@ -321,28 +437,12 @@ export class PermissionsAdminPageComponent {
     return spanishDescription?.length ? spanishDescription : (pack.description ?? '');
   }
 
-  protected scopeLabel(): string {
+  protected packTypeLabel(pack: PermissionPack): string {
     return this.i18n.t(
-      this.scope === 'platform'
-        ? 'organization.permissions.scopePlatform'
-        : 'organization.permissions.scopeOrganization',
+      this.isCustomPack(pack)
+        ? 'organization.permissions.view.typeCustom'
+        : 'organization.permissions.view.typeBase',
     );
-  }
-
-  protected packDefaultLabel(pack: PermissionPack): string {
-    const role = this.packDefaultRole(pack);
-    if (role) {
-      return this.i18n.t('organization.permissions.defaultForSpecificRole', {
-        role: this.roleLabel(role),
-      });
-    }
-    if (pack.defaultForRole === true) {
-      return this.i18n.t('organization.permissions.defaultForRole');
-    }
-    if (pack.defaultForRole === false) {
-      return this.i18n.t('organization.permissions.notDefaultForRole');
-    }
-    return this.i18n.t('organization.permissions.defaultUnavailable');
   }
 
   protected packDefaultRole(pack: PermissionPack): PermissionRole | undefined {
@@ -350,33 +450,25 @@ export class PermissionsAdminPageComponent {
       const role = pack.defaultForRole;
       return this.roleOptions().some(option => option.value === role) ? role : undefined;
     }
-    if (pack.defaultForRole !== true) return undefined;
-    return (
-      this.roleFromPack(pack) ?? (this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : undefined)
-    );
+    if (pack.defaultForRole === true) {
+      return (
+        this.roleFromPack(pack) ?? (this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : undefined)
+      );
+    }
+    // Organization accounts always get the base pack of their role, besides any custom default.
+    // Platform accounts only get the default that was configured.
+    const own =
+      this.scope === 'organization' && !this.isCustomPack(pack)
+        ? this.roleFromPack(pack)
+        : undefined;
+    return own && this.roleOptions().some(option => option.value === own) ? own : undefined;
   }
 
-  protected isDefaultPack(pack: PermissionPack): boolean {
-    return pack.defaultForRole === true || typeof pack.defaultForRole === 'string';
+  protected packPermissionCount(pack: PermissionPack): number {
+    return pack.permissions.filter(code => this.scopedCodes().has(code)).length;
   }
 
-  protected canSetPackDefault(pack: PermissionPack): boolean {
-    return this.canManage() && this.isCustomPack(pack) && pack.defaultForRole === false;
-  }
-
-  protected packPermissionItems(pack: PermissionPack): PermissionCatalogueItem[] {
-    return this.permissionItems(pack.permissions);
-  }
-
-  protected packPermissionCountLabel(count: number): string {
-    return this.i18n.t(
-      count === 1
-        ? 'organization.permissions.packPermissionCountOne'
-        : 'organization.permissions.packPermissionCountMany',
-      { count },
-    );
-  }
-
+  // ---- Rules ------------------------------------------------------------------------------
   protected isCustomPack(pack: PermissionPack): boolean {
     if (!this.packIsInScope(pack) || this.roleFromPack(pack)) return false;
     return this.scope === 'platform'
@@ -398,10 +490,10 @@ export class PermissionsAdminPageComponent {
     return this.canManage() && (this.isCustomPack(pack) || this.isFactoryPack(pack));
   }
 
-  protected readonly editingFactoryPack = computed(() => {
-    const id = this.editingPackId();
-    return this.visiblePacks().find(pack => pack.id === id && this.isFactoryPack(pack)) ?? null;
-  });
+  protected canSetPackDefault(pack: PermissionPack): boolean {
+    // The backend sends `null` (not `false`) for a pack that is not the default of any role.
+    return this.canManage() && this.isCustomPack(pack) && !pack.defaultForRole;
+  }
 
   protected packFromRow(row: GenericTableRow): PermissionPack | null {
     const id = row['packId'];
@@ -410,79 +502,142 @@ export class PermissionsAdminPageComponent {
       : null;
   }
 
-  protected changePackView(mode: ViewMode): void {
-    this.packViewMode.set(mode);
-    this.packPage.set(0);
-    this.packPageSize.set(mode === 'cards' ? 6 : 8);
-    try {
-      localStorage.setItem(this.packViewKey, mode);
-    } catch {
-      // The current view remains usable when browser storage is unavailable.
+  protected menuItems(pack: PermissionPack): GenericMenuItem[] {
+    const items: GenericMenuItem[] = [
+      { id: 'view', label: this.i18n.t('organization.permissions.view.viewDetail') },
+    ];
+    if (this.canEditPack(pack)) {
+      items.push({ id: 'edit', label: this.i18n.t('organization.permissions.editPack') });
+    }
+    if (this.canSetPackDefault(pack)) {
+      items.push({
+        id: 'default',
+        label: this.i18n.t('organization.permissions.setDefaultAction'),
+      });
+    }
+    if (this.canManage() && this.isCustomPack(pack)) {
+      items.push({
+        id: 'delete',
+        label: this.i18n.t('organization.permissions.deletePack'),
+        danger: true,
+      });
+    }
+    return items;
+  }
+
+  protected menuLabel(pack: PermissionPack): string {
+    return this.i18n.t('organization.permissions.view.actionsFor', { name: this.packName(pack) });
+  }
+
+  protected runMenu(pack: PermissionPack, item: GenericMenuItem): void {
+    switch (item.id) {
+      case 'view':
+        this.detailPack.set(pack);
+        break;
+      case 'edit':
+        this.startEdit(pack);
+        break;
+      case 'default':
+        this.requestDefault(pack);
+        break;
+      case 'delete':
+        this.requestDelete(pack);
+        break;
     }
   }
 
-  protected chooseRole(role: string): void {
-    if (this.roleOptions().some(option => option.value === role)) {
-      this.selectedRole.set(role as PermissionRole);
-    }
-  }
-
-  protected togglePermission(code: string, checked: boolean): void {
-    if (!this.scopedCodes().has(code)) return;
-    this.selectedPermissionCodes.update(current => {
-      const next = new Set(current);
-      if (checked) next.add(code);
-      else next.delete(code);
-      return [...next].sort((left, right) => left.localeCompare(right));
-    });
+  // ---- Navigation and editor --------------------------------------------------------------
+  protected closeDetail(): void {
+    this.detailPack.set(null);
   }
 
   protected startCreate(): void {
     if (!this.canManage()) return;
-    this.mutationError.set(null);
-    this.mutationSuccess.set(null);
-    this.cancelEdit();
-    this.packEditorOpen.set(true);
+    this.resetEditor();
+    this.openView('editor');
   }
 
   protected startEdit(pack: PermissionPack): void {
     if (!this.canEditPack(pack)) return;
-    this.mutationError.set(null);
-    this.mutationSuccess.set(null);
+    this.detailPack.set(null);
+    this.resetEditor();
     this.editingPackId.set(pack.id);
     this.packKey.set(pack.key);
     this.packNameInput.set(pack.name);
     this.packDescriptionInput.set(pack.description ?? '');
-    this.selectedPermissionCodes.set(
-      pack.permissions.filter(code => this.scopedCodes().has(code)).sort(),
-    );
-    this.packEditorOpen.set(true);
+    this.defaultRole.set(this.packDefaultRole(pack) ?? '');
+    this.selectedCodes.set(new Set(pack.permissions.filter(code => this.scopedCodes().has(code))));
+    this.openView('editor');
   }
 
-  protected cancelEdit(): void {
-    this.packEditorOpen.set(false);
-    this.editingPackId.set(null);
-    this.packKey.set('');
-    this.packNameInput.set('');
-    this.packDescriptionInput.set('');
-    this.selectedPermissionCodes.set([]);
+  protected leaveEditor(): void {
+    this.openView('packs');
+    this.resetEditor();
+  }
+
+  protected chooseCreateFrom(packId: string): void {
+    this.createFrom.set(packId);
+    const base = this.visiblePacks().find(pack => pack.id === packId);
+    this.selectedCodes.set(
+      new Set(
+        (base?.permissions ?? []).filter(
+          code => this.scopedCodes().has(code) && this.capabilities.has(code),
+        ),
+      ),
+    );
+  }
+
+  protected togglePermission(change: PermissionToggle): void {
+    if (!this.scopedCodes().has(change.code)) return;
+    // A permission the signed-in account does not hold is shown locked: it can be neither added nor removed.
+    if (!this.capabilities.has(change.code)) return;
+    this.selectedCodes.update(current => {
+      const next = new Set(current);
+      if (change.checked) next.add(change.code);
+      else next.delete(change.code);
+      return next;
+    });
+  }
+
+  protected toggleMany(change: PermissionBulkToggle): void {
+    this.selectedCodes.update(current => {
+      const next = new Set(current);
+      for (const code of change.codes) {
+        if (!this.capabilities.has(code)) continue;
+        if (change.checked) next.add(code);
+        else next.delete(code);
+      }
+      return next;
+    });
   }
 
   protected savePack(): void {
     if (!this.canManage() || this.savingPack()) return;
+    this.packSubmitted.set(true);
     const key = this.packKey().trim();
     const name = this.packNameInput().trim();
     const description = this.packDescriptionInput().trim();
-    const permissions = this.selectedPermissionCodes().filter(code => this.scopedCodes().has(code));
+    const permissions = [...this.selectedCodes()].filter(code => this.scopedCodes().has(code));
     const editingId = this.editingPackId();
     if ((!editingId && (!key || !name)) || permissions.length === 0) {
-      this.mutationError.set('organization.permissions.errors.required');
+      this.toast.error(this.i18n.t('organization.permissions.toasts.required'));
+      return;
+    }
+    if (key.length > KEY_MAX_LENGTH || name.length > NAME_MAX_LENGTH) {
+      this.toast.error(this.i18n.t('organization.permissions.toasts.tooLong'));
+      return;
+    }
+    if (description.length > DESCRIPTION_MAX_LENGTH) {
+      this.toast.error(this.i18n.t('organization.permissions.toasts.descriptionTooLong'));
+      return;
+    }
+    if (!editingId && this.visiblePacks().some(pack => pack.key === key)) {
+      this.toast.error(this.i18n.t('organization.permissions.toasts.duplicateKey'));
       return;
     }
 
-    this.mutationError.set(null);
-    this.mutationSuccess.set(null);
     this.savingPack.set(true);
+    let createdId: string | null = null;
     const operation: Observable<unknown> = editingId
       ? this.scope === 'platform'
         ? this.service
@@ -493,21 +648,41 @@ export class PermissionsAdminPageComponent {
               ),
             )
         : this.service.updatePackPermissions(this.scope, editingId, permissions)
-      : this.service.createPack(this.scope, { key, name, description, permissions });
-    operation.subscribe({
+      : this.service
+          .createPack(this.scope, { key, name, description, permissions })
+          .pipe(tap(pack => (createdId = pack.id)));
+    const editing = this.editingPack();
+    const wanted = (this.defaultRole() || null) as PermissionRole | null;
+    const current = editing ? (this.packDefaultRole(editing) ?? null) : null;
+    const withDefault = operation.pipe(
+      concatMap(result => {
+        const packId = editingId ?? (result as PermissionPack).id;
+        const canChange = !this.editingFactoryPack();
+        return canChange && wanted !== current
+          ? this.service.setPackDefault(this.scope, packId, wanted)
+          : of(null);
+      }),
+    );
+    withDefault.subscribe({
       next: () => {
         this.savingPack.set(false);
-        this.mutationSuccess.set(
-          editingId
-            ? 'organization.permissions.packUpdated'
-            : 'organization.permissions.packCreated',
+        this.toast.success(
+          this.i18n.t(
+            editingId
+              ? 'organization.permissions.toasts.packUpdated'
+              : 'organization.permissions.toasts.packCreated',
+          ),
         );
-        this.cancelEdit();
+        this.leaveEditor();
         this.packs.reload();
       },
       error: (error: unknown) => {
-        this.savingPack.set(false);
-        this.mutationError.set(mutationErrorKey(error));
+        // The pack exists but its default failed: go on editing it, so a retry never creates it twice.
+        if (createdId) {
+          this.editingPackId.set(createdId);
+          this.packs.reload();
+        }
+        this.fail(error, () => this.savingPack.set(false));
       },
     });
   }
@@ -515,31 +690,50 @@ export class PermissionsAdminPageComponent {
   protected resetFactoryPack(): void {
     const pack = this.editingFactoryPack();
     if (!this.canManage() || this.savingPack() || !pack) return;
-    this.mutationError.set(null);
-    this.mutationSuccess.set(null);
     this.savingPack.set(true);
     this.service.resetPackPermissions(pack.id).subscribe({
       next: () => {
         this.savingPack.set(false);
-        this.mutationSuccess.set('organization.permissions.packReset');
-        this.cancelEdit();
+        this.toast.success(this.i18n.t('organization.permissions.toasts.packReset'));
+        this.leaveEditor();
         this.packs.reload();
       },
-      error: (error: unknown) => {
-        this.savingPack.set(false);
-        this.mutationError.set(mutationErrorKey(error));
-      },
+      error: (error: unknown) => this.fail(error, () => this.savingPack.set(false)),
     });
   }
 
+  // ---- Delete and default -----------------------------------------------------------------
   protected requestDelete(pack: PermissionPack): void {
     if (!this.canManage() || !this.isCustomPack(pack)) return;
+    this.detailPack.set(null);
     this.deleteTarget.set(pack);
     this.deleteConfirmationOpen.set(true);
   }
 
+  protected confirmDelete(): void {
+    const pack = this.deleteTarget();
+    if (!pack || !this.canManage() || !this.isCustomPack(pack) || this.deletingPack()) return;
+    this.deletingPack.set(true);
+    this.service.deletePack(this.scope, pack.id).subscribe({
+      next: () => {
+        this.deletingPack.set(false);
+        this.deleteConfirmationOpen.set(false);
+        this.deleteTarget.set(null);
+        this.toast.success(this.i18n.t('organization.permissions.toasts.packDeleted'));
+        this.packs.reload();
+      },
+      error: (error: unknown) =>
+        this.fail(error, () => {
+          this.deletingPack.set(false);
+          this.deleteConfirmationOpen.set(false);
+          this.deleteTarget.set(null);
+        }),
+    });
+  }
+
   protected requestDefault(pack: PermissionPack): void {
     if (!this.canSetPackDefault(pack)) return;
+    this.detailPack.set(null);
     this.defaultTarget.set(pack);
     this.defaultTargetRole.set(this.selectedRole());
     this.defaultConfirmationOpen.set(true);
@@ -559,53 +753,107 @@ export class PermissionsAdminPageComponent {
   protected confirmDefault(): void {
     const pack = this.defaultTarget();
     if (!pack || !this.canSetPackDefault(pack) || this.settingDefault()) return;
-    this.mutationError.set(null);
-    this.mutationSuccess.set(null);
     this.settingDefault.set(true);
     this.service.setPackDefault(this.scope, pack.id, this.defaultTargetRole()).subscribe({
       next: () => {
         this.settingDefault.set(false);
         this.cancelDefault();
-        this.mutationSuccess.set('organization.permissions.defaultPackSet');
+        this.toast.success(this.i18n.t('organization.permissions.toasts.defaultSet'));
         this.packs.reload();
-        this.rolePack.reload();
       },
-      error: (error: unknown) => {
-        this.settingDefault.set(false);
-        this.cancelDefault();
-        this.mutationError.set(mutationErrorKey(error));
-      },
+      error: (error: unknown) =>
+        this.fail(error, () => {
+          this.settingDefault.set(false);
+          this.cancelDefault();
+        }),
     });
   }
 
-  protected confirmDelete(): void {
-    const pack = this.deleteTarget();
-    if (!pack || !this.canManage() || !this.isCustomPack(pack) || this.deletingPack()) return;
-    this.mutationError.set(null);
-    this.mutationSuccess.set(null);
-    this.deletingPack.set(true);
-    this.service.deletePack(this.scope, pack.id).subscribe({
-      next: () => {
-        this.deletingPack.set(false);
-        this.deleteConfirmationOpen.set(false);
-        this.deleteTarget.set(null);
-        if (this.editingPackId() === pack.id) this.cancelEdit();
-        this.mutationSuccess.set('organization.permissions.packDeleted');
-        this.packs.reload();
-      },
-      error: (error: unknown) => {
-        this.deletingPack.set(false);
-        this.deleteConfirmationOpen.set(false);
-        this.deleteTarget.set(null);
-        this.mutationError.set(mutationErrorKey(error));
-      },
-    });
+  protected readonly hasFilters = computed(
+    () =>
+      this.query().trim() !== '' || this.typeFilter().length > 0 || this.defaultFilter().length > 0,
+  );
+
+  protected clearFilters(): void {
+    this.query.set('');
+    this.typeFilter.set([]);
+    this.defaultFilter.set([]);
   }
 
   protected retry(): void {
     this.catalogue.reload();
     this.packs.reload();
-    this.rolePack.reload();
+  }
+
+  // ---- Helpers ----------------------------------------------------------------------------
+  private readonly touchedFields = signal<readonly string[]>([]);
+
+  /** A field reports its error once it was left, or after the first save attempt. */
+  protected shows(field: string): boolean {
+    return this.packSubmitted() || this.touchedFields().includes(field);
+  }
+
+  protected touch(field: string): void {
+    if (!this.touchedFields().includes(field)) this.touchedFields.update(list => [...list, field]);
+  }
+
+  private fieldProblem(value: string, max: number, tooLongKey: string): string {
+    const text = value.trim();
+    if (!text) {
+      return this.i18n.t('organization.permissions.validation.required');
+    }
+    return text.length > max
+      ? this.i18n.t(`organization.permissions.validation.${tooLongKey}`)
+      : '';
+  }
+
+  private openView(view: PageView): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { view } });
+  }
+
+  private fail(error: unknown, done: () => void): void {
+    done();
+    this.toast.error(this.i18n.t(mutationErrorKey(error)));
+  }
+
+  private resetEditor(): void {
+    this.packSubmitted.set(false);
+    this.touchedFields.set([]);
+    this.editingPackId.set(null);
+    this.packKey.set('');
+    this.packNameInput.set('');
+    this.packDescriptionInput.set('');
+    this.createFrom.set('');
+    this.defaultRole.set('');
+    this.selectedCodes.set(new Set<string>());
+  }
+
+  /** The catalogue names the owner service (`users-service`); the dictionary keys drop the suffix. */
+  private areaLabel(service: string): string {
+    const name = service.replace(/-service$/, '');
+    const key = `organization.permissions.services.${toCamel(name)}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
+  /** Catalogue items as the browser shows them, optionally limited to some codes. */
+  private browserItems(only?: ReadonlySet<string>): PermissionBrowserItem[] {
+    return this.scopedCatalogue()
+      .filter(item => !only || only.has(item.code))
+      .map(item => this.toBrowserItem(item));
+  }
+
+  private toBrowserItem(item: PermissionCatalogueItem): PermissionBrowserItem {
+    const english = this.i18n.lang() === 'en';
+    const labelEn = english ? item.labelEn?.trim() : undefined;
+    const descriptionEn = english ? item.descriptionEn?.trim() : undefined;
+    const label = labelEn?.length ? labelEn : item.label;
+    return {
+      code: item.code,
+      label: label.length ? label : this.i18n.t('organization.permissions.unknownPermissionLabel'),
+      description: descriptionEn?.length ? descriptionEn : item.description,
+      area: item.service,
+      areaLabel: this.areaLabel(item.service),
+    };
   }
 
   private packIsInScope(pack: PermissionPack): boolean {
@@ -625,10 +873,5 @@ export class PermissionsAdminPageComponent {
       'PLATFORM_SUPER_ADMIN',
     ];
     return roles.find(role => role === name);
-  }
-
-  private permissionItems(codes: readonly string[]): PermissionCatalogueItem[] {
-    const allowed = new Set(codes);
-    return this.scopedCatalogue().filter(item => allowed.has(item.code));
   }
 }

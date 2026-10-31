@@ -70,7 +70,18 @@ export class CohortXpTimelineComponent {
   readonly timeline = input<RoadmapXpTimeline>();
   /** The request was refused (403): there is nothing to retry. */
   readonly forbidden = input(false);
+  /** Name of the student the series belongs to; `null` for the whole cohort. */
+  readonly student = input<string | null>(null);
   readonly retry = output<void>();
+
+  /** The title names the student, so the series is never taken for the one of the cohort. */
+  protected readonly title = computed<string>(() => {
+    this.i18n.lang();
+    const student = this.student();
+    return student
+      ? this.i18n.t(`${KEYS}.studentTitle`, { name: student })
+      : this.i18n.t(`${KEYS}.title`);
+  });
 
   protected readonly chartHeight = CHART_HEIGHT;
 
@@ -85,11 +96,21 @@ export class CohortXpTimelineComponent {
     return view && view.kind !== 'ready' ? view.kind : null;
   });
 
+  /**
+   * The chart scale starts at 0, so a week with negative XP (a correction of one student) is drawn
+   * at 0; the table keeps the real value and the caption says so.
+   */
   protected readonly chartData = computed<GenericChartPoint[]>(() => {
     const view = this.view();
     return view?.kind === 'ready'
-      ? view.rows.map(row => ({ label: row.label, value: row.xp }))
+      ? view.rows.map(row => ({ label: row.label, value: Math.max(0, row.xp) }))
       : [];
+  });
+
+  /** Whether a week lost XP, which the chart cannot draw below 0. */
+  private readonly hasNegativeWeek = computed<boolean>(() => {
+    const view = this.view();
+    return view?.kind === 'ready' && view.rows.some(row => row.xp < 0);
   });
 
   /** The same weeks as the chart, with the week range and the active students beside the XP. */
@@ -102,8 +123,11 @@ export class CohortXpTimelineComponent {
     const columns: GenericTableColumn[] = [
       { key: 'week', header: this.i18n.t(`${KEYS}.weekColumn`) },
       { key: 'xp', header: this.i18n.t(`${KEYS}.xpColumn`), align: 'right' },
-      { key: 'active', header: this.i18n.t(`${KEYS}.activeColumn`), align: 'right' },
     ];
+    // One student has no active students to count.
+    if (!this.student()) {
+      columns.push({ key: 'active', header: this.i18n.t(`${KEYS}.activeColumn`), align: 'right' });
+    }
     const rows: GenericTableRow[] = view.rows.map(row => ({
       week: this.i18n.t(`${KEYS}.weekLabel`, { week: row.week, range: row.rangeText }),
       xp: whole.format(row.xp),
@@ -132,7 +156,14 @@ export class CohortXpTimelineComponent {
 
   protected readonly caption = computed<string>(() => {
     const params = this.periodParams();
-    return params ? this.i18n.t(`${KEYS}.caption`, params) : '';
+    const student = this.student();
+    if (!params) {
+      return '';
+    }
+    const caption = student
+      ? this.i18n.t(`${KEYS}.studentCaption`, { ...params, name: student })
+      : this.i18n.t(`${KEYS}.caption`, params);
+    return this.hasNegativeWeek() ? `${caption}. ${this.i18n.t(`${KEYS}.negativeNote`)}` : caption;
   });
 
   protected readonly generatedAt = computed<string>(() =>

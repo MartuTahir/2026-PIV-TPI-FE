@@ -22,6 +22,14 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
   PASTE_AFTER_FOCUS_LOSS: 'pasteAfterFocusLoss',
   SUDDEN_COMPLETION: 'suddenCompletion',
   TYPING_PACE_EXCEEDED: 'typingPaceExceeded',
+  EGRESS_TO_WATCHED_HOST: 'egressToWatchedHost',
+  LARGE_INSERTION: 'largeInsertion',
+  CUMULATIVE_EXTERNAL_PASTE: 'cumulativeExternalPaste',
+  SHARED_EXTERNAL_PASTE: 'sharedExternalPaste',
+  SHARED_DEVICE: 'sharedDevice',
+  LINEAR_AUTHORSHIP: 'linearAuthorship',
+  FIRST_RUN_SUCCESS: 'firstRunSuccess',
+  RETURN_THEN_BURST: 'returnThenBurst',
 };
 
 /**

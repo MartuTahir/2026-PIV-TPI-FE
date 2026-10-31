@@ -68,7 +68,7 @@ describe('TrustedDevicesApi', () => {
     const req = http.expectOne('/api/users/auth/trusted-devices/d1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ name: 'Notebook de casa' });
-    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ id: 'd1', name: 'Notebook de casa', last_used_at: '2026-10-02T10:00:00Z' });
 
     expect(item?.name).toBe('Notebook de casa');
@@ -83,7 +83,7 @@ describe('TrustedDevicesApi', () => {
     const req = http.expectOne('/api/users/auth/trusted-devices/d1');
     expect(req.request.method).toBe('DELETE');
     expect(req.request.body).toBeNull();
-    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(null, { status: 204, statusText: 'No Content' });
     expect(complete).toHaveBeenCalledOnce();
     expect(error).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe('TrustedDevicesApi', () => {
     const req = http.expectOne('/api/users/auth/trusted-devices');
     expect(req.request.method).toBe('DELETE');
     expect(req.request.body).toBeNull();
-    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(null, { status: 204, statusText: 'No Content' });
     expect(complete).toHaveBeenCalledOnce();
     expect(error).not.toHaveBeenCalled();
@@ -109,7 +109,7 @@ describe('TrustedDevicesApi', () => {
     const req = http.expectOne('/api/users/auth/trusted-devices/d1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ name });
-    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ id: 'd1', name: null });
 
     expect(item?.name).toBeNull();
@@ -177,12 +177,14 @@ describe('TrustedDevicesApi', () => {
     http.expectOne('/api/users/auth/trusted-devices').flush(null);
 
     expect(get).toHaveBeenCalledOnce();
-    expect(patch).toHaveBeenCalledExactlyOnceWith('/api/users/auth/trusted-devices/d1', {
-      name: null,
-    });
-    expect(remove.mock.calls).toEqual([
-      ['/api/users/auth/trusted-devices/d1'],
-      ['/api/users/auth/trusted-devices'],
+    expect(patch).toHaveBeenCalledOnce();
+    expect(patch.mock.calls[0].slice(0, 2)).toEqual([
+      '/api/users/auth/trusted-devices/d1',
+      { name: null },
+    ]);
+    expect(remove.mock.calls.map(([url]) => url)).toEqual([
+      '/api/users/auth/trusted-devices/d1',
+      '/api/users/auth/trusted-devices',
     ]);
   });
 });

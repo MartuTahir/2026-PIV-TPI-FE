@@ -14,6 +14,7 @@ const result = (over: Partial<AttemptResult> = {}): AttemptResult => ({
   grade: 60,
   submittedAt: null,
   items: [],
+  manuallyAdjusted: false,
   ...over,
 });
 
@@ -63,6 +64,15 @@ describe('attempt review', () => {
         { label: '1', text: 'y' },
         { label: '2', text: 'x' },
       ]);
+    });
+
+    it('shows a missing field of a pair or an ordering empty instead of "undefined"', () => {
+      expect(describeResponse('ORDERING', {}, { order: [undefined, 'x'] }, t)).toEqual([
+        { label: '1', text: '' },
+        { label: '2', text: 'x' },
+      ]);
+      const lines = describeResponse('MATCHING', {}, { pairs: [{ left: 'a' }] }, t);
+      expect(lines).toEqual([{ label: 'a', text: '' }]);
     });
 
     it('reads the pairs of a matching in the order of the left column', () => {

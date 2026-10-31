@@ -1,9 +1,14 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 
 /** Absolute path of the student's inventory and equip screen (`roadmap.routes.ts`). */
 export const STUDENT_INVENTORY_PATH = '/roadmap/student/inventory';
@@ -25,8 +30,8 @@ export const STUDENT_INVENTORY_PATH = '/roadmap/student/inventory';
         variant="secondary"
         size="sm"
         class="inventory-link"
-        [routerLink]="inventoryPath"
-        [queryParams]="{ course: courseId() }"
+        [routerLink]="inventoryPath()"
+        [queryParams]="inventoryQuery()"
       >
         <generic-icon name="bag" [size]="18" />
         <span>{{ 'inventoryLink.label' | t }}</span>
@@ -38,5 +43,19 @@ export class InventoryLinkComponent {
   /** Cohort id of the course whose inventory opens; the `course` query param of the page. */
   readonly courseId = input.required<string>();
 
-  protected readonly inventoryPath = STUDENT_INVENTORY_PATH;
+  /** Explicit world selection to restore on return; arbitrary return URLs are not accepted. */
+  readonly worldContext = input<{ roadmap?: string; group?: string }>();
+
+  protected readonly inventoryQuery = computed(() => {
+    const context = this.worldContext();
+    return {
+      course: this.courseId(),
+      ...(context?.roadmap ? { roadmap: context.roadmap } : {}),
+      ...(context?.group ? { group: context.group } : {}),
+    };
+  });
+  private readonly currentUrl = injectCurrentUrl();
+  protected readonly inventoryPath = computed(() =>
+    scopeOrganizationPath(organizationPathPrefix(this.currentUrl()), STUDENT_INVENTORY_PATH),
+  );
 }

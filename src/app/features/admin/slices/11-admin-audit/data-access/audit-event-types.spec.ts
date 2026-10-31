@@ -21,7 +21,7 @@ function textOf(key: string | null, dictionary: object = es): unknown {
 describe('audit event types', () => {
   it('eventLabelKey_knownType_returnsItsKeyAndTone', () => {
     // GIVEN / WHEN / THEN
-    expect(textOf(eventLabelKey('PARAMETER_CHANGED'))).toBe('Cambio de parámetro');
+    expect(textOf(eventLabelKey('PARAMETER_CHANGED'))).toBe('Actualización de parámetro');
     expect(eventTone('ADMIN_REVOKED')).toBe('danger');
   });
 
@@ -37,12 +37,18 @@ describe('audit event types', () => {
     expect(eventTone('constructor')).toBe('neutral');
   });
 
-  it('groupedCategories_containsExpectedSections', () => {
-    // GIVEN / WHEN
+  it('groupedCategories_offersOnlyTheEventsTheBackofficeAuditEmits', () => {
+    // GIVEN GET /backoffice/audit answers only parameter changes and definition creations: any
+    // other type alone returns an empty page (AuditHistoryFilter.canMatch), so offering it would
+    // read as "nothing happened" when the event is simply not recorded
+
+    // WHEN
     const names = GROUPED_EVENT_CATEGORIES.map(category => textOf(category.nameKey));
+    const types = GROUPED_EVENT_CATEGORIES.flatMap(category => category.events.map(e => e.value));
 
     // THEN
-    expect(names).toEqual(['Parámetros', 'Seguridad y accesos', 'Credenciales', 'Sistema y DLT']);
+    expect(names).toEqual(['Parámetros']);
+    expect(types).toEqual(['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED']);
   });
 
   it('groupedCategories_everyOption_hasANameInBothLanguages', () => {
@@ -50,7 +56,7 @@ describe('audit event types', () => {
     const options = GROUPED_EVENT_CATEGORIES.flatMap(category => category.events);
 
     // WHEN / THEN
-    expect(options.length).toBe(14);
+    expect(options.length).toBe(2);
     for (const option of options) {
       expect(option.labelKey).toBe(eventLabelKey(option.value) ?? '');
       expect(typeof textOf(option.labelKey, es)).toBe('string');
