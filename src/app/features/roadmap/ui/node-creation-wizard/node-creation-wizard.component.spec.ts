@@ -253,7 +253,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('detail');
     fixture.detectChanges();
 
-    expect(text(fixture)).toContain('Desafío del Motor');
+    expect(text(fixture)).toContain(es.challengePool.label);
     expect(text(fixture)).toContain('250 XP');
   });
 
@@ -518,7 +518,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     });
     fixture.detectChanges();
     expect(text(fixture)).toContain('No se pudieron cargar los desafíos');
-    expect(text(fixture)).toContain('El servicio de desafíos no respondió');
+    expect(text(fixture)).toContain('No pudimos cargar los desafíos');
     expect(text(fixture)).not.toMatch(/Motor|backend/i);
     expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
   });

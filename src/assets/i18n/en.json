@@ -14816,21 +14816,21 @@
     "carousel": {}
   },
   "challengePool": {
-    "label": "Engine challenge",
+    "label": "Challenge",
     "placeholder": "Pick the challenge…",
-    "loading": "Loading the Engine challenges",
+    "loading": "Loading the available challenges",
     "errorTitle": "The challenges could not be loaded",
-    "errorKeep": "We could not connect to the challenges service. The linked challenge will not change until the connection is back.",
-    "errorRetry": "The challenges service did not answer. Try again to pick a challenge.",
+    "errorKeep": "We could not load the challenges. The linked challenge will not change until the connection is back.",
+    "errorRetry": "We could not load the challenges. Try again to pick one.",
     "retry": "Retry",
     "emptyTitle": "No challenges available",
-    "emptyBody": "The Engine catalog has no challenges of this type. Create one in the Engine and search again.",
+    "emptyBody": "There are no challenges of this type yet. Create one and search again.",
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived in the catalog",
     "untitled": "Untitled challenge",
-    "required": "The Engine challenge is required.",
-    "blocked": "Pick an Engine challenge to continue.",
+    "required": "You have to pick a challenge.",
+    "blocked": "Pick a challenge to continue.",
     "toggle": "Toggle challenges list",
     "emptyFilter": "No challenges found matching the search",
     "clear": "Clear the search",
@@ -21336,7 +21336,7 @@
     },
     "kindDesc": {
       "node": "A content or challenge inside a unit.",
-      "section": "A new roadmap unit, with its biome."
+      "section": "A new unit of the map, with its biome."
     },
     "next": "Next →",
     "sectionFormTitle": "Unit data",
@@ -21364,8 +21364,8 @@
     },
     "typeDesc": {
       "theory": "Reading material with an external link, with no assessment or XP.",
-      "theoretical-challenge": "Theoretical questions; it needs a challenge from the Engine catalog.",
-      "practical-challenge": "Practical exercise; it needs a challenge from the Engine catalog.",
+      "theoretical-challenge": "Theoretical questions; it needs a theoretical challenge from the catalog.",
+      "practical-challenge": "Practical exercise; it needs a practical challenge from the catalog.",
       "boss": "Exam: runs a catalog challenge and withholds results until it closes.",
       "milestone": "Progress mark (not selectable in the assistant)."
     },
@@ -21670,8 +21670,8 @@
       "existing": "Existing challenge",
       "new": "New challenge"
     },
-    "newChallengeTitle": "A new challenge is authored in the Motor",
-    "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
+    "newChallengeTitle": "A new challenge is created from the catalog",
+    "newChallengeBody": "We take you to create it with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
     "challengeOpening": "Opening the challenge editor…",
     "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
     "scopeTitle": "Scope of these changes",
@@ -21679,7 +21679,7 @@
     "xp": "{{ xp }} XP",
     "minutesPerAttempt": "Minutes per attempt.",
     "header": {
-      "breadcrumbRoot": "Roadmap editor",
+      "breadcrumbRoot": "Course map editor",
       "breadcrumbNode": "Challenge node",
       "nodeBadge": "Challenge node",
       "unsavedBadge": "Unsaved changes"
@@ -21739,7 +21739,7 @@
           "description": "Grades the submission and drafts feedback when the student finishes."
         }
       },
-      "rolesPending": "The assistants are saved with the node: the challenge applies them in the Motor."
+      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it."
     },
     "prerequisites": {
       "heading": "Prerequisites to unlock",
@@ -21852,7 +21852,7 @@
     "defaultHeading": "Edit",
     "title": "Title",
     "nodeName": "Node name",
-    "nodeNameHint": "Students see this name on the roadmap map.",
+    "nodeNameHint": "Students see this name on the course map.",
     "linkedChallengeNameHint": "Takes the challenge title when linked; you can change it.",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
@@ -21878,7 +21878,7 @@
     "resourceUrl": "Resource URL",
     "materialsLoading": "Loading the materials of the unit",
     "materialsErrorTitle": "The materials could not be loaded",
-    "materialsErrorBody": "The files service did not answer. The linked material stays unchanged until the connection is back.",
+    "materialsErrorBody": "We could not read the course files. The linked material stays unchanged until the connection is back.",
     "wizardMaterialsErrorBody": "We could not load the available materials. Try again to link a resource.",
     "retry": "Retry",
     "unmatchedTitle": "Unit without a section in Subjects",
@@ -21896,7 +21896,7 @@
     "livesHint": "Consume a life: every attempt spends one of the student's lives. Life recovery: the challenge gives lives back instead of spending them.",
     "usesAi": "Uses AI",
     "usesAiHint": "The course AI assists the student in this node. It is saved per node, not per challenge.",
-    "usesAiDisabledHint": "The course has AI disabled: enable it in the cohort settings to use it on the node.",
+    "usesAiDisabledHint": "AI is disabled for this course. Ask whoever manages the course to enable it to use it on the node.",
     "available": "Available",
     "challengeArchivedTitle": "This challenge was archived and is no longer available",
     "challengeArchivedBody": "Students can no longer take it. Pick another challenge and tick “Available” so the node is enabled again.",
@@ -22063,7 +22063,8 @@
       "none": "Directly in the unit",
       "required": "Choose the unit the node goes in.",
       "position": "Position",
-      "positionHint": "Where the node goes inside the chosen unit."
+      "positionHint": "Where the node goes inside the chosen unit.",
+      "noSections": "This course has no units yet: create one before adding the node."
     }
   },
   "courseEditor": {
@@ -22323,8 +22324,8 @@
     "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
-    "challengeCreatedOk": "Challenge “{{ name }}” successfully created in the Motor",
-    "challengeUpdatedOk": "Challenge “{{ name }}” successfully updated in the Motor",
+    "challengeCreatedOk": "Challenge “{{ name }}” created successfully",
+    "challengeUpdatedOk": "Challenge “{{ name }}” updated successfully",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
     "removeResourceConfirmAria": "Confirm deleting the material {{ name }}",
@@ -26219,7 +26220,7 @@
     "help": {
       "nodeName": {
         "title": "Node name",
-        "step1": "The node name is what your students see on this course’s roadmap map.",
+        "step1": "The node name is what your students see on the course map.",
         "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
         "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
       }

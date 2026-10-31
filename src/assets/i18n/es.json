@@ -14816,21 +14816,21 @@
     "carousel": {}
   },
   "challengePool": {
-    "label": "Desafío del Motor",
+    "label": "Desafío",
     "placeholder": "Elegí el desafío…",
-    "loading": "Cargando los desafíos del Motor",
+    "loading": "Cargando los desafíos disponibles",
     "errorTitle": "No se pudieron cargar los desafíos",
-    "errorKeep": "No pudimos conectar con el servicio de desafíos. El desafío vinculado no se modificará hasta que se restablezca la conexión.",
-    "errorRetry": "El servicio de desafíos no respondió. Volvé a intentar para poder elegir un desafío.",
+    "errorKeep": "No pudimos cargar los desafíos. El desafío vinculado no se modificará hasta que vuelva la conexión.",
+    "errorRetry": "No pudimos cargar los desafíos. Volvé a intentar para poder elegir uno.",
     "retry": "Reintentar",
     "emptyTitle": "Sin desafíos disponibles",
-    "emptyBody": "El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor y volvé a buscar.",
+    "emptyBody": "Todavía no hay desafíos de este tipo. Creá uno y volvé a buscar.",
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "currentArchived": "Desafío dado de baja en el catálogo",
     "untitled": "Desafío sin título",
-    "required": "El desafío del Motor es obligatorio.",
-    "blocked": "Elegí un desafío del Motor para continuar.",
+    "required": "Tenés que elegir un desafío.",
+    "blocked": "Elegí un desafío para continuar.",
     "toggle": "Desplegar lista de desafíos",
     "emptyFilter": "No se encontraron desafíos que coincidan con la búsqueda",
     "clear": "Borrar la búsqueda",
@@ -21336,7 +21336,7 @@
     },
     "kindDesc": {
       "node": "Un contenido o desafío dentro de una unidad.",
-      "section": "Una unidad nueva del roadmap, con su bioma."
+      "section": "Una unidad nueva del mapa, con su bioma."
     },
     "next": "Siguiente →",
     "sectionFormTitle": "Datos de la unidad",
@@ -21364,8 +21364,8 @@
     },
     "typeDesc": {
       "theory": "Material de lectura con enlace externo, sin evaluación ni XP.",
-      "theoretical-challenge": "Preguntas teóricas; requiere un desafío del catálogo del Motor.",
-      "practical-challenge": "Ejercicio práctico; requiere un desafío del catálogo del Motor.",
+      "theoretical-challenge": "Preguntas teóricas; necesita un desafío teórico del catálogo.",
+      "practical-challenge": "Ejercicio práctico; necesita un desafío práctico del catálogo.",
       "boss": "Examen: se rinde con un desafío del catálogo y resultados ocultos hasta el cierre.",
       "milestone": "Marca de avance (no seleccionable en el asistente)."
     },
@@ -21670,8 +21670,8 @@
       "existing": "Desafío existente",
       "new": "Desafío nuevo"
     },
-    "newChallengeTitle": "El desafío nuevo se crea en el Motor",
-    "newChallengeBody": "Te llevamos al Motor con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
+    "newChallengeTitle": "El desafío nuevo se crea desde el catálogo",
+    "newChallengeBody": "Te llevamos a crearlo con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
     "challengeOpening": "Abriendo el editor de desafíos…",
     "challengeAuthoringUnavailable": "No podés crear desafíos con tu rol actual. Podés elegir uno existente.",
     "scopeTitle": "Alcance de estos cambios",
@@ -21739,7 +21739,7 @@
           "description": "Evalúa la entrega y propone una devolución cuando el alumno termina."
         }
       },
-      "rolesPending": "Los asistentes se guardan con el nodo: el desafío los aplica en el Motor."
+      "rolesPending": "Los asistentes se guardan con el nodo: el desafío los usa cuando el alumno lo abre."
     },
     "prerequisites": {
       "heading": "Prerrequisitos para desbloquear",
@@ -21852,7 +21852,7 @@
     "defaultHeading": "Editar",
     "title": "Título",
     "nodeName": "Nombre del nodo",
-    "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del roadmap.",
+    "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del curso.",
     "linkedChallengeNameHint": "Toma el título del desafío al enlazarlo; podés cambiarlo.",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
@@ -21878,7 +21878,7 @@
     "resourceUrl": "URL del recurso",
     "materialsLoading": "Cargando los materiales de la unidad",
     "materialsErrorTitle": "No se pudieron cargar los materiales",
-    "materialsErrorBody": "El servicio de archivos no respondió. El material vinculado se mantiene sin cambios hasta que se restablezca la conexión.",
+    "materialsErrorBody": "No pudimos leer los archivos del curso. El material vinculado se mantiene sin cambios hasta que vuelva la conexión.",
     "wizardMaterialsErrorBody": "No pudimos cargar los materiales disponibles. Intentá nuevamente para poder asociar un recurso.",
     "retry": "Reintentar",
     "unmatchedTitle": "Unidad sin sección en Materias",
@@ -21896,7 +21896,7 @@
     "livesHint": "Consume vida: cada intento gasta una vida del alumno. Recuperación de vida: el desafío devuelve vidas en vez de gastarlas.",
     "usesAi": "Usa IA",
     "usesAiHint": "La IA del curso acompaña al alumno en este nodo. Se guarda por nodo, no por desafío.",
-    "usesAiDisabledHint": "El curso tiene la IA deshabilitada: activala en la configuración de la cohorte para poder usarla en el nodo.",
+    "usesAiDisabledHint": "La IA está deshabilitada en este curso. Pedile a quien administra el curso que la active para poder usarla en el nodo.",
     "available": "Disponible",
     "challengeArchivedTitle": "Este desafío fue dado de baja y ya no está disponible",
     "challengeArchivedBody": "Los alumnos ya no lo pueden hacer. Elegí otro desafío y marcá «Disponible» para que el nodo vuelva a estar habilitado.",
@@ -22063,7 +22063,8 @@
       "none": "Directamente en la unidad",
       "required": "Elegí la unidad donde va el nodo.",
       "position": "Posición",
-      "positionHint": "Dónde va el nodo dentro de la unidad elegida."
+      "positionHint": "Dónde va el nodo dentro de la unidad elegida.",
+      "noSections": "Este curso todavía no tiene unidades: creá una antes de agregar el nodo."
     }
   },
   "courseEditor": {
@@ -22323,8 +22324,8 @@
     "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
-    "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito en el Motor",
-    "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito en el Motor",
+    "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito",
+    "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
     "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
@@ -26219,7 +26220,7 @@
     "help": {
       "nodeName": {
         "title": "Nombre del nodo",
-        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del roadmap de este curso.",
+        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del curso.",
         "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
         "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
       }

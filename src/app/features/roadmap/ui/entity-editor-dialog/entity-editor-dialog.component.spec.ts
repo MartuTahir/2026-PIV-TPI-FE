@@ -1485,7 +1485,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     });
     fixture.detectChanges();
     expect(text()).toContain('No se pudieron cargar los desafíos');
-    expect(text()).toContain('No pudimos conectar con el servicio de desafíos');
+    expect(text()).toContain('No pudimos cargar los desafíos');
     expect(text()).not.toContain('El Motor no respondió');
     expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
     // The callout is not a second live region inside it.
