@@ -81,9 +81,9 @@ describe('CohortIntegrityPageComponent', () => {
         {
           provide: CohortGradesService,
           useValue: {
-            gradebook: () => ({
-              value: () => ({ columns: columns() }),
-              isLoading: () => false,
+            gradebook: (): object => ({
+              value: (): object => ({ columns: columns() }),
+              isLoading: (): boolean => false,
             }),
           },
         },
