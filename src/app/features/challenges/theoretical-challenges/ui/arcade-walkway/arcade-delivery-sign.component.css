@@ -543,3 +543,50 @@
     border-image-width: 0 48px;
   }
 }
+
+:host(.art[data-scene='JAPAN']) {
+  --japan-panel-width: min(45rem, 96cqw, (100cqh - 2rem) * 4 / 3);
+
+  top: 1rem;
+  box-sizing: border-box;
+  width: var(--japan-panel-width);
+  height: calc(var(--japan-panel-width) * 3 / 4);
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  align-content: center;
+  padding: calc(var(--japan-panel-width) * 0.31) calc(var(--japan-panel-width) * 0.24)
+    calc(var(--japan-panel-width) * 0.16);
+  gap: 0.5rem;
+  background: var(--sign-art-board) center / contain no-repeat;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+  animation: none;
+}
+
+:host(.art[data-scene='JAPAN'])::before,
+:host(.art[data-scene='JAPAN'])::after {
+  display: none;
+}
+
+:host(.art[data-scene='JAPAN']) .sign-title {
+  position: absolute;
+  top: calc(var(--japan-panel-width) * 0.255);
+  left: 50%;
+  display: block;
+  width: 38%;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  color: var(--walk-ink);
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+}

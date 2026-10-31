@@ -44,6 +44,9 @@ export const DEV_PIRATE_ISLAND_ATTEMPT_ID = 'dev-arcade-pirate-island';
 /** The cliffs quiz again, in the Japan world (HU74, spike). */
 export const DEV_JAPAN_ATTEMPT_ID = 'dev-arcade-japan';
 
+/** Long prose and options for Japan panel layout checks in development only. */
+export const DEV_JAPAN_LONG_ATTEMPT_ID = 'dev-arcade-japan-long';
+
 /** The cyberpunk quiz again, in the zombie world (HU74, spike). */
 export const DEV_ZOMBIE_ATTEMPT_ID = 'dev-arcade-zombie';
 
@@ -93,6 +96,7 @@ export const DEV_ATTEMPT_LINKS: readonly { id: string; label: string }[] = [
   { id: DEV_LAVA_ATTEMPT_ID, label: 'Probar arcade: infierno (dev)' },
   { id: DEV_SPACE_ATTEMPT_ID, label: 'Probar arcade: espacio (dev)' },
   { id: DEV_PIRATE_ISLAND_ATTEMPT_ID, label: 'Probar arcade: isla pirata (dev)' },
+  { id: DEV_JAPAN_LONG_ATTEMPT_ID, label: 'Probar arcade: Japan long content (dev)' },
   { id: DEV_JAPAN_ATTEMPT_ID, label: 'Probar arcade: japón (dev)' },
   { id: DEV_ZOMBIE_ATTEMPT_ID, label: 'Probar arcade: apocalipsis zombie (dev)' },
   { id: DEV_PYRAMIDS_ATTEMPT_ID, label: 'Probar arcade: desierto (dev)' },

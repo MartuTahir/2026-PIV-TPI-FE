@@ -40,7 +40,9 @@ export const JAPAN_SCENE: SceneArt = {
     accentInk: '#fff6ea',
     // The paper board and the red ribbon of the pack's shrine palette, framed in wood.
     art: {
-      board: `${ART}/japan/props/sign-board.png`,
+      board: `${ART}/japan/shrine/ui/confirmation_panel.png`,
+      question: `${ART}/japan/shrine/ui/question_panel.png`,
+      resultsBoard: `${ART}/japan/shrine/ui/results_panel.png`,
       boardSlice: 12,
       ribbon: `${ART}/japan/props/sign-ribbon.png`,
       ribbonSlice: 20,

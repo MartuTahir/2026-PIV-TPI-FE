@@ -389,6 +389,22 @@
           [sprite]="spriteStyle(player().idle)"
           (finished)="finishSpecialFinale()"
         />
+      } @else if (art().key === 'JAPAN') {
+        <app-arcade-japan-finale
+          [style.left.px]="doorX()"
+          [style.bottom]="'var(--floor)'"
+          [style.visibility]="submitted() && !rescueActive() ? 'hidden' : null"
+          [active]="rescueActive()"
+          [submitted]="submitted()"
+          [sceneWidth]="viewportWidth()"
+          [sceneHeight]="viewportHeight()"
+          [anchorScreenX]="doorX() - cameraX()"
+          [petOffset]="playerX() - doorX()"
+          [petSize]="(playerSize() * viewportHeight()) / 100"
+          [ground]="playerGround()"
+          [sprite]="spriteStyle(player().idle)"
+          (finished)="finishSpecialFinale()"
+        />
       } @else {
         <img
           class="finale"
@@ -553,6 +569,9 @@
       tabindex="-1"
       (keydown.escape)="closeDialog()"
     >
+      @if (art().key === 'PIRATE_ISLAND') {
+        <span class="pirate-frame-footer" aria-hidden="true"></span>
+      }
       <!-- The ribbon of the scene's sign says which question this is; the label above says it too. -->
       <h3 class="dialog-ribbon" aria-hidden="true">
         {{
@@ -655,7 +674,8 @@
         art().key === 'CYBERPUNK' ||
         art().key === 'CEMETERY' ||
         art().key === 'SNOW' ||
-        art().key === 'PIRATE_ISLAND'
+        art().key === 'PIRATE_ISLAND' ||
+        art().key === 'JAPAN'
       "
       [attr.data-scene]="art().key"
       tabindex="-1"
@@ -668,7 +688,7 @@
       [style.--sign-outline]="art().sign.outline ?? art().sign.edge"
       [style.--sign-accent]="art().sign.accent"
       [style.--sign-accent-ink]="art().sign.accentInk"
-      [style.--sign-art-board]="signArt('resultsBoard')"
+      [style.--sign-art-board]="art().key === 'JAPAN' ? signArt('board') : signArt('resultsBoard')"
       [style.--sign-art-ribbon]="signArt('resultsRibbon')"
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
@@ -795,7 +815,8 @@
         art().key === 'CYBERPUNK' ||
         art().key === 'CEMETERY' ||
         art().key === 'SNOW' ||
-        art().key === 'PIRATE_ISLAND'
+        art().key === 'PIRATE_ISLAND' ||
+        art().key === 'JAPAN'
       "
       [attr.data-scene]="art().key"
       class="finish-sign"
