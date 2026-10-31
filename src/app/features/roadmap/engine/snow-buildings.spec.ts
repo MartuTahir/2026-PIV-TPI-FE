@@ -4,6 +4,23 @@ import { SNOW_KIT } from '../domain/world-gen/snow-kit';
 import { fitSnowBuilding, stripSnowBuildingScenery } from './snow-buildings';
 
 describe('snow building placement', () => {
+  it('preserves ornaments parented to architecture even when their names match exterior props', () => {
+    const group = new THREE.Group();
+    const portal = new THREE.Group();
+    portal.name = 'Portal_jamba';
+    for (const name of ['Antorcha_mural', 'Estandarte_portal', 'Valla_balcon']) {
+      const ornament = new THREE.Group();
+      ornament.name = name;
+      portal.add(ornament);
+    }
+    group.add(portal);
+    stripSnowBuildingScenery(group, SNOW_KIT.castle);
+    expect(portal.children.map(object => object.name)).toEqual([
+      'Antorcha_mural',
+      'Estandarte_portal',
+      'Valla_balcon',
+    ]);
+  });
   it.each([
     [SNOW_KIT.annex, 1.92],
     [SNOW_KIT.tower, 2.28],

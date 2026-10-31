@@ -11,10 +11,11 @@ interface Part {
   side: number;
 }
 
-/** Stylized, articulated animals share eleven draw calls across all three rinks. */
+/** Parts are described first, then instance buffers are allocated from the complete layout. */
 export function buildSnowWildlife(
   owner: SnowResources,
   ponds: readonly THREE.Vector2[],
+  groundAt: (x: number, z: number) => number = () => -0.42,
 ): {
   group: THREE.Group;
   update(dt: number, reducedMotion: boolean): void;
@@ -32,26 +33,41 @@ export function buildSnowWildlife(
     name: string,
     shape: THREE.BufferGeometry,
     surface: THREE.Material,
-    count: number,
-  ): THREE.InstancedMesh => owner.batch(group, name, shape, surface, count);
-  const bears = batch('polar-bears', sphere, white, 36);
-  const heads = batch('polar-bear-heads', sphere, white, 18);
-  const penguins = batch('penguins', sphere, black, 9);
-  const flippers = batch('penguin-flippers', sphere, black, 18);
-  const details = batch('wildlife-eyes', sphere, black, 80);
-  const bellies = batch('penguin-bellies', sphere, white, 72);
-  const scarves = batch('wildlife-scarves', box, owner.surface(0xe67e79), 36);
-  const boots = batch('skating-boots', box, owner.surface(0xd5723e), 30);
-  const blades = batch('skate-blades', box, owner.surface(0xc2e5f2), 30);
-  const beaks = batch('penguin-beaks', beak, owner.surface(0xffb44a), 9);
-  const ice = batch(
+  ): THREE.InstancedMesh => owner.batch(group, name, shape, surface, 0);
+  const bears = batch('polar-bears', sphere, white);
+  const heads = batch('polar-bear-heads', sphere, white);
+  const penguins = batch('penguins', sphere, black);
+  const flippers = batch('penguin-flippers', sphere, black);
+  const details = batch('wildlife-eyes', sphere, black);
+  const bellies = batch('penguin-bellies', sphere, white);
+  const scarves = batch('wildlife-scarves', box, owner.surface(0xe67e79));
+  const boots = batch('skating-boots', box, owner.surface(0xd5723e));
+  const blades = batch('skate-blades', box, owner.surface(0xc2e5f2));
+  const beaks = batch('penguin-beaks', beak, owner.surface(0xffb44a));
+  const ice = owner.batch(
+    group,
     'skating-ponds',
     rink,
     owner.material(new THREE.MeshStandardMaterial({ color: 0x79bfd6, roughness: 0.25 })),
-    3,
+    ponds.length,
   );
+  // A tapered snow bank overlaps the ice and extends below the sloping ground around its rim.
+  const banks = owner.batch(
+    group,
+    'skating-pond-banks',
+    owner.geometry(new THREE.CylinderGeometry(1, 1.22, 1, 40)),
+    owner.surface(0xc9ddec),
+    ponds.length,
+  );
+  const staticMeshes = new Set([ice, banks]);
   const counts = new Map<THREE.InstancedMesh, number>();
-  const actors: { parts: Part[]; pond: THREE.Vector2; phase: number; bear: boolean }[] = [];
+  const actors: {
+    parts: Part[];
+    pond: THREE.Vector2;
+    surface: number;
+    phase: number;
+    bear: boolean;
+  }[] = [];
   const add = (
     parts: Part[],
     mesh: THREE.InstancedMesh,
@@ -76,7 +92,12 @@ export function buildSnowWildlife(
     });
   };
   ponds.forEach((pond, pondIndex) => {
-    owner.put(ice, pondIndex, pond.x, -0.48, pond.y, 6, 1, 5);
+    const ground = groundAt(pond.x, pond.y);
+    const surface = ground + 0.04;
+    const bottom = ground - 1;
+    const bankTop = surface - 0.17;
+    owner.put(ice, pondIndex, pond.x, surface - 0.1, pond.y, 6, 1, 5);
+    owner.put(banks, pondIndex, pond.x, (bottom + bankTop) / 2, pond.y, 6, bankTop - bottom, 5);
     for (let i = 0; i < 4; i++) {
       const bear = i === 0;
       const parts: Part[] = [];
@@ -115,12 +136,19 @@ export function buildSnowWildlife(
       add(parts, scarves, 0, neck, bear ? 0.73 : 0, bear ? 1 : 0.65, 0.16, bear ? 0.5 : 0.57);
       add(parts, scarves, 0.35, neck - 0.25, 0.25, 0.18, 0.45, 0.1, 'scarf', 1);
       add(parts, scarves, 0.35, neck - 0.45, 0.15, 0.18, 0.32, 0.1, 'scarf', -1);
-      actors.push({ parts, pond, phase: (i * Math.PI) / 2 + pondIndex, bear });
+      actors.push({ parts, pond, surface, phase: (i * Math.PI) / 2 + pondIndex, bear });
     }
   });
   for (const mesh of group.children as THREE.InstancedMesh[]) {
-    mesh.count = mesh === ice ? ponds.length : (counts.get(mesh) ?? 0);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (!staticMeshes.has(mesh)) {
+      mesh.count = counts.get(mesh) ?? 0;
+      // No GPU allocation has occurred yet; this exact buffer replaces the empty layout placeholder.
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(
+        new Float32Array(mesh.count * 16),
+        16,
+      );
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    }
     mesh.frustumCulled = false;
   }
   const root = new THREE.Object3D();
@@ -129,7 +157,9 @@ export function buildSnowWildlife(
   const pivot = new THREE.Vector3();
   const turn = new THREE.Euler();
   let elapsed = 0;
+  let poseReady = false;
   const update = (dt: number, reducedMotion: boolean): void => {
+    if (poseReady && (reducedMotion || dt <= 0)) return;
     // Freeze the complete pose for reduced motion; clamp tab-resume deltas to avoid a sudden jump.
     if (!reducedMotion) elapsed += Math.min(Math.max(dt, 0), 0.1);
     for (const actor of actors) {
@@ -144,7 +174,7 @@ export function buildSnowWildlife(
       const jump = Math.sin(spin * Math.PI) * 0.35;
       root.position.set(
         actor.pond.x + Math.cos(t) * rx,
-        -0.27 + jump,
+        actor.surface + 0.11 + jump,
         actor.pond.y + Math.sin(t) * rz,
       );
       root.rotation.set(
@@ -183,7 +213,8 @@ export function buildSnowWildlife(
       }
     }
     for (const mesh of group.children as THREE.InstancedMesh[])
-      mesh.instanceMatrix.needsUpdate = true;
+      if (!staticMeshes.has(mesh)) mesh.instanceMatrix.needsUpdate = true;
+    poseReady = true;
   };
   update(0, true);
   return { group, update };

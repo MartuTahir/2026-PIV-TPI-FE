@@ -17,9 +17,15 @@ export function stripSnowBuildingScenery(group: THREE.Group, model: string): voi
   const scenery: THREE.Object3D[] = [];
   const detachedProps =
     /^(Isla|Puente|Grua|Caja|Barril|Valla|Totem|Antorcha|Chemin|Pierre|Estandarte)_/i;
+  const architecture =
+    /^(Santuario|Capilla|Altar|Balcon|Bastion|Torre|Muralla|Faro|Aguja|Portal|Pilar|Entrada)_/i;
   group.traverse(object => {
-    if (detachedProps.test(object.name) || object.name.startsWith('Escalera_larguero'))
-      scenery.push(object);
+    if (!detachedProps.test(object.name) && !object.name.startsWith('Escalera_larguero')) return;
+    // Exterior ground props in the shipped exports are flat siblings. Attached ornaments belong
+    // to their architectural parent; a matching name alone must never detach them.
+    for (let parent = object.parent; parent && parent !== group; parent = parent.parent)
+      if (architecture.test(parent.name)) return;
+    scenery.push(object);
   });
   scenery.forEach(object => object.removeFromParent());
 }

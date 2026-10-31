@@ -8,6 +8,7 @@ import { buildSnowWildlife } from './snow-wildlife';
 export const SNOW_NIGHT = { sky: 0x172c51, haze: 0x566d91 };
 export interface SnowScenery {
   group: THREE.Group;
+  cameraFar: number;
   update(dt: number, reducedMotion: boolean): void;
   dispose(): void;
 }
@@ -40,6 +41,18 @@ export function buildSnowScenery(
     const ponds = findSnowPonds(cx, cz, radius, obstacles);
     const nearPond = (x: number, z: number, margin: number): boolean =>
       ponds.some(p => Math.hypot(p.x - x, p.y - z) < SNOW_POND_CLEARANCE + margin);
+    const footprints = obstacles
+      .filter(box => !box.isEmpty())
+      .map(
+        box =>
+          new THREE.Box2(
+            new THREE.Vector2(box.min.x, box.min.z),
+            new THREE.Vector2(box.max.x, box.max.z),
+          ),
+      );
+    const reserved = (x: number, z: number, margin: number): boolean =>
+      nearPond(x, z, margin) ||
+      footprints.some(box => box.distanceToPoint(new THREE.Vector2(x, z)) <= margin);
     const snow = owner.surface(0xc9ddec);
     const rock = owner.surface(0x63758d);
     const pine = owner.surface(0x244e59);
@@ -84,7 +97,7 @@ export function buildSnowScenery(
       const x = cx + Math.cos(angle) * distance,
         z = cz + Math.sin(angle) * distance;
       const originalSize = 0.8 + random() * 1.5,
-        size = nearPond(x, z, originalSize * 1.5) ? 0 : originalSize;
+        size = reserved(x, z, originalSize * 1.5) ? 0 : originalSize;
       const groundY = groundHeight(x - cx, z - cz);
       const trunkHeight = size * 1.25;
       // Match the terrain height, bury the trunk slightly, and overlap its tip with the lowest crown.
@@ -121,7 +134,7 @@ export function buildSnowScenery(
         distance = radius + 7 + random() * 12;
       const x = cx + Math.cos(angle) * distance,
         z = cz + Math.sin(angle) * distance;
-      const visible = nearPond(x, z, 1) ? 0 : 1;
+      const visible = reserved(x, z, 1) ? 0 : 1;
       owner.put(
         crystals,
         i,
@@ -138,7 +151,7 @@ export function buildSnowScenery(
       const angle = (i / 24) * Math.PI * 2,
         x = cx + Math.cos(angle) * (radius + 5),
         z = cz + Math.sin(angle) * (radius + 5);
-      const v = nearPond(x, z, 0.6) ? 0 : 1;
+      const v = reserved(x, z, 0.6) ? 0 : 1;
       owner.put(posts, i, x, 0.6, z, 0.14 * v, 2.8 * v, 0.14 * v);
       owner.put(lamps, i, x, 2, z, 0.4 * v, 0.55 * v, 0.4 * v);
     }
@@ -196,11 +209,23 @@ export function buildSnowScenery(
     aurora.position.set(cx, 59, cz - radius - 70);
     aurora.raycast = (): void => undefined;
     group.add(aurora);
-    const wildlife = buildSnowWildlife(owner, ponds);
+    // Sample rendered triangles, not the analytic field: wide maps have a coarser terrain grid.
+    ground.updateWorldMatrix(true, false);
+    const groundRay = new THREE.Raycaster();
+    const hits: THREE.Intersection[] = [];
+    const wildlife = buildSnowWildlife(owner, ponds, (x, z) => {
+      hits.length = 0;
+      groundRay.set(new THREE.Vector3(x, 10, z), new THREE.Vector3(0, -1, 0));
+      THREE.Mesh.prototype.raycast.call(ground, groundRay, hits);
+      if (!hits.length) throw new Error('Snow rink lies outside terrain');
+      return hits[0].point.y;
+    });
     group.add(wildlife.group);
     owner.upload();
     return {
       group,
+      // Cover the farthest terrain corner when viewed from the outer playable area.
+      cameraFar: Math.max(300, Math.hypot(span / 2, span / 2) + radius + 60),
       dispose,
       update(dt, reducedMotion): void {
         if (disposed) return;

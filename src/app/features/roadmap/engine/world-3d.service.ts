@@ -684,6 +684,7 @@ export class World3dService {
   private magmaMats: THREE.MeshStandardMaterial[] = [];
   private lavaScenery: LavaScenery | null = null;
   private snowScenery: SnowScenery | null = null;
+  private snowCameraFar: number | null = null;
   /** Original projection belongs to the room; the volcanic sky borrows a wider far plane. */
   private lavaCameraFar: number | null = null;
   private lavaSurfaces: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] = [];
@@ -2349,6 +2350,8 @@ export class World3dService {
       tick();
     }
 
+    // Only static placed models reserve snow decoration space; actors and scene containers do not.
+    const snowStructures: THREE.Object3D[] = [];
     const volcanoTops: {
       x: number;
       y: number;
@@ -2395,6 +2398,7 @@ export class World3dService {
         }
       }
       this.scene.add(m);
+      if (snow) snowStructures.push(m);
       tick();
     }
 
@@ -2469,6 +2473,7 @@ export class World3dService {
       shadowed(m);
       this.scene.add(m);
       this.colliders.push({ x, z, r: rad });
+      if (snow) snowStructures.push(m);
       return m;
     };
 
@@ -2514,6 +2519,7 @@ export class World3dService {
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
+      if (snow) snowStructures.push(g);
       if (cyber && m.model !== CYBER.market) {
         architecturePlacements.push({ model: m.model, object: g });
       }
@@ -2580,6 +2586,7 @@ export class World3dService {
       this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
+      if (snow) snowStructures.push(g);
       g.traverse(o => {
         if (o.name.toLowerCase().includes('fan')) this.spinners.push(o);
       });
@@ -2647,6 +2654,7 @@ export class World3dService {
       if (isZombieCharacter(d.model)) await this.rootZombie(g, d.model, d.rotY, d.wander);
       else if (d.model === ZOMBIE_CAMPFIRE || d.model === ZOMBIE_WRECK_FIRE)
         this.registerCampfire(g);
+      if (snow) snowStructures.push(g);
     }
 
     // Portals to the unit's zones (HU-58), open until the page passes the student's progress
@@ -2808,7 +2816,7 @@ export class World3dService {
     await this.charController.setAvatar(avatar, this.scene);
 
     // Reserve skating space only after the structures have their actual world-space bounds.
-    if (this.biome === 'snow') this.initSnowScenery();
+    if (this.biome === 'snow') this.initSnowScenery(snowStructures);
 
     // Safe spawn outside colliders
     const free = (wx: number, wz: number): boolean =>
@@ -6398,20 +6406,14 @@ export class World3dService {
     this.guideTarget = null;
   }
 
-  /** The landscape never changes the playable graph, existing structures, or movement colliders. */
-  private initSnowScenery(): void {
+  /** Winter decorations reserve the bounds of explicitly placed static models, never actors. */
+  private initSnowScenery(structures: readonly THREE.Object3D[] = []): void {
     this.disposeSnowScenery();
     if (this.biome !== 'snow') return;
     const { cx, cz, radius } = this.islandBounds();
-    const obstacles: THREE.Box3[] = [];
-    // Read bounds after model fitting: custom ice buildings and ridge islands can exceed a tile.
-    // Exclude the store and high clouds so they do not invalidate every candidate skating area.
-    for (const object of this.scene.children) {
-      if (!(object instanceof THREE.Group) || object === this.environmentGroup) continue;
-      const bounds = new THREE.Box3().setFromObject(object);
-      if (!bounds.isEmpty() && bounds.min.y < this.tileTop + 2 && bounds.max.y > this.tileTop + 0.5)
-        obstacles.push(bounds);
-    }
+    const obstacles = structures
+      .map(object => new THREE.Box3().setFromObject(object))
+      .filter(box => !box.isEmpty());
     try {
       this.snowScenery = buildSnowScenery(cx, cz, radius, obstacles);
       this.scene.add(this.snowScenery.group);
@@ -6426,6 +6428,7 @@ export class World3dService {
     if (this.biome !== 'snow') return;
     // Keep the room as a fallback before initialization and after a cosmetic construction failure.
     const active = on && this.snowScenery !== null;
+    this.setSnowCameraRange(active);
     if (this.environmentGroup) this.environmentGroup.visible = !active;
     if (this.snowScenery) this.snowScenery.group.visible = active;
     if (!active) {
@@ -6457,10 +6460,30 @@ export class World3dService {
   }
 
   private disposeSnowScenery(): void {
+    this.setSnowCameraRange(false);
     this.snowScenery?.dispose();
     this.snowScenery = null;
   }
 
+  private setSnowCameraRange(on: boolean): void {
+    const camera = this.camController?.camera;
+    if (on && camera && this.snowScenery) {
+      this.snowCameraFar ??= camera.far;
+      const far = Math.max(this.snowCameraFar, this.snowScenery.cameraFar);
+      if (camera.far !== far) {
+        camera.far = far;
+        camera.updateProjectionMatrix();
+      }
+    } else if (this.snowCameraFar !== null) {
+      if (camera) {
+        camera.far = this.snowCameraFar;
+        camera.updateProjectionMatrix();
+      }
+      this.snowCameraFar = null;
+    }
+  }
+
+  /** Volcanic surroundings leave the playable graph, structures and movement colliders unchanged. */
   private initLavaScenery(): void {
     this.disposeLavaScenery();
     const layout = this.layout;

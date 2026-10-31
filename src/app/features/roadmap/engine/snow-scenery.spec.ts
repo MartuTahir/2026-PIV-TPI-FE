@@ -6,6 +6,78 @@ import { SnowResources } from './snow-resources';
 
 describe('restored snow valley', () => {
   afterEach(() => vi.restoreAllMocks());
+  it('keeps the actual terrain corners inside the expanded camera depth from an outer map tile', () => {
+    const radius = 250;
+    const scenery = buildSnowScenery(0, 0, radius);
+    const ground = scenery.group.getObjectByName('snow-valley-ground') as THREE.Mesh;
+    const bounds = new THREE.Box3().setFromObject(ground);
+    const camera = new THREE.PerspectiveCamera(55, 1.5, 0.1, scenery.cameraFar);
+    camera.position.set(radius, 20, 0);
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const z of [bounds.min.z, bounds.max.z]) {
+        const target = new THREE.Vector3(x, bounds.min.y, z);
+        camera.lookAt(target);
+        camera.updateMatrixWorld(true);
+        const frustum = new THREE.Frustum().setFromProjectionMatrix(
+          new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+        );
+        expect(frustum.containsPoint(target)).toBe(true);
+      }
+    }
+    scenery.dispose();
+  });
+  it.each([20, 90, 250])(
+    'seats rink ice and its banks in the rendered terrain at radius %s',
+    radius => {
+      const scenery = buildSnowScenery(35, -17, radius);
+      const ground = scenery.group.getObjectByName('snow-valley-ground') as THREE.Mesh;
+      const ice = scenery.group.getObjectByName('skating-ponds') as THREE.InstancedMesh;
+      const banks = scenery.group.getObjectByName('skating-pond-banks') as THREE.InstancedMesh;
+      ground.raycast = THREE.Mesh.prototype.raycast;
+      scenery.group.updateMatrixWorld(true);
+      const matrix = new THREE.Matrix4();
+      const ray = new THREE.Raycaster();
+      for (let i = 0; i < ice.count; i++) {
+        ice.getMatrixAt(i, matrix);
+        const center = new THREE.Vector3().setFromMatrixPosition(matrix);
+        ray.set(new THREE.Vector3(center.x, 10, center.z), new THREE.Vector3(0, -1, 0));
+        const terrain = ray.intersectObject(ground)[0].point.y;
+        expect(Math.abs(center.y + 0.1 - terrain)).toBeLessThan(0.12);
+        expect(banks).toBeDefined();
+        banks.getMatrixAt(i, matrix);
+        const bank = new THREE.Box3()
+          .setFromBufferAttribute(banks.geometry.getAttribute('position') as THREE.BufferAttribute)
+          .applyMatrix4(matrix);
+        expect(bank.min.y).toBeLessThan(terrain - 0.5);
+        expect(bank.max.y).toBeGreaterThanOrEqual(center.y - 0.1);
+      }
+      scenery.dispose();
+    },
+  );
+
+  it('keeps all procedural vegetation, crystals and lanterns outside built structure footprints', () => {
+    const obstacle = new THREE.Box3(
+      new THREE.Vector3(-300, -10, -300),
+      new THREE.Vector3(300, 100, 300),
+    );
+    const scenery = buildSnowScenery(0, 0, 20, [obstacle]);
+    const matrix = new THREE.Matrix4();
+    for (const name of [
+      'snow-forest',
+      'snow-forest-caps',
+      'snow-tree-trunks',
+      'snow-ice-crystals',
+      'snow-lantern-posts',
+      'snow-lantern-glow',
+    ]) {
+      const mesh = scenery.group.getObjectByName(name) as THREE.InstancedMesh;
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix);
+        expect(matrix.getMaxScaleOnAxis(), name).toBe(0);
+      }
+    }
+    scenery.dispose();
+  });
   it('reserves complete rinks outside real structure footprints', () => {
     const original = findSnowPonds(0, 0, 20, []);
     const p = original[0];

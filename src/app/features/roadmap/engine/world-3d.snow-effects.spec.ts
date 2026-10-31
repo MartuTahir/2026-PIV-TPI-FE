@@ -19,7 +19,8 @@ interface SnowInternals {
   tabletopBg: THREE.Texture;
   arcadeBg: THREE.Texture;
   snowScenery: SnowScenery | null;
-  initSnowScenery(): void;
+  camController: { camera: THREE.PerspectiveCamera } | null;
+  initSnowScenery(structures?: readonly THREE.Object3D[]): void;
   disposeSnowScenery(): void;
   setEffectsEnabled(on: boolean): void;
   loadBackground(theme: 'tabletop'): void;
@@ -142,7 +143,7 @@ describe('snow mode integration', () => {
     mountain.position.set(original.x, 4, original.y);
     state.scene.add(mountain);
     const bounds = new THREE.Box3().setFromObject(mountain);
-    state.initSnowScenery();
+    state.initSnowScenery([mountain]);
     const ponds = state.snowScenery!.group.getObjectByName('skating-ponds') as THREE.InstancedMesh;
     expect(ponds.count).toBe(3);
     const matrix = new THREE.Matrix4();
@@ -155,6 +156,44 @@ describe('snow mode integration', () => {
     state.disposeSnowScenery();
     mesh.geometry.dispose();
     mesh.material.dispose();
+    state.tabletopBg.dispose();
+  });
+
+  it('ignores unregistered scene groups such as actors and prop containers', () => {
+    const state = createSnowWorld();
+    const actors = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1000, 5, 1000));
+    actors.add(mesh);
+    state.scene.add(actors);
+    state.initSnowScenery([]);
+    expect(
+      (state.snowScenery!.group.getObjectByName('skating-ponds') as THREE.InstancedMesh).count,
+    ).toBe(3);
+    state.disposeSnowScenery();
+    mesh.geometry.dispose();
+    (mesh.material as THREE.Material).dispose();
+    state.tabletopBg.dispose();
+  });
+
+  it('extends the camera for large snow terrain and restores its custom projection on FX off and teardown', () => {
+    const state = createSnowWorld();
+    const camera = new THREE.PerspectiveCamera(55, 1.5, 0.1, 410);
+    const projection = camera.projectionMatrix.clone();
+    state.camController = { camera };
+    vi.spyOn(state, 'islandBounds').mockReturnValue({ cx: 0, cz: 0, radius: 250 });
+    state.setEffectsEnabled(false);
+    state.initSnowScenery();
+    expect(camera.far).toBe(410);
+    for (let i = 0; i < 3; i++) {
+      state.setEffectsEnabled(true);
+      expect(camera.far).toBeGreaterThan(1500);
+      state.setEffectsEnabled(false);
+      expect(camera.far).toBe(410);
+      expect(camera.projectionMatrix.equals(projection)).toBe(true);
+    }
+    state.setEffectsEnabled(true);
+    state.disposeSnowScenery();
+    expect(camera.far).toBe(410);
     state.tabletopBg.dispose();
   });
 });
