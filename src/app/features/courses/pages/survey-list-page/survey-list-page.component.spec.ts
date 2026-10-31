@@ -103,11 +103,11 @@ describe('SurveyListPageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('opens the survey at once when it is the only one pending', async () => {
+  it('opens the survey at once, replacing the list in the history, when it is the only one pending', async () => {
     await render();
     await answer([pendingSurvey('c-1')]);
 
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'c-1', 'survey']);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'c-1', 'survey'], { replaceUrl: true });
   });
 
   it('shows a translated text with the next step when the surveys fail to load', async () => {

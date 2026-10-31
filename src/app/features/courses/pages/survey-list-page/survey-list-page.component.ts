@@ -126,8 +126,12 @@ export class SurveyListPageComponent {
       const surveys = this.pending.value() ?? [];
       untracked(() => {
         this.surveysService.keepPendingSurveys(surveys);
+        // A single pending survey replaces the list in the history: otherwise Back returns here
+        // and the page forwards again.
         if (surveys.length === 1) {
-          void this.router.navigate(['/courses', surveys[0].cohortId, 'survey']);
+          void this.router.navigate(['/courses', surveys[0].cohortId, 'survey'], {
+            replaceUrl: true,
+          });
         }
       });
     });
