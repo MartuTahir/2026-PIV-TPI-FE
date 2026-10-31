@@ -7,8 +7,8 @@ import { Observable } from 'rxjs';
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import {
-  CreatePlatformAccountRequest,
-  CreatedPlatformAccount,
+  InvitePlatformAccountRequest,
+  PlatformAccountInvitation,
   PlatformAccountPage,
   PlatformAccountsQuery,
 } from './access-admin.models';
@@ -44,11 +44,27 @@ export class PlatformAccountsService {
     });
   }
 
-  create(body: CreatePlatformAccountRequest): Observable<CreatedPlatformAccount> {
-    return this.http.post<CreatedPlatformAccount, CreatePlatformAccountRequest>(
-      API.platformAccounts,
+  /** Sends the mail that lets a person register their own platform account. */
+  invite(body: InvitePlatformAccountRequest): Observable<PlatformAccountInvitation> {
+    return this.http.post<PlatformAccountInvitation, InvitePlatformAccountRequest>(
+      API.platformAccountInvitations,
       body,
     );
+  }
+
+  /** Invitations that can still be redeemed, newest first. */
+  invitations(
+    enabled: () => boolean,
+  ): HttpResourceRef<readonly PlatformAccountInvitation[] | undefined> {
+    return this.http.resource(() => (enabled() ? API.platformAccountInvitations : undefined));
+  }
+
+  resendInvitation(id: string): Observable<void> {
+    return this.http.post<void>(API.resendPlatformAccountInvitation(id), {});
+  }
+
+  revokeInvitation(id: string): Observable<void> {
+    return this.http.delete<void>(API.platformAccountInvitation(id));
   }
 
   suspend(id: string): Observable<void> {

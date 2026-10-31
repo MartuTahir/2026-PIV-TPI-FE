@@ -5,6 +5,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericConfirmModal,
   GenericDrawer,
   GenericDropdown,
@@ -31,26 +32,31 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { latched } from '../../data-access/latched-permission';
-import { CreatedPlatformAccount, PlatformAccount } from '../../data-access/access-admin.models';
+import {
+  PermissionPack,
+  PlatformAccount,
+  PlatformAccountInvitation,
+} from '../../data-access/access-admin.models';
+import { AccessAdminService } from '../../data-access/access-admin.service';
 import { isIncomplete } from '../../data-access/read-all-items';
 import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 
 /** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
 const PAGE_SIZE = 10;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Same limits as `PlatformAccountCreateRequest` in Users. */
-const NAME_MAX_LENGTH = 100;
+/** Same limit as `PlatformAccountInviteRequest` in Users. */
 const EMAIL_MAX_LENGTH = 255;
 
-function createErrorKey(error: unknown): string {
-  if (!(error instanceof ApiError)) return 'organization.platformAccounts.createError';
+function inviteErrorKey(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'organization.platformAccounts.inviteError';
   switch (error.slug) {
     case 'duplicate-email':
+    case 'already-registered':
       return 'organization.platformAccounts.duplicateEmail';
     case 'access-denied':
       return 'organization.platform.forbiddenDescription';
     default:
-      return 'organization.platformAccounts.createError';
+      return 'organization.platformAccounts.inviteError';
   }
 }
 
@@ -66,7 +72,7 @@ function lifecycleErrorKey(error: unknown): string {
   }
 }
 
-/** Paged platform account directory, super-admin creation and lifecycle controls. */
+/** Platform account directory, invitations to register and lifecycle controls. */
 @Component({
   selector: 'app-platform-accounts-page',
   standalone: true,
@@ -74,6 +80,7 @@ function lifecycleErrorKey(error: unknown): string {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericConfirmModal,
     GenericDrawer,
     GenericDropdown,
@@ -98,16 +105,16 @@ export class PlatformAccountsPageComponent {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly accountsService = inject(PlatformAccountsService);
+  private readonly accessAdmin = inject(AccessAdminService);
   private readonly toast = inject(ToastService);
 
   readonly pageSize = PAGE_SIZE;
-  readonly createOpen = signal(false);
-  readonly firstNames = signal('');
-  readonly lastNames = signal('');
+  readonly inviteOpen = signal(false);
   readonly email = signal('');
+  readonly selectedPackIds = signal<readonly string[]>([]);
   readonly formSubmitted = signal(false);
-  readonly creating = signal(false);
-  readonly createdAccount = signal<CreatedPlatformAccount | null>(null);
+  readonly inviting = signal(false);
+  readonly mutatingInvitationId = signal<string | null>(null);
   readonly mutatingAccountId = signal<string | null>(null);
   readonly suspendTarget = signal<PlatformAccount | null>(null);
   readonly suspendConfirmationOpen = signal(false);
@@ -125,12 +132,15 @@ export class PlatformAccountsPageComponent {
       ? ''
       : this.i18n.t('organization.platformAccounts.emailInvalid');
   });
-  protected readonly nameError = computed(() =>
-    this.nameProblem(this.firstNames(), 'organization.platformAccounts.firstNamesRequired'),
+  /** Platform packs the invitation can carry; without access to them the picker is not shown. */
+  protected readonly packs = this.accessAdmin.packs(() =>
+    this.canReadAccess() ? 'platform' : undefined,
   );
-  protected readonly lastNameError = computed(() =>
-    this.nameProblem(this.lastNames(), 'organization.platformAccounts.lastNamesRequired'),
+  protected readonly platformPacks = computed(() =>
+    (this.packs.value() ?? []).filter(pack => (pack.holderKind ?? '').toUpperCase() === 'PLATFORM'),
   );
+  protected readonly invitationsResource = this.accountsService.invitations(() => this.canRead());
+  protected readonly invitations = computed(() => this.invitationsResource.value() ?? []);
   protected readonly page = this.accountsService.all(() => this.canRead());
   protected readonly items = computed(() => this.page.value()?.items ?? []);
   /** More rows exist than the screen could read: it says so instead of showing a partial list as whole. */
@@ -237,53 +247,103 @@ export class PlatformAccountsPageComponent {
     }
   }
 
-  protected openCreate(): void {
-    this.createdAccount.set(null);
+  protected openInvite(): void {
     this.formSubmitted.set(false);
     this.touchedFields.set([]);
-    this.createOpen.set(true);
+    this.email.set('');
+    this.selectedPackIds.set([]);
+    this.inviteOpen.set(true);
   }
 
-  protected closeCreate(open: boolean): void {
+  protected closeInvite(open: boolean): void {
     if (open) return;
-    this.createOpen.set(false);
-    this.createdAccount.set(null);
+    this.inviteOpen.set(false);
   }
 
-  protected createAccount(event?: Event): void {
+  protected invite(event?: Event): void {
     event?.preventDefault();
     this.formSubmitted.set(true);
-    const firstNames = this.firstNames().trim();
-    const lastNames = this.lastNames().trim();
     const email = this.email().trim();
     if (
-      !firstNames ||
-      !lastNames ||
-      firstNames.length > NAME_MAX_LENGTH ||
-      lastNames.length > NAME_MAX_LENGTH ||
       email.length > EMAIL_MAX_LENGTH ||
       !EMAIL_PATTERN.test(email) ||
       !this.canManage() ||
-      this.creating()
+      this.inviting()
     ) {
       return;
     }
 
-    this.creating.set(true);
-    this.accountsService.create({ firstNames, lastNames, email }).subscribe({
-      next: account => {
-        this.creating.set(false);
-        this.createdAccount.set(account);
-        this.formSubmitted.set(false);
-        this.firstNames.set('');
-        this.lastNames.set('');
-        this.email.set('');
-        this.toast.success(this.i18n.t('organization.platformAccounts.createdTitle'));
-        this.page.reload();
+    this.inviting.set(true);
+    this.accountsService.invite({ email, packIds: this.selectedPackIds() }).subscribe({
+      next: invitation => {
+        this.inviting.set(false);
+        this.inviteOpen.set(false);
+        this.toast.success(
+          this.i18n.t('organization.platformAccounts.invitedToast', { email: invitation.email }),
+        );
+        this.invitationsResource.reload();
       },
       error: (error: unknown) => {
-        this.creating.set(false);
-        this.toast.error(this.i18n.t(createErrorKey(error)));
+        this.inviting.set(false);
+        this.toast.error(this.i18n.t(inviteErrorKey(error)));
+      },
+    });
+  }
+
+  protected packSelected(pack: PermissionPack): boolean {
+    return this.selectedPackIds().includes(pack.id);
+  }
+
+  protected togglePack(pack: PermissionPack, checked: boolean): void {
+    this.selectedPackIds.update(ids =>
+      checked ? [...ids.filter(id => id !== pack.id), pack.id] : ids.filter(id => id !== pack.id),
+    );
+  }
+
+  protected packName(pack: PermissionPack): string {
+    const localized = this.i18n.lang() === 'en' ? pack.nameEn?.trim() : pack.nameEs?.trim();
+    if (localized?.length) return localized;
+    const name = pack.name.trim();
+    return name.length ? name : this.i18n.t('organization.permissions.packNameUnavailable');
+  }
+
+  protected resendInvitation(invitation: PlatformAccountInvitation): void {
+    this.mutateInvitation(
+      invitation,
+      this.accountsService.resendInvitation(invitation.id),
+      'organization.platformAccounts.invitations.resent',
+    );
+  }
+
+  protected revokeInvitation(invitation: PlatformAccountInvitation): void {
+    this.mutateInvitation(
+      invitation,
+      this.accountsService.revokeInvitation(invitation.id),
+      'organization.platformAccounts.invitations.revoked',
+    );
+  }
+
+  protected invitationActionLabel(key: string, invitation: PlatformAccountInvitation): string {
+    return this.i18n.t(key, { email: invitation.email });
+  }
+
+  private mutateInvitation(
+    invitation: PlatformAccountInvitation,
+    action: ReturnType<PlatformAccountsService['resendInvitation']>,
+    successKey: string,
+  ): void {
+    if (!this.canManage() || this.mutatingInvitationId()) return;
+    this.mutatingInvitationId.set(invitation.id);
+    action.subscribe({
+      next: () => {
+        this.mutatingInvitationId.set(null);
+        this.toast.success(this.i18n.t(successKey, { email: invitation.email }));
+        this.invitationsResource.reload();
+      },
+      error: (error: unknown) => {
+        this.mutatingInvitationId.set(null);
+        this.toast.error(this.i18n.t(inviteErrorKey(error)));
+        this.invitationsResource.reload();
       },
     });
   }
@@ -348,14 +408,6 @@ export class PlatformAccountsPageComponent {
 
   protected touch(field: string): void {
     if (!this.touchedFields().includes(field)) this.touchedFields.update(list => [...list, field]);
-  }
-
-  private nameProblem(value: string, requiredKey: string): string {
-    const name = value.trim();
-    if (!name) return this.i18n.t(requiredKey);
-    return name.length > NAME_MAX_LENGTH
-      ? this.i18n.t('organization.platformAccounts.nameTooLong')
-      : '';
   }
 
   protected readonly hasFilters = computed(

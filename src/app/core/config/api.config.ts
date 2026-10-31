@@ -129,6 +129,11 @@ export const API = {
   reactivatePlatformOrganization: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/reactivate`,
   platformAccounts: `${API_BASE}/api/users/platform/accounts`,
+  platformAccountInvitations: `${API_BASE}/api/users/platform/accounts/invitations`,
+  platformAccountInvitation: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/invitations/${encodeURIComponent(id)}`,
+  resendPlatformAccountInvitation: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/invitations/${encodeURIComponent(id)}/resend`,
   platformAccount: (id: string) =>
     `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}`,
   suspendPlatformAccount: (id: string) =>

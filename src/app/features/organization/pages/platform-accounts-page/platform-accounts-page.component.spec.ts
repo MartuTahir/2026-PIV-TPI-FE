@@ -9,10 +9,12 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import {
-  CreatedPlatformAccount,
+  PermissionPack,
   PlatformAccount,
+  PlatformAccountInvitation,
   PlatformAccountPage,
 } from '../../data-access/access-admin.models';
+import { AccessAdminService } from '../../data-access/access-admin.service';
 import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 import { PlatformAccountsPageComponent } from './platform-accounts-page.component';
 
@@ -33,16 +35,42 @@ const samplePage: PlatformAccountPage = {
   totalPages: 1,
 };
 
+const samplePack: PermissionPack = {
+  id: 'pack-1',
+  key: 'PLATFORM_SUPPORT',
+  name: 'Soporte',
+  description: null,
+  kind: 'CUSTOM',
+  holderKind: 'PLATFORM',
+  organizationId: null,
+  copiedFromPackId: null,
+  permissions: ['platform.organization.read'],
+};
+
+const sampleInvitation: PlatformAccountInvitation = {
+  id: 'invitation-1',
+  email: 'pending@example.edu',
+  state: 'ISSUED',
+  packIds: [],
+  expiresAt: '2026-10-08T00:00:00Z',
+  createdAt: '2026-10-01T00:00:00Z',
+};
+
 interface Internals {
-  openCreate: () => void;
-  createAccount: () => void;
+  openInvite: () => void;
+  invite: () => void;
+  togglePack: (pack: PermissionPack, checked: boolean) => void;
+  resendInvitation: (invitation: PlatformAccountInvitation) => void;
+  revokeInvitation: (invitation: PlatformAccountInvitation) => void;
   runMenu: (account: PlatformAccount, item: { id: string; label: string }) => void;
   confirmSuspend: () => void;
 }
 
 describe('PlatformAccountsPageComponent', () => {
   let fixture: ComponentFixture<PlatformAccountsPageComponent>;
-  let create: ReturnType<typeof vi.fn>;
+  let invite: ReturnType<typeof vi.fn>;
+  let resendInvitation: ReturnType<typeof vi.fn>;
+  let revokeInvitation: ReturnType<typeof vi.fn>;
   let suspend: ReturnType<typeof vi.fn>;
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   const canRead = signal(true);
@@ -50,6 +78,20 @@ describe('PlatformAccountsPageComponent', () => {
   const canReadAccess = signal(true);
   const resource = {
     value: signal<PlatformAccountPage | undefined>(samplePage),
+    error: signal<unknown>(null),
+    hasValue: signal(true),
+    isLoading: signal(false),
+    reload: vi.fn(),
+  };
+  const invitationsResource = {
+    value: signal<readonly PlatformAccountInvitation[] | undefined>([]),
+    error: signal<unknown>(null),
+    hasValue: signal(true),
+    isLoading: signal(false),
+    reload: vi.fn(),
+  };
+  const packsResource = {
+    value: signal<readonly PermissionPack[] | undefined>([samplePack]),
     error: signal<unknown>(null),
     hasValue: signal(true),
     isLoading: signal(false),
@@ -65,21 +107,20 @@ describe('PlatformAccountsPageComponent', () => {
     resource.hasValue.set(true);
     resource.isLoading.set(false);
     resource.reload.mockClear();
+    invitationsResource.value.set([]);
+    invitationsResource.reload.mockClear();
+    packsResource.value.set([samplePack]);
     toast.success.mockClear();
     toast.error.mockClear();
-    create = vi.fn(
-      (_: {
-        firstNames: string;
-        lastNames: string;
+    invite = vi.fn(
+      (body: {
         email: string;
-      }): Observable<CreatedPlatformAccount> =>
-        of({
-          id: 'account-2',
-          email: 'new@example.edu',
-          temporaryPassword: 'One-time-secret-123!',
-          mustChangePassword: true,
-        }),
+        packIds: readonly string[];
+      }): Observable<PlatformAccountInvitation> =>
+        of({ ...sampleInvitation, email: body.email, packIds: body.packIds }),
     );
+    resendInvitation = vi.fn((): Observable<void> => of(undefined));
+    revokeInvitation = vi.fn((): Observable<void> => of(undefined));
     suspend = vi.fn((): Observable<void> => of(undefined));
     TestBed.configureTestingModule({
       imports: [PlatformAccountsPageComponent],
@@ -103,11 +144,15 @@ describe('PlatformAccountsPageComponent', () => {
           provide: PlatformAccountsService,
           useValue: {
             all: vi.fn(() => resource),
-            create,
+            invitations: vi.fn(() => invitationsResource),
+            invite,
+            resendInvitation,
+            revokeInvitation,
             suspend,
             reactivate: vi.fn((): Observable<void> => of(undefined)),
           },
         },
+        { provide: AccessAdminService, useValue: { packs: vi.fn(() => packsResource) } },
       ],
     });
     fixture = TestBed.createComponent(PlatformAccountsPageComponent);
@@ -139,53 +184,88 @@ describe('PlatformAccountsPageComponent', () => {
     expect(root().textContent).not.toContain('Lista incompleta');
   });
 
-  it('does not expose account creation controls without the account write permission', () => {
+  it('does not expose the invitation controls without the account write permission', () => {
     expect(root().querySelector('.toolbar-new')).toBeNull();
-    expect(root().textContent).not.toContain('Crear cuenta');
+    expect(root().textContent).not.toContain('Invitar cuenta');
   });
 
-  it('offers account creation to those who can manage accounts', () => {
+  it('offers the invitation to those who can manage accounts', () => {
     canManage.set(true);
     fixture.detectChanges();
 
     expect(root().querySelector('.toolbar-new')).not.toBeNull();
   });
 
-  it('creates a platform super admin and displays its one-time password', () => {
+  it('asks only for the email and the packs, never for a name or a password', () => {
     canManage.set(true);
     fixture.detectChanges();
-    internals().openCreate();
-    fixture.componentInstance.firstNames.set(' Ada ');
-    fixture.componentInstance.lastNames.set(' Lovelace ');
-    fixture.componentInstance.email.set(' new@example.edu ');
-    fixture.detectChanges();
-    internals().createAccount();
+    internals().openInvite();
     fixture.detectChanges();
 
-    expect(create).toHaveBeenCalledWith({
-      firstNames: 'Ada',
-      lastNames: 'Lovelace',
-      email: 'new@example.edu',
-    });
-    expect(fixture.componentInstance.createdAccount()?.email).toBe('new@example.edu');
-    // The emptied form must not greet the next account with validation errors.
-    expect(fixture.componentInstance.formSubmitted()).toBe(false);
-    expect(fixture.componentInstance.firstNames()).toBe('');
-    expect(toast.success).toHaveBeenCalledOnce();
-    expect(resource.reload).toHaveBeenCalledOnce();
+    const form = root().ownerDocument.querySelector('#invite-account-form');
+    expect(form?.querySelectorAll('generic-input')).toHaveLength(1);
+    expect(form?.querySelector('input[type="email"]')).not.toBeNull();
+    expect(form?.textContent).toContain('Soporte');
+    expect(root().ownerDocument.body.textContent).not.toContain('Apellido');
   });
 
-  it('does not create an account with an invalid email', () => {
+  it('invites by email with the packs picked and tells the operator', () => {
     canManage.set(true);
     fixture.detectChanges();
-    internals().openCreate();
-    fixture.componentInstance.firstNames.set('Ada');
-    fixture.componentInstance.lastNames.set('Lovelace');
-    fixture.componentInstance.email.set('not-an-email');
-    internals().createAccount();
+    internals().openInvite();
+    fixture.componentInstance.email.set(' new@example.edu ');
+    internals().togglePack(samplePack, true);
+    fixture.detectChanges();
+    internals().invite();
+    fixture.detectChanges();
 
-    expect(create).not.toHaveBeenCalled();
+    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: ['pack-1'] });
+    expect(fixture.componentInstance.inviteOpen()).toBe(false);
+    expect(toast.success).toHaveBeenCalledOnce();
+    expect(invitationsResource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('does not invite with an invalid email', () => {
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.componentInstance.email.set('not-an-email');
+    internals().invite();
+
+    expect(invite).not.toHaveBeenCalled();
     expect(fixture.componentInstance.formSubmitted()).toBe(true);
+  });
+
+  it('starts every invitation without packs picked', () => {
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    internals().togglePack(samplePack, true);
+    internals().openInvite();
+
+    expect(fixture.componentInstance.selectedPackIds()).toEqual([]);
+  });
+
+  it('lists the pending invitations and resends or revokes them', () => {
+    canManage.set(true);
+    invitationsResource.value.set([sampleInvitation]);
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('pending@example.edu');
+
+    internals().resendInvitation(sampleInvitation);
+    expect(resendInvitation).toHaveBeenCalledWith('invitation-1');
+    internals().revokeInvitation(sampleInvitation);
+    expect(revokeInvitation).toHaveBeenCalledWith('invitation-1');
+    expect(invitationsResource.reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('hides the pending invitation actions from those who cannot manage accounts', () => {
+    invitationsResource.value.set([sampleInvitation]);
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('pending@example.edu');
+    expect(root().querySelector('.invitation-actions')).toBeNull();
   });
 
   it('asks before suspending an account and reloads the directory afterwards', () => {
