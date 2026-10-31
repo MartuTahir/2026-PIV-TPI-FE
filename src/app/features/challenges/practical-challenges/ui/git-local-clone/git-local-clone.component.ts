@@ -22,6 +22,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { LocalDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -50,6 +51,7 @@ type AuthorizationStatus = 'active' | 'expired';
     GenericSelect,
     GenericTabs,
     LocalDateTimePipe,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './git-local-clone.component.html',

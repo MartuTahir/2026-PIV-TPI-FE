@@ -32077,6 +32077,7 @@
   },
   "gitLocalClone": {
     "title": "Clonar en mi PC",
+    "subtitle": "Generá un comando de un solo uso para clonar el repositorio en tu computadora.",
     "deviceLabel": "Nombre del dispositivo",
     "deviceHint": "Te sirve para reconocer este acceso en la lista de dispositivos.",
     "platform": "Sistema operativo",
@@ -32085,8 +32086,14 @@
     "copy": "Copiar comando",
     "noCommand": "No hay un comando disponible todavía.",
     "noCommandBody": "Volvé a generar el comando o elegí otro sistema operativo.",
+    "device": "Dispositivo: {{ device }}",
     "expires": "Expira: {{ expiresAt }}",
     "error": "No se pudo generar el comando",
+    "retry": "Reintentar",
+    "status": {
+      "active": "Activa",
+      "expired": "Vencida"
+    },
     "tabs": {
       "short": "Comando rápido",
       "long": "Comando completo"
@@ -32097,7 +32104,17 @@
     "copyError": "No se pudo copiar el comando.",
     "copyErrorBody": "Revisá los permisos del navegador o copiá el texto a mano.",
     "securityHint": "No compartas este comando: da acceso al repositorio hasta que expire.",
-    "unavailableTitle": "Todavía no podés generar el comando",
-    "unavailableBody": "El entorno tiene que estar listo y necesitás permiso para escribir en el repositorio."
+    "explanationTitle": "Cómo leer el comando",
+    "parts": {
+      "url": "La URL es el script temporal que entrega el servidor; no es la dirección del repositorio.",
+      "transport": "irm en PowerShell o curl -f en Bash descarga ese script y falla si la respuesta no es correcta.",
+      "pipe": "La barra vertical (|) pasa lo descargado al intérprete sin guardarlo en un archivo.",
+      "execute": "iex o bash ejecuta el script en tu terminal y clona el repositorio.",
+      "bootstrap": "El script configura el acceso sólo para tu dispositivo y deja de servir cuando vence la autorización."
+    },
+    "notReadyTitle": "El entorno todavía no está listo",
+    "notReadyBody": "Esperá a que la preparación del desafío termine y volvé a intentar.",
+    "noPermissionTitle": "No tenés permiso para clonar",
+    "noPermissionBody": "Necesitás permiso de edición sobre el desafío para generar el comando."
   }
 }

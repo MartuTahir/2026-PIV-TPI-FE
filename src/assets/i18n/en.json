@@ -32077,6 +32077,7 @@
   },
   "gitLocalClone": {
     "title": "Clone on my PC",
+    "subtitle": "Generate a one-use command to clone the repository on your computer.",
     "deviceLabel": "Device name",
     "deviceHint": "It helps you recognise this access in the device list.",
     "platform": "Operating system",
@@ -32085,8 +32086,14 @@
     "copy": "Copy command",
     "noCommand": "No command is available yet.",
     "noCommandBody": "Generate the command again or choose another operating system.",
+    "device": "Device: {{ device }}",
     "expires": "Expires: {{ expiresAt }}",
     "error": "Could not generate the command",
+    "retry": "Retry",
+    "status": {
+      "active": "Active",
+      "expired": "Expired"
+    },
     "tabs": {
       "short": "Quick command",
       "long": "Full command"
@@ -32097,7 +32104,17 @@
     "copyError": "Could not copy the command.",
     "copyErrorBody": "Check your browser permissions or copy the text by hand.",
     "securityHint": "Do not share this command: it grants repository access until it expires.",
-    "unavailableTitle": "You cannot generate the command yet",
-    "unavailableBody": "The environment must be ready and you need permission to write to the repository."
+    "explanationTitle": "How to read the command",
+    "parts": {
+      "url": "The URL is the temporary script served by the server; it is not the repository address.",
+      "transport": "irm in PowerShell or curl -f in Bash downloads that script and fails when the response is not successful.",
+      "pipe": "The pipe (|) sends what was downloaded to the interpreter without saving it to a file.",
+      "execute": "iex or bash runs the script in your terminal and clones the repository.",
+      "bootstrap": "The script configures access for your device only and stops working when the authorization expires."
+    },
+    "notReadyTitle": "The environment is not ready yet",
+    "notReadyBody": "Wait for the challenge preparation to finish and try again.",
+    "noPermissionTitle": "You cannot clone this challenge",
+    "noPermissionBody": "You need permission to edit the challenge to generate the command."
   }
 }

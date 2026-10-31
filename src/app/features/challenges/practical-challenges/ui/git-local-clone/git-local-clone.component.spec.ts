@@ -13,7 +13,7 @@ function authorization(overrides: Partial<TeacherGitAuthorization> = {}): Teache
     bootstrap_code: 'bootstrap-code',
     clone_url: 'https://git.example.test/repo.git',
     exchange_url: 'https://api.example.test/git/exchange',
-    expires_at: '2026-11-01T12:00:00Z',
+    expires_at: '2099-11-01T12:00:00Z',
     command: 'full windows',
     bash_command: 'full bash',
     short_command: 'short windows',
@@ -36,6 +36,16 @@ describe('GitLocalCloneComponent', () => {
     fixture.componentRef.setInput('ready', true);
     fixture.componentRef.setInput('canWrite', true);
     host = fixture.nativeElement as HTMLElement;
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    });
+    Object.defineProperty(document, 'execCommand', {
+      value: vi.fn(() => false),
+      configurable: true,
+    });
+
     fixture.detectChanges();
   });
 
@@ -43,6 +53,14 @@ describe('GitLocalCloneComponent', () => {
     return (
       host.querySelector<HTMLButtonElement>('[data-testid="generate-form"] button') ?? undefined
     );
+  }
+
+  function copyButton(): HTMLButtonElement | undefined {
+    return host.querySelector<HTMLButtonElement>('[data-testid="copy"] button') ?? undefined;
+  }
+
+  function submitForm(): void {
+    host.querySelector('form')?.dispatchEvent(new Event('submit'));
   }
 
   it('asks for a device name and generates the trimmed label', () => {
@@ -55,21 +73,49 @@ describe('GitLocalCloneComponent', () => {
     fixture.detectChanges();
     expect(submitButton()?.disabled).toBe(false);
 
-    host.querySelector('form')?.dispatchEvent(new Event('submit'));
+    submitForm();
     expect(generated).toEqual(['Notebook']);
   });
 
-  it('explains why the command cannot be generated without write permission', () => {
+  it('does not generate while the environment is not ready and explains why', () => {
+    const generated: string[] = [];
+    fixture.componentInstance.generate.subscribe(label => generated.push(label));
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    fixture.componentRef.setInput('ready', false);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.notReadyTitle'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.notReadyBody'));
+    expect(submitButton()?.disabled).toBe(true);
+
+    submitForm();
+    expect(generated).toEqual([]);
+  });
+
+  it('does not generate without write permission and explains why', () => {
     const generated: string[] = [];
     fixture.componentInstance.generate.subscribe(label => generated.push(label));
     fixture.componentInstance.setDeviceLabel('Notebook');
     fixture.componentRef.setInput('canWrite', false);
     fixture.detectChanges();
 
-    expect(host.textContent).toContain(i18n.t('gitLocalClone.unavailableTitle'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.noPermissionTitle'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.noPermissionBody'));
     expect(submitButton()?.disabled).toBe(true);
 
-    host.querySelector('form')?.dispatchEvent(new Event('submit'));
+    submitForm();
+    expect(generated).toEqual([]);
+  });
+
+  it('blocks repeated submits while the request is in flight', () => {
+    const generated: string[] = [];
+    fixture.componentInstance.generate.subscribe(label => generated.push(label));
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+
+    expect(submitButton()?.disabled).toBe(true);
+    submitForm();
     expect(generated).toEqual([]);
   });
 
@@ -111,7 +157,7 @@ describe('GitLocalCloneComponent', () => {
     expect(host.querySelector('[data-testid="command"]')?.textContent).toBe('full windows');
   });
 
-  it('explains when the platform has no command instead of showing an empty one', () => {
+  it('never shows a command from another platform and explains the empty case', () => {
     fixture.componentRef.setInput(
       'authorization',
       authorization({ short_command: null, command: null }),
@@ -120,11 +166,37 @@ describe('GitLocalCloneComponent', () => {
 
     expect(host.querySelector('[data-testid="command"]')).toBeNull();
     expect(host.textContent).toContain(i18n.t('gitLocalClone.noCommand'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.noCommandBody'));
+
+    fixture.componentInstance.setPlatform('bash');
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="command"]')?.textContent).toBe('short bash');
   });
 
-  it('copies the visible command and confirms it', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  it('does not generate again when the platform or the format changes', () => {
+    const generated: string[] = [];
+    fixture.componentInstance.generate.subscribe(label => generated.push(label));
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.detectChanges();
+
+    fixture.componentInstance.setPlatform('bash');
+    fixture.componentInstance.setTab('long');
+    fixture.detectChanges();
+
+    expect(generated).toEqual([]);
+  });
+
+  it('shows a labelled tab panel with the visible command', () => {
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.detectChanges();
+
+    const panel = host.querySelector('[role="tabpanel"]');
+    expect(panel?.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(panel?.getAttribute('tabindex')).toBe('0');
+    expect(panel?.textContent).toContain('short windows');
+  });
+
+  it('copies the visible command and confirms it in a live region', async () => {
     const copied: string[] = [];
     fixture.componentInstance.copied.subscribe(value => copied.push(value));
     fixture.componentRef.setInput('authorization', authorization());
@@ -133,14 +205,33 @@ describe('GitLocalCloneComponent', () => {
     await fixture.componentInstance.copy();
     fixture.detectChanges();
 
-    expect(writeText).toHaveBeenCalledWith('short windows');
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('short windows');
     expect(copied).toEqual(['short windows']);
+    expect(copyButton()).toBeDefined();
+    expect(host.querySelector('[data-testid="copy-status"]')?.getAttribute('role')).toBe('status');
     expect(host.querySelector('[data-testid="copy-status"]')?.textContent).toContain(
       i18n.t('gitLocalClone.copied'),
     );
   });
 
-  it('says so when the clipboard refuses the command', async () => {
+  it('copies through the manual path when the clipboard API is unavailable', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    const execCommand = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    const copied: string[] = [];
+    fixture.componentInstance.copied.subscribe(value => copied.push(value));
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.detectChanges();
+
+    await fixture.componentInstance.copy();
+    fixture.detectChanges();
+
+    expect(execCommand).toHaveBeenCalledWith('copy');
+    expect(copied).toEqual(['short windows']);
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.copied'));
+  });
+
+  it('says so when neither clipboard path can copy the command', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
       configurable: true,
@@ -152,6 +243,52 @@ describe('GitLocalCloneComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain(i18n.t('gitLocalClone.copyError'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.copyErrorBody'));
+  });
+
+  it('shows the localized explanation of every part of the command', () => {
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.explanationTitle'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.parts.url'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.parts.transport'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.parts.pipe'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.parts.execute'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.parts.bootstrap'));
+  });
+
+  it('shows the active status and the localized expiry date', () => {
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.status.active'));
+    expect(host.textContent).toContain('2099');
+    expect(host.textContent).not.toContain('2099-11-01T12:00:00Z');
+  });
+
+  it('shows an expired status once the authorization is past its expiry', () => {
+    fixture.componentRef.setInput(
+      'authorization',
+      authorization({ expires_at: '2000-01-01T00:00:00Z' }),
+    );
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.status.expired'));
+  });
+
+  it('shows the failure and asks the host to retry', () => {
+    const retry = vi.fn();
+    fixture.componentInstance.retry.subscribe(retry);
+    fixture.componentRef.setInput('error', 'No se pudo generar el comando.');
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudo generar el comando.');
+    const retryButton = host.querySelector<HTMLButtonElement>('[data-testid="retry"] button');
+    expect(retryButton).toBeDefined();
+    retryButton?.click();
+
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('closes the drawer when the host asks it to', () => {
