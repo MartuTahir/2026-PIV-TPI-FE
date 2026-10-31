@@ -1,3 +1,4 @@
+import type { StudentLevel } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   AccountingItem,
   CourseAccounting,
@@ -6,7 +7,6 @@ import {
   ItemScope,
 } from '../accounting.models';
 import { itemArt } from '../item-art';
-import { levelFromXp } from '../level-curve';
 import {
   BackendAccountState,
   BackendEquipSummaryItem,
@@ -122,27 +122,48 @@ export function itemsByStatus(items: OwnedInstance[]): ItemsByStatus {
 
 /**
  * Accounting of one course built only from what the services answered: balance and lives
- * from Accounting `/me`, the inventory from `/me/items` and the XP from Roadmap.
- * `totalXp` is `null` when Roadmap did not answer: the course is then marked
- * `xpUnavailable` and its level is not to be shown.
+ * from Accounting `/me`, the inventory from `/me/items` and the XP and level from Roadmap,
+ * which owns the PAR-09 curve. `level` is `null` when Roadmap did not answer: the course is
+ * then marked `xpUnavailable` and neither its XP nor its level is to be shown.
+ *
+ * On the last level of the curve there is no next threshold, so the bar is drawn full: the XP
+ * of the level fills it (and at least 1, so an empty top level is not a division by zero).
  */
 export function toCourseAccounting(
   course: CourseRef,
   account: BackendAccountState,
   items: BackendInventoryItem[],
-  totalXp: number | null,
+  level: StudentLevel | null,
 ): CourseAccounting {
   const { available, equipped, reserved } = itemsByStatus(items);
+  // `currentLevelXp` and `nextLevelXp` are the thresholds the level starts and ends at, not a
+  // progress: the bar shows how far into the level the student is.
+  const currentXp = level ? Math.max(level.totalXp - level.currentLevelXp, 0) : 0;
   return {
     ...course,
     coins: account.availableBalance,
     reservedCoins: account.reservedBalance,
     lives: account.currentLives,
     maxLives: account.maxLives,
-    ...levelFromXp(totalXp ?? 0),
-    ...(totalXp === null ? { xpUnavailable: true } : {}),
+    level: level?.level ?? 1,
+    totalXp: level?.totalXp ?? 0,
+    currentXp,
+    levelXp: levelSpan(level, currentXp),
+    ...(level === null ? { xpUnavailable: true } : {}),
     unlockedItems: available,
     equippedItems: equipped,
     reservedItems: reserved,
   };
+}
+
+/**
+ * XP the current level spans. On the last level of the curve there is no next threshold, so the
+ * span is what the student already has in it (at least 1, so an empty top level is not a
+ * division by zero) and the bar is drawn full.
+ */
+function levelSpan(level: StudentLevel | null, currentXp: number): number {
+  if (!level || level.maxLevel || level.nextLevelXp === null) {
+    return Math.max(currentXp, 1);
+  }
+  return Math.max(level.nextLevelXp - level.currentLevelXp, 1);
 }
