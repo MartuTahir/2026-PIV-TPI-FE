@@ -39,9 +39,13 @@ export const DESERT_SCENE: SceneArt = {
     accentInk: '#fff6e0',
     // The papyrus board and the gold ribbon of the pyramids, drawn with the desert's palette.
     art: {
-      board: `${ART}/pyramids/props/sign-board.png`,
+      board: `${ART}/pyramids/panels/results_frame.png`,
+      question: `${ART}/pyramids/panels/question_frame_v2.png`,
+      questionRibbon: `${ART}/pyramids/panels/header_banner_v2.png`,
+      resultsBoard: `${ART}/pyramids/panels/results_frame_v2.png`,
+      resultsRibbon: `${ART}/pyramids/panels/results_banner_v2.png`,
       boardSlice: 12,
-      ribbon: `${ART}/pyramids/props/sign-ribbon.png`,
+      ribbon: `${ART}/pyramids/panels/header_banner.png`,
       ribbonSlice: 20,
       // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
       ribbonInk: '#10141c',
@@ -81,7 +85,7 @@ export const DESERT_SCENE: SceneArt = {
     },
   },
   finale: {
-    image: `${ART}/pyramids/props/finale.png`,
+    image: `${ART}/pyramids/sphinx-event/sphinx_closed.png`,
     // The 64 px pyramid entrance at 2 background pixels per art pixel: 64 × 100 / 250 × 2.
     size: 51.2,
     // It stands on the sand, so nothing goes under it.

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
 import { PresentationMode } from '../../data-access/content-catalog.models';
 import { DEFAULT_WORLD, RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
+import { StudentPet } from '../../data-access/student-pet';
 import { TPipe } from '../../../../../core/i18n';
 import { ArcadeWalkwayComponent } from '../arcade-walkway/arcade-walkway.component';
 
@@ -76,6 +77,7 @@ const MODE_OPTIONS: readonly ModeOption[] = [
                 <app-arcade-walkway
                   [questions]="sampleQuestions"
                   [world]="world()"
+                  [pet]="pet()"
                   [interactive]="false"
                 />
               } @else {
@@ -226,6 +228,9 @@ export class PresentationModePickerComponent {
 
   /** The roadmap world of the challenge: the arcade preview is drawn with its scene. */
   readonly world = input<RoadmapWorld>(DEFAULT_WORLD);
+
+  /** The same student pet that plays the attempt, including its chosen color. */
+  readonly pet = input<StudentPet | null>(null);
 
   /**
    * Why the arcade cannot be chosen for this quiz (the caller knows a reason), or

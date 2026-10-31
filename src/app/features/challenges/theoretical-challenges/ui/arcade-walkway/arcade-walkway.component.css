@@ -39,6 +39,13 @@
   display: none;
 }
 
+.rescue-skip {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 4rem;
+  z-index: 10;
+}
+
 .review-content {
   display: grid;
   gap: 0.75rem;
@@ -465,15 +472,351 @@
   --sign-button-edge: transparent;
 }
 
-/* The ribbon artwork includes a neon top rule; trim that decorative pixel row. */
+/* The supplied holographic header includes its complete neon outline. */
 .scene[data-scene='CYBERPUNK'] .question-dialog.art .dialog-ribbon {
-  clip-path: inset(var(--px) 0 0);
+  top: -1.25rem;
+  display: grid;
+  place-items: center;
+  width: clamp(18rem, 48cqw, 30rem);
+  max-width: calc(100% - 1rem);
+  height: auto;
+  min-height: 4.5rem;
+  padding: 0.75rem 0.5rem;
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  line-height: 1.4;
+  white-space: normal;
+  text-align: center;
+  text-shadow: none;
+  border-width: 0 2.5rem;
+  border-image: var(--sign-art-ribbon) 0 40 fill / 0 2.5rem stretch;
+}
+
+.scene[data-scene='CYBERPUNK'] .question-dialog.art {
+  top: max(10cqh, 9rem);
+  max-width: 53rem;
+  max-height: calc(100cqh - max(10cqh, 9rem) - 4rem);
+  padding: 1.75rem 1.25rem 1.25rem;
+  gap: 1rem 1.5rem;
+  background: var(--sign-board);
+  border: 40px solid transparent;
+  border-image: var(--sign-art-board) 48 fill / 1 round;
+}
+
+.scene[data-scene='CYBERPUNK'] .question-dialog.art .dialog-portrait {
+  width: 6.5rem;
+  margin: 0;
+  padding: 0.75rem;
+  object-fit: contain;
+  border: 0;
+  background: var(--sign-board)
+    url('/assets/theoretical-challenges/arcade/cyberpunk/panels/portrait-frame.png') center / 100%
+    100% no-repeat;
+  image-rendering: pixelated;
+}
+
+.scene[data-scene='CYBERPUNK'] .question-dialog.art .dialog-scroll {
+  padding: 0.25rem 0.5rem 0.5rem 0.25rem;
+}
+
+.scene[data-scene='CYBERPUNK'] .question-dialog.art > .dialog-actions {
+  padding: 0.25rem;
+  gap: 0.75rem 1rem;
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='CYBERPUNK'] .question-dialog.art {
+    border-width: 28px;
+    padding: 1.75rem 0.5rem 0.75rem;
+    column-gap: 1rem;
+  }
+
+  .scene[data-scene='CYBERPUNK'] .question-dialog.art .dialog-ribbon {
+    width: min(24rem, calc(100% - 0.5rem));
+    min-height: 3.75rem;
+    border-width: 0 1.75rem;
+    border-image-width: 0 1.75rem;
+  }
+}
+
+@container (max-height: 34rem) {
+  .scene[data-scene='CYBERPUNK'] .question-dialog.art {
+    top: 8rem;
+    max-height: calc(100cqh - 11.5rem);
+    padding-block: 1.25rem 0.5rem;
+    row-gap: 0.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .world,
   .layer {
     transition: none;
+  }
+}
+
+/* Egyptian panels keep their carved edges intact while the reading area grows. */
+.scene[data-scene='DESERT'] .question-dialog.art {
+  --desert-frame-pixel: 1.25px;
+
+  top: max(10cqh, 9rem);
+
+  /* Make room for the stone columns without squeezing the reading area. */
+  max-width: 53rem;
+
+  /* Short questions keep a compact footer; longer content grows up to the scene limit. */
+  min-height: 0;
+  max-height: calc(100cqh - max(10cqh, 9rem) - 4rem);
+  padding: 2rem 1.5rem 1.5rem;
+  gap: 1rem 2rem;
+  color: var(--walk-ink);
+
+  /* One scale for every source pixel: corners must not be flattened horizontally.
+     Tile the vertical strips instead of stretching the inscriptions to panel height. */
+  border-width: calc(28 * var(--desert-frame-pixel)) calc(40 * var(--desert-frame-pixel))
+    calc(20 * var(--desert-frame-pixel));
+  border-image-source: var(--sign-art-board);
+  border-image-slice: 28 40 20 40 fill;
+  border-image-width: 1;
+  border-image-repeat: stretch round;
+}
+
+.scene[data-scene='DESERT'] .question-dialog.art .dialog-ribbon {
+  top: -1.25rem;
+  display: grid;
+  place-items: center;
+  width: clamp(18rem, 48cqw, 30rem);
+  min-height: 4.5rem;
+  max-width: calc(100% - 1rem);
+  padding: 0.9rem 1rem;
+  line-height: 1.4;
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  white-space: normal;
+  text-align: center;
+  text-shadow: none;
+  border-width: 0 2.5rem;
+  border-image: var(--sign-art-ribbon) 0 50 fill / 0 2.5rem stretch;
+}
+
+.scene[data-scene='DESERT'] .question-dialog.art .dialog-portrait {
+  width: 6.5rem;
+  padding: 0.5rem;
+  margin-top: 0;
+  border-width: 0;
+  background: var(--walk-night);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.scene[data-scene='DESERT'] .question-dialog.art .dialog-scroll {
+  padding: 0.25rem 0.75rem 0.75rem 0.25rem;
+}
+
+.scene[data-scene='DESERT'] .question-dialog.art > .dialog-actions {
+  padding: 0.25rem;
+  gap: 0.75rem 1rem;
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='DESERT'] .question-dialog.art {
+    --desert-frame-pixel: 1px;
+
+    padding: 1.75rem 0.75rem 1rem;
+    gap: 1rem;
+  }
+
+  .scene[data-scene='DESERT'] .question-dialog.art .dialog-ribbon {
+    width: min(24rem, calc(100% - 0.5rem));
+    min-height: 3.75rem;
+    padding: 0.75rem 0.25rem;
+    border-width: 0 1.75rem;
+    border-image-width: 0 1.75rem;
+  }
+}
+
+@container (max-height: 34rem) {
+  .scene[data-scene='DESERT'] .question-dialog.art {
+    top: 8rem;
+    min-height: 0;
+    max-height: calc(100cqh - 11.5rem);
+    padding-block: 1.25rem 0.5rem;
+    row-gap: 0.5rem;
+  }
+
+  .scene[data-scene='DESERT'] .question-dialog.art .dialog-ribbon {
+    min-height: 3.25rem;
+    padding-block: 0.5rem;
+  }
+}
+
+/* The Victorian plaque is one proportional image: its central skull never stretches. */
+.scene[data-scene='CEMETERY'] .question-dialog.art {
+  top: max(10cqh, 9rem);
+  max-width: 53rem;
+  max-height: calc(100cqh - max(10cqh, 9rem) - 4rem);
+  padding: 1.75rem 1.25rem 1.25rem;
+  gap: 1rem 1.5rem;
+  background: var(--sign-board);
+  border-width: 60px 36px 30px;
+  border-image: var(--sign-art-board) 80 48 40 48 fill / 1 stretch round;
+}
+
+.scene[data-scene='CEMETERY'] .question-dialog.art .dialog-ribbon {
+  top: -2.5rem;
+  display: grid;
+  align-items: end;
+  width: min(30rem, 88cqw);
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 319 / 85;
+  padding: 0 2rem 1rem;
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  line-height: 1.4;
+  white-space: normal;
+  text-align: center;
+  text-shadow: none;
+  border: 0;
+  border-image: none;
+  background: var(--sign-art-ribbon) center / contain no-repeat;
+}
+
+.scene[data-scene='CEMETERY'] .question-dialog.art .dialog-portrait {
+  width: 6.5rem;
+  margin: 0;
+  padding: 0.5rem;
+  object-fit: contain;
+  border-width: 1px;
+  background: var(--sign-board);
+  image-rendering: pixelated;
+}
+
+.scene[data-scene='CEMETERY'] .question-dialog.art .dialog-scroll {
+  padding: 0.25rem 0.5rem 0.5rem 0.25rem;
+}
+
+.scene[data-scene='CEMETERY'] .question-dialog.art > .dialog-actions {
+  padding: 0.25rem;
+  gap: 0.75rem 1rem;
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='CEMETERY'] .question-dialog.art {
+    padding: 1.5rem 0.5rem 0.75rem;
+    border-width: 45px 27px 22.5px;
+  }
+
+  .scene[data-scene='CEMETERY'] .question-dialog.art .dialog-ribbon {
+    top: -1.75rem;
+    padding-bottom: 0.75rem;
+  }
+}
+
+@container (max-height: 34rem) {
+  .scene[data-scene='CEMETERY'] .question-dialog.art {
+    top: 8rem;
+    max-height: calc(100cqh - 11.5rem);
+    padding-block: 1.25rem 0.5rem;
+    row-gap: 0.5rem;
+  }
+}
+
+.scene[data-scene='SNOW'] .question-dialog.art {
+  top: max(10cqh, 9rem);
+  max-width: 53rem;
+  max-height: calc(100cqh - max(10cqh, 9rem) - 4rem);
+  padding: 1.75rem 1.25rem 1.25rem;
+  gap: 1rem 1.5rem;
+  background: var(--sign-board);
+  border-width: 48px 39px 25px;
+  border-image: var(--sign-art-board) 48 39 25 39 fill / 1 round;
+}
+
+.scene[data-scene='SNOW'] .question-dialog.art .dialog-ribbon {
+  top: -1.5rem;
+  display: grid;
+  place-items: center;
+  width: clamp(18rem, 48cqw, 30rem);
+  max-width: calc(100% - 1rem);
+  height: auto;
+  min-height: 88px;
+  padding: 0.75rem 0.25rem;
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  line-height: 1.4;
+  white-space: normal;
+  text-align: center;
+  text-shadow: none;
+  border-width: 0 58px;
+  border-image: var(--sign-art-ribbon) 0 58 fill / 0 58px stretch;
+}
+
+.scene[data-scene='SNOW'] .question-dialog.art .dialog-portrait {
+  width: 6.5rem;
+  margin: 0;
+  padding: 0.75rem;
+  object-fit: contain;
+  border: 0;
+  background: var(--sign-board)
+    url('/assets/theoretical-challenges/arcade/snow/panels/portrait-frame.png') center / 100% 100%
+    no-repeat;
+  image-rendering: pixelated;
+}
+
+.scene[data-scene='SNOW'] .question-dialog.art .dialog-scroll {
+  padding: 0.25rem 0.5rem 0.5rem 0.25rem;
+}
+
+.scene[data-scene='SNOW'] .question-dialog.art > .dialog-actions {
+  padding: 0.25rem;
+  gap: 0.75rem 1rem;
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='SNOW'] .question-dialog.art {
+    padding: 1.75rem 0.5rem 0.75rem;
+    border-width: 36px 29.25px 18.75px;
+  }
+
+  .scene[data-scene='SNOW'] .question-dialog.art .dialog-ribbon {
+    width: min(24rem, calc(100% - 0.5rem));
+    min-height: 66px;
+    border-width: 0 43.5px;
+    border-image-width: 0 43.5px;
+  }
+}
+
+@container (max-height: 34rem) {
+  .scene[data-scene='SNOW'] .question-dialog.art {
+    top: 8rem;
+    max-height: calc(100cqh - 11.5rem);
+    padding-block: 1.25rem 0.5rem;
+    row-gap: 0.5rem;
+  }
+}
+
+.scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .world,
+.scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .layer {
+  animation: snow-quake 0.18s steps(2) 3;
+}
+
+@keyframes snow-quake {
+  0%,
+  100% {
+    margin-left: 0;
+  }
+
+  33% {
+    margin-left: -2px;
+  }
+
+  66% {
+    margin-left: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .world,
+  .scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .layer {
+    animation: none;
   }
 }
 

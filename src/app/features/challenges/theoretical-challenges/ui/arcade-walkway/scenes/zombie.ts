@@ -78,7 +78,7 @@ export const ZOMBIE_SCENE: SceneArt = {
     },
   },
   finale: {
-    image: `${ART}/zombie/props/finale.png`,
+    image: `${ART}/zombie/rescue-hd/beacon/beacon_idle.png`,
     // The 80 px shelter at one background pixel per art pixel: 80 × 100 / 176.
     size: 45.5,
     // The shelter stands on the floor line, so nothing goes under it.

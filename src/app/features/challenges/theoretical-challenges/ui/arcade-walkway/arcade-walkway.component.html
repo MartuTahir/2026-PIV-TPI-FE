@@ -310,16 +310,82 @@
     }
 
     @if (finaleView(); as view) {
-      <img
-        class="finale"
-        [src]="finaleLit() && view.finale.imageLit ? view.finale.imageLit : view.finale.image"
-        alt=""
-        aria-hidden="true"
-        [style.left.px]="view.left"
-        [style.width]="view.finale.size + 'cqh'"
-        [style.height]="view.finale.size + 'cqh'"
-        [style.bottom]="'calc(var(--floor) - ' + view.finale.sink + 'cqh)'"
-      />
+      @if (art().key === 'ZOMBIE') {
+        <app-arcade-zombie-rescue
+          [style.left.px]="doorX()"
+          [style.bottom]="'var(--floor)'"
+          [active]="rescueActive()"
+          [submitted]="submitted()"
+          [pixel]="rescuePixel()"
+          [sceneWidth]="viewportWidth()"
+          [anchorScreenX]="doorX() - cameraX()"
+          [sceneHeight]="viewportHeight()"
+          [npcSize]="art().spriteSize"
+          [pet]="pet()"
+          [petOffset]="playerX() - doorX()"
+          [petSize]="(playerSize() * viewportHeight()) / 100"
+          [ground]="playerGround()"
+          [facingLeft]="facingLeft()"
+          [sprite]="spriteStyle(player().idle)"
+          (finished)="finishSpecialFinale()"
+        />
+      } @else if (art().key === 'DESERT') {
+        <app-arcade-desert-finale
+          [style.left.px]="doorX()"
+          [style.bottom]="'var(--floor)'"
+          [active]="rescueActive()"
+          [submitted]="submitted()"
+          [sceneWidth]="viewportWidth()"
+          [sceneHeight]="viewportHeight()"
+          [anchorScreenX]="doorX() - cameraX()"
+          [npcSize]="art().spriteSize"
+          [petOffset]="playerX() - doorX()"
+          [petSize]="(playerSize() * viewportHeight()) / 100"
+          [ground]="playerGround()"
+          [idleSprite]="spriteStyle(player().idle)"
+          [walkSprite]="spriteStyle(player().walk, jogFrameSeconds())"
+          (finished)="finishSpecialFinale()"
+        />
+      } @else if (art().key === 'CEMETERY') {
+        <app-arcade-cemetery-finale
+          [style.left.px]="doorX()"
+          [style.bottom]="'var(--floor)'"
+          [active]="rescueActive()"
+          [sceneWidth]="viewportWidth()"
+          [sceneHeight]="viewportHeight()"
+          [anchorScreenX]="doorX() - cameraX()"
+          [petOffset]="playerX() - doorX()"
+          [petSize]="(playerSize() * viewportHeight()) / 100"
+          [ground]="playerGround()"
+          [sprite]="spriteStyle(player().idle)"
+          (finished)="finishSpecialFinale()"
+        />
+      } @else if (art().key === 'SNOW') {
+        <app-arcade-snow-finale
+          [style.left.px]="doorX()"
+          [style.bottom]="'var(--floor)'"
+          [active]="rescueActive()"
+          [sceneWidth]="viewportWidth()"
+          [sceneHeight]="viewportHeight()"
+          [anchorScreenX]="doorX() - cameraX()"
+          [petOffset]="playerX() - doorX()"
+          [petSize]="(playerSize() * viewportHeight()) / 100"
+          [ground]="playerGround()"
+          [sprite]="spriteStyle(player().idle)"
+          (finished)="finishSpecialFinale()"
+        />
+      } @else {
+        <img
+          class="finale"
+          [src]="finaleLit() && view.finale.imageLit ? view.finale.imageLit : view.finale.image"
+          alt=""
+          aria-hidden="true"
+          [style.left.px]="view.left"
+          [style.width]="view.finale.size + 'cqh'"
+          [style.height]="view.finale.size + 'cqh'"
+          [style.bottom]="'calc(var(--floor) - ' + view.finale.sink + 'cqh)'"
+        />
+      }
       @if (posting() && view.finale.envelope; as envelope) {
         <!-- The envelope: it leaves the player's hands, arcs into the slot and is gone. -->
         <img
@@ -372,6 +438,7 @@
     <div
       arcadeActor
       class="actor player"
+      [style.visibility]="rescueActive() ? 'hidden' : null"
       [class.entering]="playerGone()"
       [class.cheer]="playerReaction() === 'cheer'"
       [class.shake]="playerReaction() === 'shake'"
@@ -425,6 +492,14 @@
     }
   </div>
 
+  @if (rescueActive()) {
+    <div class="rescue-skip">
+      <button #rescueSkip genericButton variant="secondary" (click)="finishSpecialFinale()">
+        {{ 'theoretical.arcade.walkway.skip' | t }}
+      </button>
+    </div>
+  }
+
   @if (interactive() && !busy() && questionSignView(); as view) {
     <!-- The question stays in sight while the player uses its doors or its bridge. -->
     <app-arcade-question-sign
@@ -450,8 +525,8 @@
       [style.--sign-accent-ink]="art().sign.accentInk"
       [style.--sign-paper]="reading().paper"
       [style.--sign-paper-ink]="reading().ink"
-      [style.--sign-art-board]="signArt('board')"
-      [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-art-board]="signArt('question')"
+      [style.--sign-art-ribbon]="signArt('questionRibbon')"
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       [class.review]="dialog.review"
@@ -556,6 +631,13 @@
     <section
       #exitBox
       arcadeDeliverySign
+      [themedActions]="
+        art().key === 'DESERT' ||
+        art().key === 'CYBERPUNK' ||
+        art().key === 'CEMETERY' ||
+        art().key === 'SNOW'
+      "
+      [attr.data-scene]="art().key"
       tabindex="-1"
       [class.art]="art().sign.art !== undefined"
       [phase]="phase"
@@ -566,8 +648,8 @@
       [style.--sign-outline]="art().sign.outline ?? art().sign.edge"
       [style.--sign-accent]="art().sign.accent"
       [style.--sign-accent-ink]="art().sign.accentInk"
-      [style.--sign-art-board]="signArt('board')"
-      [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-art-board]="signArt('resultsBoard')"
+      [style.--sign-art-ribbon]="signArt('resultsRibbon')"
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       (keydown.escape)="cancelExit()"
@@ -686,6 +768,13 @@
   @if (tourDone() && reviewIndex() === null) {
     <section
       arcadeFinishSign
+      [themedActions]="
+        art().key === 'DESERT' ||
+        art().key === 'CYBERPUNK' ||
+        art().key === 'CEMETERY' ||
+        art().key === 'SNOW'
+      "
+      [attr.data-scene]="art().key"
       class="finish-sign"
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
@@ -702,8 +791,8 @@
       [style.--sign-outline]="art().sign.outline ?? art().sign.edge"
       [style.--sign-accent]="art().sign.accent"
       [style.--sign-accent-ink]="art().sign.accentInk"
-      [style.--sign-art-board]="signArt('board')"
-      [style.--sign-art-ribbon]="signArt('ribbon')"
+      [style.--sign-art-board]="signArt('resultsBoard')"
+      [style.--sign-art-ribbon]="signArt('resultsRibbon')"
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       (detail)="seeDetail()"

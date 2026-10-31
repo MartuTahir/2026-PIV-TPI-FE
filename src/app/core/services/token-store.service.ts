@@ -249,8 +249,8 @@ export class TokenStoreService {
     if (!current && !this._authenticated()) return;
     if (
       current?.sub === message.userId &&
-      current.organizationId === message.organizationId &&
-      current.organizationSlug === message.organizationSlug
+      (current.organizationId ?? null) === (message.organizationId ?? null) &&
+      (current.organizationSlug ?? null) === (message.organizationSlug ?? null)
     ) {
       return;
     }

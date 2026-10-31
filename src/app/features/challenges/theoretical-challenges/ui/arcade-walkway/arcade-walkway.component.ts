@@ -124,6 +124,11 @@ import {
 } from './arcade-question-sign.component';
 import { IntegrityCaptureDirective } from '../integrity-capture.directive';
 import { ArcadeActorComponent } from './arcade-actor.component';
+import { ArcadeZombieRescueComponent } from './arcade-zombie-rescue.component';
+import { ArcadeDesertFinaleComponent } from './arcade-desert-finale.component';
+import { ArcadeCemeteryFinaleComponent } from './arcade-cemetery-finale.component';
+import { ArcadeSnowFinaleComponent } from './arcade-snow-finale.component';
+import { cemeteryShoreOffset } from './cemetery-ferryman';
 import { ArcadeHudComponent } from './arcade-hud.component';
 import { gapColor } from './gap-colors';
 import { ArcadePromptComponent } from './arcade-prompt.component';
@@ -387,6 +392,10 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeQuestionSignComponent,
     IntegrityCaptureDirective,
     ArcadeActorComponent,
+    ArcadeZombieRescueComponent,
+    ArcadeDesertFinaleComponent,
+    ArcadeCemeteryFinaleComponent,
+    ArcadeSnowFinaleComponent,
     ArcadeHudComponent,
     ArcadePromptComponent,
     ArcadeSentMarkComponent,
@@ -620,6 +629,7 @@ export class ArcadeWalkwayComponent {
 
   /** The step the delivery sign shows: the question at the door, then the page's delivery. */
   readonly deliveryPhase = computed<DeliveryPhase | null>(() => {
+    if (this.rescueActive()) return null;
     if (!this.autopilot()) {
       return null;
     }
@@ -793,9 +803,12 @@ export class ArcadeWalkwayComponent {
    * @param part the board or the title ribbon
    * @returns the url, or null when the scene's sign is drawn in colors only
    */
-  signArt(part: 'board' | 'ribbon'): string | null {
+  signArt(
+    part: 'board' | 'ribbon' | 'question' | 'questionRibbon' | 'resultsBoard' | 'resultsRibbon',
+  ): string | null {
     const art = this.art().sign.art;
-    return art ? `url(${art[part]})` : null;
+    const ribbon = part === 'questionRibbon' || part === 'resultsRibbon';
+    return art ? `url(${art[part] ?? (ribbon ? art.ribbon : art.board)})` : null;
   }
 
   /** Whether the camera stays at the start after the tour, until the player walks again. */
@@ -808,6 +821,8 @@ export class ArcadeWalkwayComponent {
       this.machineIndex() !== null ||
       this.choiceIndex() !== null ||
       this.confirmingExit() ||
+      this.rescuePending() ||
+      this.rescueActive() ||
       this.answerReplay() !== null ||
       this.tourX() !== null,
   );
@@ -1232,7 +1247,11 @@ export class ArcadeWalkwayComponent {
     );
   }
 
-  readonly worldWidth = computed(() => worldWidthFor(this.doorX()));
+  readonly worldWidth = computed(() =>
+    ['DESERT', 'CEMETERY', 'SNOW'].includes(this.art().key)
+      ? Math.max(worldWidthFor(this.doorX()), this.doorX() + this.viewportWidth() * 0.72)
+      : worldWidthFor(this.doorX()),
+  );
 
   /** The camera follows the player, a third into the screen, inside the world; the tour moves it on its own. */
   readonly cameraX = computed(() => {
@@ -1449,6 +1468,27 @@ export class ArcadeWalkwayComponent {
       }
     });
     // The tour starts once, when the attempt is submitted and its grade has arrived.
+    effect(() => {
+      if (!this.rescuePending()) return;
+      if (this.delivery() === 'sending') this.rescueSawSending = true;
+      if (this.submitted()) {
+        untracked(() => {
+          this.rescuePending.set(false);
+          if (this.prefersReducedMotion()) this.finishSpecialFinale();
+          else {
+            this.rescueActive.set(true);
+            afterNextRender(() => this.rescueSkipButton()?.nativeElement.focus(), {
+              injector: this.injector,
+            });
+          }
+        });
+      } else if (this.delivery() === 'idle' && this.rescueSawSending) {
+        untracked(() => {
+          this.rescuePending.set(false);
+          this.closing.set(false);
+        });
+      }
+    });
     effect(() => {
       if (this.submitted() && this.outcomes() !== null && !this.tourStarted && !this.closing()) {
         untracked(() => this.startTour());
@@ -1745,6 +1785,15 @@ export class ArcadeWalkwayComponent {
    * @returns its width in px
    */
   layerWidth(depth: number): number {
+    if (this.art().key === 'CEMETERY' && depth === 1) {
+      // End the actual grass/soil layer at the same shore where the dock's water starts.
+      return Math.max(
+        0,
+        this.doorX() +
+          cemeteryShoreOffset(this.viewportWidth(), this.viewportHeight()) +
+          REVIEW_LEFT_REACH,
+      );
+    }
     const travel = Math.max(this.worldWidth() - this.viewportWidth(), 0) * depth;
     return Math.ceil(travel + this.viewportWidth()) + REVIEW_LEFT_REACH + 2;
   }
@@ -1836,6 +1885,13 @@ export class ArcadeWalkwayComponent {
    * @param event the key pressed on the scene
    */
   onKeyDown(event: KeyboardEvent): void {
+    if (this.rescueActive()) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.finishSpecialFinale();
+      }
+      return;
+    }
     // The keys of the page's own control over the scene (the view switch) are not the player's.
     if (!this.interactive() || this.fromSceneCorner(event)) {
       return;
@@ -2488,6 +2544,26 @@ export class ArcadeWalkwayComponent {
   /** Whether the closing scene of the delivery is playing: the result waits for it. */
   readonly closing = signal(false);
 
+  readonly rescuePending = signal(false);
+  readonly hasSpecialFinale = computed(() =>
+    ['ZOMBIE', 'DESERT', 'CEMETERY', 'SNOW'].includes(this.art().key),
+  );
+  readonly rescueActive = signal(false);
+  private rescueSawSending = false;
+  private readonly rescueSkipButton = viewChild<ElementRef<HTMLButtonElement>>('rescueSkip');
+  /** Whole art pixels, capped so the helicopter fits narrow viewports. */
+  readonly rescuePixel = computed(() =>
+    Math.max(1, Math.floor(Math.min(this.viewportHeight() / 176, this.viewportWidth() / 230))),
+  );
+
+  finishSpecialFinale(): void {
+    this.rescueActive.set(false);
+    this.rescuePending.set(false);
+    this.entering.set(true);
+    this.closing.set(false);
+    this.scene()?.nativeElement.focus();
+  }
+
   /** Where the envelope starts, for the template. */
   protected readonly handHeight = ENVELOPE_HAND_CQH;
 
@@ -2523,7 +2599,30 @@ export class ArcadeWalkwayComponent {
    * fades into it, and the result waits for that, so the scene closes before the grade shows.
    */
   confirmExit(): void {
+    if (
+      this.hasSpecialFinale() &&
+      (this.rescuePending() || this.rescueActive() || this.submitted())
+    )
+      return;
     this.confirmingExit.set(false);
+    if (this.hasSpecialFinale()) {
+      this.stopWalking();
+      this.stopAutoWalk();
+      this.rescueSawSending = false;
+      this.closing.set(true);
+      this.rescuePending.set(true);
+      this.exit.emit();
+      afterNextRender(
+        () => {
+          if (this.rescuePending() && !this.submitted() && this.delivery() === 'idle') {
+            this.rescuePending.set(false);
+            this.closing.set(false);
+          }
+        },
+        { injector: this.injector },
+      );
+      return;
+    }
     this.exit.emit();
     if (this.autopilot()) {
       this.closing.set(true);
