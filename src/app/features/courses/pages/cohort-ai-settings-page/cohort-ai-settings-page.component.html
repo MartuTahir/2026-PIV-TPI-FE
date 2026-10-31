@@ -5,39 +5,16 @@
   </header>
 
   @if (scope(); as courseScope) {
-    @if (isAdmin()) {
+    @if (courseScope.kind === 'course') {
+      <app-course-ai-section-nav [cohortId]="courseScope.courseId" [active]="section" />
+    }
+    @if (section === 'providers') {
+      <app-llm-providers-panel [scope]="mine" />
+      <app-my-keys-consumption />
+    } @else if (isAdmin()) {
       <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />
     } @else if (courseScope.kind === 'course') {
-      <generic-tabs
-        class="tabs"
-        idPrefix="course-ai"
-        align="center"
-        [tabs]="tabs()"
-        [activeId]="activeTab()"
-        (activeIdChange)="selectTab($event)"
-      />
-
-      <!-- Both panels stay mounted: a key added in "Proveedores" refreshes the models to turn on. -->
-      <section
-        class="tab-panel"
-        role="tabpanel"
-        id="course-ai-panel-providers"
-        aria-labelledby="course-ai-tab-providers"
-        [hidden]="activeTab() !== 'providers'"
-      >
-        <app-llm-providers-panel [scope]="mine" (changed)="refreshPersonalKeys()" />
-        <app-my-keys-consumption />
-      </section>
-
-      <section
-        class="tab-panel"
-        role="tabpanel"
-        id="course-ai-panel-models"
-        aria-labelledby="course-ai-tab-models"
-        [hidden]="activeTab() !== 'models'"
-      >
-        <app-course-ai-panel [courseId]="courseScope.courseId" />
-      </section>
+      <app-course-ai-panel [courseId]="courseScope.courseId" />
     }
   } @else {
     <div class="loading" role="status" [attr.aria-label]="'courses.aiSettings.loading' | t">

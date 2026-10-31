@@ -13,6 +13,7 @@ import {
 
 import {
   GenericButton,
+  GenericEmptyState,
   GenericInput,
   GenericSectionCard,
   GenericSkeleton,
@@ -45,6 +46,7 @@ import { CourseAiActivityComponent } from '../course-ai-activity/course-ai-activ
     CourseAiSectionNavComponent,
     CourseAiActivityComponent,
     GenericButton,
+    GenericEmptyState,
     GenericSectionCard,
     GenericInput,
     GenericSkeleton,
@@ -62,6 +64,7 @@ export class CohortAiConsumptionPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly injector = inject(Injector);
   readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled === true);
+  readonly navigationCohortId = computed(() => this.facade.cohort()?.id);
   readonly cohortId = computed(() =>
     this.aiEnabled() && !this.facade.isStudent() ? this.facade.cohort()?.id : undefined,
   );

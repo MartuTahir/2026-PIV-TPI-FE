@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -17,6 +17,8 @@ import {
   FakeResource,
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CourseAiSettingsComponent } from '../../../courses/ui/course-ai-settings/course-ai-settings.component';
+import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   CourseCalibrationRunsService,
@@ -24,6 +26,9 @@ import {
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
 import { CourseCalibrationPageComponent } from './course-calibration-page.component';
+
+@Component({ selector: 'app-course-ai-settings', template: '' })
+class SettingsStub {}
 
 describe('CourseCalibrationPageComponent', () => {
   let fixture: ComponentFixture<CourseCalibrationPageComponent>;
@@ -59,6 +64,10 @@ describe('CourseCalibrationPageComponent', () => {
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
         { provide: PermissionsService, useValue: { can: (): boolean => canSeeAiGovernance } },
       ],
+    });
+    TestBed.overrideComponent(CourseAiSectionNavComponent, {
+      remove: { imports: [CourseAiSettingsComponent] },
+      add: { imports: [SettingsStub] },
     });
     fixture = TestBed.createComponent(CourseCalibrationPageComponent);
     fixture.detectChanges();

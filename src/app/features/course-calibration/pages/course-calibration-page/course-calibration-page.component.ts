@@ -3,10 +3,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
-import { GenericButtonStyle, GenericSkeleton, GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericSkeleton } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CalibrationRunsTabComponent } from './calibration-runs-tab/calibration-runs-tab.component';
 import { GoldenSetVersionsTabComponent } from './golden-set-versions-tab/golden-set-versions-tab.component';
@@ -18,7 +19,7 @@ export type CalibrationTab = 'calibration' | 'rubric' | 'golden-set';
 const TABS: readonly CalibrationTab[] = ['calibration', 'rubric', 'golden-set'];
 
 /**
- * Course → Settings → Evaluator calibration (teacher of the course). The course
+ * Curso → IA → Calibración / Course → AI → Calibration (teacher of the course). The course
  * calibrates its evaluator against a published rubric and a published Golden Set; the active
  * calibration is what lets the cohort use AI. The editors link back with `?tab=`.
  */
@@ -28,7 +29,7 @@ const TABS: readonly CalibrationTab[] = ['calibration', 'rubric', 'golden-set'];
     CalibrationRunsTabComponent,
     GenericButtonStyle,
     GenericSkeleton,
-    GenericTabs,
+    CourseAiSectionNavComponent,
     GoldenSetVersionsTabComponent,
     RubricVersionsTabComponent,
     RouterLink,
@@ -42,7 +43,6 @@ export class CourseCalibrationPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
 
   readonly courseId = computed<string | null>(() => this.facade.cohort()?.id ?? null);
@@ -62,15 +62,6 @@ export class CourseCalibrationPageComponent {
   readonly activeTab = computed<CalibrationTab>(() => {
     const tab = this.tabParam();
     return TABS.includes(tab as CalibrationTab) ? (tab as CalibrationTab) : 'calibration';
-  });
-
-  readonly tabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'calibration', label: this.i18n.t('courses.calibration.tabs.calibration') },
-      { id: 'rubric', label: this.i18n.t('courses.calibration.tabs.rubric') },
-      { id: 'golden-set', label: this.i18n.t('courses.calibration.tabs.goldenSet') },
-    ];
   });
 
   /** @param tab tab picked by the teacher (or a readiness link) */

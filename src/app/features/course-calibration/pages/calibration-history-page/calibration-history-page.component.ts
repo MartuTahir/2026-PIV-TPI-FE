@@ -67,7 +67,7 @@ interface NamedVersion {
 }
 
 /**
- * Calibration history of a course (`/courses/:cohortId/settings/calibration/history`).
+ * Calibration history of a course (`/courses/:cohortId/ai-consumption/calibration/history`).
  *
  * Every run of the course, newest first and one page at a time, with its state, its PAR-14
  * numbers and a link to its detail. The backend pages the whole history and does not filter it, so
@@ -218,7 +218,7 @@ export class CalibrationHistoryPageComponent {
 
   /** @param row a table row @returns the detail route of its run */
   runLink(row: GenericTableRow): string {
-    return `/courses/${this.courseId() ?? ''}/settings/calibration/runs/${String(row['id'])}`;
+    return `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/runs/${String(row['id'])}`;
   }
 
   /** @param row a table row @returns the text of its state, never color alone */

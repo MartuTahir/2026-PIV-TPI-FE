@@ -1,7 +1,7 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -15,9 +15,13 @@ import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data
 import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
 import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
+import { CourseAiSettingsComponent } from '../../ui/course-ai-settings/course-ai-settings.component';
+import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.component';
+
+@Component({ selector: 'app-course-ai-settings', template: '' })
+class SettingsStub {}
 
 describe('CohortAiSettingsPageComponent', () => {
   const list = (): FakeHttpResource<readonly never[]> => fakeHttpResource<readonly never[]>([]);
@@ -25,17 +29,23 @@ describe('CohortAiSettingsPageComponent', () => {
   let cohort: ReturnType<typeof signal<{ id: string } | null>>;
   let cardsResource: ReturnType<typeof vi.fn>;
   let activations: FakeHttpResource<readonly PersonalKeyActivation[]>;
+  let personalKeysResource: ReturnType<typeof vi.fn>;
   let fixture: ComponentFixture<CohortAiSettingsPageComponent>;
 
-  function render(role = 'PROFESSOR'): HTMLElement {
+  function render(role = 'PROFESSOR', section: 'providers' | 'models' = 'models'): HTMLElement {
     cohort = signal<{ id: string } | null>(null);
     cardsResource = vi.fn(() => list());
     activations = fakeHttpResource<readonly PersonalKeyActivation[]>([]);
+    personalKeysResource = vi.fn(() => activations);
     TestBed.configureTestingModule({
       imports: [CohortAiSettingsPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { data: of({ section }), snapshot: { data: { section } } },
+        },
         { provide: CohortContextFacade, useValue: { cohort } },
         {
           provide: LlmProvidersService,
@@ -58,7 +68,7 @@ describe('CohortAiSettingsPageComponent', () => {
             overridesResource: list,
             courseAssignmentsResource: list,
             courseDeploymentsResource: list,
-            personalKeysResource: vi.fn(() => activations),
+            personalKeysResource,
             courseAgentResource: vi.fn(() => fakeHttpResource({ enabled: false })),
             setCourseAgent: vi.fn(),
           },
@@ -70,6 +80,10 @@ describe('CohortAiSettingsPageComponent', () => {
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me', role }) } },
       ],
+    });
+    TestBed.overrideComponent(CourseAiSectionNavComponent, {
+      remove: { imports: [CourseAiSettingsComponent] },
+      add: { imports: [SettingsStub] },
     });
     fixture = TestBed.createComponent(CohortAiSettingsPageComponent);
     fixture.detectChanges();
@@ -89,7 +103,7 @@ describe('CohortAiSettingsPageComponent', () => {
     // with the same providers panel as in the account.
     expect(host.querySelector('app-course-ai-models')).not.toBeNull();
     expect(host.querySelector('app-llm-function-card')).not.toBeNull();
-    expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
+    expect(host.querySelector('app-llm-providers-panel')).toBeNull();
     expect(host.querySelector('a.keys-link')).toBeNull();
     // The @agente mention switch is hidden from the teacher's page.
     expect(host.querySelector('app-course-agent-panel')).toBeNull();
@@ -100,50 +114,33 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(scopes.every(scope => JSON.stringify(scope) === '{"kind":"mine"}')).toBe(true);
   });
 
-  it('showsTheProvidersAndModelsTabsLikeTheBackoffice_andOpensOnTheModels', () => {
-    const host = render();
+  it('shows providers and key consumption without models for a teacher', () => {
+    const host = render('PROFESSOR', 'providers');
     cohort.set({ id: 'c1' });
     TestBed.tick();
-    fixture.detectChanges();
-
-    const tabs = Array.from(host.querySelectorAll('[role="tab"]')).map(tab =>
-      tab.textContent?.trim(),
-    );
-    expect(tabs).toEqual(['Proveedores LLM', 'Modelos LLM']);
-    expect(fixture.componentInstance.activeTab()).toBe('models');
-    expect(host.querySelector<HTMLElement>('#course-ai-panel-models')?.hidden).toBe(false);
-    expect(host.querySelector<HTMLElement>('#course-ai-panel-providers')?.hidden).toBe(true);
-  });
-
-  it('theOpenTabFollowsTheUrlWhenItChangesUnderThePage', async () => {
-    render();
-    cohort.set({ id: 'c1' });
-    TestBed.tick();
-    fixture.detectChanges();
-
-    await TestBed.inject(Router).navigate([], { queryParams: { tab: 'providers' } });
-    fixture.detectChanges();
-    expect(fixture.componentInstance.activeTab()).toBe('providers');
-
-    await TestBed.inject(Router).navigate([], { queryParams: { tab: 'models' } });
-    fixture.detectChanges();
-    expect(fixture.componentInstance.activeTab()).toBe('models');
-  });
-
-  it('choosingTheProvidersTabShowsItsPanel_andKeepsBothPanelsMounted', () => {
-    const host = render();
-    cohort.set({ id: 'c1' });
-    TestBed.tick();
-    fixture.detectChanges();
-
-    fixture.componentInstance.selectTab('providers');
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.activeTab()).toBe('providers');
-    expect(host.querySelector<HTMLElement>('#course-ai-panel-providers')?.hidden).toBe(false);
-    expect(host.querySelector<HTMLElement>('#course-ai-panel-models')?.hidden).toBe(true);
+    expect(host.querySelector('generic-tabs')).toBeNull();
     expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
-    expect(host.querySelector('app-course-ai-panel')).not.toBeNull();
+    expect(host.querySelector('app-my-keys-consumption')).not.toBeNull();
+    expect(host.querySelector('app-course-ai-panel')).toBeNull();
+    expect(host.querySelector('app-llm-functions-panel')).toBeNull();
+    const scopes = cardsResource.mock.calls.map(call => (call[0] as () => unknown)());
+    expect(scopes.every(scope => JSON.stringify(scope) === '{"kind":"mine"}')).toBe(true);
+  });
+
+  it('shows the course AI navigation on the providers page', () => {
+    const host = render('PROFESSOR', 'providers');
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    expect(host.querySelector('app-course-ai-section-nav')).not.toBeNull();
+  });
+
+  it('shows the same personal providers for an admin', () => {
+    const host = render('ADMIN', 'providers');
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
+    expect(host.querySelector('app-my-keys-consumption')).not.toBeNull();
+    expect(host.querySelector('app-llm-functions-panel')).toBeNull();
   });
 
   it('anAdminSeesTheEditableFunctionsOfTheCourseAndNoPersonalKey', () => {
@@ -158,19 +155,14 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(host.querySelector('generic-tabs')).toBeNull();
   });
 
-  it('changingMyKeysRefreshesTheModelsToTurnOn', () => {
-    render();
+  it('loads personal keys when the models page is opened', () => {
+    const host = render();
     cohort.set({ id: 'c1' });
     TestBed.tick();
-    fixture.detectChanges();
-    const keysPanel = fixture.debugElement.query(By.directive(CourseAiPanelComponent))
-      .componentInstance as CourseAiPanelComponent;
-    const refreshKeys = vi.spyOn(keysPanel, 'refreshKeys');
-
-    activations.reload.mockClear();
-    fixture.componentInstance.refreshPersonalKeys();
-    expect(refreshKeys).toHaveBeenCalledTimes(1);
-    expect(activations.reload).toHaveBeenCalled();
+    expect(host.querySelector('app-course-ai-panel')).not.toBeNull();
+    expect(personalKeysResource).toHaveBeenCalled();
+    expect(activations.isLoading()).toBe(false);
+    expect(host.querySelector('app-llm-providers-panel')).toBeNull();
   });
 
   it('showsSkeletonsWhileLoading_andHasNoBackLink', () => {
@@ -182,5 +174,18 @@ describe('CohortAiSettingsPageComponent', () => {
 
     // The breadcrumb (Configuración) is the way up.
     expect(host.querySelector('generic-back-link')).toBeNull();
+  });
+
+  it('preserves the scope reference when the cohort object updates with the same id', () => {
+    render();
+    cohort.set({ id: 'c1' });
+    fixture.detectChanges();
+    const firstScope = fixture.componentInstance.scope();
+    expect(firstScope).toEqual({ kind: 'course', courseId: 'c1' });
+
+    cohort.set({ id: 'c1' });
+    fixture.detectChanges();
+    const secondScope = fixture.componentInstance.scope();
+    expect(secondScope).toBe(firstScope);
   });
 });

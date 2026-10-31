@@ -1,0 +1,55 @@
+@if (facade.cohort()) {
+  <section aria-labelledby="ai-settings-title">
+    <h2 id="ai-settings-title">{{ 'courses.settings.sections.ai.title' | t }}</h2>
+    <p>{{ 'courses.settings.aiDesc' | t }}</p>
+    @if (readOnlyReason()) {
+      <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
+        <p>{{ readOnlyReason() }}</p>
+      </generic-callout>
+    }
+    <generic-switch
+      [label]="'courses.settings.aiSwitch' | t"
+      [disabled]="locked()"
+      [(checked)]="aiSwitch"
+    />
+    @if (aiSwitch() && calibrationHint()) {
+      <p>{{ calibrationHint() }}</p>
+    }
+    <generic-switch
+      [label]="'courses.settings.authoringSwitch' | t"
+      [hint]="authoringHint()"
+      [disabled]="locked() || !aiSwitch()"
+      [(checked)]="authoringSwitch"
+    />
+    @if (error()) {
+      <generic-callout tone="danger" [title]="'courses.settings.saveBar.errorTitle' | t">
+        {{ error() }}
+      </generic-callout>
+    }
+    @if (!readOnly()) {
+      <p aria-live="polite">
+        @if (success() && !dirty()) {
+          {{ 'courses.settings.saveBar.saved' | t }}
+        }
+      </p>
+      <generic-button variant="ghost" [disabled]="locked() || !dirty()" (click)="discard()">
+        {{ 'courses.settingsForm.discard' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="locked() || !dirty()" (click)="save()">
+        {{ (saving() ? 'courses.common.saving' : 'courses.settingsForm.saveChanges') | t }}
+      </generic-button>
+    }
+  </section>
+}
+
+<generic-confirm-modal
+  class="leave-confirmation"
+  [(open)]="isLeaveConfirmationOpen"
+  [title]="'courses.settings.leave.title' | t"
+  [message]="'courses.settings.leave.message' | t"
+  [confirmLabel]="'courses.settings.leave.confirm' | t"
+  [cancelLabel]="'courses.settings.leave.cancel' | t"
+  destructive
+  (confirmed)="confirmLeave()"
+  (cancelled)="cancelLeave()"
+/>
