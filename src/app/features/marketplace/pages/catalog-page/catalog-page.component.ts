@@ -113,12 +113,12 @@ export interface PurchaseView {
 }
 
 const ALL_TYPES = 'ALL';
-/** Offers in the showcase (no pager), and per page of the shop before its area is measured. */
+/** Most offers the showcase shows (no pager); the full store has its own fixed layout. */
 const PAGE_SIZE = 6;
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 /**
  * Fallback for the success step of the purchase confirmation: it normally closes when its check
- * animation ends (~1.7s), but without motion (reduced motion, hidden tab) it closes after this.
+ * animation ends (~2.5s), but without motion (reduced motion, hidden tab) it closes after this.
  */
 export const PURCHASE_SUCCESS_AUTO_CLOSE_MS = 3000;
 
@@ -134,7 +134,7 @@ const STORE_LIST_LAYOUT = { cols: 1, rows: 5 };
 // Compact list rows keep one-line identity and grouped states above the pager.
 const ROW_MIN_HEIGHT = 94;
 const GAP = 12;
-/** Layout of the first page before the area is measured, and of the showcase. */
+/** Layout of the showcase before its area is measured, and of the showcase on phones. */
 const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
 /**
  * Width a showcase card needs at full size for a grouped seven-digit price ("2.000.000") beside
@@ -608,7 +608,7 @@ export class CatalogPageComponent {
     });
   });
   private readonly offersArea = viewChild<ElementRef<HTMLElement>>('offersArea');
-  /** Size of the offers area, measured; it decides how many offers fit on a page. */
+  /** Size of the offers area, measured; it decides how many offers the showcase fits. */
   private readonly area = signal({ width: 0, height: 0 });
   /** Phones and short windows stack everything and scroll, so the page size stops following the height. */
   private readonly narrow = signal(false);
@@ -654,7 +654,7 @@ export class CatalogPageComponent {
   });
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
 
-  /** One card skeleton per offer the page will show: the offers that fit the measured area. */
+  /** One card skeleton per offer the page will show: the fixed store layout or the showcase fit. */
   protected readonly loadingPlaceholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
   );
