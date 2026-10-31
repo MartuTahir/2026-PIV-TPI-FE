@@ -20020,6 +20020,8 @@
       "readOnly": "You have read access; allocations cannot be changed.",
       "denied": "You do not have permission to view this cohort.",
       "unavailable": "The service is temporarily unavailable.",
+      "rosterFailed": "We could not load the course student list, so names may be missing.",
+      "rosterIncomplete": "The student list is incomplete, so some names may be missing.",
       "loading": "Loading data",
       "domain": "Feature",
       "calls": "Calls",

@@ -151,6 +151,37 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     expect(summary.reload).toHaveBeenCalled();
     expect(domains.reload).toHaveBeenCalled();
   });
+  describe('the student roster that names the spending', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.roster-notice');
+
+    it('says nothing while the roster is complete', () => {
+      expect(notice()).toBeNull();
+    });
+
+    it('says the roster could not load and reloads it, instead of leaving nameless students', () => {
+      roster.error.set(new Error('Unavailable'));
+      fixture.detectChanges();
+
+      expect(notice()?.textContent).toContain('No pudimos cargar la lista de alumnos');
+      notice()?.querySelector('button')?.click();
+      expect(roster.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('warns that the names are incomplete when only some roster pages arrived', () => {
+      roster.value.set({
+        students: [],
+        complete: false,
+        pendingPages: 0,
+        failedPages: [2],
+        expectedCount: 40,
+      });
+      fixture.detectChanges();
+
+      expect(notice()?.textContent).toContain('lista de alumnos está incompleta');
+    });
+  });
+
   it('does not read a throwing roster value after failure', () => {
     roster.error.set(new Error('Unavailable'));
     const spy = vi.spyOn(roster, 'value').mockImplementation(() => {

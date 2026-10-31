@@ -13,6 +13,7 @@ import {
 import {
   GenericButton,
   GenericEmptyState,
+  GenericCallout,
   GenericInput,
   GenericSectionCard,
   GenericSkeleton,
@@ -48,6 +49,7 @@ import { CourseAiActivityComponent } from '../course-ai-activity/course-ai-activ
     CourseAiActivityComponent,
     GenericButton,
     GenericEmptyState,
+    GenericCallout,
     GenericSectionCard,
     GenericInput,
     GenericSkeleton,
@@ -95,6 +97,14 @@ export class CohortAiConsumptionPageComponent {
           .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) }))
           .filter(student => student.name !== '—'),
   );
+  /**
+   * Whether the roster that names the students is missing (it failed) or partial (some pages did).
+   * Either way names are absent below, so the page says so instead of listing nameless students.
+   */
+  readonly rosterProblem = computed<'failed' | 'incomplete' | null>(() => {
+    if (this.roster.error()) return 'failed';
+    return this.roster.value()?.complete === false ? 'incomplete' : null;
+  });
   readonly rosterNames = computed<Record<string, string>>(() =>
     Object.fromEntries(this.rosterStudents().map(student => [student.id, student.name])),
   );
@@ -167,6 +177,9 @@ export class CohortAiConsumptionPageComponent {
     }
     this.invalidRangeField.set(null);
     this.range.set({ from: this.from(), to: this.to() });
+  }
+  retryRoster(): void {
+    this.roster.reload();
   }
   retryAnalytics(): void {
     this.summary.reload();

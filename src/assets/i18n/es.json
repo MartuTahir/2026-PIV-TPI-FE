@@ -20020,6 +20020,8 @@
       "readOnly": "Tenés permiso de consulta; las asignaciones no se pueden modificar.",
       "denied": "No tenés permiso para consultar esta cohorte.",
       "unavailable": "El servicio no está disponible temporalmente.",
+      "rosterFailed": "No pudimos cargar la lista de alumnos del curso, por eso los nombres pueden faltar.",
+      "rosterIncomplete": "La lista de alumnos está incompleta, así que algunos nombres pueden faltar.",
       "loading": "Cargando datos",
       "domain": "Funcionalidad",
       "calls": "Llamadas",
