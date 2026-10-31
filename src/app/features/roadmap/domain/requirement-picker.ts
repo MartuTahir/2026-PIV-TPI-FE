@@ -48,6 +48,12 @@ export interface RequirementUnit {
   readonly eligible: boolean;
   /** Why a unit owner cannot require it; empty when eligible or when the owner is a node. */
   readonly reasons: readonly PrerequisiteRejection[];
+  /**
+   * Verdict of requiring this whole unit from the node owner, for a saved rule that already does.
+   * It does not make the unit selectable here (`eligible` stays false): it only lets the save
+   * boundary judge that leaf by the policy instead of calling it unknown.
+   */
+  readonly asNodeRequirement?: PrerequisiteVerdict;
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
   /** What a node rule can require inside this unit: only a node owner has targets. */
@@ -125,6 +131,10 @@ export function requirementCanvasOf(
         order,
         eligible: false,
         reasons: [],
+        asNodeRequirement: validate(
+          { kind: 'node', id: ownerId },
+          { kind: 'section', id: section.id },
+        ),
         nodeNames: nodes.map(node => node.name),
         items: nodes.map(node => {
           const self = node.id === ownerId;
@@ -165,7 +175,10 @@ export function canvasVerdictOf(
     // A node may also require a whole unit: its leaf is judged by the unit's own verdict.
     canvas.units.forEach(unit => {
       if (!verdicts.has(unit.id))
-        verdicts.set(unit.id, { allowed: unit.eligible, reasons: unit.reasons });
+        verdicts.set(
+          unit.id,
+          unit.asNodeRequirement ?? { allowed: unit.eligible, reasons: unit.reasons },
+        );
     });
   }
   return id => verdicts.get(id) ?? { allowed: false, reasons: ['missing'] };

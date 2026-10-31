@@ -182,6 +182,39 @@ describe('RoadmapLayoutStore remote saves', () => {
     expect(saved).toEqual([10, 10, 20]);
   });
 
+  it('keeps an edit made while the merged save after a 412 is in flight', async () => {
+    const second = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const saved: number[] = [];
+    let saves = 0;
+    const port = {
+      loadLayout: () => of({ document: region(0), etag: saves ? 'e2' : 'e1' }),
+      saveLayout: (_id: string, document: RoadmapLayoutDocument) => {
+        saves++;
+        saved.push(offsetOf(document) ?? NaN);
+        if (saves === 1) return throwError(() => ({ status: 412 }));
+        return saves === 2 ? second : of({ document, etag: 'e4' });
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    await vi.advanceTimersByTimeAsync(600);
+    // The merged save is pending: the teacher moves A again before it answers with x=10.
+    store.setOffsets(new Map([['A', { x: 20, y: 0 }]]));
+    second.next({ document: region(10), etag: 'e3' });
+    second.complete();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.regionOffsets().get('A')).toEqual({ x: 20, y: 0 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(saved).toEqual([10, 10, 20]);
+  });
+
   it('resends the backup left by a save on leaving instead of replacing it with the server copy', async () => {
     localStorage.setItem(key, JSON.stringify([['A', { x: 5, y: 0 }]]));
     localStorage.setItem(`${key}.pending`, JSON.stringify(region(0)));
