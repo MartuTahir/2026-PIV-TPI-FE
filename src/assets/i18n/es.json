@@ -14871,7 +14871,9 @@
     "stats": {
       "ariaLabel": "Resumen del curso",
       "lives": "Vidas",
-      "coins": "Monedas",
+      "coins": "Monedas disponibles",
+      "reservedCoins": "Monedas reservadas",
+      "myAuctions": "Ver mis subastas",
       "xp": "XP",
       "filterMovements": "Ver movimientos",
       "clearFilter": "Quitar filtro",
@@ -15069,6 +15071,11 @@
         "step1": "Las monedas son lo que ganás en la plataforma y usás para comprar. El número que ves son las que podés gastar ahora.",
         "step2": "Ganás monedas al aprobar desafíos y las gastás en compras del Mercado.",
         "step3": "Si tenés una compra en curso, esas monedas quedan reservadas: no las podés gastar y no se cuentan en el número que ves."
+      },
+      "auctionCoins": {
+        "title": "Monedas reservadas",
+        "step1": "Son las monedas de tus ofertas abiertas en subastas, junto con las de compras en proceso. Quedan reservadas: no las podés gastar y no se cuentan en tus monedas disponibles.",
+        "step2": "Si ganás la subasta, se cobran. Si otra oferta te supera, si retirás la tuya o si la subasta se cancela, vuelven a tus monedas disponibles."
       },
       "lives": {
         "title": "Vidas",

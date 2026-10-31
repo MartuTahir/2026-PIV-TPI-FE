@@ -14871,7 +14871,9 @@
     "stats": {
       "ariaLabel": "Course summary",
       "lives": "Lives",
-      "coins": "Coins",
+      "coins": "Available coins",
+      "reservedCoins": "Reserved coins",
+      "myAuctions": "See my auctions",
       "xp": "XP",
       "filterMovements": "See movements",
       "clearFilter": "Clear filter",
@@ -15069,6 +15071,11 @@
         "step1": "Coins are what you earn on the platform and use to buy. The number you see is what you can spend right now.",
         "step2": "You earn coins by passing challenges and spend them on Market purchases.",
         "step3": "If you have a purchase in progress, those coins are reserved: you cannot spend them and they are not counted in the number you see."
+      },
+      "auctionCoins": {
+        "title": "Reserved coins",
+        "step1": "These are the coins of your open auction bids, plus those of purchases in progress. They are reserved: you cannot spend them and they are not counted in your available coins.",
+        "step2": "If you win the auction, they are charged. If another bid beats yours, if you withdraw yours or if the auction is cancelled, they go back to your available coins."
       },
       "lives": {
         "title": "Lives",

@@ -14871,7 +14871,9 @@
     "stats": {
       "ariaLabel": "Resumo do curso",
       "lives": "Vidas",
-      "coins": "Moedas",
+      "coins": "Moedas disponíveis",
+      "reservedCoins": "Moedas reservadas",
+      "myAuctions": "Ver meus leilões",
       "xp": "XP",
       "filterMovements": "Ver movimentos",
       "clearFilter": "Remover filtro",
@@ -15069,6 +15071,11 @@
         "step1": "Moedas são o que você ganha na plataforma e usa para comprar. O número que você vê é o que pode gastar agora.",
         "step2": "Você ganha moedas ao passar nos desafios e as gasta em compras do Mercado.",
         "step3": "Se você tem uma compra em andamento, essas moedas ficam reservadas: você não pode gastá-las e elas não são contabilizadas na quantidade que você vê."
+      },
+      "auctionCoins": {
+        "title": "Moedas reservadas",
+        "step1": "São as moedas dos seus lances abertos em leilões, junto com as de compras em andamento. Ficam reservadas: você não pode gastá-las e elas não entram nas suas moedas disponíveis.",
+        "step2": "Se você ganhar o leilão, elas são cobradas. Se outro lance superar o seu, se você retirar o seu ou se o leilão for cancelado, elas voltam para as suas moedas disponíveis."
       },
       "lives": {
         "title": "Vidas",
