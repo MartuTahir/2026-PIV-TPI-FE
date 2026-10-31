@@ -91,6 +91,17 @@ describe('PlatformHomePageComponent', () => {
     expect(root.querySelector('a[href="/platform/organizations/org-1"]')).not.toBeNull();
   });
 
+  it('keeps the organization name as a link without an underline', () => {
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      '.organization-link',
+    );
+
+    expect(link?.getAttribute('href')).toBe('/platform/organizations/org-1');
+    expect(getComputedStyle(link!).textDecoration).toBe('none');
+  });
+
   it('shows translated view labels and results with organization-specific detail links', () => {
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
@@ -132,6 +143,30 @@ describe('PlatformHomePageComponent', () => {
     expect(root.querySelector('generic-table')).toBeNull();
     expect(root.textContent).toContain('Activa');
     expect(root.querySelector('a[aria-label="Ver detalles de Engineering"]')).not.toBeNull();
+  });
+
+  it.each([
+    { status: 'ACTIVE' as const, label: 'Activa' },
+    { status: 'SUSPENDED' as const, label: 'Suspendida' },
+  ])('groups the $status card status and detail link in a single footer', ({ status, label }) => {
+    localStorage.setItem('tpi.view.organization.platform-organizations', 'cards');
+    resource.value.set({
+      ...samplePage,
+      items: [{ ...samplePage.items[0], status }],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('generic-content-card');
+    const footer = card?.querySelector('[footer]');
+
+    expect(card?.querySelector('[detail]')).toBeNull();
+    expect(footer?.classList.contains('organization-card-footer')).toBe(true);
+    expect(footer?.querySelector('generic-badge')?.textContent).toContain(label);
+    expect(footer?.querySelector('a[href="/platform/organizations/org-1"]')).not.toBeNull();
+    expect(footer?.querySelector('a')?.getAttribute('aria-label')).toBe(
+      'Ver detalles de Engineering',
+    );
+    expect(card?.querySelectorAll('[footer]')).toHaveLength(1);
   });
 
   it('shows the create path without exposing list data to an account without read permission', () => {

@@ -113,12 +113,10 @@
                   [layout]="'card'"
                   [headingLevel]="2"
                 >
-                  <span detail>
+                  <div footer class="organization-card-footer">
                     <generic-badge [tone]="statusTone(organization.status)">
                       {{ statusLabel(organization.status) }}
                     </generic-badge>
-                  </span>
-                  <div footer>
                     <a
                       genericButton
                       variant="secondary"
