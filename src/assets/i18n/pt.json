@@ -695,6 +695,38 @@
     "authErrorBody": "Você não tem permissão para visualizar essas tentativas ou sua sessão expirou. Entre novamente.",
     "relogin": "Fazer login"
   },
+  "practicalEnvironment": {
+    "open": "IDE",
+    "tooltip": "Instale o IDE para resolver os desafios práticos deste curso.",
+    "title": "Ambiente de práticos",
+    "subtitle": "O IDE dos desafios práticos é baixado como imagem do Docker. É a mesma imagem para todos os desafios do curso.",
+    "tabs": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    },
+    "prerequisitesTitle": "Antes de começar",
+    "prerequisites": {
+      "windowsDocker": "Docker Desktop instalado com o backend WSL 2, e aberto.",
+      "windowsTerminal": "Um terminal do PowerShell.",
+      "macDocker": "Docker Desktop instalado e aberto.",
+      "macAppleSilicon": "No Apple Silicon, habilite a emulação de imagens linux/amd64 no Docker Desktop.",
+      "linuxDocker": "Docker Engine instalado e em execução.",
+      "linuxGroup": "Seu usuário precisa estar no grupo docker, ou execute o comando com sudo."
+    },
+    "steps": "Cole no terminal e espere terminar: na primeira vez pode levar alguns minutos.",
+    "terminal": {
+      "powershell": "PowerShell",
+      "terminal": "Terminal"
+    },
+    "version": "Versão fixada por digest: {{ image }} · {{ digest }}",
+    "copyFailed": "Não conseguimos copiar o comando. Selecione e copie manualmente.",
+    "missingTitle": "A imagem do ambiente ainda não foi publicada",
+    "missingBody": "A equipe docente ainda não publicou a imagem do IDE. Consulte antes de tentar um desafio prático.",
+    "localImageBody": "A imagem configurada já está neste computador: não é preciso baixá-la.",
+    "errorTitle": "Não conseguimos ler o ambiente",
+    "errorBody": "Ocorreu um problema temporário. Verifique sua conexão e tente novamente."
+  },
   "practicalReview": {
     "sql": {
       "loading": "Carregando a consulta enviada…",

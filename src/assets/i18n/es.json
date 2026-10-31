@@ -695,6 +695,38 @@
     "authErrorBody": "No tenés permisos para ver estos intentos o tu sesión ha caducado. Volvé a iniciar sesión.",
     "relogin": "Iniciar sesión"
   },
+  "practicalEnvironment": {
+    "open": "IDE",
+    "tooltip": "Instalá el IDE para resolver los desafíos prácticos de este curso.",
+    "title": "Entorno de prácticos",
+    "subtitle": "El IDE de los desafíos prácticos se descarga como imagen de Docker. Es la misma imagen para todos los desafíos del curso.",
+    "tabs": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    },
+    "prerequisitesTitle": "Antes de empezar",
+    "prerequisites": {
+      "windowsDocker": "Docker Desktop instalado con el backend WSL 2, y abierto.",
+      "windowsTerminal": "Una terminal de PowerShell.",
+      "macDocker": "Docker Desktop instalado y abierto.",
+      "macAppleSilicon": "En Apple Silicon, habilitá la emulación de imágenes linux/amd64 en Docker Desktop.",
+      "linuxDocker": "Docker Engine instalado y en marcha.",
+      "linuxGroup": "Tu usuario tiene que estar en el grupo docker, o ejecutá el comando con sudo."
+    },
+    "steps": "Pegalo en la terminal y esperá a que termine: la primera vez puede tardar unos minutos.",
+    "terminal": {
+      "powershell": "PowerShell",
+      "terminal": "Terminal"
+    },
+    "version": "Versión fijada por digest: {{ image }} · {{ digest }}",
+    "copyFailed": "No pudimos copiar el comando. Seleccionalo y copialo a mano.",
+    "missingTitle": "La imagen del entorno todavía no está publicada",
+    "missingBody": "El equipo docente todavía no publicó la imagen del IDE. Consultalo antes de intentar resolver un desafío práctico.",
+    "localImageBody": "La imagen configurada ya está en esta computadora: no hace falta descargarla.",
+    "errorTitle": "No pudimos leer el entorno",
+    "errorBody": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar."
+  },
   "practicalReview": {
     "sql": {
       "loading": "Cargando la consulta entregada…",
