@@ -2946,7 +2946,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.settings().llmAllowed).toBe(false);
     });
 
-    it('11) Node without AI: offers no AI options and keeps tutor and evaluator off', async () => {
+    it('11) Node without AI: hides the AI options, clears the evaluator and keeps the challenge tutor setting', async () => {
       const { httpMock } = await setupAiTest({
         origin: 'course',
         courseCohortId: COHORT_A,
@@ -2959,7 +2959,9 @@ describe('ChallengeCreatePageComponent', () => {
       await settleAi();
 
       expect(component.aiHidden()).toBe(true);
-      expect(component.settings().llmAllowed).toBe(false);
+      // The node decides its AI at runtime: hiding the block never rewrites the challenge default,
+      // only the evaluator, which belongs to the authoring plan.
+      expect(component.settings().llmAllowed).toBe(true);
       expect(component.aiEvaluator()).toBe(false);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses'),
