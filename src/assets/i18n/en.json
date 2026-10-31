@@ -4247,7 +4247,7 @@
       "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page."
     },
     "stage": {
-      "appearance": "Appearance",
+      "preferences": "Preferences",
       "theme": "Theme",
       "dark": "Dark",
       "light": "Light",

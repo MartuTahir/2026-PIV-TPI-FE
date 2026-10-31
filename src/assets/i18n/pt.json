@@ -4257,7 +4257,7 @@
       "currentTermsLoadFailed": "Não foi possível carregar os termos e condições atuais. Recarregue a página."
     },
     "stage": {
-      "appearance": "Aparência",
+      "preferences": "Preferências",
       "theme": "Tema",
       "dark": "Escuro",
       "light": "Claro",

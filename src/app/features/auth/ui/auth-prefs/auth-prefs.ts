@@ -48,7 +48,7 @@ export class AuthPrefs {
 
   protected readonly groupLabel = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('auth.stage.appearance');
+    return this.i18n.t('auth.stage.preferences');
   });
   protected readonly theme = this.themeService.theme;
   protected readonly appearance = this.appearanceService.appearance;
