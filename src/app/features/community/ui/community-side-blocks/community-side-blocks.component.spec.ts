@@ -113,6 +113,12 @@ describe('CommunitySideBlocksComponent', () => {
     expect(callout?.textContent).toContain(`community.side.${name}.error`);
   });
 
+  it('does not interrupt with an alert when the optional blocks fail', () => {
+    render({ tagsFailed: true, featuredFailed: true, unansweredFailed: true });
+
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('respects the column of a failed block', () => {
     render({ tags: [], showTags: false, tagsFailed: true });
     expect(block('community.side.tags.title')).toBeNull();

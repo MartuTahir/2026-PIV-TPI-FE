@@ -1,7 +1,7 @@
 @if (showTags() && (tags().length > 0 || tagsFailed())) {
   <generic-section-card [title]="'community.side.tags.title' | t" [headingLevel]="2" icon="filter">
     @if (tagsFailed()) {
-      <generic-callout tone="danger" [live]="true">
+      <generic-callout tone="danger" [live]="false">
         {{ 'community.side.tags.error' | t }}
       </generic-callout>
     } @else {
@@ -21,7 +21,7 @@
     icon="star"
   >
     @if (featuredFailed()) {
-      <generic-callout tone="danger" [live]="true">
+      <generic-callout tone="danger" [live]="false">
         {{ 'community.side.featured.error' | t }}
       </generic-callout>
     } @else {
@@ -41,7 +41,7 @@
     icon="users"
   >
     @if (unansweredFailed()) {
-      <generic-callout tone="danger" [live]="true">
+      <generic-callout tone="danger" [live]="false">
         {{ 'community.side.unanswered.error' | t }}
       </generic-callout>
     } @else {
