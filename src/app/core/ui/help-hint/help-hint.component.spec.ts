@@ -7,6 +7,8 @@ import { vi } from 'vitest';
 import { AppearanceService, GenericPopover, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../i18n/i18n-testing';
+import type { Role } from '../../models/auth.model';
+import { TokenStoreService } from '../../services/token-store.service';
 import { HelpHintComponent } from './help-hint.component';
 import {
   HELP_MASCOT_SOURCE,
@@ -16,6 +18,7 @@ import {
   HelpTopic,
 } from './help-hint.models';
 import { HelpMascotStage } from './mascot/help-mascot-stage.service';
+import { StaffHintComponent } from './staff-hint.component';
 
 const DICTIONARY: Record<string, string> = {
   'core.helpHint.trigger': 'Ayuda: {{ topic }}',
@@ -78,9 +81,11 @@ describe('HelpHintComponent', () => {
       topic?: HelpTopic;
       params?: Record<string, number>;
       mascot?: HelpMascot | null;
+      /** Roles of the session; none by default, like a page with nobody signed in. */
+      roles?: Role[];
     } = {},
   ): void {
-    const { topic = COINS, params, mascot = null } = options;
+    const { topic = COINS, params, mascot = null, roles = [] } = options;
     TestBed.configureTestingModule({
       providers: [
         provideFakeI18n(DICTIONARY),
@@ -89,6 +94,7 @@ describe('HelpHintComponent', () => {
           useValue: { mascot: signal(mascot), load: loadSpy },
         },
         { provide: HelpMascotStage, useValue: stage },
+        { provide: TokenStoreService, useValue: { roles: signal(roles) } },
       ],
     });
     fixture = TestBed.createComponent(HelpHintComponent);
@@ -1002,5 +1008,65 @@ describe('HelpHintComponent', () => {
     expect(glyph().querySelector('generic-status-icon')).not.toBeNull();
     expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minWidth);
     expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minHeight);
+  });
+
+  describe('by role', () => {
+    function staffHint(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-staff-hint');
+    }
+
+    const staffCases: Role[][] = [['PROFESSOR'], ['GESTOR'], ['ADMIN'], ['STUDENT', 'PROFESSOR']];
+    for (const roles of staffCases) {
+      it(`shows the quiet tooltip, not the step-by-step help, to ${roles.join(' + ')}`, () => {
+        create({ roles });
+
+        expect(staffHint()).not.toBeNull();
+        expect(trigger()).toBeNull();
+        expect(fixture.debugElement.query(By.directive(GenericPopover))).toBeNull();
+      });
+    }
+
+    const studentCases: Role[][] = [['STUDENT'], []];
+    for (const roles of studentCases) {
+      it(`keeps the step-by-step help, with its mascot button, for ${roles.join(' + ') || 'nobody signed in'}`, () => {
+        create({ roles });
+
+        expect(staffHint()).toBeNull();
+        expect(trigger()).not.toBeNull();
+      });
+    }
+
+    it('gives the tooltip the first step (the definition) and the usual button name', () => {
+      create({ roles: ['PROFESSOR'], topic: COINS });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Primer paso.');
+      expect(staff.label()).toBe('Ayuda: Monedas');
+    });
+
+    it('follows the params of the topic in the tooltip text', () => {
+      create({ roles: ['ADMIN'], topic: ITEMS, params: { max: 3 } });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Se usan hasta 3.');
+    });
+
+    it('passes the icon size on, so staff and student see the same "i"', () => {
+      create({ roles: ['PROFESSOR'] });
+      fixture.componentRef.setInput('iconSize', 20);
+      fixture.detectChanges();
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.iconSize()).toBe(20);
+    });
+
+    it('does not ask for a mascot or put one on stage for staff', () => {
+      create({ roles: ['PROFESSOR'], mascot: { kind: 'fox' } });
+
+      expect(stage.show).not.toHaveBeenCalled();
+    });
   });
 });

@@ -26,10 +26,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe, type I18nParams } from '../../i18n';
+import { TokenStoreService } from '../../services/token-store.service';
 import { HELP_MASCOT_SOURCE, HelpMascot, HelpTopic } from './help-hint.models';
 import { HelpMascotStage } from './mascot/help-mascot-stage.service';
 import { petSpec } from './mascot/help-mascot.catalog';
 import type { StageArea } from './mascot/help-mascot.renderer';
+import { StaffHintComponent } from './staff-hint.component';
 
 /** Width in px of the free column beside the pop where the mascot stands. */
 const MASCOT_COLUMN = 112;
@@ -53,11 +55,23 @@ const POP_WIDTH = 288;
  *
  * When an authenticated student has an equipped pet in the 20-pet catalog (`HELP_MASCOT_SOURCE`),
  * the 3D mascot flies in from the info button to stand beside the popover and reacts to each step.
+ *
+ * The step-by-step help with the mascot is for the student. Whoever has a staff role (professor,
+ * manager or admin) gets `StaffHintComponent` instead: the first step as one sentence in a quiet
+ * tooltip. The screens do not choose: they all write `<app-help-hint>` and this decides by role.
  */
 @Component({
   selector: 'app-help-hint',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericPopover, GenericStatusIcon, GenericTitle, TPipe],
+  imports: [
+    GenericButton,
+    GenericIcon,
+    GenericPopover,
+    GenericStatusIcon,
+    GenericTitle,
+    StaffHintComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help-hint.component.html',
   styleUrl: './help-hint.component.css',
@@ -72,6 +86,16 @@ export class HelpHintComponent {
   private readonly mascotSource = inject(HELP_MASCOT_SOURCE);
   private readonly stage = inject(HelpMascotStage);
   private readonly appearance = inject(AppearanceService);
+  private readonly tokenStore = inject(TokenStoreService);
+
+  /**
+   * True for anyone with a staff role. It matches the role the shell picks (`primaryRole`: ADMIN,
+   * GESTOR, PROFESSOR, then STUDENT): a session with any role besides STUDENT is staff. A student,
+   * or a page with no session (e.g. the 2FA step), keeps the full help.
+   */
+  protected readonly staff = computed(() =>
+    this.tokenStore.roles().some(role => role !== 'STUDENT'),
+  );
 
   /** What to explain, as translation keys. Leave it unset to pass `title` and `steps` instead. */
   readonly topic = input<HelpTopic | null>(null);
@@ -161,6 +185,8 @@ export class HelpHintComponent {
     this.i18n.lang();
     return this.buttonLabel() || this.i18n.t('core.helpHint.trigger', { topic: this.titleText() });
   });
+  /** What staff reads in the tooltip: the first step, which is the definition of the concept. */
+  protected readonly staffText = computed(() => this.stepTexts()[0] ?? '');
   protected readonly total = computed(() => this.stepTexts().length);
   protected readonly stepText = computed(() => this.stepTexts()[this.index()]);
   protected readonly isFirst = computed(() => this.index() === 0);
