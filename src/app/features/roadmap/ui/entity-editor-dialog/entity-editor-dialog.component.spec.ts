@@ -1,5 +1,6 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
 import es from '../../../../../assets/i18n/es.json';
 
@@ -154,6 +155,14 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'Lectura propia',
       '<p>Contenido propio</p>',
     );
+  });
+
+  it('keeps reading names editable with node-name help', async () => {
+    await open(READY);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-help-hint')).not.toBeNull();
+    const titleInput = host.querySelector<HTMLInputElement>('generic-input input');
+    expect(titleInput?.disabled).toBe(false);
   });
 
   it('keeps an existing material linked without rendering the removed picker', async () => {
@@ -319,7 +328,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'PDF, presentación, documento o imagen que se sube al curso.',
     );
     const helpActions = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-popover');
-    expect(helpActions.length).toBe(0);
+    expect(helpActions.length).toBe(1);
     component.title.set('Lectura de prueba');
     component.setMaterialSource('html');
 
@@ -606,6 +615,52 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.title()).toBe('Guía de la unidad');
   });
 
+  it('allows dropping a file into the upload modal dropzone', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    await fixture.whenStable();
+
+    component.openUploadModal();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const dropzone = host.querySelector('.dropzone');
+    expect(dropzone).not.toBeNull();
+
+    const file = new File(['content'], 'archivo.pdf', { type: 'application/pdf' });
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [file] },
+    } as unknown as DragEvent;
+    component.onUploadDrop(dropEvent);
+    fixture.detectChanges();
+
+    expect(component.selectedUploadFiles()).toEqual([file]);
+  });
+
+  it('rejects invalid dropped file and sets upload error in entity editor', () => {
+    const invalidFile = new File(['binary'], 'virus.exe', { type: 'application/x-msdownload' });
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [invalidFile] },
+    } as unknown as DragEvent;
+    component.onUploadDrop(dropEvent);
+    fixture.detectChanges();
+
+    expect(component.selectedUploadFiles()).toEqual([]);
+    expect(component.uploadError()).toBeTruthy();
+  });
+
+  it('clears upload error when closing upload modal', () => {
+    component.uploadError.set('Error de archivo');
+    component.closeUploadModal();
+    expect(component.uploadError()).toBe('');
+  });
+
   it('opens the external resource modal for links and videos', async () => {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -622,6 +677,26 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.externalModalOpen()).toBe(true);
     expect(component.externalResourceType()).toBe('VIDEO_EXTERNAL');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Video externo');
+  });
+
+  it('keeps only the published resource id when saving an external video node', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.title.set('Video de la clase');
+    component.setMaterialSource('video');
+    component.externalUrl.set('https://www.youtube.com/watch?v=abc123');
+    component.submitExternalResource();
+
+    const result = saved();
+    expect(result.contentId).toBe(PUBLISHED_CONTENT.id);
+    expect(result.url).toBe('');
   });
 
   it('does not offer HTML pages when creating a cohort-level material without a Courses section', async () => {
@@ -749,6 +824,110 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
+
+  it('preloads the challenge title when chosen, keeps the name input enabled, and shows the hint', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    const help = (fixture.nativeElement as HTMLElement).querySelector('app-help-hint');
+    expect(help?.querySelector('button')?.getAttribute('aria-label')).toBe(
+      'Ayuda: Nombre del nodo',
+    );
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Quiz de memoria');
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.name-help-row generic-input input',
+    );
+    expect(input?.disabled).toBe(false);
+    expect(text()).toContain(es.entityEditor.linkedChallengeNameHint);
+  });
+
+  it('preserves the user edited name after choosing a challenge', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Quiz de memoria');
+
+    component.title.set('Mi nombre editado');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Mi nombre editado');
+    expect(component.canSave()).toBe(true);
+  });
+
+  it('preloads again when a different challenge is chosen', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.title.set('Mi nombre editado');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.title()).toBe('Mi nombre editado');
+
+    component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Práctica de punteros');
+  });
+
+  it('preserves a saved node name even if it differs from the challenge title', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialTitle', 'Nombre guardado personalizado');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.THEORETICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.title()).toBe('Nombre guardado personalizado');
+  });
+
+  it('preserves a customized node name when its challenge title changes in the catalog', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.title.set('Mi nombre editado');
+    fixture.componentRef.setInput('challengePool', {
+      ...CHALLENGE_POOL,
+      THEORETICAL: {
+        ...CHALLENGE_POOL.THEORETICAL,
+        challenges: [{ ...CHALLENGE_POOL.THEORETICAL.challenges[0], title: 'Título actualizado' }],
+      },
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.title()).toBe('Mi nombre editado');
+  });
+
+  it('preserves a custom typed name when the challenge catalog arrives after the user edited the title', async () => {
+    await openChallenge({
+      ...CHALLENGE_POOL,
+      THEORETICAL: { status: 'loading', challenges: [] },
+    });
+    component.challengeId.set(CHALLENGE_POOL.THEORETICAL.challenges[0].challengeId);
+    component.onTitleInput('Nombre escrito a mano');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.title()).toBe('Nombre escrito a mano');
+  });
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -1286,6 +1465,31 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
     });
   });
 
+  it('does not offer the challenge the node lost in the list to pick from', async () => {
+    await openArchived();
+    fixture.componentRef.setInput('challengePool', {
+      ...CHALLENGE_POOL,
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          ...CHALLENGE_POOL.PRACTICAL.challenges,
+          {
+            challengeId: 'challenge-archived',
+            type: 'PRACTICAL',
+            title: 'Desafío de Funciones',
+            difficulty: 'MEDIUM',
+            authorId: 'author-1',
+          },
+        ],
+      },
+    });
+    fixture.detectChanges();
+
+    const offered = component.filteredChallenges().map(challenge => challenge.challengeId);
+    expect(offered).not.toContain('challenge-archived');
+    expect(offered).toContain('11111111-1111-1111-1111-111111111111');
+  });
+
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
     component.activeTab.set('availability');
@@ -1307,6 +1511,69 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
 
     expect(text()).not.toContain('El Motor dio de baja este desafío');
     expect(component.challengeOptions()[0].label).toBe('Desafío actual (no está en el catálogo)');
+  });
+});
+
+describe('EntityEditorDialogComponent — challenge handed back by the authoring flow', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** The node dialog as the course reopens it with a challenge just authored (still a draft). */
+  async function openWithDraft(pool: ChallengePoolCatalog): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Nodo de práctica');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', 'draft-1');
+    fixture.componentRef.setInput('initialChallengeTitle', 'Práctica recién creada');
+    fixture.componentRef.setInput('initialDifficulty', 'BASIC');
+    fixture.componentRef.setInput('initialAvailable', false);
+    fixture.componentRef.setInput('challengePool', pool);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function selectedOption(): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector('.challenge-chosen-name');
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('lists the draft as the chosen challenge although the pool only holds published ones', async () => {
+    await openWithDraft({
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+
+    expect(component.challengeCatalog().status).toBe('ready');
+    expect(selectedOption()?.textContent).toContain('Práctica recién creada');
+    component.chooseAnotherChallenge();
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="option"][aria-selected="true"]')
+        ?.textContent,
+    ).toContain('Práctica recién creada');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      es.challengePool.emptyTitle,
+    );
+  });
+
+  it('keeps the published challenges of the pool next to the draft', async () => {
+    await openWithDraft(CHALLENGE_POOL);
+
+    const ids = component.challengeCatalog().challenges.map(c => c.challengeId);
+    expect(ids[0]).toBe('draft-1');
+    expect(ids.length).toBe(
+      CHALLENGE_POOL.PRACTICAL.challenges.length + CHALLENGE_POOL.THEORETICAL.challenges.length + 1,
+    );
+    expect(selectedOption()?.textContent).toContain('Práctica recién creada');
   });
 });
 
@@ -1515,7 +1782,7 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     });
   });
 
-  it('shows the returned challenge even when the published catalog is empty, preserving the node title', async () => {
+  it('uses the returned challenge title even when the published catalog is empty', async () => {
     await openNode(EMPTY_POOL, 'returned-draft');
     fixture.componentRef.setInput('initialChallengeTitle', 'Desafío independiente');
     fixture.componentRef.setInput('initialAvailable', false);
@@ -1524,11 +1791,11 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Desafío independiente');
     expect(text).toContain(es.entityEditor.challengeList.emptyBody);
-    expect(component.title()).toBe('CI/CD');
+    expect(component.title()).toBe('Desafío independiente');
     expect(component.challengeId()).toBe('returned-draft');
     expect(component.available()).toBe(false);
     const result = emitted();
-    expect(result?.title).toBe('CI/CD');
+    expect(result?.title).toBe('Desafío independiente');
     expect(result?.challengeId).toBe('returned-draft');
     expect(result?.available).toBe(false);
   });
@@ -1880,7 +2147,7 @@ describe('EntityEditorDialogComponent — portal input binding', () => {
     });
   });
 
-  it('restores general information when portal inputs bind after construction microtasks', async () => {
+  it('restores general information when portal inputs bind late', async () => {
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     // CDK can construct the view before the parent has bound the restored node inputs.
     await Promise.resolve();
@@ -1899,8 +2166,238 @@ describe('EntityEditorDialogComponent — portal input binding', () => {
       'generic-input input',
     );
     expect(titleInput?.value).toBe('Nodo de prueba');
+    expect(titleInput?.disabled).toBe(false);
+  });
+
+  it('keeps a late-bound reading name editable', async () => {
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    await Promise.resolve();
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('initialTitle', 'Lectura de prueba');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.title()).toBe('Lectura de prueba');
+    const titleInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-input input',
+    );
+    expect(titleInput?.disabled).toBe(false);
     fixture.componentInstance.title.set('Edición posterior');
     fixture.detectChanges();
     expect(fixture.componentInstance.title()).toBe('Edición posterior');
+  });
+});
+
+describe('EntityEditorDialogComponent — quiz questions of the chosen theoretical challenge (G04)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Renders a saved node with its challenge chosen, seen by the given professor. */
+  async function openSaved(options: {
+    nodeType: 'practical-challenge' | 'theoretical-challenge';
+    challengeId: string;
+    currentUserId: string | null;
+    isAdmin?: boolean;
+  }): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Desafío 1');
+    fixture.componentRef.setInput('initialNodeType', options.nodeType);
+    fixture.componentRef.setInput('initialChallengeId', options.challengeId);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentRef.setInput('currentUserId', options.currentUserId);
+    fixture.componentRef.setInput('isAdmin', options.isAdmin ?? false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function actions(): string {
+    const element = (fixture.nativeElement as HTMLElement).querySelector(
+      '.challenge-chosen-actions',
+    );
+    return element?.textContent ?? '';
+  }
+
+  const THEORETICAL_ID = '22222222-2222-2222-2222-222222222222';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('offers its author "Editar preguntas" and opens the composer through the edit request', async () => {
+    await openSaved({
+      nodeType: 'theoretical-challenge',
+      challengeId: THEORETICAL_ID,
+      currentUserId: 'author-1',
+    });
+    let request: EditChallengeRequest | undefined;
+    component.editChallenge.subscribe(r => (request = r));
+
+    expect(component.chosenQuizEdit()).toBe('available');
+    expect(actions()).toContain(es.teacherCatalog.quizEdit.action);
+    expect(actions()).not.toContain(es.entityEditor.challengeSummary.edit);
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-quiz-edit-action button',
+    );
+    button?.click();
+
+    expect(request?.challengeType).toBe('THEORETICAL');
+    expect(request?.result.challengeId).toBe(THEORETICAL_ID);
+  });
+
+  it('offers an administrator the questions of a challenge someone else authored', async () => {
+    await openSaved({
+      nodeType: 'theoretical-challenge',
+      challengeId: THEORETICAL_ID,
+      currentUserId: 'admin-1',
+      isAdmin: true,
+    });
+
+    expect(component.chosenQuizEdit()).toBe('available');
+  });
+
+  it('offers no edit of a theoretical challenge another professor authored', async () => {
+    await openSaved({
+      nodeType: 'theoretical-challenge',
+      challengeId: THEORETICAL_ID,
+      currentUserId: 'author-2',
+    });
+
+    expect(component.chosenQuizEdit()).toBeNull();
+    expect(actions()).not.toContain(es.teacherCatalog.quizEdit.action);
+    expect(actions()).not.toContain(es.entityEditor.challengeSummary.edit);
+    expect(actions()).toContain(es.entityEditor.challengeSummary.change);
+  });
+
+  it('opens the questions again once the author replaces an archived challenge with a published one', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Desafío 1');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-archived');
+    fixture.componentRef.setInput('challengeUnavailable', true);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentRef.setInput('currentUserId', 'author-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+
+    expect(component.archivedChallengeChosen()).toBe(false);
+    expect(component.chosenQuizEdit()).toBe('available');
+  });
+
+  it('keeps the generic "Editar" for a practical challenge', async () => {
+    await openSaved({
+      nodeType: 'practical-challenge',
+      challengeId: '11111111-1111-1111-1111-111111111111',
+      currentUserId: 'author-2',
+    });
+
+    expect(component.chosenQuizEdit()).toBeNull();
+    expect(actions()).toContain(es.entityEditor.challengeSummary.edit);
+  });
+});
+
+describe('EntityEditorDialogComponent — challenge created notice', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function openWithNotice(createdNotice = true): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Desafío de Bucles');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', '11111111-1111-1111-1111-111111111111');
+    fixture.componentRef.setInput('initialChallengeCreatedNotice', createdNotice);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('renders the created notice callout and announces it when opened with initialChallengeCreatedNotice', async () => {
+    await openWithNotice(true);
+    expect(text()).toContain('Desafío creado correctamente');
+    expect(text()).toContain(
+      'El desafío fue creado con éxito y quedó seleccionado para esta actividad.',
+    );
+    expect(component.liveNotice()).toContain('Desafío creado correctamente');
+  });
+
+  it('drops the notice when selecting a different challenge', async () => {
+    await openWithNotice(true);
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    expect(component.challengeCreatedNotice()).toBe(false);
+    expect(text()).not.toContain('Desafío creado correctamente');
+  });
+});
+
+describe('EntityEditorDialogComponent (history tab)', () => {
+  const entry = {
+    nodeId: 'n-1',
+    editedBy: 'u-1',
+    editedAt: '2026-10-30T10:00:00Z',
+    changedFields: ['name'],
+    affectedStudents: 3,
+  };
+  const getNodeEditLog = vi.fn(() => of([entry]));
+
+  async function open(isNew: boolean): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), { provide: RoadmapDataPort, useValue: { getNodeEditLog } }],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', isNew);
+    fixture.componentRef.setInput('nodeId', 'n-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('loads the log only when the tab opens and lists the edit', async () => {
+    getNodeEditLog.mockClear();
+    const fixture = await open(false);
+    expect(getNodeEditLog).not.toHaveBeenCalled();
+
+    fixture.componentInstance.activeTab.set('history');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(getNodeEditLog).toHaveBeenCalledWith('n-1');
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('u-1');
+    expect(text).toContain('name');
+  });
+
+  it('has no history tab on a new node', async () => {
+    const fixture = await open(true);
+
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
   });
 });

@@ -20,8 +20,8 @@ const mixedResult: CsvImportResult = {
   duplicateCount: 2,
   rejectedCount: 2,
   errors: [
-    { rowNumber: 3, message: 'email duplicado' },
-    { rowNumber: 7, message: 'DNI inválido' },
+    { rowNumber: 3, message: 'The student appears more than once in the CSV' },
+    { rowNumber: 7, message: 'Unexpected parser failure' },
   ],
 };
 
@@ -113,9 +113,11 @@ describe('CsvImportSummaryComponent', () => {
     const items = textOf('ol.rejected-list li');
     expect(items.length).toBe(2);
     expect(items[0]).toContain('Fila 3');
-    expect(items[0]).toContain('email duplicado');
+    // The backend text is English and has no code: each row shows a translated cause.
+    expect(items[0]).toContain('El estudiante aparece más de una vez en el archivo.');
     expect(items[1]).toContain('Fila 7');
-    expect(items[1]).toContain('DNI inválido');
+    expect(items[1]).toContain('La fila no se pudo cargar.');
+    expect(items.join(' ')).not.toContain('Unexpected parser failure');
   });
 
   it('hides the rejected list when there are no errors', () => {

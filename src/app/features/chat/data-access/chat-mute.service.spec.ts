@@ -34,10 +34,23 @@ class ChatServiceStub {
   ): Observable<ChannelMuteState> => of({ channelId, muted });
 
   private readonly rows = signal<readonly Conversation[]>([]);
-  readonly conversations = { value: this.rows.asReadonly() };
+  private readonly failure = signal<Error | undefined>(undefined);
+  /** Like `httpResource`, `value()` throws while the resource is in error. */
+  readonly conversations = {
+    value: (): readonly Conversation[] => {
+      const error = this.failure();
+      if (error) throw error;
+      return this.rows();
+    },
+    hasValue: (): boolean => this.failure() === undefined,
+  };
 
   setConversations(rows: readonly Conversation[]): void {
     this.rows.set(rows);
+  }
+
+  failConversations(error: Error): void {
+    this.failure.set(error);
   }
 
   setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
@@ -63,6 +76,14 @@ describe('ChatMuteService', () => {
 
     expect(service.isMuted('channel-1')).toBe(true);
     expect(service.isMuted('channel-2')).toBe(false);
+  });
+
+  it('falls back to the given value instead of throwing when the conversations failed', () => {
+    chat.setConversations([conversation('channel-1', true)]);
+    chat.failConversations(new Error('conversations down'));
+
+    expect(service.isMuted('channel-1')).toBe(false);
+    expect(service.isMuted('channel-1', true)).toBe(true);
   });
 
   it('falls back to the given value for a channel the conversations do not list', () => {

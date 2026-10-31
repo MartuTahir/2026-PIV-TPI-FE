@@ -65,6 +65,16 @@ describe('readChallengeAuthoringContext', () => {
     expect(readChallengeAuthoringContext(convertToParamMap({ nodeUnitId: '../x?y' }))).toEqual({});
   });
 
+  it('keeps a trimmed challenge title only within the form length limit', () => {
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: '  Shared node  ' }))).toEqual({
+      title: 'Shared node',
+    });
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: '   ' }))).toEqual({});
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: 'x'.repeat(101) }))).toEqual(
+      {},
+    );
+  });
+
   it('never returns the modality, which travels outside this context', () => {
     const context = readChallengeAuthoringContext(
       convertToParamMap({ origin: 'course', type: 'THEORETICAL' }),

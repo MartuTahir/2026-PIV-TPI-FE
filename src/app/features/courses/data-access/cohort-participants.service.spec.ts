@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -13,9 +13,11 @@ class HttpGenericServiceStub {
   putBody: unknown;
   resourceEndpoint = '';
 
-  resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
-    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    this.resourceEndpoint = typeof res === 'string' ? res : (res?.url ?? '');
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -143,34 +145,6 @@ describe('CohortParticipantsService', () => {
       });
 
       expect(errorMessage).toContain('identificador del participante');
-    });
-  });
-
-  describe('changeParticipantStatus', () => {
-    it('calls patch on status endpoint with payload', () => {
-      let resultId = '';
-      service
-        .changeParticipantStatus('cohort-1', 'part-2', { status: 'INACTIVE' })
-        .subscribe(res => {
-          resultId = res.id;
-        });
-
-      expect(httpStub.patchEndpoint).toBe(
-        '/course/course-cohorts/cohort-1/participants/part-2/status',
-      );
-      expect(httpStub.patchBody).toEqual({ status: 'INACTIVE' });
-      expect(resultId).toBe('p-1');
-    });
-
-    it('fails if cohortId or participantId is missing', () => {
-      let errorMessage = '';
-      service.changeParticipantStatus('', 'p-1', { status: 'INACTIVE' }).subscribe({
-        error: (err: Error) => {
-          errorMessage = err.message;
-        },
-      });
-
-      expect(errorMessage).toContain('identificador del curso');
     });
   });
 });

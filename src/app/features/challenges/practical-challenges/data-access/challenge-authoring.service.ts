@@ -19,6 +19,7 @@ import {
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import {
   BugFixBaseline,
@@ -43,6 +44,7 @@ import {
   WorkspaceSyncResult,
 } from './practical-challenges.models';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
+import { ChallengeComposition } from './technology-selection.models';
 import {
   WriteHttpError,
   WriteHttpErrorDetails,
@@ -148,6 +150,7 @@ export function templateRefsFromHeaders(
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeAuthoringService {
+  private readonly permissions = inject(PermissionsService);
   private readonly httpService = inject(HttpGenericService);
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly provisioningHintState = signal<ChallengeProvisioningHint | undefined>(undefined);
@@ -243,7 +246,7 @@ export class ChallengeAuthoringService {
     const id = this.challengeId();
     const isBugFixing =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.BugFixing;
-    return id && isBugFixing
+    return id && isBugFixing && this.permissions.can('readBugFixBaseline')
       ? {
           url: bugFixBaselineEndpoint(id),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -254,7 +257,7 @@ export class ChallengeAuthoringService {
   readonly bugFixPreview = this.httpService.resource<BugFixPreview>(() => {
     const id = this.challengeId();
     const previewId = this.bugFixPreviewId();
-    return id && previewId
+    return id && previewId && this.permissions.can('readBugFixBaseline')
       ? {
           url: bugFixPreviewEndpoint(id, previewId),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -270,7 +273,7 @@ export class ChallengeAuthoringService {
     const id = this.challengeId();
     const isRefactoring =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.Refactoring;
-    return id && isRefactoring
+    return id && isRefactoring && this.permissions.can('readRefactoringBaseline')
       ? {
           url: refactoringBaselineEndpoint(id),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -281,7 +284,7 @@ export class ChallengeAuthoringService {
   readonly refactoringPreview = this.httpService.resource<RefactoringPreview>(() => {
     const id = this.challengeId();
     const previewId = this.refactoringPreviewId();
-    return id && previewId
+    return id && previewId && this.permissions.can('readRefactoringBaseline')
       ? {
           url: refactoringPreviewEndpoint(id, previewId),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -327,9 +330,12 @@ export class ChallengeAuthoringService {
   retryStoredBugFixBaseline(): Observable<BugFixBaseline> {
     const id = this.challengeId();
     if (!id) return throwError(() => new Error('No challenge selected: call select() first'));
-    return this.writeJson<BugFixBaseline>('POST', `${bugFixBaselineEndpoint(id)}/runs`, {}).pipe(
-      tap(() => this.bugFixBaseline.reload()),
-    );
+    return this.writeJson<BugFixBaseline>(
+      'POST',
+      `${bugFixBaselineEndpoint(id)}/runs`,
+      {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(tap(() => this.bugFixBaseline.reload()));
   }
 
   /**
@@ -350,10 +356,15 @@ export class ChallengeAuthoringService {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
     this.bugFixPreviewId.set(undefined);
-    return this.writeJson<BugFixPreview>('POST', `${bugFixBaselineEndpoint(id)}/previews`, {
-      files,
-      testSource,
-    }).pipe(
+    return this.writeJson<BugFixPreview>(
+      'POST',
+      `${bugFixBaselineEndpoint(id)}/previews`,
+      {
+        files,
+        testSource,
+      },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(
       tap(preview => {
         this.bugFixPreviewId.set(preview.previewId);
         this.bugFixPreview.reload();
@@ -437,6 +448,9 @@ export class ChallengeAuthoringService {
    *        Git configuration; absent it falls back to the course id
    * @param language optional programming language when the challenge type supports more than one
    * @param frontendKind optional frontend catalog value, sent as the current backend enum
+   * @param composition the technologies the backend resolved for the challenge, with the version and
+   *        execution function of that answer; the service resolves them again and refuses fields
+   *        that disagree with them
    * @returns the challenge as the service knows it
    */
   ensureFromMotor(
@@ -446,6 +460,7 @@ export class ChallengeAuthoringService {
     courseCohortId?: string,
     language?: string,
     frontendKind?: string,
+    composition?: ChallengeComposition,
   ): Observable<PracticalChallengeResponse> {
     const selectedFrontend = frontendKind?.toUpperCase();
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
@@ -456,6 +471,20 @@ export class ChallengeAuthoringService {
       ...(language ? { language } : {}),
       ...(selectedFrontend && selectedFrontend !== 'NONE'
         ? { frontendKind: selectedFrontend }
+        : {}),
+      ...(composition
+        ? {
+            technologies: composition.technologies,
+            ...(composition.compositionVersion != null
+              ? { compositionVersion: composition.compositionVersion }
+              : {}),
+            ...(composition.executionFunction
+              ? { executionFunction: composition.executionFunction }
+              : {}),
+            ...(composition.persistenceKind
+              ? { persistenceKind: composition.persistenceKind }
+              : {}),
+          }
         : {}),
     }).pipe(
       tap(created => {
@@ -527,12 +556,32 @@ export class ChallengeAuthoringService {
   }
 
   /**
+   * Refs of the baseline the editor holds now, the ones a save would send.
+   * @returns the adopted refs, or null refs when no baseline was adopted yet
+   */
+  editorBaselineRefs(): TemplateRefExpectation[] {
+    return [...(this.baselineRefs ?? templateRefsFromHeaders(undefined))];
+  }
+
+  /**
    * Records the refs of the baseline the editor holds. Call it atomically with installing the
    * files those refs belong to, and never with refs whose files were not incorporated.
    * @param refs refs served together with the installed baseline files
    */
   adoptBaselineRefs(refs: readonly TemplateRefExpectation[]): void {
     this.baselineRefs = refs;
+  }
+
+  /**
+   * Whether the editor baseline was read from the repository: its `main` ref carries a commit.
+   * A baseline read from the template snapshot (or none adopted yet) has no `main` commit, and a
+   * save with it is always rejected once the repository exists.
+   * @returns true when the adopted refs name the observed `main` commit
+   */
+  holdsRepositoryRefs(): boolean {
+    return !!this.baselineRefs?.some(
+      expectation => expectation.ref === MAIN_REF && expectation.sha,
+    );
   }
 
   /**
@@ -582,28 +631,42 @@ export class ChallengeAuthoringService {
       commitMessage,
     };
     const path = templateSyncEndpoint(id);
-    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body).pipe(
+    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>(
+      'POST',
+      path,
+      body,
+      options,
+    ).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
         return timer(0, 4000).pipe(
           exhaustMap(() =>
-            this.httpService.get<BugFixPreview>(bugFixPreviewEndpoint(id, result.validationId)),
+            this.httpService.get<BugFixPreview>(
+              bugFixPreviewEndpoint(id, result.validationId),
+              options,
+            ),
           ),
           filter(validation => validation.status !== 'PENDING'),
           take(1),
           timeout({ first: 330_000 }),
           switchMap(() =>
-            this.writeJson<WorkspaceSyncResult>('POST', path, {
-              ...body,
-              operationId: result.operationId,
-            }),
+            this.writeJson<WorkspaceSyncResult>(
+              'POST',
+              path,
+              {
+                ...body,
+                operationId: result.operationId,
+              },
+              options,
+            ),
           ),
           catchError((failure: unknown) => {
             if (failure instanceof TimeoutError) {
               return throwError(
                 () =>
                   new ChallengeAuthoringWriteError(408, 'Save validation timed out', {
-                    code: 'PRACTICAL_BUG_FIX_PREVIEW_FAILED',
+                    code: 'PRACTICAL_BUG_FIX_PREVIEW_TIMEOUT',
                     type: undefined,
                     title: undefined,
                     detail: undefined,
@@ -640,6 +703,7 @@ export class ChallengeAuthoringService {
         ? this.httpService.post<T>(path, body, options)
         : this.httpService.patch<T>(path, body, options);
     return request$.pipe(
+      timeout({ first: 330_000 }),
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {
         if (value === null || value === undefined) {
@@ -661,6 +725,12 @@ export class ChallengeAuthoringService {
     error: unknown,
     operation: string,
   ): ChallengeAuthoringWriteError | WriteHttpResponseError {
+    if (error instanceof TimeoutError) {
+      return new ChallengeAuthoringWriteError(
+        408,
+        'The authoring request exceeded its waiting time',
+      );
+    }
     return toWriteHttpError(
       error,
       operation,

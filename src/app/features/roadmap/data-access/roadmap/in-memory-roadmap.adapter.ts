@@ -17,6 +17,8 @@ import {
   NodeMaterial,
   UnlockedNodeDetail,
   NodeRules,
+  CatalogRelationType,
+  NodeEditLogEntry,
   PrerequisiteMode,
   RuleGroup,
   Progress,
@@ -107,14 +109,6 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     this.roadmaps.set(courseCohortId, roadmap);
     return of(structuredClone(roadmap));
-  }
-
-  initFromTemplate(courseCohortId: string): Observable<void> {
-    // The mock has no template: it only creates the empty roadmap, idempotent like the backend.
-    if (!this.load(courseCohortId)) {
-      this.save(this.create(courseCohortId));
-    }
-    return of(void 0);
   }
 
   syncSections(courseCohortId: string): Observable<Roadmap> {
@@ -688,6 +682,19 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
+  /** The in-memory roadmap keeps no edit log. */
+  getNodeEditLog(_nodeId: string): Observable<NodeEditLogEntry[]> {
+    return of([]);
+  }
+
+  /** The in-memory roadmap keeps no hidden types: the call is accepted and changes nothing. */
+  setHiddenRelationTypes(
+    _courseCohortId: string,
+    _types: readonly CatalogRelationType[],
+  ): Observable<void> {
+    return of(void 0);
+  }
+
   /**
    * Mirrors the backend's `GraphService.updateRules`: validates every prerequisite first (same
    * roadmap → 400 `node.prerequisite-invalid`; no cycle → 409 `node.prerequisite-cycle`) and only
@@ -927,8 +934,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Progress> {
     const p = this.loadProgress(studentId);
     p.xpTotal += Math.max(0, earnedXp);
-    if (typeof lives === 'number') {
-      p.currentLives = Math.max(0, Math.min(3, lives));
+    if (typeof lives === 'number' && Number.isFinite(lives)) {
+      // This is an authoritative balance, not a place to enforce an invented course maximum.
+      p.currentLives = Math.max(0, Math.trunc(lives));
     }
     if (nodeId) {
       const n = p.nodes.find(item => item.nodeId === nodeId);

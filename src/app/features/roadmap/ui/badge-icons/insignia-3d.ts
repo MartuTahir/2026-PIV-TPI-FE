@@ -1,4 +1,6 @@
+import type { BadgeIconTier } from '../../data-access/badges/badges.models';
 import { BADGE_ICONS } from './badge-icons';
+import { TIER_COLORS } from './badge-icon-tier';
 import { GENERIC_ICONS } from './generic-icons';
 
 export interface PixelInsignia {
@@ -24,10 +26,17 @@ const TOKEN_FALLBACKS: Record<string, string> = {
   'var(--color-base-content)': 'var(--text-primary)',
 };
 
-/** Renders a badge-specific sculpted emblem as an enamel medallion. */
+/**
+ * Renders a badge-specific sculpted emblem as an enamel medallion.
+ * @param code icon code, in either case
+ * @param themeKey changes when the theme does, so the cached images are rebuilt
+ * @param tier metal the teacher painted the badge with: the rim and the emblem take its tones
+ * @returns the medallion as a data URL, or undefined when it cannot be drawn
+ */
 export function insignia3dImageOf(
   code: string | undefined,
   themeKey = 'default',
+  tier?: BadgeIconTier | null,
 ): string | undefined {
   const icon = iconOf(code);
   if (!icon || typeof document === 'undefined') return undefined;
@@ -40,12 +49,13 @@ export function insignia3dImageOf(
       IMAGE_CACHE.clear();
       COLOR_CACHE.clear();
     }
-    const cacheKey = code?.toLowerCase() ?? '';
+    const colorKey = code?.toLowerCase() ?? '';
+    const cacheKey = `${colorKey}|${tier ?? ''}`;
     const cached = IMAGE_CACHE.get(cacheKey);
     if (cached) return cached;
 
     const scope = document.querySelector('.rm-scope') ?? document.body;
-    let resolved = COLOR_CACHE.get(cacheKey);
+    let resolved = COLOR_CACHE.get(colorKey);
     if (!resolved) {
       const colors = Object.fromEntries(
         Object.entries(icon.colors).map(([key, value]) => [key, resolveColor(value, scope)]),
@@ -56,23 +66,41 @@ export function insignia3dImageOf(
         outline: resolveColor('var(--text-primary)', scope),
       };
       resolved = { colors, theme };
-      COLOR_CACHE.set(cacheKey, resolved);
+      COLOR_CACHE.set(colorKey, resolved);
     }
     if (
       Object.values(resolved.colors).some(isUnresolved) ||
       Object.values(resolved.theme).some(isUnresolved)
     ) {
-      COLOR_CACHE.delete(cacheKey);
+      COLOR_CACHE.delete(colorKey);
       return undefined;
     }
 
-    const image = svgDataUrl(insignia3dSvg(code, icon, resolved.colors, resolved.theme));
+    const { colors, theme } = tier ? painted(resolved.colors, resolved.theme, tier) : resolved;
+    const image = svgDataUrl(insignia3dSvg(code, icon, colors, theme));
     IMAGE_CACHE.set(cacheKey, image);
     return image;
   } catch {
     // Keep the existing kit art as a safe fallback in tests or browsers without DOM color support.
     return undefined;
   }
+}
+
+/**
+ * The palette of a medallion painted with a metal: the rim and the emblem take the metal's tones
+ * while the outline keeps its own color so the emblem still reads.
+ * @param colors resolved palette of the icon
+ * @param theme resolved medallion theme
+ * @param tier metal to paint with
+ * @returns the palette and the theme to draw with
+ */
+export function painted(
+  colors: Record<number, string>,
+  theme: InsigniaTheme,
+  tier: BadgeIconTier,
+): { colors: Record<number, string>; theme: InsigniaTheme } {
+  const { main, light } = TIER_COLORS[tier];
+  return { colors: { ...colors, 2: main, 3: light }, theme: { ...theme, gold: main } };
 }
 
 /** Pure SVG renderer, exported so the 3D treatment can be verified without a browser. */

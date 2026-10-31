@@ -1,0 +1,83 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.toolbar {
+  display: grid;
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-3) var(--space-4);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+@media (width >= 640px) {
+  .toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.detail {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.detail-block h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
+.detail-block p {
+  margin: 0;
+}
+
+.technical {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.fields dt {
+  color: var(--tpi-text-secondary);
+}
+
+.fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fields code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+/* Shared with the history panel: the history of an event. */
+.trace {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trace li {
+  display: grid;
+  gap: var(--space-1);
+}

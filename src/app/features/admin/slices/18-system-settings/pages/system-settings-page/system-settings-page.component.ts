@@ -2,16 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, tap, throwError } from 'rxjs';
 
 import {
   GenericButton,
@@ -24,11 +26,17 @@ import {
 
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingKey,
+  SystemSettingValueMap,
   SystemSettings,
   SystemSettingsService,
+  TypedSystemSetting,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
+import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
@@ -41,11 +49,11 @@ import {
   ParameterRejection,
 } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
-import {
-  GlobalGitField,
-  GlobalGitIntegrationService,
-} from '../../data-access/global-git-integration.service';
 import { GitLinkSettingsService } from '../../data-access/git-link-settings.service';
+import {
+  OrganizationGitField,
+  OrganizationGitIntegrationService,
+} from '../../data-access/organization-git-integration.service';
 import {
   DATE_TIME_FORMATS,
   NUMBER_LOCALES,
@@ -83,6 +91,9 @@ import {
   TrustedDevicesField,
 } from '../../ui/system-settings-form/system-settings-form.component';
 
+/** The organization Git view plus the API detail of a start rejected with a conflict. */
+type OrganizationGitView = OrganizationGitField & { detail: string };
+
 /**
  * Outcome of one PUT of a save and, if it failed, why. `change` is the system setting saved
  * (null for the two that live elsewhere); `target` says which kind of PUT it was.
@@ -92,6 +103,17 @@ interface SaveResult {
   target: 'setting' | 'gitLink' | 'trustedDevices';
   error: unknown;
 }
+
+/** Backend callback results accepted by the screen; anything else maps to a generic failure. */
+const CALLBACK_RESULTS: ReadonlyMap<string, string> = new Map([
+  ['installation_completed', 'completed'],
+  ['installation_cancelled', 'cancelled'],
+  ['invalid_or_expired_state', 'expired'],
+  ['installation_failed', 'failed'],
+]);
+
+/** Known 409 detail of the API when the organization already has a pending installation. */
+const PENDING_INSTALLATION_DETAIL = 'there is already a pending installation for this organization';
 
 /** Name of the repository linking switch, as the pending-changes summary lists it. */
 const GIT_LINK_LABEL_KEY = 'admin.settings.groups.gitLink';
@@ -145,6 +167,13 @@ function gitLinkErrorKey(error: unknown): string {
     : 'admin.settings.gitLink.saveError';
 }
 
+/** Whether a failed start is the API's known pending-installation conflict. */
+function isPendingInstallationConflict(error: unknown): boolean {
+  if (httpStatusOf(error) !== 409 || !(error instanceof ApiError)) return false;
+  const detail = (error.problem.detail ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return detail === PENDING_INSTALLATION_DETAIL;
+}
+
 /**
  * ADMIN screen of the system settings (HU19, S3-11): language, time zone, date and number
  * formats and the report limits of the whole platform. Replaces the visual mockup that lived
@@ -171,23 +200,55 @@ function gitLinkErrorKey(error: unknown): string {
 })
 export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly parameterHelp = PARAMETER_CATALOG_HELP_TOPICS;
-  private readonly settingsService = inject(SystemSettingsService);
-  private readonly globalGitService = inject(GlobalGitIntegrationService);
-  private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
   private readonly gitLinkService = inject(GitLinkSettingsService);
+  private readonly organizationGitService = inject(OrganizationGitIntegrationService);
+  private readonly organizationContext = inject(OrganizationContextService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly i18n = inject(I18nPort);
   /** Dictionary loads are serialized so an older selection cannot finish last. */
   private languageChange: Promise<void> = Promise.resolve();
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly form = viewChild(SystemSettingsFormComponent);
   private readonly permissions = inject(PermissionsService);
   private readonly parametersService = inject(ParametersService);
 
+  /**
+   * The Users git-link switch is a platform policy: only a platform session whose validated
+   * snapshot holds `users.platform-settings.write` may read or write it.
+   */
+  protected readonly canManagePlatformGitLink = computed(() =>
+    this.permissions.can('managePlatformGitLinkSettings'),
+  );
+
+  /** The SYS write owns every settings section; the Git grant only sees its own fieldset. */
+  protected readonly canManageSystemSettings = computed(() =>
+    this.permissions.can('manageSystemSettings'),
+  );
+  protected readonly canManageOrganizationGit = computed(() =>
+    this.permissions.can('manageOrganizationGit'),
+  );
+  protected readonly gitOnly = computed(
+    () => !this.canManageSystemSettings() && this.canManageOrganizationGit(),
+  );
+
+  /**
+   * The settings service is created only when this person owns the SYS sections: a Git-only
+   * session must not fetch them just because it opened the same screen.
+   */
+  private readonly systemSettings = computed(() =>
+    this.canManageSystemSettings() ? this.injector.get(SystemSettingsService) : null,
+  );
+  private readonly settingsValues = computed(
+    () => this.systemSettings()?.settings() ?? DEFAULT_SYSTEM_SETTINGS,
+  );
+
   /** Parameter creation drawer controls */
-  protected readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  protected readonly isReadOnly = computed(() => !this.canManageSystemSettings());
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);
   protected readonly createParameterError = signal<string | null>(null);
@@ -287,20 +348,20 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   /** One placeholder per group of the form while the settings load. */
-  protected readonly skeletonGroups = [
+  protected readonly skeletonGroups = computed(() => [
     'organization',
-    'gitLink',
+    ...(this.canManagePlatformGitLink() ? ['gitLink'] : []),
     'trustedDevices',
     'region',
     'formats',
     'reports',
-  ] as const;
+  ]);
 
   /** Help of the screen, beside its heading; the groups' helps live in the form. */
   protected readonly help = SYSTEM_SETTINGS_HELP_TOPICS;
 
-  protected readonly isLoaded = this.settingsService.isLoaded;
-  protected readonly hasLoadError = this.settingsService.hasLoadError;
+  protected readonly isLoaded = computed(() => this.systemSettings()?.isLoaded() ?? false);
+  protected readonly hasLoadError = computed(() => this.systemSettings()?.hasLoadError() ?? false);
 
   /**
    * What the admin is editing. When the saved settings change, the fields the admin edited keep
@@ -308,16 +369,20 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    * back a value someone else replaced.
    */
   protected readonly draft = linkedSignal<SystemSettings, SystemSettingsDraft>({
-    source: this.settingsService.settings,
+    source: this.settingsValues,
     computation: (settings, previous) =>
       previous ? rebaseDraft(previous.value, previous.source, settings) : toDraft(settings),
   });
 
   /**
    * Repository linking lives in users-service, apart from the system settings, but is drafted and
-   * saved with them. value() throws once its load failed, so every read goes through hasValue().
+   * saved with them. The resource only exists while the platform capability is validated, so an
+   * organization session never calls the endpoint. value() throws once its load failed, so every
+   * read goes through hasValue().
    */
-  private readonly gitLinkSettings = this.gitLinkService.settingsResource();
+  private readonly gitLinkSettings = this.gitLinkService.settingsResource(
+    this.canManagePlatformGitLink,
+  );
 
   /** What the switch shows; null until the stored value arrives. A reload resets it. */
   private readonly gitLinkDraft = linkedSignal(() =>
@@ -326,6 +391,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly gitLinkDirty = computed(
     () =>
+      this.canManagePlatformGitLink() &&
       this.gitLinkSettings.hasValue() &&
       this.gitLinkDraft() !== this.gitLinkSettings.value().gitLinkRequired,
   );
@@ -348,11 +414,57 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   /**
+   * GitHub installation of the organization of the trusted session. It has its own flow, so the
+   * resource loads and fails on its own; it only exists with the Git grant and an organization
+   * session, and it rejects a response from another tenant.
+   */
+  private readonly organizationGitResource = this.organizationGitService.integrationResource();
+  private readonly organizationGitLinking = signal(false);
+  private readonly organizationGitError = signal('');
+  private readonly organizationGitDetail = signal('');
+  private readonly organizationGitResult = signal('');
+
+  protected readonly organizationGit = computed<OrganizationGitView>(() => {
+    const sessionOrganizationId = this.tokenStore.organizationId();
+    const value = this.organizationGitResource.hasValue()
+      ? this.organizationGitResource.value()
+      : undefined;
+    // Never show the installation of the previous tenant while its replacement loads.
+    const current = value?.organizationId === sessionOrganizationId ? value : undefined;
+    const failed =
+      !!this.organizationGitResource.error() &&
+      httpStatusOf(this.organizationGitResource.error()) !== 404;
+    const state =
+      current?.status === 'ACTIVE' ? (current.enabled ? 'linked' : 'disabled') : 'attention';
+    return {
+      loading: this.organizationGitResource.isLoading(),
+      failed,
+      organization: current?.organization?.trim() ?? '',
+      state,
+      linking: this.organizationGitLinking(),
+      disabled:
+        !this.canManageOrganizationGit() ||
+        this.dirty() ||
+        !!this.form()?.newDomain().trim() ||
+        this.saving() ||
+        this.organizationGitLinking() ||
+        this.organizationGitResource.isLoading() ||
+        failed,
+      message: this.organizationGitError(),
+      detail: this.organizationGitDetail(),
+      // A callback query is feedback only; the GET remains the source of linked state.
+      result: this.organizationGitResult(),
+    };
+  });
+
+  /**
    * The maximum of trusted devices lives in the parameters registry (PAR-27), apart from the
    * system settings, but is drafted and saved with them. value() throws once its load failed, so
    * every read goes through hasValue().
    */
-  private readonly trustedDevicesSetting = this.trustedDevicesService.settingResource();
+  private readonly trustedDevicesSetting = this.trustedDevicesService.settingResource(
+    this.canManageSystemSettings,
+  );
 
   /** What the field shows, as text; null until the stored value arrives. A reload resets it. */
   private readonly trustedDevicesDraft = linkedSignal<string | null>(() =>
@@ -422,6 +534,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     () => this.confirmingSave() && !this.saving() && this.sensitiveChanges().length > 0,
   );
 
+  /** "Descartar cambios" was pressed: the changes go only once the admin confirms it. */
+  protected readonly confirmingDiscard = signal(false);
+
   /** A navigation held back by unsaved changes, waiting for the admin's answer. */
   protected readonly pendingLeave = signal<string | null>(null);
   private leaveConfirmed = false;
@@ -454,92 +569,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     return shown;
   });
 
-  private readonly pendingFields = computed(() =>
-    dirtyFields(this.draft(), this.settingsService.settings()),
-  );
+  private readonly pendingFields = computed(() => dirtyFields(this.draft(), this.settingsValues()));
 
   protected readonly dirty = computed(
     () => this.pendingFields().length > 0 || this.gitLinkDirty() || this.trustedDevicesDirty(),
   );
-
-  private readonly globalGitResource = this.globalGitService.integrationResource();
-  private readonly globalGitLinking = signal(false);
-  private readonly globalGitError = signal('');
-  private readonly globalGitResult = signal('');
-
-  protected readonly globalGit = computed<GlobalGitField>(() => {
-    const resource = this.globalGitResource;
-    const config = resource.hasValue() ? resource.value() : undefined;
-    const failed = !!resource.error() && httpStatusOf(resource.error()) !== 404;
-    const state =
-      config?.status === 'ACTIVE' ? (config.enabled ? 'linked' : 'disabled') : 'attention';
-    return {
-      loading: resource.isLoading(),
-      failed,
-      organization: config?.organization?.trim() ?? '',
-      state,
-      linking: this.globalGitLinking(),
-      disabled:
-        this.isReadOnly() ||
-        this.dirty() ||
-        !!this.form()?.newDomain().trim() ||
-        this.saving() ||
-        this.globalGitLinking() ||
-        resource.isLoading() ||
-        failed,
-      message: this.globalGitError(),
-      // A callback query is feedback only; the GET remains the source of linked state.
-      result: this.globalGitResult(),
-    };
-  });
-
-  protected retryGlobalGit(): void {
-    this.globalGitResource.reload();
-  }
-
-  protected linkGlobalGit(): void {
-    if (this.globalGit().disabled) return;
-    this.globalGitLinking.set(true);
-    this.globalGitError.set('');
-    this.globalGitResult.set('');
-    this.globalGitService
-      .startInstallation()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: response => {
-          this.globalGitLinking.set(false);
-          // Settings can change while the POST is in flight; never navigate away from those edits.
-          if (this.dirty() || this.form()?.newDomain().trim() || this.saving() || this.isReadOnly())
-            return;
-          try {
-            const url = new URL(response.authorizationUrl);
-            if (
-              url.protocol !== 'https:' ||
-              !['github.com', 'www.github.com'].includes(url.hostname) ||
-              url.username ||
-              url.password
-            )
-              throw new Error('Invalid authorization URL');
-            this.redirectToGithub(url.href);
-          } catch {
-            this.globalGitError.set('admin.settings.globalGit.startError');
-          }
-        },
-        error: (error: unknown) => {
-          this.globalGitLinking.set(false);
-          this.globalGitError.set(
-            httpStatusOf(error) === 403
-              ? 'admin.settings.globalGit.forbidden'
-              : 'admin.settings.globalGit.startError',
-          );
-        },
-      });
-  }
-
-  /** Same-tab installation; Backoffice owns the callback and its configured return URL. */
-  redirectToGithub(url: string): void {
-    window.location.assign(url);
-  }
 
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
   protected readonly pendingSummary = computed(() => {
@@ -561,7 +595,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly savedNote = computed(() => {
     const savedAt = this.lastSavedAt();
     if (!savedAt) return '';
-    const { language, timeZone } = this.settingsService.settings();
+    const { language, timeZone } = this.settingsValues();
     let time: string;
     try {
       time = new Intl.DateTimeFormat(previewLocale(language), {
@@ -594,7 +628,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           : null,
       institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
-      gitLinkRequired: this.gitLinkDraft(),
+      gitLinkRequired: this.canManagePlatformGitLink() ? this.gitLinkDraft() : null,
       trustedDevices:
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
     };
@@ -610,7 +644,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly timeZoneOptions = computed<GenericSelectOption[]>(() => {
     // Offsets of today: a zone with daylight saving time shows the one in force now.
     const now = new Date();
-    return withCurrent(TIME_ZONES, this.settingsService.settings().timeZone).map(zone => ({
+    return withCurrent(TIME_ZONES, this.settingsValues().timeZone).map(zone => ({
       value: zone,
       label: this.i18n.t('admin.settings.timeZoneOption', {
         offset: this.formatOffset(zoneOffset(zone, now)),
@@ -621,17 +655,15 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected readonly dateTimeFormatOptions = computed<GenericSelectOption[]>(() => {
     const { timeZone, language } = this.draft();
-    return withCurrent(DATE_TIME_FORMATS, this.settingsService.settings().dateTimeFormat).map(
-      pattern => ({
-        value: pattern,
-        // The admin picks how a date looks; the pattern only shows when it cannot be previewed.
-        label: formatDatePreview(pattern, timeZone, previewLocale(language)) ?? pattern,
-      }),
-    );
+    return withCurrent(DATE_TIME_FORMATS, this.settingsValues().dateTimeFormat).map(pattern => ({
+      value: pattern,
+      // The admin picks how a date looks; the pattern only shows when it cannot be previewed.
+      label: formatDatePreview(pattern, timeZone, previewLocale(language)) ?? pattern,
+    }));
   });
 
   protected readonly numberLocaleOptions = computed<GenericSelectOption[]>(() =>
-    withCurrent(NUMBER_LOCALES, this.settingsService.settings().numberLocale).map(locale => {
+    withCurrent(NUMBER_LOCALES, this.settingsValues().numberLocale).map(locale => {
       const name = this.numberLocaleName(locale);
       const sample = formatNumberPreview(locale);
       return {
@@ -643,7 +675,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /** Language and time zone changes, as the confirmation lists them. */
   protected readonly sensitiveChanges = computed<SensitiveChange[]>(() => {
-    const saved = toDraft(this.settingsService.settings());
+    const saved = toDraft(this.settingsValues());
     const draft = this.draft();
     return SENSITIVE_FIELDS.filter(field => draft[field] !== saved[field]).map(field => ({
       label: this.i18n.t(FIELD_LABEL_KEYS[field]),
@@ -653,18 +685,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    // The GitHub callback only reports a result; the GET stays the source of linked state.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const result = params.get('result');
       if (!result) return;
-      const key =
-        new Map([
-          ['installation_completed', 'completed'],
-          ['installation_cancelled', 'cancelled'],
-          ['invalid_or_expired_state', 'expired'],
-          ['installation_failed', 'failed'],
-        ]).get(result) ?? 'failed';
-      this.globalGitResult.set(`admin.settings.globalGit.results.${key}`);
-      this.globalGitResource.reload();
+      const key = CALLBACK_RESULTS.get(result) ?? 'failed';
+      this.organizationGitResult.set(`admin.settings.organizationGit.results.${key}`);
+      this.organizationGitResource.reload();
       void this.router.navigate([], {
         relativeTo: this.route,
         queryParams: { result: null },
@@ -672,6 +699,26 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         replaceUrl: true,
       });
     });
+
+    // Another organization means another installation: drop the feedback of A at once. The first
+    // run only records the current identity, so it never eats the callback result read above.
+    let lastIdentity: string | null | undefined;
+    effect(() => {
+      const identity = this.identity();
+      if (lastIdentity === undefined) {
+        lastIdentity = identity;
+        return;
+      }
+      if (identity === lastIdentity || identity === null) return;
+      lastIdentity = identity;
+      untracked(() => {
+        this.organizationGitLinking.set(false);
+        this.organizationGitError.set('');
+        this.organizationGitDetail.set('');
+        this.organizationGitResult.set('');
+      });
+    });
+
     // Warns before the tab is closed or reloaded with unsaved changes. In-app navigation is
     // covered by the leave guard; the browser shows its own text for this event.
     effect(onCleanup => {
@@ -686,15 +733,111 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.destroyRef.onDestroy(() => (this.destroyed = true));
   }
 
+  private reloadSettings(): void {
+    this.systemSettings()?.reload();
+  }
+
+  private updateSetting<K extends SystemSettingKey>(
+    key: K,
+    value: SystemSettingValueMap[K],
+  ): Observable<TypedSystemSetting<K>> {
+    const service = this.systemSettings();
+    if (!service) {
+      return throwError(() => new Error('System settings are not available for this session.'));
+    }
+    return service.update(key, value);
+  }
+
   protected retry(): void {
-    this.settingsService.reload();
+    this.reloadSettings();
   }
 
   protected retryGitLink(): void {
     this.gitLinkSettings.reload();
   }
 
+  protected retryOrganizationGit(): void {
+    this.organizationGitResource.reload();
+  }
+
+  protected linkOrganizationGit(): void {
+    if (this.organizationGit().disabled) return;
+    const returnPath = this.returnPath();
+    if (!returnPath) {
+      this.organizationGitDetail.set('');
+      this.organizationGitError.set('admin.settings.organizationGit.startError');
+      return;
+    }
+    const startedFor = this.identity();
+    this.organizationGitLinking.set(true);
+    this.organizationGitError.set('');
+    this.organizationGitDetail.set('');
+    this.organizationGitResult.set('');
+    this.organizationGitService
+      .startInstallation(returnPath)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => {
+          this.organizationGitLinking.set(false);
+          // A flow started in organization A must not be continued from B.
+          if (this.identity() !== startedFor || !this.canManageOrganizationGit()) return;
+          try {
+            const url = new URL(response.authorizationUrl);
+            if (
+              url.protocol !== 'https:' ||
+              !['github.com', 'www.github.com'].includes(url.hostname) ||
+              url.username ||
+              url.password
+            ) {
+              throw new Error('Invalid authorization URL');
+            }
+            this.redirectToGithub(url.href);
+          } catch {
+            this.organizationGitError.set('admin.settings.organizationGit.startError');
+          }
+        },
+        error: (error: unknown) => {
+          this.organizationGitLinking.set(false);
+          if (this.identity() !== startedFor) return;
+          const status = httpStatusOf(error);
+          if (status === 403) {
+            this.organizationGitDetail.set('');
+            this.organizationGitError.set('admin.settings.organizationGit.forbidden');
+            return;
+          }
+          // The known pending conflict follows the language; any other 409 falls back to the
+          // translated generic error, so a backend detail never reaches the screen.
+          if (isPendingInstallationConflict(error)) {
+            this.organizationGitDetail.set('');
+            this.organizationGitError.set('admin.settings.organizationGit.pendingInstallation');
+            return;
+          }
+          this.organizationGitDetail.set('');
+          this.organizationGitError.set('admin.settings.organizationGit.startError');
+        },
+      });
+  }
+
+  /** Organization of the current URL and session; a change means a different installation. */
+  private identity(): string | null {
+    const slug = this.organizationContext.slug();
+    const organizationId = this.tokenStore.organizationId();
+    return slug && organizationId ? `${slug}:${organizationId}` : null;
+  }
+
+  /** Relative path of this screen, persisted by Backoffice with the installation flow. */
+  private returnPath(): string | null {
+    const slug = this.organizationContext.slug();
+    return slug ? `/o/${encodeURIComponent(slug)}/admin/settings` : null;
+  }
+
+  /** Same-tab installation; Backoffice owns the callback and its configured return URL. */
+  redirectToGithub(url: string): void {
+    window.location.assign(url);
+  }
+
   protected onGitLinkChange(required: boolean): void {
+    if (!this.canManagePlatformGitLink()) return;
     this.gitLinkDraft.set(required);
     this.gitLinkError.set(null);
   }
@@ -756,8 +899,28 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.domainTouched.set(true);
   }
 
+  /** "Descartar cambios" drops every unsaved change, so it asks first. */
+  protected requestDiscard(): void {
+    if (this.dirty() && !this.saving()) {
+      this.confirmingDiscard.set(true);
+    }
+  }
+
+  /** The admin confirmed: the fields go back to what is saved. */
+  protected confirmDiscard(): void {
+    this.confirmingDiscard.set(false);
+    this.discard();
+    // The discard button turns disabled under the focus: move it to the status line.
+    this.form()?.focusStatus();
+  }
+
+  /** Back to editing, with every change kept. */
+  protected cancelDiscard(): void {
+    this.confirmingDiscard.set(false);
+  }
+
   protected discard(): void {
-    this.draft.set(toDraft(this.settingsService.settings()));
+    this.draft.set(toDraft(this.settingsValues()));
     if (this.gitLinkSettings.hasValue()) {
       this.gitLinkDraft.set(this.gitLinkSettings.value().gitLinkRequired);
     }
@@ -789,7 +952,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       return;
     }
     if (
-      changedSettings(this.draft(), this.settingsService.settings()).length === 0 &&
+      changedSettings(this.draft(), this.settingsValues()).length === 0 &&
       !this.gitLinkDirty() &&
       !this.trustedDevicesDirty()
     ) {
@@ -854,15 +1017,15 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   private applyChanges(): void {
-    const changes = changedSettings(this.draft(), this.settingsService.settings());
+    const changes = changedSettings(this.draft(), this.settingsValues());
     const requests: Observable<SaveResult>[] = changes.map(change =>
-      this.settingsService.update(change.key, change.value).pipe(
+      this.updateSetting(change.key, change.value).pipe(
         map((): SaveResult => ({ change, target: 'setting', error: null })),
         catchError((error: unknown) => of<SaveResult>({ change, target: 'setting', error })),
       ),
     );
     const gitLinkRequired = this.gitLinkDraft();
-    if (this.gitLinkDirty() && gitLinkRequired !== null) {
+    if (this.canManagePlatformGitLink() && this.gitLinkDirty() && gitLinkRequired !== null) {
       requests.push(
         this.gitLinkService.update(gitLinkRequired).pipe(
           // The answer carries who changed it and when, so it replaces the stored value as is.

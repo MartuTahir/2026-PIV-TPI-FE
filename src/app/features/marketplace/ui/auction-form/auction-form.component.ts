@@ -480,7 +480,7 @@ export class AuctionFormComponent {
       label: this.t('launchScheduled'),
       description: this.t('launchScheduledDescription'),
     },
-    // Opening right away needs an endpoint tpi-market lacks (see `AUCTION_OPEN_NOW_AVAILABLE`).
+    // Opening right away hides with the rest of "Open now" (see `AUCTION_OPEN_NOW_AVAILABLE`).
     ...(AUCTION_OPEN_NOW_AVAILABLE
       ? [
           {

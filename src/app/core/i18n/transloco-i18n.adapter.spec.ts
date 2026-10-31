@@ -1,8 +1,8 @@
 import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { Observable, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Observable, Subject, of } from 'rxjs';
 
 import { provideHttpClient } from '@angular/common/http';
 
@@ -76,9 +76,60 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
     expect(i18n.t('only_es')).toBe('Solo en español');
   });
 
+  it('answers has() without warning about a missing key', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(i18n.has('errors.byCode.UNKNOWN_CODE')).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('reports has() true for a key only the fallback language defines', async () => {
+    await i18n.setLang('en');
+
+    expect(i18n.has('only_es')).toBe(true);
+    expect(i18n.has('navbar.home')).toBe(true);
+  });
+
   it('returns the key and reports has() false for unknown keys', () => {
     expect(i18n.t('does.not.exist')).toBe('does.not.exist');
     expect(i18n.has('does.not.exist')).toBe(false);
     expect(i18n.has('navbar.home')).toBe(true);
+  });
+});
+
+describe('TranslocoI18nAdapter.setLang ordering', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps the latest language when an older call finishes loading last', async () => {
+    // GIVEN: the English dictionary answers only after the Spanish one
+    const english = new Subject<Translation>();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideI18n(),
+        {
+          provide: TRANSLOCO_LOADER,
+          useValue: {
+            getTranslation: (lang: string): Observable<Translation> =>
+              lang === 'en' ? english : of(DICTIONARIES[lang]),
+          },
+        },
+      ],
+    });
+    const i18n = TestBed.inject(I18nPort);
+    await i18n.setLang('es');
+
+    // WHEN: English is asked first, Spanish second, and English finishes loading last
+    const first = i18n.setLang('en');
+    await i18n.setLang('es');
+    english.next(DICTIONARIES['en']);
+    english.complete();
+    await first;
+
+    // THEN
+    expect(i18n.lang()).toBe('es');
   });
 });

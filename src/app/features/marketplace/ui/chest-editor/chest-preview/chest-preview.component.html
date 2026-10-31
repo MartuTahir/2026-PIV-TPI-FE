@@ -1,0 +1,70 @@
+<aside class="chest-preview" aria-labelledby="chest-preview-title">
+  <header class="preview-header">
+    <h2 id="chest-preview-title" class="preview-title">
+      {{ 'marketplace.chests.editor.preview.title' | t }}
+    </h2>
+    <generic-badge size="sm" tone="primary">
+      {{ 'marketplace.chests.editor.preview.badge' | t }}
+    </generic-badge>
+  </header>
+
+  <generic-card padding="md" class="preview-card">
+    <div class="card-inner">
+      <div class="chest-art-wrap" aria-hidden="true">
+        <generic-item-icon kind="chest" [size]="80" />
+      </div>
+
+      <div class="chest-details">
+        <h3 class="chest-name" [class.is-fallback]="!trimmedName()">
+          {{ trimmedName() || ('marketplace.chests.editor.preview.defaultName' | t) }}
+        </h3>
+
+        <div class="chest-price-row">
+          <generic-item-icon kind="coin" [size]="18" />
+          @if (priceDisplay(); as price) {
+            <span class="tpi-num price-value">
+              {{ 'marketplace.chests.editor.preview.coins' | t: { price } }}
+            </span>
+          } @else {
+            <span class="price-placeholder">—</span>
+          }
+        </div>
+
+        <div class="preview-meta">
+          <generic-badge size="sm" [tone]="form().limitEnabled ? 'gold' : 'neutral'">
+            {{ limitText() }}
+          </generic-badge>
+          <generic-badge size="sm" [tone]="form().showProbabilities ? 'success' : 'neutral'">
+            {{
+              (form().showProbabilities
+                ? 'marketplace.chests.editor.preview.probabilitiesVisible'
+                : 'marketplace.chests.editor.preview.probabilitiesHidden'
+              ) | t
+            }}
+          </generic-badge>
+        </div>
+
+        @if (trimmedDesc(); as desc) {
+          <p class="preview-desc">{{ desc }}</p>
+        }
+
+        <div class="preview-prizes-summary">
+          @if (prizesCount() > 0) {
+            <span class="prizes-count">
+              {{
+                (prizesCount() === 1
+                  ? 'marketplace.chests.editor.preview.prizesCountOne'
+                  : 'marketplace.chests.editor.preview.prizesCountMany'
+                ) | t: { count: prizesCount() }
+              }}
+            </span>
+          } @else {
+            <span class="prizes-empty">
+              {{ 'marketplace.chests.editor.preview.noPrizes' | t }}
+            </span>
+          }
+        </div>
+      </div>
+    </div>
+  </generic-card>
+</aside>

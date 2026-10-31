@@ -13,7 +13,7 @@
           <app-help-hint [topic]="help.review" />
         </div>
         <div class="head-subtitle">
-          <generic-subtitle>{{ title() }}</generic-subtitle>
+          <generic-subtitle>{{ variantHeader() ?? title() }}</generic-subtitle>
           @if (isTeacher && !studentNameLoading()) {
             @if (studentName(); as name) {
               <p class="muted" data-testid="student-name">{{ name }}</p>
@@ -525,7 +525,9 @@
             </div>
             @if (detailsOpen()) {
               @if (aiEvaluation.isLoading()) {
-                <p role="status" class="muted">{{ 'practicalReview.aiEvaluation.loading' | t }}</p>
+                <p role="status" class="muted">
+                  {{ 'practicalReview.aiEvaluation.loading' | t }}
+                </p>
                 <generic-skeleton variant="text" [lines]="3" />
               } @else if (aiEvaluationFailure() === 'unavailable') {
                 <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>

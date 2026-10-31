@@ -65,6 +65,11 @@ export type ErrorTypeSlug =
   | 'already-registered'
   | 'already-registered-other-role'
   | 'last-admin'
+  | 'last-org-admin'
+  | 'permission-conflict'
+  | 'permission-escalation'
+  | 'permission-wrong-scope'
+  | 'unknown-permission'
   | 'invalid-transition'
   | 'too-many-attempts'
   | 'duplicate-legajo'
@@ -85,6 +90,7 @@ export type ErrorTypeSlug =
   | 'practical-content-not-ready'
   | 'theoretical-content-not-ready'
   | 'refactoring-baseline-not-ready'
+  | 'refactoring-metrics-unavailable'
   | 'bug-fix-baseline-not-ready'
   | 'resource-not-found'
   | 'attempt-not-found'
@@ -244,6 +250,12 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'already-registered-other-role':
     'Ese correo ya está registrado con otro rol. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.',
   'last-admin': 'Tiene que quedar al menos un administrador.',
+  'last-org-admin': 'Tiene que quedar al menos un administrador de la organización.',
+  'permission-conflict': 'No se puede eliminar este pack mientras tenga cuentas asignadas.',
+  'permission-escalation': 'No podés otorgar permisos que no tenés habilitados.',
+  'permission-wrong-scope': 'El permiso no corresponde a este tipo de cuenta.',
+  'unknown-permission':
+    'Ese permiso ya no está disponible. Actualizá la pantalla e intentá de nuevo.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
   'duplicate-roster-entry': 'Ese mail ya está en el padrón del curso.',
@@ -267,6 +279,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'theoretical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
   'refactoring-baseline-not-ready':
     'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
+  'refactoring-metrics-unavailable':
+    'La solución no se pudo analizar, así que no se calificó como cero. Avisá al docente para que revise la entrega.',
   'bug-fix-baseline-not-ready':
     'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
   'resource-not-found': 'No encontramos lo que buscabas.',

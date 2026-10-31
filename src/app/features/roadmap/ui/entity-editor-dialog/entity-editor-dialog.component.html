@@ -166,14 +166,21 @@
         <fieldset class="editor-section">
           <legend>{{ 'entityEditor.sections.general' | t }}</legend>
           <!-- ui-kit#161: GenericInput has no minlength; the minimum is checked in titleError(). -->
-          <generic-input
-            [label]="'entityEditor.title' | t"
-            [placeholder]="'entityEditor.titlePlaceholder' | t"
-            [required]="true"
-            [maxlength]="nameMaxLength()"
-            [error]="titleFieldError()"
-            [(value)]="title"
-          />
+          <div class="name-help-row">
+            <generic-input
+              [label]="(kind() === 'node' ? 'entityEditor.nodeName' : 'entityEditor.title') | t"
+              [placeholder]="'entityEditor.titlePlaceholder' | t"
+              [hint]="titleHint()"
+              [required]="true"
+              [maxlength]="nameMaxLength()"
+              [error]="titleFieldError()"
+              [value]="title()"
+              (valueChange)="onTitleInput($event)"
+            />
+            @if (kind() === 'node') {
+              <app-help-hint [topic]="help.nodeName" />
+            }
+          </div>
 
           <generic-textarea
             [label]="'entityEditor.descriptionOptional' | t"
@@ -334,13 +341,30 @@
             [closeLabel]="'courses.resourcesEditor.closeUpload' | t"
             (openChange)="onUploadModalOpenChange($event)"
           >
-            <div class="file-picker-content">
-              <generic-import-button
-                [label]="'courses.resourcesEditor.selectFile' | t"
-                [accept]="fileAccept"
-                [multiple]="false"
-                (filesSelected)="selectUploadFiles($event)"
-              />
+            @if (uploadError()) {
+              <generic-callout tone="danger" [title]="'entityEditor.uploadErrorTitle' | t">
+                {{ uploadError() }}
+              </generic-callout>
+            }
+            <div
+              class="dropzone"
+              [class.is-dragging]="isUploadDragging()"
+              (dragover)="onUploadDragOver($event)"
+              (dragleave)="onUploadDragLeave($event)"
+              (drop)="onUploadDrop($event)"
+            >
+              <div class="dropzone-content">
+                <generic-icon name="upload" [size]="28" class="dropzone-icon" />
+                <p class="dropzone-prompt">
+                  {{ 'courses.resourcesEditor.dropOrSelect' | t }}
+                </p>
+                <generic-import-button
+                  [label]="'courses.resourcesEditor.selectFile' | t"
+                  [accept]="fileAccept"
+                  [multiple]="false"
+                  (filesSelected)="selectUploadFiles($event)"
+                />
+              </div>
               <p class="field-hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
               @if (selectedUploadFiles()[0]; as selectedFile) {
                 <p class="selected-file" role="status">
@@ -442,6 +466,16 @@
         @if (kind() === 'node' && isChallengeType()) {
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.sections.challengeSelection' | t }}</legend>
+            @if (challengeCreatedNotice()) {
+              <generic-callout
+                class="created-notice"
+                tone="success"
+                [live]="false"
+                [title]="'entityEditor.challengeCreatedTitle' | t"
+              >
+                {{ 'entityEditor.challengeCreatedBody' | t }}
+              </generic-callout>
+            }
             @if (archivedChallengeChosen()) {
               <generic-callout
                 class="archived-notice"
@@ -481,7 +515,12 @@
                   </generic-badge>
                 </span>
                 <span class="challenge-chosen-actions">
-                  @if (canAuthorChallenge()) {
+                  @if (chosenQuizEdit(); as availability) {
+                    <app-quiz-edit-action
+                      [availability]="availability"
+                      (edit)="requestEditChallenge()"
+                    />
+                  } @else if (canAuthorChallenge() && !chosenChallengeLocked()) {
                     <generic-button
                       variant="secondary"
                       size="sm"
@@ -869,6 +908,39 @@
               }
             }
           </fieldset>
+        }
+      </section>
+    }
+
+    <!-- HISTORIAL -->
+    @if (showTabs() && activeTab() === 'history' && showHistory()) {
+      <section
+        class="editor-panel"
+        role="tabpanel"
+        [id]="tabPanelId('history')"
+        [attr.aria-labelledby]="tabTabId('history')"
+      >
+        @if (editLogFailed()) {
+          <generic-callout tone="danger">{{ 'entityEditor.history.failed' | t }}</generic-callout>
+        } @else if (editLog(); as entries) {
+          @if (entries.length === 0) {
+            <p>{{ 'entityEditor.history.empty' | t }}</p>
+          } @else {
+            <ul class="edit-log">
+              @for (entry of entries; track entry.editedAt) {
+                <li>
+                  <strong>{{ entry.editedAt | date: 'short' }}</strong>
+                  · {{ 'entityEditor.history.author' | t }}: {{ entry.editedBy ?? '—' }}
+                  <br />
+                  {{ 'entityEditor.history.fields' | t }}: {{ entry.changedFields.join(', ') }}
+                  <br />
+                  {{ 'entityEditor.history.affected' | t }}: {{ entry.affectedStudents }}
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <p role="status">{{ 'entityEditor.history.loading' | t }}</p>
         }
       </section>
     }

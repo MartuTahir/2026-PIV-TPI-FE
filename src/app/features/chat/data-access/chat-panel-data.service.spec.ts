@@ -2,10 +2,11 @@ import '@angular/compiler';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import type { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -47,11 +48,13 @@ class CoursesServiceStub {
 
 class HttpGenericServiceStub {
   readonly calls: string[] = [];
+  readonly options: (RequestOptions | undefined)[] = [];
   handler: (endpoint: string) => Observable<unknown> = (): Observable<unknown> =>
     of({ content: [] });
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.calls.push(endpoint);
+    this.options.push(options);
     return this.handler(endpoint) as Observable<T>;
   }
 }
@@ -59,6 +62,11 @@ class HttpGenericServiceStub {
 class ChatServiceStub {
   reloadCalls = 0;
   unreadCalls = 0;
+  sentCalls = 0;
+  sentMessageRequests = (): Observable<{ content: never[]; totalElements: number }> => {
+    this.sentCalls += 1;
+    return of({ content: [], totalElements: 0 });
+  };
   markReadCalls: string[] = [];
   markReadHandler: (channelId: string) => Observable<unknown> = (): Observable<unknown> => of({});
   openRequests: OpenConversationRequest[] = [];
@@ -76,8 +84,15 @@ class ChatServiceStub {
   private readonly conversationRows = signal<readonly Conversation[]>([]);
   private readonly conversationError = signal<Error | undefined>(undefined);
   private readonly conversationLoading = signal(false);
+  private readonly conversationHasValue = signal(true);
+  /** Like `httpResource`, `value()` throws while the resource is in error. */
   readonly conversations = {
-    value: this.conversationRows.asReadonly(),
+    value: (): readonly Conversation[] => {
+      const error = this.conversationError();
+      if (error) throw error;
+      return this.conversationRows();
+    },
+    hasValue: (): boolean => this.conversationHasValue() && this.conversationError() === undefined,
     error: this.conversationError.asReadonly(),
     isLoading: this.conversationLoading.asReadonly(),
     reload: (): void => {
@@ -107,6 +122,10 @@ class ChatServiceStub {
 
   setConversationsLoading(loading: boolean): void {
     this.conversationLoading.set(loading);
+  }
+
+  setConversationsHasValue(hasValue: boolean): void {
+    this.conversationHasValue.set(hasValue);
   }
 
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
@@ -244,6 +263,17 @@ describe('ChatPanelDataService', () => {
     expect(service.courses()).toEqual([{ id: 'c-1', name: 'Matemática', unread: 7 }]);
   });
 
+  it('names each course by its cohort so two cohorts of one subject can be told apart', () => {
+    service.load();
+    coursesStub.cohorts$.next([
+      { ...cohort('c-1', 'Matemática'), settings: { displayName: 'Comisión 1' } },
+      { ...cohort('c-2', 'Matemática'), settings: { displayName: 'Comisión 2' } },
+    ]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.courses().map(course => course.name)).toEqual(['Comisión 1', 'Comisión 2']);
+  });
+
   it('marks a direct conversation read by its id and then refreshes the unread counts', () => {
     loadOneCourse();
     const unreadBefore = chatStub.unreadCalls;
@@ -326,6 +356,13 @@ describe('ChatPanelDataService', () => {
     ).not.toThrow();
 
     expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
+  });
+
+  it('reads the rosters without the global toast, since a refused one only leaves names out', () => {
+    loadOneCourse();
+
+    expect(httpStub.options.length).toBeGreaterThan(0);
+    expect(httpStub.options.every(options => options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
   it('tolerates one roster failing and still ends ready', () => {
@@ -441,6 +478,14 @@ describe('ChatPanelDataService', () => {
     expect(chatStub.reloadCalls).toBe(reloadsBefore);
   });
 
+  it('reads the requests the caller sent with every refresh of the counts', () => {
+    const before = chatStub.sentCalls;
+
+    service.refreshUnread();
+
+    expect(chatStub.sentCalls).toBe(before + 1);
+  });
+
   it('stays loading until the last parallel request finishes, then turns ready', () => {
     httpStub.handler = (): Observable<unknown> => of({ content: [] });
     chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
@@ -525,6 +570,30 @@ describe('ChatPanelDataService', () => {
     expect(service.conversationsFailed()).toBe(true);
   });
 
+  it('does not read the value of a failed conversations resource', () => {
+    chatStub.setConversationsHasValue(false);
+    chatStub.setConversationsError(new Error('conversations down'));
+
+    expect(service.conversations()).toEqual([]);
+    expect(service.conversationsFailed()).toBe(true);
+  });
+
+  it('lists no conversations instead of throwing while the conversations resource failed', () => {
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+    chatStub.setConversationsError(new Error('conversations down'));
+
+    expect(service.conversations()).toEqual([]);
+    expect(service.conversationsFailed()).toBe(true);
+  });
+
+  it('asks for the cohorts of the panel quietly, since it shows its own error state', () => {
+    const quiet = vi.spyOn(coursesStub, 'getMyCohorts');
+
+    service.load();
+
+    expect(quiet).toHaveBeenCalledWith('ACTIVE', undefined, { quiet: true });
+  });
+
   it('keeps conversationsFailed false after a successful conversations resource', () => {
     chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
     chatStub.setConversationsError(undefined);
@@ -607,57 +676,71 @@ describe('ChatPanelDataService', () => {
     expect(result.existingConversationId).toBe('conv-1');
   });
 
-  it('searches staff for an admin even when no course is selected', () => {
+  it('loads no staff up front for an admin: the directory search is driven by the admin support service', () => {
     tokenStub.roles.set(['ADMIN']);
+
+    service.load();
+    coursesStub.cohorts$.next([]);
+    coursesStub.cohorts$.complete();
+
+    expect(httpStub.calls.some(call => call.includes('/chat/directory'))).toBe(false);
+    expect(httpStub.calls).not.toContain('/users');
+    expect(service.searchPeople(null, 'lui')).toEqual([]);
+    expect(service.peopleFor(null)).toEqual([]);
+  });
+
+  it('still reaches ready when the cohorts call fails for an admin', () => {
+    tokenStub.roles.set(['ADMIN']);
+
+    service.load();
+    coursesStub.cohorts$.error(new Error('cohorts down'));
+
+    expect(service.status()).toBe('ready');
+  });
+
+  it('adds the organization administrators to the staff of a professor', () => {
+    tokenStub.roles.set(['PROFESSOR']);
     httpStub.handler = (endpoint: string): Observable<unknown> =>
-      endpoint === '/users'
-        ? of([
-            {
-              id: 'ada',
-              firstNames: 'Ada',
-              lastNames: 'Lovelace',
-              email: 'ada@utn.edu.ar',
-              role: 'ADMIN',
-            },
-            {
-              id: 'luis',
-              firstNames: 'Luis',
-              lastNames: 'Gómez',
-              email: 'luis@utn.edu.ar',
-              role: 'PROFESSOR',
-            },
-          ])
+      endpoint.includes('/notifications/chat/directory')
+        ? of({
+            content: [
+              {
+                userId: 'ada',
+                firstNames: 'Ada',
+                lastNames: 'Lovelace',
+                fullName: null,
+                role: 'ADMIN',
+              },
+              {
+                userId: 'luis',
+                firstNames: 'Luis',
+                lastNames: 'Gómez',
+                fullName: null,
+                role: 'PROFESSOR',
+              },
+              {
+                userId: 'ana',
+                firstNames: 'Ana',
+                lastNames: 'Pérez',
+                fullName: null,
+                role: 'STUDENT',
+              },
+            ],
+          })
         : of({ content: [] });
 
     service.load();
     coursesStub.cohorts$.next([]);
     coursesStub.cohorts$.complete();
 
-    expect(service.searchPeople(null, 'lui').map(result => result.userId)).toEqual(['luis']);
-    expect(service.peopleFor(null).map(person => person.userId)).toEqual(['ada', 'luis']);
-  });
-
-  it('still loads staff when the cohorts call fails for an admin', () => {
-    tokenStub.roles.set(['ADMIN']);
-    httpStub.handler = (endpoint: string): Observable<unknown> =>
-      endpoint === '/users'
-        ? of([
-            {
-              id: 'ada',
-              firstNames: 'Ada',
-              lastNames: 'Lovelace',
-              email: 'ada@utn.edu.ar',
-              role: 'ADMIN',
-            },
-          ])
-        : of({ content: [] });
-
-    service.load();
-    coursesStub.cohorts$.error(new Error('cohorts down'));
-
-    expect(service.status()).toBe('ready');
-    expect(httpStub.calls).toContain('/users');
-    expect(service.searchPeople(null, 'ada').map(result => result.userId)).toEqual(['ada']);
+    expect(httpStub.calls).toContain('/notifications/chat/directory?scope=all&page=0&size=50');
+    expect(directory.roleOf('ada')).toBe('ADMIN');
+    expect(directory.roleOf('luis')).toBe('PROFESSOR');
+    // Only staff is kept: a student of the directory is not offered to a professor here.
+    expect(directory.roleOf('ana')).toBeNull();
+    // A refused list only leaves the staff out: no global toast.
+    const staff = httpStub.calls.findIndex(url => url.startsWith('/notifications/chat/directory'));
+    expect(httpStub.options[staff]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('never calls the admin users service during a student search', () => {

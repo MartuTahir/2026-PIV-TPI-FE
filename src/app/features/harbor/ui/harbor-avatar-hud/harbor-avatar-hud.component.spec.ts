@@ -80,6 +80,24 @@ describe('HarborAvatarHudComponent', () => {
     expect(railTabs()[1].getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('keeps all categories and options inline without a second close button', () => {
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    expect(root().classList.contains('embedded')).toBe(true);
+    expect(root().querySelector('.hud-rail.inline')).not.toBeNull();
+    expect(railTabs()).toHaveLength(5);
+    expect(cards().length).toBeGreaterThan(0);
+    expect(root().querySelector('.hud-top-bar')).toBeNull();
+    expect(root().querySelector('.hud-tab-icon, .hud-item-icon, .hud-title-icon')).toBeNull();
+  });
+
+  it('keeps the dock editor free of emoji decoration and leaves readable option labels', () => {
+    expect(root().querySelector('.hud-tab-icon, .hud-item-icon, .hud-title-icon')).toBeNull();
+    expect(cards().some(card => !card.querySelector('.hud-item-label')?.textContent?.trim())).toBe(
+      false,
+    );
+  });
+
   it('emits categoryFocus and swaps subtabs when switching category', () => {
     const seen: string[] = [];
     fixture.componentInstance.categoryFocus.subscribe(category => seen.push(category));
@@ -108,6 +126,13 @@ describe('HarborAvatarHudComponent', () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]?.characterClass).toBe('Mage');
     expect(seen[0]?.topStyle).toBe('Mage');
+  });
+
+  it('offers a single way out: every choice is already saved, so there is no "close" to discard', () => {
+    fixture.detectChanges();
+    const actions = root().querySelectorAll('.hud-top-actions generic-button');
+    expect(actions).toHaveLength(1);
+    expect(actions[0]?.classList).toContain('hud-ready');
   });
 
   it('emits ready from the ready button', () => {

@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
-import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { AuthShell } from '../../ui/auth-shell/auth-shell';
 
 @Component({
   selector: 'app-resend-activation-page',
@@ -26,6 +27,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 export class ResendActivationPageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  protected readonly loginUrl = authScopedPath(inject(Router), 'login');
 
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],

@@ -7,6 +7,8 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { TeacherPanelResponse } from '../../../../data-access/reports.models';
 import {
@@ -16,7 +18,7 @@ import {
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
-import { AlertsPageComponent } from './alerts-page.component';
+import { ALERTS_POLL_INTERVAL_MS, AlertsPageComponent } from './alerts-page.component';
 import { NewAlertItemKind } from '../../ui/new-item-drawer/new-item-drawer.component';
 
 class AlertsServiceStub {
@@ -96,12 +98,19 @@ class AlertsServiceStub {
 
   /** Students of the course picked in the manual alert drawer. */
   readonly studentsValue = signal<TeacherPanelResponse | undefined>(undefined);
+  readonly studentsError = signal<unknown>(undefined);
   readonly courseStudentsResource = (): HttpResourceRef<TeacherPanelResponse | undefined> =>
     ({
-      value: this.studentsValue,
+      // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+      value: () => {
+        if (this.studentsError()) {
+          throw new Error('ResourceValueError: the students failed to load');
+        }
+        return this.studentsValue();
+      },
       isLoading: signal(false),
-      hasValue: () => this.studentsValue() !== undefined,
-      error: signal(null),
+      hasValue: () => !this.studentsError() && this.studentsValue() !== undefined,
+      error: this.studentsError,
       status: signal('resolved'),
       reload: () => true,
     }) as unknown as HttpResourceRef<TeacherPanelResponse | undefined>;
@@ -173,12 +182,22 @@ class AlertsServiceStub {
 describe('AlertsPageComponent', () => {
   let component: AlertsPageComponent;
   let fixture: ComponentFixture<AlertsPageComponent>;
+  /** Whether the account holds `backoffice.alerts.write`, read when the page is created. */
+  let canManageThresholds: boolean;
 
   beforeEach(async () => {
+    canManageThresholds = true;
     await TestBed.configureTestingModule({
       imports: [AlertsPageComponent],
       providers: [
         { provide: AlertsService, useClass: AlertsServiceStub },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'manageAlertThresholds' && canManageThresholds,
+          },
+        },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -197,6 +216,40 @@ describe('AlertsPageComponent', () => {
     fixture = TestBed.createComponent(AlertsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('without backoffice.alerts.write', () => {
+    let thresholdsEnabled: boolean | undefined;
+
+    beforeEach(() => {
+      canManageThresholds = false;
+      const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+      const original = stub.thresholdsResource;
+      vi.spyOn(stub, 'thresholdsResource').mockImplementation(
+        (_course?: unknown, enabled?: boolean | (() => boolean)) => {
+          thresholdsEnabled = typeof enabled === 'function' ? enabled() : enabled;
+          return original();
+        },
+      );
+      fixture = TestBed.createComponent(AlertsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('does not read the thresholds and hides their tab', () => {
+      expect(thresholdsEnabled).toBe(false);
+      expect(component.tabs().map(tab => tab.id)).toEqual(['alerts', 'manual']);
+      expect(component.activeTab()).toBe('alerts');
+    });
+
+    it('cannot switch to the thresholds or open their form', () => {
+      component.selectTab('thresholds');
+      component.openCreateModal();
+
+      expect(component.activeTab()).toBe('alerts');
+      expect(component.isModalOpen()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Nuevo umbral');
+    });
   });
 
   it('deletes only after confirmation, blocks duplicates, and refreshes the window and counters', () => {
@@ -391,7 +444,8 @@ describe('AlertsPageComponent', () => {
   });
 
   describe('course names', () => {
-    const course = 'CURS-9';
+    // Only a cohort UUID is looked up in T02; a course code keeps the unnamed-course label.
+    const course = '5a1c9e7b-3d2f-4b6a-8c0e-9f4d2b7a1c3e';
     const aThresholdOf = (courseId: string): AlertThreshold => ({
       id: 'th-9',
       indicator: 'INACTIVITY_DAYS',
@@ -501,7 +555,7 @@ describe('AlertsPageComponent', () => {
       const service = stub();
       const before = { alerts: service.alertReloads, thresholds: service.thresholdReloads };
 
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(ALERTS_POLL_INTERVAL_MS);
       polled.detectChanges();
 
       expect(service.alertReloads).toBe(before.alerts);
@@ -531,7 +585,7 @@ describe('AlertsPageComponent', () => {
       service.alertsLoading.set(true);
       const before = service.alertReloads;
 
-      vi.advanceTimersByTime(5000 * 3);
+      vi.advanceTimersByTime(ALERTS_POLL_INTERVAL_MS * 3);
 
       expect(service.alertReloads).toBe(before);
     });
@@ -961,6 +1015,51 @@ describe('AlertsPageComponent', () => {
       expect(component.isManualAlertOpen()).toBe(true);
     });
 
+    it('sendManualAlert_forbiddenAsTheInterceptorHandsIt_saysTheCourseIsNotTheirs', () => {
+      // GIVEN: the interceptor turns the problem+json answer into an ApiError
+      openDrawer();
+      stub().createManualAlert.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Forbidden',
+                status: 403,
+                detail: 'x',
+                instance: '/x',
+                requestId: 'r1',
+              },
+              null,
+            ),
+        ),
+      );
+
+      // WHEN
+      component.sendManualAlert(request);
+
+      // THEN
+      expect(component.manualAlertError()).toBe('No podés enviar alertas a ese curso.');
+    });
+
+    it('studentsReadFailed_theOpenDrawerOffersARetryInsteadOfThrowing', () => {
+      // GIVEN students were read, then the read of another course failed
+      openDrawer();
+      stub().studentsValue.set({
+        courseId: 'c-1',
+        students: [{ studentId: 'stu-1' }],
+      } as unknown as TeacherPanelResponse);
+      fixture.detectChanges();
+
+      // WHEN: the always-mounted drawer is rendered with the failed read
+      stub().studentsError.set(new HttpErrorResponse({ status: 503 }));
+
+      // THEN it gets no students and its failure flag, instead of a ResourceValueError
+      expect(() => fixture.detectChanges()).not.toThrow();
+      expect(component.manualAlertStudents()).toEqual([]);
+      expect(component.courseStudentsResource.error()).toBeTruthy();
+    });
+
     it('manualAlertStudents_withoutAProfile_areNamedButNeverShownById', () => {
       // GIVEN
       stub().studentsValue.set({
@@ -1062,6 +1161,13 @@ describe('AlertsPageComponent in English', () => {
         provideHttpClientTesting(),
         provideEnglishI18n(),
         provideSystemSettingsTesting(),
+        // An ADMIN with backoffice.alerts.write: the thresholds tab is offered.
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability === 'manageAlertThresholds',
+          },
+        },
         {
           provide: AdminCourseCatalogService,
           useValue: {

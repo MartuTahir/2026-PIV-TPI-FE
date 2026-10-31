@@ -5,12 +5,6 @@
   font-weight: 600;
 }
 
-.field-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-}
-
 /* Node panels: two columns when the drawer is wide enough, one on a narrow screen (320 px). */
 .form-grid {
   display: grid;
@@ -102,20 +96,6 @@
   font-weight: 400;
   opacity: 0.7;
   overflow-wrap: anywhere;
-}
-
-/* Scope of the panel: one notice at the top, above the tabs. */
-.scope-callout {
-  display: block;
-  margin-bottom: var(--space-3);
-}
-
-.create-challenge {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  margin-top: var(--space-3);
 }
 
 .icon-options {
@@ -376,21 +356,6 @@
   justify-content: flex-start;
 }
 
-.rules-field {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-3) 0 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-}
-
-.rules-field legend {
-  padding: 0 var(--space-1);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
 .dialog-actions {
   display: flex;
   align-items: center;
@@ -406,28 +371,10 @@
   color: var(--tpi-danger);
 }
 
-@media (width >= 640px) {
-  .field-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.archived-notice {
+.archived-notice,
+.created-notice {
   display: block;
   margin-bottom: var(--tpi-space-3);
-}
-
-.linked-mark {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-micro);
-  color: var(--tpi-success);
-}
-
-.linked-mark:empty {
-  display: none;
 }
 
 /*
@@ -467,6 +414,44 @@
 .material-source ::ng-deep .tpi-tpl-blurb,
 .material-source ::ng-deep .tpi-tpl-reason {
   margin: 0;
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px dashed var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  text-align: center;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.dropzone.is-dragging {
+  border-color: var(--tpi-primary);
+  background: var(--bg-surface);
+}
+
+.dropzone-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dropzone-icon {
+  color: var(--tpi-text-secondary);
+}
+
+.dropzone-prompt {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .file-picker-content,
@@ -718,4 +703,12 @@
   border-radius: 50%;
   background: var(--accent-primary-fill);
   transform: translateY(-50%);
+}
+
+.edit-log {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { AttendanceService } from '../../../courses/data-access/attendance/attendance.service';
 import { CurrentUserIdentity } from '../../../courses/data-access/cohort-tutors.util';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -39,9 +40,6 @@ import { CohortCardComponent } from '../../../courses/ui/cohort-card/cohort-card
         (openRoadmap)="roadmapOpened.emit($event.id)"
       >
         <div dashboard-actions class="summary-actions">
-          <a genericButton variant="primary" size="sm" [routerLink]="['/courses', cohort().id]">
-            {{ 'homeSummary.openCourse' | t }}
-          </a>
           <a
             genericButton
             variant="ghost"
@@ -73,6 +71,7 @@ export class ProfessorCourseSummaryComponent {
   readonly opened = output<string>();
   readonly roadmapOpened = output<string>();
 
+  // Quiet: the card shows its own callout with a retry.
   protected readonly pending = this.courses.getCohortEnrollmentsResource(
     () => this.cohort().id,
     () => 'PENDING',
@@ -83,11 +82,26 @@ export class ProfessorCourseSummaryComponent {
     this.pending.hasValue() ? this.pending.value().totalElements : 0,
   );
 
+  /**
+   * Students with an attendance alert, for the home's "students with an alert" stat. Quiet: a
+   * failure only leaves the stat without data ("—"), never a 0 it does not know.
+   */
+  private readonly attendance = inject(AttendanceService).history(() => this.cohort().id);
+
   constructor() {
     effect(() => {
       const id = this.cohort().id;
       if (this.pending.hasValue()) {
         this.pendingChange.emit({ cohortId: id, count: this.pendingCount() });
+      }
+    });
+    effect(() => {
+      const id = this.cohort().id;
+      if (this.attendance.hasValue()) {
+        this.flaggedChange.emit({
+          cohortId: id,
+          count: this.attendance.value()?.summary.flaggedCount ?? 0,
+        });
       }
     });
   }

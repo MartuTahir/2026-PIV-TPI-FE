@@ -156,6 +156,9 @@
               (tagSelected)="tagSelected.emit($event)"
               (vote)="vote.emit({ postId: card.id, value: $event })"
               (featureRequested)="featureRequested.emit(card)"
+              [viewer]="viewer()"
+              (editRequested)="editRequested.emit($event)"
+              (deleteRequested)="deleteRequested.emit($event)"
             />
           </li>
         }
@@ -170,7 +173,7 @@
       (pageChange)="onPageChange($event)"
       [pageSize]="query().size"
       (pageSizeChange)="pageSizeChange.emit($event)"
-      [pageSizeOptions]="pageSizes"
+      [pageSizeOptions]="[]"
       [total]="total()"
       [summaryText]="'community.feed.summary' | t: range()"
       [noun]="'community.feed.noun' | t"

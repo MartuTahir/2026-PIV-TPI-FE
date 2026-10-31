@@ -16,7 +16,6 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import type {
-  ExecuteActionResponse,
   NotificationCategoriesResponse,
   UnreadCountResponse,
   UserNotification,
@@ -77,13 +76,6 @@ class HttpStub {
 
   post<T>(endpoint: string): Observable<T> {
     this.posts.push(endpoint);
-    if (endpoint.endsWith('/execute-action')) {
-      return of({
-        success: true,
-        message: 'Acción ejecutada correctamente',
-        executedAt: '2026-10-19T00:00:00Z',
-      } as T & ExecuteActionResponse);
-    }
     return of(undefined as T);
   }
 }
@@ -174,6 +166,7 @@ describe('NotificationBellComponent', () => {
           useValue: {
             pending: (): Record<string, unknown> => ({
               value: (): unknown[] => [],
+              hasValue: (): boolean => true,
               isLoading: (): boolean => false,
               error: (): undefined => undefined,
               reload: (): void => undefined,
@@ -576,70 +569,29 @@ describe('NotificationBellComponent', () => {
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });
 
-  describe('Actionable notifications in bell', () => {
-    it('renders the action button when isActionable is true', async () => {
-      http.items = [actionableNotification('act-1')];
-      await create();
-      await clickTrigger();
+  it('keeps invitation navigation within the active organization namespace', async () => {
+    await create();
+    fixture.componentRef.setInput('routePrefix', '/o/utn');
+    fixture.detectChanges();
 
-      const actionBtn = panel().querySelector<HTMLElement>('.bell-item-actions generic-button');
-      expect(actionBtn).toBeTruthy();
-      expect(actionBtn?.textContent).toContain('Confirmar asistencia');
+    fixture.componentInstance.openInvitations();
+
+    expect(navigatedCommands[0]).toEqual({
+      commands: ['/o/utn/notifications'],
+      extras: { queryParams: { tab: 'invitations' } },
     });
+  });
 
-    it('executes action on click, calls executeAction, and stops event propagation', async () => {
-      http.items = [actionableNotification('act-1')];
-      await create();
-      await clickTrigger();
+  it('renders no direct action for a legacy actionable notification', async () => {
+    // notifications-service dropped `POST /{id}/execute-action` on develop: an old row still
+    // flagged as actionable must not offer a button that can only answer 404.
+    http.items = [actionableNotification('act-1')];
+    await create();
+    await clickTrigger();
 
-      const service = TestBed.inject(NotificationsService);
-      const executeSpy = vi.spyOn(service, 'executeAction');
-      const markSpy = vi.spyOn(service, 'markAsRead');
-
-      const actionBtn = panel().querySelector<HTMLElement>('.bell-item-actions generic-button');
-      actionBtn?.click();
-      fixture.detectChanges();
-
-      expect(executeSpy).toHaveBeenCalledWith('act-1');
-      expect(toastSpy.success).toHaveBeenCalledWith('Acción ejecutada correctamente');
-      expect(markSpy).toHaveBeenCalledWith('act-1');
-      // Navigation to the notification's targetUrl should NOT have been triggered
-      expect(navigated).not.toContain('/challenges/1');
-    });
-
-    it('shows spinner when notification is in executing state', async () => {
-      http.items = [actionableNotification('act-1')];
-      await create();
-      await clickTrigger();
-
-      const component = fixture.componentInstance;
-      (
-        component as unknown as { executingActionId: { set: (id: string) => void } }
-      ).executingActionId.set('act-1');
-      fixture.detectChanges();
-
-      const spinner = panel().querySelector('.bell-item-actions generic-spinner');
-      expect(spinner).toBeTruthy();
-    });
-
-    it('disables action button and displays executed label when action was already executed', async () => {
-      http.items = [
-        {
-          ...actionableNotification('act-1'),
-          actionExecutedAt: '2026-10-18T10:00:00Z',
-        },
-      ];
-      await create();
-      await clickTrigger();
-
-      const actionBtn = panel().querySelector<HTMLButtonElement>(
-        '.bell-item-actions generic-button button',
-      );
-      expect(actionBtn?.disabled).toBe(true);
-      expect(panel().querySelector('.bell-item-actions generic-button')?.textContent).toContain(
-        'Acción ejecutada',
-      );
-    });
+    expect(panel().querySelector('.bell-item-actions')).toBeNull();
+    expect(panel().textContent).not.toContain('Confirmar asistencia');
+    expect(http.posts.some(endpoint => endpoint.endsWith('/execute-action'))).toBe(false);
   });
 
   function host(): HTMLElement {

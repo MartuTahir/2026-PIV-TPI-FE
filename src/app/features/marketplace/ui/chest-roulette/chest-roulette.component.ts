@@ -33,7 +33,31 @@ export const ROULETTE_TILES = 60;
 export const ROULETTE_WINNER_INDEX = 50;
 export const ROULETTE_TILE_WIDTH = 160;
 export const ROULETTE_TILE_GAP = 8;
-export const ROULETTE_SPIN_DURATION_MS = 5000;
+export const ROULETTE_SPIN_DURATION_MS = 3000;
+/** Speed of the endless spin shown while the draw is still pending. */
+export const ROULETTE_WAIT_SPEED_PX_S = 900;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function sameTiles(a: readonly RouletteTile[], b: readonly RouletteTile[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (tile, i) =>
+        tile.name === b[i].name &&
+        tile.rarity === b[i].rarity &&
+        tile.itemType === b[i].itemType &&
+        tile.iconShape === b[i].iconShape &&
+        tile.iconVariant === b[i].iconVariant,
+    )
+  );
+}
 
 const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
   SHIELD: 'shield',
@@ -55,17 +79,22 @@ function toRouletteTile(prize: ChestStudentPrize | OrderChestReward): RouletteTi
 /**
  * Keydrop-style horizontal prize roulette for chest openings.
  * Displays a strip of potential prizes and slides to decelerate exactly on the winning prize.
- * Respects `prefers-reduced-motion` by skipping the animation directly to the result.
+ * While `waiting` (the draw is pending) the strip loops endlessly; when the `round` arrives it
+ * decelerates from wherever it is. Respects `prefers-reduced-motion`: no loop, and it skips the
+ * animation directly to the result.
  */
 @Component({
   selector: 'app-chest-roulette',
   imports: [GenericItemIcon],
   template: `
-    <div #track class="roulette" [class.spinning]="spinning()">
+    <div #track class="roulette" [class.spinning]="spinning()" [class.looping]="looping()">
       <span class="marker" aria-hidden="true"></span>
       <ol
+        #strip
         class="strip"
         aria-hidden="true"
+        [style.--cycle]="cycleWidth() + 'px'"
+        [style.--wait-duration]="cycleWidth() / waitSpeed + 's'"
         [style.transform]="'translateX(' + offset() + 'px)'"
         [style.transition]="animate() ? transition : 'none'"
         (transitionend)="finish()"
@@ -92,30 +121,59 @@ export class ChestRouletteComponent {
 
   readonly prizes = input.required<readonly ChestStudentPrize[]>();
   readonly round = input<ChestSpinRound | null>(null);
+  /** The draw is still pending: keep the strip looping until the `round` arrives. */
+  readonly waiting = input(false);
   readonly stopped = output<OrderChestReward | ChestStudentPrize>();
 
   protected readonly transition = `transform ${ROULETTE_SPIN_DURATION_MS}ms cubic-bezier(0.08, 0.6, 0.12, 1)`;
+  protected readonly waitSpeed = ROULETTE_WAIT_SPEED_PX_S;
   protected readonly tiles = signal<readonly RouletteTile[]>([]);
   protected readonly offset = signal(0);
   protected readonly animate = signal(false);
   protected readonly spinning = signal(false);
+  protected readonly looping = signal(false);
+  /** One full pass of the prizes: the strip repeats them, so looping by this much is seamless. */
+  protected readonly cycleWidth = computed(
+    () => this.prizes().length * (ROULETTE_TILE_WIDTH + ROULETTE_TILE_GAP),
+  );
 
+  private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
   private readonly activeWinner = computed(() => this.round()?.winner ?? null);
+  private spunRound: ChestSpinRound | null = null;
+  /**
+   * Tiles of the possible prizes. A reload that brings the same prizes keeps the same value, so
+   * the strip is not rebuilt: rebuilding after the spin sent it back to the start and left the
+   * marker over a tile that was not the winner.
+   */
+  private readonly prizeTiles = computed(() => this.prizes().map(toRouletteTile), {
+    equal: sameTiles,
+  });
 
   constructor() {
     effect(() => {
-      const prizes = this.prizes();
+      const prizeTiles = this.prizeTiles();
       untracked(() => {
         this.animate.set(false);
         this.offset.set(0);
-        this.tiles.set(this.buildStrip(prizes));
+        this.tiles.set(this.buildStrip(prizeTiles));
       });
     });
 
+    // One effect for both inputs: the round must be handled before `looping` is switched off, so
+    // the spin can read where the loop currently is.
     effect(() => {
       const round = this.round();
-      if (!round) return;
-      untracked(() => this.spin(round.winner));
+      const waiting = this.waiting();
+      untracked(() => {
+        if (round) {
+          if (round === this.spunRound) return;
+          this.spunRound = round;
+          this.spin(round.winner);
+          return;
+        }
+        this.spunRound = null;
+        this.looping.set(waiting && this.cycleWidth() > 0 && !prefersReducedMotion());
+      });
     });
   }
 
@@ -142,8 +200,7 @@ export class ChestRouletteComponent {
   }
 
   private spin(winner: OrderChestReward | ChestStudentPrize): void {
-    const prizes = this.prizes();
-    const strip = this.buildStrip(prizes);
+    const strip = this.buildStrip(this.prizeTiles());
     const winningTile = toRouletteTile(winner);
 
     const fullStrip = strip.map((tile, index) =>
@@ -151,7 +208,9 @@ export class ChestRouletteComponent {
     );
     this.tiles.set(fullStrip);
     this.animate.set(false);
-    this.offset.set(0);
+    // Take over from the loop where it is, so the strip decelerates without a jump.
+    this.offset.set(this.looping() ? this.currentOffset() : 0);
+    this.looping.set(false);
     this.spinning.set(true);
 
     const width = this.track().nativeElement.clientWidth || 800;
@@ -161,11 +220,7 @@ export class ChestRouletteComponent {
       width / 2
     );
 
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (prefersReducedMotion()) {
       this.offset.set(target);
       this.finish();
       return;
@@ -179,11 +234,17 @@ export class ChestRouletteComponent {
     });
   }
 
-  private buildStrip(prizes: readonly ChestStudentPrize[]): RouletteTile[] {
-    if (prizes.length === 0) return [];
-    return Array.from({ length: ROULETTE_TILES }, (_, index) => {
-      const prize = prizes[index % prizes.length];
-      return toRouletteTile(prize);
-    });
+  /** The strip's on-screen X while the CSS loop runs (0 where the engine cannot report it). */
+  private currentOffset(): number {
+    if (typeof DOMMatrixReadOnly === 'undefined') return 0;
+    return new DOMMatrixReadOnly(getComputedStyle(this.strip().nativeElement).transform).m41;
+  }
+
+  private buildStrip(prizeTiles: readonly RouletteTile[]): RouletteTile[] {
+    if (prizeTiles.length === 0) return [];
+    return Array.from(
+      { length: ROULETTE_TILES },
+      (_, index) => prizeTiles[index % prizeTiles.length],
+    );
   }
 }

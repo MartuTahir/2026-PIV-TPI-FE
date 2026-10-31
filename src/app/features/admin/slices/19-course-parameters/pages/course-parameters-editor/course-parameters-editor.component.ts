@@ -16,6 +16,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericInput,
   GenericSegmented,
   GenericSegmentedOption,
   GenericPageLoading,
@@ -88,6 +89,7 @@ function hasBlankField(value: unknown): boolean {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericInput,
     GenericSegmented,
     GenericPageLoading,
     GenericTextarea,
@@ -139,17 +141,43 @@ function hasBlankField(value: unknown): boolean {
           <p>{{ 'admin.courseParameters.emptyBody' | t }}</p>
         </generic-callout>
       } @else {
+        <div class="toolbar">
+          <div class="search-box">
+            <generic-input
+              [label]="'admin.courseParameters.searchLabel' | t"
+              [placeholder]="'admin.courseParameters.searchPlaceholder' | t"
+              [(value)]="searchTerm"
+            />
+          </div>
+          <div class="filter-box">
+            <generic-segmented
+              [label]="'admin.courseParameters.statusFilterLabel' | t"
+              size="sm"
+              [options]="statusFilterOptions()"
+              [value]="statusFilter()"
+              (valueChange)="onStatusFilterChange($event)"
+            />
+          </div>
+        </div>
+
         <ul class="list" [attr.aria-label]="'admin.courseParameters.listLabel' | t">
-          @for (parameter of parameters(); track parameter.key) {
+          @for (parameter of filteredParameters(); track parameter.key) {
             <li class="item">
               <div class="item-head">
                 <div class="item-name">
                   <h3 class="item-title">{{ parameter.name }}</h3>
                   <span class="item-key">{{ parameter.key }}</span>
                 </div>
-                <generic-badge size="sm" [tone]="badgeTone(parameter)">
-                  {{ modeLabel(parameter) }}
-                </generic-badge>
+                <div class="item-badges">
+                  @if (isInactive(parameter)) {
+                    <generic-badge size="sm" tone="danger">
+                      {{ 'admin.courseParameters.statusBadge.inactive' | t }}
+                    </generic-badge>
+                  }
+                  <generic-badge size="sm" [tone]="badgeTone(parameter)">
+                    {{ modeLabel(parameter) }}
+                  </generic-badge>
+                </div>
               </div>
               @if (parameter.description) {
                 <p class="item-description">{{ parameter.description }}</p>
@@ -181,6 +209,7 @@ function hasBlankField(value: unknown): boolean {
               @if (editingKey() === parameter.key) {
                 <form class="form" (submit)="save($event)" novalidate>
                   <generic-segmented
+                    #modeSwitch
                     [label]="'admin.courseParameters.editorMode.label' | t"
                     size="sm"
                     [options]="modeOptions()"
@@ -251,7 +280,7 @@ function hasBlankField(value: unknown): boolean {
                     type="button"
                     variant="secondary"
                     size="sm"
-                    [disabled]="busy()"
+                    [disabled]="busy() || isInactive(parameter)"
                     [ariaLabel]="'admin.courseParameters.editLabel' | t: { name: parameter.name }"
                     (click)="startEdit(parameter)"
                   >
@@ -278,7 +307,7 @@ export class CourseParametersEditorComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   /** The visual/JSON switch, to put it back when a change of mode is refused. */
-  private readonly modeSwitch = viewChild(GenericSegmented);
+  private readonly modeSwitch = viewChild<GenericSegmented>('modeSwitch');
 
   private readonly loaded = rxResource({
     params: () => ({ courseId: this.courseId() }),
@@ -298,6 +327,54 @@ export class CourseParametersEditorComponent {
     source: this.courseId,
     computation: () => null,
   });
+
+  /** Search text filter. */
+  protected readonly searchTerm = signal('');
+  /** Status filter: 'ACTIVE' (default), 'INACTIVE' (or DEPRECATED), 'ALL'. */
+  protected readonly statusFilter = signal<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE');
+
+  protected readonly statusFilterOptions = computed<GenericSegmentedOption[]>(() => [
+    {
+      value: 'ACTIVE',
+      label: this.i18n.t('admin.courseParameters.filter.active'),
+    },
+    {
+      value: 'INACTIVE',
+      label: this.i18n.t('admin.courseParameters.filter.inactive'),
+    },
+    {
+      value: 'ALL',
+      label: this.i18n.t('admin.courseParameters.filter.all'),
+    },
+  ]);
+
+  protected readonly filteredParameters = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    const filter = this.statusFilter();
+
+    return this.parameters().filter(parameter => {
+      // 1. Filter by status
+      const paramStatus = (parameter.lifecycleStatus ?? 'ACTIVE').toUpperCase();
+      const matchesStatus =
+        filter === 'ALL' ||
+        (filter === 'ACTIVE' && paramStatus === 'ACTIVE') ||
+        (filter === 'INACTIVE' && (paramStatus === 'INACTIVE' || paramStatus === 'DEPRECATED'));
+
+      if (!matchesStatus) {
+        return false;
+      }
+
+      // 2. Filter by search term
+      if (!term) {
+        return true;
+      }
+      const name = (parameter.name ?? '').toLowerCase();
+      const key = (parameter.key ?? '').toLowerCase();
+      const desc = (parameter.description ?? '').toLowerCase();
+      return name.includes(term) || key.includes(term) || desc.includes(term);
+    });
+  });
+
   /** `visual` or `json`. */
   protected readonly editorMode = signal('visual');
   protected readonly jsonText = signal('');
@@ -358,6 +435,17 @@ export class CourseParametersEditorComponent {
           version: parameter.basedOnGlobalVersion ?? 0,
         })
       : this.i18n.t('admin.courseParameters.mode.overridden');
+  }
+
+  protected isInactive(parameter: CourseParameterView): boolean {
+    const status = (parameter.lifecycleStatus ?? 'ACTIVE').toUpperCase();
+    return status === 'INACTIVE' || status === 'DEPRECATED';
+  }
+
+  protected onStatusFilterChange(value: string): void {
+    if (value === 'ACTIVE' || value === 'INACTIVE' || value === 'ALL') {
+      this.statusFilter.set(value);
+    }
   }
 
   protected reload(): void {
