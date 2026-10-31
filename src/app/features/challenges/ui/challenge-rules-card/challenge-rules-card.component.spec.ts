@@ -129,11 +129,13 @@ describe('ChallengeRulesCardComponent', () => {
 
     // Strict is the engine default (threshold_inclusive=false): a60 exact does not approve.
     expect(component.thresholdHint()).toContain('Aprueba con más de 60');
-    expect(root.querySelector('#thresholdSemLabel')?.textContent?.trim()).toBe(
+    expect(root.querySelector(`#${component.thresholdHintId}`)?.textContent?.trim()).toBe(
       component.thresholdHint(),
     );
     expect(
-      root.querySelector('[aria-describedby~="thresholdSemLabel"]')?.tagName.toLowerCase(),
+      root
+        .querySelector(`[aria-describedby~="${component.thresholdHintId}"]`)
+        ?.tagName.toLowerCase(),
     ).toBe('input');
 
     fixture.componentRef.setInput('settings', settings({ thresholdInclusive: true }));
