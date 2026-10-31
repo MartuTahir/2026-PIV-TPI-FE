@@ -36,10 +36,8 @@ export interface UpdateParameterPayload {
   value: unknown;
   /** Reason for the change. Optional; empty string if omitted. */
   reason: string;
-  /**
-   * Name and description are part of the backend request, but `GlobalParameterServiceImpl.update`
-   * (tpi-backoffice) persists only `value` and `reason` today, so the edit panel does not send them.
-   */
+  /** Optional updated human-readable name of the parameter. */
   name?: string;
+  /** Optional updated description of what the parameter controls. */
   description?: string;
 }

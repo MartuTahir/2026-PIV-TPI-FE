@@ -11818,7 +11818,11 @@
           "metadataReadOnlyHint": "O nome e a descrição são definidos ao criar o parâmetro: hoje só é possível alterar o valor.",
           "affectedServices": "Serviços afetados",
           "affectedHint": "Microsserviços que lêem ou consomem este parâmetro:",
-          "noAffected": "Nenhum microsserviço consumidor registrado."
+          "noAffected": "Nenhum microsserviço consumidor registrado.",
+          "namePlaceholder": "Nome descritivo do parâmetro",
+          "nameRequired": "O nome não pode estar vazio.",
+          "nameTooLong": "O nome não pode exceder 100 caracteres.",
+          "descriptionPlaceholder": "Explica para que serve o parâmetro"
         },
         "history": {
           "title": "Histórico de {{ key }}",
@@ -12055,6 +12059,20 @@
           "requestErrorTitle": "Não foi possível restaurar o valor compartilhado",
           "forbidden": "Você não tem permissão para restaurar o valor compartilhado dos parâmetros.",
           "noOverride": "Este parâmetro já usa o valor compartilhado: não há um valor próprio da organização para restaurar."
+        },
+        "delete": {
+          "actionLabel": "Excluir",
+          "modalTitle": "Excluir parâmetro {{ key }}",
+          "modalMessage": "Tem certeza de que deseja excluir (descontinuar) este parâmetro?",
+          "affectedWarningTitle": "Impacto nos serviços consumidores",
+          "affectedWarningBody": "Os seguintes serviços da plataforma dependem diretamente deste parâmetro:",
+          "affectedWarningNotice": "Ao desativar este parâmetro, os serviços consumidores passam para o comportamento acordado para sua ausência ou valor padrão.",
+          "noConsumersNotice": "Nenhum microsserviço consumidor dependente registrado para este parâmetro.",
+          "confirmButton": "Excluir parâmetro",
+          "cancelButton": "Cancelar",
+          "successToast": "O parâmetro {{ key }} foi excluído com sucesso.",
+          "requestErrorTitle": "Não foi possível excluir o parâmetro",
+          "forbidden": "Você não tem permissão para excluir parâmetros."
         }
       },
       "home": {

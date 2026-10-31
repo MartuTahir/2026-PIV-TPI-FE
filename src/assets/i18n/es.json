@@ -11890,7 +11890,11 @@
           "metadataReadOnlyHint": "El nombre y la descripción se definen al crear el parámetro: hoy solo se puede cambiar el valor.",
           "affectedServices": "Servicios afectados",
           "affectedHint": "Microservicios que leen o consumen este parámetro:",
-          "noAffected": "Ningún microservicio consumidor registrado."
+          "noAffected": "Ningún microservicio consumidor registrado.",
+          "namePlaceholder": "Nombre descriptivo del parámetro",
+          "nameRequired": "El nombre no puede estar vacío.",
+          "nameTooLong": "El nombre no puede superar los 100 caracteres.",
+          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su alcance"
         },
         "history": {
           "title": "Historial de {{ key }}",
@@ -12127,6 +12131,20 @@
           "requestErrorTitle": "No se pudo restaurar el valor compartido",
           "forbidden": "No tenés permisos para restaurar el valor compartido de los parámetros.",
           "noOverride": "Este parámetro ya usa el valor compartido: no hay un valor propio de la organización para restaurar."
+        },
+        "delete": {
+          "actionLabel": "Eliminar",
+          "modalTitle": "Eliminar parámetro {{ key }}",
+          "modalMessage": "¿Estás seguro de que deseas eliminar (deprecar) este parámetro?",
+          "affectedWarningTitle": "Impacto en servicios consumidores",
+          "affectedWarningBody": "Los siguientes servicios de la plataforma dependen directamente de este parámetro:",
+          "affectedWarningNotice": "Al dar de baja este parámetro, los servicios consumidores pasan al comportamiento acordado para su ausencia o valor predeterminado.",
+          "noConsumersNotice": "No se registraron microservicios consumidores dependientes de este parámetro.",
+          "confirmButton": "Eliminar parámetro",
+          "cancelButton": "Cancelar",
+          "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
+          "requestErrorTitle": "No se pudo eliminar el parámetro",
+          "forbidden": "No tenés permisos para eliminar parámetros."
         }
       },
       "home": {
