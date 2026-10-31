@@ -46,15 +46,12 @@ describe('GenerationRequestListComponent', () => {
     fixture = TestBed.createComponent(GenerationRequestListComponent);
   });
 
-  it('says a text that may be cut in a tooltip that also opens with the keyboard', () => {
+  it('shows the title and the material as plain text, with no tooltip and no stop for the keyboard', () => {
     const host = render({ focusTopic: 'Ceremonias de Scrum', documents: ids('d-1') });
-    const tips = fixture.debugElement
-      .queryAll(By.directive(GenericTooltip))
-      .map(tip => (tip.componentInstance as GenericTooltip).text());
 
-    expect(tips).toEqual(['Ceremonias de Scrum', 'scrum_manager.pdf']);
+    expect(fixture.debugElement.query(By.directive(GenericTooltip))).toBeNull();
     for (const selector of ['.reference', '.material']) {
-      expect(host.querySelector(selector)?.getAttribute('tabindex')).toBe('0');
+      expect(host.querySelector(selector)?.hasAttribute('tabindex')).toBe(false);
       expect(host.querySelector(selector)?.hasAttribute('title')).toBe(false);
     }
   });
