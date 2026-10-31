@@ -251,6 +251,38 @@ describe('AuctionFormPageComponent', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
+  it('opens a saved draft right away after saving its edits, with the new version', async () => {
+    await render('a1');
+    http.expectOne(`${BASE}/a1`).flush({
+      id: 'a1',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      version: 3,
+      lot: {
+        template_id: 'shield',
+        item_type: 'SHIELD',
+        name: 'Escudo del final',
+        configuration: { charges: 2 },
+      },
+      duration_minutes: 1440,
+      final_phase_minutes: 30,
+    });
+    await settle();
+
+    form().submitted.emit({ ...form().value(), launch: 'OPEN' });
+    const patch = http.expectOne(`${BASE}/a1`);
+    expect(patch.request.method).toBe('PATCH');
+    expect((patch.request.body as { version: number }).version).toBe(3);
+    http.expectNone(`${BASE}/a1/open`);
+    patch.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 4 });
+
+    const open = http.expectOne(`${BASE}/a1/open`);
+    expect(open.request.method).toBe('POST');
+    expect(open.request.body).toEqual({ version: 4 });
+    open.flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 5 });
+    expect(navigate).toHaveBeenCalled();
+  });
+
   it('does not edit an auction that already opened', async () => {
     await render('a1');
     http.expectOne(`${BASE}/a1`).flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 3 });

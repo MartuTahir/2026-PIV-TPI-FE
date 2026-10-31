@@ -96,6 +96,7 @@ const PRESENCE_OWNER = 'direct-conversation';
       [clearBusy]="clearing()"
       [blockable]="blockable()"
       [blockState]="blockState()"
+      [requestStatus]="requestStatus()"
       [blockBusy]="blockBusy()"
       [friendGroup]="isFriendGroup()"
       [replyingTo]="replyingTo()"
@@ -363,6 +364,9 @@ export class DirectConversationPageComponent {
 
   /** True while a block or unblock of the other member is in flight. */
   readonly blockBusy = computed(() => this.blocks.isPending(this.peerId()));
+
+  /** The caller's message request in this room while nobody accepted it: waiting, or declined. */
+  readonly requestStatus = computed(() => this.panelData.sentRequestStatus(this.roomId()));
 
   readonly readOnly = computed(
     () => this.accessResource.value()?.canWrite === false || this.forcedReadOnly(),

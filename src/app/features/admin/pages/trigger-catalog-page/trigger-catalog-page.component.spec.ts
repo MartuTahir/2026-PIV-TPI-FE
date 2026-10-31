@@ -271,7 +271,7 @@ describe('TriggerCatalogPageComponent', () => {
       component.onOpenStatusDialog(trigger);
 
       expect(component.statusDialogTrigger()).toBe(trigger);
-      expect(component.operationError()).toBeNull();
+      expect(component.statusError()).toBeNull();
     });
 
     it('closes status dialog when onCloseStatusDialog is invoked', () => {
@@ -304,13 +304,13 @@ describe('TriggerCatalogPageComponent', () => {
       component.onOpenStatusDialog(trigger);
       component.onConfirmStatusChange('Intento desactivar');
 
-      expect(component.operationError()).toBe(
+      expect(component.statusError()).toBe(
         'No pudimos cambiar el estado del disparador. Actualizá la lista y volvé a intentar.',
       );
-      expect(component.operationError()).not.toContain('3fa85f64');
+      expect(component.statusError()).not.toContain('3fa85f64');
     });
 
-    it('sets operationError banner when status update fails with NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
+    it('keeps the dialog open with the error inside when the status update fails with NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
       const trigger = serviceStub.triggersSignal()![0];
       serviceStub.failure = apiError(
         409,
@@ -321,10 +321,12 @@ describe('TriggerCatalogPageComponent', () => {
       component.onOpenStatusDialog(trigger);
       component.onConfirmStatusChange('Intento desactivar');
 
-      expect(component.operationError()).toBe(
+      expect(component.statusError()).toBe(
         'Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.',
       );
-      expect(component.statusDialogTrigger()).toBeNull();
+      // The dialog stays open, so the audit reason typed is not lost.
+      expect(component.statusDialogTrigger()).toBe(trigger);
+      expect(component.statusSubmitting()).toBe(false);
       expect(serviceStub.reloadCalled).toBe(true);
     });
   });

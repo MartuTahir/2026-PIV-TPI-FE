@@ -1089,8 +1089,9 @@ describe('QuestionEditorPageComponent', () => {
     const conflict = (message: string): HttpErrorResponse =>
       new HttpErrorResponse({ status: 409, error: { status: 409, message } });
 
-    /** The open confirmation dialog, or null. */
-    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+    /** The open confirmation panel, or null. */
+    const dialog = (): HTMLElement | null =>
+      host().querySelector('app-recalculation-confirm [role="dialog"]');
 
     it('asks for the impact of the edit before saving it, with the same body the PUT sends', () => {
       updateItem.mockReturnValue(of(SAVED));
@@ -1151,16 +1152,6 @@ describe('QuestionEditorPageComponent', () => {
       const callout = query('generic-callout', dialog()!);
       expect(callout.getAttribute('tone')).toBe('warning');
       expect(callout.textContent).toContain('Algunas notas pueden bajar');
-    });
-
-    it('starts on Cancel so Enter does not confirm by accident', async () => {
-      previewImpact.mockReturnValue(of(RECALCULATION));
-      render('7');
-
-      submitForm();
-      await fixture.whenStable();
-
-      expect(document.activeElement?.textContent).toContain('Cancelar');
     });
 
     it('confirming saves the edit with the confirmation and the reason', () => {

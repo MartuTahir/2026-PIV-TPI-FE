@@ -469,7 +469,7 @@ describe('CohortGeneralPageComponent', () => {
       const otherNodes = nodes.filter(node => node.type !== 'theory').length;
       const component = fixture.componentInstance;
       expect(component.contentSummary()).toBe(
-        `${component.sections().length} unidades · ${3 + otherNodes} actividades`,
+        `${component.sections().length} secciones · ${3 + otherNodes} actividades`,
       );
     });
 
@@ -486,7 +486,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.contentSummary()).toBe(
         activities === 0 && component.sections().length === 0
           ? ''
-          : `${component.sections().length} unidades · ${activities} actividades`,
+          : `${component.sections().length} secciones · ${activities} actividades`,
       );
     });
   });
@@ -497,6 +497,32 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Nueva sección');
     expect(compiled.querySelector('app-course-tab-header')).toBeTruthy();
     expect(compiled.querySelector('.content-toolbar-actions generic-button')).toBeTruthy();
+  });
+
+  it('consumes the assistant intent of the address so it does not reopen on the next visit', () => {
+    mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({
+      action: 'add-challenge',
+      sectionId: 'section-1',
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const intent = TestBed.createComponent(CohortGeneralPageComponent);
+    intent.detectChanges();
+
+    expect(intent.componentInstance.assistantOpen()).toBe(true);
+    expect(intent.componentInstance.bulkExpanded()).toBe(true);
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { action: null, sectionId: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }),
+    );
+  });
+
+  it('keeps the assistant closed when the address carries no intent', () => {
+    expect(fixture.componentInstance.assistantOpen()).toBe(false);
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {

@@ -51,6 +51,7 @@ import {
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
@@ -84,6 +85,7 @@ import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thre
 import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
+import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
@@ -160,6 +162,7 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
 })
 export class ThreadPageComponent implements OnInit {
   readonly store = inject(CommunityStore);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly communityService = inject(CommunityService);
   private readonly cohortChallenges = inject(CohortChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -1060,6 +1063,7 @@ export class ThreadPageComponent implements OnInit {
   });
 
   constructor() {
+    bindCohortCrumb();
     // The breadcrumb is the way back (no back link): Comunidad, then the post once it loads.
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const community = {
@@ -1323,6 +1327,7 @@ export class ThreadPageComponent implements OnInit {
     pending: AttachmentUploadItem[],
     index: number,
     uploaded: PostAttachment[],
+    failed: string[] = [],
   ): void {
     if (index >= pending.length) {
       const finalAnswer: ThreadAnswer = {
@@ -1331,6 +1336,14 @@ export class ThreadPageComponent implements OnInit {
       };
       this.answerAttachmentUploads.set([]);
       this.finishAnswerCreation(finalAnswer, this.answerText().trim());
+      if (failed.length > 0) {
+        this.showPageToast(
+          'error',
+          this.i18n.t('community.thread.errors.answerAttachmentsFailed', {
+            filenames: failed.join(', '),
+          }),
+        );
+      }
       return;
     }
 
@@ -1350,10 +1363,13 @@ export class ThreadPageComponent implements OnInit {
       .subscribe({
         next: att => {
           this.loadUploadedAttachmentPreview(att);
-          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att]);
+          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att], failed);
         },
         error: () => {
-          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded);
+          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded, [
+            ...failed,
+            item.file.name,
+          ]);
         },
       });
   }
@@ -1381,6 +1397,16 @@ export class ThreadPageComponent implements OnInit {
       },
       { injector: this.injector },
     );
+  }
+
+  /** Loads the cohort again. The button leaves the page, so focus moves to the post. */
+  retryCohort(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    this.cohortLoader.retry(cohortId, null);
+    afterNextRender(() => this.document.getElementById('thread-main')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /**

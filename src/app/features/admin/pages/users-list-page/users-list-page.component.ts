@@ -34,6 +34,7 @@ import {
 
 import { API } from '../../../../core/config/api.config';
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import {
@@ -186,7 +187,11 @@ export class UsersListPageComponent {
   readonly sort = input<string>();
   readonly dir = input<string>();
 
-  protected readonly users = httpResource<AdminUser[]>(() => API.users);
+  /** The page explains a failed read in its own callout, so it raises no global toast. */
+  protected readonly users = httpResource<AdminUser[]>(() => ({
+    url: API.users,
+    context: skipErrorToast(),
+  }));
   protected readonly errorMessage = computed(() => {
     const error: unknown = this.users.error();
     if (!error) return '';

@@ -21,8 +21,11 @@ import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
+  CourseEvaluationStatusService,
+  CourseGoldenSetImportsService,
   CourseRubricsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from './course-calibration-api';
 
 const COURSE = 'c1';
@@ -162,6 +165,8 @@ describe('course calibration services (wire contract)', () => {
     const request = http.expectOne('/api/llm/courses/c1/rubrics/r1');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.headers.get('If-Match')).toBe('4');
+    // The editor explains a failed save on the page.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     const body = request.request.body as { dimensions: { key: string }[] };
     expect(body.dimensions[0].key).toBe('AUTONOMY');
     request.flush({});
@@ -172,6 +177,38 @@ describe('course calibration services (wire contract)', () => {
 
     const request = http.expectOne('/api/llm/courses/c1/rubrics');
     expect(request.request.body).toEqual({ template_version_id: 't1', name: 'Mi rúbrica' });
+    request.flush({});
+  });
+
+  it('publishes a rubric without the global toast: the editor explains it', () => {
+    TestBed.inject(CourseRubricsService).publish(COURSE, 'r1').subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/rubrics/r1/publish');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.headers.has('Idempotency-Key')).toBe(true);
+    request.flush(null);
+  });
+
+  it('creates a rubric and its next version without the global toast: the screens explain it', () => {
+    const service = TestBed.inject(CourseRubricsService);
+    service.createFromTemplate(COURSE, 't1', 'Mi rúbrica').subscribe();
+    service.nextVersion(COURSE, 'r1').subscribe();
+
+    const create = http.expectOne('/api/llm/courses/c1/rubrics');
+    const next = http.expectOne('/api/llm/courses/c1/rubrics/r1/next-version');
+    expect(create.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(next.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(next.request.headers.has('Idempotency-Key')).toBe(true);
+    create.flush({});
+    next.flush({});
+  });
+
+  it('adds a case without the global toast: the case page explains a failed save', () => {
+    TestBed.inject(CourseGoldenSetsService).addCase(COURSE, 'g1', CASE).subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/golden-sets/g1/cases');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.headers.has('Idempotency-Key')).toBe(true);
     request.flush({});
   });
 
@@ -201,6 +238,79 @@ describe('course calibration services (wire contract)', () => {
     publish.flush(null);
   });
 
+  it('writes the course Golden Sets without the global toast: the screens explain it', () => {
+    const service = TestBed.inject(CourseGoldenSetsService);
+    service.create(COURSE, 'Banco').subscribe();
+    service.copyFromBase(COURSE, 'base-1').subscribe();
+    service.nextVersion(COURSE, 'g1').subscribe();
+    service.remove(COURSE, 'g2').subscribe();
+
+    for (const url of [
+      '/api/llm/courses/c1/golden-sets',
+      '/api/llm/courses/c1/golden-sets/copy-from-base/base-1',
+      '/api/llm/courses/c1/golden-sets/g1/next-version',
+      '/api/llm/courses/c1/golden-sets/g2',
+    ]) {
+      const request = http.expectOne(url);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(null);
+    }
+  });
+
+  it('reads and writes the corrections flow without the global toast: the run page explains it', () => {
+    const service = TestBed.inject(CourseGoldenSetsService);
+    service.detail(COURSE, 'g1').subscribe();
+    service.updateCase(COURSE, 'g2', 'case-1', CASE).subscribe();
+    service.publish(COURSE, 'g2').subscribe();
+
+    for (const url of [
+      '/api/llm/courses/c1/golden-sets/g1',
+      '/api/llm/courses/c1/golden-sets/g2/cases/case-1',
+      '/api/llm/courses/c1/golden-sets/g2/publish',
+    ]) {
+      const request = http.expectOne(url);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(null);
+    }
+  });
+
+  it('removes a case and imports cases without the global toast: the editor explains it', () => {
+    TestBed.inject(CourseGoldenSetsService).deleteCase(COURSE, 'g1', 'case-1').subscribe();
+    const imports = TestBed.inject(CourseGoldenSetImportsService);
+    imports.create(COURSE, 'g1', 'JSON', []).subscribe();
+    imports.validate(COURSE, 'b1').subscribe();
+    imports.commit(COURSE, 'b1').subscribe();
+
+    for (const url of [
+      '/api/llm/courses/c1/golden-sets/g1/cases/case-1',
+      '/api/llm/courses/c1/golden-set-imports',
+      '/api/llm/courses/c1/golden-set-imports/b1/validate',
+      '/api/llm/courses/c1/golden-set-imports/b1/commit',
+    ]) {
+      const request = http.expectOne(url);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(null);
+    }
+  });
+
+  it('reads the assignments and the pending evaluations without the global toast', () => {
+    const status = TestBed.inject(CourseEvaluationStatusService);
+    TestBed.runInInjectionContext(() => {
+      status.assignmentsResource(() => COURSE);
+      status.pendingResource(() => COURSE);
+    });
+    TestBed.tick();
+
+    for (const url of [
+      '/api/llm/courses/c1/challenge-calibration-assignments',
+      '/api/llm/courses/c1/pending-evaluations',
+    ]) {
+      const request = http.expectOne(url);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({ items: [] });
+    }
+  });
+
   it('starts a calibration with a fresh key per action and activates with the preview token', () => {
     const service = TestBed.inject(CourseCalibrationRunsService);
     service.start(COURSE, 'r1', 'g1').subscribe();
@@ -219,6 +329,31 @@ describe('course calibration services (wire contract)', () => {
     expect(activate.request.body).toEqual({ preview_token: 'token', challenge_ids: ['d-1'] });
     starts.forEach(request => request.flush({}));
     activate.flush({});
+  });
+
+  it('reads without the global toast only when the screen asks for the quiet wire', () => {
+    const runs = TestBed.inject(CourseCalibrationRunsService);
+    const ids = { courseId: COURSE, versionId: 'v1' };
+    TestBed.runInInjectionContext(() => {
+      runs.groupsResource(() => COURSE, QUIET_WIRE);
+      runs.activeResource(() => COURSE);
+      TestBed.inject(CourseRubricsService).rubricResource(() => ids, QUIET_WIRE);
+      TestBed.inject(CourseGoldenSetsService).detailResource(() => ids, QUIET_WIRE);
+    });
+    TestBed.tick();
+
+    for (const url of ['/api/llm/courses/c1/rubrics/v1', '/api/llm/courses/c1/golden-sets/v1']) {
+      const read = http.expectOne(url);
+      expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      read.flush({});
+    }
+
+    const groups = http.expectOne('/api/llm/courses/c1/calibrations/stability-groups');
+    const active = http.expectOne('/api/llm/courses/c1/active-calibration');
+    expect(groups.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(active.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    groups.flush({ items: [] });
+    active.flush({});
   });
 
   it('starts a calibration without the global toast: the tab explains its own failures', () => {
@@ -243,6 +378,28 @@ describe('course calibration services (wire contract)', () => {
     const request = http.expectOne('/api/llm/courses/c1/calibrations/run-1/activate-preview');
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({});
+  });
+
+  it('drives a challenge calibration without the global toast: the panel explains each failure', () => {
+    const service = TestBed.inject(ChallengeCalibrationService);
+    service.createDraft(COURSE, 'd-1', 'run-1').subscribe();
+    service.useGoldenSet(COURSE, 'd-1', 'g1').subscribe();
+    service.rebase(COURSE, 'd-1', 'run-2', 3).subscribe();
+    service.start(COURSE, 'd-1').subscribe();
+    service.activate(COURSE, 'd-1', 'run-3').subscribe();
+    service.inherit(COURSE, 'd-1').subscribe();
+    TestBed.runInInjectionContext(() => {
+      service.governingResource(() => ({ courseId: COURSE, challengeId: 'd-1' }));
+      service.draftResource(() => ({ courseId: COURSE, challengeId: 'd-1' }));
+    });
+    TestBed.tick();
+
+    const requests = http.match(request => request.url.includes('/challenge-calibrations'));
+    expect(requests.length).toBe(8);
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({});
+    }
   });
 
   it('drives a challenge calibration on its own resource', () => {

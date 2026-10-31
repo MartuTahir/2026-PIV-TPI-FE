@@ -111,7 +111,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
           >
             {{ 'courses.common.cancel' | t }}
           </generic-button>
-          <generic-button type="submit" variant="cyan" [disabled]="submitting()">
+          <generic-button type="submit" variant="primary" [disabled]="submitting()">
             {{ submitLabel() }}
           </generic-button>
         </div>

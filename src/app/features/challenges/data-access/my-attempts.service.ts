@@ -26,16 +26,21 @@ function attemptsUrl(value: MyAttemptsQuery): string {
 export class MyAttemptsService {
   private readonly http = inject(HttpGenericService);
 
+  /**
+   * @param context for every request; a factory gives each request a fresh one, as the
+   * interceptor writes into the context it receives (e.g. `skipErrorToast`)
+   */
   resource(
     query: () => MyAttemptsQuery | undefined,
-    context?: HttpContext,
+    context?: HttpContext | (() => HttpContext),
   ): HttpResourceRef<MyAttemptsPage | undefined> {
     return this.http.resource<MyAttemptsPage>(
       () => {
         const value = query();
         if (!value) return undefined;
         const url = attemptsUrl(value);
-        return context ? { url, context } : url;
+        if (!context) return url;
+        return { url, context: typeof context === 'function' ? context() : context };
       },
       {
         parse: body => {

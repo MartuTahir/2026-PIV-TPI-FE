@@ -121,7 +121,7 @@ export class GoldenSetRunsPageComponent {
   private readonly permissions = inject(PermissionsService);
 
   /**
-   * Starting a run asks `llm.calibration.write` and the human ADMIN role (`requireHumanAdmin`):
+   * Starting a run asks `llm.calibration-admin.write` and the human ADMIN role (`requireHumanAdmin`):
    * a PROFESSOR or GESTOR who reads the runs would only get 403, so they get no button.
    */
   readonly canStart = computed(() => this.permissions.can('startInstitutionalCalibration'));
@@ -130,6 +130,11 @@ export class GoldenSetRunsPageComponent {
 
   /** Reactive query of the calibration runs (raw free object). */
   readonly runs = this.service.runsResource();
+  /**
+   * Loading with nothing to show yet. The refresh of unfinished runs reloads the list every few
+   * seconds: the table stays on screen meanwhile, instead of turning into the skeleton each time.
+   */
+  readonly runsFirstLoad = computed(() => this.runs.isLoading() && !this.runs.hasValue());
 
   /** The models a run can calibrate, the one in use and the one chosen for the next run. */
   readonly candidates = this.service.candidatesResource();

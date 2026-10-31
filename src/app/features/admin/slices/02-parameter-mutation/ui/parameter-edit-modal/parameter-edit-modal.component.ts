@@ -90,7 +90,8 @@ type PendingDialog =
       [subtitle]="parameter().key"
       [closeLabel]="'admin.backoffice.parameters.edit.close' | t"
       [dismissable]="!submitting()"
-      (closed)="onDismiss()"
+      [confirmClose]="true"
+      (closeRequested)="onDismiss()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         <!-- While a question is open, the fields are inert: the admin answers it first. -->
@@ -267,7 +268,6 @@ export class ParameterEditModalComponent {
   readonly cancelled = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly drawer = viewChild.required(GenericDrawer);
   private readonly valueEditor = viewChild(ParameterValueEditorComponent);
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
@@ -431,8 +431,14 @@ export class ParameterEditModalComponent {
     );
   }
 
+  /**
+   * Esc, the drawer's X and the backdrop. The drawer hands the decision over (`confirmClose`), so
+   * the panel decides as with the Cancel button: Esc answers the open question as "go back", and
+   * the panel only closes when no question is open and nothing would be lost. With the discard
+   * question open, X, backdrop and Esc all mean "keep editing" (the "Seguir editando" button);
+   * leaving with unsaved changes takes the explicit "Salir sin guardar" button.
+   */
   protected onDismiss(): void {
-    this.drawer().open.set(true);
     if (this.dialog()) {
       this.dismissDialog();
       return;

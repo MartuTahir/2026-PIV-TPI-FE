@@ -1,11 +1,26 @@
 :host {
   display: flex;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
+.professor-course-summary {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 100%;
+  width: 100%;
   min-width: 0;
   height: 100%;
 }
 
 app-cohort-card {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
   height: 100%;
 }
 

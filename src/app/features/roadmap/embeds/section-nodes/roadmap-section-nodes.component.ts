@@ -1,4 +1,4 @@
-﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -166,6 +166,8 @@ interface Editing extends Pick<
   usesAi?: boolean;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
+  /** Whether to show a success announcement in the drawer when a challenge was just created and selected. */
+  challengeCreatedNotice?: boolean;
 }
 
 /**
@@ -1423,6 +1425,7 @@ export class RoadmapSectionNodesComponent {
     r: EditorResult,
     challengeTitle?: string,
   ): NodeDraft {
+    const resolvedTitle = challengeTitle ?? e.challengeTitle;
     return {
       unitId: sectionId,
       nodeId: e.nodeId,
@@ -1438,7 +1441,7 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: r.nodeType ?? e.nodeType,
         challengeId: r.challengeId,
-        ...(challengeTitle ? { challengeTitle } : {}),
+        ...(resolvedTitle ? { challengeTitle: resolvedTitle } : {}),
         difficulty: r.difficulty,
         livesPolicy: r.livesPolicy,
         available: r.available,
@@ -1513,7 +1516,10 @@ export class RoadmapSectionNodesComponent {
       ? {
           commands: ['/challenges', 'new'],
           queryParams: {
-            // E-13: the node name never becomes the challenge title.
+            // E-13: a non-empty node name becomes the new challenge title, unless it matches an existing challenge.
+            ...(this.shouldForwardTitleToAuthoring(draft)
+              ? { title: draft.form.title.trim().slice(0, 100) }
+              : {}),
             description: draft.form.description || null,
             difficulty: draft.form.difficulty ?? null,
             // The node's own "uses AI" switch decides which AI options the next screens offer.
@@ -1546,6 +1552,25 @@ export class RoadmapSectionNodesComponent {
       })
       .catch(failed)
       .finally(() => this.challengeAuthoring.set(false));
+  }
+
+  /**
+   * Challenge authoring starts with an empty title when the node name mirrors an existing challenge
+   * from the catalog or the one selected on the node, to prevent duplicate challenge creation.
+   */
+  private shouldForwardTitleToAuthoring(draft: NodeDraft): boolean {
+    const raw = draft.form.title.trim();
+    if (!raw) return false;
+    const lower = raw.toLowerCase();
+    const catalog = this.challengePoolStore.catalog();
+    const catalogChallenges = [...catalog.PRACTICAL.challenges, ...catalog.THEORETICAL.challenges];
+    if (catalogChallenges.some(c => c.title.trim().toLowerCase() === lower)) {
+      return false;
+    }
+    if (draft.form.challengeTitle?.trim().toLowerCase() === lower) {
+      return false;
+    }
+    return this.editing()?.challengeTitle?.trim().toLowerCase() !== lower;
   }
 
   /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
@@ -1783,6 +1808,7 @@ export class RoadmapSectionNodesComponent {
               ...waiting.form,
               challengeId: challenge.id,
               challengeTitle: challenge.title,
+              title: edited ? waiting.form.title : challenge.title.trim().slice(0, 80),
               nodeType: type,
               difficulty: challenge.difficulty,
               available:
@@ -1793,6 +1819,7 @@ export class RoadmapSectionNodesComponent {
                   wizard: {
                     ...waiting.wizard,
                     challengeId: challenge.id,
+                    name: edited ? waiting.wizard.name : challenge.title.trim().slice(0, 80),
                     nodeType: type,
                     difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
                     available: challenge.status === 'PUBLISHED' ? waiting.wizard.available : false,
@@ -1803,12 +1830,15 @@ export class RoadmapSectionNodesComponent {
         }
         const wizard = this.wizardDraft();
         if (wizard && this.wizardSectionId() === unitId) {
+          const wizardEdited = waiting ? edited : wizard.challengeId === challenge.id;
           this.wizardDraft.set({
             ...wizard,
             nodeType: type,
             challengeId: challenge.id,
+            name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,
+            challengeCreatedNotice: true,
           });
           this.challengePoolStore.reload();
           return;
@@ -1817,6 +1847,7 @@ export class RoadmapSectionNodesComponent {
         const current = this.editing();
         if (!current) return;
         this.challengePoolStore.reload();
+        const currentEdited = waiting ? edited : current.challengeId === challenge.id;
         this.editing.set({
           ...current,
           nodeType: type,
@@ -1824,8 +1855,10 @@ export class RoadmapSectionNodesComponent {
           challengeTitle: challenge.title,
           // Checked above: the created challenge is not archived, whatever the node had before.
           challengeUnavailable: false,
+          title: currentEdited ? current.title : challenge.title.trim().slice(0, 80),
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
+          challengeCreatedNotice: true,
         });
         // The new challenge decides the retries an empty field inherits.
         this.loadRetriesFromMotor(challenge.id);

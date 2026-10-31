@@ -16,11 +16,11 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
-import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, catchError, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -43,6 +43,13 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
 import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
@@ -1561,6 +1568,39 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly themeService = inject(ThemeService);
+  private readonly courses = inject(CoursesService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+
+  readonly effectiveCourseCohortId = computed(() => {
+    return this.cohortId() ?? this.authoringContext().courseCohortId ?? this.courseId() ?? null;
+  });
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.effectiveCourseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.effectiveCourseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const returnPath =
+        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: returnPath,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   /** Query parameters of the entry URL, so the authoring context stays current. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -1575,7 +1615,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Back destination: the safe course return URL, or the catalog standalone. */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
-    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+    if (returnUrl) {
+      return this.router.parseUrl(returnUrl);
+    }
+    const cohortId = this.effectiveCourseCohortId();
+    return cohortId ? this.router.createUrlTree(['/courses', cohortId, 'general']) : ['/courses'];
   });
 
   /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
@@ -2346,6 +2390,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly leaveScope = signal<'statement' | 'saving'>('statement');
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.teaching.load();
 
     // The browser asks before the tab is closed or reloaded with work that is only in memory.
@@ -2840,7 +2885,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         this.router.navigateByUrl(returnUrl, { state: this.backState() }),
       );
     } else {
-      void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
+      void this.leave.runUnguarded(() => this.router.navigate(['/courses']));
     }
   }
 

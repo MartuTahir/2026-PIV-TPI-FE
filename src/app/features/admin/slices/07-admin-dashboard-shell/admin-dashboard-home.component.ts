@@ -276,6 +276,11 @@ export class AdminDashboardHomeComponent {
     this.isAdmin,
   );
 
+  /** The accounting shortcut shows only while the dashboards have a real accounting source. */
+  protected get hasAccountingDashboard(): boolean {
+    return this.dashboardsService()?.hasAccountingSource ?? false;
+  }
+
   /**
    * A preview of the dashboards: it reads while an ADMIN is signed in and starts again for another
    * account or organization, and it is back to loading, with no value, when the permission is lost.
