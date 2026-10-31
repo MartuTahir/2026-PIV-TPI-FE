@@ -11884,7 +11884,11 @@
           "metadataReadOnlyHint": "The name and description are set when the parameter is created: today only the value can be changed.",
           "affectedServices": "Affected services",
           "affectedHint": "Microservices that read or consume this parameter:",
-          "noAffected": "No registered consumer microservices."
+          "noAffected": "No registered consumer microservices.",
+          "namePlaceholder": "Descriptive parameter name",
+          "nameRequired": "Name cannot be empty.",
+          "nameTooLong": "Name cannot exceed 100 characters.",
+          "descriptionPlaceholder": "Explains what the parameter controls"
         },
         "history": {
           "title": "History of {{ key }}",
@@ -12121,6 +12125,20 @@
           "requestErrorTitle": "Could not restore the shared value",
           "forbidden": "You do not have permission to restore the shared value of parameters.",
           "noOverride": "This parameter already uses the shared value: there is no organization value to restore."
+        },
+        "delete": {
+          "actionLabel": "Delete",
+          "modalTitle": "Delete parameter {{ key }}",
+          "modalMessage": "Are you sure you want to delete (deprecate) this parameter?",
+          "affectedWarningTitle": "Impact on consumer services",
+          "affectedWarningBody": "The following platform services directly depend on this parameter:",
+          "affectedWarningNotice": "When deprecating this parameter, consuming services transition to the agreed behavior for its absence or fallback default.",
+          "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
+          "confirmButton": "Delete parameter",
+          "cancelButton": "Cancel",
+          "successToast": "Parameter {{ key }} was successfully deleted.",
+          "requestErrorTitle": "Could not delete parameter",
+          "forbidden": "You do not have permission to delete parameters."
         }
       },
       "home": {
