@@ -228,7 +228,7 @@ describe('RubricPackEditorPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
-      'settings',
+      'ai-consumption',
       'calibration',
       'golden-sets',
       'g2',
@@ -258,7 +258,7 @@ describe('RubricPackEditorPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
-      'settings',
+      'ai-consumption',
       'calibration',
       'rubric-packs',
       'p2',

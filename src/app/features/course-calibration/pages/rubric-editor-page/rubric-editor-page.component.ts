@@ -69,7 +69,7 @@ function snapshotOf(name: string, dimensions: readonly RubricDimension[]): strin
 }
 
 /**
- * Course rubric editor (`/courses/:cohortId/settings/calibration/rubrics/:versionId`).
+ * Course rubric editor (`/courses/:cohortId/ai-consumption/calibration/rubrics/:versionId`).
  *
  * The five institutional dimensions are fixed; the teacher writes each criterion, its weight
  * and the low/medium/high anchors. Weights must add up to exactly 100 and are never completed
@@ -148,7 +148,7 @@ export class RubricEditorPageComponent implements LeaveConfirmable {
   private readonly nextKeys = new IdempotencyKeys();
 
   readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
+    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration?tab=rubric`,
   );
 
   /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
@@ -361,7 +361,7 @@ export class RubricEditorPageComponent implements LeaveConfirmable {
           void this.router.navigate([
             '/courses',
             courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'rubrics',
             created.id,

@@ -16347,7 +16347,6 @@
         "conflict": "The course cannot be removed in its current status: only Draft courses can be removed.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
       },
-      "aiKeysLink": "Course AI keys and models",
       "saveBar": {
         "aria": "Save the settings",
         "none": "No changes",
@@ -16400,13 +16399,7 @@
           "many": "{{ count }} connected services"
         },
         "ai": {
-          "title": "Artificial intelligence",
-          "on": "AI: enabled",
-          "off": "AI: disabled",
-          "pending": "AI request pending",
-          "authoringOn": "Authoring: enabled",
-          "authoringOff": "Authoring: disabled",
-          "authoringNeedsAi": "Authoring: requires AI"
+          "title": "Artificial intelligence"
         },
         "advanced": {
           "title": "Advanced settings",
@@ -18296,10 +18289,6 @@
         "stopped": "Back to the platform AI",
         "modelsLoading": "Loading the models of your keys…"
       },
-      "tabs": {
-        "providers": "LLM providers",
-        "models": "LLM models"
-      },
       "functions": {
         "title": "Course models",
         "lede": "Which model each AI function uses in this course. Only the administration changes them. In Tutor and Theory generator you can use your own key, and what you spend with it does not count against the course budget.",
@@ -18911,11 +18900,6 @@
       "aiStatusLink": "AI calibration status",
       "aiAlertsLink": "AI alerts",
       "aiLinksAria": "AI governance of the course",
-      "tabs": {
-        "calibration": "Calibration",
-        "rubric": "Rubric",
-        "goldenSet": "Golden Set"
-      },
       "active": {
         "title": "Active calibration",
         "badge": "Active",
@@ -19771,6 +19755,11 @@
       }
     },
     "aiSections": {
+      "providers": "LLM providers",
+      "models": "LLM models",
+      "calibration": "Calibration",
+      "rubric": "Rubric",
+      "goldenSet": "Golden Set",
       "label": "Course AI sections",
       "consumption": "Consumption",
       "credits": "Credits"

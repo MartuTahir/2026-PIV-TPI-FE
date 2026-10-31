@@ -16347,7 +16347,6 @@
         "conflict": "No se puede dar de baja el curso en su estado actual: solo se dan de baja los cursos en Borrador.",
         "generic": "No se pudo dar de baja el curso. Intentá nuevamente en unos minutos."
       },
-      "aiKeysLink": "Claves y modelos de IA del curso",
       "saveBar": {
         "aria": "Guardar la configuración",
         "none": "Sin cambios",
@@ -16400,13 +16399,7 @@
           "many": "{{ count }} servicios conectados"
         },
         "ai": {
-          "title": "Inteligencia artificial",
-          "on": "IA: habilitada",
-          "off": "IA: deshabilitada",
-          "pending": "Pedido de IA pendiente",
-          "authoringOn": "Autoría: habilitada",
-          "authoringOff": "Autoría: deshabilitada",
-          "authoringNeedsAi": "Autoría: requiere IA"
+          "title": "Inteligencia artificial"
         },
         "advanced": {
           "title": "Configuración avanzada",
@@ -18296,10 +18289,6 @@
         "stopped": "Volvió a la IA de la plataforma",
         "modelsLoading": "Cargando los modelos de tus keys…"
       },
-      "tabs": {
-        "providers": "Proveedores LLM",
-        "models": "Modelos LLM"
-      },
       "functions": {
         "title": "Modelos del curso",
         "lede": "Qué modelo usa cada función de IA en este curso. Los cambia solo la administración. En Tutor y Generador teóricos podés usar tu propia key, y lo que gastes con ella no cuenta contra el presupuesto del curso.",
@@ -18911,11 +18900,6 @@
       "aiStatusLink": "Estado de calibración de IA",
       "aiAlertsLink": "Alertas de IA",
       "aiLinksAria": "Gobierno de IA del curso",
-      "tabs": {
-        "calibration": "Calibración",
-        "rubric": "Rúbrica",
-        "goldenSet": "Golden Set"
-      },
       "active": {
         "title": "Calibración activa",
         "badge": "Activa",
@@ -19771,6 +19755,11 @@
       }
     },
     "aiSections": {
+      "providers": "Proveedores LLM",
+      "models": "Modelos LLM",
+      "calibration": "Calibración",
+      "rubric": "Rúbrica",
+      "goldenSet": "Golden Set",
       "label": "Secciones de IA del curso",
       "consumption": "Consumo",
       "credits": "Créditos"

@@ -367,7 +367,7 @@ describe('RubricEditorPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
-      'settings',
+      'ai-consumption',
       'calibration',
       'rubrics',
       'r2',

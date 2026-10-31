@@ -37,7 +37,7 @@ import { OVERLAY_NAME_MAX } from '../../data-access/overlays.models';
 
 /**
  * Own rubric of one challenge
- * (`/courses/:cohortId/settings/calibration/challenges/:challengeId/rubric-overlay`).
+ * (`/courses/:cohortId/ai-consumption/calibration/challenges/:challengeId/rubric-overlay`).
  *
  * A challenge can have its own modular rubric: one or more dimensions that the teacher names,
  * anchored to a published rubric of the course. This page lists its versions and starts a new draft
@@ -108,7 +108,7 @@ export class ChallengeRubricOverlaysPageComponent {
   readonly createError = signal<string | null>(null);
 
   readonly backTree = computed(() =>
-    this.router.parseUrl(`/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`),
+    this.router.parseUrl(`/courses/${this.courseId() ?? ''}/ai-consumption/calibration?tab=rubric`),
   );
 
   /** @param versionId an overlay version @returns the route of its editor */
@@ -116,7 +116,7 @@ export class ChallengeRubricOverlaysPageComponent {
     return [
       '/courses',
       this.courseId() ?? '',
-      'settings',
+      'ai-consumption',
       'calibration',
       'challenges',
       this.challengeId(),
