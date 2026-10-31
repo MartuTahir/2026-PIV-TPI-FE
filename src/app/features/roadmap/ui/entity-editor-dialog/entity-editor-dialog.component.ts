@@ -328,6 +328,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialChallengeId = input('');
   /** Title the Motor answered for a challenge that may not be in the pool yet (hand-back). */
   readonly initialChallengeTitle = input('');
+  /** Whether the challenge was just created and returned to this drawer (announcement). */
+  readonly initialChallengeCreatedNotice = input(false);
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
@@ -487,6 +489,9 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeSearch = signal('');
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
   readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
+  readonly challengeCreatedNotice = signal(false);
+  /** The handed-back challenge whose "created" notice was already raised. */
+  private noticedChallengeId: string | null = null;
 
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
@@ -779,6 +784,9 @@ export class EntityEditorDialogComponent implements OnInit {
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
     if (!this.isChallengeType()) return '';
+    if (this.challengeCreatedNotice()) {
+      return read('entityEditor.challengeCreatedTitle', 'entityEditor.challengeCreatedBody');
+    }
     switch (this.challengeCatalog().status) {
       case 'error':
         return read('challengePool.errorTitle', 'challengePool.errorKeep');
@@ -800,9 +808,13 @@ export class EntityEditorDialogComponent implements OnInit {
     const query = this.challengeSearch().trim().toLowerCase();
     const type = this.challengeTypeFilter();
     const difficulty = this.challengeDifficultyFilter();
+    // The one the node lost is not offered again: the pool does not say which are dados de baja,
+    // but this one is known to be (the node arrives flagged), and picking it would change nothing.
+    const lost = this.challengeUnavailable() ? this.initialChallengeId() : '';
     return this.challengeCatalog()
       .challenges.filter(
         c =>
+          c.challengeId !== lost &&
           (type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty === difficulty) &&
           (!query || c.title.toLowerCase().includes(query)),
@@ -1106,9 +1118,16 @@ export class EntityEditorDialogComponent implements OnInit {
       const difficulty = this.initialDifficulty();
       const aiEnabled = this.aiEnabled();
       const initialUsesAi = this.initialUsesAi();
-      const initialChallengeTitle = this.initialChallengeTitle()?.trim();
+      const challengeCreatedNotice = this.initialChallengeCreatedNotice();
+      const initialChallengeTitle = this.initialChallengeTitle().trim();
       if (!this.initialized()) return;
       untracked(() => {
+        // Once per challenge handed back: a later change of any other input must not bring the
+        // notice back after the user picked another challenge or dismissed it.
+        if (challengeCreatedNotice && challengeId !== this.noticedChallengeId) {
+          this.noticedChallengeId = challengeId;
+          this.challengeCreatedNotice.set(true);
+        }
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
         if (this.nodeType() !== nodeType) this.nodeType.set(nodeType);
         if (this.available() !== available) this.available.set(available);
@@ -1569,6 +1588,9 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Picks a challenge of the list; its modality becomes the node type. */
   selectChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
+    if (this.challengeId() !== challenge.challengeId) {
+      this.challengeCreatedNotice.set(false);
+    }
     this.nodeType.set(
       challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
     );

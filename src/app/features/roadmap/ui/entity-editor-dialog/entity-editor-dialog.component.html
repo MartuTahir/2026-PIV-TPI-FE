@@ -466,6 +466,16 @@
         @if (kind() === 'node' && isChallengeType()) {
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.sections.challengeSelection' | t }}</legend>
+            @if (challengeCreatedNotice()) {
+              <generic-callout
+                class="created-notice"
+                tone="success"
+                [live]="false"
+                [title]="'entityEditor.challengeCreatedTitle' | t"
+              >
+                {{ 'entityEditor.challengeCreatedBody' | t }}
+              </generic-callout>
+            }
             @if (archivedChallengeChosen()) {
               <generic-callout
                 class="archived-notice"

@@ -12,7 +12,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, of } from 'rxjs';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { finalize } from 'rxjs';
 import {
   GenericBadge,
@@ -30,7 +39,9 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -93,13 +104,58 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
 })
 export class RectifyAnswersPageComponent {
   private readonly service = inject(SettledCorrectionsService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
   private readonly route = inject(ActivatedRoute);
+  /** The course the answers are rectified in, from the link: the context singleton may hold another one. */
+  private readonly cohortId = this.route.snapshot.queryParamMap.get('cohortId') ?? undefined;
+  readonly canCorrect = computed(() => {
+    if (!this.permissions.can('correctTheoreticalAnswers')) return false;
+    if (!this.cohortId) return !this.cohortContext.cohort() || this.cohortContext.canWrite();
+    return this.cohortContext.cohort()?.id === this.cohortId && this.cohortContext.canWrite();
+  });
   private readonly router = inject(Router);
   private readonly challenges = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(() => this.query().get('cohortId'));
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const cohortId = this.courseCohortId();
+    const challengeId = this.challengeId();
+    if (cohortId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(cohortId)}/general`,
+        });
+      }
+      if (challengeId) {
+        crumbs.push({
+          label: this.i18n.t('submissionTracking.title'),
+          path: `/challenges/${encodeURIComponent(challengeId)}/tracking?cohortId=${encodeURIComponent(cohortId)}`,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -114,12 +170,13 @@ export class RectifyAnswersPageComponent {
   readonly challenge = this.contentResources.challenge;
   readonly versions = this.contentResources.versions;
   readonly contentId = this.contentResources.contentId;
+  readonly contentIds = this.contentResources.contentIds;
   readonly backTree = computed(() =>
     this.router.createUrlTree(['/challenges', this.challengeId(), 'tracking'], {
       queryParams: { cohortId: this.query().get('cohortId') },
     }),
   );
-  readonly resource = this.service.resource(this.contentId);
+  readonly resource = this.service.resource(this.contentId, () => this.cohortId);
   readonly items = computed(() => this.resource.value() ?? []);
   readonly filters = computed(() =>
     readSettledCorrectionFilters(
@@ -275,6 +332,8 @@ export class RectifyAnswersPageComponent {
   });
 
   constructor() {
+    if (this.cohortId) this.cohortContext.loadCohort(this.cohortId);
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.challengeId();
       this.selected.set(null);
@@ -353,6 +412,7 @@ export class RectifyAnswersPageComponent {
   }
 
   settle(item: SettledCorrectionAnswer): void {
+    if (!this.canCorrect()) return;
     if (this.submitting() !== null) return;
     const challengeId = this.challengeId();
     const typed = this.typed()[item.correctionId] ?? this.score(item.currentScore, item);
@@ -411,6 +471,7 @@ export class RectifyAnswersPageComponent {
   }
 
   openBulkDrawer(): void {
+    if (!this.canCorrect()) return;
     if (this.bulkDisabled()) return;
     this.bulkDrawerOpen.set(true);
     this.bulkMode.set('FULL_SCORE');
@@ -488,6 +549,7 @@ export class RectifyAnswersPageComponent {
 
   /** Sends the bulk rectification once the professor confirmed it. */
   submitBulk(): void {
+    if (!this.canCorrect()) return;
     this.bulkConfirmOpen.set(false);
     const contentId = this.contentId();
     const questionId = this.selectedQuestionId();

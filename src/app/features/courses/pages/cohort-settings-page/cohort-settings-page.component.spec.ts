@@ -248,7 +248,7 @@ describe('CohortSettingsPageComponent', () => {
     const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
       .componentInstance as CohortSettingsFormComponent;
 
-    form.aiSwitch.set(false);
+    form.displayName.set('Edited course');
     fixture.detectChanges();
 
     expect(component.hasUnsavedChanges()).toBe(true);
@@ -380,13 +380,11 @@ describe('CohortSettingsPageComponent', () => {
 
       openAnotherInstance();
 
-      expect(component.aiCalibrationHint()).toBe('');
       expect(text()).not.toContain('Sin una calibración aprobada');
 
       response.next(draft);
       response.complete();
       fixture.detectChanges();
-      expect(component.aiCalibrationHint()).toContain('calibración');
     });
 
     it('explains the pending check in the modal and keeps confirmation disabled', () => {
@@ -456,7 +454,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.headerMenuItems().map(item => item.label)).toEqual(['Clonar curso']);
   });
 
-  it('projects integrations, AI and the destructive actions into their sections', () => {
+  it('projects integrations and destructive actions and leaves AI in its own area', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const section = (id: string): Element =>
       compiled.querySelector(`app-cohort-settings-section[data-section="${id}"]`)!;
@@ -466,9 +464,7 @@ describe('CohortSettingsPageComponent', () => {
     // Notifications retired the course alert rules, so their card is gone.
     expect(section('integrations').querySelector('app-course-alert-rules')).toBeNull();
     expect(section('integrations').querySelector('app-cohort-git-integration')).toBeTruthy();
-    expect(
-      section('ai').querySelector('a[routerLink="calibration"], a[href$="calibration"]'),
-    ).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-settings-section[data-section="ai"]')).toBeNull();
     expect(section('danger').querySelector('app-cohort-archive-card')).toBeTruthy();
     expect(section('danger').textContent).toContain('Dar de baja este curso');
   });
@@ -1064,24 +1060,23 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.aiEnabled).toBe(false);
   });
 
-  it('passes the saved authoring preference to the form and applies the canonical response', () => {
+  it('preserves AI and authoring preferences when saving other settings', () => {
     facade.setCohort({ ...cohort, aiEnabled: false, authoringEnabled: true });
     fixture.detectChanges();
-    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
-      .componentInstance as CohortSettingsFormComponent;
-    expect(form.authoringSwitch()).toBe(true);
-    expect(component.authoringEnabled()).toBe(true);
-
     service.updateCohortConfiguration.mockReturnValueOnce(
-      of({ ...cohort, aiEnabled: false, authoringEnabled: false }),
+      of({
+        ...cohort,
+        aiEnabled: false,
+        authoringEnabled: true,
+        settings: { displayName: 'Edited course' },
+      }),
     );
-    component.save({ authoringEnabled: false });
+    component.save({ settings: { displayName: 'Edited course' } });
     fixture.detectChanges();
-
     expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
-      authoringEnabled: false,
+      settings: { displayName: 'Edited course' },
     });
-    expect(facade.cohort()?.authoringEnabled).toBe(false);
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
     expect(facade.cohort()?.aiEnabled).toBe(false);
   });
 
@@ -1131,35 +1126,6 @@ describe('CohortSettingsPageComponent', () => {
     component.save({ authoringEnabled: true });
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
-  });
-
-  it('lets an active cohort request AI before the calibration', () => {
-    facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'PENDING' });
-    fixture.detectChanges();
-
-    expect(component.aiSwitchOn()).toBe(false);
-    expect(component.aiCalibrationHint()).toBe(
-      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
-    );
-
-    facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'APPROVED' });
-    fixture.detectChanges();
-
-    expect(component.aiCalibrationHint()).toBe('');
-  });
-
-  it('lets a draft request AI before the calibration', () => {
-    facade.setCohort({
-      ...cohort,
-      status: 'DRAFT',
-      aiEnabled: false,
-      calibrationStatus: 'PENDING',
-    });
-    fixture.detectChanges();
-
-    expect(component.aiCalibrationHint()).toBe(
-      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
-    );
   });
 
   it('explains a calibration conflict returned when saving AI on', () => {

@@ -104,8 +104,22 @@
           [unavailable]="selection.notStandaloneIds()"
           [single]="selection.singleTechnology()"
           [disabled]="disabled() || readOnly()"
-          (toggled)="selection.toggle($event.id, $event.checked)"
-        />
+          (toggled)="onTechnologyToggled($event.id, $event.checked)"
+        >
+          <app-technology-composition-summary
+            technology-summary
+            [state]="selection.state()"
+            [result]="selection.result()"
+            [options]="selection.options()"
+            [questions]="selection.questions()"
+            [asksFunction]="selection.asksFunction()"
+            [chosenFunction]="selection.chosenFunction()"
+            [inline]="selection.singleTechnology()"
+            (functionChosen)="selection.chooseFunction($event)"
+            (technologyChosen)="selection.answerWithTechnology($event)"
+            (retry)="selection.retry()"
+          />
+        </app-technology-selector>
         @if (selection.droppedNames()) {
           <generic-callout tone="info" density="compact" [live]="true">
             <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
@@ -117,18 +131,28 @@
           [unavailable]="[]"
           (retry)="languageCatalog.reload()"
         />
-        <app-technology-composition-summary
-          [state]="selection.state()"
-          [result]="selection.result()"
-          [options]="selection.options()"
-          [questions]="selection.questions()"
-          [asksFunction]="selection.asksFunction()"
-          [chosenFunction]="selection.chosenFunction()"
-          [inline]="selection.singleTechnology()"
-          (functionChosen)="selection.chooseFunction($event)"
-          (technologyChosen)="selection.answerWithTechnology($event)"
-          (retry)="selection.retry()"
-        />
+        @if (pendingSql()) {
+          <generic-callout
+            role="alert"
+            tone="warning"
+            [title]="'technologySelector.sqlConfirm.title' | t"
+          >
+            <p>{{ 'technologySelector.sqlConfirm.body' | t }}</p>
+            <generic-button
+              action
+              type="button"
+              variant="secondary"
+              size="sm"
+              (click)="confirmSql()"
+            >
+              {{ 'technologySelector.sqlConfirm.confirm' | t }}
+            </generic-button>
+            <generic-button action type="button" variant="ghost" size="sm" (click)="cancelSql()">
+              {{ 'technologySelector.sqlConfirm.cancel' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        <ng-content select="[technology-confirmation]" />
       </div>
     }
   </div>

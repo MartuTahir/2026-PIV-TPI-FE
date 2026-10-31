@@ -51,6 +51,7 @@ import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 
@@ -233,6 +234,19 @@ describe('ChallengeContentPageComponent', () => {
         { provide: TeachingOptionsService, useValue: teachingStub },
         { provide: ChallengesService, useValue: engineStub },
         provideSpanishI18n(),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: vi.fn((id: string) =>
+              of({
+                id,
+                name: 'Programming',
+                courseBaseName: 'Programming',
+                code: '101',
+              }),
+            ),
+          },
+        },
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -2126,7 +2140,7 @@ describe('ChallengeContentPageComponent', () => {
     params.next(convertToParamMap({}));
     fixture.detectChanges();
 
-    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(back?.getAttribute('href')).toBe('/courses');
     expect(fixture.componentInstance.backLabelKey()).toBe('contentPage.back');
   });
 
@@ -2189,7 +2203,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toBeTruthy();
   });
 
-  it('keeps the challenge catalog as the return destination when standalone', () => {
+  it('returns to the courses when standalone', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
     fixture.componentInstance.onFileContent(
@@ -2202,7 +2216,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveAndReturnToCatalog();
 
     expect(navigateByUrl).not.toHaveBeenCalledWith(RETURN_URL);
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    expect(navigate).toHaveBeenCalledWith(['/courses']);
   });
   it.each([false, true])(
     'rejects invalid inline content before any HTTP write (duplicate blanks: %s)',
@@ -2824,6 +2838,32 @@ describe('ChallengeContentPageComponent', () => {
       vi.advanceTimersByTime(100);
       fixture.detectChanges();
       expect(previewElement()?.querySelector('h2')?.textContent).toBe('Dos');
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy when opened from course context', () => {
+      setChallenge();
+      useContext();
+      fixture.detectChanges();
+
+      const crumbs = fixture.componentInstance.parentCrumb();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programming', path: RETURN_URL },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+
+    it('returns null when standalone without course context', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.componentRef.setInput('courseId', undefined);
+      fixture.componentRef.setInput('cohortId', undefined);
+      params.next(convertToParamMap({}));
+      fixture.detectChanges();
+
+      const crumbs = fixture.componentInstance.parentCrumb();
+      expect(crumbs).toBeNull();
     });
   });
 });

@@ -696,6 +696,38 @@
     "authErrorBody": "Você não tem permissão para visualizar essas tentativas ou sua sessão expirou. Entre novamente.",
     "relogin": "Fazer login"
   },
+  "practicalEnvironment": {
+    "open": "IDE",
+    "tooltip": "Instale o IDE para resolver os desafios práticos deste curso.",
+    "title": "Ambiente de práticos",
+    "subtitle": "O IDE dos desafios práticos é baixado como imagem do Docker. É a mesma imagem para todos os desafios do curso.",
+    "tabs": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    },
+    "prerequisitesTitle": "Antes de começar",
+    "prerequisites": {
+      "windowsDocker": "Docker Desktop instalado com o backend WSL 2, e aberto.",
+      "windowsTerminal": "Um terminal do PowerShell.",
+      "macDocker": "Docker Desktop instalado e aberto.",
+      "macAppleSilicon": "No Apple Silicon, habilite a emulação de imagens linux/amd64 no Docker Desktop.",
+      "linuxDocker": "Docker Engine instalado e em execução.",
+      "linuxGroup": "Seu usuário precisa estar no grupo docker, ou execute o comando com sudo."
+    },
+    "steps": "Cole no terminal e espere terminar: na primeira vez pode levar alguns minutos.",
+    "terminal": {
+      "powershell": "PowerShell",
+      "terminal": "Terminal"
+    },
+    "version": "Versão fixada por digest: {{ image }} · {{ digest }}",
+    "copyFailed": "Não conseguimos copiar o comando. Selecione e copie manualmente.",
+    "missingTitle": "A imagem do ambiente ainda não foi publicada",
+    "missingBody": "A equipe docente ainda não publicou a imagem do IDE. Consulte antes de tentar um desafio prático.",
+    "localImageBody": "A imagem configurada já está neste computador: não é preciso baixá-la.",
+    "errorTitle": "Não conseguimos ler o ambiente",
+    "errorBody": "Ocorreu um problema temporário. Verifique sua conexão e tente novamente."
+  },
   "practicalReview": {
     "sql": {
       "loading": "Carregando a consulta enviada…",
@@ -1433,8 +1465,8 @@
     "settings": "Configurações",
     "basicInformation": "Dados básicos",
     "optionalDetails": "Descrição e prazo",
-    "backToCatalog": "Voltar ao catálogo",
     "backToCourse": "Voltar ao curso",
+    "courseCrumb": "Curso",
     "backToList": "Voltar à lista",
     "close": "Fechar",
     "cancel": "Cancelar",
@@ -5394,7 +5426,7 @@
       "failedTitle": "Não foi possível carregar o questionário",
       "failed": "Tente novamente em alguns instantes. Se o problema persistir, volte para a lista.",
       "retry": "Tentar novamente",
-      "backToCatalog": "Voltar aos desafios",
+      "backToChallenge": "Voltar à edição do desafio",
       "submittedCount": "Este questionário tem {{ count }} entregas.",
       "submittedCountOne": "Este questionário tem 1 entrega.",
       "openCount": "{{ count }} tentativas abertas mantêm as perguntas e pontuações com que começaram.",
@@ -6344,7 +6376,14 @@
       "chestsDescription": "Abra baús com suas moedas e descubra quais itens você ganha.",
       "comingSoon": "Em breve",
       "viewGoals": "Ver metas",
-      "viewAuctions": "Ver leilões"
+      "viewAuctions": "Ver leilões",
+      "viewChests": "Ver baús",
+      "loading": "Carregando…",
+      "closes": "Encerra em {{ date }}",
+      "auctionBid": "Lance atual: {{ amount }}",
+      "auctionBase": "A partir de {{ amount }}",
+      "goalProgress": "{{ confirmed }} de {{ target }} ({{ percent }}%)",
+      "loadFailed": "Não foi possível carregar esta seção."
     },
     "studentAuctions": {
       "title": "Leilões de cursos",
@@ -9085,7 +9124,11 @@
       "languages": "Linguagens e frameworks",
       "query": "Consulta SQL e persistência",
       "queryHint": "SQL é um desafio de consulta independente: é escolhido sozinho. A persistência H2 é outra coisa: o banco de dados de uma aplicação Java, e só aparece se a plataforma a oferecer. Se marcar uma opção mudar a modalidade, a confirmação é pedida antes e nada se perde.",
-      "queryHintSingle": "Em um desafio de caça a erros ou de completar código, SQL é a linguagem do arquivo que o aluno vê: escolhê-la não muda a modalidade."
+      "queryHintSingle": "Em um desafio de caça a erros ou de completar código, SQL é a linguagem do arquivo que o aluno vê: escolhê-la não muda a modalidade.",
+      "application": "Aplicação",
+      "applicationHint": "Linguagens e frameworks com os quais o aluno trabalha.",
+      "database": "Banco de dados",
+      "databaseHint": "Um exercício somente de SQL, ou o banco de dados do app Java."
     },
     "kind": {
       "frontend": "Frontend",
@@ -9139,7 +9182,8 @@
     "typeReplace": {
       "title": "A modalidade precisa mudar",
       "body": "As tecnologias escolhidas não oferecem a modalidade atual. Nada foi alterado ainda: passe para {{ type }} ou altere as tecnologias.",
-      "confirm": "Passar para {{ type }}"
+      "confirm": "Passar para {{ type }}",
+      "cancel": "Cancelar"
     },
     "failure": {
       "unresolved": "O backend não aceitou esta combinação de tecnologias. Verifique de novo.",
@@ -9151,7 +9195,22 @@
       "versionRequired": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "functionRequired": "Indique se o desafio de JavaScript executa como backend ou frontend.",
       "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho."
-    }
+    },
+    "sqlConfirm": {
+      "title": "Mudar para somente SQL",
+      "body": "Mudar para somente SQL desmarca as outras tecnologias. Nada do que já foi carregado se perde.",
+      "confirm": "Mudar para somente SQL",
+      "cancel": "Cancelar"
+    },
+    "sqlName": "Consultas SQL",
+    "sqlRole": "Exercício somente de SQL",
+    "sqlRoleWithJava": "Banco de dados do projeto",
+    "sqlExclusive": "Consultas SQL é escolhido sozinho. Desmarque para usar outras tecnologias.",
+    "sqlDescription": "Sozinho, é um exercício de consultas: o aluno escreve SQL sobre as tabelas que você define e a correção compara os resultados. Com Java, é o banco de dados do projeto.",
+    "h2Name": "Banco H2 no app",
+    "h2Role": "Com Java",
+    "h2Description": "O app Java do aluno usa um banco H2 em memória, carregado com o seu schema.sql e data.sql.",
+    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
   },
   "teachingDestination": {
     "title": "Destino do template",
@@ -13474,7 +13533,16 @@
         "formats": "Formatos",
         "reports": "Período dos relatórios",
         "gitLink": "Vinculação de repositórios",
-        "trustedDevices": "Dispositivos confiáveis"
+        "trustedDevices": "Dispositivos confiáveis",
+        "descriptions": {
+          "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
+          "organizationGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
+          "gitLink": "Defina se vincular um provedor de repositórios é obrigatório durante o onboarding.",
+          "trustedDevices": "Defina quantos dispositivos confiáveis cada usuário pode ter; com 0 a função é desativada.",
+          "region": "Configure o idioma padrão e o fuso horário da plataforma.",
+          "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
+          "reports": "Configure o intervalo de dias exibido por padrão nos relatórios."
+        }
       },
       "fields": {
         "organizationLogo": {
@@ -13589,6 +13657,9 @@
         "globalGit": "Conexão com o GitHub",
         "globalGitLinked": "Vinculada",
         "globalGitUnlinked": "Não vinculada",
+        "brandCaption": "Plataforma educacional",
+        "faviconTab": "Aba do navegador",
+        "description": "É assim que a configuração será exibida na plataforma.",
         "organizationGit": "Conexão com o GitHub",
         "organizationGitLinked": "Vinculada",
         "organizationGitUnlinked": "Não vinculada"
@@ -14840,7 +14911,9 @@
     "stats": {
       "ariaLabel": "Resumo do curso",
       "lives": "Vidas",
-      "coins": "Moedas",
+      "coins": "Moedas disponíveis",
+      "reservedCoins": "Moedas reservadas",
+      "myAuctions": "Ver meus leilões",
       "xp": "XP",
       "filterMovements": "Ver movimentos",
       "clearFilter": "Remover filtro",
@@ -15038,6 +15111,11 @@
         "step1": "Moedas são o que você ganha na plataforma e usa para comprar. O número que você vê é o que pode gastar agora.",
         "step2": "Você ganha moedas ao passar nos desafios e as gasta em compras do Mercado.",
         "step3": "Se você tem uma compra em andamento, essas moedas ficam reservadas: você não pode gastá-las e elas não são contabilizadas na quantidade que você vê."
+      },
+      "auctionCoins": {
+        "title": "Moedas reservadas",
+        "step1": "São as moedas dos seus lances abertos em leilões, junto com as de compras em andamento. Ficam reservadas: você não pode gastá-las e elas não entram nas suas moedas disponíveis.",
+        "step2": "Se você ganhar o leilão, elas são cobradas. Se outro lance superar o seu, se você retirar o seu ou se o leilão for cancelado, elas voltam para as suas moedas disponíveis."
       },
       "lives": {
         "title": "Vidas",
@@ -16105,6 +16183,23 @@
     "attempts": {
       "description": "Revise suas tentativas deste curso e abra o retorno para cada desafio corrigido.",
       "count": "{{ count }} desafios com tentativas",
+      "cards": {
+        "ariaLabel": "Tentativas por desafio",
+        "bestScore": "Melhor nota",
+        "viewAttempts": "Histórico de tentativas"
+      },
+      "table": {
+        "challenge": "Desafio",
+        "status": "Status",
+        "score": "Nota",
+        "attempts": "Tentativas",
+        "lastSubmission": "Última entrega",
+        "actions": "Ações",
+        "caption": "Desafios do curso com status, nota e tentativas",
+        "ariaLabel": "Tabela de tentativas por desafio",
+        "noSubmission": "Sem entregas",
+        "viewAttempts": "Ver histórico de tentativas de {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafios",
       "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio."
@@ -16315,7 +16410,6 @@
         "conflict": "Não é possível desativar o curso no estado atual: só são desativados os cursos em Rascunho.",
         "generic": "Não foi possível desativar o curso. Tente de novo em alguns minutos."
       },
-      "aiKeysLink": "Chaves e modelos de IA do curso",
       "saveBar": {
         "aria": "Salvar configurações",
         "none": "Sem alterações",
@@ -16368,13 +16462,7 @@
           "many": "{{ count }} serviços conectados"
         },
         "ai": {
-          "title": "Inteligência artificial",
-          "on": "IA: habilitada",
-          "off": "IA: desabilitada",
-          "pending": "Pedido de IA pendente",
-          "authoringOn": "Autoria: habilitada",
-          "authoringOff": "Autoria: desabilitada",
-          "authoringNeedsAi": "Autoria: requer IA"
+          "title": "Inteligência artificial"
         },
         "advanced": {
           "title": "Configurações avançadas",
@@ -18264,10 +18352,6 @@
         "stopped": "Voltou à IA da plataforma",
         "modelsLoading": "Carregando os modelos das suas keys…"
       },
-      "tabs": {
-        "providers": "Fornecedores LLM",
-        "models": "Modelos LLM"
-      },
       "functions": {
         "title": "Modelos do curso",
         "lede": "Qual modelo cada função de IA usa neste curso. Só a administração os altera. No Tutor e no Gerador teóricos você pode usar sua própria key, e o que gastar com ela não conta contra o orçamento do curso.",
@@ -18879,11 +18963,6 @@
       "aiStatusLink": "Status da calibração de IA",
       "aiAlertsLink": "Alertas de IA",
       "aiLinksAria": "Governança de IA do curso",
-      "tabs": {
-        "calibration": "Calibração",
-        "rubric": "Rubrica",
-        "goldenSet": "Golden Set"
-      },
       "active": {
         "title": "Calibração ativa",
         "badge": "Ativo",
@@ -19739,6 +19818,11 @@
       }
     },
     "aiSections": {
+      "providers": "Provedores LLM",
+      "models": "Modelos LLM",
+      "calibration": "Calibração",
+      "rubric": "Rubrica",
+      "goldenSet": "Golden Set",
       "label": "Seções de IA do curso",
       "consumption": "Consumo",
       "credits": "Créditos"
@@ -22048,6 +22132,8 @@
     "moveRejected": "Não é possível mover o nó: {{ reason }}."
   },
   "entityEditor": {
+    "challengeCreatedTitle": "Desafio criado com sucesso",
+    "challengeCreatedBody": "O desafio foi criado com sucesso e foi selecionado para esta atividade.",
     "challengeList": {
       "difficulty": "Dificuldade",
       "allDifficulties": "Todos",
@@ -23787,14 +23873,7 @@
       "incompatible": "{{ count }} entregas não podem ser recalculadas.",
       "incompatibleOne": "1 entrega não pode ser recalculada.",
       "manualTotal": "{{ count }} entregas têm a nota total fixada à mão: ela é mantida e fica para você decidir.",
-      "manualTotalOne": "1 entrega tem a nota total fixada à mão: ela é mantida e fica para você decidir.",
-      "studentsCaption": "Notas por entrega",
-      "studentsDelivery": "Entrega",
-      "studentsPrevious": "Nota anterior",
-      "studentsNext": "Nota nova",
-      "studentsNoGrade": "Sem nota",
-      "studentsManualTotal": "Nota manual mantida",
-      "studentsMore": "Mais {{ count }}, que não são listadas."
+      "manualTotalOne": "1 entrega tem a nota total fixada à mão: ela é mantida e fica para você decidir."
     },
     "categories": {
       "manage": "Categorias",
@@ -24346,8 +24425,7 @@
       "label": "Ponto de partida",
       "placeholder": "Escolha um ponto de partida",
       "option": "{{ name }}",
-      "custom": "Personalizado",
-      "hint": "Carregue um nível já pronto e ajuste-o ao seu gosto. Se mudar algo, passa para Personalizada."
+      "custom": "Personalizado"
     },
     "dimensions": {
       "correctness": "Correção",
@@ -24365,11 +24443,51 @@
     "saveError": "A rubrica não pôde ser salva. Verifique os dados e tente novamente.",
     "conflict": "A rubrica mudou enquanto você a editava. Carregamos a versão atual: revise-a e salve-a novamente.",
     "dimensionHints": {
-      "correctness": "O quanto pesa a solução passar nos testes.",
-      "performance": "Quanto pesa a eficiência (tempo e memória).",
-      "complexity": "O quanto pesa evitar código emaranhado ou aninhado demais.",
-      "style": "O quanto pesam a legibilidade e as boas práticas.",
-      "customCriteria": "O quanto pesam os critérios de qualidade que você escolhe abaixo."
+      "correctness": "Se a solução cumpre o enunciado e passa nos testes automáticos.",
+      "performance": "Quanto tempo a solução leva e quanta memória usa.",
+      "complexity": "Se o código está organizado, sem aninhamento nem emaranhado demais.",
+      "style": "Se o código se lê bem e respeita as convenções de nomes e estrutura.",
+      "customCriteria": "Os critérios de qualidade que você ativa abaixo: o peso é dividido conforme a importância de cada um."
+    },
+    "dimensionDetails": {
+      "labels": {
+        "example": "Exemplo"
+      },
+      "correctness": {
+        "lead": "Mede se a solução resolve o enunciado e passa nos testes automáticos do desafio.",
+        "point1": "O sistema executa os testes sobre o código entregue e conta quantos terminam corretamente.",
+        "point2": "A pontuação da área cresce na proporção dos testes que passam.",
+        "point3": "É a dimensão principal: se não alcança o limite, as demais áreas não somam.",
+        "example": "Com 60 % em Correção, seis de cada dez pontos dependem de que os testes passem; se não alcança o limite, os 40 % restantes também não somam."
+      },
+      "performance": {
+        "lead": "Mede o custo de execução: quanto tempo a solução leva e quanta memória usa.",
+        "point1": "O sistema registra o tempo e a memória de cada caso de teste.",
+        "point2": "Um caso que passa do tempo máximo admitido conta como não terminado.",
+        "point3": "Não julga a forma do código, mas o efeito das decisões algorítmicas quando os dados crescem.",
+        "example": "Percorrer a coleção dentro de outro laço multiplica as operações e eleva o tempo nos casos grandes: pode passar nos testes e ainda assim baixar a pontuação."
+      },
+      "complexity": {
+        "lead": "Mede quanto esforço é necessário para entender e modificar o código.",
+        "point1": "Conta as decisões de cada método (complexidade ciclomática) e a profundidade de aninhamento.",
+        "point2": "Também soma os achados de complexidade informados pelas ferramentas de análise.",
+        "point3": "Um valor alto indica uma estrutura que convém dividir em unidades menores.",
+        "example": "Um condicional dentro de um laço dentro de outro laço é mais difícil de ler e manter do que três métodos com um único laço cada."
+      },
+      "style": {
+        "lead": "Mede o cumprimento das convenções de legibilidade da linguagem.",
+        "point1": "Aplica as regras ativadas abaixo: nomes, extensão dos métodos, literais repetidos e os demais critérios.",
+        "point2": "Cada achado desconta os pontos que o seu critério define.",
+        "point3": "Avalia a forma do código, não o seu funcionamento: uma solução correta pode perder pontos aqui.",
+        "example": "Uma variável chamada tmp ou data é um achado de «Nomes» e desconta 10 pontos da área."
+      },
+      "customCriteria": {
+        "lead": "Agrupa os critérios de qualidade opcionais que você escolhe do catálogo institucional.",
+        "point1": "Cada critério é avaliado por análise estática.",
+        "point2": "O peso da área é dividido conforme a importância de cada critério.",
+        "point3": "Os parâmetros do critério (por exemplo, máximo de sentenças) definem quando é cumprido.",
+        "example": "Com «Funções curtas» em 25 sentenças, um método de 40 é informado como achado; com no máximo 50, cumpre o critério."
+      }
     },
     "split": {
       "title": "Distribuição aplicada pelo sistema (soma 100%)",
@@ -25200,7 +25318,6 @@
     "pendingChange": "{{ count }} alteração pendente de salvamento.",
     "pendingChanges": "{{ count }} alterações pendentes de salvamento.",
     "unchanged": "Sem alterações",
-    "backToChallenges": "Voltar",
     "cancel": "Cancelar",
     "saving": "Salvando…",
     "save": "Salvar alterações",
@@ -25326,8 +25443,8 @@
     "exitCourse": "Voltar ao curso",
     "exitBlockedPrompt": "Há um prompt de IA aguardando sua aprovação. Revise e aprove para sair.",
     "exitCourseHint": "Fecha a edição e volta ao curso. Se houver alterações não salvas, pergunta antes.",
-    "exitChallenges": "Voltar aos desafios",
-    "exitChallengesHint": "Fecha a edição e volta à lista de desafios. Se houver alterações não salvas, pergunta antes.",
+    "exitChallenges": "Voltar à edição",
+    "exitChallengesHint": "Fecha o editor e volta aos dados básicos do desafio. Se houver alterações não salvas, pergunta antes.",
     "saveConflict": "O template mudou no repositório desde que você o abriu. Combinamos suas alterações com a versão atual: revise-as e salve novamente.",
     "saveRefsUnavailable": "Não foi possível ler a versão atual do template. Não salvamos para não sobrescrever alterações. Recarregue a página e tente novamente."
   },
@@ -28227,6 +28344,7 @@
       },
       "errors": {
         "submitFailed": "Não foi possível postar a resposta. Tente novamente mais tarde.",
+        "answerAttachmentsFailed": "Sua resposta foi publicada, mas não conseguimos enviar: {{ filenames }}.",
         "acceptFailed": "Não foi possível atualizar o status da solução. Tente novamente mais tarde.",
         "locked": "Esta publicação está bloqueada.",
         "readOnly": "A comunidade está no modo somente leitura.",
@@ -28532,13 +28650,16 @@
     },
     "side": {
       "tags": {
-        "title": "Tags populares"
+        "title": "Tags populares",
+        "error": "Não foi possível carregar as tags."
       },
       "unanswered": {
-        "title": "Ajude um colega"
+        "title": "Ajude um colega",
+        "error": "Não foi possível carregar as perguntas sem resposta."
       },
       "featured": {
-        "title": "Destacadas"
+        "title": "Destacadas",
+        "error": "Não foi possível carregar as publicações destacadas."
       }
     },
     "management": {
@@ -28863,6 +28984,7 @@
   },
   "integrity": {
     "title": "Revisão de integridade",
+    "backToList": "Voltar à revisão de integridade",
     "subtitle": "Revise as tentativas com alertas abertos. O nome do aluno aparece só nesta revisão.",
     "detailTitle": "{{ attempt }} · verificação de integridade",
     "detailTitleShort": "Detalhe de integridade",
@@ -30553,7 +30675,7 @@
   "challengePreview": {
     "title": "Prévia do desafio",
     "subtitle": "Conteúdo somente leitura. Não inicia tentativas nem consome vidas, moedas ou itens.",
-    "back": "Voltar aos Desafios",
+    "back": "Voltar aos Cursos",
     "loading": "Carregando a prévia…",
     "errorTitle": "Não foi possível carregar a prévia",
     "errorDescription": "Verifique sua conexão e tente novamente.",
