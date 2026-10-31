@@ -11,6 +11,7 @@ import {
   NewActivity,
   NewSection,
   NodeDetail,
+  NodeEditLogEntry,
   NodeRules,
   RuleGroup,
   PrerequisiteMode,
@@ -347,6 +348,8 @@ export abstract class RoadmapDataPort {
    * The student comes from the session, never from a parameter. A locked unit answers
    * `status: 'locked'` with no title nor material; a node of another course fails with 403.
    */
+  abstract getNodeEditLog(nodeId: string): Observable<NodeEditLogEntry[]>;
+
   abstract getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail>;
   /**
    * Real theory material of the course grouped by unit (T-46.2) — mirrors

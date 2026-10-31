@@ -22215,7 +22215,16 @@
       "identity": "Informações",
       "availability": "Configurações",
       "rules": "Regras",
-      "appearance": "Aparência"
+      "appearance": "Aparência",
+      "history": "Histórico"
+    },
+    "history": {
+      "failed": "Não foi possível ler o histórico.",
+      "empty": "Ainda não há edições.",
+      "loading": "Carregando histórico…",
+      "author": "Autor",
+      "fields": "Campos alterados",
+      "affected": "Alunos afetados"
     },
     "availableFrom": "Disponível em",
     "availableUntil": "Disponível até",

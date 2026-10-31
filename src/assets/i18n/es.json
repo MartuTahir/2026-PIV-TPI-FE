@@ -22332,7 +22332,16 @@
       "identity": "Información",
       "availability": "Configuración",
       "rules": "Reglas",
-      "appearance": "Apariencia"
+      "appearance": "Apariencia",
+      "history": "Historial"
+    },
+    "history": {
+      "failed": "No se pudo leer el historial.",
+      "empty": "Todavía no hay ediciones.",
+      "loading": "Cargando historial…",
+      "author": "Autor",
+      "fields": "Campos cambiados",
+      "affected": "Alumnos afectados"
     },
     "availableFrom": "Disponible desde",
     "availableUntil": "Disponible hasta",

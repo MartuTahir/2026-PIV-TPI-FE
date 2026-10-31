@@ -32,6 +32,7 @@ import {
   NewActivity,
   NewSection,
   NodeDetail,
+  NodeEditLogEntry,
   NodeRules,
   RuleGroup,
   CatalogRelationType,
@@ -1385,6 +1386,16 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
    * 403 `node.out-of-course` and a non-content node 409 `node.not-content`.
    */
+  /** GET /nodes/{nodeId}/edit-log: the edits of the node, the most recent first (HU-41 CA6). */
+  override getNodeEditLog(nodeId: string): Observable<NodeEditLogEntry[]> {
+    return this.http
+      .get<ApiResponse<NodeEditLogEntry[]>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/edit-log`)
+      .pipe(
+        map(response => response.data),
+        this.fail('getNodeEditLog'),
+      );
+  }
+
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
       .get<ApiResponse<BackendNodeDetail>>(`${this.roadmapPath(courseCohortId)}/nodes/${nodeId}`)

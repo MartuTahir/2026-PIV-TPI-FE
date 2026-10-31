@@ -22332,7 +22332,16 @@
       "identity": "Information",
       "availability": "Settings",
       "rules": "Rules",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "history": "History"
+    },
+    "history": {
+      "failed": "The history could not be read.",
+      "empty": "No edits yet.",
+      "loading": "Loading history…",
+      "author": "Author",
+      "fields": "Changed fields",
+      "affected": "Affected students"
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
