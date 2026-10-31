@@ -49,6 +49,7 @@ export class RoadmapLayoutStore {
       // now (the request outlives the component). A save already in flight only gets the copy.
       if (pending && this.remote && this.canWrite) {
         this.writeLocal();
+        this.writePending();
         if (!this.saving) void this.save(this.generation);
       }
       this.generation++;
@@ -124,9 +125,16 @@ export class RoadmapLayoutStore {
       if (result) {
         this.etag = result.etag;
         this.remote = true;
+        const backupBase = this.readPending();
         this.base = result.document;
         this.savedGeometries = new Map(result.document.edges.map(e => [e.key, edgeGeometry(e)]));
-        if (this.revision === 0) {
+        if (backupBase && this.canWrite && this.revision === 0) {
+          // A save on leaving never reached the server: what is on screen is the newer copy.
+          // Keep what it changed since `backupBase` and what others saved meanwhile, then resend.
+          this.adopt(mergeLayoutDocuments(backupBase, this.document(), result.document));
+          this.revision++;
+          this.schedule();
+        } else if (this.revision === 0) {
           const maps = layoutMaps(result.document);
           this.regionOffsets.set(maps.offsets);
           this.edgeRoutes.set(maps.routes);
@@ -224,6 +232,7 @@ export class RoadmapLayoutStore {
     this.saving = true;
     const revision = this.revision;
     const document = this.document();
+    const backupKey = this.key;
     try {
       let result;
       try {
@@ -236,12 +245,20 @@ export class RoadmapLayoutStore {
         // Someone else saved first: keep their changes and apply only ours on top.
         const merged = mergeLayoutDocuments(this.base, document, latest.document);
         result = await firstValueFrom(this.port.saveLayout(this.roadmapId, merged, latest.etag));
-        if (generation === this.generation) this.adopt(result.document);
+        if (generation === this.generation) {
+          // Edits made while the 412 was resolved stay on top of what the server now holds.
+          this.adopt(
+            revision === this.revision
+              ? result.document
+              : mergeLayoutDocuments(document, this.document(), result.document),
+          );
+        }
       }
       if (generation === this.generation) {
         this.etag = result.etag;
         this.base = result.document;
       }
+      if (this.hasPending(backupKey)) this.settlePending(backupKey);
     } catch {
       if (generation === this.generation) {
         this.remote = false;
@@ -298,6 +315,39 @@ export class RoadmapLayoutStore {
       }
     } else this.clearLocal();
   }
+  /** Marks the local copy as newer than the server's, with the document it was edited from. */
+  private writePending(): void {
+    if (!this.key || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(
+        `${this.key}.pending`,
+        JSON.stringify(this.base ?? { regions: [], edges: [] }),
+      );
+    } catch {
+      /* Session only. */
+    }
+  }
+  private readPending(): RoadmapLayoutDocument | null {
+    if (!this.key || typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(`${this.key}.pending`);
+      return raw ? (JSON.parse(raw) as RoadmapLayoutDocument) : null;
+    } catch {
+      return null;
+    }
+  }
+  private hasPending(key: string): boolean {
+    return !!key && typeof localStorage !== 'undefined' && !!localStorage.getItem(`${key}.pending`);
+  }
+  /** The server has what the backup held: nothing is left to recover. */
+  private settlePending(key: string): void {
+    try {
+      for (const suffix of ['', '.edges', '.routes', '.pending'])
+        localStorage.removeItem(key + suffix);
+    } catch {
+      /* Session only. */
+    }
+  }
   private writeLocal(): void {
     if (!this.key || typeof localStorage === 'undefined') return;
     try {
@@ -313,6 +363,7 @@ export class RoadmapLayoutStore {
       localStorage.removeItem(this.key);
       localStorage.removeItem(`${this.key}.edges`);
       localStorage.removeItem(`${this.key}.routes`);
+      localStorage.removeItem(`${this.key}.pending`);
     } catch {
       /* Session only. */
     }

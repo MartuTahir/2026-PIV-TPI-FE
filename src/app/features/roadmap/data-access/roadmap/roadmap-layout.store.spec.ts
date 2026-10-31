@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import type { RoadmapLayoutDocument } from '../../domain/roadmap-layout.models';
 import { RoadmapDataPort } from './roadmap-data.port';
@@ -129,5 +130,79 @@ describe('RoadmapLayoutStore fallback', () => {
     await store.reset();
     expect(store.regionOffsets().size).toBe(0);
     expect(store.edgeRoutes().size).toBe(0);
+  });
+});
+
+describe('RoadmapLayoutStore remote saves', () => {
+  const key = 'roadmap.layout.store.remote.spec';
+  const region = (offsetX: number): RoadmapLayoutDocument => ({
+    regions: [{ regionId: 'A', offsetX, offsetY: 0 }],
+    edges: [],
+  });
+  const offsetOf = (document: RoadmapLayoutDocument): number | undefined =>
+    document.regions.find(r => r.regionId === 'A')?.offsetX;
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    for (const suffix of ['', '.routes', '.pending']) localStorage.removeItem(key + suffix);
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps an edit made while a 412 is being resolved', async () => {
+    const latest = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const saved: number[] = [];
+    let loads = 0;
+    const port = {
+      loadLayout: () => {
+        loads++;
+        return loads === 1 ? of({ document: region(0), etag: 'e1' }) : latest;
+      },
+      saveLayout: (_id: string, document: RoadmapLayoutDocument, etag: string) => {
+        saved.push(offsetOf(document) ?? NaN);
+        return etag === 'e1' ? throwError(() => ({ status: 412 })) : of({ document, etag: 'e3' });
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    await vi.advanceTimersByTimeAsync(600);
+    // The 412 is being resolved (the GET has not answered): the teacher moves A again.
+    store.setOffsets(new Map([['A', { x: 20, y: 0 }]]));
+    latest.next({ document: region(0), etag: 'e2' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.regionOffsets().get('A')).toEqual({ x: 20, y: 0 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(saved).toEqual([10, 10, 20]);
+  });
+
+  it('resends the backup left by a save on leaving instead of replacing it with the server copy', async () => {
+    localStorage.setItem(key, JSON.stringify([['A', { x: 5, y: 0 }]]));
+    localStorage.setItem(`${key}.pending`, JSON.stringify(region(0)));
+    const saved: number[] = [];
+    const port = {
+      loadLayout: () => of({ document: region(0), etag: 'e1' }),
+      saveLayout: (_id: string, document: RoadmapLayoutDocument) => {
+        saved.push(offsetOf(document) ?? NaN);
+        return of({ document, etag: 'e2' });
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.regionOffsets().get('A')).toEqual({ x: 5, y: 0 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(saved).toEqual([5]);
+    expect(localStorage.getItem(`${key}.pending`)).toBeNull();
   });
 });

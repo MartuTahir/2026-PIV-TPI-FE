@@ -1,3 +1,4 @@
+import { GenericIconButton } from '@2026-p4-fe/ui';
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { TPipe } from '../../../../core/i18n';
 import type { MapRect, RegionLayout } from '../../domain/map-layout/map-layout';
@@ -6,7 +7,7 @@ import type { LearningMapUnit } from './learning-map-canvas.component';
 /** Overview of the map and the visible camera area. */
 @Component({
   selector: 'app-learning-map-minimap',
-  imports: [TPipe],
+  imports: [GenericIconButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './learning-map-minimap.component.html',
   styleUrl: './learning-map-minimap.component.css',

@@ -317,6 +317,8 @@
         @if (!isMobile()) {
           <button
             type="button"
+            genericIconButton
+            size="sm"
             class="edge-toggle edge-toggle-tree"
             aria-controls="graph-structure"
             [attr.aria-expanded]="treeVisible()"
@@ -332,6 +334,8 @@
           </button>
           <button
             type="button"
+            genericIconButton
+            size="sm"
             class="edge-toggle edge-toggle-side"
             aria-controls="graph-panel"
             [attr.aria-expanded]="inspectorOpen()"
