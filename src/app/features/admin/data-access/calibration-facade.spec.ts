@@ -25,6 +25,21 @@ describe('isMissingProfile', () => {
     expect(isMissingProfile(new Error('boom'))).toBe(false);
   });
 
+  it('also reads the problem the auth interceptor turns the 409 into', () => {
+    const notConfigured = new ApiError(
+      {
+        type: 'about:blank',
+        status: 409,
+        code: 'LLM_INSTITUTIONAL_PROFILE_NOT_CONFIGURED',
+      } as ProblemDetails,
+      null,
+    );
+    expect(isMissingProfile(notConfigured)).toBe(true);
+    expect(
+      isMissingProfile(new ApiError({ type: 'about:blank', status: 500 } as ProblemDetails, null)),
+    ).toBe(false);
+  });
+
   it('recognizes a 409 after the interceptor wraps it as ApiError', () => {
     const problem: ProblemDetails = {
       type: 'https://api.example/errors/profile-not-configured',

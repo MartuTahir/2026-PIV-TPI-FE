@@ -45,6 +45,20 @@ export interface PanelRow {
   readonly unread: number;
   /** Whether the person silenced the notices of the room (HU3/17). */
   readonly muted: boolean;
+  /**
+   * State of the caller's message request in this room while nobody accepted it: waiting for the
+   * other person, or declined by them. Absent once the request was accepted.
+   */
+  readonly requestStatus?: 'PENDING' | 'DECLINED';
+}
+
+/** The person a sent message request was addressed to, found by the room of the request. */
+export interface PendingRecipient {
+  readonly recipientId: string;
+  /** Display name Users gave, or null. */
+  readonly recipientName: string | null;
+  /** Whether the person has not answered yet or refused. */
+  readonly status: 'PENDING' | 'DECLINED';
 }
 
 /** Everything the individual tab needs to build its rows. */
@@ -65,6 +79,11 @@ export interface IndividualRowsArgs {
   readonly roleOf: (userId: string) => string | null;
   /** Locale that orders the names; the default language when omitted. */
   readonly locale?: string;
+  /**
+   * Sent requests nobody answered yet, by room id. The other person joins the room only on
+   * accepting, so a pending room has no counterpart among its members: this names it.
+   */
+  readonly pendingRecipients?: ReadonlyMap<string, PendingRecipient>;
 }
 
 /** Everything the group tab needs to build its row. */
@@ -141,17 +160,22 @@ export function individualRows(args: IndividualRowsArgs): readonly PanelRow[] {
     ) {
       continue;
     }
-    const counterpartId = counterpartOf(conversation, args.selfId);
+    const waitingFor = args.pendingRecipients?.get(conversation.id);
+    const counterpartId =
+      counterpartOf(conversation, args.selfId) ?? waitingFor?.recipientId ?? null;
     rows.push({
       key: `direct:${conversation.id}`,
       target: { kind: 'direct', conversationId: conversation.id },
-      title: counterpartId ? args.nameOf(counterpartId) : null,
+      title: counterpartId
+        ? (args.nameOf(counterpartId) ?? waitingFor?.recipientName ?? null)
+        : null,
       peerId: counterpartId,
       isGroup: false,
       isProfessor: counterpartId ? args.roleOf(counterpartId) === 'PROFESSOR' : false,
       memberCount: null,
       unread: args.unread.get(conversation.id) ?? 0,
       muted: args.muted.get(conversation.id) ?? conversation.muted,
+      ...(waitingFor ? { requestStatus: waitingFor.status } : {}),
     });
   }
   return rows.sort((a, b) => compareRows(a, b, args.locale));
@@ -364,11 +388,19 @@ export function listPanelPeople(
     .sort((a, b) => compareText(a.name, b.name, args.locale) || a.userId.localeCompare(b.userId));
 }
 
+/**
+ * A room for many people: the course group or a friend group. Neither is the 1:1 with one of
+ * its members, so the lookups of a direct room skip both.
+ */
+function isGroupRoom(conversation: Conversation): boolean {
+  return conversation.kind === 'GROUP' || conversation.kind === 'FRIEND_GROUP';
+}
+
 /** Counterparts that already share a direct room with the actor. */
 function existingPeerIds(args: SearchPeopleArgs): ReadonlySet<string> {
   const peers = new Set<string>();
   for (const conversation of args.conversations) {
-    if (conversation.kind === 'GROUP') continue;
+    if (isGroupRoom(conversation)) continue;
     if (!sameCourse(args, conversation)) continue;
     for (const memberId of conversation.memberIds) {
       if (memberId !== args.actor.id) peers.add(memberId);
@@ -384,7 +416,8 @@ function queryMatches(name: string, legajo: string | null, needle: string): bool
 
 /**
  * Direct room of one course with a person, or null when there is none yet.
- * Only a non-group conversation of that course whose members include the person counts.
+ * Only a direct conversation of that course whose members include the person counts: a friend
+ * group they share with the caller is not their 1:1.
  */
 function existingConversationId(
   conversations: readonly Conversation[],
@@ -394,7 +427,7 @@ function existingConversationId(
   const found = conversations.find(
     conversation =>
       (courseId === null || conversation.courseId === courseId || conversation.courseId === null) &&
-      conversation.kind !== 'GROUP' &&
+      !isGroupRoom(conversation) &&
       conversation.memberIds.includes(personId),
   );
   return found?.id ?? null;
@@ -423,7 +456,7 @@ function roomsOutsideRoster(
   const known = new Set(listed.map(person => person.userId));
   const extras: CourseChatPerson[] = [];
   for (const conversation of args.conversations) {
-    if (conversation.kind === 'GROUP') continue;
+    if (isGroupRoom(conversation)) continue;
     if (args.actor.role !== 'ADMIN' && conversation.courseId !== args.courseId) continue;
     const peerId = conversation.memberIds.find(memberId => memberId !== args.actor.id);
     if (!peerId || known.has(peerId)) continue;

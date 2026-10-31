@@ -23,6 +23,8 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
   buildPreviewDocument,
@@ -68,6 +70,7 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
   standalone: true,
   imports: [
     FieldHelpComponent,
+    HelpHintComponent,
     GenericButton,
     GenericIcon,
     GenericInput,
@@ -83,6 +86,7 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
   host: { class: 'field nochg full rt-field', '[attr.aria-disabled]': 'disabled() || readOnly()' },
 })
 export class ChallengeRichTextFieldComponent implements AfterViewInit {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
   readonly title = model('');
   readonly description = model('');
   readonly mode = model<'rich' | 'manual'>('rich');
@@ -90,6 +94,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   readonly disabled = input(false);
   readonly readOnly = input(false);
   readonly titleError = input('');
+  readonly titleFromNode = input(false);
   readonly descriptionError = input('');
   readonly previewOpen = signal(false);
   readonly previewWidth = PREVIEW_WIDTH;
@@ -378,7 +383,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   closePreview(): void {
     this.previewOpen.set(false);
     this.element.nativeElement
-      .querySelector<HTMLButtonElement>('.rt-preview-toggle button, .rt-preview-toggle')
+      .querySelector<HTMLButtonElement>('.rt-preview-toggle > button')
       ?.focus();
   }
 

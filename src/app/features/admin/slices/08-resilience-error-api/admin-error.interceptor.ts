@@ -1,4 +1,4 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 
 import { catchError, throwError } from 'rxjs';
@@ -14,6 +14,9 @@ import { toErrorApi } from './data-access/error-api.adapter';
  * each screen renders its own error state from `httpResource().error()`, so a banner would duplicate it.
  */
 const NOTIFIED_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** A mutation with its own visible error region must not also raise the shared banner. */
+export const SKIP_ADMIN_ERROR_NOTIFICATION = new HttpContextToken<boolean>(() => false);
 
 /**
  * Functional HTTP interceptor handling administration / Backoffice microservice errors.
@@ -45,9 +48,17 @@ const NOTIFIED_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', '
  * language. The request then goes on with `SKIP_ERROR_TOAST`, so the auth interceptor does not add
  * a global toast with the server's own text on top of it. A page outside the Backoffice layout
  * (e.g. the AI keys of a course) has no banner, so it keeps the global toast.
+ *
+ * A request that already carries `SKIP_ERROR_TOAST` belongs to a screen that explains its own
+ * failure (a callout, a field error): the banner stays out of it too, or the failure shows twice.
  */
 export const adminErrorInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!NOTIFIED_METHODS.has(req.method) || !isAdminApiRequest(req.url)) {
+  if (
+    !NOTIFIED_METHODS.has(req.method) ||
+    !isAdminApiRequest(req.url) ||
+    req.context.get(SKIP_ADMIN_ERROR_NOTIFICATION) ||
+    req.context.get(SKIP_ERROR_TOAST)
+  ) {
     return next(req);
   }
 

@@ -1,0 +1,212 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
+
+import { PlatformOrganizationPage } from '../../data-access/platform-organizations.models';
+import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
+import { PlatformHomePageComponent } from './platform-home-page.component';
+
+const samplePage: PlatformOrganizationPage = {
+  items: [
+    {
+      id: 'org-1',
+      slug: 'engineering',
+      name: 'Engineering',
+      status: 'ACTIVE',
+      createdAt: '2026-10-01T00:00:00Z',
+      updatedAt: '2026-10-02T00:00:00Z',
+      initialAdminInvitationId: 'inv-1',
+      initialAdminInvitation: null,
+      allowedEmailDomains: ['example.edu'],
+    },
+  ],
+  page: 0,
+  size: 20,
+  totalElements: 1,
+  totalPages: 1,
+};
+
+describe('PlatformHomePageComponent', () => {
+  const resource = {
+    value: signal<PlatformOrganizationPage | undefined>(samplePage),
+    error: signal<unknown>(null),
+    hasValue: signal(true),
+    isLoading: signal(false),
+    reload: vi.fn(),
+  };
+  const readPermission = signal(true);
+  const createPermission = signal(false);
+  const suspendPermission = signal(false);
+  const suspend = vi.fn(() => of(undefined));
+  const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+
+  beforeEach(() => {
+    resource.value.set(samplePage);
+    resource.error.set(null);
+    resource.hasValue.set(true);
+    resource.isLoading.set(false);
+    resource.reload.mockClear();
+    readPermission.set(true);
+    createPermission.set(false);
+    suspendPermission.set(false);
+    suspend.mockClear();
+    toast.success.mockClear();
+    globalThis.localStorage?.clear();
+
+    TestBed.configureTestingModule({
+      imports: [PlatformHomePageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: AuthService,
+          useValue: { logout: vi.fn(() => ({ subscribe: vi.fn() })) },
+        },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => {
+              if (capability === 'readPlatformOrganizations') return readPermission();
+              if (capability === 'createPlatformOrganization') return createPermission();
+              if (capability === 'suspendPlatformOrganization') return suspendPermission();
+              return false;
+            },
+          },
+        },
+        {
+          provide: PlatformOrganizationsService,
+          useValue: { all: vi.fn(() => resource), suspend },
+        },
+        { provide: ToastService, useValue: toast },
+        { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
+      ],
+    });
+  });
+
+  it('renders the organization table with an actions menu for readers', () => {
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('Engineering');
+    expect(root.textContent).toContain('Activa');
+    expect(root.querySelector('generic-table')).not.toBeNull();
+    expect(root.querySelector('generic-dropdown')).not.toBeNull();
+  });
+
+  it('hides the list from an account without read permission', () => {
+    readPermission.set(false);
+    createPermission.set(true);
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('No tenés permiso para consultar organizaciones');
+    expect(root.textContent).not.toContain('Engineering');
+    expect(root.querySelector('generic-table')).toBeNull();
+  });
+
+  it('warns when the directory has more organizations than were read', () => {
+    resource.value.set({ ...samplePage, totalPages: 60, totalElements: 6000 });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Lista incompleta');
+  });
+
+  it('does not warn when every organization was read', () => {
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Lista incompleta');
+  });
+
+  it('offers organization creation to those who can create', () => {
+    createPermission.set(true);
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('a[href="/platform/organizations/new"]'),
+    ).not.toBeNull();
+  });
+
+  it('asks before suspending an organization', () => {
+    suspendPermission.set(true);
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as {
+      requestStatusChange: (organization: unknown) => void;
+      confirmSuspend: () => void;
+    };
+
+    component.requestStatusChange(samplePage.items[0]);
+    expect(fixture.componentInstance.suspendConfirmationOpen()).toBe(true);
+    expect(suspend).not.toHaveBeenCalled();
+
+    component.confirmSuspend();
+    expect(suspend).toHaveBeenCalledWith('org-1');
+    expect(toast.success).toHaveBeenCalledOnce();
+    expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('maps a forbidden list response to a localized permission message', () => {
+    resource.error.set(new HttpErrorResponse({ status: 403, statusText: 'Forbidden' }));
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Tu cuenta no tiene el permiso necesario.',
+    );
+  });
+
+  it('shows a loading skeleton while the list is loading', () => {
+    resource.value.set(undefined);
+    resource.hasValue.set(false);
+    resource.isLoading.set(true);
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.loading')).not.toBeNull();
+    expect(root.querySelector('generic-skeleton[variant="text"]')).not.toBeNull();
+    expect(root.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('guides a platform reader from the empty list to organization creation', () => {
+    resource.value.set({
+      items: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    createPermission.set(true);
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('Todavía no hay organizaciones');
+    expect(root.querySelector('a[href="/platform/organizations/new"]')).not.toBeNull();
+  });
+
+  it('retries a failed list request', () => {
+    resource.error.set(new HttpErrorResponse({ status: 503, statusText: 'Unavailable' }));
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const retry = (fixture.nativeElement as HTMLElement).querySelector('generic-button');
+
+    retry?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
+    expect(resource.reload).toHaveBeenCalledOnce();
+  });
+});

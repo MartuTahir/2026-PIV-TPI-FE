@@ -36,6 +36,7 @@ describe('ADMIN_DASHBOARDS_HELP_TOPICS', () => {
     expect(topicKeys).toEqual([
       'accountingOverview',
       'coursesOverview',
+      'marketOverview',
       'overview',
       'usersOverview',
     ]);

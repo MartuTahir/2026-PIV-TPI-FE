@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericButton, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
@@ -41,7 +41,7 @@ const EXPORT_FORMATS: GenericMenuItem[] = [
         <generic-dropdown
           align="right"
           [label]="'admin.backoffice.audit.export.label' | t"
-          [items]="formats"
+          [items]="menuItems()"
           (itemSelect)="onSelect($event)"
         />
       }
@@ -60,8 +60,12 @@ export class AdminAuditExportComponent {
   /** Emits the format the ADMIN wants to download. */
   readonly exportRequested = output<AuditExportFormat>();
 
+  /** Formats this source offers: the PDF exists only as a Backoffice report of the parameters. */
+  readonly formats = input<AuditExportFormat[]>(['json', 'csv', 'pdf']);
   readonly maxRows = MAX_EXPORT_ROWS;
-  readonly formats = EXPORT_FORMATS;
+  readonly menuItems = computed(() =>
+    EXPORT_FORMATS.filter(item => this.formats().includes(item.id as AuditExportFormat)),
+  );
 
   onSelect(item: GenericMenuItem): void {
     this.request(item.id as AuditExportFormat);

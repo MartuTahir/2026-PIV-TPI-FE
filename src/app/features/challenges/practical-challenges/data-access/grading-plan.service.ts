@@ -130,6 +130,10 @@ function draftEntryOf(raw: unknown): PlanPromptEntry | null {
   return {
     planVersionId: '',
     itemId: text(raw['itemId']),
+    editableInstructions:
+      typeof raw['editableInstructions'] === 'string' ? raw['editableInstructions'] : undefined,
+    defaultInstructions:
+      typeof raw['defaultInstructions'] === 'string' ? raw['defaultInstructions'] : undefined,
     prompt: {
       rubricVersionId: '',
       promptTemplateVersion: '',
@@ -240,7 +244,10 @@ export class GradingPlanService {
   prompts(challengeId: string, planVersionId: string): Observable<readonly PlanPromptEntry[]> {
     const path = planPromptsEndpoint(challengeId, planVersionId);
     return this.http
-      .get<unknown>(path, { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) })
+      .get<unknown>(path, {
+        // SKIP_CASE_CONVERSION: prompt wire keys are snake_case; promptEntryOf maps them and leaves the JSON strings untouched
+        context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
+      })
       .pipe(
         this.failWith(`GET ${path}`),
         map(raw =>

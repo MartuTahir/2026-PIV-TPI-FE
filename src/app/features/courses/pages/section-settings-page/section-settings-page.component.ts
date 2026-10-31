@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,6 +22,8 @@ import {
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -85,6 +86,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
     GenericConfirmModal,
     GenericIcon,
     GenericSpinner,
+    ErrorStateComponent,
     HelpHintComponent,
     SectionRestrictionEditorComponent,
     SectionSettingsEditorComponent,
@@ -114,29 +116,22 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
         </generic-callout>
       }
 
-      @if (successMessage()) {
-        <generic-callout tone="green" [title]="'courses.sectionSettings.savedTitle' | t">
-          <p>{{ successMessage() }}</p>
-        </generic-callout>
-      }
-
       <main aria-live="polite">
         @if (resource.isLoading()) {
           <div class="state-container" aria-busy="true">
             <generic-spinner [label]="'courses.sectionSettings.loading' | t" />
           </div>
         } @else if (resource.error()) {
-          <generic-callout tone="danger" [title]="'courses.sectionSettings.loadErrorTitle' | t">
-            <p>{{ 'courses.sectionSettings.loadErrorBody' | t }}</p>
-            <div class="callout-actions">
-              <generic-button variant="ghost" size="sm" (click)="resource.reload()">
-                {{ 'common.actions.retry' | t }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="goBack()">
-                {{ 'courses.sectionSettings.backShort' | t }}
-              </generic-button>
-            </div>
-          </generic-callout>
+          <app-error-state
+            [title]="'courses.sectionSettings.loadErrorTitle' | t"
+            [description]="sectionLoadError()"
+            [retryLabel]="'common.actions.retry' | t"
+            (retry)="resource.reload()"
+          >
+            <generic-button stateAction variant="ghost" size="sm" (click)="goBack()">
+              {{ 'courses.sectionSettings.backShort' | t }}
+            </generic-button>
+          </app-error-state>
         } @else if (section(); as current) {
           @if (canWrite()) {
             <app-section-settings-editor
@@ -324,6 +319,7 @@ export class SectionSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   readonly sectionId = input<string>();
   readonly tab = input<string>();
@@ -335,7 +331,16 @@ export class SectionSettingsPageComponent {
     this.tab() === 'resources' ? 'resources' : 'settings',
   );
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
-  readonly section = this.resource.value;
+  /** The loaded section; `value()` throws while the resource is in error. */
+  readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
+  /** Why the section could not be loaded: a refusal or a missing section reads differently. */
+  readonly sectionLoadError = computed(() => {
+    this.i18n.lang();
+    const status = errorStatus(this.resource.error());
+    if (status === 403) return this.i18n.t('courses.sectionErrors.forbidden');
+    if (status === 404) return this.i18n.t('courses.sectionErrors.notFound');
+    return this.i18n.t('courses.sectionSettings.loadErrorBody');
+  });
   readonly isResourcesTabActive = linkedSignal(() => this.initialTab() === 'resources');
   readonly contentResource = this.contentService.listSectionContents(
     () => (this.isResourcesTabActive() ? this.section()?.courseCohortId : undefined),
@@ -386,12 +391,11 @@ export class SectionSettingsPageComponent {
     if (mutationError) return mutationError;
     const loadError = this.contentResource.error();
     if (!loadError) return '';
-    if (loadError instanceof HttpErrorResponse && loadError.status === 404) {
+    if (errorStatus(loadError) === 404) {
       return '';
     }
     return this.i18n.t('courses.sectionSettings.contentLoadError');
   });
-  readonly successMessage = signal('');
   readonly isRestrictionsOpen = signal(false);
   readonly isSavingRestrictions = signal(false);
   readonly restrictionSaveError = signal('');
@@ -403,15 +407,20 @@ export class SectionSettingsPageComponent {
   );
   readonly currentRestrictions = computed<SectionRestrictionConfiguration>(
     () =>
-      this.persistedRestrictions() ?? this.restrictionResource.value() ?? this.emptyRestrictions,
+      this.persistedRestrictions() ??
+      (this.restrictionResource.hasValue() ? this.restrictionResource.value() : undefined) ??
+      this.emptyRestrictions,
   );
   readonly sectionListResource = this.restrictionService.listSections(() =>
     this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
   );
-  readonly groupListResource = this.cohortGroupsService.listGroups(() =>
-    this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
+  readonly groupListResource = this.cohortGroupsService.listGroups(
+    () => (this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined),
+    { quiet: true },
   );
-  readonly availableCohortGroups = computed(() => this.groupListResource.value() ?? []);
+  readonly availableCohortGroups = computed(() =>
+    this.groupListResource.hasValue() ? (this.groupListResource.value() ?? []) : [],
+  );
   readonly groupListError = computed(() => {
     this.i18n.lang();
     const error = this.groupListResource.error();
@@ -421,7 +430,8 @@ export class SectionSettingsPageComponent {
     const currentSectionId = this.sectionId();
     const currentSection = this.section();
     const parentId = currentSection?.parentSectionId ?? currentSectionId;
-    return (this.sectionListResource.value()?.content ?? []).filter(
+    const page = this.sectionListResource.hasValue() ? this.sectionListResource.value() : undefined;
+    return (page?.content ?? []).filter(
       candidate =>
         candidate.isActive &&
         candidate.id !== currentSectionId &&
@@ -438,10 +448,12 @@ export class SectionSettingsPageComponent {
 
   readonly restrictionLoadError = computed(() => {
     this.i18n.lang();
+    // The interceptor rethrows the answer as an `ApiError`: the message is picked by its code
+    // and status. Only a request that got no answer at all blames the connection.
     const error = this.restrictionResource.error();
-    return error instanceof HttpErrorResponse
-      ? settingsErrorMessage(error, this.i18n)
-      : this.i18n.t('courses.sectionSettings.restrictionsServiceError');
+    return errorStatus(error) === 0
+      ? this.i18n.t('courses.sectionSettings.restrictionsServiceError')
+      : settingsErrorMessage(error, this.i18n);
   });
 
   save(value: SectionEditorValue): void {
@@ -450,7 +462,6 @@ export class SectionSettingsPageComponent {
 
     this.isSaving.set(true);
     this.saveError.set('');
-    this.successMessage.set('');
     const coreChanged =
       value.title !== section.title ||
       value.description !== (section.description ?? '') ||
@@ -479,8 +490,7 @@ export class SectionSettingsPageComponent {
           this.sectionsService.invalidateListingCache();
           this.goBack();
         },
-        error: (error: HttpErrorResponse) =>
-          this.saveError.set(settingsErrorMessage(error, this.i18n)),
+        error: (error: unknown) => this.saveError.set(settingsErrorMessage(error, this.i18n)),
       });
   }
 
@@ -514,7 +524,7 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.contentResource.reload();
-          this.successMessage.set(this.i18n.t('courses.sectionSettings.filePublished'));
+          this.toast.success(this.i18n.t('courses.sectionSettings.filePublished'));
         },
         error: (error: unknown) =>
           this.contentRequestError.set(contentErrorMessage(error, this.i18n)),
@@ -546,7 +556,7 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.contentResource.reload();
-          this.successMessage.set(this.i18n.t('courses.sectionSettings.resourcePublished'));
+          this.toast.success(this.i18n.t('courses.sectionSettings.resourcePublished'));
         },
         error: (error: unknown) =>
           this.contentRequestError.set(contentErrorMessage(error, this.i18n)),
@@ -574,7 +584,7 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.contentResource.reload();
-          this.successMessage.set(this.i18n.t('courses.sectionSettings.resourceDeleted'));
+          this.toast.success(this.i18n.t('courses.sectionSettings.resourceDeleted'));
         },
         error: (error: unknown) =>
           this.contentRequestError.set(contentErrorMessage(error, this.i18n)),
@@ -608,9 +618,9 @@ export class SectionSettingsPageComponent {
         next: persistedConfiguration => {
           this.persistedRestrictions.set(persistedConfiguration);
           this.isRestrictionsOpen.set(false);
-          this.successMessage.set(this.i18n.t('courses.sectionSettings.restrictionsSaved'));
+          this.toast.success(this.i18n.t('courses.sectionSettings.restrictionsSaved'));
         },
-        error: (error: HttpErrorResponse) =>
+        error: (error: unknown) =>
           this.restrictionSaveError.set(settingsErrorMessage(error, this.i18n)),
       });
   }

@@ -1,0 +1,212 @@
+:host {
+  display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+/* The containing block of the stretched title link, so a click anywhere opens the detail. */
+generic-card {
+  position: relative;
+  display: grid;
+  height: 100%;
+  border-radius: var(--radius-card);
+  transition: box-shadow var(--duration-fast) ease;
+}
+
+:host(:hover) generic-card,
+:host(:focus-within) generic-card {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px var(--focus-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  generic-card {
+    transition: none;
+  }
+}
+
+.chest-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-width: 0;
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Same tinted tile as the auction lot (ui/auction-card). */
+.chest-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  background: color-mix(in srgb, var(--accent-primary-fill) 14%, var(--bg-surface-alt));
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.identity-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chest-title-link {
+  display: block;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
+.chest-title-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.chest-title-link:focus-visible {
+  outline: none;
+}
+
+.chest-title-link:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.chest-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.chest-title-link:hover .chest-title {
+  color: var(--color-brand);
+}
+
+.chest-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+/* Price and prizes side by side, each in its own tile like the auction figures. */
+.card-body {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.metric {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-alt);
+  border-radius: var(--radius-control);
+}
+
+.metric dd {
+  margin: 0;
+}
+
+.metric-label {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.price-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-gold);
+  font-size: var(--fs-lead);
+}
+
+.prizes-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--text-primary);
+}
+
+.prize-icons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.more-prizes {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+  min-width: 0;
+}
+
+/* Up to four actions, like goal-card: they wrap instead of squeezing the labels. */
+.card-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.limit-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}

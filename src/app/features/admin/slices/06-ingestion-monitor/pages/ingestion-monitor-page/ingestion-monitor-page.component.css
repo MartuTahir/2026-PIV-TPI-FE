@@ -2,7 +2,7 @@
   display: block;
 }
 
-/* minmax(0, 1fr) keeps the events table scrolling inside its own box. */
+/* minmax(0, 1fr) keeps the tables scrolling inside their own box. */
 .ingestion-monitor-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -30,15 +30,32 @@
   font-size: var(--fs-ui);
 }
 
-.view-head {
+.page-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  min-height: 2.5rem;
 }
 
-.view-age {
-  font-size: var(--fs-ui);
+.updated-at {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* A source action scrolls here and moves the focus in (tabindex -1): the focus is not a click
+   target, so no ring; the margin keeps the panel clear of the top edge. */
+.tab-panel {
+  display: block;
+  scroll-margin-top: var(--space-4);
+}
+
+.tab-panel:focus {
+  outline: none;
 }

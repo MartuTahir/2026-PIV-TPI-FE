@@ -86,7 +86,11 @@ export function formatGeneratedAt(instant: string | undefined, locale: string): 
   if (!date || Number.isNaN(date.getTime())) {
     return '';
   }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  }).format(date);
 }
 
 /**

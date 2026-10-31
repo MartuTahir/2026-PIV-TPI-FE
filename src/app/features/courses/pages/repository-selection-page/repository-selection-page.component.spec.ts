@@ -63,10 +63,12 @@ class ContentServiceStub {
   contents: CourseContent[] = [];
   preview: () => Observable<RepositoryPreview> = () => of(PREVIEW);
   rules: RepositorySelectionRules = { includePaths: [], excludePaths: ['soluciones'] };
-  readonly listSectionContents = (): unknown => ({
+  readonly listContents = (): unknown => ({
     hasValue: () => true,
     value: () => this.contents,
     isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn(),
   });
   readonly previewRepository = vi.fn((_cohort: string, _url: string, _token?: string) =>
     this.preview(),
@@ -107,7 +109,7 @@ describe('RepositorySelectionPageComponent', () => {
           provide: CohortContextFacade,
           useValue: { cohort: signal(null), canWrite: signal(true) },
         },
-        { provide: ToastService, useValue: { show: toast } },
+        { provide: ToastService, useValue: { show: toast, toasts: signal([]) } },
       ],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

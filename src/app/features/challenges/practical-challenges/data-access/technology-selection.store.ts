@@ -1,0 +1,251 @@
+import { HttpContext } from '@angular/common/http';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+
+import { map } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { isInlineType } from './inline-attempt.models';
+import { LanguageCatalogService } from './language-catalog.service';
+import {
+  EXECUTION_FUNCTION_QUESTION,
+  ExecutionFunction,
+  SelectionQuestion,
+  SelectionRequest,
+  SelectionResolution,
+  TechnologyOption,
+  compatibleTypeOf,
+  isStandaloneLanguage,
+  parseSelectionResolution,
+  unavailableReasonOf,
+} from './technology-selection.models';
+
+const COMPOSITION_ENDPOINT = '/practical-challenge/technology-catalog/composition';
+
+/** What the screen shows about the resolver: waiting, failed (retryable) or answered. */
+export type SelectionState = 'idle' | 'loading' | 'error' | 'answered';
+
+/**
+ * The technologies an author picked and the backend's answer for them. The answer is always the
+ * backend's: the client never deduces a language, a frontend or an execution function.
+ *
+ * The pick is a set kept in catalog order, so the request (and therefore the answer) is the same
+ * whatever order the boxes were ticked in. A resource asks again on every change of the set, of the
+ * challenge type or of the clarification answer, and drops the answer of a request that a newer one
+ * replaced, so a slow response never overwrites a later pick.
+ */
+@Injectable()
+export class TechnologySelectionStore {
+  private readonly http = inject(HttpGenericService);
+  private readonly catalog = inject(LanguageCatalogService);
+
+  private readonly picked = signal<ReadonlySet<string>>(new Set());
+  private readonly answer = signal<ExecutionFunction | null>(null);
+
+  /** Challenge type the resolver judges the selection for; undefined asks for the language default. */
+  readonly challengeType = signal<string | undefined>(undefined);
+
+  /** Technologies the catalog lists, in backend order. */
+  readonly options = this.catalog.options;
+
+  /** The pick in catalog order, whatever order it was made in. */
+  readonly selection = computed<readonly string[]>(() => {
+    const known = this.options().map(option => option.id);
+    const picked = this.picked();
+    // Never silently turn an unknown saved id into a different, valid composition.
+    return [
+      ...known.filter(id => picked.has(id)),
+      ...[...picked].filter(id => !known.includes(id)).sort(),
+    ];
+  });
+
+  /** The execution function the author chose for a standalone JavaScript pick. */
+  readonly chosenFunction = this.answer.asReadonly();
+
+  /**
+   * Whether the challenge type takes one standalone language only: a bug hunting or code
+   * completion challenge shows the student one file, so it has no frontend and no persistence.
+   */
+  readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
+
+  private readonly droppedIds = signal<readonly string[]>([]);
+  /** Technologies taken out of the pick when the type became one that takes a single language. */
+  readonly dropped = this.droppedIds.asReadonly();
+
+  /** Display names of {@link dropped}, joined for the notice; empty when nothing was taken out. */
+  readonly droppedNames = computed(() =>
+    this.dropped()
+      .map(id => this.options().find(option => option.id === id)?.name ?? id)
+      .join(', '),
+  );
+
+  /** Frameworks and persistence a single-language type blocks; each screen shows them as just "not available". */
+  readonly notStandaloneIds = computed(() =>
+    this.options()
+      .filter(option => this.notStandaloneForType(option))
+      .map(option => option.id),
+  );
+
+  constructor() {
+    // Moving to a single-language type keeps the first standalone language of the pick; leaving it
+    // drops the notice of what was removed, which only speaks of that type.
+    effect(() => {
+      if (!this.singleTechnology()) {
+        this.droppedIds.set([]);
+        return;
+      }
+      untracked(() => {
+        const current = this.selection();
+        const kept = current.find(id => {
+          const option = this.options().find(entry => entry.id === id);
+          return option != null && isStandaloneLanguage(option);
+        });
+        const next = kept ? [kept] : [];
+        if (next.length === current.length) return;
+        this.droppedIds.set(current.filter(id => id !== kept));
+        this.picked.set(new Set(next));
+        this.answer.set(null);
+      });
+    });
+  }
+
+  private readonly request = computed<SelectionRequest | undefined>(
+    () => {
+      const technologies = this.selection();
+      if (technologies.length === 0) return undefined;
+      // A single-language (inline) challenge never runs, so it never sends how JavaScript executes.
+      const answer = this.singleTechnology() ? null : this.answer();
+      const challengeType = this.challengeType();
+      return {
+        technologies,
+        ...(challengeType ? { challengeType } : {}),
+        ...(answer ? { executionFunction: answer } : {}),
+      };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  private readonly resolution = rxResource({
+    params: () => this.request(),
+    stream: ({ params }) =>
+      this.http
+        .post<unknown>(COMPOSITION_ENDPOINT, params, {
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        })
+        .pipe(map(value => ({ request: params, result: parseSelectionResolution(value) }))),
+  });
+
+  /** The backend's answer for the current request; undefined while it is asked or has failed. */
+  readonly result = computed<SelectionResolution | undefined>(() => {
+    const answer = this.resolution.hasValue() ? this.resolution.value() : undefined;
+    return answer && JSON.stringify(answer.request) === JSON.stringify(this.request())
+      ? answer.result
+      : undefined;
+  });
+
+  readonly state = computed<SelectionState>(() => {
+    if (!this.request()) return 'idle';
+    if (this.resolution.error()) return 'error';
+    return this.result() && !this.resolution.isLoading() ? 'answered' : 'loading';
+  });
+
+  /** Whether creation may proceed: the backend resolved exactly the selection on screen. */
+  readonly resolved = computed(() => {
+    const result = this.result();
+    return (
+      this.state() === 'answered' &&
+      result?.status === 'RESOLVED' &&
+      !!result.language &&
+      result.compositionVersion != null &&
+      result.questions.length === 0 &&
+      this.catalog.ready() &&
+      this.selection().length > 0 &&
+      this.selection().every(id => {
+        const option = this.options().find(entry => entry.id === id);
+        return option != null && this.disabledReason(option) === null;
+      }) &&
+      result.selection.join() === this.selection().join()
+    );
+  });
+
+  /**
+   * Every clarification the backend asks, in its order: a standalone JavaScript pick asks its
+   * function, a frontend or a persistence alone asks the technology that hosts it.
+   */
+  readonly questions = computed<readonly SelectionQuestion[]>(() => this.result()?.questions ?? []);
+
+  /** The function picker stays while the backend asked for it or resolved with one. */
+  readonly asksFunction = computed(
+    () =>
+      this.questions().some(question => question.id === EXECUTION_FUNCTION_QUESTION) ||
+      (this.state() === 'answered' && this.result()?.executionFunction != null),
+  );
+
+  /**
+   * Why a technology cannot be ticked, or null when it can. The current challenge type never
+   * disables it: ticking a technology that needs another type moves the type (see `toggle`).
+   */
+  disabledReason(option: TechnologyOption): string | null {
+    return unavailableReasonOf(option);
+  }
+
+  /** Whether the type takes a single language and this entry is not one (a framework, H2). */
+  notStandaloneForType(option: TechnologyOption): boolean {
+    return this.singleTechnology() && !isStandaloneLanguage(option);
+  }
+
+  /**
+   * Ticks or unticks one technology; the answer to a function question never outlives its pick.
+   * Ticking one the current challenge type does not accept (SQL under algorithms) moves the type to
+   * one it does, so the pick and the type are chosen together instead of blocking each other. Under
+   * a type that takes a single language, ticking one replaces the pick, and a standalone language
+   * never moves the type: SQL there is the language of the file, not a SQL query challenge.
+   */
+  toggle(id: string, checked: boolean): void {
+    const next = new Set(this.picked());
+    if (checked) {
+      next.add(id);
+      const option = this.options().find(entry => entry.id === id);
+      const current = this.challengeType();
+      const keepsInlineType =
+        option != null && this.singleTechnology() && isStandaloneLanguage(option);
+      const compatible = option && !keepsInlineType ? compatibleTypeOf(option, current) : null;
+      if (compatible && compatible !== current) this.challengeType.set(compatible);
+      if (this.singleTechnology()) {
+        next.clear();
+        next.add(id);
+      }
+    } else {
+      next.delete(id);
+    }
+    this.droppedIds.set([]);
+    this.picked.set(next);
+    this.answer.set(null);
+  }
+
+  /**
+   * Answers a question whose options are catalog technologies (the backend that hosts a frontend
+   * or a persistence) by ticking the one the author chose; the backend judges the new pick again.
+   */
+  answerWithTechnology(id: string): void {
+    this.toggle(id, true);
+  }
+
+  /** Answers the function question of a standalone JavaScript pick. */
+  chooseFunction(value: ExecutionFunction): void {
+    this.answer.set(value);
+  }
+
+  /** Replaces the pick, for a challenge that was already saved with technologies. */
+  replace(ids: readonly string[]): void {
+    this.picked.set(new Set(ids));
+    this.droppedIds.set([]);
+    this.answer.set(null);
+  }
+
+  /** Asks again after a failed request. */
+  retry(): void {
+    this.resolution.reload();
+  }
+}

@@ -30,7 +30,11 @@
           <app-help-hint [topic]="help.invitationCode" />
         </div>
         <div class="invitation-row">
-          <app-invitation-code-chip [code]="invitationCode()" layout="inline" />
+          <app-invitation-code-chip
+            [code]="invitationCode()"
+            layout="inline"
+            (copyFailed)="onCodeCopyFailed()"
+          />
           @if (canWrite()) {
             <generic-dropdown
               [label]="'courses.participants.manageCode' | t"
@@ -40,9 +44,6 @@
             />
           }
         </div>
-        @if (regenerateCodeError()) {
-          <p class="invitation-error" role="alert">{{ regenerateCodeError() }}</p>
-        }
       </section>
     }
   </div>
@@ -155,17 +156,6 @@
         </div>
       </section>
 
-      @if (actionError()) {
-        <generic-callout tone="danger">
-          <div class="alert-row">
-            <span>{{ actionError() }}</span>
-            <generic-button variant="quiet" size="sm" (click)="dismissActionError()">
-              {{ 'common.actions.close' | t }}
-            </generic-button>
-          </div>
-        </generic-callout>
-      }
-
       @let initialLoading = isLoading() && paginatedParticipants().length === 0;
       <p class="tpi-sr-only" role="status">
         {{ initialLoading ? ('courses.participants.loading' | t) : '' }}
@@ -187,11 +177,39 @@
           <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
         </div>
       } @else if (hasError() && paginatedParticipants().length === 0) {
-        <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
+        <app-error-state
+          [title]="errorTitle()"
+          [description]="errorMessage()"
+          [retryLabel]="canRetryLoad() ? ('common.actions.retry' | t) : null"
+          (retry)="reloadParticipants()"
+        />
       } @else {
+        @if (canWrite() && selectedParticipantIds().length > 0) {
+          <div
+            class="bulk-actions-bar"
+            role="toolbar"
+            [attr.aria-label]="'courses.participants.bulkAria' | t"
+          >
+            <div class="bulk-actions-info">
+              <generic-badge tone="neutral">
+                {{
+                  'courses.participants.bulkSelected'
+                    | t: { count: selectedParticipantIds().length }
+                }}
+              </generic-badge>
+            </div>
+            <div class="bulk-actions-controls">
+              <generic-button variant="ghost" size="sm" (click)="clearSelection()">
+                {{ 'courses.participants.bulkClear' | t }}
+              </generic-button>
+            </div>
+          </div>
+        }
+
         <app-cohort-participants-table
           [participants]="paginatedParticipants()"
           [availableGroups]="availableGroups()"
+          [selectedIds]="selectedParticipantIds()"
           [currentUserId]="currentUserId()"
           [currentUserRole]="currentUserRole()"
           [page]="page()"
@@ -212,6 +230,7 @@
               ? 'courses.participants.noMatchesDescription'
               : 'courses.participants.emptyDescription'
           "
+          (selectionChange)="onSelectionChange($event)"
           (sortChange)="onSortChange($event)"
           (pageChange)="onPageChange($event)"
           (changeRole)="onDirectRoleChange($event)"
@@ -323,7 +342,7 @@
           [title]="'courses.participants.reactivateTitle' | t"
           [confirmLabel]="
             (isSubmittingReactivation()
-              ? 'courses.settings.saving'
+              ? 'common.actions.saving'
               : 'courses.participants.confirmReactivate'
             ) | t
           "
@@ -369,8 +388,19 @@
 
   @if (isImportModalOpen()) {
     <app-roster-upload-modal
-      [cohortId]="effectiveCohortId()"
-      (completed)="onUploadCompleted($event)"
+      [readOnly]="!canWrite()"
+      [manualSubmitting]="upload.isManualSubmitting()"
+      [manualError]="upload.manualError()"
+      [manualSuccess]="upload.manualSuccess()"
+      [manualResult]="upload.manualResult()"
+      [csvSubmitting]="upload.isCsvSubmitting()"
+      [csvError]="upload.csvError()"
+      [csvSuccess]="upload.csvSuccess()"
+      [csvSummary]="upload.csvSummary()"
+      (manualSubmitted)="submitManual($event)"
+      (csvSubmitted)="submitCsv($event)"
+      (summaryDismissed)="upload.clearCsvSummary()"
+      (fileChanged)="upload.clearCsvMessages()"
       (cancelled)="closeImportModal()"
     />
   }

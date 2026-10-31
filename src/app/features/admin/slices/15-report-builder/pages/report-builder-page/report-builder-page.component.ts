@@ -27,11 +27,14 @@ import { SystemSettingsService } from '../../../../../../core/config/system-sett
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
+import { ChallengeLookupService } from '../../../../data-access/challenge-lookup.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import {
   ReportConfig,
+  ReportDimension,
   ReportRunRequest,
+  ReportRunResponse,
   ReportTemplate,
 } from '../../../../data-access/reports.models';
 import {
@@ -85,7 +88,7 @@ const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
   templateUrl: './report-builder-page.component.html',
   styleUrl: './report-builder-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [CourseLookupService],
+  providers: [ChallengeLookupService, CourseLookupService],
 })
 export class ReportBuilderPageComponent {
   private readonly systemSettings = inject(SystemSettingsService);
@@ -95,9 +98,13 @@ export class ReportBuilderPageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly courses = inject(CourseLookupService);
+  protected readonly challenges = inject(ChallengeLookupService);
 
   /** Only ADMIN may leave the course empty and read the whole platform. */
   readonly requiresCourse = !this.permissions.can('editGlobalConfig');
+
+  /** Templates are written with `backoffice.reports.write`; the builder itself opens with the read. */
+  readonly canSaveTemplates = this.permissions.can('saveReportTemplates');
 
   /** Report files are generated on the server for the whole platform, so only an ADMIN asks for them. */
   readonly canExportReports = !this.requiresCourse;
@@ -132,6 +139,15 @@ export class ReportBuilderPageComponent {
   /** Last successful page; undefined while nothing ran or the last run failed. */
   readonly result = computed(() =>
     this.runResource.hasValue() ? this.runResource.value() : undefined,
+  );
+
+  /**
+   * Definition of the report on display: the one the last successful run was made with. Null while
+   * nothing ran, while a run is going and after one failed, because then no report is on screen.
+   * The export tab runs it again to build the file.
+   */
+  readonly displayedConfig = computed(() =>
+    this.result() ? (this.runRequest()?.config ?? null) : null,
   );
 
   /**
@@ -190,21 +206,23 @@ export class ReportBuilderPageComponent {
   });
 
   constructor() {
+    // The rows only carry the ids of courses and challenges; their names are looked up apart.
+    // A challenge title comes from the T03 preview, which asks `engine-challenge.challenge.read`:
+    // without it every lookup would answer 403, so the cells keep their placeholder instead.
     effect(() => {
       const res = this.result();
-      if (!res?.groupBy.includes('COURSE')) {
-        return;
-      }
-      const ids = new Set<string>();
-      for (const row of res.rows) {
-        const courseId = row.dimensions?.COURSE?.trim();
-        if (courseId) {
-          ids.add(courseId);
+      const courseIds = dimensionIds(res, 'COURSE');
+      const challengeIds = this.permissions.can('previewChallenges')
+        ? dimensionIds(res, 'CHALLENGE')
+        : new Set<string>();
+      untracked(() => {
+        if (courseIds.size > 0) {
+          this.courses.request(courseIds);
         }
-      }
-      if (ids.size > 0) {
-        untracked(() => this.courses.request(ids));
-      }
+        if (challengeIds.size > 0) {
+          this.challenges.request(challengeIds);
+        }
+      });
     });
   }
 
@@ -222,6 +240,9 @@ export class ReportBuilderPageComponent {
   }
 
   onTemplateSaveRequested(request: TemplateSaveRequest): void {
+    if (!this.canSaveTemplates) {
+      return;
+    }
     this.saving.set(true);
     this.savedTemplateName.set(null);
     this.saveFailure.set(null);
@@ -257,6 +278,27 @@ export class ReportBuilderPageComponent {
     const messageKey = status === null ? undefined : SAFE_STATUS_MESSAGE_KEYS[status];
     return this.i18n.t(messageKey ?? fallbackKey);
   }
+}
+
+/**
+ * The distinct, trimmed values of a dimension in the rows of a run; empty when there is no run or
+ * the run is not grouped by that dimension.
+ */
+function dimensionIds(
+  res: ReportRunResponse | undefined,
+  dimension: ReportDimension,
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  if (!res?.groupBy.includes(dimension)) {
+    return ids;
+  }
+  for (const row of res.rows) {
+    const id = row.dimensions?.[dimension]?.trim();
+    if (id) {
+      ids.add(id);
+    }
+  }
+  return ids;
 }
 
 /**

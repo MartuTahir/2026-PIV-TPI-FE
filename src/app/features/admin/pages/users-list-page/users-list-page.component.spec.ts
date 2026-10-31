@@ -8,6 +8,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { API } from '../../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AdminUser } from '../../data-access/admin-users.model';
@@ -43,6 +44,7 @@ describe('UsersListPageComponent', () => {
   let fixture: ComponentFixture<UsersListPageComponent>;
   let http: HttpTestingController;
   let routerNavigateSpy: MockInstance<Router['navigate']>;
+  let routerNavigateByUrlSpy: MockInstance<Router['navigateByUrl']>;
   let canEdit: boolean;
   let deniedCapability: string | null;
 
@@ -78,6 +80,8 @@ describe('UsersListPageComponent', () => {
           useValue: {
             can: (capability: string): boolean => capability !== deniedCapability,
             canEditUser: (): boolean => canEdit,
+            canChangeUserRole: (): boolean => canEdit,
+            canDeactivateUser: (): boolean => canEdit,
             assignableRoles: (): string[] => ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
           },
         },
@@ -85,7 +89,9 @@ describe('UsersListPageComponent', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(UsersListPageComponent);
-    routerNavigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const router = TestBed.inject(Router);
+    routerNavigateSpy = vi.spyOn(router, 'navigate');
+    routerNavigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     fixture.detectChanges();
   });
 
@@ -185,7 +191,10 @@ describe('UsersListPageComponent', () => {
   });
 
   it('offers a retry when loading fails', async () => {
-    http.expectOne(API.users).flush('boom', { status: 500, statusText: 'Server Error' });
+    const request = http.expectOne(API.users);
+    // The callout below is the only message: the request asks for no global toast.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush('boom', { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     const text = host().textContent ?? '';
     expect(text).toContain('No pudimos cargar los usuarios');
@@ -200,6 +209,18 @@ describe('UsersListPageComponent', () => {
     expect(link?.getAttribute('href')).toBe('/profile/public/ref-24');
     // A link inside the popover's trigger button would be invalid markup.
     expect(card?.querySelector('.tpi-popover-trigger a')).toBeNull();
+  });
+
+  it('opens account access inside the active organization from the user list', async () => {
+    await load(buildUsers(5));
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/o/tup/admin/users');
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    menuItems()
+      .find(item => item.textContent?.trim() === 'Permisos de la cuenta')
+      ?.click();
+
+    expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/o/tup/admin/users/u-4/access');
   });
 
   describe('profile photos', () => {
@@ -310,13 +331,13 @@ describe('UsersListPageComponent', () => {
     expect(titles[0].closest('.visually-hidden')).not.toBeNull();
   });
 
-  it('offers only the profile in the menu of a user the session cannot edit', async () => {
+  it('offers profile and readable access without mutation actions for a user the session cannot edit', async () => {
     canEdit = false;
     await load(buildUsers(5));
     rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
     const items = menuItems().map(item => item.textContent?.trim());
-    expect(items).toEqual(['Ver perfil']);
+    expect(items).toEqual(['Ver perfil', 'Permisos de la cuenta']);
   });
 
   it('offers profile, role and delete in the menu of a user the session can edit', async () => {
@@ -324,7 +345,7 @@ describe('UsersListPageComponent', () => {
     rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
     const items = menuItems().map(item => item.textContent?.trim());
-    expect(items).toEqual(['Ver perfil', 'Cambiar rol', 'Eliminar']);
+    expect(items).toEqual(['Ver perfil', 'Permisos de la cuenta', 'Cambiar rol', 'Eliminar']);
   });
 
   it('opens the delete confirmation as a modal over the list', async () => {

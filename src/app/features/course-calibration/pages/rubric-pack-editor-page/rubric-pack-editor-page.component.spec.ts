@@ -346,4 +346,66 @@ describe('RubricPackEditorPageComponent', () => {
 
     expect(host.textContent).toContain('courses.calibration.packs.loadError');
   });
+  describe('leaving with unsaved edits', () => {
+    it('leavesRightAwayWithoutEdits', () => {
+      render();
+
+      expect(page.canLeave()).toBe(true);
+    });
+
+    it('asksBeforeLeavingWithEditsAndStaysWhenTheTeacherCancels', async () => {
+      const host = render();
+      page.setName('Pack editado');
+
+      const answer = page.canLeave();
+      fixture.detectChanges();
+      expect(answer).toBeInstanceOf(Promise);
+      const dialog = host.querySelector('[role="alertdialog"]');
+      expect(dialog?.textContent).toContain('courses.calibration.leave.title');
+
+      page.stayOnPage();
+      await expect(answer).resolves.toBe(false);
+      expect(page.name()).toBe('Pack editado');
+    });
+
+    it('leavesWhenTheTeacherConfirms', async () => {
+      render();
+      page.setWeight(0, '55');
+
+      const answer = page.canLeave();
+      page.leavePage();
+
+      await expect(answer).resolves.toBe(true);
+    });
+
+    it('aSavedDraftLeavesWithoutAsking', () => {
+      render();
+      page.setName('Pack nuevo');
+
+      page.save();
+
+      expect(page.canLeave()).toBe(true);
+    });
+
+    it('asksTheBrowserBeforeClosingTheTabWithEdits', () => {
+      render();
+      const clean = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      page.setName('Pack editado');
+      const dirty = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(dirty);
+      expect(dirty.defaultPrevented).toBe(true);
+    });
+
+    it('aRetiredPackLeavesWithoutAsking', () => {
+      render();
+      page.setName('Pack editado');
+
+      page.confirmRemove();
+
+      expect(page.canLeave()).toBe(true);
+    });
+  });
 });

@@ -84,9 +84,8 @@ describe('CourseAgentPanelComponent', () => {
 
     expect(resource.value().enabled).toBe(false);
     expect(fixture.componentInstance.saving()).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(
-      'No se pudo cambiar el agente del curso. Probá de nuevo.',
-    );
+    // The request is not quiet: the global toast tells why, so the panel adds nothing.
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('shows a skeleton, not an "off" switch, and ignores changes while it reads', () => {

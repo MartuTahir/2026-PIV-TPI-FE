@@ -43,6 +43,7 @@ import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 import { registerPracticalRubricMock } from './practical-rubric-api.mjs';
+import { registerPracticalReviewMock } from './practical-review-api.mjs';
 import { registerTheoryCorrectionsMock } from './theory-corrections-api.mjs';
 import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
@@ -175,9 +176,12 @@ const CALIBRATION_WIRE =
   /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
+// The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
+const SANDBOX_PROFILES_WIRE = /^\/api\/sandbox\/grading\/profiles$/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
+  if (SANDBOX_PROFILES_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -884,6 +888,11 @@ if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
 }
 // Always on (routes only): rubric tab preview, see mock-server/practical-rubric-api.mjs and PROXY.md.
 registerPracticalRubricMock(app, { requireSession });
+
+// Opt-in: PRACTICAL_REVIEW_MOCK=1 provides a corrected attempt for the practical review screen.
+if (process.env.PRACTICAL_REVIEW_MOCK === '1') {
+  registerPracticalReviewMock(app, { requireSession });
+}
 
 // Opt-in: THEORY_CORRECTIONS_MOCK=1 (see mock-server/theory-corrections-api.mjs).
 if (process.env.THEORY_CORRECTIONS_MOCK === '1') {

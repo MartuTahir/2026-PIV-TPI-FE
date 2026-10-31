@@ -134,6 +134,57 @@ describe('ChatPanelListComponent', () => {
     expect(element.querySelector('.list-heading-online')?.textContent?.trim()).toBe('1 online');
   });
 
+  describe('online count without a directory', () => {
+    function onlineText(): string | undefined {
+      return element.querySelector('.list-heading-online')?.textContent?.trim();
+    }
+
+    it('counts the online counterparts of the direct conversations', () => {
+      fixture.componentRef.setInput(
+        'presence',
+        new Map([
+          ['u-ana', 'ONLINE'],
+          ['u-bruno', 'ONLINE'],
+        ]),
+      );
+      fixture.detectChanges();
+
+      expect(onlineText()).toBe('2 online');
+    });
+
+    it('counts a person with several conversations once and skips offline and unknown people', () => {
+      fixture.componentRef.setInput('individualRows', [
+        ...INDIVIDUAL_ROWS,
+        { ...INDIVIDUAL_ROWS[0], key: 'direct:3', target: { kind: 'direct', conversationId: '3' } },
+      ]);
+      fixture.componentRef.setInput(
+        'presence',
+        new Map([
+          ['u-ana', 'ONLINE'],
+          ['u-bruno', 'OFFLINE'],
+        ]),
+      );
+      fixture.detectChanges();
+
+      expect(onlineText()).toBe('1 online');
+    });
+
+    it('keeps the count on the group tab and never counts group rows', () => {
+      fixture.componentRef.setInput('tab', 'group');
+      fixture.componentRef.setInput('presence', new Map([['u-ana', 'ONLINE']]));
+      fixture.detectChanges();
+
+      expect(onlineText()).toBe('1 online');
+    });
+
+    it('shows 0 while nobody listed is online', () => {
+      fixture.componentRef.setInput('presence', new Map([['u-someone-else', 'ONLINE']]));
+      fixture.detectChanges();
+
+      expect(onlineText()).toBe('0 online');
+    });
+  });
+
   it('tags each person with the course they were listed under', () => {
     fixture.componentRef.setInput('directory', [
       person('u-ana', 'Ana Pérez', 'c-1', 'PIV'),
@@ -150,6 +201,32 @@ describe('ChatPanelListComponent', () => {
 
   it('lists one row per conversation and no group row in the individual tab', () => {
     expect(items().length).toBe(2);
+  });
+
+  it('marks a request the other person declined, not as waiting', () => {
+    fixture.componentRef.setInput('individualRows', [
+      { ...INDIVIDUAL_ROWS[0], title: 'Bruno Alumno', requestStatus: 'DECLINED' },
+      INDIVIDUAL_ROWS[1],
+    ]);
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('.conv-pending')).toHaveLength(0);
+    const marks = element.querySelectorAll('.conv-declined');
+    expect(marks).toHaveLength(1);
+    expect(marks[0].textContent?.trim()).toBe('Rechazada');
+  });
+
+  it('marks the rooms still waiting for the other person to accept', () => {
+    fixture.componentRef.setInput('individualRows', [
+      { ...INDIVIDUAL_ROWS[0], title: 'Bruno Alumno', requestStatus: 'PENDING' },
+      INDIVIDUAL_ROWS[1],
+    ]);
+    fixture.detectChanges();
+
+    const marks = element.querySelectorAll('.conv-pending');
+    expect(marks).toHaveLength(1);
+    expect(marks[0].textContent?.trim()).toBe('Pendiente');
+    expect(items()[0].textContent).toContain('Bruno Alumno');
   });
 
   it('hides the avatar from assistive technology because the name is already read', () => {

@@ -9,16 +9,26 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericInput, GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput, GenericDrawer } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 
-/** Presentational modal that validates and emits a new cohort group name. */
+/**
+ * Presentational modal that validates and emits a new cohort group name. A name the server
+ * refuses (`nameError`) goes under the field; any other failure (`requestError`) above the form.
+ */
 @Component({
   selector: 'app-cohort-group-create-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericInput, GenericDrawer, TPipe],
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericDrawer,
+    TPipe,
+  ],
   template: `
     <form (submit)="onSubmit($event)">
       <generic-drawer
@@ -31,11 +41,16 @@ import { CohortGroup } from '../../data-access/cohort-groups.models';
         (closed)="cancelled.emit()"
       >
         <div class="form-content">
+          @if (requestError()) {
+            <generic-callout tone="danger" [live]="false">
+              <p>{{ requestError() }}</p>
+            </generic-callout>
+          }
           <generic-input
             [label]="'courses.groupCreate.name' | t"
             [placeholder]="'courses.groupCreate.namePlaceholder' | t"
             [value]="name()"
-            [error]="validationError() || requestError()"
+            [error]="validationError() || nameError()"
             [disabled]="submitting()"
             (valueChange)="name.set($event)"
           />
@@ -89,6 +104,7 @@ export class CohortGroupCreateModalComponent {
   readonly group = input<CohortGroup | null>(null);
   readonly submitting = input(false);
   readonly requestError = input('');
+  readonly nameError = input('');
   readonly saved = output<string>();
   readonly created = output<string>();
   readonly cancelled = output<void>();

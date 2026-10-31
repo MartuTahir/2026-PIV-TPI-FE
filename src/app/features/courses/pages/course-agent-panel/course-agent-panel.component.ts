@@ -23,7 +23,8 @@ import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-
 /**
  * Switch of the course @agente (2026-10-22): the teacher decides whether the agent answers the
  * mentions of the course channel and the forums. It answers only with the course material
- * that every student can see, and it is off until the teacher turns it on.
+ * that every student can see; it is on until the teacher turns it off, and then the chat and the
+ * forums stop offering it.
  */
 @Component({
   selector: 'app-course-agent-panel',
@@ -70,12 +71,12 @@ export class CourseAgentPanelComponent {
             ),
           );
         },
+        // The request is not quiet: the interceptor already shows the failure in a toast.
         error: () => {
           this.saving.set(false);
           if (this.courseId() === courseId) {
             this.setting.set(previous);
           }
-          this.toast.error(this.i18n.t('courses.aiSettings.agent.saveError'));
         },
       });
   }

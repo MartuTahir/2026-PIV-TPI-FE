@@ -46,8 +46,8 @@
     <ng-content />
     <div class="answer">
       <span class="answer-label">{{ 'manualCorrection.answer' | t }}</span>
-      @if (item().answer) {
-        <p class="answer-text">{{ item().answer }}</p>
+      @if (item().answer | openAnswerText; as answerText) {
+        <p class="answer-text">{{ answerText }}</p>
       } @else {
         <p class="answer-empty">{{ 'manualCorrection.noAnswer' | t }}</p>
       }

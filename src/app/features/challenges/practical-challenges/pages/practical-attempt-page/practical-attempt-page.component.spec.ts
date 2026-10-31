@@ -14,6 +14,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { InlineAttemptViewWire, InlineResultWire } from '../../data-access/inline-attempt.models';
 import { ChallengeType, ResolutionMode } from '../../data-access/practical-challenges.models';
+import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
@@ -71,6 +72,7 @@ describe('PracticalAttemptPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         provideRouter([]),
+        provideChallengeRetestStub(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: ToastService, useValue: toast },
       ],
@@ -225,7 +227,12 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('Empezaste a marcar un bug en la línea 2');
     lineButtons()[2].click();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Bug 1: líneas 2–3');
+    const range = (fixture.nativeElement as HTMLElement)
+      .querySelector('.ranges-item')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim();
+    expect(range).toContain('Bug 1');
+    expect(range).toContain('Líneas 2–3');
 
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     const save = http.expectOne(`${BASE}/answer`);

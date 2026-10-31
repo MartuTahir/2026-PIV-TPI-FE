@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -138,6 +138,15 @@ describe('UserRolePageComponent', () => {
     expect(buttonByLabel('Guardar rol').disabled).toBe(false);
   });
 
+  it('names the save button from the dictionary, also while it saves', () => {
+    changeRoleResult = NEVER;
+    select('PROFESSOR');
+
+    submit();
+
+    expect(buttonByLabel('Guardando…').disabled).toBe(true);
+  });
+
   it('submits exactly the selected role and returns to the users list', () => {
     select('PROFESSOR');
 
@@ -177,6 +186,11 @@ describe('UserRolePageComponent', () => {
 
     expect(roleRadio('PROFESSOR').checked).toBe(true);
     expect(roleRadio('GESTOR').checked).toBe(false);
+  });
+
+  it('explains that the role is a label and the capabilities follow the permission packs', () => {
+    expect(compiled.textContent).toContain('El rol es una etiqueta');
+    expect(compiled.textContent).toContain('paquetes de permisos');
   });
 
   it('shows the last-admin message and does not leave the page', () => {

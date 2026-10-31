@@ -1,4 +1,20 @@
-<generic-topbar class="topbar">
+<generic-topbar
+  [notificationsLabel]="'kit.topbar.notifications' | t"
+  [messagesLabel]="'kit.topbar.messages' | t"
+  [unreadLabel]="'kit.topbar.unread' | t"
+  class="topbar"
+>
+  @if (routePrefix()) {
+    <app-organization-brand
+      class="tpi-brand brand"
+      [homePath]="homePath()"
+      [customBrand]="true"
+      [organizationName]="brandName()"
+      [organizationLogoUrl]="brandLogoUrl()"
+    />
+  } @else if (logoEnabled) {
+    <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
+  }
   <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
   <generic-breadcrumb
     [items]="breadcrumb.items()"
@@ -10,37 +26,38 @@
   />
 
   <div end class="actions">
-    @if (hasChat()) {
-      <generic-popover
-        [triggerLabel]="
-          unreadTotal() > 0
-            ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
-            : (chat.labelKey | t)
-        "
-        [panelLabel]="'chat.panel.title' | t"
-        placement="bottom"
-        alignment="end"
-        [width]="384"
-        [closeOnOutsideClick]="!chatExpanded()"
-        [closeOnFocusOut]="!chatExpanded()"
-        [open]="chatPanel.isOpen()"
-        (openChange)="onChatOpenChange($event)"
-      >
-        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
-          <generic-icon name="chat" [size]="18" />
-          @if (unreadTotal() > 0) {
-            <generic-badge tone="danger" size="sm" appCountBubble corner>
-              {{ unreadLabel() }}
-            </generic-badge>
-          }
-        </span>
-        <div class="chat-panel-host">
-          <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
-        </div>
-      </generic-popover>
+    @if (hasOrganizationContext()) {
+      @if (hasChat()) {
+        <generic-popover
+          [triggerLabel]="
+            unreadTotal() > 0
+              ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
+              : (chat.labelKey | t)
+          "
+          [panelLabel]="'chat.panel.title' | t"
+          placement="bottom"
+          alignment="end"
+          [width]="384"
+          [closeOnOutsideClick]="!chatExpanded()"
+          [closeOnFocusOut]="!chatExpanded()"
+          [open]="chatPanel.isOpen()"
+          (openChange)="onChatOpenChange($event)"
+        >
+          <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+            <generic-icon name="chat" [size]="18" />
+            @if (unreadTotal() > 0) {
+              <generic-badge tone="danger" size="sm" appCountBubble corner>
+                {{ unreadLabel() }}
+              </generic-badge>
+            }
+          </span>
+          <div class="chat-panel-host">
+            <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
+          </div>
+        </generic-popover>
+      }
+      <app-notification-bell [routePrefix]="routePrefix()" />
     }
-
-    <app-notification-bell />
 
     <div class="account" #account>
       <button
@@ -99,7 +116,7 @@
 
           <ul class="menu-group" role="list">
             <li>
-              <a class="menu-item" routerLink="/profile" (click)="closeMenu()">
+              <a class="menu-item" [routerLink]="profilePath()" (click)="closeMenu()">
                 <svg class="tpi-icon" aria-hidden="true" focusable="false">
                   <use href="#nav-user" />
                 </svg>
@@ -111,7 +128,11 @@
             </li>
             @if (managesAiKeys()) {
               <li>
-                <a class="menu-item" routerLink="/profile/ai-keys" (click)="closeMenu()">
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/profile/ai-keys')"
+                  (click)="closeMenu()"
+                >
                   <generic-icon name="key" [size]="18" />
                   {{ 'navbar.account.aiKeys' | t }}
                 </a>
@@ -121,7 +142,7 @@
               <li>
                 <a
                   class="menu-item"
-                  [routerLink]="['/harbor']"
+                  [routerLink]="scopePath('/harbor')"
                   [queryParams]="{ editor: true }"
                   (click)="closeMenu()"
                 >
@@ -132,7 +153,11 @@
                 </a>
               </li>
               <li>
-                <a class="menu-item" routerLink="/accounting/inventory" (click)="closeMenu()">
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/accounting/inventory')"
+                  (click)="closeMenu()"
+                >
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-backpack" />
                   </svg>

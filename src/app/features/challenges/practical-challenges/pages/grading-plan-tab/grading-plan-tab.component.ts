@@ -63,7 +63,6 @@ import {
   PLAN_DIMENSIONS,
   PlanDimension,
   PlanPromptEntry,
-  isSamePrompt,
   GradingPlanSimulationResponse,
   PlanSimulationCaseInput,
   adjustPlanWeights,
@@ -73,7 +72,6 @@ import {
   planBase,
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
-import { JAVA_LANGUAGE } from '../../data-access/language-registry';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
@@ -93,6 +91,7 @@ import {
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
 import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
 import { GradingPlanTemplateDialogComponent } from '../../ui/grading-plan-template-dialog/grading-plan-template-dialog.component';
+import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
@@ -132,6 +131,7 @@ const DRAFT_PROMPT_DEBOUNCE_MS = 600;
     GenericTabs,
     GradingPlanAddDialogComponent,
     GradingPlanItemPanelComponent,
+    LanguageCatalogNoticeComponent,
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
     GradingPlanTemplateDialogComponent,
@@ -153,6 +153,8 @@ export class GradingPlanTabComponent {
   readonly aiOffered = computed(() => this.aiEnabled() === true);
   /** Language of the challenge; the plan only applies to it. */
   readonly language = input('JAVA');
+  /** Challenge type being authored; refactoring uses its own rubric metadata. */
+  readonly challengeType = input<string | undefined>(undefined);
 
   private readonly service = inject(GradingPlanService);
   private readonly languageCatalog = inject(LanguageCatalogService);
@@ -172,7 +174,13 @@ export class GradingPlanTabComponent {
 
   readonly ready = computed(() => this.state.hasValue());
   readonly loadFailed = computed(() => !!this.state.error());
-  readonly loading = computed(() => !this.ready() && !this.loadFailed());
+  /** Without the language catalog the plan's dimensions are unknown: nothing is assumed or saved. */
+  readonly catalogFailed = computed(() => this.languageCatalog.failed());
+  readonly loading = computed(
+    () =>
+      (!this.ready() && !this.loadFailed()) ||
+      (!this.catalogFailed() && !this.languageCatalog.ready()),
+  );
   private readonly stored = computed<GradingPlanState | undefined>(() =>
     this.state.hasValue() ? this.state.value() : undefined,
   );
@@ -212,22 +220,32 @@ export class GradingPlanTabComponent {
   readonly conflictNotice = signal(false);
 
   // Language: what it weighs and which style checks it offers.
-  private readonly descriptor = computed(() => this.languageCatalog.descriptor(this.language()));
-  private readonly isJava = computed(() => this.language().toUpperCase() === 'JAVA');
-  private readonly applicableDimensions = computed<readonly string[]>(
-    () =>
-      this.descriptor()?.applicableDimensions ??
-      (this.isJava() ? JAVA_LANGUAGE.applicableDimensions : ['correctness']),
+  private readonly descriptor = computed(() => {
+    const listed = this.languageCatalog.descriptor(this.language());
+    if (!listed || this.challengeType()?.toUpperCase() !== 'REFACTORING' || !listed.refactoring) {
+      return listed;
+    }
+    return { ...listed, ...listed.refactoring };
+  });
+  /**
+   * Without a descriptor (the catalog failed or does not offer the language) what the language
+   * weighs is unknown: the saved plan is shown as stored, never reduced to correctness, and
+   * nothing can be edited or saved until the descriptor is back.
+   */
+  readonly languageKnown = computed(() => this.descriptor() !== undefined);
+  /** The plan is read-only because the language metadata is missing (not because a save is running). */
+  readonly languageLocked = computed(() => !this.languageKnown());
+  /** Display name of the challenge language, for the notice. */
+  readonly languageName = computed(() => this.languageCatalog.definition(this.language()).label);
+  private readonly applicableDimensions = computed<readonly string[] | undefined>(
+    () => this.descriptor()?.applicableDimensions,
   );
+  // Locked without a descriptor: the checks the plan already stores stay shown as chosen.
   readonly allStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.descriptor()?.availableStyleChecks ??
-      (this.isJava() ? JAVA_LANGUAGE.availableStyleChecks : []),
+    () => this.descriptor()?.availableStyleChecks ?? this.styleChecks(),
   );
   readonly defaultStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.descriptor()?.defaultStyleChecks ??
-      (this.isJava() ? JAVA_LANGUAGE.defaultStyleChecks : []),
+    () => this.descriptor()?.defaultStyleChecks ?? [],
   );
 
   // Problems.
@@ -270,9 +288,12 @@ export class GradingPlanTabComponent {
   });
   readonly isDirty = computed(() => this.pendingChanges() > 0);
   readonly isSaving = computed(() => this.saving());
+  /** Disables every control: a save is running or the language metadata is missing. */
+  readonly locked = computed(() => this.saving() || this.languageLocked());
   readonly canSaveChanges = computed(
     () =>
       this.ready() &&
+      this.languageKnown() &&
       !this.saving() &&
       this.approving() === null &&
       this.clientIssues().length === 0 &&
@@ -314,7 +335,7 @@ export class GradingPlanTabComponent {
     const items = this.draft()?.items ?? [];
     return PLAN_DIMENSIONS.map(value => ({
       value,
-      blocked: !this.applicableDimensions().includes(value.toLowerCase())
+      blocked: !this.applicableDimensions()?.includes(value.toLowerCase())
         ? 'notApplicable'
         : items.some(item => item.refType === 'DIMENSION' && item.refId === value)
           ? 'added'
@@ -430,7 +451,11 @@ export class GradingPlanTabComponent {
   );
   /** Saving as a template needs a plan the editor already accepts. */
   readonly templateSaveDisabled = computed(
-    () => !this.planValid() || this.templates.saving() || this.draft() === null,
+    () =>
+      !this.planValid() ||
+      this.templates.saving() ||
+      this.draft() === null ||
+      this.languageLocked(),
   );
   readonly deleteTitle = computed(() => {
     this.i18n.lang();
@@ -513,11 +538,19 @@ export class GradingPlanTabComponent {
     this.service.save(this.challengeId(), this.expectedCandidateId(), draft).subscribe({
       next: saved => {
         this.state.set(saved);
-        this.approveShownPrompts(saved);
         this.clearConflict();
         this.saving.set(false);
         this.serverIssues.set([]);
         this.rejectedAsWhole.set(false);
+        // A backend that does not know the teacher's rules ignores them and answers the plan it already
+        // had: say so and keep the text, instead of showing a prompt that is not the one that was written.
+        const sent = draft.promptInstructions ?? null;
+        if (sent !== null && (saved.candidate?.document.promptInstructions ?? null) !== sent) {
+          this.draft.set(draft);
+          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.notStored'));
+          options?.onSettled?.(false);
+          return;
+        }
         if (!options?.quietSuccess) {
           const active =
             !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
@@ -555,6 +588,10 @@ export class GradingPlanTabComponent {
 
   reload(): void {
     this.state.reload();
+  }
+
+  reloadLanguageCatalog(): void {
+    this.languageCatalog.reload();
   }
 
   simulate(cases: readonly PlanSimulationCaseInput[]): void {
@@ -690,6 +727,8 @@ export class GradingPlanTabComponent {
       return;
     }
     const draft = this.draft();
+    const applicable = this.applicableDimensions();
+    if (!applicable) return;
     const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
     const preset = presets.find(candidate => candidate.id === id);
     if (!draft || !preset) {
@@ -700,13 +739,7 @@ export class GradingPlanTabComponent {
       criterion => criterionSupport(criterion, this.language()).applicability !== 'NOT_APPLICABLE',
     );
     this.edit(
-      planFromPreset(
-        preset,
-        draft.language,
-        this.applicableDimensions(),
-        criteria,
-        draft.instructionSections,
-      ),
+      planFromPreset(preset, draft.language, applicable, criteria, draft.instructionSections),
     );
     this.presetKey.set(id);
     this.appliedTemplateId.set(null);
@@ -813,15 +846,32 @@ export class GradingPlanTabComponent {
   );
 
   /**
-   * The prompt review of the plan: shown while an AI item waits for approval, and only once every
-   * AI item on screen is the saved one, so what is read is what would be approved.
+   * The saved prompt of the plan, waiting for approval or already approved: shown only once every AI
+   * item on screen and the rules are the saved ones, so what is read is what would be (or was)
+   * approved. Anything else is the draft.
    */
   readonly showReview = computed(
     () =>
-      this.pendingItemIds().length > 0 &&
+      this.savedHasAi() &&
       this.reviewItems().length > 0 &&
-      this.reviewItems().every(item => this.matchesSaved(item)),
+      this.reviewItems().every(item => this.matchesSaved(item)) &&
+      (this.draft()?.promptInstructions ?? null) ===
+        (this.stored()?.candidate?.document.promptInstructions ?? null),
   );
+  /** The saved plan has criteria the AI grades, so it has a saved prompt: waiting for approval or approved. */
+  private readonly savedHasAi = computed(
+    () =>
+      this.stored()?.candidate?.document.items.some(item => item.source === 'NON_DETERMINISTIC') ??
+      false,
+  );
+  /** The prompt panel: the saved prompt to approve, or the draft while it is being written. */
+  readonly showPromptPanel = computed(() => this.showReview() || this.showDraftPreview());
+
+  /** An edit of the base rules of the prompt, made in the prompt itself. */
+  changePromptInstructions(text: string | null): void {
+    const draft = this.draft();
+    if (draft && !this.saving()) this.edit({ ...draft, promptInstructions: text });
+  }
 
   /** The prompts of the AI items, in the order of the plan. */
   readonly reviewEntries = computed<readonly PlanPromptEntry[]>(() =>
@@ -867,29 +917,6 @@ export class GradingPlanTabComponent {
       error: () => {
         this.draftLoading.set(false);
         this.draftFailed.set(true);
-      },
-    });
-  }
-
-  /**
-   * After a save that left prompts to approve: approves the ones identical to the prompt the teacher
-   * was reading, so saving and approving is one step. Any prompt that differs stays pending, to be
-   * read and approved by hand.
-   */
-  approveShownPrompts(saved: GradingPlanState): void {
-    const version = saved.candidate?.planVersionId;
-    const read = this.draftPrompts();
-    if (!version || saved.pendingPromptItemIds.length === 0 || read.length === 0) return;
-    this.service.prompts(this.challengeId(), version).subscribe({
-      next: entries => {
-        const seen = entries.filter(
-          entry =>
-            entry.prompt.approvalStatus !== 'APPROVED' &&
-            read.some(
-              shown => shown.itemId === entry.itemId && isSamePrompt(shown.prompt, entry.prompt),
-            ),
-        );
-        this.approvePrompts(seen);
       },
     });
   }
@@ -999,6 +1026,7 @@ export class GradingPlanTabComponent {
 
   /** Every edit by hand clears what the backend said about the previous version of the draft. */
   private edit(next: GradingPlanDocument): void {
+    if (this.languageLocked()) return;
     this.draft.set(next);
     this.clearSimulation();
     this.serverIssues.set([]);
@@ -1023,7 +1051,10 @@ export class GradingPlanTabComponent {
     this.promptRequest?.unsubscribe();
     const version = stored?.candidate?.planVersionId;
     this.promptsFailed.set(false);
-    if (!version || (stored?.pendingPromptItemIds.length ?? 0) === 0) {
+    const hasAi = stored?.candidate?.document.items.some(
+      item => item.source === 'NON_DETERMINISTIC',
+    );
+    if (!version || !hasAi) {
       this.prompts.set([]);
       this.promptsLoading.set(false);
       return;

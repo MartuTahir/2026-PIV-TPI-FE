@@ -1,0 +1,373 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericIcon,
+  GenericItemIcon,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTableSeparator,
+  Tone,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ChestManageService } from '../../data-access/chest-manage.service';
+import {
+  ChestPrizeResponse,
+  ChestRarity,
+  ChestStatus,
+  formatProbability,
+} from '../../data-access/chest.models';
+import { ChestPrizeGroup, chestPrizeSummary } from '../../data-access/chest-prize-groups';
+import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { chestWarningText } from '../../data-access/chest-warning.text';
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { chestErrorMessage, isMarketForbidden } from '../../data-access/market-api-error';
+import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { chestRarityLabelKey, chestRarityTone } from '../../ui/chest-rarity';
+import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+
+/** Below this width the prizes table hides its secondary columns (type and store price). */
+const NARROW_QUERY = '(width <= 640px)';
+
+/** Rarities from Legendary to Common, the order of the prize groups. */
+const RARITIES_DESC: readonly ChestRarity[] = ['LEGENDARY', 'EPIC', 'RARE', 'COMMON'];
+
+const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
+  DRAFT: 'neutral',
+  PUBLISHED: 'success',
+  DEACTIVATED: 'danger',
+};
+
+/**
+ * Container page for professor chest detail view (US-12002).
+ */
+@Component({
+  selector: 'app-chest-detail-manage-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericCard,
+    GenericConfirmModal,
+    GenericIcon,
+    GenericItemIcon,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    GenericTableSeparator,
+    ErrorStateComponent,
+    PageComponent,
+    CourseClosedNoticeComponent,
+    ManageForbiddenStateComponent,
+    TPipe,
+  ],
+  templateUrl: './chest-detail-manage-page.component.html',
+  styleUrl: './chest-detail-manage-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChestDetailManagePageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly chestService = inject(ChestManageService);
+  private readonly contextService = inject(CourseMarketContextService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  protected readonly link = injectManageMarketLink();
+
+  readonly courseId = input.required<string>();
+  readonly chestId = input.required<string>();
+
+  // Modals state
+  readonly publishModalOpen = signal(false);
+  readonly deactivateModalOpen = signal(false);
+  readonly deleteModalOpen = signal(false);
+  readonly actionInFlight = signal(false);
+
+  // Context & permissions
+  readonly closed = this.contextService.courseClosed(() => this.courseId());
+  readonly courseName = this.contextService.courseName(() => this.courseId());
+  readonly professorReadOnly = this.contextService.professorReadOnly(() => this.courseId());
+  readonly canManage = computed(
+    () =>
+      !this.closed() && !this.professorReadOnly() && this.permissions.can('manageCourseCatalog'),
+  );
+
+  // Chest resource
+  readonly chestResource = this.chestService.chest(
+    () => this.courseId(),
+    () => this.chestId(),
+  );
+
+  readonly chest = computed(() => this.chestResource.value());
+
+  readonly forbidden = computed(() => isMarketForbidden(this.chestResource.error()));
+
+  protected readonly loadErrorMessage = computed(() => {
+    const error = this.chestResource.error();
+    return error
+      ? chestErrorMessage(
+          this.i18n,
+          error,
+          this.i18n.t('marketplace.chests.manage.loadFailedTitle'),
+        )
+      : null;
+  });
+
+  /** Warnings in the professor's own words, naming the prize that causes each one. */
+  protected readonly warningTexts = computed(() => {
+    const chest = this.chest();
+    return chest ? chest.warnings.map(w => chestWarningText(w, chest.prizes, this.i18n)) : [];
+  });
+
+  protected readonly pageTitle = computed(
+    () => this.chest()?.name ?? this.i18n.t('marketplace.chests.manage.detail.titleFallback'),
+  );
+
+  protected readonly statusTone = computed<Tone>(() => {
+    const status = this.chest()?.status;
+    return status ? (STATUS_TONES[status] ?? 'neutral') : 'neutral';
+  });
+
+  protected readonly limitText = computed(() => {
+    const limit = this.chest()?.purchaseLimit;
+    if (!limit) {
+      return this.i18n.t('marketplace.chests.manage.detail.unlimited');
+    }
+    const period = this.i18n.t(`marketplace.chests.manage.period.${limit.period}`);
+    return this.i18n.t('marketplace.chests.manage.detail.limitText', {
+      max: limit.maxPerStudent,
+      period,
+    });
+  });
+
+  protected readonly editLink = computed(() =>
+    this.link(this.courseId(), 'chests', this.chestId(), 'edit'),
+  );
+
+  /** Prizes grouped by rarity and the average value of a draw; the page only paints it. */
+  protected readonly prizeSummary = computed(() => {
+    const chest = this.chest();
+    return chest ? chestPrizeSummary(chest) : null;
+  });
+
+  /** "6 premios en 3 rarezas". */
+  protected readonly prizesValue = computed(() => {
+    const chest = this.chest();
+    const groups = this.prizeSummary()?.groups.length ?? 0;
+    if (!chest) {
+      return '';
+    }
+    return this.i18n.t('marketplace.chests.manage.detail.groups.prizesInRarities', {
+      prizes: chestPrizeCountText(chest.prizes.length, this.i18n),
+      rarities:
+        groups === 1
+          ? this.i18n.t('marketplace.chests.manage.detail.groups.raritiesOne')
+          : this.i18n.t('marketplace.chests.manage.detail.groups.raritiesMany', { count: groups }),
+    });
+  });
+
+  protected readonly priceValue = computed(() =>
+    formatCoinAmount(this.i18n, this.chest()?.coinPrice ?? 0),
+  );
+
+  /** Average value in coins and against the price, or null when there is no draw to average. */
+  protected readonly averageView = computed(() => {
+    const average = this.prizeSummary()?.average;
+    if (!average) {
+      return null;
+    }
+    return {
+      value: formatCoinAmount(this.i18n, average.valueHundredths / 100),
+      ofPrice: this.i18n.t('marketplace.chests.manage.detail.groups.averageOfPrice', {
+        percent: formatProbability(average.percentOfPriceHundredths / 100, this.i18n.locale()),
+      }),
+      abovePrice: average.abovePrice,
+    };
+  });
+
+  /** The four weights from Legendary to Common, named, so no number stands alone. */
+  protected readonly weightsValue = computed(() => {
+    const weights = this.chest()?.rarityWeights;
+    if (!weights) {
+      return '';
+    }
+    const byRarity: Record<ChestRarity, number> = {
+      LEGENDARY: weights.legendary,
+      EPIC: weights.epic,
+      RARE: weights.rare,
+      COMMON: weights.common,
+    };
+    return RARITIES_DESC.map(r => `${this.rarityLabel(r)} ${byRarity[r]}`).join(' · ');
+  });
+
+  private readonly groupsByRarity = computed(
+    () => new Map((this.prizeSummary()?.groups ?? []).map(g => [g.rarity, g])),
+  );
+
+  private readonly prizesById = computed(
+    () => new Map((this.chest()?.prizes ?? []).map(p => [p.prizeId, p])),
+  );
+
+  /** One separator row per rarity group, followed by its prizes. */
+  protected readonly prizeRows = computed<GenericTableRow[]>(() =>
+    (this.prizeSummary()?.groups ?? []).flatMap(group => [
+      { id: `group-${group.rarity}`, group: group.rarity },
+      ...group.prizes.map(prize => ({
+        id: `prize-${prize.prizeId}`,
+        prizeId: prize.prizeId,
+        name: prize.name,
+        type: this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`),
+        value: formatCoinAmount(this.i18n, prize.itemValue),
+        probability: this.probabilityText(prize.probability),
+      })),
+    ]),
+  );
+
+  protected readonly prizeColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'name', header: this.i18n.t('marketplace.chests.manage.detail.groups.columnPrize') },
+    {
+      key: 'type',
+      header: this.i18n.t('marketplace.chests.manage.detail.groups.columnType'),
+      priority: 'secondary',
+    },
+    {
+      key: 'value',
+      header: this.i18n.t('marketplace.chests.manage.detail.groups.columnValue'),
+      align: 'right',
+      priority: 'secondary',
+    },
+    {
+      key: 'probability',
+      header: this.i18n.t('marketplace.chests.manage.detail.groups.columnProbability'),
+      align: 'right',
+    },
+  ]);
+
+  protected readonly prizeCount = computed(() => this.chest()?.prizes.length ?? 0);
+
+  protected readonly isSeparatorRow = (row: GenericTableRow): boolean => row['group'] != null;
+
+  /** Phones hide the secondary columns instead of scrolling the table sideways. */
+  protected readonly narrow = signal(false);
+
+  constructor() {
+    const media = globalThis.matchMedia?.(NARROW_QUERY);
+    if (media) {
+      this.narrow.set(media.matches);
+      const onChange = (event: MediaQueryListEvent): void => this.narrow.set(event.matches);
+      media.addEventListener('change', onChange);
+      inject(DestroyRef).onDestroy(() => media.removeEventListener('change', onChange));
+    }
+  }
+
+  protected groupOf(row: GenericTableRow): ChestPrizeGroup<ChestPrizeResponse> | undefined {
+    return this.groupsByRarity().get(row['group'] as ChestRarity);
+  }
+
+  protected prizeOf(row: GenericTableRow): ChestPrizeResponse | undefined {
+    return this.prizesById().get(row['prizeId'] as number);
+  }
+
+  /** "Peso 25 · 25 % del sorteo", or that a rarity with weight 0 never comes out. */
+  protected groupShareText(group: ChestPrizeGroup<ChestPrizeResponse>): string {
+    return group.drawable
+      ? this.i18n.t('marketplace.chests.manage.detail.groups.share', {
+          weight: group.weight,
+          share: formatProbability(group.shareHundredths / 100, this.i18n.locale()),
+        })
+      : this.i18n.t('marketplace.chests.manage.detail.groups.notDrawn');
+  }
+
+  protected rarityTone(rarity: ChestRarity): Tone {
+    return chestRarityTone(rarity);
+  }
+
+  protected probabilityText(probability: number): string {
+    return formatProbability(probability, this.i18n.locale());
+  }
+
+  protected rarityLabel(rarity: ChestRarity): string {
+    return this.i18n.t(chestRarityLabelKey(rarity));
+  }
+
+  onPublish(): void {
+    this.actionInFlight.set(true);
+    this.chestService.publish(this.courseId(), this.chestId()).subscribe({
+      next: () => {
+        this.actionInFlight.set(false);
+        this.publishModalOpen.set(false);
+        this.toast.show(
+          'success',
+          this.i18n.t('marketplace.chests.manage.detail.publishedSuccess'),
+        );
+        this.chestResource.reload();
+      },
+      error: err => {
+        this.actionInFlight.set(false);
+        this.toast.show('error', chestErrorMessage(this.i18n, err));
+      },
+    });
+  }
+
+  onDeactivate(): void {
+    this.actionInFlight.set(true);
+    this.chestService.deactivate(this.courseId(), this.chestId()).subscribe({
+      next: () => {
+        this.actionInFlight.set(false);
+        this.deactivateModalOpen.set(false);
+        this.toast.show(
+          'success',
+          this.i18n.t('marketplace.chests.manage.detail.deactivatedSuccess'),
+        );
+        this.chestResource.reload();
+      },
+      error: err => {
+        this.actionInFlight.set(false);
+        this.toast.show('error', chestErrorMessage(this.i18n, err));
+      },
+    });
+  }
+
+  onDelete(): void {
+    this.actionInFlight.set(true);
+    this.chestService.delete(this.courseId(), this.chestId()).subscribe({
+      next: () => {
+        this.actionInFlight.set(false);
+        this.deleteModalOpen.set(false);
+        this.toast.show('success', this.i18n.t('marketplace.chests.manage.detail.deletedSuccess'));
+        void this.router.navigate(this.link(this.courseId(), 'chests'));
+      },
+      error: err => {
+        this.actionInFlight.set(false);
+        this.toast.show('error', chestErrorMessage(this.i18n, err));
+      },
+    });
+  }
+}

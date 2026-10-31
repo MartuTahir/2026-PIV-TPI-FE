@@ -33,15 +33,14 @@
       </dl>
     }
 
-    <section class="rules" aria-labelledby="about-rules-title">
-      <h3 class="rules-title" id="about-rules-title">
-        <generic-icon name="scroll" [size]="18" aria-hidden="true" />
-        {{ 'community.about.rules.title' | t }}
-        <generic-badge tone="neutral" size="sm">
-          {{ 'community.about.rules.soon' | t }}
-        </generic-badge>
-      </h3>
-      <p class="rules-body">{{ 'community.about.rules.placeholder' | t }}</p>
-    </section>
+    @if (description()?.trim(); as desc) {
+      <section class="rules" aria-labelledby="about-rules-title">
+        <h3 class="rules-title" id="about-rules-title">
+          <generic-icon name="scroll" [size]="18" aria-hidden="true" />
+          {{ 'community.about.rules.title' | t }}
+        </h3>
+        <p class="rules-body">{{ desc }}</p>
+      </section>
+    }
   </div>
 </generic-section-card>

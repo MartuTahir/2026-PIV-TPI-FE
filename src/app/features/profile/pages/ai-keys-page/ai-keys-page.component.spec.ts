@@ -3,14 +3,14 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
-import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import { AiKeysPageComponent } from './ai-keys-page.component';
 import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
 
 describe('AiKeysPageComponent', () => {
   it('showsMyPersonalKeysInMyAccount', () => {
-    const cardsResource = vi.fn((_scope: () => unknown) => fakeResource<readonly never[]>([]));
+    const cardsResource = vi.fn((_scope: () => unknown) => fakeHttpResource<readonly never[]>([]));
     TestBed.configureTestingModule({
       imports: [AiKeysPageComponent],
       providers: [
@@ -19,8 +19,8 @@ describe('AiKeysPageComponent', () => {
           provide: LlmProvidersService,
           useValue: {
             cardsResource,
-            protocolsResource: vi.fn(() => fakeResource<readonly never[]>([])),
-            statusResource: vi.fn(() => fakeResource(undefined)),
+            protocolsResource: vi.fn(() => fakeHttpResource<readonly never[]>([])),
+            statusResource: vi.fn(() => fakeHttpResource(undefined)),
             testExisting: vi.fn(),
           },
         },

@@ -8,13 +8,6 @@
   gap: var(--page-gap);
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .page-head {
   display: flex;
   flex-wrap: wrap;
@@ -48,6 +41,12 @@
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text-secondary);
   white-space: nowrap;
+}
+
+/* A reference parameter the registry does not hold yet: no value to show. */
+.param-missing {
+  color: var(--tpi-text-secondary);
+  font-style: italic;
 }
 
 .param-key.is-editing {

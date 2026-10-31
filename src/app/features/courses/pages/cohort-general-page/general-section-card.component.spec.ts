@@ -15,6 +15,7 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
+import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -458,6 +459,32 @@ describe('GeneralSectionCardComponent', () => {
     expect(details?.open).toBe(false);
   });
 
+  it('opens a unit of its own roadmap that waits for a node draft, so the node dialog comes back', () => {
+    TestBed.inject(NodeDraftStorage).save({
+      unitId: SECTION.id,
+      courseSectionId: '',
+      intent: 'challenge',
+      knownIds: [],
+      savedAt: Date.now(),
+      form: {
+        heading: 'roadmapNodes.newChallengeHeading',
+        title: 'Bucles',
+        description: '',
+        url: '',
+        isMandatory: true,
+        nodeType: 'theoretical-challenge',
+      },
+    });
+    fixture = TestBed.createComponent(GeneralSectionCardComponent);
+    fixture.componentRef.setInput('section', SECTION);
+    fixture.componentRef.setInput('position', 0);
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+    TestBed.inject(NodeDraftStorage).clear();
+  });
+
   it('preserves user collapsed state when section input is updated', () => {
     fixture.detectChanges();
     fixture.componentInstance.setSectionExpanded({
@@ -673,15 +700,17 @@ describe('GeneralSectionCardComponent', () => {
       expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'visibility', 'delete']);
     });
 
-    it('offers resource, challenge, and subsection in roadmapOnly mode', () => {
+    it('offers the same content as the primary roadmap in roadmapOnly mode', () => {
       const items = fixture.componentInstance.contentActionItems(true);
       expect(items.map(item => item.id)).toEqual([
         'add-resource',
+        'add-repository',
         'add-challenge',
         'add-subsection',
       ]);
       expect(items.map(item => item.label)).toEqual([
         'Actividad o recurso',
+        'Repositorio de GitHub',
         'Desafío',
         'Subsección',
       ]);

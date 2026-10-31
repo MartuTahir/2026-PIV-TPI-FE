@@ -20,6 +20,7 @@ import {
   GenericCheckbox,
   GenericCombobox,
   GenericComboboxOption,
+  GenericConfirmModal,
   GenericDataList,
   GenericDrawer,
   GenericInput,
@@ -92,6 +93,7 @@ function stringifyDefaultValue(value: unknown): string {
     GenericCallout,
     GenericCheckbox,
     GenericCombobox,
+    GenericConfirmModal,
     GenericDataList,
     GenericDrawer,
     GenericInput,
@@ -132,6 +134,9 @@ export class ParameterCreateDrawerComponent {
   readonly retryCapabilities = output<void>();
 
   readonly currentStep = signal<number>(0);
+
+  /** The "leave without saving?" question is open. */
+  readonly confirmingDiscard = signal(false);
 
   readonly selectedCapabilityKey = signal<string>(MANUAL_CAPABILITY);
 
@@ -281,6 +286,10 @@ export class ParameterCreateDrawerComponent {
   readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');
+  readonly hasDeclaredLimits = computed(() => {
+    const rules = this.selectedCapability()?.validation_rules;
+    return rules !== null && rules !== undefined && Object.keys(rules).length > 0;
+  });
   readonly catalogBooleanValue = signal(false);
   readonly catalogAllowsBlank = computed(
     () => this.selectedCapability()?.validation_rules?.['allow_blank'] === true,
@@ -310,27 +319,8 @@ export class ParameterCreateDrawerComponent {
     const type = VALUE_TYPE_KEYS.find(option => option.value === capability.value_type);
     return [
       {
-        label: this.i18n.t('admin.backoffice.parameters.create.keyLabel'),
-        value: capability.param_key,
-      },
-      {
         label: this.i18n.t('admin.backoffice.parameters.create.nameLabel'),
         value: capability.name,
-      },
-      {
-        label: this.i18n.t('admin.backoffice.parameters.create.descriptionLabel'),
-        value:
-          capability.description ??
-          this.i18n.t('admin.backoffice.parameters.create.catalogNoDescription'),
-        wide: true,
-      },
-      {
-        label: this.i18n.t('admin.backoffice.parameters.create.paramTypeLabel'),
-        value: this.i18n.t(
-          capability.parameter_type === 'COURSE'
-            ? 'admin.backoffice.parameters.create.paramTypes.course'
-            : 'admin.backoffice.parameters.create.paramTypes.system',
-        ),
       },
       {
         label: this.i18n.t('admin.backoffice.parameters.create.valueTypeLabel'),
@@ -358,6 +348,32 @@ export class ParameterCreateDrawerComponent {
   readonly maxItems = signal('');
 
   readonly touched = signal(false);
+
+  /** Something was typed or picked in the three steps that closing the drawer would lose. */
+  readonly hasUnsavedWork = computed(
+    () =>
+      this.currentStep() > 0 ||
+      this.selectedCapabilityKey() !== MANUAL_CAPABILITY ||
+      this.ownerMicroservice() !== 'T12_BACKOFFICE' ||
+      this.parameterType() !== this.defaultClassification() ||
+      this.valueType() !== 'INTEGER' ||
+      this.allowBlank() ||
+      this.catalogBooleanValue() ||
+      [
+        this.paramKey(),
+        this.name(),
+        this.description(),
+        this.defaultValue(),
+        this.minVal(),
+        this.maxVal(),
+        this.jsonRules(),
+        this.minLength(),
+        this.maxLength(),
+        this.pattern(),
+        this.minItems(),
+        this.maxItems(),
+      ].some(text => text.trim() !== ''),
+  );
 
   // Field type helpers
   readonly isNumericType = computed(
@@ -658,20 +674,19 @@ export class ParameterCreateDrawerComponent {
 
   readonly isStep0Valid = computed(() => {
     if (!this.ownerMicroservice()) return false;
-    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return false;
-    if (this.isCatalogMode()) {
-      return this.selectedCapability() !== undefined;
-    }
-    return true;
+    if (this.isManualMode()) return true;
+    return !this.capabilitiesLoading() && !this.capabilitiesFailed() && !!this.selectedCapability();
   });
 
   readonly isStep1Valid = computed(() => {
     if (this.isCatalogMode()) {
       return this.selectedCapability() !== undefined;
     }
-    return (
-      !this.keyError() &&
-      !this.nameError() &&
+    return !this.keyError() && !this.nameError();
+  });
+
+  readonly areManualRulesValid = computed(
+    () =>
       !this.minValError() &&
       !this.maxValError() &&
       !this.numericRangeError() &&
@@ -682,12 +697,13 @@ export class ParameterCreateDrawerComponent {
       !this.patternError() &&
       !this.minItemsError() &&
       !this.maxItemsError() &&
-      !this.itemsRangeError()
-    );
-  });
+      !this.itemsRangeError(),
+  );
 
   readonly isStep2Valid = computed(() => {
-    return this.isCatalogMode() ? !this.catalogDefaultError() : !this.defaultValueError();
+    return this.isCatalogMode()
+      ? !this.catalogDefaultError()
+      : this.areManualRulesValid() && !this.defaultValueError();
   });
 
   readonly steps = computed<GenericStep[]>(() => {
@@ -711,27 +727,24 @@ export class ParameterCreateDrawerComponent {
     ];
   });
 
-  readonly isValid = computed(() => {
-    if (this.isCatalogMode()) {
-      return this.selectedCapability() !== undefined && !this.catalogDefaultError();
+  readonly isValid = computed(
+    () => this.isStep0Valid() && this.isStep1Valid() && this.isStep2Valid(),
+  );
+
+  onValueTypeChange(value: string): void {
+    if (value === this.valueType()) return;
+    switch (value) {
+      case 'INTEGER':
+      case 'DECIMAL':
+      case 'BOOLEAN':
+      case 'STRING':
+      case 'OBJECT':
+      case 'ARRAY':
+        this.valueType.set(value);
+        this.defaultValue.set(value === 'BOOLEAN' ? 'false' : '');
+        break;
     }
-    return (
-      !this.keyError() &&
-      !this.nameError() &&
-      !this.defaultValueError() &&
-      !this.minValError() &&
-      !this.maxValError() &&
-      !this.numericRangeError() &&
-      !this.jsonRulesError() &&
-      !this.minLengthError() &&
-      !this.maxLengthError() &&
-      !this.lengthRangeError() &&
-      !this.patternError() &&
-      !this.minItemsError() &&
-      !this.maxItemsError() &&
-      !this.itemsRangeError()
-    );
-  });
+  }
 
   constructor() {
     effect(() => {
@@ -783,12 +796,31 @@ export class ParameterCreateDrawerComponent {
     }
   }
 
+  /**
+   * Cancel, and the drawer's X, Esc and backdrop: closes, or asks first when that would lose what
+   * was typed or picked in the three steps.
+   */
   onCancel(): void {
     if (this.submitting()) {
       return;
     }
+    if (this.hasUnsavedWork()) {
+      this.confirmingDiscard.set(true);
+      return;
+    }
+    this.discard();
+  }
+
+  /** "Salir sin guardar": the form is dropped and the drawer closes. */
+  discard(): void {
+    this.confirmingDiscard.set(false);
     this.resetForm();
     this.cancelled.emit();
+  }
+
+  /** "Seguir editando": the drawer stays with everything that was typed. */
+  keepEditing(): void {
+    this.confirmingDiscard.set(false);
   }
 
   onSubmit(): void {
@@ -925,7 +957,7 @@ export class ParameterCreateDrawerComponent {
     this.touched.set(false);
   }
 
-  private formatCapabilityRules(rules: Record<string, unknown> | null | undefined): string {
+  protected formatCapabilityRules(rules: Record<string, unknown> | null | undefined): string {
     if (!rules || Object.keys(rules).length === 0) {
       return this.i18n.t('admin.backoffice.parameters.create.catalogNoRules');
     }

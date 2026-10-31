@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, signal, type Signal } from '@angular/core';
+import { Component, computed, signal, type Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { NEVER, Observable } from 'rxjs';
 
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -15,13 +15,22 @@ import type {
   CohortCommunity,
   CohortMe,
   CohortPermissions,
+  ModerationActionResponse,
+  ModerationAuditQuery,
   ReportItem,
   ReportPage,
   ReportPageQuery,
 } from '../../data-access/community.models';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
 import { ModerationPageComponent } from './moderation-page.component';
+import { ModeratorsPanelComponent } from './moderators-panel/moderators-panel.component';
+
+/** Stands in for the moderators panel, which has its own spec and store. */
+@Component({ selector: 'app-community-moderators-panel', template: '' })
+class ModeratorsPanelStubComponent {}
 
 /** Every permission granted; the cases that matter switch the two the tray reads. */
 const PERMISSIONS: CohortPermissions = {
@@ -129,8 +138,10 @@ describe('ModerationPageComponent', () => {
   let fixture: ComponentFixture<ModerationPageComponent>;
   let host: HTMLElement;
   let communityStore: CommunityStore;
+  const cohortLoader = { retry: vi.fn() };
   let pageResource: PageResource;
   let pageQuery: () => ReportPageQuery | undefined;
+  let auditQuery: () => ModerationAuditQuery | undefined;
   let router: Router;
   let resolveReport: ReturnType<typeof vi.fn>;
   let moderate: ReturnType<typeof vi.fn>;
@@ -142,6 +153,7 @@ describe('ModerationPageComponent', () => {
   beforeEach(async () => {
     pageResource = fakeResource<ReportPage>();
     pageQuery = (): ReportPageQuery | undefined => undefined;
+    auditQuery = (): ModerationAuditQuery | undefined => undefined;
     resolveReport = vi.fn();
     moderate = vi.fn();
 
@@ -158,11 +170,17 @@ describe('ModerationPageComponent', () => {
               pageQuery = source;
               return pageResource;
             }),
-            moderationAuditPage: vi.fn((): FakeResource<ReportPage> => fakeResource<ReportPage>()),
+            moderationAuditPage: vi.fn(
+              (source: () => ModerationAuditQuery | undefined): FakeResource<ReportPage> => {
+                auditQuery = source;
+                return fakeResource<ReportPage>();
+              },
+            ),
             resolveReport,
             moderate,
           },
         },
+        { provide: CommunityCohortLoader, useValue: cohortLoader },
         {
           provide: MiniProfileService,
           useValue: {
@@ -170,7 +188,12 @@ describe('ModerationPageComponent', () => {
           },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(ModerationPageComponent, {
+        remove: { imports: [ModeratorsPanelComponent] },
+        add: { imports: [ModeratorsPanelStubComponent] },
+      })
+      .compileComponents();
 
     // The community access guard fills this store before the route activates; the page
     // starts while it is still resolving the caller view of the cohort.
@@ -197,11 +220,25 @@ describe('ModerationPageComponent', () => {
     return tab;
   }
 
+  function statusSelect(): HTMLSelectElement {
+    const select = host.querySelector<HTMLSelectElement>('generic-select.moderation-status select');
+    if (!select) throw new Error('Status select not rendered');
+    return select;
+  }
+
+  /** Picks a report status in the select, as the moderator would. */
+  function pickStatus(status: string): void {
+    const select = statusSelect();
+    select.value = status;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
   function callout(tone: string): HTMLElement | null {
     return host.querySelector(`generic-callout[tone="${tone}"]`);
   }
 
-  it('ends the breadcrumb with Comunidad then Moderación, with no back link', () => {
+  it('ends the breadcrumb with Comunidad then Moderación, and goes back to the community', () => {
     const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindPageCrumbs');
     TestBed.createComponent(ModerationPageComponent);
 
@@ -211,7 +248,39 @@ describe('ModerationPageComponent', () => {
       { label: 'Comunidad', path: '/courses/cohort-1/community' },
       { label: 'Moderación' },
     ]);
-    expect(host.querySelector('app-back-link')).toBeNull();
+    // The page header draws it from the parent crumb: «‹ Comunidad», read as «Volver a Comunidad».
+    fixture.detectChanges();
+    const back = host.querySelector<HTMLAnchorElement>('app-page app-back-link a');
+    expect(back?.textContent?.trim()).toBe('Comunidad');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-1/community');
+  });
+
+  it('keeps the status, page and search of the reports in the link to the thread', () => {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+    fixture.detectChanges();
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    pickStatus('RESOLVED');
+    search('spam');
+    // The pager moves to the third page (zero-based 2), as the moderator would.
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
+      .find(button => button.textContent?.trim() === '3')
+      ?.click();
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>('app-community-moderation-table generic-dropdown button')
+      ?.click();
+    fixture.detectChanges();
+    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === 'Ver hilo')
+      ?.click();
+
+    expect(navigate).toHaveBeenCalledWith(
+      '/courses/cohort-1/community/posts/post-1?from=moderation&status=RESOLVED&page=2&search=spam',
+    );
   });
 
   it('waits for the permissions with a skeleton instead of guessing', () => {
@@ -251,18 +320,129 @@ describe('ModerationPageComponent', () => {
     expect(pageQuery()).toBeUndefined();
   });
 
-  it('links to the moderators panel only for who can assign moderators', () => {
-    grant();
+  it('retries the permissions without reloading the document', () => {
+    communityStore.setLoading(false);
+    communityStore.setError('community.errorState');
+    fixture.detectChanges();
 
-    const link = host.querySelector<HTMLAnchorElement>('.moderation-head a[genericButton]');
-    expect(link?.textContent?.trim()).toBe('Gestionar moderadores');
-    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderators');
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-callout button'))
+      .find(button => button.textContent?.trim() === 'Reintentar')
+      ?.click();
+
+    expect(cohortLoader.retry).toHaveBeenCalledWith('cohort-1', null);
   });
 
-  it('hides the moderators link from who cannot assign moderators', () => {
+  it('has no button to manage moderators in the header: they are a tab of the screen', () => {
+    grant();
+
+    expect(host.querySelector('app-page .actions a, app-page .actions button')).toBeNull();
+  });
+
+  it('opens the moderators panel in the Moderadores tab, and keeps the tab in the URL', () => {
+    grant();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    tabSelector('MODERATORS').click();
+    fixture.detectChanges();
+
+    expect(tabSelector('MODERATORS').getAttribute('aria-selected')).toBe('true');
+    expect(host.querySelector('app-community-moderators-panel')).not.toBeNull();
+    expect(host.querySelector('app-community-moderation-table')).toBeNull();
+    const [, extras] = navigate.mock.calls[navigate.mock.calls.length - 1];
+    expect(extras?.replaceUrl).toBe(true);
+    expect(extras?.queryParams).toEqual(expect.objectContaining({ tab: 'moderadores' }));
+  });
+
+  describe('address', () => {
+    /** Query params of the last time the screen wrote its place into the address. */
+    function lastAddress(navigate: { mock: { calls: unknown[][] } }): Record<string, unknown> {
+      const call = navigate.mock.calls[navigate.mock.calls.length - 1];
+      return (call[1] as { queryParams: Record<string, unknown> }).queryParams;
+    }
+
+    it('writes the status, page and search of the reports, so the browser back returns to them', () => {
+      grant();
+      pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+      fixture.detectChanges();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      pickStatus('RESOLVED');
+      search('spam');
+      fixture.detectChanges();
+
+      expect(lastAddress(navigate)).toEqual(
+        expect.objectContaining({ status: 'RESOLVED', search: 'spam', tab: null }),
+      );
+    });
+
+    it('clears what belongs to another tab when the moderator changes tab', () => {
+      grant();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      pickStatus('RESOLVED');
+      search('spam');
+
+      tabSelector('AUDIT').click();
+      fixture.detectChanges();
+
+      expect(lastAddress(navigate)).toEqual(
+        expect.objectContaining({ tab: 'auditoria', status: null, search: null }),
+      );
+    });
+
+    it('does not navigate when the address already says it, nor while another navigation runs', () => {
+      grant();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fixture.detectChanges();
+      expect(navigate).not.toHaveBeenCalled();
+
+      vi.spyOn(router, 'getCurrentNavigation').mockReturnValue({} as never);
+      pickStatus('RESOLVED');
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('waits for the permissions, so a ?tab= in the link is not overwritten', () => {
+      communityStore.setLoading(true);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  it('opens the tab a link names in ?tab=, as the old moderators route does', async () => {
+    await router.navigateByUrl('/?tab=moderadores');
+    const linked = TestBed.createComponent(ModerationPageComponent);
+    communityStore.setMe(me());
+    communityStore.setLoading(false);
+    linked.detectChanges();
+
+    const element = linked.nativeElement as HTMLElement;
+    expect(element.querySelector('[data-tab-id="MODERATORS"]')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(element.querySelector('app-community-moderators-panel')).not.toBeNull();
+  });
+
+  it('falls back to the reports when ?tab= names a tab the caller cannot open', async () => {
+    await router.navigateByUrl('/?tab=moderadores');
+    const linked = TestBed.createComponent(ModerationPageComponent);
+    communityStore.setMe(me({ permissions: { ...PERMISSIONS, canAssignModerators: false } }));
+    communityStore.setLoading(false);
+    linked.detectChanges();
+
+    const element = linked.nativeElement as HTMLElement;
+    expect(element.querySelector('[data-tab-id="REPORTS"]')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(element.querySelector('app-community-moderators-panel')).toBeNull();
+  });
+
+  it('leaves the Moderadores tab out for who cannot assign moderators', () => {
     grant({ permissions: { ...PERMISSIONS, canAssignModerators: false } });
 
-    expect(host.querySelector('.moderation-head a[genericButton]')).toBeNull();
+    expect(host.querySelector('[data-tab-id="MODERATORS"]')).toBeNull();
+    expect(host.querySelector('app-community-moderators-panel')).toBeNull();
   });
 
   it('names the community of the cohort in the subtitle', () => {
@@ -277,7 +457,7 @@ describe('ModerationPageComponent', () => {
     grant();
 
     const panel = host.querySelector<HTMLElement>('[role="tabpanel"]');
-    const tab = tabSelector('PENDING');
+    const tab = tabSelector('REPORTS');
 
     expect(panel).not.toBeNull();
     expect(tab.getAttribute('aria-controls')).toBe(panel?.id ?? null);
@@ -294,23 +474,47 @@ describe('ModerationPageComponent', () => {
     expect(pager?.parentElement?.classList.contains('moderation-pagination')).toBe(false);
   });
 
-  it('offers the three statuses as tabs and asks for the pending one', () => {
+  it('offers Reportes, Auditoría and Moderadores, and opens on the reports', () => {
     grant();
 
-    expect(tabSelector('PENDING').getAttribute('aria-selected')).toBe('true');
-    expect(tabSelector('RESOLVED')).not.toBeNull();
-    expect(tabSelector('DISMISSED')).not.toBeNull();
+    const tabs = [...host.querySelectorAll('[data-tab-id]')].map(tab => tab.textContent?.trim());
+    expect(tabs).toEqual(['Reportes', 'Auditoría', 'Moderadores']);
+    expect(tabSelector('REPORTS').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('offers the three statuses in a select and asks for the pending one', () => {
+    grant();
+
+    const options = [...statusSelect().options].map(option => [option.value, option.text.trim()]);
+    expect(options).toEqual([
+      ['PENDING', 'Pendientes'],
+      ['RESOLVED', 'Resueltos'],
+      ['DISMISSED', 'Rechazados'],
+    ]);
+    expect(statusSelect().value).toBe('PENDING');
     expect(pageQuery()?.status).toBe('PENDING');
   });
 
-  it('switches the tab of the tray when the moderator picks another status', () => {
+  it('lists another status when the moderator picks it in the select', () => {
     grant();
 
-    tabSelector('RESOLVED').click();
+    pickStatus('RESOLVED');
+
+    expect(statusSelect().value).toBe('RESOLVED');
+    expect(pageQuery()?.status).toBe('RESOLVED');
+  });
+
+  it('keeps the status picked in the select after visiting the audit', () => {
+    grant();
+    pickStatus('DISMISSED');
+
+    tabSelector('AUDIT').click();
+    fixture.detectChanges();
+    tabSelector('REPORTS').click();
     fixture.detectChanges();
 
-    expect(tabSelector('RESOLVED').getAttribute('aria-selected')).toBe('true');
-    expect(pageQuery()?.status).toBe('RESOLVED');
+    expect(statusSelect().value).toBe('DISMISSED');
+    expect(pageQuery()?.status).toBe('DISMISSED');
   });
 
   it('offers the audit tab when the user has canViewAudit', () => {
@@ -319,10 +523,13 @@ describe('ModerationPageComponent', () => {
     expect(tabSelector('AUDIT')).not.toBeNull();
   });
 
-  it('hides the audit tab when canViewAudit is false', () => {
-    grant({ permissions: { ...PERMISSIONS, canViewAudit: false } });
+  it('shows the reports without a tab row when there is no other tab', () => {
+    grant({ permissions: { ...PERMISSIONS, canViewAudit: false, canAssignModerators: false } });
 
-    expect(host.querySelector('[data-tab-id="AUDIT"]')).toBeNull();
+    expect(host.querySelector('generic-tabs')).toBeNull();
+    expect(host.querySelector('[role="tabpanel"]')).toBeNull();
+    expect(statusSelect()).not.toBeNull();
+    expect(host.querySelector('app-community-moderation-table')).not.toBeNull();
   });
 
   it('switches to the audit tab and renders the audit table component', () => {
@@ -346,12 +553,29 @@ describe('ModerationPageComponent', () => {
     );
   });
 
-  it('hides the pager when every report fits on a single page', () => {
+  it('keeps the pager with a single page, so the total of reports is in sight', () => {
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     fixture.detectChanges();
 
+    expect(host.querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('leaves the pager out when there are no reports', () => {
+    grant();
+    pageResource.set({ items: [], page: 0, size: 10, total: 0 });
+    fixture.detectChanges();
+
     expect(host.querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('opens each tab with a short intro and its help, the same way in all of them', () => {
+    grant();
+    expect(host.querySelector('app-community-moderation-intro app-help-hint')).not.toBeNull();
+
+    tabSelector('AUDIT').click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-community-moderation-intro app-help-hint')).not.toBeNull();
   });
 
   it('offers the pager once the tray spills over one page', () => {
@@ -412,10 +636,22 @@ describe('ModerationPageComponent', () => {
     expect(pageResource.reload).toHaveBeenCalled();
   });
 
-  it('runs a hide decision with the reason the moderator wrote, and re-reads the tray', () => {
+  it('runs a hide decision with the reason the moderator wrote, and applies it to the tray', () => {
+    const moderated: ModerationActionResponse = {
+      targetType: 'POST',
+      targetId: 'post-1',
+      action: 'HIDE',
+      hidden: true,
+      reportId: 'report-1',
+      reportStatus: 'RESOLVED',
+    };
     moderate.mockReturnValue({
-      subscribe: (observer: { next: () => void }) => observer.next(),
+      subscribe: (observer: { next: (value: ModerationActionResponse) => void }) =>
+        observer.next(moderated),
     });
+    const applyDecision = vi
+      .spyOn(fixture.debugElement.injector.get(ModerationQueueStore), 'applyDecision')
+      .mockImplementation(() => undefined);
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     fixture.detectChanges();
@@ -448,7 +684,7 @@ describe('ModerationPageComponent', () => {
       reason: 'insultos',
       reportId: 'report-1',
     });
-    expect(pageResource.reload).toHaveBeenCalled();
+    expect(applyDecision).toHaveBeenCalledWith(report(), 'RESOLVED', true);
     expect(
       TestBed.inject(ToastService)
         .toasts()
@@ -456,10 +692,8 @@ describe('ModerationPageComponent', () => {
     ).toBe(true);
   });
 
-  it('closes a report as dismissed through the resolution endpoint, not the moderation one', () => {
-    resolveReport.mockReturnValue({
-      subscribe: (observer: { next: () => void }) => observer.next(),
-    });
+  it('sends one request when the confirm button is clicked twice before the answer', () => {
+    moderate.mockReturnValue({ subscribe: () => undefined });
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     fixture.detectChanges();
@@ -469,7 +703,44 @@ describe('ModerationPageComponent', () => {
       ?.click();
     fixture.detectChanges();
     Array.from(document.querySelectorAll<HTMLButtonElement>('.tpi-action-dropdown-item'))
-      .find(item => item.textContent?.trim() === 'Desestimar')
+      .find(item => item.textContent?.trim() === 'Ocultar')
+      ?.click();
+    fixture.detectChanges();
+    const textarea = host.querySelector<HTMLTextAreaElement>(
+      'app-community-moderation-decision-modal generic-textarea textarea',
+    );
+    if (!textarea) throw new Error('Reason textarea not rendered');
+    textarea.value = 'insultos';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const confirm = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('app-community-moderation-decision-modal button'),
+    ).find(button => button.textContent?.trim() === 'Ocultar contenido');
+    confirm?.click();
+    confirm?.click();
+
+    expect(moderate).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes a report as dismissed through the resolution endpoint, not the moderation one', () => {
+    const dismissed = report({ status: 'DISMISSED', targetHidden: false });
+    resolveReport.mockReturnValue({
+      subscribe: (observer: { next: (value: ReportItem) => void }) => observer.next(dismissed),
+    });
+    const applyDecision = vi
+      .spyOn(fixture.debugElement.injector.get(ModerationQueueStore), 'applyDecision')
+      .mockImplementation(() => undefined);
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>('app-community-moderation-table generic-dropdown button')
+      ?.click();
+    fixture.detectChanges();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.tpi-action-dropdown-item'))
+      .find(item => item.textContent?.trim() === 'Rechazar')
       ?.click();
     fixture.detectChanges();
 
@@ -484,7 +755,7 @@ describe('ModerationPageComponent', () => {
     Array.from(
       host.querySelectorAll<HTMLButtonElement>('app-community-moderation-decision-modal button'),
     )
-      .find(button => button.textContent?.trim() === 'Desestimar reporte')
+      .find(button => button.textContent?.trim() === 'Rechazar reporte')
       ?.click();
 
     expect(resolveReport).toHaveBeenCalledWith('report-1', {
@@ -492,6 +763,7 @@ describe('ModerationPageComponent', () => {
       resolutionNotes: 'no incumple',
     });
     expect(moderate).not.toHaveBeenCalled();
+    expect(applyDecision).toHaveBeenCalledWith(report(), 'DISMISSED', false);
   });
 
   it('sends the moderator to the thread of the reported question', () => {
@@ -508,7 +780,10 @@ describe('ModerationPageComponent', () => {
       .find(item => item.textContent?.trim() === 'Ver hilo')
       ?.click();
 
-    expect(navigate).toHaveBeenCalledWith('/courses/cohort-1/community/posts/post-1');
+    // The thread gets where the moderator was, for its «Volver a moderación».
+    expect(navigate).toHaveBeenCalledWith(
+      '/courses/cohort-1/community/posts/post-1?from=moderation',
+    );
   });
 
   describe('«Ver hilo» of an answer or a comment', () => {
@@ -534,7 +809,9 @@ describe('ModerationPageComponent', () => {
         report({ targetType: 'ANSWER', targetId: 'answer-9', targetPostId: 'post-7' }),
       );
 
-      expect(target).toBe('/courses/cohort-1/community/posts/post-7#answer-answer-9');
+      expect(target).toBe(
+        '/courses/cohort-1/community/posts/post-7?from=moderation#answer-answer-9',
+      );
     });
 
     it('opens the thread of the question at the reported comment', () => {
@@ -542,7 +819,9 @@ describe('ModerationPageComponent', () => {
         report({ targetType: 'COMMENT', targetId: 'comment-3', targetPostId: 'post-7' }),
       );
 
-      expect(target).toBe('/courses/cohort-1/community/posts/post-7#comment-comment-3');
+      expect(target).toBe(
+        '/courses/cohort-1/community/posts/post-7?from=moderation#comment-comment-3',
+      );
     });
 
     it('falls back to the feed when the question of the content is gone', () => {
@@ -559,8 +838,7 @@ describe('ModerationPageComponent', () => {
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     fixture.detectChanges();
 
-    tabSelector('DISMISSED').click();
-    fixture.detectChanges();
+    pickStatus('DISMISSED');
 
     expect(pageQuery()).toEqual({
       cohortId: 'cohort-1',
@@ -744,7 +1022,84 @@ describe('ModerationPageComponent', () => {
     pageResource.set({ items: [], page: 0, size: 10, total: 0 });
     fixture.detectChanges();
 
-    expect(host.querySelector('generic-empty-state')).toBeNull();
+    expect(host.querySelector('.moderation-panel > generic-empty-state')).toBeNull();
     expect(host.querySelector('app-community-moderation-table')).not.toBeNull();
+  });
+
+  describe('audit search', () => {
+    function openAudit(): void {
+      grant();
+      tabSelector('AUDIT').click();
+      fixture.detectChanges();
+    }
+
+    it('searches the audit from the second character, once the moderator stops typing', () => {
+      openAudit();
+
+      search('o');
+      expect(auditQuery()?.search).toBeUndefined();
+
+      type('ocu');
+      expect(auditQuery()?.search).toBeUndefined();
+      vi.advanceTimersByTime(ModerationPageComponent.SEARCH_DEBOUNCE_MS);
+      fixture.detectChanges();
+
+      expect(auditQuery()?.search).toBe('ocu');
+      expect(auditQuery()?.page).toBe(0);
+    });
+
+    it('searches a one-letter term at once when the moderator presses Enter', () => {
+      openAudit();
+
+      type('s');
+      submit();
+
+      expect(auditQuery()?.search).toBe('s');
+    });
+
+    it('drops the search at once with the × of the field, without waiting', () => {
+      openAudit();
+      search('sofia');
+
+      host.querySelector<HTMLButtonElement>('generic-search-field button')?.click();
+      fixture.detectChanges();
+
+      expect(auditQuery()?.search).toBeUndefined();
+      expect(host.querySelector<HTMLInputElement>('generic-search-field input')?.value).toBe('');
+    });
+
+    it('offers no reset button above the table, only in the empty state', () => {
+      openAudit();
+      search('sofia');
+
+      const buttons = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('app-community-moderation-filters button'),
+      ).map(button => button.getAttribute('aria-label') ?? button.textContent?.trim());
+      expect(buttons).toEqual(['Limpiar búsqueda']);
+    });
+
+    it('lays out both tabs the same way: the search field first, then the selects', () => {
+      grant();
+      const reportsBar = host.querySelector('app-community-moderation-filters .filters');
+      expect(reportsBar?.firstElementChild?.tagName).toBe('GENERIC-SEARCH-FIELD');
+
+      tabSelector('AUDIT').click();
+      fixture.detectChanges();
+      const auditBar = host.querySelector('app-community-moderation-filters .filters');
+      expect(auditBar?.firstElementChild?.tagName).toBe('GENERIC-SEARCH-FIELD');
+      expect(auditBar?.querySelector('generic-select')).not.toBeNull();
+    });
+
+    it('keeps the search of each tab apart', () => {
+      grant();
+      search('spam');
+
+      tabSelector('AUDIT').click();
+      fixture.detectChanges();
+
+      expect(host.querySelector<HTMLInputElement>('generic-search-field input')?.value).toBe('');
+      expect(auditQuery()?.search).toBeUndefined();
+      expect(pageQuery()?.search).toBe('spam');
+    });
   });
 });

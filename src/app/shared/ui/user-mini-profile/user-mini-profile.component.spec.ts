@@ -344,6 +344,7 @@ describe('UserMiniProfileComponent', () => {
     beforeEach(() => {
       fixture.destroy();
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
       hovered = TestBed.createComponent(HoverHost);
       hovered.detectChanges();
       router = TestBed.inject(Router);
