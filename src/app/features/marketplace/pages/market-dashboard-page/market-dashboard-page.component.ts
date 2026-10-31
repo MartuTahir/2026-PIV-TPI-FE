@@ -3,9 +3,11 @@ import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -25,6 +27,7 @@ import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { goalDeadlineState } from '../../data-access/goal-deadline';
 import { formatGoalDate } from '../../data-access/goal-student-display';
 import { itemIconOf } from '../../data-access/item-icon';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
@@ -197,10 +200,18 @@ export class MarketDashboardPageComponent {
   }));
   protected readonly chests = inject(ChestStudentService).chests(this.ownCourse);
 
+  /** Ticks so a deadline that passes while the page is open takes its auction or goal off the card. */
+  private readonly now = signal(Date.now());
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), 5000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
   /** The open auction that closes first. Without one (or while loading or failed) the card teases. */
   protected readonly featuredAuction = computed<MarketFeaturedItem | null>(() => {
     if (this.auctions.error()) return null;
-    const now = Date.now();
+    const now = this.now();
     // tpi-market sends zoneless UTC times: `Date.parse` would read them in the browser's zone.
     const endsAt = (a: { endsAt?: string | null }): number =>
       parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
@@ -226,11 +237,13 @@ export class MarketDashboardPageComponent {
     };
   });
 
-  /** The open goal that is closest to its target. */
+  /** The open goal closest to its target; once its deadline passes the card teases instead. */
   protected readonly featuredGoal = computed<MarketFeaturedItem | null>(() => {
     if (this.goals.error()) return null;
     const goal = this.goals.value()?.content?.[0];
-    if (goal?.status !== 'OPEN') return null;
+    if (goal?.status !== 'OPEN' || goalDeadlineState(goal, new Date(this.now())) === 'CLOSING') {
+      return null;
+    }
     const reward = goal.rewardItem;
     const icon = itemIconOf(reward?.itemType, reward, reward?.configuration);
     const progress = this.i18n.t('marketplace.dashboard.goalProgress', {

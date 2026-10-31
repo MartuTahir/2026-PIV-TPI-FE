@@ -331,6 +331,52 @@ describe('MarketDashboardPageComponent', () => {
     expect(goalsQuery()).toEqual({ page: 0, size: 1, statuses: ['OPEN'], sort: 'PROGRESS' });
   });
 
+  it('teases instead of featuring a goal whose deadline already passed', () => {
+    goalsValue.set({
+      content: [
+        {
+          goalId: 3,
+          title: 'Meta vencida',
+          status: 'OPEN',
+          benefitType: 'ITEM',
+          progressPercent: 90,
+          confirmedAmount: 900,
+          targetAmount: 1000,
+          closesAt: '2020-01-01T12:00:00',
+        },
+      ],
+    } as GoalPageResponse);
+    fixture.detectChanges();
+
+    const [, goals] = Array.from(element().querySelectorAll('app-market-section-card'));
+    expect(goals.querySelector('.featured-name')).toBeNull();
+    expect(goals.querySelector('.soon p')?.textContent).toContain('Juntá monedas');
+  });
+
+  it('drops an auction from its card once the clock passes its deadline', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2099-01-01T11:59:00Z'));
+      const live = TestBed.createComponent(MarketDashboardPageComponent);
+      live.componentRef.setInput('courseId', 'c-1');
+      auctionsValue.set([
+        { id: 'soon', status: 'OPEN', endsAt: '2099-01-01T12:00:00', lot: { name: 'Escudo' } },
+      ] as StudentAuctionItem[]);
+      live.detectChanges();
+      const card = (): Element =>
+        (live.nativeElement as HTMLElement).querySelector('app-market-section-card')!;
+      expect(card().querySelector('.featured-name')?.textContent?.trim()).toBe('Escudo');
+
+      vi.advanceTimersByTime(65_000);
+      live.detectChanges();
+      expect(card().querySelector('.featured-name')).toBeNull();
+      expect(card().querySelector('.soon p')?.textContent).toContain('la vas a encontrar acá');
+      live.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('draws a skeleton in each section card while its data loads, then the real content', () => {
     setFeaturedLoading(true);
     fixture.detectChanges();
