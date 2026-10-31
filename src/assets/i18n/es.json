@@ -15804,7 +15804,7 @@
       "creating": "Creando...",
       "submit": "Crear materia",
       "errors": {
-        "shortNameLength": "El nombre corto puede tener hasta 20 caracteres.",
+        "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
         "nameLength": "El nombre puede tener hasta 100 caracteres.",
         "shortDescriptionLength": "La descripción corta puede tener hasta 255 caracteres.",

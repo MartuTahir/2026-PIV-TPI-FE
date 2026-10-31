@@ -15804,7 +15804,7 @@
       "creating": "Creating...",
       "submit": "Create subject",
       "errors": {
-        "shortNameLength": "The short name can have up to 20 characters.",
+        "shortNameLength": "The short name can have up to 50 characters.",
         "nameRequired": "The name is required.",
         "nameLength": "The name can have up to 100 characters.",
         "shortDescriptionLength": "The short description can have up to 255 characters.",

@@ -1,7 +1,7 @@
 import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
 
 /** Maximum character length allowed for a course base short name / sigla. */
-export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 20;
+export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 50;
 
 /** Maximum character length allowed for a course base full name. */
 export const COURSE_BASE_NAME_MAX_LENGTH = 100;
