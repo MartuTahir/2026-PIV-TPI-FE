@@ -627,6 +627,7 @@ export class World3dService {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
   private readonly nodeBarriers = new NodeBarriers(this.scene);
+  /** Registered after asset normalization; only architecture and its indicators belong to a seal. */
   private readonly barrierTargets = new Map<string, BarrierTarget>();
   private camController: CameraController | null = null;
   private charController: CharacterController | null = null;
@@ -3706,6 +3707,7 @@ export class World3dService {
       id => this.callbacks!.isOpenNode(id),
       this.effectsOn && !this.reducedMotion,
     );
+    // These accents live outside the source GLB, so visibility must follow the same node snapshot.
     if (this.biome === 'cyberpunk') this.syncCyberpunkArchitectureFx();
   }
 

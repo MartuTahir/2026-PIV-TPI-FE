@@ -169,7 +169,7 @@ for (const [biome, label, ground, sky] of themes.filter(
       toggle();
     }
   });
-  views.push({ scene, camera, barriers, canvas, section, framing });
+  views.push({ scene, camera, barriers, canvas, section, framing, model });
 }
 window.barrierPreview = views;
 let last = performance.now();

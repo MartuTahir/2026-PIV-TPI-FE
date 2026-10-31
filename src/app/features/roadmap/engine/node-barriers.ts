@@ -187,6 +187,7 @@ function buildingSilhouette(
   model.updateWorldMatrix(true, true);
   model.traverse(object => {
     const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    // Animated keepers keep their own skeleton lifecycle. Do not freeze their bind pose into stone.
     if (!mesh.isMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh) return;
     // The source asset remains shared and immutable. Only the lightweight position snapshot is owned here.
     const geometry = new THREE.BufferGeometry();
@@ -567,12 +568,18 @@ export class NodeBarriers {
 
   constructor(private readonly scene: THREE.Scene) {}
 
+  /** Lets a world refresh skip sources we hid, rather than start a second grow animation for them. */
   isConcealed(object: THREE.Object3D): boolean {
     for (const cover of this.covers.values())
       if (cover.release === null && cover.hidden.has(object)) return true;
     return false;
   }
 
+  /**
+   * Reconciles a complete snapshot after architecture has been fitted in world space.
+   * Placement ids distinguish a tower from an annex; node ids belong to the existing access graph.
+   * Reusing a placement id with a new model releases the old cover before measuring its replacement.
+   */
   sync(
     biome: Biome,
     targets: readonly BarrierTarget[],
@@ -592,6 +599,7 @@ export class NodeBarriers {
       if (isOpen(target.nodeId)) {
         if (!cover) continue;
         this.restore(cover);
+        // Progress can refresh every frame: preserve the first release time instead of restarting it.
         if (animate) cover.release ??= 0;
         else this.remove(target.id, cover);
         continue;
@@ -603,12 +611,14 @@ export class NodeBarriers {
       cover.release = null;
       cover.root.scale.setScalar(1);
       for (const object of [target.model, ...(target.adornments ?? [])]) {
+        // Remember the original value once. Hidden indicators must remain hidden after unlocking.
         if (!cover.hidden.has(object)) cover.hidden.set(object, object.visible);
         object.visible = false;
       }
     }
   }
 
+  /** Billboarding remains readable with FX off; only decorative drift and release motion stop. */
   update(dt: number, camera: THREE.Camera, animate: boolean): void {
     for (const [id, cover] of this.covers) {
       camera.getWorldPosition(this.direction).sub(cover.root.position);
@@ -638,6 +648,7 @@ export class NodeBarriers {
     }
   }
 
+  /** Idempotent scene teardown, also used before replacing the active biome. */
   dispose(): void {
     for (const [id, cover] of this.covers) this.remove(id, cover);
     this.biome = null;
@@ -699,6 +710,7 @@ export class NodeBarriers {
   }
 
   private remove(id: string, cover: Cover): void {
+    // Detach before the world's generic traversal, which would otherwise dispose these resources twice.
     this.restore(cover);
     cover.root.removeFromParent();
     const geometries = new Set<THREE.BufferGeometry>();

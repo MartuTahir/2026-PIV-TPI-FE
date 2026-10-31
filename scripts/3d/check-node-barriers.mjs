@@ -29,11 +29,23 @@ try {
   );
   assert.equal(new Set(covers.map(cover => cover.theme)).size, 10);
   assert.ok(covers.every(cover => cover.draws <= 6));
-  await page.locator('section').first().click();
-  await page.waitForFunction(
-    () => !window.barrierPreview[0].scene.getObjectByName('node-barrier:preview'),
-  );
-  await page.locator('section').first().click();
+  // Exercise each production material/shader, not just the first theme in the contact sheet.
+  for (let index = 0; index < covers.length; index++) {
+    await page.locator('section').nth(index).click();
+    await page.waitForFunction(
+      index => !window.barrierPreview[index].scene.getObjectByName('node-barrier:preview'),
+      index,
+    );
+    assert.equal(
+      await page.evaluate(index => window.barrierPreview[index].model.visible, index),
+      true,
+    );
+    await page.locator('section').nth(index).click();
+    assert.equal(
+      await page.evaluate(index => window.barrierPreview[index].model.visible, index),
+      false,
+    );
+  }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'evidence/node-barriers/mobile.png', fullPage: true });
