@@ -24,11 +24,13 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import {
   StudentAuctionItem,
   StudentBidState,
 } from '../../data-access/course-auctions-student.models';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
+import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../data-access/market-input-limits';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
 
 const MY_TONES: Record<StudentBidState, Tone> = {
@@ -45,6 +47,7 @@ const MY_TONES: Record<StudentBidState, Tone> = {
 @Component({
   selector: 'app-student-auction-card',
   imports: [
+    CodeFieldDirective,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -196,7 +199,11 @@ const MY_TONES: Record<StudentBidState, Tone> = {
               <div class="give">
                 <generic-input
                   name="bid-amount"
-                  type="number"
+                  type="text"
+                  inputmode="numeric"
+                  class="tpi-num"
+                  [appCodeField]="digitChar"
+                  [maxlength]="bidLength"
                   [label]="'marketplace.studentAuctions.amountLabel' | t"
                   [labelHidden]="true"
                   [ariaLabel]="'marketplace.studentAuctions.amountLabel' | t"
@@ -377,6 +384,8 @@ export class StudentAuctionCardComponent {
   readonly detailOpen = signal(false);
 
   protected readonly String = String;
+  protected readonly digitChar = DIGIT_CHAR;
+  protected readonly bidLength = MARKET_FIELD_LENGTH.bid;
 
   private readonly now = signal(Date.now());
 

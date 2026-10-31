@@ -5983,10 +5983,10 @@
       "coinsMultiplierTerm": "Multiplicador de monedas",
       "modeTerm": "Modo y duración",
       "livesTerm": "Vidas que recupera",
-      "chargesHint": "Cada fallo cubierto no descuenta vida.",
+      "chargesHint": "Cada fallo cubierto no descuenta vida. Hasta 99.",
       "wherePlaceholder": "Elegí dónde aplica",
-      "livesHint": "Nunca supera el máximo de vidas del curso.",
-      "multiplierHint": "Por ejemplo 1.5 da 50% más de XP.",
+      "livesHint": "Nunca supera el máximo de vidas del curso. Hasta 10.",
+      "multiplierHint": "Por ejemplo 1.5 da 50% más de XP. Hasta x10.",
       "boostModeLabel": "Modo del potenciador",
       "boostModePlaceholder": "Elegí el modo",
       "durationLabel": "Duración en minutos",
@@ -6033,19 +6033,20 @@
         "publicationInvalid": "La duración tiene que ser una cantidad entera y positiva de días.",
         "publicationMax": "La duración puede ser de hasta {{ max }} días.",
         "chargesRequired": "Las cargas son obligatorias.",
-        "chargesInvalid": "Las cargas tienen que ser un número entero de al menos {{ min }}.",
+        "chargesInvalid": "Las cargas tienen que ser un número entero de {{ min }} a {{ max }}.",
         "whereRequired": "Elegí dónde aplica.",
         "multiplierRequired": "El multiplicador es obligatorio.",
         "multiplierPositive": "El multiplicador tiene que ser mayor que 0.",
         "multiplierMin": "El multiplicador tiene que ser de al menos {{ min }}.",
         "modeRequired": "Elegí el modo del potenciador.",
         "durationRequired": "La duración es obligatoria.",
-        "durationInvalid": "La duración tiene que ser un número entero positivo.",
+        "durationInvalid": "La duración tiene que ser un número entero de 1 a {{ max }}.",
         "attemptsRequired": "Los intentos son obligatorios.",
-        "attemptsInvalid": "Los intentos tienen que ser un número entero positivo.",
+        "attemptsInvalid": "Los intentos tienen que ser un número entero de 1 a {{ max }}.",
         "ruleRequired": "Elegí la regla de consumo.",
         "livesRequired": "Las vidas son obligatorias.",
-        "livesInvalid": "Las vidas tienen que ser un número entero positivo."
+        "livesInvalid": "Las vidas tienen que ser un número entero de 1 a {{ max }}.",
+        "multiplierMax": "El multiplicador puede ser hasta x{{ max }}, con hasta 2 decimales."
       },
       "perExamAttemptsOne": "Por examen ({{ n }} intento)",
       "perExamAttemptsMany": "Por examen ({{ n }} intentos)",
@@ -6101,7 +6102,10 @@
           "emerald": "Esmeralda",
           "crimson": "Carmesí"
         }
-      }
+      },
+      "durationHint": "Hasta 20.160 minutos (14 días).",
+      "attemptsHint": "Hasta 99 intentos.",
+      "coinsMultiplierHint": "Por ejemplo 1.5 da 50% más de monedas. Hasta x10."
     },
     "errors": {
       "cancel": {
@@ -6885,7 +6889,11 @@
             "closesAtRequired": "La fecha de cierre debe ser futura.",
             "minContributionInvalid": "El aporte mínimo no puede superar el monto objetivo.",
             "maxPerStudentInvalid": "El aporte máximo debe ser mayor o igual al aporte mínimo."
-          }
+          },
+          "chargesHint": "De 1 a 99.",
+          "attemptsHint": "De 1 a 99.",
+          "multiplierHint": "De x1.10 a x10.",
+          "amountMaxHint": "Hasta 9.999.999.999 monedas."
         },
         "cohortFailedCreate": "Sin eso no sabemos si podés crear metas acá.",
         "cohortFailedEdit": "Sin eso no sabemos si podés editar metas acá.",
@@ -6958,7 +6966,10 @@
         "minContributionOnlyDownward": "El aporte mínimo solo puede reducirse en una meta con aportes.",
         "cannotAddMaxPerStudent": "No se puede restringir el tope por estudiante cuando la meta ya tiene aportes.",
         "maxPerStudentOnlyUpward": "El tope por estudiante solo puede aumentarse en una meta con aportes.",
-        "rewardCustomDescriptionRequired": "Falta la descripción del ítem de la plantilla."
+        "rewardCustomDescriptionRequired": "Falta la descripción del ítem de la plantilla.",
+        "chargesMax": "Las cargas no pueden superar 99.",
+        "multiplierMax": "El multiplicador puede ser hasta x10, con hasta 2 decimales.",
+        "attemptsMax": "Los intentos no pueden superar 99."
       },
       "student": {
         "title": "Metas del curso",
@@ -7443,7 +7454,7 @@
           "charges": "Cargas",
           "applies": "Desafíos que protege",
           "multiplier": "Multiplicador",
-          "multiplierHint": "Desde x1,10.",
+          "multiplierHint": "De x1,10 a x10.",
           "boostMode": "Cómo se entrega",
           "boostTtl": "Por tiempo",
           "boostPerExam": "Por intento de examen",
@@ -7462,9 +7473,9 @@
           "hours": "Horas",
           "durationHint": "De 1 hora a 14 días.",
           "base": "Base (opcional)",
-          "baseHint": "Monto inicial en monedas. No tiene que ver con el precio de la tienda.",
+          "baseHint": "Monto inicial en monedas, hasta 999.999. No tiene que ver con el precio de la tienda.",
           "increment": "Incremento mínimo por puja (opcional)",
-          "incrementHint": "En monedas. Solo en la puja visible.",
+          "incrementHint": "En monedas, hasta 999.999. Solo en la puja visible.",
           "finalPhase": "Fase final ciega (minutos)",
           "finalPhaseHint": "Obligatoria en la puja visible y menor que la duración.",
           "reservedTitle": "Monedas reservadas",
@@ -7500,13 +7511,13 @@
             "template": "Elegí una plantilla base.",
             "name": "Usá hasta 150 caracteres.",
             "description": "Usá hasta 500 caracteres.",
-            "charges": "Ingresá al menos 1 carga.",
-            "multiplier": "Ingresá un multiplicador desde x1,10.",
-            "boostDuration": "Ingresá al menos 1 minuto.",
-            "attempts": "Ingresá al menos 1 intento.",
+            "charges": "Ingresá de 1 a 99 cargas.",
+            "multiplier": "Ingresá un multiplicador de x1,10 a x10, con hasta 2 decimales.",
+            "boostDuration": "Ingresá de 1 a 20.160 minutos.",
+            "attempts": "Ingresá de 1 a 99 intentos.",
             "duration": "La duración tiene que ir de 1 hora a 14 días.",
-            "base": "Ingresá un monto de 0 o más.",
-            "increment": "Ingresá al menos 1 moneda.",
+            "base": "Ingresá un monto entero de 0 a 999.999 monedas.",
+            "increment": "Ingresá de 1 a 999.999 monedas.",
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro."
           },
@@ -7516,7 +7527,10 @@
           "startDate": "Fecha",
           "startTime": "Hora (24 h)",
           "hourLabel": "Hora",
-          "minuteLabel": "Minutos"
+          "minuteLabel": "Minutos",
+          "chargesHint": "De 1 a 99.",
+          "attemptsHint": "De 1 a 99.",
+          "boostDurationHint": "Hasta 20.160 minutos (14 días)."
         },
         "viewLabel": "Vista de las subastas",
         "bids": {
@@ -7678,7 +7692,7 @@
           "limitSectionTitle": "Límite de compra",
           "limitEnable": "Establecer límite de compra por estudiante",
           "limitMaxLabel": "Cantidad máxima",
-          "limitMaxError": "Ingresá un número entero mayor que cero.",
+          "limitMaxError": "Ingresá un número entero de 1 a 999.",
           "limitPeriodLabel": "Período",
           "prizesSectionTitle": "Premios disponibles",
           "prizesSectionDescription": "Seleccioná ofertas del curso de tipo equipamiento o vida para incluir como premios.",
@@ -7700,7 +7714,10 @@
           "reload": "Recargar",
           "cancel": "Cancelar",
           "saveSuccess": "El cofre se guardó correctamente.",
-          "noPrizesError": "El cofre necesita al menos un premio."
+          "noPrizesError": "El cofre necesita al menos un premio.",
+          "weightRangeError": "Ingresá un número de 0 a 1000.",
+          "priceHint": "De 1 a 999.999 monedas.",
+          "limitMaxHint": "De 1 a 999."
         },
         "list": {
           "countOne": "1 cofre",
