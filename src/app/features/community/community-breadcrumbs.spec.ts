@@ -76,8 +76,8 @@ describe('Community breadcrumb trails inside the course layout', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
-        { provide: TokenStoreService, useValue: { roles: () => ['STUDENT'] } },
-        { provide: PermissionsService, useValue: { can: () => false } },
+        { provide: TokenStoreService, useValue: { roles: (): string[] => ['STUDENT'] } },
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
         {
           provide: CommunityService,
           useValue: {
