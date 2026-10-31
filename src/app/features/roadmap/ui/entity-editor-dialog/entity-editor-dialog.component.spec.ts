@@ -1211,8 +1211,8 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     // A filled field that differs from the challenge says that it overrides it.
     component.allowedRetriesField.set('5');
     component.timeLimitField.set('10');
-    expect(component.retriesHint()).toBe('Sobreescribe el valor del desafío (3)');
-    expect(component.timeLimitHint()).toBe('Sobreescribe el valor del desafío (45 min)');
+    expect(component.retriesHint()).toBe('Sobrescribe el valor del desafío (3)');
+    expect(component.timeLimitHint()).toBe('Sobrescribe el valor del desafío (45 min)');
   });
 
   it('starts with the challenge difficulty, then allows editing it in configuration', async () => {

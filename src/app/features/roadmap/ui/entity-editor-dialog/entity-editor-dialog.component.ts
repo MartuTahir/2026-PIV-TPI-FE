@@ -1803,7 +1803,9 @@ export class EntityEditorDialogComponent implements OnInit {
     if (challenge === null || challenge === undefined) return '';
     const typed = this.timeLimitField().trim();
     return typed && Number(typed) !== challenge
-      ? this.i18n.t('entityEditor.challengeValueOverride', { value: `${challenge} min` })
+      ? this.i18n.t('entityEditor.challengeValueOverride', {
+          value: this.i18n.t('entityEditor.minutesValue', { n: challenge }),
+        })
       : this.i18n.t('entityEditor.timeLimitInherited', { n: challenge });
   });
 

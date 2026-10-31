@@ -5548,6 +5548,7 @@
         "message": "The offer leaves the shop for the students; whoever already bought it keeps it. You can activate it again any time.",
         "confirm": "Pause offer"
       },
+      "cancel": "Cancel",
       "cohortFallback": "the cohort",
       "publishTitle": "Publish item",
       "publishSubtitle": "Add a new offer to the storefront of {{ name }}.",
@@ -20552,6 +20553,7 @@
     "loadErrorHint": "There was a problem loading the subject map. Check your connection and tap Retry.",
     "retry": "Retry",
     "toList": "Back to the list",
+    "toGeneral": "Go to General",
     "untitled": "(untitled)",
     "newNode": "New node",
     "editNode": "Edit node",
@@ -20815,6 +20817,7 @@
     "retries": "Empty = uses the challenge's ({{ n }})",
     "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)",
     "challengeValueOverride": "Overrides the challenge value ({{ value }})",
+    "minutesValue": "{{ n }} min",
     "cancel": "Cancel",
     "save": "Save",
     "noMaterial": "No material",

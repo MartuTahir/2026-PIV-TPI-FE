@@ -5547,6 +5547,7 @@
         "message": "A oferta sai da loja para os alunos; quem já a comprou mantém-na. Podes ativá-la de novo quando quiseres.",
         "confirm": "Pausar oferta"
       },
+      "cancel": "Cancelar",
       "cohortFallback": "seu curso",
       "publishTitle": "Publicar item",
       "publishSubtitle": "Adicione uma nova oferta à vitrine de {{ name }}.",
@@ -20550,6 +20551,7 @@
     "loadErrorHint": "Houve um problema ao carregar o mapa da disciplina. Confira sua conexão e toque em Tentar de novo.",
     "retry": "Tentar novamente",
     "toList": "Voltar à lista",
+    "toGeneral": "Ir para Geral",
     "untitled": "(sem título)",
     "newNode": "Novo nó",
     "editNode": "Editar nó",
@@ -20802,6 +20804,7 @@
     "retries": "Vazio = usa o do desafio ({{ n }})",
     "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)",
     "challengeValueOverride": "Substitui o valor do desafio ({{ value }})",
+    "minutesValue": "{{ n }} min",
     "cancel": "Cancelar",
     "save": "Salvar",
     "noMaterial": "Sem materiais",
