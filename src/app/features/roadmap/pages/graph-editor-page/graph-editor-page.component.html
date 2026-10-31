@@ -1064,7 +1064,7 @@
   >
     <p>{{ 'courseMap.deleteDependentsLead' | t }}</p>
     <ul>
-      @for (dependent of nodeDependents(); track dependent.id) {
+      @for (dependent of deleteDependents(); track dependent.owner + dependent.id) {
         <li>{{ dependent.name }}</li>
       }
     </ul>

@@ -434,7 +434,7 @@ describe('NodeInspectorComponent · «Desbloqueo»', () => {
     expect(host.querySelector('.rows')).toBeNull();
     expect(host.querySelector('.requirements')).toBeNull();
     const link = host.querySelector<HTMLAnchorElement>('.unit-rules a');
-    expect(textOf(link)).toBe('⚙ Configurar prerrequisitos');
+    expect(textOf(link)).toBe('Configurar prerrequisitos');
     expect(link?.getAttribute('href')).toBe(
       '/roadmap/teacher/course/course-1/requirements?owner=section&id=u3&returnUrl=%2Froadmap%2Fteacher%2Fcourse%2Fcourse-1%2Fgraph',
     );

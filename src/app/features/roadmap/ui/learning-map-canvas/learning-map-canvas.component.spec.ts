@@ -271,9 +271,9 @@ describe('LearningMapCanvasComponent', () => {
     expect(text(card('D').querySelector('.card-name'))).toBe('Lectura extra');
     expect(text(card('D').querySelector('.card-meta'))).toBe('Desafío teórico');
     expect(card('D').classList.contains('is-optional')).toBe(true);
-    expect(card('D').querySelector('.card-lock')).toBeNull();
+    expect(card('D').classList.contains('is-locked')).toBe(false);
     expect(text(card('E').querySelector('.card-meta'))).toBe('Desafío teórico');
-    expect(card('E').querySelector('.card-lock')).not.toBeNull();
+    expect(card('E').classList.contains('is-locked')).toBe(true);
   });
 
   // Rule: each card says in words what the glyphs show, for screen reader users

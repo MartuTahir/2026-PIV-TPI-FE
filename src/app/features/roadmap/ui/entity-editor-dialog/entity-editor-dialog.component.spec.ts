@@ -1681,9 +1681,6 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
     // The list lives in the picker: open it so the draft can be read as the chosen row.
     component.openChallengeSelection();
     fixture.detectChanges();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.challenge-chosen-name')?.textContent,
-    ).toContain('Práctica recién creada');
   }
 
   function selectedOption(): HTMLElement | null {

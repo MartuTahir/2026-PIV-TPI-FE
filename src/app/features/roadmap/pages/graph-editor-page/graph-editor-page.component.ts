@@ -350,7 +350,7 @@ interface PendingConnection {
     RouterLink,
     TPipe,
   ],
-  providers: [GraphEditorSession, ChallengePoolStore],
+  providers: [GraphEditorSession, ChallengePoolStore, CourseParametersStore],
   templateUrl: './graph-editor-page.component.html',
   styleUrl: './graph-editor-page.component.css',
   host: {
@@ -527,7 +527,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       !this.visibleRoadmaps().some(roadmap => roadmap.roadmapId === id)
     )
       return;
-    await this.navigateContext(id, this.selectedGroupId());
+    // Only the commission in the address travels: the course's single group is implicit.
+    await this.navigateContext(id, this.routeContext().get('group') ?? '');
   }
 
   async onCommissionChange(groupId: string): Promise<void> {
@@ -1143,6 +1144,37 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       .map(dependentId => this.nodesById().get(dependentId))
       .filter((node): node is EditorNode => !!node);
   });
+  /** Units whose rule requires the node being deleted: they also lose a requirement. */
+  readonly sectionDependents = computed(() => {
+    const id = this.deletingNodeId();
+    const ids = new Set(
+      this.relations()
+        .filter(
+          relation =>
+            relation.kind === 'requires' &&
+            relation.sourceKind !== 'section' &&
+            relation.targetKind === 'section' &&
+            relation.sourceId === id,
+        )
+        .map(relation => relation.targetId),
+    );
+    return [...ids]
+      .map(unitId => this.store.sectionById(unitId))
+      .filter((section): section is Section => !!section);
+  });
+  /** Everything whose rule needs the node, in the order the deletion dialog lists it. */
+  readonly deleteDependents = computed(() => [
+    ...this.nodeDependents().map(node => ({
+      owner: 'node' as const,
+      id: node.id,
+      name: node.name,
+    })),
+    ...this.sectionDependents().map(unit => ({
+      owner: 'section' as const,
+      id: unit.id,
+      name: unit.name,
+    })),
+  ]);
   /** The node whose editor opened to change its type; its rules stay as they are. */
   private readonly changingNodeId = signal<string | null>(null);
   readonly changingNode = computed(
@@ -1218,7 +1250,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     } else if (request.action === 'delete') {
       this.nodeDeleteError.set('');
       this.deletingNodeId.set(node.id);
-      if (this.nodeDependents().length) this.showNodeDeleteDialog.set(true);
+      if (this.deleteDependents().length) this.showNodeDeleteDialog.set(true);
       else this.deleteNode();
     } else if (request.action === 'move')
       this.focusAfterRender('app-node-inspector .move-section select');
@@ -1306,7 +1338,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   editNodeDependents(): void {
     const id = this.deletingNodeId();
-    const dependents = this.nodeDependents();
+    const dependents = this.deleteDependents();
     if (!id || !dependents.length || this.editingNodeSaving()) return;
     const back = this.router.createUrlTree([], {
       relativeTo: this.route,
@@ -1319,7 +1351,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           ['/roadmap/teacher/course', this.courseCohortId(), 'requirements'],
           {
             queryParams: {
-              owner: 'node',
+              owner: dependent.owner,
               id: dependent.id,
               roadmap: this.store.roadmapId(),
               returnUrl: this.router.serializeUrl(next),

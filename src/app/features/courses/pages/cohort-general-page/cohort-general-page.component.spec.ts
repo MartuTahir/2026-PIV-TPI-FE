@@ -1293,7 +1293,10 @@ describe('CohortGeneralPageComponent', () => {
 
       expect(sectionsService.createSection).toHaveBeenCalled();
       // The sync carries the callback that looks the new section up in the roadmap.
-      expect(syncSpy).toHaveBeenCalledWith({ quiet: true }, expect.any(Function));
+      expect(syncSpy).toHaveBeenCalledTimes(1);
+      const [options] = syncSpy.mock.calls[0];
+      expect(options?.quiet).toBe(true);
+      expect(typeof options?.onOk).toBe('function');
     });
 
     it('offers the nodes inside each unit as prerequisites of the new section', () => {
