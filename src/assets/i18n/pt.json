@@ -27267,6 +27267,8 @@
       "expiresAt": "O link expira: {{ date }}",
       "reopen": "Abrir o Discord novamente",
       "confirm": "Confirmar",
+      "confirming": "Confirmando…",
+      "pasteRequired": "Cole a URL que o Discord lhe deu antes de confirmar.",
       "invalidBot": "Cole a URL completa do Discord ou o ID do servidor.",
       "invalidUser": "Cole a URL completa do Discord, com state e code."
     },

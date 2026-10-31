@@ -27134,6 +27134,8 @@
       "expiresAt": "The link expires: {{ date }}",
       "reopen": "Open Discord again",
       "confirm": "Confirm",
+      "confirming": "Confirming…",
+      "pasteRequired": "Paste the URL Discord gave you before confirming.",
       "invalidBot": "Paste the full Discord URL or the server ID.",
       "invalidUser": "Paste the full Discord URL, with state and code."
     },

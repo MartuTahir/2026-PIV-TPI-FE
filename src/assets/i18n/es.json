@@ -27135,6 +27135,8 @@
       "reopen": "Abrir Discord de nuevo",
       "confirm": "Confirmar",
       "invalidBot": "Pegá la URL completa de Discord o el ID del servidor.",
+      "confirming": "Confirmando…",
+      "pasteRequired": "Pegá la URL que te dio Discord antes de confirmar.",
       "invalidUser": "Pegá la URL completa de Discord, con state y code."
     },
     "externalGroups": {
