@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TechnologyIconComponent } from '../technology-icon/technology-icon.component';
 import { TechnologyKind, TechnologyOption } from '../../data-access/technology-selection.models';
 
 export interface TechnologyToggle {
@@ -19,7 +20,7 @@ export interface TechnologyToggle {
 
 @Component({
   selector: 'app-technology-selector',
-  imports: [GenericButtonStyle, GenericIcon, NgTemplateOutlet, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, NgTemplateOutlet, TechnologyIconComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
@@ -77,7 +78,7 @@ export interface TechnologyToggle {
         (focus)="focusedId.set(option.id)"
         (click)="pick(option)"
       >
-        <generic-icon [name]="iconName(option)" [size]="18" label="" />
+        <app-technology-icon [technologyId]="option.id" />
         <span class="card-copy">
           <span class="card-name">{{ displayName(option) }}</span>
           <span class="card-role">
@@ -188,6 +189,9 @@ export interface TechnologyToggle {
       opacity: 1;
       cursor: help;
     }
+    .technology-card.unavailable app-technology-icon {
+      filter: grayscale(1);
+    }
     .card-copy {
       display: grid;
       min-width: 0;
@@ -268,9 +272,6 @@ export class TechnologySelectorComponent {
     if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlRole');
     if (option.kind === 'persistence') return this.i18n.t('technologySelector.h2Role');
     return this.i18n.t(`technologySelector.kind.${option.kind}`);
-  }
-  protected iconName(option: TechnologyOption): 'calculator' | 'book' {
-    return isDatabaseKind(option.kind) ? 'calculator' : 'book';
   }
   protected isBlocked(option: TechnologyOption): boolean {
     return (
