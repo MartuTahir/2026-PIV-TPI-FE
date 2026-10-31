@@ -29,6 +29,11 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * Generating a one-use local Git command (`git-local/authorizations`). It has its own
+   * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
+   */
+  manageChallengeGitAuthorizations: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -396,6 +401,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],

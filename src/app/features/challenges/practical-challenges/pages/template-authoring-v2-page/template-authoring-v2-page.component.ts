@@ -55,6 +55,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, LangCode, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
@@ -120,7 +121,10 @@ import {
 } from '../../data-access/challenge-provisioning.poller';
 import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
-import { TeacherGitAuthorization } from '../../data-access/teacher-git-authorization.models';
+import {
+  TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH,
+  TeacherGitAuthorization,
+} from '../../data-access/teacher-git-authorization.models';
 import { TeacherGitAuthorizationService } from '../../data-access/teacher-git-authorization.service';
 import {
   PracticalAuthoringError,
@@ -1303,11 +1307,13 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           [ready]="cloneReady()"
           [canWrite]="cloneCanWrite()"
           [authorization]="cloneAuthorization()"
-          [loading]="cloneLoading()"
+          [loading]="cloneBusy()"
           [error]="cloneError()"
+          [contextKey]="cloneContextKey()"
           (generate)="generateCloneCommand($event)"
           (closed)="closeCloneDrawer()"
           (retry)="retryCloneCommand()"
+          (regenerate)="regenerateCloneCommand()"
         />
       </section>
     </div>
@@ -1459,12 +1465,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly cloneAuthorization = signal<TeacherGitAuthorization | null>(null);
   readonly cloneLoading = signal(false);
   readonly cloneError = signal<string | null>(null);
-  /** The server only hands out a command once the repository is ready and writing is allowed. */
+  /** Set while the POST is in flight, even after the drawer was dismissed, so no second POST starts. */
+  private readonly clonePostPending = signal(false);
+  readonly cloneBusy = computed(() => this.cloneLoading() || this.clonePostPending());
   readonly cloneReady = computed(() => this.provisioning.status() === 'READY');
-  readonly cloneCanWrite = computed(() => this.permissions.can('authorChallenges'));
+  /** The clone endpoint asks for its own `practical-challenge.git-authorization.write` code. */
+  readonly cloneCanWrite = computed(() => this.permissions.can('manageChallengeGitAuthorizations'));
+  /**
+   * Opening the drawer needs a ready repository and the exact Git authorization write code:
+   * authoring the challenge is not enough, and nothing can be generated before READY.
+   */
   readonly canOpenCloneDrawer = computed(() => this.cloneReady() && this.cloneCanWrite());
+  /** Changes when the organization, the challenge or the signed-in person changes. */
+  readonly cloneContextKey = computed(
+    () =>
+      `${this.tokenStore.organizationId() ?? 'organization'}:${this.challengeId()}:${this.auth.currentUser()?.id ?? ''}`,
+  );
   private cloneRequest = 0;
   private lastCloneDeviceLabel = '';
+  private cloneContext = '';
   /**
    * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
    * the leave guard lets that navigation through.
@@ -1516,6 +1535,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.gradingPlanEnabled ? this.challengeId() || undefined : undefined,
   );
   private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
   readonly copilotOpen = signal(false);
@@ -3198,6 +3218,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotUserId = userId;
       untracked(() => this.resetCopilot());
     });
+    // A one-use command belongs to one organization, challenge and person: any change starts
+    // the drawer clean instead of leaving the previous authorization or device label behind.
+    effect(() => {
+      const context = this.cloneContextKey();
+      if (this.cloneContext === context) return;
+      this.cloneContext = context;
+      untracked(() => {
+        this.closeCloneDrawer();
+        this.lastCloneDeviceLabel = '';
+      });
+    });
     effect(() => {
       if (!this.copilotOpen()) this.copilotPreviewPath.set(null);
     });
@@ -3732,25 +3763,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * @param deviceLabel device name the teacher typed
    */
   generateCloneCommand(deviceLabel: string): void {
-    if (this.cloneLoading()) return;
+    if (this.cloneBusy() || !this.cloneReady() || !this.cloneCanWrite()) return;
     const label = deviceLabel.trim();
-    if (!label) return;
+    if (!label || label.length > TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH) return;
     const challengeId = this.challengeId();
     if (!challengeId) return;
     this.lastCloneDeviceLabel = label;
     this.cloneError.set(null);
     this.cloneLoading.set(true);
+    this.clonePostPending.set(true);
     const requestId = ++this.cloneRequest;
     this.teacherGitAuthorizations
-      .create(challengeId, { device_label: label })
+      .create(challengeId, { deviceLabel: label })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: authorization => {
+          this.clonePostPending.set(false);
           if (requestId !== this.cloneRequest) return;
           this.cloneLoading.set(false);
           this.cloneAuthorization.set(authorization);
         },
         error: (failure: unknown) => {
+          this.clonePostPending.set(false);
           if (requestId !== this.cloneRequest) return;
           this.cloneLoading.set(false);
           this.cloneError.set(
@@ -3762,7 +3796,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Repeats the last generation with the same device label after a failure. */
   retryCloneCommand(): void {
-    if (this.cloneLoading() || !this.lastCloneDeviceLabel) return;
+    if (this.cloneBusy() || !this.lastCloneDeviceLabel) return;
+    this.generateCloneCommand(this.lastCloneDeviceLabel);
+  }
+
+  /** Replaces an expired authorization with a fresh one for the same device label. */
+  regenerateCloneCommand(): void {
+    if (this.cloneBusy() || !this.cloneReady() || !this.cloneCanWrite()) return;
+    if (!this.lastCloneDeviceLabel) return;
+    this.cloneAuthorization.set(null);
+    this.cloneError.set(null);
     this.generateCloneCommand(this.lastCloneDeviceLabel);
   }
 

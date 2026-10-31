@@ -3,7 +3,7 @@
   (openChange)="onOpenChange($event)"
   side="right"
   size="xl"
-  [dismissable]="!loading()"
+  [dismissable]="true"
   [title]="'gitLocalClone.title' | t"
   [subtitle]="'gitLocalClone.subtitle' | t"
   [closeLabel]="'common.actions.close' | t"
@@ -18,6 +18,7 @@
           (valueChange)="setDeviceLabel($event)"
           [required]="true"
           [disabled]="loading()"
+          [maxlength]="deviceLabelMaxLength"
           autocomplete="off"
         />
         <generic-button type="submit" variant="primary" [disabled]="!canGenerate()">
@@ -39,63 +40,73 @@
           <p class="meta">{{ 'gitLocalClone.device' | t: { device: deviceLabel().trim() } }}</p>
         }
         <generic-badge [tone]="statusTone()">{{ statusLabel() }}</generic-badge>
-        @if (authorization()?.expires_at; as expiresAt) {
+        @if (authorization()?.expiresAt; as expiresAt) {
           <p class="meta">
             {{ 'gitLocalClone.expires' | t: { expiresAt: (expiresAt | localDateTime) } }}
           </p>
         }
       </div>
 
-      <div class="controls">
-        <generic-select
-          [label]="'gitLocalClone.platform' | t"
-          [options]="options()"
-          [value]="platform()"
-          (valueChange)="setPlatform($event)"
-        />
-        <generic-tabs
-          #formatTabs
-          [tabs]="tabs()"
-          [activeId]="tab()"
-          (activeIdChange)="setTab($event)"
-        />
-        <section
-          class="panel"
-          role="tabpanel"
-          tabindex="0"
-          [id]="formatTabs.panelId(tab())"
-          [attr.aria-labelledby]="formatTabs.tabId(tab())"
-        >
-          @if (command(); as value) {
-            <pre class="command" data-testid="command">{{ value }}</pre>
-            <div class="actions">
-              <generic-button
-                data-testid="copy"
-                variant="secondary"
-                [disabled]="loading()"
-                (click)="copy()"
-              >
-                {{ 'gitLocalClone.copy' | t }}
-              </generic-button>
-            </div>
-            <p class="hint">{{ 'gitLocalClone.securityHint' | t }}</p>
-          } @else {
-            <generic-callout tone="warning" [title]="'gitLocalClone.noCommand' | t">
-              <p class="hint">{{ 'gitLocalClone.noCommandBody' | t }}</p>
-            </generic-callout>
+      @if (authorizationStatus() === 'expired') {
+        <generic-callout tone="warning" [title]="'gitLocalClone.expiredTitle' | t">
+          <p class="hint">{{ 'gitLocalClone.expiredBody' | t }}</p>
+          <generic-button
+            action
+            data-testid="regenerate"
+            variant="primary"
+            [disabled]="!canRegenerate()"
+            (click)="regenerateCommand()"
+          >
+            {{ 'gitLocalClone.regenerate' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <div class="controls">
+          <generic-select
+            [label]="'gitLocalClone.platform' | t"
+            [options]="options()"
+            [value]="platform()"
+            (valueChange)="setPlatform($event)"
+          />
+          <generic-tabs
+            #formatTabs
+            [tabs]="tabs()"
+            [activeId]="tab()"
+            (activeIdChange)="setTab($event)"
+          />
+          @for (format of commandFormats; track format) {
+            <section
+              class="panel"
+              role="tabpanel"
+              tabindex="0"
+              [hidden]="tab() !== format"
+              [id]="formatTabs.panelId(format)"
+              [attr.aria-labelledby]="formatTabs.tabId(format)"
+            >
+              @if (commandFor(format); as value) {
+                <generic-code-block
+                  data-testid="command"
+                  appearance="terminal"
+                  [code]="value"
+                  [language]="commandLanguage()"
+                  [showCopyButton]="canCopy()"
+                  [copyFailedLabel]="'gitLocalClone.copyErrorBody' | t"
+                />
+                @if (isFullCommandFallback(format)) {
+                  <p class="hint" data-testid="fallback-note">
+                    {{ 'gitLocalClone.fallbackNote' | t }}
+                  </p>
+                }
+                <p class="hint">{{ 'gitLocalClone.securityHint' | t }}</p>
+              } @else {
+                <generic-callout tone="warning" [title]="'gitLocalClone.noCommand' | t">
+                  <p class="hint">{{ 'gitLocalClone.noCommandBody' | t }}</p>
+                </generic-callout>
+              }
+            </section>
           }
-          @if (feedback() === 'success') {
-            <p class="hint" role="status" aria-live="polite" data-testid="copy-status">
-              {{ 'gitLocalClone.copied' | t }}
-            </p>
-          }
-          @if (feedback() === 'error') {
-            <generic-callout tone="danger" [title]="'gitLocalClone.copyError' | t">
-              <p class="hint">{{ 'gitLocalClone.copyErrorBody' | t }}</p>
-            </generic-callout>
-          }
-        </section>
-      </div>
+        </div>
+      }
 
       <generic-disclosure
         class="explanation-block"

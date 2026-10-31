@@ -63,6 +63,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'manageChallengeGitAuthorizations',
     'readBugFixBaseline',
     'runBugFixBaseline',
     'readRefactoringBaseline',
@@ -325,6 +326,20 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('honors a ready permission snapshot that denies challenge authoring', () => {
     expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
+
+  it('grants local Git authorization only with its exact write code', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.write']).can(
+        'manageChallengeGitAuthorizations',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.challenge.write']).can(
+        'manageChallengeGitAuthorizations',
+      ),
+    ).toBe(false);
   });
 
   it('lets an ADMIN edit another ADMIN', () => {

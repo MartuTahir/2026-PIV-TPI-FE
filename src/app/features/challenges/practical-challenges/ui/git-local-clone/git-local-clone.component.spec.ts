@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericCodeBlock, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import type { TeacherGitAuthorization } from '../../data-access/teacher-git-authorization.models';
@@ -10,14 +13,14 @@ const i18n = spanishI18n();
 
 function authorization(overrides: Partial<TeacherGitAuthorization> = {}): TeacherGitAuthorization {
   return {
-    bootstrap_code: 'bootstrap-code',
-    clone_url: 'https://git.example.test/repo.git',
-    exchange_url: 'https://api.example.test/git/exchange',
-    expires_at: '2099-11-01T12:00:00Z',
+    bootstrapCode: 'bootstrap-code',
+    cloneUrl: 'https://git.example.test/repo.git',
+    exchangeUrl: 'https://api.example.test/git/exchange',
+    expiresAt: '2099-11-01T12:00:00Z',
     command: 'full windows',
-    bash_command: 'full bash',
-    short_command: 'short windows',
-    short_bash_command: 'short bash',
+    bashCommand: 'full bash',
+    shortCommand: 'short windows',
+    shortBashCommand: 'short bash',
     ...overrides,
   };
 }
@@ -55,8 +58,27 @@ describe('GitLocalCloneComponent', () => {
     );
   }
 
-  function copyButton(): HTMLButtonElement | undefined {
-    return host.querySelector<HTMLButtonElement>('[data-testid="copy"] button') ?? undefined;
+  function visiblePanel(): HTMLElement | undefined {
+    return [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')].find(
+      panel => !panel.hidden,
+    );
+  }
+
+  function visibleElement(selector: string): Element | null {
+    return visiblePanel()?.querySelector(selector) ?? null;
+  }
+
+  function codeBlock(): GenericCodeBlock | null {
+    const panel = visiblePanel();
+    if (!panel) return null;
+    const debugElement = fixture.debugElement
+      .queryAll(By.directive(GenericCodeBlock))
+      .find(element => panel.contains(element.nativeElement as Node));
+    return (debugElement?.componentInstance as GenericCodeBlock | undefined) ?? null;
+  }
+
+  function commandText(): string | undefined {
+    return visibleElement('[data-testid="command"] code')?.textContent?.trim() ?? undefined;
   }
 
   function submitForm(): void {
@@ -136,31 +158,29 @@ describe('GitLocalCloneComponent', () => {
   it('shows the short command first and the full command on the long tab', () => {
     fixture.componentRef.setInput('authorization', authorization());
     fixture.detectChanges();
-    const command = (): string | undefined =>
-      host.querySelector('[data-testid="command"]')?.textContent ?? undefined;
 
-    expect(command()).toBe('short windows');
+    expect(commandText()).toBe('short windows');
 
     fixture.componentInstance.setPlatform('bash');
     fixture.detectChanges();
-    expect(command()).toBe('short bash');
+    expect(commandText()).toBe('short bash');
 
     fixture.componentInstance.setTab('long');
     fixture.detectChanges();
-    expect(command()).toBe('full bash');
+    expect(commandText()).toBe('full bash');
   });
 
   it('falls back to the full command when the short one is missing', () => {
-    fixture.componentRef.setInput('authorization', authorization({ short_command: null }));
+    fixture.componentRef.setInput('authorization', authorization({ shortCommand: null }));
     fixture.detectChanges();
 
-    expect(host.querySelector('[data-testid="command"]')?.textContent).toBe('full windows');
+    expect(commandText()).toBe('full windows');
   });
 
   it('never shows a command from another platform and explains the empty case', () => {
     fixture.componentRef.setInput(
       'authorization',
-      authorization({ short_command: null, command: null }),
+      authorization({ shortCommand: null, command: null }),
     );
     fixture.detectChanges();
 
@@ -170,7 +190,7 @@ describe('GitLocalCloneComponent', () => {
 
     fixture.componentInstance.setPlatform('bash');
     fixture.detectChanges();
-    expect(host.querySelector('[data-testid="command"]')?.textContent).toBe('short bash');
+    expect(commandText()).toBe('short bash');
   });
 
   it('does not generate again when the platform or the format changes', () => {
@@ -190,60 +210,76 @@ describe('GitLocalCloneComponent', () => {
     fixture.componentRef.setInput('authorization', authorization());
     fixture.detectChanges();
 
-    const panel = host.querySelector('[role="tabpanel"]');
+    const panel = visiblePanel();
     expect(panel?.getAttribute('aria-labelledby')).toBeTruthy();
     expect(panel?.getAttribute('tabindex')).toBe('0');
     expect(panel?.textContent).toContain('short windows');
   });
 
-  it('copies the visible command and confirms it in a live region', async () => {
-    const copied: string[] = [];
-    fixture.componentInstance.copied.subscribe(value => copied.push(value));
+  it('renders one panel per tab so every aria-controls points at an existing tabpanel', () => {
     fixture.componentRef.setInput('authorization', authorization());
     fixture.detectChanges();
 
-    await fixture.componentInstance.copy();
+    const tabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const panels = [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    expect(tabs).toHaveLength(2);
+    expect(panels).toHaveLength(2);
+
+    for (const tab of tabs) {
+      const controls = tab.getAttribute('aria-controls');
+      expect(controls).toBeTruthy();
+      const panel = controls ? host.querySelector<HTMLElement>(`[id="${controls}"]`) : null;
+      expect(panel?.getAttribute('role')).toBe('tabpanel');
+      expect(panel?.getAttribute('aria-labelledby')).toBe(tab.id);
+    }
+
+    const active = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
+    const inactive = tabs.find(tab => tab.getAttribute('aria-selected') === 'false');
+    expect(active).toBeDefined();
+    expect(inactive).toBeDefined();
+    expect(
+      host.querySelector<HTMLElement>(`[id="${active?.getAttribute('aria-controls')}"]`)?.hidden,
+    ).toBe(false);
+    expect(
+      host.querySelector<HTMLElement>(`[id="${inactive?.getAttribute('aria-controls')}"]`)?.hidden,
+    ).toBe(true);
+  });
+
+  it('can be dismissed with Esc, the backdrop or the X while generating', () => {
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))?.componentInstance as
+      GenericDrawer | undefined;
+    expect(drawer?.dismissable()).toBe(true);
+
+    drawer?.close();
+    fixture.detectChanges();
+
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the command with the shared code block and its copy control', () => {
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.detectChanges();
+
+    const block = codeBlock();
+    expect(block).not.toBeNull();
+    expect(block?.code()).toBe('short windows');
+    expect(block?.language()).toBe('powershell');
+    expect(block?.showCopyButton()).toBe(true);
+  });
+
+  it('copies the visible command through the shared code block', async () => {
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.detectChanges();
+
+    await codeBlock()?.copy();
     fixture.detectChanges();
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('short windows');
-    expect(copied).toEqual(['short windows']);
-    expect(copyButton()).toBeDefined();
-    expect(host.querySelector('[data-testid="copy-status"]')?.getAttribute('role')).toBe('status');
-    expect(host.querySelector('[data-testid="copy-status"]')?.textContent).toContain(
-      i18n.t('gitLocalClone.copied'),
-    );
-  });
-
-  it('copies through the manual path when the clipboard API is unavailable', async () => {
-    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
-    const execCommand = vi.fn(() => true);
-    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
-    const copied: string[] = [];
-    fixture.componentInstance.copied.subscribe(value => copied.push(value));
-    fixture.componentRef.setInput('authorization', authorization());
-    fixture.detectChanges();
-
-    await fixture.componentInstance.copy();
-    fixture.detectChanges();
-
-    expect(execCommand).toHaveBeenCalledWith('copy');
-    expect(copied).toEqual(['short windows']);
-    expect(host.textContent).toContain(i18n.t('gitLocalClone.copied'));
-  });
-
-  it('says so when neither clipboard path can copy the command', async () => {
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
-      configurable: true,
-    });
-    fixture.componentRef.setInput('authorization', authorization());
-    fixture.detectChanges();
-
-    await fixture.componentInstance.copy();
-    fixture.detectChanges();
-
-    expect(host.textContent).toContain(i18n.t('gitLocalClone.copyError'));
-    expect(host.textContent).toContain(i18n.t('gitLocalClone.copyErrorBody'));
   });
 
   it('shows the localized explanation of every part of the command', () => {
@@ -267,14 +303,147 @@ describe('GitLocalCloneComponent', () => {
     expect(host.textContent).not.toContain('2099-11-01T12:00:00Z');
   });
 
-  it('shows an expired status once the authorization is past its expiry', () => {
+  it('marks the authorization expired while the drawer stays open', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      fixture = TestBed.createComponent(GitLocalCloneComponent);
+      fixture.componentRef.setInput('open', true);
+      fixture.componentRef.setInput('ready', true);
+      fixture.componentRef.setInput('canWrite', true);
+      fixture.componentRef.setInput(
+        'authorization',
+        authorization({ expiresAt: '2026-01-01T00:00:02Z' }),
+      );
+      fixture.detectChanges();
+      host = fixture.nativeElement as HTMLElement;
+
+      expect(host.textContent).toContain(i18n.t('gitLocalClone.status.active'));
+
+      vi.setSystemTime(new Date('2026-01-01T00:00:03Z'));
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain(i18n.t('gitLocalClone.status.expired'));
+      expect(host.querySelector('[data-testid="command"]')).toBeNull();
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows an expired status and offers a new command instead of copying the old one', () => {
+    const regenerate = vi.fn();
+    fixture.componentInstance.regenerate.subscribe(regenerate);
     fixture.componentRef.setInput(
       'authorization',
-      authorization({ expires_at: '2000-01-01T00:00:00Z' }),
+      authorization({ expiresAt: '2000-01-01T00:00:00Z' }),
     );
     fixture.detectChanges();
 
     expect(host.textContent).toContain(i18n.t('gitLocalClone.status.expired'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.expiredTitle'));
+    expect(host.textContent).toContain(i18n.t('gitLocalClone.expiredBody'));
+    expect(host.querySelector('[data-testid="command"]')).toBeNull();
+    expect(codeBlock()).toBeNull();
+
+    const regenerateButton = host.querySelector<HTMLButtonElement>(
+      '[data-testid="regenerate"] button',
+    );
+    expect(regenerateButton).toBeDefined();
+    expect(regenerateButton?.textContent).toContain(i18n.t('gitLocalClone.regenerate'));
+    regenerateButton?.click();
+
+    expect(regenerate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not regenerate an expired command without write permission', () => {
+    const regenerate = vi.fn();
+    fixture.componentInstance.regenerate.subscribe(regenerate);
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.componentRef.setInput(
+      'authorization',
+      authorization({ expiresAt: '2000-01-01T00:00:00Z' }),
+    );
+    fixture.detectChanges();
+
+    const regenerateButton = host.querySelector<HTMLButtonElement>(
+      '[data-testid="regenerate"] button',
+    );
+    expect(regenerateButton?.disabled).toBe(true);
+    fixture.componentInstance.regenerateCommand();
+    expect(regenerate).not.toHaveBeenCalled();
+  });
+
+  it('does not regenerate an expired command before the repository is ready', () => {
+    const regenerate = vi.fn();
+    fixture.componentInstance.regenerate.subscribe(regenerate);
+    fixture.componentRef.setInput('ready', false);
+    fixture.componentRef.setInput(
+      'authorization',
+      authorization({ expiresAt: '2000-01-01T00:00:00Z' }),
+    );
+    fixture.detectChanges();
+
+    const regenerateButton = host.querySelector<HTMLButtonElement>(
+      '[data-testid="regenerate"] button',
+    );
+    expect(regenerateButton?.disabled).toBe(true);
+    fixture.componentInstance.regenerateCommand();
+    expect(regenerate).not.toHaveBeenCalled();
+  });
+
+  it('explains the localized six-field fallback when the server published no short command', () => {
+    fixture.componentRef.setInput(
+      'authorization',
+      authorization({ shortCommand: undefined, shortBashCommand: undefined }),
+    );
+    fixture.detectChanges();
+
+    expect(commandText()).toBe('full windows');
+    expect(visibleElement('[data-testid="fallback-note"]')?.textContent).toContain(
+      i18n.t('gitLocalClone.fallbackNote'),
+    );
+
+    fixture.componentInstance.setTab('long');
+    fixture.detectChanges();
+    expect(visibleElement('[data-testid="fallback-note"]')).toBeNull();
+  });
+
+  it('does not show the fallback note when the server published the short command', () => {
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-testid="fallback-note"]')).toBeNull();
+  });
+
+  it('limits the device label to 255 characters', () => {
+    const input = host.querySelector<HTMLInputElement>('[data-testid="generate-form"] input');
+    expect(input?.getAttribute('maxlength')).toBe('255');
+
+    fixture.componentInstance.setDeviceLabel('a'.repeat(255));
+    fixture.detectChanges();
+    expect(submitButton()?.disabled).toBe(false);
+
+    fixture.componentInstance.setDeviceLabel('a'.repeat(256));
+    fixture.detectChanges();
+    expect(submitButton()?.disabled).toBe(true);
+  });
+
+  it('starts clean when the organization, the challenge or the person changes', () => {
+    fixture.componentRef.setInput('authorization', authorization());
+    fixture.componentRef.setInput('contextKey', 'org-a:challenge-1:user-1');
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    fixture.componentInstance.setPlatform('bash');
+    fixture.componentInstance.setTab('long');
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('contextKey', 'org-b:challenge-1:user-1');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.deviceLabel()).toBe('');
+    expect(fixture.componentInstance.platform()).toBe('windows');
+    expect(fixture.componentInstance.tab()).toBe('short');
   });
 
   it('shows the failure and asks the host to retry', () => {

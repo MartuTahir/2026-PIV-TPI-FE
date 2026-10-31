@@ -1,8 +1,9 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -13,6 +14,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCodeBlock,
   GenericDisclosure,
   GenericDrawer,
   GenericInput,
@@ -27,13 +29,17 @@ import { LocalDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   commandForPlatform,
+  hasShortCommandForPlatform,
+  TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH,
   type TeacherGitAuthorization,
   type TeacherGitCommandPlatform,
 } from '../../data-access/teacher-git-authorization.models';
 
 type CommandFormat = 'short' | 'long';
-type CopyFeedback = 'success' | 'error' | null;
 type AuthorizationStatus = 'active' | 'expired';
+
+/** How often the status crosses from active to expired without waiting for another input. */
+const EXPIRY_CLOCK_INTERVAL_MS = 1_000;
 
 /**
  * Drawer that lets a teacher clone the challenge repository on their own computer.
@@ -45,6 +51,7 @@ type AuthorizationStatus = 'active' | 'expired';
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCodeBlock,
     GenericDisclosure,
     GenericDrawer,
     GenericInput,
@@ -65,19 +72,39 @@ export class GitLocalCloneComponent {
   readonly authorization = input<TeacherGitAuthorization | null>(null);
   readonly loading = input(false);
   readonly error = input<string | null>(null);
+  /**
+   * Identity of the organization, the challenge and the signed-in person. When any of
+   * them changes, the drawer starts clean instead of reusing a one-use command from
+   * the previous context.
+   */
+  readonly contextKey = input('');
 
   readonly generate = output<string>();
   readonly closed = output<void>();
-  readonly copied = output<string>();
   readonly retry = output<void>();
+  readonly regenerate = output<void>();
 
   private readonly i18n = inject(I18nPort);
-  private readonly document = inject(DOCUMENT);
 
   readonly deviceLabel = signal('');
-  readonly feedback = signal<CopyFeedback>(null);
   readonly platform = signal<TeacherGitCommandPlatform>('windows');
   readonly tab = signal<CommandFormat>('short');
+  readonly deviceLabelMaxLength = TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH;
+
+  /** Ticks so an authorization that expires while the drawer is open stops looking usable. */
+  private readonly now = signal(Date.now());
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), EXPIRY_CLOCK_INTERVAL_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  private readonly resetOnContextChange = effect(() => {
+    this.contextKey();
+    this.deviceLabel.set('');
+    this.platform.set('windows');
+    this.tab.set('short');
+  });
 
   readonly options = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -97,28 +124,73 @@ export class GitLocalCloneComponent {
 
   /** The server only hands out a command once the environment is ready and writing is allowed. */
   readonly available = computed(() => this.ready() && this.canWrite());
-  readonly canGenerate = computed(
-    () => this.available() && !this.loading() && this.deviceLabel().trim().length > 0,
-  );
+  readonly canGenerate = computed(() => {
+    const length = this.deviceLabel().trim().length;
+    return (
+      this.available() &&
+      !this.loading() &&
+      length > 0 &&
+      length <= TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH
+    );
+  });
 
-  /** The command actually shown: the chosen platform and format, or `null` when there is none. */
-  readonly command = computed(() => {
+  /** One panel per tab, so every tab's `aria-controls` points at an existing panel. */
+  readonly commandFormats: readonly CommandFormat[] = ['short', 'long'];
+
+  /** The command shown by the panel of the given format, or `null` when there is none. */
+  commandFor(format: CommandFormat): string | null {
     const authorization = this.authorization();
     if (!authorization) {
       return null;
     }
-    return commandForPlatform(authorization, this.platform(), this.tab() === 'short');
-  });
+    return commandForPlatform(authorization, this.platform(), format === 'short');
+  }
+
+  /**
+   * True when the short panel shows the full command because the server published
+   * no short command for this platform (the legacy six-field contract).
+   */
+  isFullCommandFallback(format: CommandFormat): boolean {
+    const authorization = this.authorization();
+    return Boolean(
+      authorization &&
+      format === 'short' &&
+      this.commandFor(format) &&
+      !hasShortCommandForPlatform(authorization, this.platform()),
+    );
+  }
+
+  /** The command of the selected format, guarding the copy action. */
+  readonly command = computed(() => this.commandFor(this.tab()));
+
+  /** The language tag of the code block, so the kit labels the snippet correctly. */
+  readonly commandLanguage = computed(() =>
+    this.platform() === 'windows' ? 'powershell' : 'bash',
+  );
 
   /** A malformed or missing expiry is shown as expired, so it never looks usable. */
   readonly authorizationStatus = computed<AuthorizationStatus>(() => {
-    const expiresAt = this.authorization()?.expires_at;
+    const expiresAt = this.authorization()?.expiresAt;
     if (!expiresAt) {
       return 'expired';
     }
     const timestamp = Date.parse(expiresAt);
-    return Number.isFinite(timestamp) && timestamp > Date.now() ? 'active' : 'expired';
+    return Number.isFinite(timestamp) && timestamp > this.now() ? 'active' : 'expired';
   });
+
+  /** Only a live, readable command can be copied; an expired one must be regenerated first. */
+  readonly canCopy = computed(
+    () => this.authorizationStatus() === 'active' && this.command() !== null,
+  );
+
+  /** Regenerating needs the same ready environment and write grant as generating. */
+  readonly canRegenerate = computed(
+    () =>
+      this.authorizationStatus() === 'expired' &&
+      this.available() &&
+      !this.loading() &&
+      this.authorization() !== null,
+  );
 
   readonly statusTone = computed<'success' | 'gold'>(() =>
     this.authorizationStatus() === 'active' ? 'success' : 'gold',
@@ -131,76 +203,35 @@ export class GitLocalCloneComponent {
 
   setDeviceLabel(value: string): void {
     this.deviceLabel.set(value);
-    this.feedback.set(null);
   }
 
   setPlatform(value: string): void {
     this.platform.set(value === 'bash' ? 'bash' : 'windows');
-    this.feedback.set(null);
   }
 
   setTab(id: string): void {
     this.tab.set(id === 'long' ? 'long' : 'short');
-    this.feedback.set(null);
   }
 
   onSubmit(event: Event): void {
     event.preventDefault();
     const label = this.deviceLabel().trim();
-    if (!label || !this.canGenerate()) {
+    if (!label || label.length > TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH || !this.canGenerate()) {
       return;
     }
     this.generate.emit(label);
   }
 
-  async copy(): Promise<void> {
-    const value = this.command();
-    if (!value) {
+  regenerateCommand(): void {
+    if (!this.canRegenerate()) {
       return;
     }
-    const copied = await this.writeToClipboard(value);
-    this.feedback.set(copied ? 'success' : 'error');
-    if (copied) {
-      this.copied.emit(value);
-    }
+    this.regenerate.emit();
   }
 
   onOpenChange(open: boolean): void {
-    if (open) {
-      return;
-    }
-    this.feedback.set(null);
-    this.closed.emit();
-  }
-
-  private async writeToClipboard(value: string): Promise<boolean> {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-        return true;
-      }
-    } catch {
-      // The manual path below still lets the person copy the visible command.
-    }
-    return this.copyWithSelection(value);
-  }
-
-  private copyWithSelection(value: string): boolean {
-    const textarea = this.document.createElement('textarea');
-    textarea.value = value;
-    textarea.setAttribute('readonly', '');
-    textarea.setAttribute('aria-hidden', 'true');
-    textarea.style.position = 'fixed';
-    textarea.style.top = '0';
-    textarea.style.opacity = '0';
-    this.document.body.appendChild(textarea);
-    textarea.select();
-    try {
-      return this.document.execCommand('copy');
-    } catch {
-      return false;
-    } finally {
-      textarea.remove();
+    if (!open) {
+      this.closed.emit();
     }
   }
 }
