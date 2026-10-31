@@ -30849,6 +30849,7 @@
       "changesHeading": "Changes to apply",
       "copyPrompt": "Copy instructions",
       "promptCopied": "The instructions were copied to the clipboard.",
+      "assetError": "We could not get the file. Try again.",
       "promptCopyError": "We couldn't copy the instructions. Download the file to open them.",
       "fields": {
         "title": "Title",

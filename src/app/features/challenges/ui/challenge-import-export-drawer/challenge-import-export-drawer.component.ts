@@ -284,14 +284,19 @@ export class ChallengeImportExportDrawerComponent {
   }
 
   async copyInstructions(target?: EventTarget | null): Promise<void> {
+    const prompt = await this.loadAsset(() => this.promptText());
+    if (prompt === null) {
+      this.flashTarget(target, this.i18n.t('challengeCreate.io.assetError'));
+      return;
+    }
     let copied: boolean;
     try {
-      const prompt = await this.promptText();
       await navigator.clipboard.writeText(prompt);
       copied = true;
     } catch {
+      // The text is already here: only the clipboard failed, so copy it the old way.
       const textarea = this.document.createElement('textarea');
-      textarea.value = await this.promptText();
+      textarea.value = prompt;
       this.document.body.appendChild(textarea);
       textarea.select();
       copied = this.document.execCommand('copy');
@@ -306,20 +311,25 @@ export class ChallengeImportExportDrawerComponent {
   }
 
   async downloadPrompt(target?: EventTarget | null): Promise<void> {
-    this.download('instrucciones-ia-desafio.md', await this.promptText(), 'text/markdown');
-    this.flashTarget(
-      target ?? this.document.querySelector<HTMLElement>('#dlPrompt button'),
-      this.i18n.t('challengeCreate.io.downloaded'),
-    );
+    const button = target ?? this.document.querySelector<HTMLElement>('#dlPrompt button');
+    const prompt = await this.loadAsset(() => this.promptText());
+    if (prompt === null) {
+      this.flashTarget(button, this.i18n.t('challengeCreate.io.assetError'));
+      return;
+    }
+    this.download('instrucciones-ia-desafio.md', prompt, 'text/markdown');
+    this.flashTarget(button, this.i18n.t('challengeCreate.io.downloaded'));
   }
 
   async downloadTemplate(target?: EventTarget | null): Promise<void> {
-    const template = await firstValueFrom(this.assets.template());
+    const button = target ?? this.document.querySelector<HTMLElement>('#dlTemplate button');
+    const template = await this.loadAsset(() => firstValueFrom(this.assets.template()));
+    if (template === null) {
+      this.flashTarget(button, this.i18n.t('challengeCreate.io.assetError'));
+      return;
+    }
     this.download('plantilla-desafio.json', template, 'application/json');
-    this.flashTarget(
-      target ?? this.document.querySelector<HTMLElement>('#dlTemplate button'),
-      this.i18n.t('challengeCreate.io.downloaded'),
-    );
+    this.flashTarget(button, this.i18n.t('challengeCreate.io.downloaded'));
   }
 
   downloadExport(): void {
@@ -361,6 +371,15 @@ export class ChallengeImportExportDrawerComponent {
       .trim()
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '');
+  }
+
+  /** Reads an asset of the drawer; null when it cannot be read, so the caller says so. */
+  private async loadAsset(read: () => Promise<string>): Promise<string | null> {
+    try {
+      return await read();
+    } catch {
+      return null;
+    }
   }
 
   private promptText(): Promise<string> {

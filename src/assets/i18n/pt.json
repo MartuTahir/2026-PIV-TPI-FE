@@ -30982,6 +30982,7 @@
       "changesHeading": "Mudanças a serem aplicadas",
       "copyPrompt": "Copiar instruções",
       "promptCopied": "Copiamos as instruções para a área de transferência.",
+      "assetError": "Não foi possível obter o arquivo. Tente novamente.",
       "promptCopyError": "Não foi possível copiar as instruções. Baixe o arquivo para abri-las.",
       "fields": {
         "title": "Título",

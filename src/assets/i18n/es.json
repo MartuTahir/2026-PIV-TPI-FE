@@ -30849,6 +30849,7 @@
       "changesHeading": "Cambios que se aplicarán",
       "copyPrompt": "Copiar instrucciones",
       "promptCopied": "Copiamos las instrucciones al portapapeles.",
+      "assetError": "No pudimos obtener el archivo. Probá de nuevo.",
       "promptCopyError": "No pudimos copiar las instrucciones. Descargá el archivo para abrirlas.",
       "fields": {
         "title": "Título",
