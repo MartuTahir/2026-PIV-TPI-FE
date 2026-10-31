@@ -2224,6 +2224,26 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(saved().livesPolicy).toBe('RECOVERY');
   });
 
+  it('fixes the recovery profile when the node being created is the recovery one', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setLivesPolicy('RECOVERY');
+    fixture.componentRef.setInput('recoveryOnly', true);
+    fixture.detectChanges();
+
+    expect(
+      component
+        .challengeProfileOptions()
+        .filter(option => !option.disabled)
+        .map(option => option.value),
+    ).toEqual(['recovery']);
+
+    component.setChallengeProfile('consume');
+    expect(component.challengeProfile()).toBe('recovery');
+
+    component.setChallengeProfile('exam');
+    expect(component.challengeProfile()).toBe('recovery');
+  });
+
   it('leaves the node ready to be taken when the exam profile is chosen', async () => {
     await openChallenge({ aiEnabled: true });
     component.setChallengeProfile('exam');

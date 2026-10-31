@@ -387,6 +387,11 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialChallengeTitle = input('');
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
+  /**
+   * The node being created is the recovery one: its profile is fixed to recovery, because the
+   * point of creating it is to give a student their lives back.
+   */
+  readonly recoveryOnly = input(false);
   readonly initialAvailable = input(true);
   /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
   readonly challengeUnavailable = input(false);
@@ -2701,14 +2706,23 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeProfileOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'consume', label: this.i18n.t('entityEditor.profiles.consume') },
+      {
+        value: 'consume',
+        label: this.i18n.t('entityEditor.profiles.consume'),
+        disabled: this.recoveryOnly(),
+      },
       { value: 'recovery', label: this.i18n.t('entityEditor.profiles.recovery') },
-      { value: 'exam', label: this.i18n.t('entityEditor.profiles.exam') },
+      {
+        value: 'exam',
+        label: this.i18n.t('entityEditor.profiles.exam'),
+        disabled: this.recoveryOnly(),
+      },
     ];
   });
 
   /** Switches the profile. The exam one also applies its preset; the other two change only the lives. */
   setChallengeProfile(value: string): void {
+    if (this.recoveryOnly() && value !== 'recovery') return;
     if (value === 'exam') {
       this.applyExamProfile();
       return;

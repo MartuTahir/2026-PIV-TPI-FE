@@ -1964,7 +1964,7 @@ describe('CohortGeneralPageComponent', () => {
       component.openRecoveryNode();
 
       expect(component.assistantOpen()).toBe(true);
-      expect(component.assistantPreset()).toBe('recovery');
+      expect(component.assistantRecoveryOnly()).toBe(true);
       expect(navigate).not.toHaveBeenCalled();
     });
 
@@ -1975,7 +1975,7 @@ describe('CohortGeneralPageComponent', () => {
       component.closeAssistant();
 
       expect(component.assistantOpen()).toBe(false);
-      expect(component.assistantPreset()).toBeNull();
+      expect(component.assistantRecoveryOnly()).toBe(false);
     });
   });
 });

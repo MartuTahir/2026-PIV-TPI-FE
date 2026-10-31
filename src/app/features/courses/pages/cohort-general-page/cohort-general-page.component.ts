@@ -371,7 +371,7 @@ function errorCode(error: unknown): string | undefined {
     @if (assistantOpen()) {
       <app-node-creation-wizard
         [sections]="roadmapStore.sections()"
-        [preset]="assistantPreset()"
+        [recoveryOnly]="assistantRecoveryOnly()"
         [challengePool]="challengePoolStore.catalog()"
         [materialsOf]="materialsOf"
         [saving]="assistantSaving()"
@@ -624,8 +624,8 @@ export class CohortGeneralPageComponent {
   });
   /** Node assistant, opened from the sections workspace (outside the units). */
   readonly assistantOpen = signal(false);
-  /** Profile the assistant opens with; `recovery` creates the node that gives lives back. */
-  readonly assistantPreset = signal<'recovery' | null>(null);
+  /** Opens the assistant restricted to the node that gives lives back. */
+  readonly assistantRecoveryOnly = signal(false);
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
@@ -1185,7 +1185,7 @@ export class CohortGeneralPageComponent {
   /** Opens the node assistant from the sections workspace; the unit is chosen in its stepper. */
   openAssistant(): void {
     if (!this.canWrite()) return;
-    this.assistantPreset.set(null);
+    this.assistantRecoveryOnly.set(false);
     this.assistantOpen.set(true);
   }
 
@@ -1195,14 +1195,14 @@ export class CohortGeneralPageComponent {
    */
   openRecoveryNode(): void {
     if (!this.canWrite()) return;
-    this.assistantPreset.set('recovery');
+    this.assistantRecoveryOnly.set(true);
     this.assistantOpen.set(true);
   }
 
   /** Closes the node assistant without saving. */
   closeAssistant(): void {
     this.assistantOpen.set(false);
-    this.assistantPreset.set(null);
+    this.assistantRecoveryOnly.set(false);
     this.assistantSaving.set(false);
   }
 

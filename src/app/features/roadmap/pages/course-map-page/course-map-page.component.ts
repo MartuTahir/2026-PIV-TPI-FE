@@ -359,6 +359,8 @@ interface Dlg extends Pick<
   itemEffects?: ItemEffect[];
   /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
   usesAi?: boolean;
+  /** Creating the recovery node: the profile stays fixed on recovery. */
+  recoveryOnly?: boolean;
 }
 
 /**
@@ -3407,6 +3409,7 @@ export class CourseMapPageComponent {
       nodeType: 'practical-challenge',
       url: '',
       livesPolicy: 'RECOVERY',
+      recoveryOnly: true,
     });
   }
 
