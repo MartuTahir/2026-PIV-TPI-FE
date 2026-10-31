@@ -75,7 +75,8 @@ export function badgeShowcaseItem(
   const reason = badgeReason(i18n, badge);
   const date = earned ? badgeDate(format, badge.grantedIn) : '';
   const when = date ? i18n.t('badges.mine.earnedOn', { date }) : '';
-  const description = [reason, when].filter(Boolean).join(' · ');
+  const cleanReason = when ? reason.replace(/[.!?…]+$/u, '') : reason;
+  const description = [cleanReason, when].filter(Boolean).join(' · ');
   return {
     id: badge.badgeId,
     label: badgeName(i18n, badge),

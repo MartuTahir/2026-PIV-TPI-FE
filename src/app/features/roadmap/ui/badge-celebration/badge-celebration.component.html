@@ -1,0 +1,35 @@
+<generic-modal
+  [open]="open()"
+  (openChange)="openChange.emit($event)"
+  [size]="badges().length === 1 ? 'sm' : 'md'"
+  [title]="
+    badges().length === 1
+      ? ('badges.celebration.titleOne' | t)
+      : ('badges.celebration.titleMany' | t: { n: badges().length })
+  "
+  [subtitle]="'badges.celebration.subtitle' | t"
+  [closeLabel]="'badges.celebration.close' | t"
+>
+  <div class="celebration celebration-confetti" aria-hidden="true">
+    @for (piece of confetti; track piece) {
+      <span class="confetti" [style.--i]="piece"></span>
+    }
+  </div>
+  <div class="celebration-badges" [class.single-badge]="badges().length === 1">
+    <generic-badge-showcase
+      [badges]="badges()"
+      [interactive]="false"
+      [earnedLabel]="'badges.mine.earnedLabel' | t"
+      [lockedLabel]="'badges.mine.lockedLabel' | t"
+      [badgeLabel]="'badges.mine.badgeLabel' | t"
+    />
+  </div>
+  <div footer class="celebration-footer">
+    <generic-button variant="ghost" size="md" type="button" (click)="openChange.emit(false)">
+      {{ 'badges.celebration.close' | t }}
+    </generic-button>
+    <generic-button variant="primary" size="md" type="button" (click)="viewBadges.emit()">
+      {{ 'badges.celebration.view' | t }}
+    </generic-button>
+  </div>
+</generic-modal>

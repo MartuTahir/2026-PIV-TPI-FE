@@ -111,12 +111,15 @@ export class NotificationsService {
   private readonly isPanelOpenState = signal(false);
   private readonly categoriesState = signal<NotificationCategorySummary[]>([]);
   private readonly categoriesLoadedState = signal(false);
+  private readonly latestReceivedNotificationState = signal<UserNotification | null>(null);
   private readonly feeds = new Set<NotificationFeed>();
   private readonly bellFeed = this.createFeed();
   private eventSource: EventSource | null = null;
   private streamSubscribersCount = 0;
 
   readonly unreadCount = this.unreadCountState.asReadonly();
+  /** Latest unique notification delivered by SSE, for feature-specific realtime reactions. */
+  readonly latestReceivedNotification = this.latestReceivedNotificationState.asReadonly();
   /**
    * Counts the terms notices the live stream delivered (a version scheduled, cancelled, published
    * or enforced). The terms dots read it to look again right away instead of waiting for a timer.
@@ -341,6 +344,7 @@ export class NotificationsService {
         feed.applyReceived(incoming);
       }
       if (isNew) {
+        this.latestReceivedNotificationState.set(incoming);
         this.countReceivedInCategories(incoming);
         this.handleReceivedNotification(incoming);
       }

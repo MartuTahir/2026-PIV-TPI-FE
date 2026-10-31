@@ -59,6 +59,7 @@ import type { StudentBadge } from '../../data-access/badges/badges.models';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
 import { insigniaArtOf, insigniaColorOf } from '../badge-icons/insignia-art';
+import { BadgeCelebrationComponent } from '../badge-celebration/badge-celebration.component';
 
 /** Where the student's choice of cards or list is remembered. */
 const VIEW_KEY = 'tpi.view.roadmap.mybadges';
@@ -82,6 +83,7 @@ const VIEW_KEY = 'tpi.view.roadmap.mybadges';
     GenericViewToggle,
     GenericSpinner,
     GenericSubtitle,
+    BadgeCelebrationComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -251,8 +253,6 @@ export class StudentBadgesComponent {
   /** The badges earned since the student last looked, shown in the celebration. */
   protected readonly celebrated = signal<StudentBadge[]>([]);
   protected readonly celebrationOpen = signal(false);
-  /** Pieces of confetti; drawn only with CSS and hidden for who asked for less motion. */
-  protected readonly confetti = Array.from({ length: 18 }, (_, i) => i);
 
   protected readonly celebratedItems = computed(() => {
     this.i18n.lang();
@@ -266,14 +266,6 @@ export class StudentBadgesComponent {
         insignia3dImageOf(b.code, themeKey, b.iconTier),
       ),
     );
-  });
-
-  protected readonly celebrationTitle = computed(() => {
-    this.i18n.lang();
-    const n = this.celebrated().length;
-    return n === 1
-      ? this.i18n.t('badges.celebration.titleOne')
-      : this.i18n.t('badges.celebration.titleMany', { n });
   });
 
   constructor() {
