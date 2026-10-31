@@ -1,5 +1,15 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -7,10 +17,12 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericDisclosure,
   GenericInput,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { OrganizationBrandPreviewComponent } from '../../ui/organization-brand-preview/organization-brand-preview.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
 import {
@@ -49,8 +61,10 @@ const NAME_MAX_LENGTH = 160;
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericDisclosure,
     GenericInput,
     OrganizationBrandPreviewComponent,
+    PageComponent,
     RouterLink,
     TPipe,
   ],
@@ -60,11 +74,14 @@ const NAME_MAX_LENGTH = 160;
 })
 export class PlatformOrganizationCreatePageComponent {
   private readonly organizations = inject(PlatformOrganizationsService);
+  private readonly injector = inject(Injector);
+  private readonly fields = viewChildren(GenericInput);
 
   readonly slug = signal('');
   readonly name = signal('');
   readonly displayName = signal('');
   readonly logoUrl = signal('');
+  readonly brandExpanded = signal(false);
   readonly initialAdminEmail = signal('');
   readonly allowedDomainDraft = signal('');
   readonly allowedEmailDomains = signal<string[]>([]);
@@ -103,6 +120,29 @@ export class PlatformOrganizationCreatePageComponent {
     if (problem === 'tooLong') return 'organization.platform.brand.logoUrlTooLong';
     if (problem) return 'organization.platform.brand.logoUrlInvalid';
     return this.serverFieldErrorKey('logoUrl');
+  });
+  private readonly revealBrandErrors = effect(() => {
+    const submitted = this.submitted();
+    // Each submit resets these errors even when the local validation message is unchanged.
+    const serverErrors = this.serverFieldErrors();
+    if (this.displayNameErrorText() || this.logoUrlErrorText()) {
+      this.brandExpanded.set(true);
+      if (
+        submitted ||
+        serverErrors.some(error => error.field === 'displayName' || error.field === 'logoUrl')
+      ) {
+        afterNextRender(
+          () => {
+            if (this.displayNameErrorText() || this.logoUrlErrorText()) {
+              this.fields()
+                .find(field => field.error())
+                ?.focus();
+            }
+          },
+          { injector: this.injector },
+        );
+      }
+    }
   });
   /** Brand preview inputs: only a valid https logo is previewed. */
   protected readonly previewName = computed(() => this.displayName().trim() || this.name().trim());

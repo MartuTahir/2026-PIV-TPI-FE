@@ -9,6 +9,7 @@ import { GenericInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import {
   CreatePlatformOrganizationRequest,
   PlatformOrganization,
@@ -47,6 +48,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: BreadcrumbService, useValue: { parent: (): null => null } },
         { provide: PlatformOrganizationsService, useValue: { create } },
       ],
     });
@@ -55,12 +57,9 @@ describe('PlatformOrganizationCreatePageComponent', () => {
   });
 
   function fillForm(): void {
-    const fields = fixture.debugElement
-      .queryAll(By.directive(GenericInput))
-      .map(element => element.componentInstance as GenericInput);
-    fields[0]?.value.set(' engineering ');
-    fields[1]?.value.set(' Engineering ');
-    fields[2]?.value.set(' admin@example.com ');
+    field('slug').value.set(' engineering ');
+    field('name').value.set(' Engineering ');
+    field('initialAdminEmail').value.set(' admin@example.com ');
     fixture.componentInstance.allowedDomainDraft.set('');
     fixture.componentInstance.allowedEmailDomains.set([]);
     fixture.detectChanges();
@@ -71,6 +70,119 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
   }
+
+  it('groups identity and access policy while keeping the required administrator email visible', () => {
+    const columns = root().querySelector('.form-columns');
+    const identity = columns?.querySelector('.identity-editor');
+    const domains = columns?.querySelector('.domain-editor');
+    const pair = identity?.querySelector('.identity-fields');
+    const administrator = identity?.querySelector<HTMLInputElement>(
+      'input[name="initialAdminEmail"]',
+    );
+
+    expect(columns).not.toBeNull();
+    expect(domains).not.toBeNull();
+    expect(pair?.querySelectorAll('generic-input')).toHaveLength(2);
+    expect(pair?.querySelector('generic-input')?.getAttribute('name')).toBe('name');
+    expect(pair?.querySelector('input[name="slug"]')).not.toBeNull();
+    expect(administrator?.required).toBe(true);
+    expect(administrator?.closest('generic-disclosure')).toBeNull();
+    expect(administrator?.closest('[hidden]')).toBeNull();
+    expect(
+      root().querySelector('form > .form-actions generic-button[type="submit"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps optional branding collapsed and preserves mounted draft inputs across toggles', () => {
+    const disclosure = root().querySelector('generic-disclosure.brand-disclosure');
+    const toggle = disclosure?.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    const input = disclosure?.querySelector<HTMLInputElement>('input[name="displayName"]');
+    fixture.componentInstance.displayName.set('Draft brand');
+    fixture.componentInstance.logoUrl.set('https://cdn.example.com/logo.png');
+    fixture.detectChanges();
+
+    expect(disclosure).not.toBeNull();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    fixture.detectChanges();
+    toggle?.click();
+    fixture.detectChanges();
+    toggle?.click();
+    fixture.detectChanges();
+
+    expect(disclosure?.querySelector('input[name="displayName"]')).toBe(input);
+    expect(input?.value).toBe('Draft brand');
+    expect(fixture.componentInstance.logoUrl()).toBe('https://cdn.example.com/logo.png');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('reveals invalid branding without closing the editor when the input becomes valid', () => {
+    const toggle = root().querySelector<HTMLButtonElement>(
+      'generic-disclosure.brand-disclosure button[aria-expanded]',
+    );
+    fixture.componentInstance.logoUrl.set('javascript:alert(1)');
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+
+    fixture.componentInstance.logoUrl.set('https://cdn.example.com/logo.png');
+    fixture.detectChanges();
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('reopens and focuses invalid branding on submit after the section was manually closed', async () => {
+    fillForm();
+    fixture.componentInstance.logoUrl.set('javascript:alert(1)');
+    fixture.detectChanges();
+    const toggle = root().querySelector<HTMLButtonElement>(
+      'generic-disclosure.brand-disclosure button[aria-expanded]',
+    );
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+
+    submitForm();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(root().querySelector('input[name="logoUrl"]'));
+    expect(create).not.toHaveBeenCalled();
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    submitForm();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(root().querySelector('input[name="logoUrl"]'));
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'uses the canonical page header and back link after creation: %s',
+    created => {
+      if (created) {
+        fillForm();
+        submitForm();
+      }
+      const root = fixture.nativeElement as HTMLElement;
+      const page = root.querySelector('app-page');
+      const back = page?.querySelector<HTMLAnchorElement>('app-back-link a');
+
+      expect(page).not.toBeNull();
+      expect(root.querySelector('main')).toBeNull();
+      expect(page?.querySelectorAll('[role="heading"][aria-level="1"]')).toHaveLength(1);
+      expect(page?.querySelector('generic-title')?.textContent).toContain('Alta de organización');
+      expect(back?.getAttribute('href')).toBe('/platform');
+      expect(back?.getAttribute('aria-label')).toBe('Volver a Organizaciones');
+      expect(back?.querySelector('generic-icon')).not.toBeNull();
+      expect(back?.hasAttribute('genericButton')).toBe(false);
+    },
+  );
 
   it('validates and creates the organization with its first administrator email', () => {
     fillForm();
@@ -111,10 +223,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
       'Ese identificador o email ya está en uso.',
     );
     expect((fixture.nativeElement as HTMLElement).querySelector('form')).not.toBeNull();
-    const fields = fixture.debugElement
-      .queryAll(By.directive(GenericInput))
-      .map(element => element.componentInstance as GenericInput);
-    expect(fields[0]?.value()).toBe(' engineering ');
+    expect(field('slug').value()).toBe(' engineering ');
   });
 
   it('shows a permission message when the create action returns 403', () => {
@@ -143,12 +252,9 @@ describe('PlatformOrganizationCreatePageComponent', () => {
   });
 
   it('does not send an invalid email and ties the validation message to the field', () => {
-    const fields = fixture.debugElement
-      .queryAll(By.directive(GenericInput))
-      .map(element => element.componentInstance as GenericInput);
-    fields[0]?.value.set('engineering');
-    fields[1]?.value.set('Engineering');
-    fields[2]?.value.set('not-an-email');
+    field('slug').value.set('engineering');
+    field('name').value.set('Engineering');
+    field('initialAdminEmail').value.set('not-an-email');
     fixture.detectChanges();
     submitForm();
 
@@ -237,10 +343,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
   it('requires the first administrator email to match an allowed domain', () => {
     fillForm();
     fixture.componentInstance.allowedEmailDomains.set(['example.com']);
-    const fields = fixture.debugElement
-      .queryAll(By.directive(GenericInput))
-      .map(element => element.componentInstance as GenericInput);
-    fields[2]?.value.set('admin@other.example');
+    field('initialAdminEmail').value.set('admin@other.example');
     fixture.detectChanges();
     submitForm();
 
@@ -250,15 +353,18 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     );
   });
 
-  function fieldInputs(): GenericInput[] {
-    return fixture.debugElement
+  function field(name: string): GenericInput {
+    const input = fixture.debugElement
       .queryAll(By.directive(GenericInput))
-      .map(element => element.componentInstance as GenericInput);
+      .map(element => element.componentInstance as GenericInput)
+      .find(input => input.name() === name);
+    if (!input) throw new Error('Missing form field: ' + name);
+    return input;
   }
 
   it('lowercases the identifier while typing and sends it in lowercase', () => {
     fillForm();
-    const slug = fixture.debugElement.queryAll(By.directive(GenericInput))[0];
+    const slug = fixture.debugElement.query(By.css('generic-input[name="slug"]'));
     slug?.triggerEventHandler('valueChange', ' QUA ');
     fixture.detectChanges();
     submitForm();
@@ -268,13 +374,13 @@ describe('PlatformOrganizationCreatePageComponent', () => {
 
   it('validates the identifier with the backend rule and explains it', () => {
     fillForm();
-    const slug = fixture.debugElement.queryAll(By.directive(GenericInput))[0];
+    const slug = fixture.debugElement.query(By.css('generic-input[name="slug"]'));
     for (const invalid of ['ab', '-abc', 'a_bc', 'a'.repeat(41)]) {
       slug?.triggerEventHandler('valueChange', invalid);
       fixture.detectChanges();
       submitForm();
       expect(create).not.toHaveBeenCalled();
-      expect(fieldInputs()[0]?.error()).toContain('entre 3 y 40 caracteres');
+      expect(field('slug').error()).toContain('entre 3 y 40 caracteres');
     }
   });
 
@@ -302,23 +408,23 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     fillForm();
     submitForm();
 
-    expect(fieldInputs()[0]?.error()).toContain('entre 3 y 40 caracteres');
-    expect(fieldInputs()[2]?.error()).toBe('Ingresá un email válido.');
+    expect(field('slug').error()).toContain('entre 3 y 40 caracteres');
+    expect(field('initialAdminEmail').error()).toBe('Ingresá un email válido.');
     expect(root().textContent).toContain('Revisá los campos marcados e intentá de nuevo.');
-    fixture.debugElement
-      .queryAll(By.directive(GenericInput))[0]
-      ?.triggerEventHandler('valueChange', 'other');
+    field('slug').value.set('other');
     fixture.detectChanges();
-    expect(fieldInputs()[0]?.error()).toBe('');
+    expect(field('slug').error()).toBe('');
   });
 
   it('warns right away when the administrator email is outside the allowed domains', () => {
     fillForm();
     fixture.componentInstance.allowedEmailDomains.set(['example.com']);
-    fieldInputs()[2]?.value.set('admin@other.example');
+    field('initialAdminEmail').value.set('admin@other.example');
     fixture.detectChanges();
 
-    expect(fieldInputs()[2]?.error()).toContain('debe usar uno de los dominios permitidos');
+    expect(field('initialAdminEmail').error()).toContain(
+      'debe usar uno de los dominios permitidos',
+    );
   });
 
   function root(): HTMLElement {
@@ -377,7 +483,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.organization-logo')).toBeNull();
   });
 
-  it('maps a 400 on logo_url to the logo field', () => {
+  it('maps a 400 on logo_url to the logo field', async () => {
     create.mockReturnValueOnce(
       throwError(
         () =>
@@ -398,9 +504,18 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     fillForm();
     fixture.componentInstance.logoUrl.set('https://cdn.example.com/logo.png');
     submitForm();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Ingresá una URL válida que empiece con https://.',
     );
+    expect(
+      root()
+        .querySelector('generic-disclosure.brand-disclosure button[aria-expanded]')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(root().querySelector('form > generic-callout')).not.toBeNull();
+    expect(document.activeElement).toBe(root().querySelector('input[name="logoUrl"]'));
   });
 });
