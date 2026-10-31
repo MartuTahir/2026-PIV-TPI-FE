@@ -338,13 +338,15 @@ describe('ManualCorrectionPageComponent', () => {
     expect(questions[1].querySelector('.instructions')?.textContent).toContain('Maximo 10 lineas');
   });
 
-  it('lays each answer out with the answer beside its grade, not under it', () => {
+  it('puts the grade under the answer, across the whole card, so no space is left empty', () => {
     pendingValue.set([answer()]);
 
-    const body = host(render('content-1')).querySelector('[data-correction] .answer-body')!;
+    const card = host(render('content-1')).querySelector('[data-correction]')!;
+    const written = card.querySelector('.answer-box')!;
+    const form = card.querySelector('app-correction-grade-form')!;
 
-    expect(body.querySelector('.answer-main .answer-box')).not.toBeNull();
-    expect(body.querySelector('.answer-grade app-correction-grade-form')).not.toBeNull();
+    expect(written.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.querySelector('.answer-body, .answer-main, .answer-grade')).toBeNull();
   });
 
   it('shows the professor the code the question asked about, to grade the answer', () => {
