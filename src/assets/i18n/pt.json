@@ -28174,8 +28174,10 @@
           "description": "Verifique a descrição: contém caracteres que não podem ser salvos.",
           "displayOrder": "Verifique a ordem: deve ser um número inteiro igual ou maior que 0."
         },
-        "readOnly": "Esta comunidade está arquivada e em modo somente leitura: não é possível criar nem editar fóruns.",
-        "forbidden": "Você não tem permissão para criar ou editar fóruns neste coorte.",
+        "readOnly": "Esta comunidade está arquivada e em modo somente leitura: não é possível criar, editar nem excluir fóruns.",
+        "forbidden": "Você não tem permissão para criar, editar ou excluir fóruns neste coorte.",
+        "hasPosts": "Este fórum tem publicações, então não pode ser excluído. Arquive-o para deixá-lo somente leitura.",
+        "deleteUnknown": "Não foi possível excluir o fórum. Tente novamente.",
         "notFound": "Não encontramos o fórum ou a comunidade. Recarregue a página e tente de novo.",
         "unavailable": "O serviço da comunidade não está disponível no momento. Tente de novo em alguns minutos.",
         "unknown": "Não foi possível salvar o fórum. Tente novamente."
@@ -28238,6 +28240,7 @@
         "edit": "Editar",
         "archive": "Arquivar",
         "restore": "Restaurar",
+        "delete": "Excluir",
         "readOnlyHint": "A comunidade está arquivada: é por isso que você não pode criar ou modificar fóruns.",
         "createShort": "+ Novo fórum",
         "editShort": "Editar fórum",
@@ -28253,7 +28256,8 @@
         "created": "Fórum «{{ title }}» criado.",
         "updated": "Fórum «{{ title }}» atualizado.",
         "archived": "Fórum «{{ title }}» arquivado.",
-        "restored": "Fórum «{{ title }}» restaurado."
+        "restored": "Fórum «{{ title }}» restaurado.",
+        "deleted": "Fórum «{{ title }}» excluído."
       },
       "drawer": {
         "createTitle": "Novo fórum",
@@ -28261,6 +28265,12 @@
         "editTitle": "Editar fórum",
         "editSubtitle": "Mude o título, a descrição ou a posição na lista de fóruns.",
         "close": "Fechar sem salvar"
+      },
+      "deleteConfirm": {
+        "title": "Excluir este fórum?",
+        "message": "«{{ title }}» será excluído. Só é possível excluir um fórum sem publicações; se ele tiver alguma, arquive-o. Esta ação não pode ser desfeita.",
+        "confirm": "Excluir fórum",
+        "cancel": "Cancelar"
       },
       "archiveConfirm": {
         "title": "Arquivar este fórum?",

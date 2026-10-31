@@ -28148,8 +28148,10 @@
           "description": "Check the description: it contains characters that cannot be saved.",
           "displayOrder": "Check the order: it must be a whole number, 0 or greater."
         },
-        "readOnly": "This community is archived and read-only: forums cannot be created or edited.",
-        "forbidden": "You do not have permission to create or edit forums in this cohort.",
+        "readOnly": "This community is archived and read-only: forums cannot be created, edited or deleted.",
+        "forbidden": "You do not have permission to create, edit or delete forums in this cohort.",
+        "hasPosts": "This forum has posts, so it cannot be deleted. Archive it to make it read-only.",
+        "deleteUnknown": "We could not delete the forum. Try again.",
         "notFound": "We could not find the forum or the community. Reload the page and try again.",
         "unavailable": "The community service is not available right now. Try again in a few minutes.",
         "unknown": "We could not save the forum. Try again."
@@ -28212,6 +28214,7 @@
         "edit": "Edit",
         "archive": "Archive",
         "restore": "Restore",
+        "delete": "Delete",
         "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
         "createShort": "+ New forum",
         "editShort": "Edit forum",
@@ -28227,7 +28230,8 @@
         "created": "Forum \"{{ title }}\" created.",
         "updated": "Forum \"{{ title }}\" updated.",
         "archived": "Forum \"{{ title }}\" archived.",
-        "restored": "Forum \"{{ title }}\" restored."
+        "restored": "Forum \"{{ title }}\" restored.",
+        "deleted": "Forum \"{{ title }}\" deleted."
       },
       "drawer": {
         "createTitle": "New forum",
@@ -28235,6 +28239,12 @@
         "editTitle": "Edit forum",
         "editSubtitle": "Change the title, the description or the place it takes in the forum list.",
         "close": "Close without saving"
+      },
+      "deleteConfirm": {
+        "title": "Delete this forum?",
+        "message": "\"{{ title }}\" will be deleted. Only a forum without posts can be deleted; if it has any, archive it instead. This cannot be undone.",
+        "confirm": "Delete forum",
+        "cancel": "Cancel"
       },
       "archiveConfirm": {
         "title": "Archive this forum?",
