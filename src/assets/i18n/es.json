@@ -20900,7 +20900,7 @@
     "notFoundDescription": "El desafío no existe o no sos su creador.",
     "duplicatePath": "Ya existe un archivo con esa ruta.",
     "type": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmos con tests automáticos",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + tests",
       "REFACTORING": "Refactorización",
       "TIMED_HACKATHON": "Hackathon cronometrado",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
@@ -24342,7 +24342,7 @@
       "RETRY_EXHAUSTED": "El entorno no devolvió resultados a tiempo. Quedó pendiente de revisión."
     },
     "modality": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmo con pruebas automáticas",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + tests",
       "REFACTORING": "Refactorización",
       "TIMED_HACKATHON": "Hackathon con límite de tiempo",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
