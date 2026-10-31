@@ -28161,8 +28161,10 @@
           "description": "Revisá la descripción: tiene caracteres que no se pueden guardar.",
           "displayOrder": "Revisá el orden: tiene que ser un número entero igual o mayor a 0."
         },
-        "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear ni editar foros.",
-        "forbidden": "No tenés permisos para crear o editar foros en esta cohorte.",
+        "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear, editar ni eliminar foros.",
+        "forbidden": "No tenés permisos para crear, editar o eliminar foros en esta cohorte.",
+        "hasPosts": "Este foro tiene publicaciones, así que no se puede eliminar. Archivalo para que quede solo de lectura.",
+        "deleteUnknown": "No pudimos eliminar el foro. Intentá de nuevo.",
         "notFound": "No encontramos el foro o la comunidad. Recargá la página e intentá de nuevo.",
         "unavailable": "El servicio de comunidad no está disponible en este momento. Probá de nuevo en unos minutos.",
         "unknown": "No pudimos guardar el foro. Intentá de nuevo."
@@ -28225,6 +28227,7 @@
         "edit": "Editar",
         "archive": "Archivar",
         "restore": "Restaurar",
+        "delete": "Eliminar",
         "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
         "createShort": "+ Nuevo foro",
         "editShort": "Editar foro",
@@ -28240,7 +28243,8 @@
         "created": "Foro «{{ title }}» creado.",
         "updated": "Foro «{{ title }}» actualizado.",
         "archived": "Foro «{{ title }}» archivado.",
-        "restored": "Foro «{{ title }}» restaurado."
+        "restored": "Foro «{{ title }}» restaurado.",
+        "deleted": "Foro «{{ title }}» eliminado."
       },
       "drawer": {
         "createTitle": "Nuevo foro",
@@ -28248,6 +28252,12 @@
         "editTitle": "Editar foro",
         "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en la lista de foros.",
         "close": "Cerrar sin guardar"
+      },
+      "deleteConfirm": {
+        "title": "¿Eliminar este foro?",
+        "message": "Se va a eliminar «{{ title }}». Solo se puede eliminar un foro sin publicaciones; si tiene alguna, archivalo. Esta acción no se puede deshacer.",
+        "confirm": "Eliminar foro",
+        "cancel": "Cancelar"
       },
       "archiveConfirm": {
         "title": "¿Archivar este foro?",
