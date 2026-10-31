@@ -135,6 +135,11 @@ export class ChallengeRulesCardComponent {
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
 
+  /** The base XP could not be loaded: the field stays blocked, so the card says so. */
+  readonly xpUnavailable = input(false);
+  /** Asks the page to read the XP values again. */
+  readonly xpRetry = output<void>();
+
   constructor() {
     trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
     let wasSingle: boolean | null = null;

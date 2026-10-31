@@ -31114,6 +31114,8 @@
       "aiDenied": "Este curso não possui o uso de IA habilitado.",
       "aiUnknown": "Não foi possível verificar se o curso permite IA.",
       "aiRetry": "Tentar novamente",
+      "xpRetry": "Tentar novamente",
+      "xpUnavailable": "Não foi possível carregar os valores de experiência, por isso este campo está bloqueado.",
       "aiNoCourse": "O uso de IA é habilitado ao criar o desafio a partir de um curso.",
       "aiEditLocked": "O uso de IA não pode ser alterado durante a edição.",
       "aiTutor": "Tutor",

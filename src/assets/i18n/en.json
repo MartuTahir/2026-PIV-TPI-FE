@@ -30981,6 +30981,8 @@
       "aiDenied": "This course does not have AI use enabled.",
       "aiUnknown": "Could not verify whether the course allows AI.",
       "aiRetry": "Retry",
+      "xpRetry": "Retry",
+      "xpUnavailable": "We could not load the experience values, so this field is blocked.",
       "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
