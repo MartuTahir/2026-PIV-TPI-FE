@@ -25,6 +25,7 @@ class CoursesServiceStub {
 
   readonly rosterResource = {
     value: this.rosterValue,
+    hasValue: () => this.rosterValue() !== undefined,
     isLoading: this.rosterLoading,
     error: this.rosterError,
     reload: vi.fn<() => void>(),
@@ -344,8 +345,8 @@ describe('CohortLayoutPageComponent', () => {
         return throwError(
           () =>
             new HttpErrorResponse({
-              status: 409,
-              error: { code: 'CONFLICT' },
+              status: 500,
+              error: { code: 'SERVER_ERROR' },
             }),
         );
       });
@@ -401,6 +402,7 @@ describe('CohortLayoutPageComponent', () => {
 
     it('reactivates an inactive professor if previously assigned with activo=false', () => {
       const participantsService = TestBed.inject(CohortParticipantsService);
+      const coursesStub = TestBed.inject(CoursesService) as unknown as CoursesServiceStub;
       const reactivateSpy = vi.spyOn(participantsService, 'updateProfessorStatus').mockReturnValue(
         of({
           id: 'part-inactive',
@@ -412,7 +414,7 @@ describe('CohortLayoutPageComponent', () => {
       );
       const inviteSpy = vi.spyOn(coursesService, 'inviteProfessor');
 
-      vi.spyOn(fixture.componentInstance.rosterResource, 'value').mockReturnValue({
+      coursesStub.rosterValue.set({
         content: [
           {
             id: 'assign-inactive',
@@ -446,6 +448,7 @@ describe('CohortLayoutPageComponent', () => {
 
     it('reactivates an inactive professor if invite returns 409 conflict', () => {
       const participantsService = TestBed.inject(CohortParticipantsService);
+      const coursesStub = TestBed.inject(CoursesService) as unknown as CoursesServiceStub;
       const reactivateSpy = vi.spyOn(participantsService, 'updateProfessorStatus').mockReturnValue(
         of({
           id: 'part-conflict',
@@ -459,7 +462,7 @@ describe('CohortLayoutPageComponent', () => {
         throwError(() => new HttpErrorResponse({ status: 409, statusText: 'Conflict' })),
       );
 
-      vi.spyOn(fixture.componentInstance.rosterResource, 'value').mockReturnValue({
+      coursesStub.rosterValue.set({
         content: [],
         page: 0,
         size: 20,

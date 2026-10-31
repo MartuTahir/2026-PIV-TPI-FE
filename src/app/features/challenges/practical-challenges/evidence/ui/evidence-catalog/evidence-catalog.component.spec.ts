@@ -16,7 +16,7 @@ describe('EvidenceCatalogComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('generic-disclosure').length).toBe(5);
     expect(root.querySelector('.tpi-count')).toBeNull();
-    expect(disclosureToggle(root)?.textContent).toContain('Conexión · 7');
+    expect(disclosureToggle(root)?.textContent).toContain('Conexión · 8');
     expect(root.querySelectorAll('app-evidence-event-help').length).toBe(
       Object.keys(EVIDENCE_EVENT_CATALOG).length,
     );

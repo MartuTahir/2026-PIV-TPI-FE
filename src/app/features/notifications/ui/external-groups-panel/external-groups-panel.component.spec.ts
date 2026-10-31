@@ -165,16 +165,13 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(host().querySelector('a')).toBeNull();
   });
 
-  it('lets a docente edit the invite urls, save, and open the Telegram bind link', async () => {
+  it('lets a docente edit the Telegram invite URL, save, and open the bind link', async () => {
     await create(true);
 
     expect(host().textContent).toContain('Bot de Telegram');
-    expect(host().textContent).toContain('Bot de Discord');
     expect(host().textContent).toContain('Enlace para que entren los alumnos');
     expect(host().textContent).toContain('Tema de avisos');
-    expect(host().textContent).toContain('Hilo de avisos');
     expect(host().textContent).toContain('Configurar los bots del curso');
-    expect(host().textContent).toContain('Invitar bot a Discord');
     expect(host().textContent).toContain('Guardar grupos');
     expect(host().textContent).toContain('Actualizar estado');
 
@@ -193,7 +190,7 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(deepLink?.getAttribute('target')).toBeNull();
   });
 
-  it('sends the six docente fields when the form is saved', async () => {
+  it('sends the Telegram fields when the form is saved', async () => {
     let payload: UpdateExternalGroupRequest | undefined;
     const service = TestBed.inject(ExternalGroupsService);
     service.save = (courseId, update): Observable<ExternalGroupView> => {
@@ -210,10 +207,6 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(payload).toEqual({
       telegram_invite_url: 'https://t.me/piv',
       telegram_thread_id: null,
-      discord_invite_url: 'https://discord.gg/piv',
-      discord_thread_id: null,
-      discord_thread_name: null,
-      discord_channel_id: null,
     });
   });
 

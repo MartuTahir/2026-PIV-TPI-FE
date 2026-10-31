@@ -111,6 +111,7 @@ describe('CohortParticipantsTableComponent', () => {
       th => th.textContent?.trim() ?? '',
     );
     expect(headers).toEqual([
+      '',
       'Participante',
       'Rol',
       'Grupo',
@@ -224,6 +225,7 @@ describe('CohortParticipantsTableComponent', () => {
   });
 
   it('does not enable edit mode merely because a row is selected', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('canEdit', true);
     fixture.componentRef.setInput('selectedIds', [mockParticipants[1].id]);
     fixture.detectChanges();
@@ -455,7 +457,7 @@ describe('CohortParticipantsTableComponent', () => {
     expect(nameTh).not.toBeNull();
     expect(nameTh?.textContent).toContain('Participante');
 
-    const roleTh = element.querySelector('thead th:nth-child(2)');
+    const roleTh = element.querySelector('thead th.role-col');
     expect(roleTh?.textContent).toContain('Rol');
     expect(roleTh?.getAttribute('aria-sort')).toBeNull();
   });
