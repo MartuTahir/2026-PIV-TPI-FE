@@ -1635,6 +1635,32 @@ describe('ThreadPageComponent', () => {
       await fixture.whenStable();
     });
 
+    it('lets the person leave right away when nothing is typed', () => {
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks before leaving with an answer draft, and stays when the person goes back', async () => {
+      component.answerText.set('Mi respuesta a medio escribir');
+
+      const decision = component.canLeave();
+      expect(decision).toBeInstanceOf(Promise);
+      expect(component.confirmLeave()).toBe(true);
+
+      component.resolveLeave(false);
+      await expect(decision).resolves.toBe(false);
+      expect(component.confirmLeave()).toBe(false);
+      expect(component.answerText()).toBe('Mi respuesta a medio escribir');
+    });
+
+    it('asks before leaving with an answer draft, and leaves once confirmed', async () => {
+      component.answerText.set('Mi respuesta a medio escribir');
+
+      const decision = component.canLeave();
+      component.resolveLeave(true);
+
+      await expect(decision).resolves.toBe(true);
+    });
+
     it('navigates to the unified editor route when Edit is selected', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 

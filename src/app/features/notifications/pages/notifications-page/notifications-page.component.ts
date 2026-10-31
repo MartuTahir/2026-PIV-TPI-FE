@@ -18,6 +18,7 @@ import type { Observable } from 'rxjs';
 
 import {
   GenericButton,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -29,9 +30,12 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { organizationPathPrefix } from '../../../../core/organization/organization-route.util';
@@ -91,7 +95,9 @@ const TABS_ID_PREFIX = 'notifications';
   selector: 'app-notifications-page',
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     GenericButton,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
@@ -112,7 +118,7 @@ const TABS_ID_PREFIX = 'notifications';
   styleUrl: './notifications-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class NotificationsPageComponent {
+export class NotificationsPageComponent implements LeaveConfirmable {
   readonly service = inject(NotificationsService);
   private readonly names = inject(ChatPeopleNamesService);
   private readonly notices = inject(ChatNoticeDetails);
@@ -123,6 +129,14 @@ export class NotificationsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  private readonly tabsRef = viewChild(GenericTabs);
+  /** The channels tab, while it is open: its matrix keeps changes until they are saved. */
+  private readonly channels = viewChild(NotificationChannelsComponent);
+
+  /** True while the "leave without saving?" confirmation of the channels tab is up. */
+  readonly confirmLeave = signal(false);
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
   private readonly tokens = inject(TokenStoreService);
   private readonly invitationsApi = inject(ExternalInvitationsService);
   private readonly toast = inject(ToastService);
@@ -138,7 +152,9 @@ export class NotificationsPageComponent {
   /** Invitations answered in this visit, hidden at once while the list reloads. */
   private readonly answered = signal<ReadonlySet<string>>(new Set());
   protected readonly pendingInvitations = computed(() =>
-    (this.invitations.value() ?? []).filter(item => !this.answered().has(invitationKey(item))),
+    (valueOr(this.invitations, undefined) ?? []).filter(
+      item => !this.answered().has(invitationKey(item)),
+    ),
   );
   /** Invitation whose answer is on its way. */
   protected readonly answering = signal<string | null>(null);
@@ -262,8 +278,46 @@ export class NotificationsPageComponent {
     this.feed.showPage(this.filters(), this.page(), HISTORY_PAGE_SIZE);
   }
 
-  /** Opens a tab and keeps it in the URL; the history keeps its filters meanwhile. */
+  /**
+   * Asked by the route guard, and before switching tabs: unsaved changes of the channels matrix are
+   * only dropped after the person confirms it.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.channels()?.isDirty()) return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+
+  /**
+   * Opens a tab and keeps it in the URL; the history keeps its filters meanwhile. Leaving the
+   * channels tab with unsaved changes asks first; staying puts the tab bar back on channels.
+   */
   selectTab(id: string): void {
+    const decision = id === 'channels' ? true : this.canLeave();
+    if (typeof decision === 'boolean') {
+      if (decision) this.openTab(id);
+      return;
+    }
+    void decision.then(leave => {
+      if (leave) {
+        this.openTab(id);
+      } else {
+        this.tabsRef()?.activeId.set(this.tab());
+      }
+    });
+  }
+
+  private openTab(id: string): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { [TAB_QUERY_PARAM]: id === 'channels' || id === 'invitations' ? id : null },

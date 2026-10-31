@@ -16,6 +16,7 @@ import {
   BackendHistoryPage,
   BackendInventory,
   BackendItemHistoryEntry,
+  BackendItemMovement,
   BackendLivesMovement,
 } from './backend-accounting.dto';
 
@@ -132,6 +133,13 @@ export class AccountingApiService {
     query: () => AccountingHistoryQuery | undefined,
   ): ResourceRef<BackendHistoryPage<BackendLivesMovement> | undefined> {
     return this.allPagesQuery(query, q => ACCOUNTING_ENDPOINTS.myLivesMovements(q.courseId));
+  }
+
+  /** Signal-based query of the own item movements, newest first; see `myCoinsMovementsResource`. */
+  myItemsMovementsResource(
+    query: () => AccountingHistoryQuery | undefined,
+  ): ResourceRef<BackendHistoryPage<BackendItemMovement> | undefined> {
+    return this.allPagesQuery(query, q => ACCOUNTING_ENDPOINTS.myItemsMovements(q.courseId));
   }
 
   // --- Explicit student (staff) ---

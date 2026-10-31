@@ -14838,7 +14838,7 @@
       "auctionsEmpty": "Você ainda não ganhou nenhum leilão nos últimos 3 meses.",
       "seeMore": "Ver mais",
       "seeMoreMovements": "Ver todos os movimentos",
-      "moreBelow": "Mais abaixo: movimentos e XP",
+      "moreBelow": "Mais abaixo: seus últimos movimentos",
       "seeMoreAuctions": "Ver todos os leilões",
       "seeActiveAuctions": "Ver leilões ativos"
     },
@@ -14920,9 +14920,6 @@
       "clearFilter": "Remover filtro",
       "xpBar": "XP do nível",
       "xpUnavailable": "XP indisponível por enquanto.",
-      "xpRecentTitle": "Últimos movimentos",
-      "xpRecentEmptyTitle": "Sem detalhe de XP",
-      "xpRecentUnavailable": "Por enquanto o Roadmap informa apenas o seu XP total do curso, não cada movimento que o somou.",
       "levelProgress": "Nível {{ level }} · faltam {{ missing }} XP para o {{ next }}",
       "levelMax": "Nível {{ level }} · nível máximo"
     },
@@ -15031,13 +15028,17 @@
         "reversed": "Revertido",
         "item": "Item comprado",
         "itemFallback": "Item de mercado",
-        "itemLoading": "Carregando o item adquirido"
+        "itemLoading": "Carregando o item adquirido",
+        "movedItem": "Item",
+        "usesLeft": "Usos restantes"
       },
       "resource": "Recurso",
       "resources": {
         "all": "Todos",
         "coins": "Moedas",
-        "lives": "Vidas"
+        "lives": "Vidas",
+        "xp": "XP",
+        "items": "Itens"
       },
       "searchLabel": "Tipo de movimento",
       "searchPlaceholder": "Compra, desafio, vida…",
@@ -15079,12 +15080,19 @@
         "coinOne": "moeda",
         "coinOther": "moedas",
         "lifeOne": "vida",
-        "lifeOther": "vidas"
+        "lifeOther": "vidas",
+        "xp": "XP"
       },
       "withChallenge": {
         "CHALLENGE_CREDIT": "Desafio resolvido - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
-        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}"
+        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Desafio aprovado - {{ challenge }}",
+          "DISAPPROVED": "Desafio reprovado - {{ challenge }}",
+          "RECTIFICATION": "Correção de nota - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repetição, sem XP - {{ challenge }}"
+        }
       },
       "kinds": {
         "otherCoins": "Outro movimento de moeda",
@@ -15103,8 +15111,18 @@
           "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada em um desafio",
           "LIFE_PURCHASE_CREDIT": "Vida comprada no Mercado",
           "LIFE_REVERSAL": "Reversão de um movimento"
-        }
-      }
+        },
+        "xp": {
+          "APPROVED": "Desafio aprovado",
+          "DISAPPROVED": "Desafio reprovado",
+          "RECTIFICATION": "Correção de nota",
+          "POST_PASS_REPEAT": "Repetição, sem XP"
+        },
+        "otherXp": "Outro movimento de XP"
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemsErrorTitle": "Não foi possível carregar as movimentações de itens",
+      "itemsErrorDescription": "Suas movimentações de moedas e vidas continuam disponíveis. Tente novamente em alguns minutos."
     },
     "help": {
       "coins": {
@@ -15126,8 +15144,8 @@
       },
       "movements": {
         "title": "Movimentos",
-        "step1": "Os movimentos são o histórico das suas moedas e vidas. Cada linha é uma mudança e fica registrada: não se edita nem se apaga.",
-        "step2": "“Desafio” é o que movimentou um desafio: as moedas que você ganhou ao ser aprovado ou a vida que você perdeu. “Mercado” é o que movimentou uma compra: as moedas que você gastou ou as vidas que você comprou.",
+        "step1": "Os movimentos são o histórico das suas moedas, vidas, XP e itens. Cada linha é uma mudança e fica registrada: não se edita nem se apaga.",
+        "step2": "“Desafio” é o que movimentou um desafio: as moedas e o XP que você ganhou ao ser aprovado, ou a vida que você perdeu. Se um professor corrige uma nota, a diferença de XP aparece como uma correção e pode subtrair. “Mercado” é o que movimentou uma compra: as moedas que você gastou ou as vidas que você comprou.",
         "step3": "Se um movimento tiver um erro, ele é corrigido com uma reversão. Só um administrador pode solicitá-la."
       },
       "items": {
@@ -15155,7 +15173,28 @@
         "step3": "Um de cada efeito é usado, começando por aquele que você tem há mais tempo."
       }
     },
-    "carousel": {}
+    "carousel": {},
+    "itemLedger": {
+      "title": "Movimentações de itens",
+      "empty": "Você ainda não comprou nem usou itens neste curso.",
+      "loading": "Carregando as movimentações de itens",
+      "kinds": {
+        "ACQUIRED": "Compra",
+        "REVOKED": "Revogação",
+        "RESOLVED": "Uso em desafio",
+        "CHARGE_RESTORED": "Uso devolvido",
+        "RECTIFICATION_SPENT": "Uso por retificação",
+        "RECTIFICATION_RESTORED": "Uso devolvido por retificação",
+        "other": "Outra movimentação"
+      },
+      "units": {
+        "unitOne": "unidade",
+        "unitOther": "unidades",
+        "useOne": "uso",
+        "useOther": "usos"
+      },
+      "seeMore": "Ver todas as movimentações de itens"
+    }
   },
   "challengePool": {
     "label": "Desafio do Motor",
@@ -20781,7 +20820,7 @@
     "notFoundDescription": "O desafio não existe ou você não é o criador dele.",
     "duplicatePath": "Já existe um arquivo com esse caminho.",
     "type": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmos com testes automáticos",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + testes",
       "REFACTORING": "Refatoração",
       "TIMED_HACKATHON": "Hackathon cronometrado",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitetura e microsserviços",
@@ -22433,6 +22472,8 @@
         "create": "Não foi possível confirmar a criação do roteiro",
         "update": "Não foi possível confirmar as alterações no roteiro",
         "primary": "Não foi possível confirmar a alteração no roteiro principal",
+        "archive": "Não foi possível confirmar o arquivamento do roteiro",
+        "visibility": "Não foi possível confirmar a alteração de visibilidade do roteiro",
         "clone": "Não foi possível confirmar a cópia do roteiro no curso de destino",
         "courses": "Não foi possível carregar os cursos de destino"
       },
@@ -22478,7 +22519,17 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Tornar principal",
-      "makePrimaryOf": "Tornar {{ name }} principal"
+      "makePrimaryOf": "Tornar {{ name }} principal",
+      "archive": "Arquivar",
+      "archiveOf": "Arquivar {{ name }}",
+      "archiveTitle": "Arquivar «{{ name }}»?",
+      "archiveLead": "O roteiro, suas unidades e nós desaparecem do curso. Não pode ser desfeito. O progresso e o XP dos alunos são mantidos.",
+      "archiveConfirm": "Arquivar roteiro",
+      "hide": "Ocultar dos alunos",
+      "hideOf": "Ocultar {{ name }} dos alunos",
+      "show": "Mostrar aos alunos",
+      "showOf": "Mostrar {{ name }} aos alunos",
+      "hiddenBadge": "Oculto para os alunos"
     },
     "view": {
       "group": "Visualização dos roteiros",
@@ -22530,7 +22581,10 @@
       "multipleOff": "O curso não suporta mais a criação de mais roteiros. Os que existem permanecem os mesmos.",
       "created": "«{{ name }}» foi criado.",
       "saved": "«{{ name }}» foi salvo.",
-      "primary": "«{{ name }}» agora é o roteiro principal."
+      "primary": "«{{ name }}» agora é o roteiro principal.",
+      "archived": "«{{ name }}» foi arquivado.",
+      "hidden": "«{{ name }}» agora está oculto para os alunos.",
+      "shown": "«{{ name }}» agora é visível para os alunos."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -22566,6 +22620,8 @@
       "nameTooLong": "O nome pode ter até {{ max }} caracteres.",
       "primaryOwn": "O roteiro principal deve seguir o conteúdo do curso. Escolha outro roteiro para torná-lo independente.",
       "primaryUnset": "O principal é alterado escolhendo outro roteiro como principal.",
+      "primaryArchive": "O roteiro principal não pode ser arquivado. Primeiro escolha outro roteiro como principal.",
+      "primaryHidden": "O roteiro principal não pode ser ocultado dos alunos. Primeiro escolha outro roteiro como principal.",
       "courseArchived": "O curso está arquivado: seus roteiros são somente leitura.",
       "notOwner": "Somente o professor responsável pelo curso pode gerenciar seus roteiros.",
       "notFound": "Esse roteiro não existe mais ou foi arquivado. Atualizamos a lista.",
@@ -24223,7 +24279,7 @@
       "RETRY_EXHAUSTED": "O ambiente não retornou resultados a tempo. Ficou pendente de revisão."
     },
     "modality": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmo com testes automáticos",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + testes",
       "REFACTORING": "Refatoração",
       "TIMED_HACKATHON": "Hackathon com limite de tempo",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelagem de arquitetura ou microsserviços",
@@ -24887,6 +24943,216 @@
         "fixPlanFirst": "Corrija os problemas do plano antes de iniciar a simulação.",
         "scorePrecision": "A pontuação admite até 12 casas decimais.",
         "scoreHint": "Até 12 casas decimais; os critérios de IA exigem um número inteiro."
+      }
+    }
+  },
+  "challengeVariants": {
+    "tab": "Variantes",
+    "title": "Variantes do pool",
+    "intro": "O pool reúne o desafio base e as suas variantes. Cada variante é uma cópia da base com o seu próprio repositório.",
+    "caption": "Variantes do desafio",
+    "columns": {
+      "label": "Variante",
+      "status": "Estado",
+      "created": "Criada",
+      "actions": "Ações"
+    },
+    "base": "Base",
+    "variantNumber": "Variante {{ number }}",
+    "poolBadgeOne": "1 variante",
+    "poolBadgeMany": "{{ count }} variantes",
+    "poolFact": "Pool de variantes",
+    "status": {
+      "PROVISIONING": "Criando",
+      "READY": "Pronta",
+      "FAILED": "Falhou"
+    },
+    "add": "Adicionar variante",
+    "adding": "Adicionando variante…",
+    "nameDialog": {
+      "title": "Nova variante",
+      "subtitle": "Dê um nome para reconhecê-la logo de cara.",
+      "label": "Nome da variante",
+      "hint": "Opcional. Se deixar vazio, ela se chama «Variante N».",
+      "placeholder": "Ex.: Com recursão",
+      "confirm": "Criar variante"
+    },
+    "addBlocked": {
+      "readOnly": "Somente leitura: o seu papel nesta turma não permite adicionar variantes.",
+      "baseNotReady": "A base ainda está sendo criada. Você poderá adicionar variantes quando estiver pronta.",
+      "unsupported": "Este tipo de desafio não admite variantes."
+    },
+    "provisioningTitle": "Criando variante",
+    "provisioningBody": "A variante está sendo criada em segundo plano; você pode continuar trabalhando.",
+    "copyNotice": "Uma variante começa como uma cópia da base e só muda o conteúdo: a forma de avaliar e os limites são configurados uma vez, na base, e valem para todas.",
+    "inherited": {
+      "title": "Esta é uma variante",
+      "body": "Aqui só muda o conteúdo. A forma de avaliar e os limites são herdados da base e configurados lá.",
+      "openBase": "Ir para a base"
+    },
+    "unreadable": {
+      "title": "Não conseguimos verificar se é uma variante",
+      "body": "Enquanto isso, a forma de avaliar e os limites ficam ocultos, para não os alterar numa variante por engano.",
+      "retry": "Tentar de novo"
+    },
+    "edit": "Editar conteúdo",
+    "editAria": "Editar o conteúdo de {{ label }}",
+    "retry": "Tentar de novo",
+    "retryAria": "Tentar de novo a criação de {{ label }}",
+    "loading": "Carregando variantes…",
+    "empty": "Ainda não há variantes.",
+    "loadError": {
+      "title": "Não foi possível carregar as variantes",
+      "description": "Verifique a sua conexão e tente de novo.",
+      "retry": "Tentar de novo"
+    },
+    "review": {
+      "header": "Desafio {{ challenge }} · {{ variant }}",
+      "variantFallback": "Variante {{ id }}"
+    },
+    "notFound": {
+      "title": "Variantes indisponíveis",
+      "description": "O desafio não existe ou você não pode vê-lo."
+    },
+    "actionError": {
+      "forbidden": "Você não tem permissão para alterar as variantes deste desafio.",
+      "notFound": "O desafio não existe mais ou você não pode vê-lo.",
+      "notAllowed": "Não foi possível concluir a ação. Verifique se a base está pronta, se o desafio não é uma variante e se o seu tipo admite variantes (Sokoban não admite).",
+      "server": "Ocorreu um erro no servidor. Tente de novo em alguns minutos.",
+      "unknown": "Não foi possível concluir a ação. Tente de novo."
+    },
+    "recalculation": {
+      "open": "Recalcular notas",
+      "openAria": "Recalcular as notas de {{ label }}",
+      "routeTitle": "Recalcular notas",
+      "title": "Recalcular notas",
+      "subtitle": "Desafio {{ title }}",
+      "back": "Voltar ao desafio",
+      "loading": "Carregando o recálculo…",
+      "notAvailable": {
+        "title": "Recálculo indisponível",
+        "description": "O desafio não existe ou você não pode vê-lo."
+      },
+      "loadError": {
+        "title": "Não conseguimos carregar a página",
+        "description": "Verifique sua conexão e tente de novo.",
+        "retry": "Tentar de novo"
+      },
+      "intro": {
+        "title": "Como funciona",
+        "body": "Quando o plano de correção muda, as entregas já corrigidas podem precisar de uma nota nova. Aqui você vê o que mudaria antes de confirmar. Nada muda até você confirmar."
+      },
+      "steps": {
+        "version": "Você revisa a versão ativa do plano.",
+        "preview": "Você vê quais entregas mudariam.",
+        "confirm": "Você escreve o motivo e confirma uma vez.",
+        "result": "Você revisa o resultado e decide os casos em conflito."
+      },
+      "activePlan": {
+        "heading": "1. Versão ativa do plano",
+        "loading": "Lendo o plano…",
+        "readError": "Não conseguimos ler o plano de correção. Tente recarregar a página.",
+        "none": "Este desafio não tem uma versão ativa do plano de correção. Publique e ative uma versão antes de recalcular.",
+        "body": "Recalcula com a versão {{ version }}, salva em {{ date }}. Se publicar outra, volte a esta página para vê-la."
+      },
+      "preview": {
+        "heading": "2. O que mudaria",
+        "refresh": "Atualizar",
+        "needsPlan": "Primeiro você precisa de uma versão ativa do plano.",
+        "loading": "Calculando o que mudaria…",
+        "loadError": "Não conseguimos calcular a prévia. Tente de novo.",
+        "explain": "Só são recalculadas as entregas corrigidas automaticamente. As notas manuais nunca são sobrescritas.",
+        "affected": {
+          "none": "Nenhuma entrega mudaria com esta versão.",
+          "one": "1 entrega afetada.",
+          "many": "{{ count }} entregas afetadas."
+        },
+        "compatible": "Todas as entregas afetadas podem ser recalculadas com esta versão.",
+        "incompatible": "Não é possível recalcular: esta versão muda algo que obriga a reavaliar as entregas. Nenhuma nota mudaria.",
+        "pinnedCount": "{{ count }} entregas corrigidas com uma versão anterior:"
+      },
+      "item": "Item {{ item }}",
+      "problems": {
+        "NEW_ITEM": "Você adicionou um item novo. As entregas teriam que ser reavaliadas, e isso não pode ser feito daqui.",
+        "REFERENCE_CHANGED": "Mudou a referência de um item (fonte, tipo ou identidade). É preciso reavaliar.",
+        "CONFIGURATION_CHANGED": "Mudou a configuração de um item. É preciso reavaliar.",
+        "ADAPTER_POLICY_CHANGED": "Mudou a versão do avaliador automático. É preciso reavaliar.",
+        "LLM_VERSION_CHANGED": "Mudou a versão da rubrica com IA. É preciso reavaliar.",
+        "MINIMUM_OR_THRESHOLD_CHANGED": "Mudou um mínimo ou a nota de aprovação. O Motor não conseguiria refletir essa mudança.",
+        "unknown": "O plano tem uma mudança que o recálculo não consegue aplicar."
+      },
+      "confirm": {
+        "heading": "3. Motivo e confirmação",
+        "reasonLabel": "Motivo do recálculo",
+        "reasonHelp": "Fica salvo com o recálculo. Por exemplo: «Mudei o peso da verificação de estilo».",
+        "reasonRequired": "Escreva o motivo para poder recalcular.",
+        "action": {
+          "none": "Recalcular",
+          "one": "Recalcular 1 entrega",
+          "many": "Recalcular {{ count }} entregas"
+        },
+        "nothingToDo": "Não há entregas para recalcular com esta versão.",
+        "blockedByPlan": "Não é possível confirmar enquanto a versão tiver mudanças que exigem reavaliação.",
+        "forbidden": "Seu papel nesta turma é somente leitura: você não pode recalcular notas.",
+        "modalTitle": "Recalcular as notas?",
+        "modalMessage": "As notas que mudarem com a versão ativa são salvas como uma revisão nova, e o Motor recebe a nota nova. As notas manuais não são sobrescritas: ficam para você decidir.",
+        "submit": "Sim, recalcular",
+        "cancel": "Cancelar"
+      },
+      "reject": {
+        "problems": "A versão não pode ser usada para recalcular. Nenhuma nota mudou. Estes são os motivos:",
+        "notActive": "A versão ativa do plano mudou enquanto você olhava a página. Atualize a página e revise a prévia.",
+        "unknown": "Não conseguimos recalcular. Nenhuma nota mudou. Tente de novo."
+      },
+      "result": {
+        "heading": "4. Resultado",
+        "running": {
+          "title": "Recálculo em andamento",
+          "body": "Ainda não terminou. Recarregue o resultado em alguns segundos.",
+          "reload": "Recarregar resultado"
+        },
+        "summary": "Atualizadas: {{ applied }} · Sem mudanças: {{ unchanged }} · Ignoradas: {{ skipped }} · Para decidir: {{ conflict }} · Resolvidas: {{ resolved }}",
+        "empty": "Este recálculo não tem entregas.",
+        "caption": "Resultado por entrega",
+        "columns": {
+          "attempt": "Entrega",
+          "status": "Estado",
+          "details": "Detalhe",
+          "decision": "Decisão"
+        }
+      },
+      "status": {
+        "APPLIED": "Atualizada",
+        "UNCHANGED": "Sem mudanças",
+        "CONFLICT": "Para decidir",
+        "SKIPPED": "Ignorada",
+        "RESOLVED": "Resolvida"
+      },
+      "detail": {
+        "applied": "A nota passou de {{ previous }} para {{ next }}.",
+        "unchanged": "A nota nova é a mesma: {{ next }}.",
+        "conflict": "Há uma nota manual posterior à correção. Escolha qual fica.",
+        "resolved": "Decisão registrada."
+      },
+      "skip": {
+        "NO_ORIGINAL_RUN": "Não há uma execução original desta entrega, por isso ela não pode ser recalculada.",
+        "NOT_CALCULABLE": "Com a versão nova, os resultados dela não bastam para calcular uma nota.",
+        "BASE_NOT_ANNOUNCED": "A nota dela nunca foi publicada ao Motor, então não há base para recalcular.",
+        "unknown": "Esta entrega não pôde ser recalculada."
+      },
+      "resolution": {
+        "KEEP_MANUAL": "A nota manual foi mantida.",
+        "TAKE_RECALCULATED": "A nota recalculada foi adotada."
+      },
+      "resolve": {
+        "keepManual": "Manter a manual",
+        "takeRecalculated": "Adotar a recalculada",
+        "keepManualAria": "Manter a nota manual da entrega {{ attempt }}",
+        "takeRecalculatedAria": "Adotar a nota recalculada da entrega {{ attempt }}",
+        "help": "Manter a nota manual não a altera. Adotar a recalculada acrescenta uma nota nova ao histórico.",
+        "stale": "A nota mudou depois do recálculo, ou este conflito já foi resolvido. Recalcule de novo para ver o estado atual.",
+        "failed": "Não conseguimos salvar sua decisão. Tente de novo.",
+        "recalculateAgain": "Recalcular de novo"
       }
     }
   },
@@ -26359,7 +26625,13 @@
       "linkToChoose": "Vincule um canal para escolher quais categorias ele recebe.",
       "unsaved": "Você tem alterações não salvas",
       "discard": "Descartar",
-      "loadError": "Não foi possível carregar seus canais."
+      "loadError": "Não foi possível carregar seus canais.",
+      "leaveConfirm": {
+        "title": "Sair sem salvar?",
+        "message": "Você vai perder as alterações dos seus canais que ainda não salvou.",
+        "confirm": "Sair sem salvar",
+        "cancel": "Continuar editando"
+      }
     },
     "preferences": {
       "savedSuccess": "Preferências salvas com sucesso.",
@@ -26579,7 +26851,8 @@
       "cancel": "Cancelar",
       "inviteBotConfirming": "Confirmando a instalação do bot no Discord…",
       "inviteBotCancelled": "Você cancelou a instalação do bot no Discord.",
-      "inviteBotInvalid": "O convite do bot expirou ou faltam parâmetros obrigatórios."
+      "inviteBotInvalid": "O convite do bot expirou ou faltam parâmetros obrigatórios.",
+      "telegramThreadIdInvalid": "Digite apenas o número do tópico ou deixe vazio para usar o tema Geral."
     },
     "guide": {
       "openButton": "Guia interativo",
@@ -28291,6 +28564,12 @@
         "confirm": "Arquivar",
         "cancel": "Cancelar"
       },
+      "discardConfirm": {
+        "title": "Descartar as alterações?",
+        "message": "Você vai perder o que escreveu neste fórum.",
+        "confirm": "Descartar",
+        "cancel": "Continuar editando"
+      },
       "selectLabel": "Fórum"
     },
     "thread": {
@@ -28429,6 +28708,12 @@
         "successPost": "Postagem excluída com sucesso.",
         "successAnswer": "Resposta excluída com sucesso.",
         "error": "Não foi possível excluir o conteúdo. Tente novamente mais tarde."
+      },
+      "leaveConfirm": {
+        "title": "Sair sem salvar?",
+        "message": "Você vai perder o que escreveu neste tópico e ainda não salvou.",
+        "confirm": "Sair sem salvar",
+        "cancel": "Continuar editando"
       },
       "deletedContent": "Conteúdo removido",
       "comments": {
@@ -31366,6 +31651,34 @@
         "clearSearch": "Limpar busca",
         "noResultsTitle": "Nenhum resultado",
         "noResultsDescription": "Tente outra busca ou remova os filtros."
+      },
+      "summary": {
+        "organizationsOne": "1 organização",
+        "organizations": "{{ count }} organizações",
+        "pending": "{{ organizations }} · {{ count }} para revisar",
+        "clear": "{{ organizations }} · Tudo em ordem"
+      },
+      "attention": {
+        "title": "Para revisar",
+        "viewFor": "Ver detalhes de {{ name }}",
+        "incompleteBranding": {
+          "title": "Marca incompleta",
+          "hint": "Falta o logo ou o nome exibido no login.",
+          "action": "Completar marca",
+          "actionFor": "Completar marca de {{ name }}"
+        },
+        "noDomains": {
+          "title": "Sem domínios de email",
+          "hint": "Aceitam contas e convites de qualquer domínio de email.",
+          "action": "Revisar domínios",
+          "actionFor": "Revisar domínios de {{ name }}"
+        },
+        "suspended": {
+          "title": "Suspensas",
+          "hint": "Seus integrantes não podem entrar até que você as reative.",
+          "action": "Reativar",
+          "actionFor": "Reativar {{ name }}"
+        }
       }
     },
     "permissions": {

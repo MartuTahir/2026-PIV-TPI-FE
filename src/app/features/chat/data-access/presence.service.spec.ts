@@ -5,6 +5,7 @@ import type { TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { PRESENCE_BATCH_LIMIT, PRESENCE_REFRESH_MS } from './presence.logic';
 import type { PresenceStatus } from './presence.models';
@@ -54,6 +55,14 @@ describe('PresenceService', () => {
       expect(requests).toHaveLength(1);
       expect(requestedIds(requests[0])).toEqual(['a', 'b', 'c']);
       requests[0].flush([]);
+    });
+
+    it('polls without the global error toast: a failure only leaves people unknown', () => {
+      service.presenceOf(['a']).subscribe();
+
+      const [request] = presenceRequests(controller);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush([]);
     });
 
     it('reads the snake_case wire as camelCase', () => {
@@ -159,6 +168,14 @@ describe('PresenceService', () => {
         .flush({ detail: 'down' }, { status: 503, statusText: 'Service Unavailable' });
 
       expect(count).toEqual({ available: false });
+    });
+
+    it('polls the count without the global error toast', () => {
+      service.channelCountOf('ch-1').subscribe();
+
+      const request = controller.expectOne('/api/notifications/chat/channels/ch-1/presence/count');
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({ available: false });
     });
 
     it('encodes the channel id into the path', () => {

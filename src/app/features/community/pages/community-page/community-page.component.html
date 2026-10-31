@@ -340,8 +340,9 @@
     ) | t
   "
   [closeLabel]="'community.forums.drawer.close' | t"
-  [dismissable]="!isSubmitting()"
-  (closed)="closeForm()"
+  [dismissable]="!isSubmitting() && !isForumDiscardConfirmOpen()"
+  [confirmClose]="true"
+  (closeRequested)="closeForm()"
 >
   @if (isFormOpen()) {
     <app-community-forum-form
@@ -377,6 +378,18 @@
     />
   }
 </generic-drawer>
+
+<!-- Closing the forum drawer with changes drops them, so it is confirmed first. -->
+<generic-confirm-modal
+  [open]="isForumDiscardConfirmOpen()"
+  [title]="'community.forums.discardConfirm.title' | t"
+  [message]="'community.forums.discardConfirm.message' | t"
+  [confirmLabel]="'community.forums.discardConfirm.confirm' | t"
+  [cancelLabel]="'community.forums.discardConfirm.cancel' | t"
+  destructive
+  (confirmed)="confirmForumDiscard()"
+  (cancelled)="cancelForumDiscard()"
+/>
 
 <!-- Archiving blocks new questions for everybody in the forum, so it is always confirmed. -->
 <generic-confirm-modal

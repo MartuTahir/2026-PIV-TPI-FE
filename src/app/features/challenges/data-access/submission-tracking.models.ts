@@ -1,6 +1,7 @@
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { RosterStudent } from '../../courses/data-access/roster.models';
+import { ChallengeVariant } from '../practical-challenges/data-access/challenge-variants.models';
 import { ChallengeType } from '../types/challenge-response';
 
 /** Header of the tracked challenge, assembled from the catalogue and the owned versions. */
@@ -34,6 +35,15 @@ export interface TrackingAttempt {
   closureReason: string | null;
   /** Submission after the effective deadline (G09-HU33). */
   late: boolean;
+  /** Variant of the pool the student drew (F4); equals `challengeId` when the challenge has no pool. */
+  variantId?: string;
+}
+
+/** An attempt ran on a variant of its base: its variant id is not the base id. */
+export function isVariantAttempt(
+  attempt: Pick<TrackingAttempt, 'challengeId' | 'variantId'>,
+): boolean {
+  return !!attempt.variantId && attempt.variantId !== attempt.challengeId;
 }
 
 export interface TrackingSnapshot {
@@ -45,6 +55,11 @@ export interface TrackingSnapshot {
   roster: RosterStudent[];
   /** The official roster failed, so names are unavailable but attempts remain valid. */
   rosterUnavailable: boolean;
+  /**
+   * Pool rows of the tracked base, read only when an attempt ran on a variant. Null when no
+   * attempt needs it or the pool could not be read: the variant is then named by its id.
+   */
+  variantPool?: readonly ChallengeVariant[] | null;
 }
 
 export interface TrackingRow {
