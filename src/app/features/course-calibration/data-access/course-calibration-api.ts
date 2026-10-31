@@ -38,6 +38,9 @@ export const safe = safeResource;
 /** All these endpoints keep their wire casing (see `calibration.models.ts`). */
 const WIRE = { context: skipCaseConversion() };
 
+/** How a request goes out: `WIRE`, or `QUIET_WIRE` when its screen explains its own failure. */
+export type WireOptions = typeof WIRE;
+
 /**
  * The wire casing, without the global error toast: for requests whose screen explains its own
  * failures (otherwise the same failure shows twice).
@@ -129,19 +132,29 @@ export function mayRetry(failure: unknown): boolean {
 export class CourseRubricsService {
   private readonly http = inject(HttpGenericService);
 
-  /** @param courseId course cohort, or undefined to stay idle */
-  rubricsResource(courseId: () => string | undefined): CalibrationResource<Page<RubricVersion>> {
+  /**
+   * @param courseId course cohort, or undefined to stay idle
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  rubricsResource(
+    courseId: () => string | undefined,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<Page<RubricVersion>> {
     return safe(
       this.http.resource<Page<RubricVersion>>(() => {
         const id = courseId();
-        return id ? { url: `${coursePath(id)}/rubrics`, context: WIRE.context } : undefined;
+        return id ? { url: `${coursePath(id)}/rubrics`, context: options.context } : undefined;
       }),
     );
   }
 
-  /** @param ids course cohort and rubric version, or undefined to stay idle */
+  /**
+   * @param ids course cohort and rubric version, or undefined to stay idle
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   rubricResource(
     ids: () => { courseId: string; versionId: string } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<RubricVersion> {
     return safe(
       this.http.resource<RubricVersion>(() => {
@@ -149,7 +162,7 @@ export class CourseRubricsService {
         return value
           ? {
               url: `${coursePath(value.courseId)}/rubrics/${encodeURIComponent(value.versionId)}`,
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),
@@ -165,7 +178,10 @@ export class CourseRubricsService {
     );
   }
 
-  /** Every rubric write carries the Idempotency-Key the contract requires. */
+  /**
+   * Every rubric write carries the Idempotency-Key the contract requires. The rubric tab explains
+   * a failed create itself.
+   */
   createFromTemplate(
     courseId: string,
     templateVersionId: string,
@@ -175,11 +191,14 @@ export class CourseRubricsService {
     return this.http.post<RubricVersion>(
       `${coursePath(courseId)}/rubrics`,
       { template_version_id: templateVersionId, name },
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
-  /** Saves the draft; `revision` is the optimistic lock (409 when another device saved first). */
+  /**
+   * Saves the draft; `revision` is the optimistic lock (409 when another device saved first). The
+   * rubric editor explains a failed save or publish on the page.
+   */
   save(
     courseId: string,
     versionId: string,
@@ -190,7 +209,7 @@ export class CourseRubricsService {
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}`,
       draft,
       {
-        ...WIRE,
+        ...QUIET_WIRE,
         headers: new HttpHeaders({
           'If-Match': String(revision),
           'Idempotency-Key': crypto.randomUUID(),
@@ -203,10 +222,11 @@ export class CourseRubricsService {
     return this.http.post<void>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/publish`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
+  /** Both callers (the rubric tab and the rubric editor) explain a failure themselves. */
   nextVersion(
     courseId: string,
     versionId: string,
@@ -215,7 +235,7 @@ export class CourseRubricsService {
     return this.http.post<RubricVersion>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/next-version`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 }
@@ -225,19 +245,23 @@ export class CourseRubricsService {
 export class CourseGoldenSetsService {
   private readonly http = inject(HttpGenericService);
 
+  /** @param options `QUIET_WIRE` when the screen shows a failed read itself */
   goldenSetsResource(
     courseId: () => string | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<Page<GoldenSetVersion>> {
     return safe(
       this.http.resource<Page<GoldenSetVersion>>(() => {
         const id = courseId();
-        return id ? { url: `${coursePath(id)}/golden-sets`, context: WIRE.context } : undefined;
+        return id ? { url: `${coursePath(id)}/golden-sets`, context: options.context } : undefined;
       }),
     );
   }
 
+  /** @param options `QUIET_WIRE` when the screen shows a failed read itself */
   detailResource(
     ids: () => { courseId: string; versionId: string } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<GoldenSetDetail> {
     return safe(
       this.http.resource<GoldenSetDetail>(() => {
@@ -245,18 +269,21 @@ export class CourseGoldenSetsService {
         return value
           ? {
               url: `${coursePath(value.courseId)}/golden-sets/${encodeURIComponent(value.versionId)}`,
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),
     );
   }
 
-  /** @returns one version with its full cases, read once (the editors use `detailResource`) */
+  /**
+   * @returns one version with its full cases, read once (the editors use `detailResource`). Its
+   *   callers (the corrections flow and the context estimate) explain a failure themselves.
+   */
   detail(courseId: string, versionId: string): Observable<GoldenSetDetail> {
     return this.http.get<GoldenSetDetail>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -274,12 +301,15 @@ export class CourseGoldenSetsService {
     );
   }
 
-  /** A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). */
+  /**
+   * A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). Every
+   * Golden Set write below is explained by the screen that sends it, so none is toasted.
+   */
   create(courseId: string, name: string, idempotencyKey?: string): Observable<GoldenSetVersion> {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets`,
       { name },
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -291,7 +321,7 @@ export class CourseGoldenSetsService {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets/copy-from-base/${encodeURIComponent(baseVersionId)}`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -304,7 +334,7 @@ export class CourseGoldenSetsService {
     return this.http.post<GoldenSetCaseSummary>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases`,
       input,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -318,14 +348,14 @@ export class CourseGoldenSetsService {
     return this.http.patch<GoldenSetCaseSummary>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases/${encodeURIComponent(caseId)}`,
       input,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
   deleteCase(courseId: string, versionId: string, caseId: string): Observable<void> {
     return this.http.delete<void>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases/${encodeURIComponent(caseId)}`,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -333,7 +363,7 @@ export class CourseGoldenSetsService {
     return this.http.post<void>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/publish`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -349,7 +379,7 @@ export class CourseGoldenSetsService {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/next-version`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -357,7 +387,7 @@ export class CourseGoldenSetsService {
   remove(courseId: string, versionId: string): Observable<void> {
     return this.http.delete<void>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 }
@@ -367,21 +397,33 @@ export class CourseGoldenSetsService {
 export class CourseCalibrationRunsService {
   private readonly http = inject(HttpGenericService);
 
-  /** One start creates a group of 3 runs; only a `STABLE_PASSED` group can be activated. */
-  groupsResource(courseId: () => string | undefined): CalibrationResource<Page<StabilityGroup>> {
+  /**
+   * One start creates a group of 3 runs; only a `STABLE_PASSED` group can be activated.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  groupsResource(
+    courseId: () => string | undefined,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<Page<StabilityGroup>> {
     return safe(
       this.http.resource<Page<StabilityGroup>>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: WIRE.context }
+          ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: options.context }
           : undefined;
       }),
     );
   }
 
-  /** Every run of the course, newest first, one zero-based page at a time. */
+  /**
+   * Every run of the course, newest first, one zero-based page at a time.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   historyResource(
     query: () => { courseId: string; page: number; size: number } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<HistoryPage> {
     return safe(
       this.http.resource<HistoryPage>(() => {
@@ -390,28 +432,40 @@ export class CourseCalibrationRunsService {
           ? {
               url: `${coursePath(value.courseId)}/calibration-history`,
               params: { page: value.page, size: value.size },
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),
     );
   }
 
-  /** A 404 error means the course has no active calibration yet: check it with `isNotFound`. */
-  activeResource(courseId: () => string | undefined): CalibrationResource<ActiveCalibration> {
+  /**
+   * A 404 error means the course has no active calibration yet: check it with `isNotFound`.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  activeResource(
+    courseId: () => string | undefined,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<ActiveCalibration> {
     return safe(
       this.http.resource<ActiveCalibration>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/active-calibration`, context: WIRE.context }
+          ? { url: `${coursePath(id)}/active-calibration`, context: options.context }
           : undefined;
       }),
     );
   }
 
-  /** The per-case PAR-14 numbers of a finished run. */
+  /**
+   * The per-case PAR-14 numbers of a finished run.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   metricsResource(
     ids: () => { courseId: string; runId: string } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<RunMetrics> {
     return safe(
       this.http.resource<RunMetrics>(() => {
@@ -419,7 +473,7 @@ export class CourseCalibrationRunsService {
         return value
           ? {
               url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}/metrics`,
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),
@@ -464,7 +518,11 @@ export class CourseCalibrationRunsService {
   }
 }
 
-/** A challenge's own calibration, or the course's one it inherits. */
+/**
+ * A challenge's own calibration, or the course's one it inherits. The challenge calibration panel,
+ * the only caller of its reads and writes but `runResource`, explains every failure itself, so
+ * they go with `QUIET_WIRE`.
+ */
 @Injectable({ providedIn: 'root' })
 export class ChallengeCalibrationService {
   private readonly http = inject(HttpGenericService);
@@ -482,7 +540,7 @@ export class ChallengeCalibrationService {
         return value
           ? {
               url: `${this.challengePath(value.courseId, value.challengeId)}/governing`,
-              context: WIRE.context,
+              context: QUIET_WIRE.context,
             }
           : undefined;
       }),
@@ -498,7 +556,7 @@ export class ChallengeCalibrationService {
     return this.http.post<ChallengeOverlay>(
       `${coursePath(courseId)}/challenge-calibrations`,
       { challenge_id: challengeId, baseline_run_id: baselineRunId },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -512,7 +570,7 @@ export class ChallengeCalibrationService {
         return value
           ? {
               url: `${this.challengePath(value.courseId, value.challengeId)}/reviews`,
-              context: WIRE.context,
+              context: QUIET_WIRE.context,
             }
           : undefined;
       }),
@@ -528,7 +586,7 @@ export class ChallengeCalibrationService {
     return this.http.put<ChallengeOverlay>(
       `${this.challengePath(courseId, challengeId)}/draft`,
       { golden_set_version_id: goldenSetVersionId },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -541,7 +599,7 @@ export class ChallengeCalibrationService {
     return this.http.post<ChallengeOverlay>(
       `${this.challengePath(courseId, challengeId)}/rebase`,
       { baseline_run_id: baselineRunId, expected_revision: expectedRevision },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -553,13 +611,18 @@ export class ChallengeCalibrationService {
     return this.http.post<CalibrationRun>(
       `${this.challengePath(courseId, challengeId)}/runs`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
-  /** A run of the course or one of its challenges (they share the course list). */
+  /**
+   * A run of the course or one of its challenges (they share the course list).
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   runResource(
     ids: () => { courseId: string; runId: string } | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<CalibrationRun> {
     return safe(
       this.http.resource<CalibrationRun>(() => {
@@ -567,7 +630,7 @@ export class ChallengeCalibrationService {
         return value
           ? {
               url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}`,
-              context: WIRE.context,
+              context: options.context,
             }
           : undefined;
       }),
@@ -578,7 +641,7 @@ export class ChallengeCalibrationService {
     return this.http.post<GoverningCalibration>(
       `${this.challengePath(courseId, challengeId)}/activation`,
       { run_id: runId },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -586,12 +649,15 @@ export class ChallengeCalibrationService {
   inherit(courseId: string, challengeId: string): Observable<GoverningCalibration> {
     return this.http.delete<GoverningCalibration>(
       `${this.challengePath(courseId, challengeId)}/activation`,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 }
 
-/** Which run grades each challenge of the course, and the attempts still waiting for one. */
+/**
+ * Which run grades each challenge of the course, and the attempts still waiting for one. The
+ * assignments page shows a failed read of either list itself, so neither is toasted.
+ */
 @Injectable({ providedIn: 'root' })
 export class CourseEvaluationStatusService {
   private readonly http = inject(HttpGenericService);
@@ -603,7 +669,10 @@ export class CourseEvaluationStatusService {
       this.http.resource<Page<ChallengeAssignment>>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/challenge-calibration-assignments`, context: WIRE.context }
+          ? {
+              url: `${coursePath(id)}/challenge-calibration-assignments`,
+              context: QUIET_WIRE.context,
+            }
           : undefined;
       }),
     );
@@ -616,14 +685,17 @@ export class CourseEvaluationStatusService {
       this.http.resource<Page<PendingEvaluation>>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/pending-evaluations`, context: WIRE.context }
+          ? { url: `${coursePath(id)}/pending-evaluations`, context: QUIET_WIRE.context }
           : undefined;
       }),
     );
   }
 }
 
-/** Golden Set import in batches: create, validate, fix a row, commit into the draft. */
+/**
+ * Golden Set import in batches: create, validate, fix a row, commit into the draft. The import
+ * modal explains a failed import in its own callout, so create, validate and commit are not toasted.
+ */
 @Injectable({ providedIn: 'root' })
 export class CourseGoldenSetImportsService {
   private readonly http = inject(HttpGenericService);
@@ -644,13 +716,17 @@ export class CourseGoldenSetImportsService {
     return this.http.post<ImportBatch>(
       this.path(courseId),
       { golden_set_version_id: versionId, format, rows },
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
   /** The service checks every row and answers READY or FAILED, never which row failed. */
   validate(courseId: string, batchId: string): Observable<ImportBatch> {
-    return this.http.post<ImportBatch>(`${this.path(courseId, batchId)}/validate`, null, WIRE);
+    return this.http.post<ImportBatch>(
+      `${this.path(courseId, batchId)}/validate`,
+      null,
+      QUIET_WIRE,
+    );
   }
 
   /** Replaces one row (numbered from 1) of a batch that failed validation. */
@@ -665,6 +741,6 @@ export class CourseGoldenSetImportsService {
 
   /** Adds the rows of a READY batch to the draft as cases. */
   commit(courseId: string, batchId: string): Observable<void> {
-    return this.http.post<void>(`${this.path(courseId, batchId)}/commit`, null, WIRE);
+    return this.http.post<void>(`${this.path(courseId, batchId)}/commit`, null, QUIET_WIRE);
   }
 }

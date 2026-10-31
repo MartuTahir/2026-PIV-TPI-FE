@@ -4294,6 +4294,12 @@
         "currentIncorrect": "La contraseña actual es incorrecta.",
         "policy": "La nueva contraseña no cumple la política requerida.",
         "generic": "No pudimos cambiar la contraseña. Probá de nuevo."
+      },
+      "signOut": "Cerrar sesión",
+      "signOutConfirm": {
+        "title": "¿Cerrar sesión sin cambiar la contraseña?",
+        "text": "Vas a salir de tu cuenta. La próxima vez que inicies sesión te vamos a pedir que la cambies.",
+        "confirm": "Cerrar sesión"
       }
     },
     "gates": {
@@ -9377,6 +9383,8 @@
         "loadingLabel": "Identificando alumnos afectados…",
         "loadingDescription": "Identificando alumnos en riesgo en el curso…",
         "studentsListAria": "Lista de alumnos afectados",
+        "studentsLoadErrorTitle": "No se pudieron cargar los alumnos afectados",
+        "studentsLoadError": "Sin la lista no sabemos a quién avisar, y la notificación les llegaría a todos los alumnos activos de la cohorte. Reintentá antes de enviarla.",
         "noIndividualStudents": "No se identificaron alumnos individuales con transgresión de umbral. Se notificará a los alumnos activos de la cohorte.",
         "reasonLabel": "Motivo o mensaje pedagógico (opcional)",
         "reasonPlaceholder": "Ej.: Te contactamos para recordarte los canales de tutoría y el plazo de entrega...",
@@ -10108,6 +10116,7 @@
     "userRole": {
       "updated": "Rol actualizado",
       "pick": "Elegí el nuevo rol para este usuario.",
+      "save": "Guardar rol",
       "errors": {
         "lastAdmin": "No se puede quitar el rol ADMIN al último administrador.",
         "invalidTransition": "Ese cambio de rol no está permitido.",
@@ -11528,6 +11537,7 @@
           },
           "noMatch": "Ningún parámetro coincide con la búsqueda.",
           "readOnlyHint": "Solo ADMIN puede editar parámetros",
+          "notInRegistry": "Sin valor en el registro",
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
@@ -11544,6 +11554,7 @@
           "button": "Crear parámetro",
           "title": "Nuevo parámetro",
           "subtitle": "Elegí un ajuste y el valor con el que empezará.",
+          "discardMessage": "Si salís ahora, se pierde lo que cargaste en los tres pasos. Para crear el parámetro, volvé al formulario y presioná “Crear parámetro”.",
           "errorTitle": "No se pudo crear el parámetro",
           "forbidden": "No tenés permisos para crear definiciones de parámetros.",
           "conflict": "Ya existe una definición de parámetro con esta clave.",
@@ -12662,6 +12673,11 @@
         "notOffered": "El proveedor ya no ofrece este modelo",
         "notApplied": "Los cambios no se aplican hasta que guardes.",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "¿Descartar los cambios sin guardar?",
+          "message": "Los modelos que elegiste se pierden y la función sigue con los que tiene guardados.",
+          "stay": "Seguir editando"
+        },
         "save": "Guardar",
         "saveReindex": "Guardar y reindexar",
         "saving": "Guardando…",
@@ -13213,7 +13229,17 @@
         "publishing": "Publicando…",
         "creatingNext": "Creando la nueva versión…",
         "saved": "Borrador guardado.",
-        "published": "Plantilla publicada."
+        "published": "Plantilla publicada.",
+        "publishConfirm": {
+          "title": "¿Publicar esta plantilla?",
+          "body": "Una versión publicada no se edita ni se borra. Las rúbricas que los cursos creen desde ahora la usan; las que ya crearon conservan su copia."
+        },
+        "leave": {
+          "title": "¿Salir sin guardar la plantilla?",
+          "message": "Los cambios que no guardaste en el borrador se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        }
       }
     },
     "settings": {
@@ -13401,6 +13427,10 @@
         "cancel": "Seguir editando",
         "apply": "Aplicar a toda la plataforma"
       },
+      "discardConfirm": {
+        "title": "¿Descartar los cambios sin guardar?",
+        "description": "Los campos vuelven a los valores guardados y lo que cambiaste se pierde."
+      },
       "leave": {
         "title": "¿Salir sin guardar la configuración?",
         "description": "Los cambios que no guardaste se van a perder.",
@@ -13570,7 +13600,13 @@
         "back": "Volver a la versión",
         "title": "Caso del golden set institucional",
         "intro": "Cargá la conversación entre el alumno y el tutor, y la nota de referencia de cada una de las cinco dimensiones institucionales.",
-        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente."
+        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente.",
+        "leave": {
+          "title": "¿Salir sin guardar el caso?",
+          "message": "La conversación, las notas y sus justificaciones que no guardaste se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        }
       },
       "help": {
         "institutionalGoldenSet": {
@@ -18815,10 +18851,8 @@
         "emptyTitle": "Todavía no hay corridas",
         "emptyBody": "Cuando inicies una calibración, sus corridas aparecen acá.",
         "filterLabel": "Filtrar corridas por estado",
-        "filterHint": "El filtro se aplica a la página que estás viendo ({{ page }} de {{ pages }}, {{ total }} corridas en total).",
         "noMatchTitle": "Sin resultados en esta página",
         "noMatchBody": "Ninguna corrida de esta página tiene ese estado.",
-        "noMatchOtherPages": "Ninguna corrida de esta página tiene ese estado. El historial tiene {{ pages }} páginas: puede haber corridas así en las otras.",
         "caption": "Corridas de calibración del curso",
         "open": "Ver detalle",
         "noun": "corridas",
@@ -19260,6 +19294,12 @@
           "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
           "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
+      },
+      "leave": {
+        "title": "¿Salir sin guardar los cambios?",
+        "body": "Los cambios que no guardaste en esta página se pierden.",
+        "stay": "Seguir editando",
+        "confirm": "Salir sin guardar"
       }
     },
     "groupEdit": {

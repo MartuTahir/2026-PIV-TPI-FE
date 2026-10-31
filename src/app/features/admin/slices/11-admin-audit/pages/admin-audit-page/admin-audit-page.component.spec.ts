@@ -71,8 +71,14 @@ interface FakeResource<T> {
 function stubResource<T>(state: FakeResourceState<T>): FakeResource<T> {
   const value = signal<T | undefined>(state.value);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => value(),
-    hasValue: (): boolean => state.error === undefined && value() !== undefined,
+    // As a real httpResource: value() throws while the resource is in error.
+    value: (): T | undefined => {
+      if (state.error) {
+        throw new Error('Resource is currently in an error state', { cause: state.error });
+      }
+      return value();
+    },
+    hasValue: (): boolean => !state.error && value() !== undefined,
     isLoading: (): boolean => state.isLoading ?? false,
     error: (): unknown => state.error,
     reload: (): boolean => {
@@ -691,6 +697,22 @@ describe('AdminAuditPageComponent', () => {
     expect(element().textContent).toContain('La auditoría no está disponible en este contexto.');
     expect(element().querySelector('app-error-state')).not.toBeNull();
     expect(button('Reintentar')).toBeUndefined();
+    expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
+  it('failedReload_pageHeldBefore_showsTheErrorAndReadsNoEntries', async () => {
+    // GIVEN / WHEN: a page was read, then the next read failed (value() throws from then on)
+    await createFixture({
+      value: { items: [entry], total: 1, nextOffset: null },
+      error: backendError(503, 'Service Unavailable'),
+    });
+    fixture.componentInstance.showChange('evt-1');
+    fixture.detectChanges();
+
+    // THEN
+    expect(element().textContent).toContain('El Backoffice no está disponible.');
+    expect(fixture.componentInstance.entries()).toEqual([]);
+    expect(fixture.componentInstance.openChange()).toBeNull();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });
 

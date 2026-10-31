@@ -4294,6 +4294,12 @@
         "currentIncorrect": "The current password is incorrect.",
         "policy": "The new password does not meet the required policy.",
         "generic": "We couldn't change the password. Please try again."
+      },
+      "signOut": "Sign out",
+      "signOutConfirm": {
+        "title": "Sign out without changing your password?",
+        "text": "You'll leave your account. We'll ask you to change it the next time you sign in.",
+        "confirm": "Sign out"
       }
     },
     "gates": {
@@ -9377,6 +9383,8 @@
         "loadingLabel": "Identifying affected students…",
         "loadingDescription": "Identifying students at risk in the course…",
         "studentsListAria": "List of affected students",
+        "studentsLoadErrorTitle": "Could not load the affected students",
+        "studentsLoadError": "Without the list we cannot tell whom to notify, and the notification would reach every active student of the cohort. Retry before sending it.",
         "noIndividualStudents": "No individual students were identified with a threshold breach. Active cohort students will be notified.",
         "reasonLabel": "Pedagogical reason or message (optional)",
         "reasonPlaceholder": "E.g., We are reaching out to remind you about tutoring channels and submission deadlines...",
@@ -10108,6 +10116,7 @@
     "userRole": {
       "updated": "Role updated",
       "pick": "Choose the new role for this user.",
+      "save": "Save role",
       "errors": {
         "lastAdmin": "The ADMIN role cannot be removed from the last administrator.",
         "invalidTransition": "That role change is not allowed.",
@@ -11528,6 +11537,7 @@
           },
           "noMatch": "No parameter matches the search.",
           "readOnlyHint": "Only ADMIN can edit parameters",
+          "notInRegistry": "No value in the registry",
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
@@ -11544,6 +11554,7 @@
           "button": "Create parameter",
           "title": "New parameter",
           "subtitle": "Choose a setting and the value it will start with.",
+          "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
           "errorTitle": "Could not create parameter",
           "forbidden": "You do not have permissions to create parameter definitions.",
           "conflict": "A parameter definition with this key already exists.",
@@ -12662,6 +12673,11 @@
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
         "discard": "Discard",
+        "discardConfirm": {
+          "title": "Discard the unsaved changes?",
+          "message": "The models you picked are lost and the function keeps the ones it has saved.",
+          "stay": "Keep editing"
+        },
         "save": "Save",
         "saveReindex": "Save and reindex",
         "saving": "Saving…",
@@ -13213,7 +13229,17 @@
         "publishing": "Publishing…",
         "creatingNext": "Creating the new version…",
         "saved": "Draft saved.",
-        "published": "Template published."
+        "published": "Template published.",
+        "publishConfirm": {
+          "title": "Publish this template?",
+          "body": "A published version cannot be edited nor deleted. The rubrics courses create from now on use it; the ones they already created keep their copy."
+        },
+        "leave": {
+          "title": "Leave without saving the template?",
+          "message": "The changes you did not save in the draft will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        }
       }
     },
     "settings": {
@@ -13401,6 +13427,10 @@
         "cancel": "Keep editing",
         "apply": "Apply to the whole platform"
       },
+      "discardConfirm": {
+        "title": "Discard the unsaved changes?",
+        "description": "The fields go back to the saved values and what you changed is lost."
+      },
       "leave": {
         "title": "Leave without saving the settings?",
         "description": "The changes you did not save will be lost.",
@@ -13570,7 +13600,13 @@
         "back": "Back to the version",
         "title": "Institutional golden set case",
         "intro": "Load the conversation between the student and the tutor, and the reference score of each of the five institutional dimensions.",
-        "readOnlyBody": "This version is already published. To change a case, create the next version."
+        "readOnlyBody": "This version is already published. To change a case, create the next version.",
+        "leave": {
+          "title": "Leave without saving the case?",
+          "message": "The conversation, the scores and their justifications you did not save will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        }
       },
       "help": {
         "institutionalGoldenSet": {
@@ -18815,10 +18851,8 @@
         "emptyTitle": "No runs yet",
         "emptyBody": "When you start a calibration, its runs show up here.",
         "filterLabel": "Filter runs by state",
-        "filterHint": "The filter applies to the page on screen ({{ page }} of {{ pages }}, {{ total }} runs in all).",
         "noMatchTitle": "No results on this page",
         "noMatchBody": "No run on this page has that state.",
-        "noMatchOtherPages": "No run on this page has that state. The history has {{ pages }} pages: the others may have such runs.",
         "caption": "Calibration runs of the course",
         "open": "View detail",
         "noun": "runs",
@@ -19260,6 +19294,12 @@
           "createInvalid": "The server rejected the challenge rubric. Check the details and try again.",
           "createFailed": "Could not create the challenge rubric. Try again in a few minutes."
         }
+      },
+      "leave": {
+        "title": "Leave without saving your changes?",
+        "body": "The changes you did not save on this page will be lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     },
     "groupEdit": {
