@@ -356,7 +356,7 @@
       "COURSE_SECTION_NESTING_NOT_ALLOWED": "Las subsecciones se pueden anidar hasta {{ max }} niveles.",
       "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "No podés cambiar tu propio rol ni darte de baja del curso.",
       "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Tu rol no permite hacer ese cambio sobre este participante.",
-      "COURSE_LAST_TITULAR_PROFESSOR": "El curso tiene que tener al menos un profesor titular activo.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "El curso tiene que tener al menos un responsable activo: un Gestor o un Profesor con permiso de edición.",
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "El profesor ya está en ese estado. Recargá la lista.",
       "COURSE_ENROLLMENT_INVALID_STATE": "La inscripción ya está en ese estado o no admite este cambio. Recargá la lista.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "El alumno ya tiene una inscripción activa en este curso.",
@@ -8075,8 +8075,12 @@
       "loading": "Cargando nota de voz…",
       "loadFailed": "No pudimos cargar la nota de voz. Probá de nuevo.",
       "missing": "La nota de voz ya no está disponible.",
+      "play": "Reproducir nota de voz",
+      "pause": "Pausar nota de voz",
       "playerLabel": "Reproductor de la nota de voz de {{ time }}",
       "previewLabel": "Reproducir la nota de voz grabada",
+      "previewPlay": "Reproducir la nota de voz grabada",
+      "previewPause": "Pausar la nota de voz grabada",
       "noPlayer": "Tu navegador no puede reproducir notas de voz.",
       "errorTitle": "No se puede enviar la nota de voz",
       "errors": {
@@ -15963,8 +15967,8 @@
       "clonedTitle": "Curso clonado",
       "activatedTitle": "Curso activado",
       "activateErrorTitle": "No se pudo activar el curso",
-      "activateHelpAi": "Revisá el padrón y la calibración antes de volver a intentar.",
-      "activateHelp": "Revisá el padrón antes de volver a intentar.",
+      "activateHelpAi": "Revisá que la calibración de la IA siga aprobada antes de volver a intentar.",
+      "activateHelp": "Tocá «Activar curso» para revisar los requisitos y volvé a intentar.",
       "archivedTitle": "Curso archivado",
       "archivedBody": "El curso quedó archivado y en solo lectura.",
       "archiveErrorTitle": "No se pudo archivar el curso",
@@ -15978,11 +15982,10 @@
       "requirementState": {
         "met": "Cumplido",
         "unmet": "Falta",
-        "checking": "Verificando…",
-        "unknown": "No se pudo verificar"
+        "checking": "Verificando…"
       },
       "requirements": {
-        "roster": "El padrón debe tener al menos un estudiante activo.",
+        "saved": "La configuración no tiene cambios sin guardar.",
         "calibration": "La calibración de la IA debe estar aprobada."
       },
       "activate": "Activar curso",
@@ -15992,7 +15995,6 @@
       "aiSwitch": "Usar IA",
       "aiBlocked": "Para activar el curso, la calibración de la IA debe estar aprobada.",
       "aiBlockedActive": "Para habilitar la IA en un curso activo, la calibración de la IA debe estar aprobada.",
-      "activateUnsaved": "Guardá o descartá los cambios antes de activar el curso.",
       "aiEnabled": "IA habilitada",
       "aiDisabled": "IA deshabilitada",
       "authoringSwitch": "Permitir autoría de prácticos con IA",
@@ -16000,8 +16002,7 @@
       "authoringNeedsAiHint": "La autoría quedó guardada; para usarla, activá la IA del curso.",
       "activateModalTitle": "Activar curso",
       "activateModalSubtitle": "Esta acción habilitará el curso y generará su código de invitación.",
-      "activateQuestionAi": "¿Confirmás que el padrón y la calibración están listos para activar",
-      "activateQuestion": "¿Confirmás que el padrón está listo para activar",
+      "activateQuestion": "¿Confirmás que querés activar",
       "activatingAria": "Activando curso",
       "activating": "Activando...",
       "confirmActivation": "Confirmar activación",
@@ -16016,7 +16017,7 @@
       "readOnlyAccess": "Tenés acceso de solo lectura en este curso: podés ver su configuración, pero no modificarla.",
       "activationErrors": {
         "forbidden": "No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.",
-        "conflict": "El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.",
+        "conflict": "El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador y, si usa IA, tener la calibración aprobada.",
         "generic": "No se pudo activar el curso. Intentá nuevamente en unos minutos."
       },
       "configErrors": {
@@ -16115,17 +16116,7 @@
         "cancel": "Seguir editando"
       },
       "aiRequested": "Pedido de IA registrado. La IA se enciende sola cuando la calibración quede activa.",
-      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.",
-      "activationReadiness": {
-        "title": "Estado de requisitos para activar",
-        "description": "Revisá las condiciones previas antes de pasar la cohorte a estado Activo.",
-        "datesValid": "Rango de fechas de cursada configurado",
-        "datesInvalid": "Falta definir fechas de inicio y fin válidas",
-        "calibrationApproved": "Calibración de IA aprobada",
-        "calibrationPending": "Calibración de IA pendiente de aprobación",
-        "calibrationNotRequired": "Calibración de IA no requerida (IA desactivada)",
-        "rosterInfo": "Padrón de estudiantes (opcional para activar)"
-      }
+      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa."
     },
     "settingsForm": {
       "identification": "Identificación",
