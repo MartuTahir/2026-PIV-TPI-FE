@@ -20611,6 +20611,7 @@
     "correctorSummary": "Vem da IA ou da importação. Revise antes de salvar."
   },
   "contentPage": {
+    "unsavedDot": "Com alterações não salvas",
     "statementPreviewLabel": "Pré-visualização do enunciado",
     "statementPreviewTitle": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado para ver a prévia.",

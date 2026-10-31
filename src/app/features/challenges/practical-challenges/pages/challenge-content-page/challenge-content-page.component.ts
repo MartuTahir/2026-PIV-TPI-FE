@@ -2171,7 +2171,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     return this.filesOfMainTab().map(file => ({
       id: file.path,
       label: modified.includes(file.path)
-        ? `${this.fileName(file.path)} · ${this.i18n.t('practicalUi.resolution.unsavedDot')}`
+        ? `${this.fileName(file.path)} · ${this.i18n.t('contentPage.unsavedDot')}`
         : this.fileName(file.path),
     }));
   });

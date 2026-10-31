@@ -20718,6 +20718,7 @@
     "correctorSummary": "It comes from the AI or from the import. Review it before saving."
   },
   "contentPage": {
+    "unsavedDot": "Has unsaved changes",
     "editStatement": "Edit statement",
     "statementPreviewLabel": "Statement preview",
     "statementPreviewTitle": "Preview",

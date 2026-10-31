@@ -20718,6 +20718,7 @@
     "correctorSummary": "Viene de la IA o de la importación. Revisalo antes de guardar."
   },
   "contentPage": {
+    "unsavedDot": "Con cambios sin guardar",
     "editStatement": "Editar consigna",
     "statementPreviewLabel": "Vista previa de la consigna",
     "statementPreviewTitle": "Vista previa",
