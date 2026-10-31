@@ -635,9 +635,22 @@ describe('CourseCohortFormModalComponent', () => {
         inheritVisibility: false,
         inheritProfessors: true,
         inheritSections: true,
+        inheritMaterials: true,
         inheritRestrictions: true,
       },
     });
+  });
+
+  it('clears and rejects material cloning when section cloning is not selected', () => {
+    component.setCreationMode('CLONE');
+    component.setInheritSections(false);
+
+    expect(component.inheritSections()).toBe(false);
+    expect(component.inheritMaterials()).toBe(false);
+
+    component.setInheritMaterials(true);
+
+    expect(component.inheritMaterials()).toBe(false);
   });
 
   it('includes gitOrganization in payload when creating a cohort', () => {

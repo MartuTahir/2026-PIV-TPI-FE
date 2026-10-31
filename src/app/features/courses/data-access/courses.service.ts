@@ -32,6 +32,8 @@ import {
 } from './cohort-parameters.models';
 import {
   CloneCourseCohortRequest,
+  CloneCourseCohortResponse,
+  CloneCourseCohortResult,
   CohortStatus,
   CourseCohortPageResponse,
   CourseCohortResponse,
@@ -143,12 +145,19 @@ export class CoursesService {
   cloneCourseCohort(
     originCohortId: string,
     payload: CloneCourseCohortRequest,
-  ): Observable<CourseCohortResponse> {
-    return this.httpService.post<CourseCohortResponse, CloneCourseCohortRequest>(
-      `/course/course-cohorts/${originCohortId}/clone`,
-      payload,
-      inlineErrorOptions(),
-    );
+  ): Observable<CloneCourseCohortResult> {
+    return this.httpService
+      .post<CloneCourseCohortResponse, CloneCourseCohortRequest>(
+        `/course/course-cohorts/${originCohortId}/clone`,
+        payload,
+        inlineErrorOptions(),
+      )
+      .pipe(
+        map(response => ({
+          ...response.cohort,
+          ...response,
+        })),
+      );
   }
 
   /** Regenerates the invitation code for an active or draft Course Cohort. */

@@ -19,6 +19,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericInput,
   GenericDrawer,
   GenericSelect,
@@ -78,6 +79,7 @@ function cohortYear(startDate: string): number {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericInput,
     GenericDrawer,
     GenericSelect,
@@ -370,22 +372,29 @@ function cohortYear(startDate: string): number {
                       />
                       <span>{{ 'courses.cohortForm.inherit.professors' | t }}</span>
                     </label>
-                    <label class="checkbox-label">
-                      <input
-                        type="checkbox"
-                        [checked]="inheritSections()"
-                        (change)="inheritSections.set($any($event.target).checked)"
-                      />
-                      <span>{{ 'courses.cohortForm.inherit.sections' | t }}</span>
-                    </label>
-                    <label class="checkbox-label">
-                      <input
-                        type="checkbox"
-                        [checked]="inheritRestrictions()"
-                        (change)="inheritRestrictions.set($any($event.target).checked)"
-                      />
-                      <span>{{ 'courses.cohortForm.inherit.restrictions' | t }}</span>
-                    </label>
+                    <generic-checkbox
+                      [label]="'courses.cohortForm.inherit.sections' | t"
+                      [checked]="inheritSections()"
+                      [disabled]="submitting()"
+                      (checkedChange)="setInheritSections($event)"
+                    />
+                    <generic-checkbox
+                      [label]="'courses.cohortForm.inherit.materials' | t"
+                      [description]="
+                        !inheritSections()
+                          ? ('courses.cohortForm.inherit.materialsUnavailable' | t)
+                          : ''
+                      "
+                      [checked]="inheritMaterials()"
+                      [disabled]="submitting() || !inheritSections()"
+                      (checkedChange)="setInheritMaterials($event)"
+                    />
+                    <generic-checkbox
+                      [label]="'courses.cohortForm.inherit.restrictions' | t"
+                      [checked]="inheritRestrictions()"
+                      [disabled]="submitting()"
+                      (checkedChange)="inheritRestrictions.set($event)"
+                    />
                   </div>
                 </div>
               </div>
@@ -1467,6 +1476,7 @@ export class CourseCohortFormModalComponent {
   readonly inheritVisibility = signal(true);
   readonly inheritProfessors = signal(true);
   readonly inheritSections = signal(true);
+  readonly inheritMaterials = signal(true);
   readonly inheritRestrictions = signal(true);
 
   readonly modalTitle = computed(() => {
@@ -1724,6 +1734,7 @@ export class CourseCohortFormModalComponent {
     }
     if (this.inheritProfessors()) keys.push('professors');
     if (this.inheritSections()) keys.push('sections');
+    if (this.inheritSections() && this.inheritMaterials()) keys.push('materials');
     if (this.inheritRestrictions()) keys.push('restrictions');
     const items = keys.map(key => this.i18n.t(`courses.cohortForm.inheritedItems.${key}`));
     return items.length > 0
@@ -2026,6 +2037,16 @@ export class CourseCohortFormModalComponent {
     this.toggleAllSettings(mode === 'ALL');
   }
 
+  /** Materials only exist within cloned sections, so a cleared parent also clears this choice. */
+  setInheritSections(checked: boolean): void {
+    this.inheritSections.set(checked);
+    if (!checked) this.inheritMaterials.set(false);
+  }
+
+  setInheritMaterials(checked: boolean): void {
+    if (this.inheritSections()) this.inheritMaterials.set(checked);
+  }
+
   /**
    * Keeps the typed dd/mm/yyyy text and, once it is a full valid date, the ISO start date. The end
    * date follows at start + DEFAULT_COHORT_LENGTH_MONTHS while it is empty or still holds that
@@ -2281,6 +2302,7 @@ export class CourseCohortFormModalComponent {
           inheritVisibility: this.inheritVisibility(),
           inheritProfessors: this.inheritProfessors(),
           inheritSections: this.inheritSections(),
+          inheritMaterials: this.inheritSections() && this.inheritMaterials(),
           inheritRestrictions: this.inheritRestrictions(),
           ...(profsList ? { professors: profsList } : {}),
         },

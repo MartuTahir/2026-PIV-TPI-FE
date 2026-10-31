@@ -15603,7 +15603,9 @@
         "tags": "Tags",
         "visibility": "Course visibility",
         "professors": "Inherit assigned teaching staff",
-        "sections": "Inherit content (sections and activities)",
+        "sections": "Inherit sections",
+        "materials": "Inherit materials",
+        "materialsUnavailable": "Select sections before you can inherit materials.",
         "restrictions": "Inherit access restrictions"
       },
       "otherHeading": "Other items",
@@ -15698,7 +15700,8 @@
         "tags": "Tags",
         "visibility": "Visibility",
         "professors": "Professors",
-        "sections": "Sections/Activities",
+        "sections": "Sections",
+        "materials": "Materials",
         "restrictions": "Restrictions",
         "none": "None"
       },

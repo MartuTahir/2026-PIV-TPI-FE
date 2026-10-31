@@ -15603,7 +15603,9 @@
         "tags": "Tags",
         "visibility": "Visibilidad del curso",
         "professors": "Heredar cuerpo docente asignado",
-        "sections": "Heredar contenidos (secciones y actividades)",
+        "sections": "Heredar secciones",
+        "materials": "Heredar materiales",
+        "materialsUnavailable": "Seleccioná secciones para poder heredar materiales.",
         "restrictions": "Heredar restricciones de acceso"
       },
       "otherHeading": "Otros elementos",
@@ -15698,7 +15700,8 @@
         "tags": "Tags",
         "visibility": "Visibilidad",
         "professors": "Docentes",
-        "sections": "Secciones/Actividades",
+        "sections": "Secciones",
+        "materials": "Materiales",
         "restrictions": "Restricciones",
         "none": "Ninguno"
       },
