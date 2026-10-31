@@ -202,6 +202,7 @@ describe('AdminDashboardHomeComponent', () => {
           provide: AdminDashboardsService,
           useValue: {
             courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
+            hasAccountingSource: true,
             getCourseMetrics: (): ReturnType<AdminDashboardsService['getCourseMetrics']> =>
               of({
                 totalCourses: 3,
@@ -478,6 +479,17 @@ describe('AdminDashboardHomeComponent', () => {
             ?.textContent?.trim(),
         ),
       ).toEqual(['Usuarios', 'Cursos', 'Economía']);
+    });
+
+    it('offers no accounting shortcut while there is no real accounting source', async () => {
+      create('all', { hasAccountingSource: false });
+      await settle();
+
+      const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut'));
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/dashboards?tab=users',
+        '/admin/dashboards?tab=courses',
+      ]);
     });
 
     it('shows a loading state instead of a false zero chart while the course catalog loads', async () => {

@@ -347,11 +347,12 @@ describe('CohortLayoutPageComponent', () => {
             createdAt: '2026-10-15T00:00:00Z',
           });
         }
+        // A 409 now means "already assigned, reactivate" and succeeds, so fail with a server error.
         return throwError(
           () =>
             new HttpErrorResponse({
-              status: 409,
-              error: { code: 'CONFLICT' },
+              status: 500,
+              error: { code: 'INTERNAL_ERROR' },
             }),
         );
       });
@@ -371,6 +372,7 @@ describe('CohortLayoutPageComponent', () => {
 
       // Partial success must still reload roster to update assignedIds
       expect(reloadSpy).toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBeGreaterThan(0);
       // Modal remains open so user can see and retry
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       // Only the failed ID remains selected for retry
@@ -400,6 +402,7 @@ describe('CohortLayoutPageComponent', () => {
       });
 
       expect(reloadSpy).not.toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBe(0);
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual(['prof-1']);
       expect(fixture.componentInstance.assignmentError()).toContain('No tenés permisos');

@@ -453,6 +453,33 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('staff@example.edu');
   });
 
+  it('says the new code could not be asked for when the server did not answer', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+      resendOtp(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    api.resendOtp.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.resendOtp();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+      'No pudimos completar este paso',
+    );
+    expect(host.textContent).not.toContain('recibirás un nuevo código');
+  });
+
   it('does not submit when the repeated password does not match', () => {
     create();
     const component = fixture.componentInstance as unknown as {

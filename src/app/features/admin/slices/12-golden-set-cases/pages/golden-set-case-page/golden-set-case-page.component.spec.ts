@@ -217,6 +217,54 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('lets the admin leave at once while nothing changed', () => {
+    render('case-1');
+
+    expect(page.dirty()).toBe(false);
+    expect(page.canLeave()).toBe(true);
+  });
+
+  it('asks before leaving with unsaved changes, and keeps them when the admin stays', async () => {
+    const host = render('case-1');
+    page.setNote('CLARITY', 'Explica con ejemplos');
+    expect(page.dirty()).toBe(true);
+
+    const answer = page.canLeave();
+    fixture.detectChanges();
+
+    expect(answer).toBeInstanceOf(Promise);
+    expect(host.textContent).toContain('admin.goldenSetCases.case.leave.title');
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+      .find(button => button.textContent?.includes('admin.goldenSetCases.case.leave.stay'))!
+      .click();
+
+    await expect(answer).resolves.toBe(false);
+    expect(page.noteOf('CLARITY')).toBe('Explica con ejemplos');
+  });
+
+  it('leaves without saving when the admin confirms it', async () => {
+    const host = render('case-1');
+    page.setScore('CLARITY', '10');
+
+    const answer = page.canLeave();
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+      .find(button => button.textContent?.includes('admin.goldenSetCases.case.leave.confirm'))!
+      .click();
+
+    await expect(answer).resolves.toBe(true);
+  });
+
+  it('does not ask on the way back after a save', () => {
+    render('case-1');
+    page.setScore('CLARITY', '65');
+
+    page.save();
+
+    expect(page.dirty()).toBe(false);
+    expect(page.canLeave()).toBe(true);
+  });
+
   it('a case the version does not hold is reported as not found', () => {
     const host = render('case-9');
 

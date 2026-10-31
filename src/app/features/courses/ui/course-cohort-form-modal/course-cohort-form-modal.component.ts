@@ -1937,9 +1937,10 @@ export class CourseCohortFormModalComponent {
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
           if (user) {
+            // The creator stays in charge of the course: a professor, or the Gestor who creates it.
             const isProfessor =
               user.role === 'teacher' || user.role?.toUpperCase().includes('PROFESSOR');
-            if (isProfessor && this.assignedProfessors().length === 0) {
+            if ((isProfessor || this.isGestor()) && this.assignedProfessors().length === 0) {
               this.addSelfAsProfessor();
             }
             this.autoAssignedProfessor = true;
@@ -2160,7 +2161,13 @@ export class CourseCohortFormModalComponent {
         user.email ||
         this.i18n.t('courses.cohortForm.myUser'),
       email: user.email,
+      ...(this.isGestor() ? { role: 'Gestor' } : {}),
     });
+  }
+
+  /** The logged-in user is the platform Gestor, who joins the courses it creates as GESTOR. */
+  private isGestor(): boolean {
+    return this.authService?.currentUser()?.role === 'gestor';
   }
   removeProfessor(profId: string): void {
     this.assignedProfessors.update(list => list.filter(p => p.id !== profId));
@@ -2258,9 +2265,14 @@ export class CourseCohortFormModalComponent {
       }
 
       const assigned = this.assignedProfessors();
+      const selfId = this.authService?.currentUser()?.id;
       const profsList =
         assigned.length > 0
-          ? assigned.map(p => ({ professorId: p.id, role: 'PROFESSOR' as const }))
+          ? assigned.map(p => ({
+              professorId: p.id,
+              role:
+                p.id === selfId && this.isGestor() ? ('GESTOR' as const) : ('PROFESSOR' as const),
+            }))
           : undefined;
       const gitOrg = this.gitOrganization().trim() || undefined;
 

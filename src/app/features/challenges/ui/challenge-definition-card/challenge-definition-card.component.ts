@@ -79,6 +79,8 @@ export class ChallengeDefinitionCardComponent {
   readonly hidePracticalFields = input(false);
   readonly readOnly = input(false);
   readonly titleError = input('');
+  /** Selects the hint for a title inherited from a roadmap node. */
+  readonly titleFromNode = input(false);
   readonly descriptionError = input('');
   readonly typeError = input('');
   readonly difficultyError = input('');
