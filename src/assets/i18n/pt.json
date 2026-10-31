@@ -24307,8 +24307,7 @@
       "label": "Ponto de partida",
       "placeholder": "Escolha um ponto de partida",
       "option": "{{ name }}",
-      "custom": "Personalizado",
-      "hint": "Carregue um nível já pronto e ajuste-o ao seu gosto. Se mudar algo, passa para Personalizada."
+      "custom": "Personalizado"
     },
     "dimensions": {
       "correctness": "Correção",
@@ -24326,11 +24325,51 @@
     "saveError": "A rubrica não pôde ser salva. Verifique os dados e tente novamente.",
     "conflict": "A rubrica mudou enquanto você a editava. Carregamos a versão atual: revise-a e salve-a novamente.",
     "dimensionHints": {
-      "correctness": "O quanto pesa a solução passar nos testes.",
-      "performance": "Quanto pesa a eficiência (tempo e memória).",
-      "complexity": "O quanto pesa evitar código emaranhado ou aninhado demais.",
-      "style": "O quanto pesam a legibilidade e as boas práticas.",
-      "customCriteria": "O quanto pesam os critérios de qualidade que você escolhe abaixo."
+      "correctness": "Se a solução cumpre o enunciado e passa nos testes automáticos.",
+      "performance": "Quanto tempo a solução leva e quanta memória usa.",
+      "complexity": "Se o código está organizado, sem aninhamento nem emaranhado demais.",
+      "style": "Se o código se lê bem e respeita as convenções de nomes e estrutura.",
+      "customCriteria": "Os critérios de qualidade que você ativa abaixo: o peso é dividido conforme a importância de cada um."
+    },
+    "dimensionDetails": {
+      "labels": {
+        "example": "Exemplo"
+      },
+      "correctness": {
+        "lead": "Mede se a solução resolve o enunciado e passa nos testes automáticos do desafio.",
+        "point1": "O sistema executa os testes sobre o código entregue e conta quantos terminam corretamente.",
+        "point2": "A pontuação da área cresce na proporção dos testes que passam.",
+        "point3": "É a dimensão principal: se não alcança o limite, as demais áreas não somam.",
+        "example": "Com 60 % em Correção, seis de cada dez pontos dependem de que os testes passem; se não alcança o limite, os 40 % restantes também não somam."
+      },
+      "performance": {
+        "lead": "Mede o custo de execução: quanto tempo a solução leva e quanta memória usa.",
+        "point1": "O sistema registra o tempo e a memória de cada caso de teste.",
+        "point2": "Um caso que passa do tempo máximo admitido conta como não terminado.",
+        "point3": "Não julga a forma do código, mas o efeito das decisões algorítmicas quando os dados crescem.",
+        "example": "Percorrer a coleção dentro de outro laço multiplica as operações e eleva o tempo nos casos grandes: pode passar nos testes e ainda assim baixar a pontuação."
+      },
+      "complexity": {
+        "lead": "Mede quanto esforço é necessário para entender e modificar o código.",
+        "point1": "Conta as decisões de cada método (complexidade ciclomática) e a profundidade de aninhamento.",
+        "point2": "Também soma os achados de complexidade informados pelas ferramentas de análise.",
+        "point3": "Um valor alto indica uma estrutura que convém dividir em unidades menores.",
+        "example": "Um condicional dentro de um laço dentro de outro laço é mais difícil de ler e manter do que três métodos com um único laço cada."
+      },
+      "style": {
+        "lead": "Mede o cumprimento das convenções de legibilidade da linguagem.",
+        "point1": "Aplica as regras ativadas abaixo: nomes, extensão dos métodos, literais repetidos e os demais critérios.",
+        "point2": "Cada achado desconta os pontos que o seu critério define.",
+        "point3": "Avalia a forma do código, não o seu funcionamento: uma solução correta pode perder pontos aqui.",
+        "example": "Uma variável chamada tmp ou data é um achado de «Nomes» e desconta 10 pontos da área."
+      },
+      "customCriteria": {
+        "lead": "Agrupa os critérios de qualidade opcionais que você escolhe do catálogo institucional.",
+        "point1": "Cada critério é avaliado por análise estática.",
+        "point2": "O peso da área é dividido conforme a importância de cada critério.",
+        "point3": "Os parâmetros do critério (por exemplo, máximo de sentenças) definem quando é cumprido.",
+        "example": "Com «Funções curtas» em 25 sentenças, um método de 40 é informado como achado; com no máximo 50, cumpre o critério."
+      }
     },
     "split": {
       "title": "Distribuição aplicada pelo sistema (soma 100%)",
