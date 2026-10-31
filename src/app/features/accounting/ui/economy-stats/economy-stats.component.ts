@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericIcon,
@@ -25,14 +27,17 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
 /**
  * One row with the lives, coins and XP of the student in one course (or part of them, see
  * `parts`). Lives and coins double as the filter of the movements: the cell of the active filter
- * is marked and its action clears it. Only the XP (`parts="xp"`) is a kit card of its own, like
+ * is marked and its action clears it. Next to the coins, the reserved ones (held by auction bids
+ * or purchases in progress) link to the auctions of the course. Only the XP (`parts="xp"`) is a kit card of its own, like
  * the other cards of the wallet, with the same icon and name as the lives and coins cells.
  */
 @Component({
   selector: 'app-economy-stats',
   imports: [
     TPipe,
+    RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericIcon,
@@ -80,6 +85,43 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
       </generic-card>
     } @else {
       <section class="strip" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
+        <article class="res coins" [class.active]="active() === 'coins'">
+          <span class="res-ico" aria-hidden="true">
+            <generic-item-icon kind="coin" [size]="26" />
+          </span>
+          <div class="res-top">
+            <div class="res-name">
+              <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
+              <app-help-hint [topic]="help.coins" />
+            </div>
+            <generic-button variant="link" size="sm" (click)="toggle('coins')">
+              {{ filterLabel('coins') | t }}
+            </generic-button>
+          </div>
+          <p class="res-num">{{ coins() }}</p>
+        </article>
+
+        <article class="res reserved">
+          <span class="res-ico" aria-hidden="true">
+            <generic-icon name="lock" [size]="22" />
+          </span>
+          <div class="res-top">
+            <div class="res-name">
+              <h3 class="res-k">{{ 'accounting.stats.reservedCoins' | t }}</h3>
+              <app-help-hint [topic]="help.auctionCoins" />
+            </div>
+            <a
+              genericButton
+              variant="link"
+              size="sm"
+              [routerLink]="['/courses', course().courseId, 'market', 'auctions']"
+            >
+              {{ 'accounting.stats.myAuctions' | t }}
+            </a>
+          </div>
+          <p class="res-num">{{ reservedCoins() }}</p>
+        </article>
+
         <article class="res lives" [class.active]="active() === 'lives'">
           <span class="res-ico" aria-hidden="true">
             <generic-item-icon kind="heart" [size]="26" />
@@ -103,22 +145,6 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
             />
             <span class="res-num">{{ course().lives }}/{{ course().maxLives }}</span>
           </div>
-        </article>
-
-        <article class="res coins" [class.active]="active() === 'coins'">
-          <span class="res-ico" aria-hidden="true">
-            <generic-item-icon kind="coin" [size]="26" />
-          </span>
-          <div class="res-top">
-            <div class="res-name">
-              <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
-              <app-help-hint [topic]="help.coins" />
-            </div>
-            <generic-button variant="link" size="sm" (click)="toggle('coins')">
-              {{ filterLabel('coins') | t }}
-            </generic-button>
-          </div>
-          <p class="res-num">{{ coins() }}</p>
         </article>
 
         @if (parts() !== 'balance') {
@@ -177,6 +203,9 @@ export class EconomyStatsComponent {
   private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
 
   protected readonly coins = computed(() => this.number().format(this.course().coins));
+  protected readonly reservedCoins = computed(() =>
+    this.number().format(this.course().reservedCoins),
+  );
   protected readonly totalXp = computed(() => this.number().format(this.course().totalXp));
   protected readonly missingXp = computed(() =>
     this.number().format(Math.max(this.course().levelXp - this.course().currentXp, 0)),

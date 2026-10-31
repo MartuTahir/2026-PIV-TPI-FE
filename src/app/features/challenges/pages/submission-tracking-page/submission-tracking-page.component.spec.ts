@@ -10,6 +10,10 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { ChallengeVariant } from '../../practical-challenges/data-access/challenge-variants.models';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
@@ -422,11 +426,11 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
-  it('links back to the catalog inside the app, keeping the challenge and cohort it came from', () => {
+  it('links back to the grades of the cohort it came from, inside the app', () => {
     const element = render().nativeElement as HTMLElement;
     const back = element.querySelector<HTMLAnchorElement>('.breadcrumb a');
 
-    expect(back?.getAttribute('href')).toBe('/challenges?challenge=challenge-1&cohortId=cohort-1');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-1/grades');
   });
   it('renders explicit failure instead of an empty successful table', () => {
     error.set(new HttpErrorResponse({ status: 403 }));
@@ -583,6 +587,25 @@ describe('SubmissionTrackingPageComponent', () => {
       pending.complete();
       await settle(fixture);
       expect(root.querySelector('generic-modal [role="dialog"]')).toBeNull();
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy with grades crumb when cohortId is present in query', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Course', path: '/courses/cohort-1/general' },
+        { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });

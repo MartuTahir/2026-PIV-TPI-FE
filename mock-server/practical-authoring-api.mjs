@@ -25,6 +25,10 @@
  *   are created on first touch so they can be opened directly in the editor.
  */
 import { randomUUID } from 'node:crypto';
+import {
+  registerAutoGradingAuthoringMock,
+  AUTO_GRADING_FILES,
+} from './auto-grading-authoring-api.mjs';
 import { registerBugFixAuthoringMock } from './bug-fix-authoring-api.mjs';
 import { registerGradingRecalculationMock } from './practical-grading-recalculation-api.mjs';
 
@@ -39,6 +43,7 @@ const DEMO_IDS = [
   'demo-code-completion',
   'demo-validating',
   'demo-pool',
+  'demo-auto-grading',
 ];
 
 const MAIN_PATH = 'src/main/java/ar/edu/utn/Main.java';
@@ -78,6 +83,7 @@ const repositoryFiles = scenario => {
 export function registerPracticalAuthoringMock(app, { requireSession }) {
   registerBugFixAuthoringMock(app, { requireSession });
   registerGradingRecalculationMock(app, { requireSession });
+  registerAutoGradingAuthoringMock(app, { requireSession });
   // Keep the authenticated shell quiet while previewing authoring without other services.
   for (const endpoint of [
     '/api/backoffice/system-settings',
@@ -136,10 +142,11 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       variantIds: [],
       ...extra,
     };
+    if (id === 'demo-auto-grading') {
+      state.committed = [...snapshotFiles(), ...AUTO_GRADING_FILES];
+    }
     if (
-      state.scenario === 'demo-ready' ||
-      state.scenario === 'demo-validating' ||
-      state.scenario === 'demo-pool'
+      ['demo-ready', 'demo-validating', 'demo-pool', 'demo-auto-grading'].includes(state.scenario)
     ) {
       state.createdAt -= readyAfterMs;
     }

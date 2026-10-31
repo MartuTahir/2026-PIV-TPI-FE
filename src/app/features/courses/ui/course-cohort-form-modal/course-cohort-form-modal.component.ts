@@ -19,6 +19,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDateField,
   GenericInput,
   GenericDrawer,
   GenericSelect,
@@ -34,6 +35,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
+  addDaysIso,
   addMonthsIso,
   DEFAULT_CLASS_END_TIME,
   DEFAULT_CLASS_START_TIME,
@@ -78,6 +80,7 @@ function cohortYear(startDate: string): number {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericDateField,
     GenericInput,
     GenericDrawer,
     GenericSelect,
@@ -687,30 +690,35 @@ function cohortYear(startDate: string): number {
         @if (currentStep() === 1) {
           <div class="step-content">
             @if (creationMode() === 'NEW') {
-              <!-- TODO(ui-kit#207): replace with GenericDateField (date picker shown as dd/mm/yyyy) -->
               <div class="grid-2">
-                <generic-input
-                  inputmode="numeric"
+                <generic-date-field
                   [label]="'courses.cohortForm.startDate' | t"
-                  [placeholder]="'courses.cohortForm.datePlaceholder' | t"
+                  [placeholder]="'common.dateField.placeholder' | t"
+                  [pickerLabel]="'common.dateField.picker' | t"
+                  [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                  [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                  [invalidLabel]="'common.dateField.invalid' | t"
                   [hint]="'courses.cohortForm.startDateHint' | t"
                   [error]="startDateError()"
-                  [maxlength]="10"
+                  [min]="todayIso"
                   [disabled]="submitting()"
-                  [value]="startDateText()"
-                  (valueChange)="onStartDateText($event)"
+                  [value]="startDate()"
+                  (valueChange)="onStartDate($event)"
                 />
 
-                <generic-input
-                  inputmode="numeric"
+                <generic-date-field
                   [label]="'courses.cohortForm.endDate' | t"
-                  [placeholder]="'courses.cohortForm.datePlaceholder' | t"
+                  [placeholder]="'common.dateField.placeholder' | t"
+                  [pickerLabel]="'common.dateField.picker' | t"
+                  [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                  [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                  [invalidLabel]="'common.dateField.invalid' | t"
                   [hint]="'courses.cohortForm.endDateHint' | t"
                   [error]="endDateError()"
-                  [maxlength]="10"
+                  [min]="startDate() || todayIso"
                   [disabled]="submitting()"
-                  [value]="endDateText()"
-                  (valueChange)="onEndDateText($event)"
+                  [value]="endDate()"
+                  (valueChange)="onEndDate($event)"
                 />
               </div>
 
@@ -778,29 +786,34 @@ function cohortYear(startDate: string): number {
               />
             } @else {
               <div class="clone-date-fields">
-                <!-- TODO(ui-kit#207): replace with GenericDateField (date picker shown as dd/mm/yyyy) -->
                 <div class="grid-2">
-                  <generic-input
-                    inputmode="numeric"
+                  <generic-date-field
                     [label]="'courses.cohortForm.startDate' | t"
-                    [placeholder]="'courses.cohortForm.datePlaceholder' | t"
+                    [placeholder]="'common.dateField.placeholder' | t"
+                    [pickerLabel]="'common.dateField.picker' | t"
+                    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                    [invalidLabel]="'common.dateField.invalid' | t"
                     [hint]="'courses.cohortForm.startDateHint' | t"
                     [error]="startDateError()"
-                    [maxlength]="10"
+                    [min]="todayIso"
                     [disabled]="submitting()"
-                    [value]="startDateText()"
-                    (valueChange)="onStartDateText($event)"
+                    [value]="startDate()"
+                    (valueChange)="onStartDate($event)"
                   />
-                  <generic-input
-                    inputmode="numeric"
+                  <generic-date-field
                     [label]="'courses.cohortForm.endDate' | t"
-                    [placeholder]="'courses.cohortForm.datePlaceholder' | t"
+                    [placeholder]="'common.dateField.placeholder' | t"
+                    [pickerLabel]="'common.dateField.picker' | t"
+                    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                    [invalidLabel]="'common.dateField.invalid' | t"
                     [hint]="'courses.cohortForm.endDateHint' | t"
                     [error]="endDateError()"
-                    [maxlength]="10"
+                    [min]="startDate() || todayIso"
                     [disabled]="submitting()"
-                    [value]="endDateText()"
-                    (valueChange)="onEndDateText($event)"
+                    [value]="endDate()"
+                    (valueChange)="onEndDate($event)"
                   />
                 </div>
                 <div class="card-box">
@@ -1937,9 +1950,10 @@ export class CourseCohortFormModalComponent {
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
           if (user) {
+            // The creator stays in charge of the course: a professor, or the Gestor who creates it.
             const isProfessor =
               user.role === 'teacher' || user.role?.toUpperCase().includes('PROFESSOR');
-            if (isProfessor && this.assignedProfessors().length === 0) {
+            if ((isProfessor || this.isGestor()) && this.assignedProfessors().length === 0) {
               this.addSelfAsProfessor();
             }
             this.autoAssignedProfessor = true;
@@ -2031,13 +2045,29 @@ export class CourseCohortFormModalComponent {
    * date follows at start + DEFAULT_COHORT_LENGTH_MONTHS while it is empty or still holds that
    * suggestion.
    */
-  /** A new cohort starts today, lasts the usual length and has the usual class hours. */
+  /** A new cohort starts tomorrow (one day after today), lasts the usual length and has the usual class hours. */
   private applyScheduleDefaults(): void {
     if (!this.startDate()) {
-      this.onStartDateText(formatDisplayDate(this.todayIso));
+      const tomorrowIso = addDaysIso(this.todayIso, 1);
+      this.onStartDate(tomorrowIso);
     }
     if (!this.startTime()) this.startTime.set(DEFAULT_CLASS_START_TIME);
     if (!this.endTime()) this.endTime.set(DEFAULT_CLASS_END_TIME);
+  }
+
+  onStartDate(iso: string): void {
+    this.startDate.set(iso);
+    this.startDateText.set(formatDisplayDate(iso));
+    if (iso && (!this.endDate().trim() || this.endDateSuggested)) {
+      this.endDate.set(addMonthsIso(iso, DEFAULT_COHORT_LENGTH_MONTHS));
+      this.endDateSuggested = true;
+    }
+  }
+
+  onEndDate(iso: string): void {
+    this.endDate.set(iso);
+    this.endDateText.set(formatDisplayDate(iso));
+    this.endDateSuggested = false;
   }
 
   onStartDateText(text: string): void {
@@ -2160,7 +2190,13 @@ export class CourseCohortFormModalComponent {
         user.email ||
         this.i18n.t('courses.cohortForm.myUser'),
       email: user.email,
+      ...(this.isGestor() ? { role: 'Gestor' } : {}),
     });
+  }
+
+  /** The logged-in user is the platform Gestor, who joins the courses it creates as GESTOR. */
+  private isGestor(): boolean {
+    return this.authService?.currentUser()?.role === 'gestor';
   }
   removeProfessor(profId: string): void {
     this.assignedProfessors.update(list => list.filter(p => p.id !== profId));
@@ -2258,9 +2294,14 @@ export class CourseCohortFormModalComponent {
       }
 
       const assigned = this.assignedProfessors();
+      const selfId = this.authService?.currentUser()?.id;
       const profsList =
         assigned.length > 0
-          ? assigned.map(p => ({ professorId: p.id, role: 'PROFESSOR' as const }))
+          ? assigned.map(p => ({
+              professorId: p.id,
+              role:
+                p.id === selfId && this.isGestor() ? ('GESTOR' as const) : ('PROFESSOR' as const),
+            }))
           : undefined;
       const gitOrg = this.gitOrganization().trim() || undefined;
 

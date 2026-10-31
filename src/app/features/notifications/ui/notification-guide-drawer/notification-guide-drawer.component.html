@@ -31,9 +31,6 @@
             @case ('telegram') {
               <app-telegram-mark />
             }
-            @case ('discord') {
-              <app-discord-mark />
-            }
             @default {
               <generic-icon [name]="tabIcon(tab.id)" [size]="16" />
             }
@@ -58,9 +55,6 @@
                 @switch (step.mark) {
                   @case ('telegram') {
                     <app-telegram-mark />
-                  }
-                  @case ('discord') {
-                    <app-discord-mark />
                   }
                   @default {
                     <generic-icon [name]="step.icon" [size]="18" />

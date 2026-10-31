@@ -154,14 +154,8 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
         path: '/platform/permissions',
         labelKey: 'organization.platform.navigation.permissions',
         icon: 'sliders',
-      },
-      capability: 'readPlatformAccess',
-    },
-    {
-      item: {
-        path: '/platform/base-packs',
-        labelKey: 'organization.platform.navigation.basePacks',
-        icon: 'key',
+        // The organization base packs are reached from Roles y permisos, not from the menu.
+        match: ['/platform/base-packs'],
       },
       capability: 'readPlatformAccess',
     },

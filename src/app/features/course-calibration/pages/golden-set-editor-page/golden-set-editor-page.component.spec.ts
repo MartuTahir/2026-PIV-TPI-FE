@@ -373,7 +373,7 @@ describe('GoldenSetEditorPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
-      'settings',
+      'ai-consumption',
       'calibration',
       'golden-sets',
       'gs2',

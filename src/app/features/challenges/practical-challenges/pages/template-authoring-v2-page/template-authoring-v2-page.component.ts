@@ -1402,15 +1402,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     nodeHandBackState(this.authoringContext(), this.challengeId()),
   );
 
-  /** Back destination: the safe course return URL, or the catalog standalone. */
+  /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
-    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+    if (returnUrl) return this.router.parseUrl(returnUrl);
+    const id = this.challengeId();
+    return id ? ['/challenges', id, 'edit'] : ['/courses'];
   });
 
   /**
    * What the exit button says and promises, from where it leaves to: the course that opened the
-   * editor (the safe return URL) or, opened on its own, the list of challenges. The button closes
+   * editor (the safe return URL) or, opened on its own, the basic data of the challenge. The button closes
    * the editor, and with unsaved changes the confirmation is asked first.
    */
   readonly exitLabel = computed(() => {
@@ -2609,10 +2611,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const courseId = this.calibrationCourseId();
       const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
       if (!courseId || course?.id !== courseId) return null;
-      return {
-        label: cohortDisplayName(course),
-        path: this.authoringContext().returnUrl ?? `/courses/${courseId}/general`,
-      };
+      const returnPath = this.authoringContext().returnUrl ?? `/courses/${courseId}/general`;
+      return [
+        {
+          label: this.i18n.t('navbar.items.courses'),
+          path: '/courses',
+        },
+        {
+          label: cohortDisplayName(course),
+          path: returnPath,
+        },
+      ];
     });
 
     effect(onCleanup => {
