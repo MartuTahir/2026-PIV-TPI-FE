@@ -44,6 +44,8 @@ interface CrumbSource {
  */
 export type BreadcrumbPath = string | ((route: ActivatedRouteSnapshot) => string);
 
+export type ParentCrumb = PageCrumb | readonly PageCrumb[] | null;
+
 /** A crumb a page adds for data only it knows (a course or section name). */
 export interface PageCrumb {
   readonly label: string;
@@ -78,7 +80,7 @@ export class BreadcrumbService {
   /** One source per page that adds crumbs, in the order the pages were created (outer first). */
   private readonly sources = signal<readonly CrumbSource[]>([]);
   /** Pages that name their own parent crumb; the last one that answers wins. */
-  private readonly parents = signal<readonly (() => PageCrumb | null)[]>([]);
+  private readonly parents = signal<readonly (() => ParentCrumb)[]>([]);
 
   private readonly trail = computed<PageCrumb[]>(() => {
     const url = this.url();
@@ -109,7 +111,7 @@ export class BreadcrumbService {
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
     const root = this.router.routerState.snapshot.root;
-    const routes = this.withPageParent(this.fromTrailStart(root, this.routeCrumbs(root)));
+    const routes = this.withPageParent(this.routeCrumbs(root));
     trail.push(...this.withoutSectionRoute(routes, sectionCrumb));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
@@ -159,9 +161,13 @@ export class BreadcrumbService {
    * `parent` answers `null` while it is not known, and the route's own crumb stays. Removed when
    * the caller is destroyed. Call in an injection context.
    */
-  bindParentCrumb(parent: () => PageCrumb | null): void {
+  bindParentCrumb(parent: () => ParentCrumb): void {
     this.parents.update(list => [...list, parent]);
     inject(DestroyRef).onDestroy(() => this.parents.update(list => list.filter(p => p !== parent)));
+  }
+
+  private isCrumbList(crumb: NonNullable<ParentCrumb>): crumb is readonly PageCrumb[] {
+    return Array.isArray(crumb);
   }
 
   /**
@@ -186,14 +192,16 @@ export class BreadcrumbService {
   private withPageParent(routeTrail: PageCrumb[]): PageCrumb[] {
     const parent = this.parents()
       .map(answer => answer())
-      .filter((crumb): crumb is PageCrumb => crumb !== null)
+      .filter((crumb): crumb is NonNullable<ParentCrumb> => crumb !== null)
       .at(-1);
     if (!parent || routeTrail.length === 0) return routeTrail;
+    const parentList: readonly PageCrumb[] = this.isCrumbList(parent) ? parent : [parent];
+    if (parentList.length === 0) return routeTrail;
     const above = routeTrail.length - 2;
     // With a crumb above the page the parent takes its place; with none it goes ahead of the page.
     return above >= 0
-      ? routeTrail.map((crumb, index) => (index === above ? parent : crumb))
-      : [parent, ...routeTrail];
+      ? [...routeTrail.slice(0, above), ...parentList, ...routeTrail.slice(above + 1)]
+      : [...parentList, ...routeTrail];
   }
 
   /** Navigates to the ancestor behind a clicked item. */
@@ -206,27 +214,38 @@ export class BreadcrumbService {
   }
 
   /**
-   * Leaves out the crumbs above a route with `data: { breadcrumbRoot: true }`: a screen whose URL
+   * Whether a route below starts the trail with `data: { breadcrumbRoot: true }`: a screen whose URL
    * sits in one place and whose hierarchy is another, which it binds with `bindPageCrumbs`.
    */
-  private fromTrailStart(root: ActivatedRouteSnapshot, crumbs: PageCrumb[]): PageCrumb[] {
-    let titled = 0;
-    let start = 0;
-    for (let node: ActivatedRouteSnapshot | null = root; node; node = node.firstChild) {
-      if (node.routeConfig?.data?.['breadcrumbRoot']) start = titled;
-      if (this.titleOf(node)) titled++;
+  private trailStartsBelow(node: ActivatedRouteSnapshot): boolean {
+    for (let child = node.firstChild; child; child = child.firstChild) {
+      if (child.routeConfig?.data?.['breadcrumbRoot']) return true;
     }
-    return crumbs.slice(start);
+    return false;
   }
 
-  private routeCrumbs(node: ActivatedRouteSnapshot, parent = ''): PageCrumb[] {
+  private routeCrumbs(
+    node: ActivatedRouteSnapshot,
+    parent = '',
+    hiddenTitle?: string,
+  ): PageCrumb[] {
     const path = [parent, ...node.url.map(segment => segment.path)].filter(Boolean).join('/');
     // A grouping route (`path: ''`) has no URL of its own: `data.breadcrumbPath` says where its crumb goes.
     const breadcrumbPath = node.routeConfig?.data?.['breadcrumbPath'] as BreadcrumbPath | undefined;
     const target = typeof breadcrumbPath === 'function' ? breadcrumbPath(node) : breadcrumbPath;
     const title = this.titleOf(node);
-    const own = title ? [{ label: title, path: target ?? `/${path}` }] : [];
-    return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;
+    // A group can keep its title (the page title, the tests that every screen has one) and still
+    // stay out of the trail, when the screens below it are reached from somewhere else.
+    const hidden = node.routeConfig?.data?.['breadcrumbHidden'] === true;
+    // A route without a title of its own (a lazy group such as `practical`) inherits the one of the
+    // hidden group above it: that inherited title must stay out of the trail too.
+    const inherited = !node.routeConfig?.title && !!title && title === hiddenTitle;
+    const own =
+      title && !hidden && !inherited && !this.trailStartsBelow(node)
+        ? [{ label: title, path: target ?? `/${path}` }]
+        : [];
+    const nextHidden = hidden ? title : hiddenTitle;
+    return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path, nextHidden)] : own;
   }
 
   /**

@@ -135,6 +135,8 @@ export class StaffInvitationComponent {
   protected readonly codeLength = VERIFICATION_CODE_LENGTH;
   /** A lost verification response may arrive after the account was already activated. */
   protected readonly verificationUncertain = signal(false);
+  /** The new code could not be asked for (no connection, server failure): not the generic answer. */
+  protected readonly resendFailed = signal(false);
   protected readonly form = this.fb.nonNullable.group(
     {
       firstNames: ['', Validators.required],
@@ -443,6 +445,7 @@ export class StaffInvitationComponent {
     }
     this.busy.set(true);
     this.message.set('');
+    this.resendFailed.set(false);
     this.invitationService.verifyOtp(this.token, this.otpForm.controls.code.value).subscribe({
       next: step => {
         if (step.nextStep === 'portal' && step.expiresIn != null) {
@@ -483,14 +486,25 @@ export class StaffInvitationComponent {
   protected resendOtp(): void {
     if (this.busy()) return;
     this.busy.set(true);
+    this.resendFailed.set(false);
     this.invitationService.resendOtp(this.token).subscribe({
       next: () => {
         this.busy.set(false);
         this.message.set(this.i18n.t('auth.staffInvitation.otp.resendGeneric'));
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy.set(false);
-        this.message.set(this.i18n.t('auth.staffInvitation.otp.resendGeneric'));
+        // A rejected token gets the same answer as a success, so the link's state is not revealed;
+        // a failure that never reached a decision says so instead of promising a code.
+        const transient = isTransientFailure(error);
+        this.resendFailed.set(transient);
+        this.message.set(
+          this.i18n.t(
+            transient
+              ? 'auth.staffInvitation.errors.unavailable'
+              : 'auth.staffInvitation.otp.resendGeneric',
+          ),
+        );
       },
     });
   }

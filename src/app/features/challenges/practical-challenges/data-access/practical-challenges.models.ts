@@ -82,6 +82,14 @@ export interface AttemptDetail {
    */
   readonly resolutionMode?: ResolutionMode;
   readonly creationDatetime: string;
+  /**
+   * True when `statement` is the text the student was given when the attempt started. False for an
+   * attempt that predates the snapshot: `statement` is then the current text and may differ. Absent
+   * while the backend does not send it, which is read as "not recorded".
+   */
+  readonly statementFrozen?: boolean;
+  /** Commit of the challenge when the attempt started; null when it was not recorded. */
+  readonly statementChallengeSha?: string | null;
 }
 
 /**

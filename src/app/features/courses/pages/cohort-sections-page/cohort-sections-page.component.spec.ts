@@ -15,6 +15,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortSectionsPageComponent } from './cohort-sections-page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 function makeSection(id: string, overrides: Partial<SectionResponse> = {}): SectionResponse {
   return {
@@ -66,6 +67,7 @@ class SectionsServiceStub {
   listCohortSections(): HttpResourceRef<SectionPageResponse | undefined> {
     return {
       value: this.value,
+      hasValue: () => this.value() !== undefined,
       isLoading: this.loading,
       error: this.error,
       reload: () => {
@@ -96,6 +98,13 @@ class SectionsServiceStub {
     this.reorderArgs = { cohortId, ids };
     return this.reorderResponse;
   }
+}
+
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
 }
 
 describe('CohortSectionsPageComponent', () => {
@@ -279,20 +288,14 @@ describe('CohortSectionsPageComponent', () => {
     expect(component.statusMessage()).toContain('oculta');
   });
 
-  it('surfaces an error when toggling visibility fails', () => {
+  it('toasts a failed visibility change once', () => {
     service.updateResponse = throwError(
       () => new HttpErrorResponse({ error: { message: 'No permitido' }, status: 403 }),
     );
     component.onToggleVisibility(makeSection('a', { isVisible: true }));
-    expect(component.actionError()).toBe(i18n.t('courses.sectionErrors.forbidden'));
-  });
 
-  it('shows the visibility fallback and never the server text on a 500', () => {
-    service.updateResponse = throwError(() => serverError(500));
-    component.onToggleVisibility(makeSection('a', { isVisible: true }));
-
-    expect(component.actionError()).toBe(i18n.t('courses.general.visibilityError'));
-    expect(component.actionError()).not.toContain('Internal Server Error');
+    expect(toastMessages().length).toBe(1);
+    expect(component.mutatingId()).toBeNull();
   });
 
   it('confirms baja, reloads and announces; cancel makes no changes', () => {
@@ -385,17 +388,8 @@ describe('CohortSectionsPageComponent', () => {
     component.onReorder({ orderedIds: ['b', 'a'], movedId: 'b', message: 'movida' });
 
     expect(component.orderedSections().map(s => s.id)).toEqual(original);
-    expect(component.reorderError()).toBe(i18n.t('courses.sectionsPage.saveOrderError'));
-  });
-
-  it('shows the reorder fallback and never the server text on a 500', () => {
-    component.enterReorder();
-    service.reorderResponse = throwError(() => serverError(500));
-
-    component.onReorder({ orderedIds: ['b', 'a'], movedId: 'b', message: 'movida' });
-
-    expect(component.reorderError()).toBe(i18n.t('courses.sectionsPage.saveOrderError'));
-    expect(component.reorderError()).not.toContain('Internal Server Error');
+    // The page tells why: the request skips the global toast.
+    expect(toastMessages().length).toBe(1);
   });
 
   it('exits reorder mode and refreshes the list', () => {

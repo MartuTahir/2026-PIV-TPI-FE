@@ -356,17 +356,38 @@ describe('AuctionsManagePageComponent', () => {
   }
 
   it.each(['cards', 'list'] as const)(
-    'offers no "Abrir ahora" in the %s view while tpi-market has no endpoint to open a draft',
+    'offers "Abrir ahora" next to "Programar" for a draft in the %s view',
     async view => {
       rememberView(view);
       await render();
       await answer();
 
       const draft = itemOf('Turbo de XP');
-      expect(buttonNamed('Abrir ahora', draft)).toBeUndefined();
+      expect(buttonNamed('Abrir ahora', draft)).toBeDefined();
       expect(buttonNamed('Programar', draft)).toBeDefined();
+      expect(buttonNamed('Abrir ahora', itemOf('Escudo rúnico x3'))).toBeUndefined();
     },
   );
+
+  it('opens a draft right away only after the confirmation, sending its version', async () => {
+    await render();
+    await answer();
+
+    buttonNamed('Abrir ahora', cardOf('Turbo de XP'))?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.openNowOpen()).toBe(true);
+    expect(text()).toContain('¿Abrir la subasta ahora?');
+    http.expectNone(`${BASE}/draft-1/open`);
+
+    fixture.componentInstance.confirmOpenNow();
+    const request = http.expectOne(`${BASE}/draft-1/open`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ version: 1 });
+    request.flush({ id: 'draft-1', status: 'OPEN', mode: 'BLIND', version: 2 });
+    TestBed.tick();
+    flushReloads();
+    await settle();
+  });
 
   it('cancels a scheduled auction only after the destructive confirmation', async () => {
     await render();

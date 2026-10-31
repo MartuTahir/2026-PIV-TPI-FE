@@ -53,11 +53,6 @@ export class TheoryNavComponent {
     this.i18n.lang();
     return [
       {
-        id: 'corrections',
-        label: this.i18n.t('theoryNav.corrections'),
-        href: '/challenges/theoretical/corrections',
-      },
-      {
         id: 'recalculation',
         label: this.i18n.t('theoryNav.recalculation'),
         href: '/challenges/theoretical/recalculation-conflicts',

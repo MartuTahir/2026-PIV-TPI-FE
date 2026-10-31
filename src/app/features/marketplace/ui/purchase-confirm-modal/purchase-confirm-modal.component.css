@@ -1,6 +1,6 @@
 .coin-rain {
   position: fixed;
-  z-index: calc(var(--z-modal, 1000) + 1);
+  z-index: 3; /* Over the mascot (2). */
   inset: 0;
   overflow: hidden;
   pointer-events: none;
@@ -107,8 +107,9 @@ app-mascot {
   }
 }
 
-/* "Purchased" check: the ring draws itself (0.6s), then the tick (0.6s), then a short pop holds it
-   (0.5s). The end of that pop is what the page waits for to close the dialog.
+/* "Purchased" check: the ring draws itself (0.6s), then the tick (0.6s), then it rests until the
+   coin shower is nearly done (2s) and a short pop (0.5s) holds it. The end of that pop is what the
+   page waits for to close the dialog, so it must stay under PURCHASE_SUCCESS_AUTO_CLOSE_MS.
    Arcade (the default appearance) draws it like the kit's pixel art: square corners from
    --radius-control, square caps, no anti-aliasing and stepped motion, as GenericModal's entrance.
    Sober rounds it and eases it. Its colour is --good, the one GenericStatusIcon gives success:
@@ -121,7 +122,7 @@ app-mascot {
   height: 3.5rem;
   overflow: visible;
   shape-rendering: crispedges;
-  animation: check-hold 0.5s steps(3, end) 1.2s both;
+  animation: check-hold 0.5s steps(3, end) 2s both;
 }
 
 .check-ring,

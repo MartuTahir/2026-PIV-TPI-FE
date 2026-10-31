@@ -12,6 +12,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -106,7 +107,11 @@ function cohortYear(startDate: string): number {
       <form class="modal-form" (submit)="submit($event)" novalidate>
         <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
         @if (requestError()) {
-          <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
+          <generic-callout
+            #requestErrorCallout
+            tone="danger"
+            [title]="'courses.cohortForm.errorTitle' | t"
+          >
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -1424,6 +1429,7 @@ export class CourseCohortFormModalComponent {
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
+  private readonly requestErrorCallout = viewChild('requestErrorCallout', { read: ElementRef });
   /** Why part of the form's options could not be loaded; the form stays usable without them. */
   readonly loadError = input('');
   /** True when the backend rejected the last submit because the course name is taken. */
@@ -1833,6 +1839,12 @@ export class CourseCohortFormModalComponent {
   constructor() {
     afterNextRender(() => this.selectsReady.set(true));
 
+    // The submit button is at the bottom of a scrolled drawer: bring a failed save into view.
+    effect(() => {
+      const callout = this.requestErrorCallout()?.nativeElement as HTMLElement | undefined;
+      callout?.scrollIntoView?.({ block: 'nearest' });
+    });
+
     // Keep the clone name on MATERIA-AÑO (following the start date) until the user types another one.
     effect(() => {
       const suggested = this.suggestedCloneName();
@@ -1925,9 +1937,10 @@ export class CourseCohortFormModalComponent {
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
           if (user) {
+            // The creator stays in charge of the course: a professor, or the Gestor who creates it.
             const isProfessor =
               user.role === 'teacher' || user.role?.toUpperCase().includes('PROFESSOR');
-            if (isProfessor && this.assignedProfessors().length === 0) {
+            if ((isProfessor || this.isGestor()) && this.assignedProfessors().length === 0) {
               this.addSelfAsProfessor();
             }
             this.autoAssignedProfessor = true;
@@ -2148,7 +2161,13 @@ export class CourseCohortFormModalComponent {
         user.email ||
         this.i18n.t('courses.cohortForm.myUser'),
       email: user.email,
+      ...(this.isGestor() ? { role: 'Gestor' } : {}),
     });
+  }
+
+  /** The logged-in user is the platform Gestor, who joins the courses it creates as GESTOR. */
+  private isGestor(): boolean {
+    return this.authService?.currentUser()?.role === 'gestor';
   }
   removeProfessor(profId: string): void {
     this.assignedProfessors.update(list => list.filter(p => p.id !== profId));
@@ -2246,9 +2265,14 @@ export class CourseCohortFormModalComponent {
       }
 
       const assigned = this.assignedProfessors();
+      const selfId = this.authService?.currentUser()?.id;
       const profsList =
         assigned.length > 0
-          ? assigned.map(p => ({ professorId: p.id, role: 'PROFESSOR' as const }))
+          ? assigned.map(p => ({
+              professorId: p.id,
+              role:
+                p.id === selfId && this.isGestor() ? ('GESTOR' as const) : ('PROFESSOR' as const),
+            }))
           : undefined;
       const gitOrg = this.gitOrganization().trim() || undefined;
 

@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { Observable, Subject } from 'rxjs';
@@ -10,8 +11,9 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
-import { ChestManageService } from '../../data-access/chest-manage.service';
+import { ChestManageService, ChestPageQuery } from '../../data-access/chest-manage.service';
 import { ChestPageResponse } from '../../data-access/chest.models';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ChestsManagePageComponent } from './chests-manage-page.component';
 
 const MOCK_PAGE: ChestPageResponse = {
@@ -72,6 +74,7 @@ describe('ChestsManagePageComponent', () => {
     value: ReturnType<typeof signal<ChestPageResponse | undefined>>;
     isLoading: ReturnType<typeof signal<boolean>>;
     error: ReturnType<typeof signal<unknown>>;
+    hasValue: () => boolean;
     reload: () => void;
   };
 
@@ -80,6 +83,7 @@ describe('ChestsManagePageComponent', () => {
       value: signal(MOCK_PAGE),
       isLoading: signal(false),
       error: signal(null),
+      hasValue: (): boolean => mockChestsResource.value() !== undefined,
       reload: vi.fn(),
     };
 
@@ -119,7 +123,7 @@ describe('ChestsManagePageComponent', () => {
     expect(host().textContent).toContain('2 cofres');
   });
 
-  it('keeps every server result and pagination available without a page-local search', () => {
+  it('keeps every server result and pagination available next to the server search', () => {
     mockChestsResource.value.set({
       ...MOCK_PAGE,
       page: { size: 6, totalElements: 8, totalPages: 2, number: 0 },
@@ -129,7 +133,7 @@ describe('ChestsManagePageComponent', () => {
     expect(host().textContent).toContain('Cofre Novato');
     expect(host().textContent).toContain('Cofre Maestro');
     expect(host().textContent).toContain('8 cofres');
-    expect(host().querySelector('generic-search-field')).toBeNull();
+    expect(host().querySelector('generic-search-field')).toBeTruthy();
     expect(host().querySelector('generic-pagination')).toBeTruthy();
   });
 
@@ -162,6 +166,7 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     value: ReturnType<typeof signal<ChestPageResponse | undefined>>;
     isLoading: ReturnType<typeof signal<boolean>>;
     error: ReturnType<typeof signal<unknown>>;
+    hasValue: () => boolean;
     reload: ReturnType<typeof vi.fn>;
   };
   let calls: string[];
@@ -190,6 +195,7 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
       }),
       isLoading: signal(false),
       error: signal<unknown>(null),
+      hasValue: (): boolean => resource.value() !== undefined,
       reload: vi.fn(),
     };
     const command =
@@ -386,5 +392,213 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     });
     fixture.detectChanges();
     expect(page().page()).toBe(0);
+  });
+});
+
+describe('ChestsManagePageComponent search (Taiga #14158)', () => {
+  let fixture: ComponentFixture<ChestsManagePageComponent>;
+  let resource: {
+    value: ReturnType<typeof signal<ChestPageResponse | undefined>>;
+    isLoading: ReturnType<typeof signal<boolean>>;
+    error: ReturnType<typeof signal<unknown>>;
+    hasValue: () => boolean;
+    reload: ReturnType<typeof vi.fn>;
+  };
+  let query: ChestPageQuery;
+
+  const EMPTY_PAGE: ChestPageResponse = {
+    content: [],
+    page: { size: 6, totalElements: 0, totalPages: 0, number: 0 },
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    resource = {
+      value: signal<ChestPageResponse | undefined>(MOCK_PAGE),
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      hasValue: (): boolean => resource.value() !== undefined,
+      reload: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [ChestsManagePageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: ChestManageService,
+          useValue: {
+            chests: vi.fn((_courseId: () => string, pageQuery: ChestPageQuery) => {
+              query = pageQuery;
+              return resource;
+            }),
+          },
+        },
+        courseMarketContextDouble(signal(false)),
+        { provide: PermissionsService, useValue: { can: vi.fn(() => true) } },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ChestsManagePageComponent);
+    fixture.componentRef.setInput('courseId', 'C1');
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.resetTestingModule();
+  });
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const page = (): ChestsManagePageComponent => fixture.componentInstance;
+  const input = (): HTMLInputElement => {
+    const field = host().querySelector<HTMLInputElement>('generic-search-field input');
+    if (!field) throw new Error('No search input');
+    return field;
+  };
+  const type = (text: string): void => {
+    input().value = text;
+    input().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+  const wait = (ms: number): void => {
+    vi.advanceTimersByTime(ms);
+    fixture.detectChanges();
+  };
+  const sent = (): string | undefined => query.search?.();
+  const hint = (): string => host().querySelector('.search-hint')?.textContent?.trim() ?? '';
+
+  it('sends the term to the server once the professor stops typing', () => {
+    type('Prác');
+    wait(200);
+    type('Práctica');
+    wait(299);
+    expect(sent()).toBe('');
+
+    wait(1);
+    expect(sent()).toBe('Práctica');
+  });
+
+  it('sends the term without outer spaces, and only spaces as no search', () => {
+    type('  Práctica  ');
+    wait(300);
+    expect(sent()).toBe('Práctica');
+
+    type('   ');
+    expect(sent()).toBe('');
+  });
+
+  it('applies the term at once on Enter and when it is cleared', () => {
+    type('Cofre');
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect(sent()).toBe('Cofre');
+
+    type('');
+    expect(sent()).toBe('');
+  });
+
+  it('goes back to the first page with every new search', () => {
+    page().page.set(2);
+    expect(query.page?.()).toBe(2);
+
+    type('Cofre');
+    wait(300);
+    expect(query.page?.()).toBe(0);
+  });
+
+  it('sends the first 100 characters of a longer term and says so under the field', () => {
+    const long = 'a'.repeat(99) + 'bcdef';
+    type(long);
+    wait(300);
+
+    expect(sent()).toBe(long.slice(0, 100));
+    expect(hint()).toBe('Se buscan los primeros 100 caracteres.');
+
+    type('a'.repeat(100));
+    expect(hint()).toBe('');
+  });
+
+  it('keeps the list on screen while the next search loads', () => {
+    type('Novato');
+    wait(300);
+    resource.value.set(undefined);
+    resource.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Cofre Novato');
+    expect(host().querySelector('generic-skeleton')).toBeNull();
+  });
+
+  it('quotes the term in the empty state, and Limpiar filtros clears the search and the status', () => {
+    page().selectedStatus.set('DRAFT');
+    type('Inexistente');
+    wait(300);
+    resource.value.set(EMPTY_PAGE);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('No hay cofres que coincidan con «Inexistente»');
+    const clear = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
+      b => b.textContent?.trim() === 'Limpiar filtros',
+    );
+    clear?.click();
+    fixture.detectChanges();
+
+    expect(page().searchQuery()).toBe('');
+    expect(sent()).toBe('');
+    expect(page().selectedStatus()).toBe('ALL');
+    expect(input().value).toBe('');
+  });
+
+  it('moves focus to the search field when Limpiar filtros leaves with the empty state', () => {
+    type('Inexistente');
+    wait(300);
+    resource.value.set(EMPTY_PAGE);
+    fixture.detectChanges();
+    const clear = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
+      b => b.textContent?.trim() === 'Limpiar filtros',
+    );
+    clear?.focus();
+    clear?.click();
+    resource.value.set(MOCK_PAGE);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(clear?.isConnected).toBe(false);
+    expect(document.activeElement).toBe(input());
+  });
+
+  it('shortens a long term in the empty state', () => {
+    type('x'.repeat(60));
+    wait(300);
+    resource.value.set(EMPTY_PAGE);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain(`«${'x'.repeat(40)}…»`);
+  });
+
+  it('keeps the generic filtered title when only the status filters', () => {
+    page().selectedStatus.set('DEACTIVATED');
+    resource.value.set(EMPTY_PAGE);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('No se encontraron cofres');
+  });
+
+  it('does not count the search on the filters button and keeps it when the panel is cleared', () => {
+    type('Cofre');
+    wait(300);
+    page().selectedStatus.set('DRAFT');
+    fixture.detectChanges();
+    const frame = fixture.debugElement.query(By.directive(ManageMarketFrameComponent))
+      .componentInstance as ManageMarketFrameComponent;
+    expect(frame.activeFilters()).toBe(1);
+
+    frame.filtersCleared.emit();
+    fixture.detectChanges();
+    expect(page().selectedStatus()).toBe('ALL');
+    expect(sent()).toBe('Cofre');
+    expect(input().value).toBe('Cofre');
   });
 });

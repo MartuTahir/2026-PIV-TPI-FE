@@ -48,6 +48,8 @@ export class CorrectionGradeFormComponent {
   readonly saving = input(false);
   /** Some grade is on its way: nothing else can be settled meanwhile. */
   readonly busy = input(false);
+  /** Whether the person may settle (`correctTheoreticalAnswers` and a writer of the course); read-only roles do not see the button. */
+  readonly canSettle = input(true);
   /** Whether the audited history of the answer can be opened (HU34). */
   readonly historyAvailable = input(false);
 
