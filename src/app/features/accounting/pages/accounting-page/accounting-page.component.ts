@@ -62,12 +62,7 @@ import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { courseSwitcherNames } from './course-switcher-names';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
-import {
-  MovementItemService,
-  matchPurchaseOrders,
-  toMovementItem,
-} from '../../data-access/movement-item';
-import type { BackendMarketOrder } from '../../data-access/movement-item';
+import { MovementItemService, toMovementItem } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -521,30 +516,19 @@ export class AccountingPageComponent {
   }
   /** Movement whose detail is open in the full list. */
   private readonly openMovement = signal<WalletMovement | null>(null);
-  /** True once a purchase was opened: the Mercado orders are only read from then on. */
-  private readonly ordersWanted = signal(false);
-  private readonly ordersResource = this.movementItems.ordersResource(() =>
-    this.ordersWanted() ? this.courseId() : undefined,
+  /** Mercado order of the open purchase, read when it opens. */
+  private readonly openOrder = this.movementItems.orderResource(
+    () => this.openMovement()?.orderId ?? undefined,
   );
-  /** Mercado order of each purchase of the period, by movement id. */
-  private readonly purchaseOrders = computed(() =>
-    this.ordersResource.hasValue()
-      ? matchPurchaseOrders(this.movements(), this.ordersResource.value().content)
-      : new Map<string, BackendMarketOrder>(),
-  );
-  /** Item the open purchase bought; null while it loads, or when no order matches it. */
+  /** Item the open purchase bought; null while it loads, or when Mercado does not find it. */
   protected readonly openItem = computed(() => {
-    const movement = this.openMovement();
-    const order = movement ? this.purchaseOrders().get(movement.id) : undefined;
+    const order = this.openOrder.hasValue() ? this.openOrder.value() : undefined;
     return order ? toMovementItem(order) : null;
   });
-  protected readonly openItemLoading = computed(() => this.ordersResource.isLoading());
+  protected readonly openItemLoading = computed(() => this.openOrder.isLoading());
 
   protected onMovementOpened(movement: WalletMovement | null): void {
     this.openMovement.set(movement);
-    if (movement?.orderId) {
-      this.ordersWanted.set(true);
-    }
   }
 
   /** Translation that follows the active language. */
