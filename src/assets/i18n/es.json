@@ -458,6 +458,7 @@
       "THEORY_ITEM_COURSE_ARCHIVED": "Este curso está archivado y no admite cambios en sus preguntas.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "No tenés permiso para completar esta acción en el curso.",
       "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "El cuestionario y el desafío no corresponden al mismo curso. Volvé a abrir el editor desde el desafío.",
+      "ROADMAP_PROPERTY_UNKNOWN": "El servicio de roadmap no reconoce un dato de este nodo, así que no se guardó. La plataforma está en una versión anterior a esta pantalla: guardá el nodo sin asistentes de IA y avisá a quien la administra.",
       "COURSE_COHORT_ARCHIVED": "Este curso está archivado: se puede consultar, pero ya no admite cambios.",
       "COURSE_COHORT_NOT_FOUND": "No encontramos este curso. Puede haber sido eliminado; volvé a la lista de cursos.",
       "COURSE_COHORT_NOT_ACTIVE": "Esto solo se puede hacer mientras el curso está activo.",
@@ -2251,6 +2252,12 @@
         "citeHint": "Una presunción o una marca grave necesita al menos dos hechos citados.",
         "removeFact": "Quitar cita",
         "validationHint": "Elegí motivo y gravedad y escribí entre 20 y 2000 caracteres. Por encima de una observación, citá dos hechos distintos. Al confirmar, el alumno verá el fundamento.",
+        "fieldErrors": {
+          "motive": "Elegí el motivo.",
+          "severity": "Elegí la gravedad.",
+          "rationale": "Escribí el fundamento con entre 20 y 2000 caracteres.",
+          "citations": "Citá al menos dos hechos distintos para esta gravedad."
+        },
         "error": "No se pudo guardar la marca",
         "errorDetail": "Revisá el fundamento y los hechos citados, y volvé a intentar.",
         "submit": "Marcar y afirmar",
@@ -5984,10 +5991,10 @@
       "coinsMultiplierTerm": "Multiplicador de monedas",
       "modeTerm": "Modo y duración",
       "livesTerm": "Vidas que recupera",
-      "chargesHint": "Cada fallo cubierto no descuenta vida.",
+      "chargesHint": "Cada fallo cubierto no descuenta vida. Hasta 99.",
       "wherePlaceholder": "Elegí dónde aplica",
-      "livesHint": "Nunca supera el máximo de vidas del curso.",
-      "multiplierHint": "Por ejemplo 1.5 da 50% más de XP.",
+      "livesHint": "Nunca supera el máximo de vidas del curso. Hasta 10.",
+      "multiplierHint": "Por ejemplo 1.5 da 50% más de XP. Hasta x10.",
       "boostModeLabel": "Modo del potenciador",
       "boostModePlaceholder": "Elegí el modo",
       "durationLabel": "Duración en minutos",
@@ -6034,19 +6041,20 @@
         "publicationInvalid": "La duración tiene que ser una cantidad entera y positiva de días.",
         "publicationMax": "La duración puede ser de hasta {{ max }} días.",
         "chargesRequired": "Las cargas son obligatorias.",
-        "chargesInvalid": "Las cargas tienen que ser un número entero de al menos {{ min }}.",
+        "chargesInvalid": "Las cargas tienen que ser un número entero de {{ min }} a {{ max }}.",
         "whereRequired": "Elegí dónde aplica.",
         "multiplierRequired": "El multiplicador es obligatorio.",
         "multiplierPositive": "El multiplicador tiene que ser mayor que 0.",
         "multiplierMin": "El multiplicador tiene que ser de al menos {{ min }}.",
         "modeRequired": "Elegí el modo del potenciador.",
         "durationRequired": "La duración es obligatoria.",
-        "durationInvalid": "La duración tiene que ser un número entero positivo.",
+        "durationInvalid": "La duración tiene que ser un número entero de 1 a {{ max }}.",
         "attemptsRequired": "Los intentos son obligatorios.",
-        "attemptsInvalid": "Los intentos tienen que ser un número entero positivo.",
+        "attemptsInvalid": "Los intentos tienen que ser un número entero de 1 a {{ max }}.",
         "ruleRequired": "Elegí la regla de consumo.",
         "livesRequired": "Las vidas son obligatorias.",
-        "livesInvalid": "Las vidas tienen que ser un número entero positivo."
+        "livesInvalid": "Las vidas tienen que ser un número entero de 1 a {{ max }}.",
+        "multiplierMax": "El multiplicador puede ser hasta x{{ max }}, con hasta 2 decimales."
       },
       "perExamAttemptsOne": "Por examen ({{ n }} intento)",
       "perExamAttemptsMany": "Por examen ({{ n }} intentos)",
@@ -6102,7 +6110,10 @@
           "emerald": "Esmeralda",
           "crimson": "Carmesí"
         }
-      }
+      },
+      "durationHint": "Hasta 20.160 minutos (14 días).",
+      "attemptsHint": "Hasta 99 intentos.",
+      "coinsMultiplierHint": "Por ejemplo 1.5 da 50% más de monedas. Hasta x10."
     },
     "errors": {
       "cancel": {
@@ -6886,7 +6897,11 @@
             "closesAtRequired": "La fecha de cierre debe ser futura.",
             "minContributionInvalid": "El aporte mínimo no puede superar el monto objetivo.",
             "maxPerStudentInvalid": "El aporte máximo debe ser mayor o igual al aporte mínimo."
-          }
+          },
+          "chargesHint": "De 1 a 99.",
+          "attemptsHint": "De 1 a 99.",
+          "multiplierHint": "De x1.10 a x10.",
+          "amountMaxHint": "Hasta 9.999.999.999 monedas."
         },
         "cohortFailedCreate": "Sin eso no sabemos si podés crear metas acá.",
         "cohortFailedEdit": "Sin eso no sabemos si podés editar metas acá.",
@@ -6959,7 +6974,10 @@
         "minContributionOnlyDownward": "El aporte mínimo solo puede reducirse en una meta con aportes.",
         "cannotAddMaxPerStudent": "No se puede restringir el tope por estudiante cuando la meta ya tiene aportes.",
         "maxPerStudentOnlyUpward": "El tope por estudiante solo puede aumentarse en una meta con aportes.",
-        "rewardCustomDescriptionRequired": "Falta la descripción del ítem de la plantilla."
+        "rewardCustomDescriptionRequired": "Falta la descripción del ítem de la plantilla.",
+        "chargesMax": "Las cargas no pueden superar 99.",
+        "multiplierMax": "El multiplicador puede ser hasta x10, con hasta 2 decimales.",
+        "attemptsMax": "Los intentos no pueden superar 99."
       },
       "student": {
         "title": "Metas del curso",
@@ -7444,7 +7462,7 @@
           "charges": "Cargas",
           "applies": "Desafíos que protege",
           "multiplier": "Multiplicador",
-          "multiplierHint": "Desde x1,10.",
+          "multiplierHint": "De x1,10 a x10.",
           "boostMode": "Cómo se entrega",
           "boostTtl": "Por tiempo",
           "boostPerExam": "Por intento de examen",
@@ -7463,9 +7481,9 @@
           "hours": "Horas",
           "durationHint": "De 1 hora a 14 días.",
           "base": "Base (opcional)",
-          "baseHint": "Monto inicial en monedas. No tiene que ver con el precio de la tienda.",
+          "baseHint": "Monto inicial en monedas, hasta 999.999. No tiene que ver con el precio de la tienda.",
           "increment": "Incremento mínimo por puja (opcional)",
-          "incrementHint": "En monedas. Solo en la puja visible.",
+          "incrementHint": "En monedas, hasta 999.999. Solo en la puja visible.",
           "finalPhase": "Fase final ciega (minutos)",
           "finalPhaseHint": "Obligatoria en la puja visible y menor que la duración.",
           "reservedTitle": "Monedas reservadas",
@@ -7501,13 +7519,13 @@
             "template": "Elegí una plantilla base.",
             "name": "Usá hasta 150 caracteres.",
             "description": "Usá hasta 500 caracteres.",
-            "charges": "Ingresá al menos 1 carga.",
-            "multiplier": "Ingresá un multiplicador desde x1,10.",
-            "boostDuration": "Ingresá al menos 1 minuto.",
-            "attempts": "Ingresá al menos 1 intento.",
+            "charges": "Ingresá de 1 a 99 cargas.",
+            "multiplier": "Ingresá un multiplicador de x1,10 a x10, con hasta 2 decimales.",
+            "boostDuration": "Ingresá de 1 a 20.160 minutos.",
+            "attempts": "Ingresá de 1 a 99 intentos.",
             "duration": "La duración tiene que ir de 1 hora a 14 días.",
-            "base": "Ingresá un monto de 0 o más.",
-            "increment": "Ingresá al menos 1 moneda.",
+            "base": "Ingresá un monto entero de 0 a 999.999 monedas.",
+            "increment": "Ingresá de 1 a 999.999 monedas.",
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro."
           },
@@ -7517,7 +7535,10 @@
           "startDate": "Fecha",
           "startTime": "Hora (24 h)",
           "hourLabel": "Hora",
-          "minuteLabel": "Minutos"
+          "minuteLabel": "Minutos",
+          "chargesHint": "De 1 a 99.",
+          "attemptsHint": "De 1 a 99.",
+          "boostDurationHint": "Hasta 20.160 minutos (14 días)."
         },
         "viewLabel": "Vista de las subastas",
         "bids": {
@@ -7679,7 +7700,7 @@
           "limitSectionTitle": "Límite de compra",
           "limitEnable": "Establecer límite de compra por estudiante",
           "limitMaxLabel": "Cantidad máxima",
-          "limitMaxError": "Ingresá un número entero mayor que cero.",
+          "limitMaxError": "Ingresá un número entero de 1 a 999.",
           "limitPeriodLabel": "Período",
           "prizesSectionTitle": "Premios disponibles",
           "prizesSectionDescription": "Seleccioná ofertas del curso de tipo equipamiento o vida para incluir como premios.",
@@ -7701,7 +7722,10 @@
           "reload": "Recargar",
           "cancel": "Cancelar",
           "saveSuccess": "El cofre se guardó correctamente.",
-          "noPrizesError": "El cofre necesita al menos un premio."
+          "noPrizesError": "El cofre necesita al menos un premio.",
+          "weightRangeError": "Ingresá un número de 0 a 1000.",
+          "priceHint": "De 1 a 999.999 monedas.",
+          "limitMaxHint": "De 1 a 999."
         },
         "list": {
           "countOne": "1 cofre",
@@ -11884,7 +11908,11 @@
           "metadataReadOnlyHint": "El nombre y la descripción se definen al crear el parámetro: hoy solo se puede cambiar el valor.",
           "affectedServices": "Servicios afectados",
           "affectedHint": "Microservicios que leen o consumen este parámetro:",
-          "noAffected": "Ningún microservicio consumidor registrado."
+          "noAffected": "Ningún microservicio consumidor registrado.",
+          "namePlaceholder": "Nombre descriptivo del parámetro",
+          "nameRequired": "El nombre no puede estar vacío.",
+          "nameTooLong": "El nombre no puede superar los 100 caracteres.",
+          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su alcance"
         },
         "history": {
           "title": "Historial de {{ key }}",
@@ -12121,6 +12149,20 @@
           "requestErrorTitle": "No se pudo restaurar el valor compartido",
           "forbidden": "No tenés permisos para restaurar el valor compartido de los parámetros.",
           "noOverride": "Este parámetro ya usa el valor compartido: no hay un valor propio de la organización para restaurar."
+        },
+        "delete": {
+          "actionLabel": "Eliminar",
+          "modalTitle": "Eliminar parámetro {{ key }}",
+          "modalMessage": "¿Estás seguro de que deseas eliminar (deprecar) este parámetro?",
+          "affectedWarningTitle": "Impacto en servicios consumidores",
+          "affectedWarningBody": "Los siguientes servicios de la plataforma dependen directamente de este parámetro:",
+          "affectedWarningNotice": "Al dar de baja este parámetro, los servicios consumidores pasan al comportamiento acordado para su ausencia o valor predeterminado.",
+          "noConsumersNotice": "No se registraron microservicios consumidores dependientes de este parámetro.",
+          "confirmButton": "Eliminar parámetro",
+          "cancelButton": "Cancelar",
+          "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
+          "requestErrorTitle": "No se pudo eliminar el parámetro",
+          "forbidden": "No tenés permisos para eliminar parámetros."
         }
       },
       "home": {
@@ -14995,7 +15037,7 @@
     "scopes": {
       "ALL": {
         "label": "Todos los desafíos",
-        "description": "Sirven en cualquier desafío, incluso en exámenes."
+        "description": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes."
       },
       "PRACTICAL_ONLY": {
         "label": "Prácticos",
@@ -15039,7 +15081,7 @@
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
       "scopeHints": {
-        "ALL": "Sirven en cualquier desafío, incluso en exámenes.",
+        "ALL": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes.",
         "PRACTICAL_ONLY": "Incluso en exámenes.",
         "THEORETICAL_ONLY": "Incluso en exámenes.",
         "NO_EXAMS": "Prácticos y teóricos, pero NO en exámenes."
@@ -15058,7 +15100,8 @@
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
-        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila."
       },
       "filters": {
         "title": "Ítems disponibles",
@@ -15276,8 +15319,8 @@
       "itemUse": {
         "title": "¿Qué ítems se usan en un desafío?",
         "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
-        "step2": "Cada desafío define cuántos de tus ítems equipados podés usar: el profesor decide el máximo por desafío.",
-        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
+        "step2": "La fila donde equipás un ítem decide en qué desafíos se usa: uno general en Prácticos solo entra en prácticos.",
+        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }
     },
     "carousel": {},
@@ -15306,22 +15349,23 @@
   "challengePool": {
     "label": "Desafío",
     "placeholder": "Elegí el desafío…",
-    "loading": "Cargando los desafíos",
+    "loading": "Cargando los desafíos disponibles",
     "errorTitle": "No se pudieron cargar los desafíos",
-    "errorKeep": "No pudimos conectar con el servicio de desafíos. El desafío vinculado no se modificará hasta que se restablezca la conexión.",
-    "errorRetry": "El servicio de desafíos no respondió. Volvé a intentar para poder elegir un desafío.",
+    "errorKeep": "No pudimos cargar los desafíos. El desafío vinculado no se modificará hasta que vuelva la conexión.",
+    "errorRetry": "No pudimos cargar los desafíos. Volvé a intentar para poder elegir uno.",
     "retry": "Reintentar",
     "emptyTitle": "Sin desafíos disponibles",
-    "emptyBody": "El catálogo no tiene desafíos de este tipo. Creá uno y volvé a buscar.",
+    "emptyBody": "Todavía no hay desafíos de este tipo. Creá uno y volvé a buscar.",
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "currentArchived": "Desafío dado de baja en el catálogo",
     "untitled": "Desafío sin título",
-    "required": "El desafío es obligatorio.",
+    "required": "Tenés que elegir un desafío.",
     "blocked": "Elegí un desafío para continuar.",
     "toggle": "Desplegar lista de desafíos",
     "emptyFilter": "No se encontraron desafíos que coincidan con la búsqueda",
-    "clear": "Borrar la búsqueda"
+    "clear": "Borrar la búsqueda",
+    "modalityUnknown": "No pudimos abrir el desafío: no se pudo determinar su modalidad. Volvé a intentar en unos instantes."
   },
   "dashboard": {
     "greeting": "¡Bienvenido!",
@@ -16823,7 +16867,9 @@
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina",
       "dragHint": "Arrastrá una sección para cambiar su orden en el curso.",
-      "roadmap": "Roadmap"
+      "roadmap": "Roadmap",
+      "prerequisitesPendingTitle": "La regla quedó pendiente",
+      "prerequisitesPendingBody": "La sección se creó, pero el roadmap todavía no la sincronizó: los prerrequisitos se van a poder aplicar cuando aparezca en el mapa."
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -17060,7 +17106,13 @@
         "titleRequired": "El título es obligatorio.",
         "titleLength": "El título puede tener hasta {{ max }} caracteres.",
         "descriptionLength": "La descripción puede tener hasta {{ max }} caracteres."
-      }
+      },
+      "tabs": {
+        "information": "Información",
+        "prerequisites": "Prerrequisitos"
+      },
+      "prerequisitesHint": "Unidades que el alumno tiene que completar antes de esta.",
+      "prerequisitesLabel": "Unidades que pueden ser prerrequisito"
     },
     "sectionEditor": {
       "aria": "Editar sección",
@@ -20219,6 +20271,7 @@
     "notOpenBody": "Volvé al desafío y abrilo de nuevo.",
     "statusTitle": "Estado de la app",
     "lastSignal": "Última señal recibida: {{ time }}",
+    "statusStale": "No pudimos actualizar el estado. Mostramos el último que conocemos y seguimos intentando.",
     "requestFailedTitle": "No se pudo pedir el código",
     "requestAnother": "Generar otro código",
     "generate": "Generar código",
@@ -21612,9 +21665,10 @@
       "towerOpen": "Ya viste todo lo que necesitás. La torre «{{ title }}» está abierta: ¡andá a resolverla! ⚔️",
       "towerPendingCorrection": "Tu entrega de «{{ title }}» está esperando la corrección del docente.",
       "quizFailed": "El desafío «{{ title }}» no está aprobado todavía. Podés volver a intentarlo.",
-      "quizFailedNoAttempts": "El desafío «{{ title }}» no está aprobado y ya no te quedan intentos.",
+      "quizFailedRisksLife": "El desafío «{{ title }}» no está aprobado todavía: tu próximo intento arriesga una vida.",
       "toTower": "Voy a la torre ⚔️",
       "quizPassed": "Mi desafío ya lo superaste. ¡Bien hecho! Si querés, podés intentarlo de nuevo.",
+      "quizPassedRisksLife": "Mi desafío ya lo superaste. ¡Bien hecho! Si querés intentarlo de nuevo, ojo: el próximo intento arriesga una vida.",
       "retry": "Intentarlo de nuevo",
       "viewFeedback": "Ver feedback",
       "viewReview": "Ver revisión",
@@ -21718,7 +21772,7 @@
     "towerPassed": "Torre superada ✅",
     "repeat": "Repetir",
     "failedScore": "Desaprobado · nota {{ score }}",
-    "noAttemptsLeft": "Sin intentos disponibles",
+    "nextAttemptRisksLife": "Tu próximo intento arriesga una vida",
     "viewReview": "Ver revisión",
     "viewAttempts": "Ver mis intentos",
     "feedback": {
@@ -21805,6 +21859,11 @@
       "boss": "Examen final",
       "milestone": "Hito"
     },
+    "difficulty": {
+      "easy": "Básica",
+      "medium": "Media",
+      "hard": "Avanzada"
+    },
     "livesPolicy": {
       "STANDARD": "Común (exige vidas)",
       "RECOVERY": "Recuperación de vida",
@@ -21833,7 +21892,8 @@
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
       "challenge_unavailable": "El desafío de este nodo ya no está disponible",
       "date_restricted": "Se habilita el {{ date }}",
-      "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}"
+      "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}",
+      "lives_available": "Ya tenés vidas disponibles: este desafío abre cuando te quedes sin ninguna."
     },
     "material": {
       "FILE": "Archivo",
@@ -21851,6 +21911,8 @@
     "redoWithGrade": "Rehacer · {{ score }}/10",
     "redoWithRetries": "Rehacer · {{ count }} reintentos",
     "redoWithOneRetry": "Rehacer · 1 reintento",
+    "redoRiskLife": "Rehacer · el próximo intento arriesga una vida",
+    "redoRiskLifeWithGrade": "Rehacer · {{ score }}/10 · el próximo intento arriesga una vida",
     "passed": "Aprobado",
     "passedWithGrade": "Aprobado · {{ score }}/10",
     "toGrade": "Para corregir",
@@ -21954,7 +22016,7 @@
     },
     "kindDesc": {
       "node": "Un contenido o desafío dentro de una unidad.",
-      "section": "Una unidad nueva del roadmap, con su bioma."
+      "section": "Una unidad nueva del mapa, con su bioma."
     },
     "next": "Siguiente →",
     "sectionFormTitle": "Datos de la unidad",
@@ -21982,15 +22044,18 @@
     },
     "typeDesc": {
       "theory": "Material de lectura con enlace externo, sin evaluación ni XP.",
-      "theoretical-challenge": "Preguntas teóricas; requiere un desafío del catálogo.",
-      "practical-challenge": "Ejercicio práctico; requiere un desafío del catálogo.",
-      "boss": "Desafío de cierre (no seleccionable en el asistente).",
+      "theoretical-challenge": "Preguntas teóricas; necesita un desafío teórico del catálogo.",
+      "practical-challenge": "Ejercicio práctico; necesita un desafío práctico del catálogo.",
+      "boss": "Examen: se rinde con un desafío del catálogo y resultados ocultos hasta el cierre.",
       "milestone": "Marca de avance (no seleccionable en el asistente)."
     },
     "difficulty": {
       "BASIC": "Básico",
       "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "ADVANCED": "Avanzado",
+      "easy": "Básico",
+      "medium": "Intermedio",
+      "hard": "Avanzado"
     },
     "difficultyOption": "{{ label }} · {{ xp }} XP",
     "sectionQuestion": "¿Dónde va el nodo?",
@@ -22059,7 +22124,8 @@
       "candidatesTitle": "Nodos que puede pedir",
       "invalidTitle": "Hay prerrequisitos que no se pueden pedir",
       "blockedTitle": "Falta corregir la regla"
-    }
+    },
+    "positionEndEmpty": "Último de la unidad"
   },
   "courseMap": {
     "zoneRules": "Reglas",
@@ -22288,12 +22354,131 @@
       "existing": "Desafío existente",
       "new": "Desafío nuevo"
     },
-    "newChallengeTitle": "El desafío nuevo se crea en el Motor",
-    "newChallengeBody": "Te llevamos al Motor con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
+    "newChallengeTitle": "El desafío nuevo se crea desde el catálogo",
+    "newChallengeBody": "Te llevamos a crearlo con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
     "challengeOpening": "Abriendo el editor de desafíos…",
     "challengeAuthoringUnavailable": "No podés crear desafíos con tu rol actual. Podés elegir uno existente.",
     "scopeTitle": "Alcance de estos cambios",
     "scopeBody": "Estos cambios se aplican solo a este nodo en este curso. No modifican la configuración general del desafío en el catálogo.",
+    "xp": "{{ xp }} XP",
+    "minutesPerAttempt": "Minutos por intento.",
+    "header": {
+      "breadcrumbRoot": "Editor de recorrido",
+      "breadcrumbNode": "Nodo de desafío",
+      "nodeBadge": "Nodo de desafío",
+      "unsavedBadge": "Cambios sin guardar"
+    },
+    "overrides": {
+      "originLabel": "Origen del valor",
+      "own": "Solo este nodo",
+      "inherit": "Volver a heredar",
+      "ownChip": "Solo este nodo",
+      "inheritChip": "Heredado",
+      "ownCountOne": "{{ count }} grupo usa valores propios de este nodo.",
+      "ownCountMany": "{{ count }} grupos usan valores propios de este nodo.",
+      "ownCountNone": "Todos los valores los define el desafío.",
+      "inheritAll": "Volver a heredar todo",
+      "inheritedValue": "Valor heredado del desafío",
+      "inheritedNone": "Sin valor en el desafío",
+      "noTimeLimit": "Sin límite de tiempo",
+      "inheritedMinutes": "{{ minutes }} min · lo define el desafío",
+      "ownMinutes": "{{ minutes }} min · solo este nodo",
+      "unlimitedRetries": "Reintentos ilimitados",
+      "inheritedRetries": "{{ retries }} intentos · los define el desafío",
+      "ownRetries": "{{ retries }} intentos · solo este nodo",
+      "inheritedDifficulty": "{{ value }} · {{ xp }} XP · lo define el desafío",
+      "ownDifficulty": "{{ value }} · {{ xp }} XP · solo este nodo",
+      "livesSummary": "Consume vida: {{ consume }} · Recuperación: {{ recovery }}",
+      "aiInherited": "Heredado del desafío",
+      "aiOwn": "Solo este nodo · {{ roles }}",
+      "aiOwnEmpty": "Solo este nodo · sin asistentes elegidos",
+      "itemsInherited": "Sin restricción · todos los ítems",
+      "itemsOwn": "{{ count }} de {{ total }} permitidos",
+      "groups": {
+        "timeLimit": "Tiempo para resolver",
+        "retries": "Disponibilidad y reintentos",
+        "difficulty": "Dificultad y experiencia",
+        "lives": "Vidas",
+        "ai": "Inteligencia artificial",
+        "items": "Ítems permitidos en el desafío",
+        "window": "Disponibilidad"
+      },
+      "replacesHere": "Se sustituye solo en este nodo",
+      "reset": "Restablecer",
+      "resetAll": "Restablecer todo",
+      "windowAlways": "Siempre disponible",
+      "windowBetween": "{{ from }} → {{ until }}",
+      "windowFrom": "Desde {{ from }}",
+      "windowUntil": "Hasta {{ until }}"
+    },
+    "ai": {
+      "rolesLabel": "Asistentes que puede usar el nodo",
+      "roles": {
+        "TUTOR": {
+          "label": "Tutor",
+          "description": "Acompaña al alumno durante el intento y responde sus dudas."
+        },
+        "CORRECTOR": {
+          "label": "Corrector",
+          "description": "Evalúa la entrega y propone una devolución cuando el alumno termina."
+        }
+      },
+      "rolesPending": "Los asistentes se guardan con el nodo: el desafío los usa cuando el alumno lo abre."
+    },
+    "prerequisites": {
+      "heading": "Prerrequisitos para desbloquear",
+      "selectedCount": "{{ count }} seleccionados",
+      "chooseHeading": "Elegir prerrequisitos",
+      "search": "Buscar nodo, unidad o subsección",
+      "searchPlaceholder": "Nombre del nodo, unidad o subsección…",
+      "unitFilter": "Unidad de origen",
+      "kindFilter": "Tipo de elemento",
+      "allUnits": "Todas las unidades",
+      "allKinds": "Todos los tipos",
+      "kinds": {
+        "unit": "Unidad",
+        "subsection": "Subsección",
+        "node": "Nodo"
+      },
+      "noMatches": "Ningún elemento coincide con la búsqueda o los filtros.",
+      "clearFilters": "Limpiar filtros",
+      "summaryHeading": "El alumno tiene que completar",
+      "summaryNone": "Sin prerrequisitos · 0 seleccionados",
+      "summaryOne": "{{ count }} elemento seleccionado",
+      "summaryMany": "{{ count }} elementos seleccionados",
+      "appliesNotice": "El prerrequisito desbloquea este nodo; no cambia el resto de la unidad."
+    },
+    "challengePicker": {
+      "confirmed": "Desafío confirmado en este nodo",
+      "keptUntilConfirm": "Se mantiene hasta confirmar",
+      "createNew": "Crear desafío nuevo",
+      "fullList": "Lista completa",
+      "fullListCountOne": "{{ count }} desafío",
+      "fullListCountMany": "{{ count }} desafíos",
+      "currentTag": "Actual",
+      "pendingTag": "Pendiente",
+      "searchPlaceholder": "Buscar por nombre del desafío",
+      "cancelSelection": "Cancelar selección",
+      "confirmSelection": "Confirmar selección",
+      "selectionNotice": "La selección no cambia hasta que la confirmes.",
+      "change": "Cambiar desafío",
+      "editOriginal": "Editar desafío original",
+      "confirmedShort": "Confirmado",
+      "typeLabel": "Práctico",
+      "noChallengeYet": "Este nodo todavía no tiene desafío.",
+      "pickChallenge": "Elegir desafío"
+    },
+    "nodeOptions": {
+      "heading": "Opciones del nodo",
+      "summaryAvailable": "Disponible",
+      "summaryUnavailable": "No disponible",
+      "summaryMandatory": "Obligatorio",
+      "summaryOptional": "Opcional",
+      "summaryExam": "Examen",
+      "examLabel": "Es un examen",
+      "examHint": "El examen se rinde una vez por intento y exige un tiempo límite. Mantiene el desafío elegido."
+    },
+    "appliesNotice": "Los cambios se aplican solo a este nodo.",
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
@@ -22351,7 +22536,7 @@
     "defaultHeading": "Editar",
     "title": "Título",
     "nodeName": "Nombre del nodo",
-    "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del roadmap.",
+    "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del curso.",
     "linkedChallengeNameHint": "Toma el título del desafío al enlazarlo; podés cambiarlo.",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
@@ -22375,10 +22560,9 @@
     },
     "type": "Tipo",
     "resourceUrl": "URL del recurso",
-    "nodeType": "Tipo de nodo",
     "materialsLoading": "Cargando los materiales de la unidad",
     "materialsErrorTitle": "No se pudieron cargar los materiales",
-    "materialsErrorBody": "El servicio de archivos no respondió. El material vinculado se mantiene sin cambios hasta que se restablezca la conexión.",
+    "materialsErrorBody": "No pudimos leer los archivos del curso. El material vinculado se mantiene sin cambios hasta que vuelva la conexión.",
     "wizardMaterialsErrorBody": "No pudimos cargar los materiales disponibles. Intentá nuevamente para poder asociar un recurso.",
     "retry": "Reintentar",
     "unmatchedTitle": "Unidad sin sección en Materias",
@@ -22389,12 +22573,14 @@
     "livesPolicy": "Política de vidas",
     "lives": {
       "consume": "Consume vida",
-      "recovery": "Recuperación de vida"
+      "recovery": "Recuperación de vida",
+      "yes": "Sí",
+      "no": "No"
     },
     "livesHint": "Consume vida: cada intento gasta una vida del alumno. Recuperación de vida: el desafío devuelve vidas en vez de gastarlas.",
     "usesAi": "Usa IA",
     "usesAiHint": "La IA del curso acompaña al alumno en este nodo. Se guarda por nodo, no por desafío.",
-    "usesAiDisabledHint": "El curso tiene la IA deshabilitada: activala en la configuración de la cohorte para poder usarla en el nodo.",
+    "usesAiDisabledHint": "La IA está deshabilitada en este curso. Pedile a quien administra el curso que la active para poder usarla en el nodo.",
     "available": "Disponible",
     "challengeArchivedTitle": "Este desafío fue dado de baja y ya no está disponible",
     "challengeArchivedBody": "Los alumnos ya no lo pueden hacer. Elegí otro desafío y marcá «Disponible» para que el nodo vuelva a estar habilitado.",
@@ -22449,8 +22635,9 @@
     "tabs": {
       "identity": "Información",
       "availability": "Configuración",
-      "rules": "Reglas",
+      "rules": "Prerrequisitos",
       "appearance": "Apariencia",
+      "availabilityResource": "Disponibilidad",
       "history": "Historial"
     },
     "history": {
@@ -22471,10 +22658,15 @@
     "timeLimit": "Tiempo límite (minutos)",
     "timeLimitHint": "Vacío = sin límite de tiempo.",
     "countInvalid": "Poné un número entero de 0 o más.",
+    "retriesMax": "El máximo de reintentos del curso es {{ max }}.",
+    "examTimeRequired": "Un examen necesita un tiempo límite mayor a 0.",
     "difficulties": {
       "BASIC": "Básica",
       "MEDIUM": "Media",
-      "ADVANCED": "Avanzada"
+      "ADVANCED": "Avanzada",
+      "easy": "Básica",
+      "medium": "Media",
+      "hard": "Avanzada"
     },
     "materialSourceHtml": "Código HTML",
     "materialSourceHtmlHint": "Escribís o pegás una página web con vista previa y, al guardarla, queda enlazada a esta lectura.",
@@ -22530,6 +22722,31 @@
       "difficulty": "Dificultad: {{ value }}",
       "edit": "Editar desafío",
       "change": "Cambiar"
+    },
+    "titleNode": "Título del nodo",
+    "descriptionNodeOptional": "Descripción del nodo (opcional)",
+    "changeIcon": "Cambiar icono",
+    "groupHelp": {
+      "timeLimit": "Cuánto tiempo tiene el alumno para cada intento. Vacío = sin límite.",
+      "retries": "Ventana en la que el nodo está abierto y cuántos intentos permite. Vacío = sin límite.",
+      "difficulty": "Dificultad del desafío y el XP que otorga.",
+      "lives": "Consume una vida por intento, o las recupera.",
+      "ai": "Si el nodo usa la IA del curso, y qué asistentes puede pedir.",
+      "items": "Ítems del mercado que el alumno puede usar en este desafío.",
+      "window": "Ventana en la que el nodo está abierto. Fuera de ella el alumno lo ve, pero no puede abrirlo."
+    },
+    "editResourceAria": "Editar {{ name }}",
+    "replaceResourceAria": "Reemplazar {{ name }}",
+    "wizard": {
+      "previous": "Atrás",
+      "next": "Siguiente"
+    },
+    "profiles": {
+      "heading": "Perfiles de desafío",
+      "consume": "Consume vida",
+      "recovery": "Recuperación de vida",
+      "exam": "Tipo examen",
+      "examHint": "Deja el nodo listo para rendirse: 90 minutos, ventana de 3 horas desde ahora, sin reintentos, dificultad alta, sin IA y sin ítems. Después podés cambiar cada valor."
     }
   },
   "courseEditor": {
@@ -22606,8 +22823,8 @@
     "caption": "Roadmaps del curso",
     "primary": "Principal",
     "readOnly": {
-      "title": "Curso archivado: solo lectura",
-      "body": "El curso está archivado en Materias, así que sus roadmaps no se pueden cambiar. Igual podés abrir el mapa de cada uno."
+      "title": "Curso archivado",
+      "body": "El curso está archivado en Materias, así que el contenido de sus roadmaps no se puede cambiar desde el mapa. Los roadmaps en sí se siguen administrando desde acá."
     },
     "multiple": {
       "label": "Permitir varios roadmaps",
@@ -22806,8 +23023,8 @@
     "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
-    "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito en el Motor",
-    "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito en el Motor",
+    "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito",
+    "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
     "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
@@ -22939,7 +23156,8 @@
         "nodeUnavailable": "Tu docente todavía no habilitó los nodos de esta unidad.",
         "groupRestricted": "Pedile a tu docente que habilite la unidad para tu comisión.",
         "notEnrolled": "Pedile a tu docente que te inscriba en la materia.",
-        "generic": "Abrí las unidades anteriores y completá sus nodos obligatorios; después volvé a esta."
+        "generic": "Abrí las unidades anteriores y completá sus nodos obligatorios; después volvé a esta.",
+        "livesAvailable": "Ya tenés vidas: el desafío de recuperación abre cuando te quedes sin ninguna."
       }
     },
     "unitOrder": {
@@ -23048,6 +23266,7 @@
     "levelFailed": "No pudimos actualizar tu nivel y XP.",
     "networkFailed": "No se pudo establecer la conexión. Revisá tu conexión y volvé a intentar la acción.",
     "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso.",
+    "lastRecoveryNode": "El curso necesita al menos un nodo de recuperación: no podés quitarlo ni cambiarle el perfil.",
     "templateOk": "Roadmap creado a partir de la plantilla",
     "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo."
   },
@@ -23547,7 +23766,8 @@
     "unit_prerequisite_pending": "Te falta completar una unidad anterior",
     "date_restricted": "Este desafío todavía no está habilitado por fecha",
     "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
-    "challenge_unavailable": "El desafío de este nodo ya no está disponible"
+    "challenge_unavailable": "El desafío de este nodo ya no está disponible",
+    "lives_available": "Solo se puede rendir cuando no te queden vidas"
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
@@ -24601,7 +24821,17 @@
       "label": "Punto de partida",
       "placeholder": "Elegí un punto de partida",
       "option": "{{ name }}",
-      "custom": "Personalizada"
+      "custom": "Personalizada",
+      "hint": "Cargá un nivel ya armado y ajustalo a tu gusto. Si cambiás algo, pasa a Personalizada.",
+      "replaceConfirm": {
+        "title": "¿Reemplazar las evaluaciones?",
+        "message": "El punto de partida reemplaza todas las evaluaciones del borrador, y se pierden los cambios que no guardaste.",
+        "confirm": "Reemplazar"
+      }
+    },
+    "conflictNotice": {
+      "title": "La rúbrica cambió mientras la editabas",
+      "body": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, volvé a guardar cuando termines."
     },
     "dimensions": {
       "correctness": "Corrección",
@@ -24617,7 +24847,6 @@
     "saving": "Guardando…",
     "saved": "Rúbrica guardada. Aplica a los intentos nuevos.",
     "saveError": "No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.",
-    "conflict": "La rúbrica cambió mientras la editabas. Cargamos la versión actual: revisala y volvé a guardar.",
     "dimensionHints": {
       "correctness": "Si la solución cumple el enunciado y pasa las pruebas automáticas.",
       "performance": "Cuánto tarda la solución y cuánta memoria usa.",
@@ -24803,7 +25032,6 @@
       "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
       "generic": "Revisá este dato."
     },
-    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.",
     "gradingPlan": {
       "title": "Plan de evaluación",
       "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",
@@ -25623,8 +25851,14 @@
     "saveError": "No se pudieron guardar los cambios",
     "rubricSaveBlocked": "Corregí los problemas de la rúbrica para poder guardarla.",
     "savedFilesRubricPending": "Se guardaron los archivos. La rúbrica sigue con cambios pendientes.",
+    "rubricNotSaved": "La rúbrica no se guardó: tiene problemas marcados en la pestaña Rúbrica.",
     "saveErrorTitle": "No se pudieron guardar los cambios",
-    "draftOutdated": "La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.",
+    "draftRebased": "La plantilla cambió en el servidor desde que empezaste este borrador. Conservamos tus cambios sobre la versión nueva.",
+    "useRepositoryConfirm": {
+      "title": "¿Usar la versión del repositorio?",
+      "message": "Tus cambios en los archivos en conflicto ({{ count }}) se reemplazan por la versión del repositorio. Esta acción no se puede deshacer.",
+      "confirm": "Usar la versión del repositorio"
+    },
     "newFile": "Crear archivo",
     "newFolder": "Crear carpeta",
     "fromTemplate": "Crear a partir de template",
@@ -26454,10 +26688,6 @@
       "emptySubmit": "Escribí tu consulta antes de entregar.",
       "submitted": "Entrega completada"
     },
-    "submitted": {
-      "title": "Entregaste tu consulta",
-      "body": "Se envió la versión actual para su evaluación. El resultado aparece abajo apenas esté listo."
-    },
     "reset": {
       "title": "¿Volvés al texto inicial?",
       "body": "Tu consulta actual se reemplaza por el texto con el que empieza el ejercicio.",
@@ -26946,7 +27176,7 @@
     "help": {
       "nodeName": {
         "title": "Nombre del nodo",
-        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del roadmap de este curso.",
+        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del curso.",
         "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
         "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
       }
@@ -27253,8 +27483,8 @@
     "limitsEdit": {
       "title": "Perfil y límites",
       "cancel": "Cancelar",
-      "save": "Guardar",
-      "dirty": "Tenés cambios sin guardar",
+      "save": "Aplicar",
+      "dirty": "Tenés cambios sin aplicar. Se guardan con el Guardar de la página.",
       "discardTitle": "¿Descartar los cambios?",
       "discardMessage": "Se vuelven a poner el perfil y los límites que tenías antes de abrir esta sección.",
       "discard": "Descartar",
@@ -29390,7 +29620,6 @@
       "descriptionPlaceholder": "Por ejemplo: La solución pasa las pruebas sin modificar los casos.",
       "weight": "Peso (%)",
       "weightHint": "Entre 0,01 y 100. La suma de todos los criterios debe ser exactamente 100.",
-      "id": "Identificador: {{ id }}",
       "add": "Agregar criterio",
       "remove": "Quitar criterio",
       "empty": "Todavía no hay criterios. Agregá al menos uno."
@@ -29403,7 +29632,6 @@
       "titlePlaceholder": "Por ejemplo: Cómo detallar el puntaje",
       "content": "Instrucciones",
       "contentPlaceholder": "Escribí las indicaciones que el evaluador debe seguir.",
-      "id": "Identificador: {{ id }}",
       "add": "Agregar sección",
       "remove": "Quitar sección",
       "empty": "No hay instrucciones privadas. Podés guardar sin ninguna."
@@ -32398,6 +32626,25 @@
       "next": "Recomendación siguiente",
       "page": "Recomendación {{page}}"
     }
+  },
+  "outOfLives": {
+    "title": "Te quedaste sin vidas",
+    "body": "Los desafíos consumen una vida por intento y ya no te queda ninguna.",
+    "recoveryHint": "Podés recuperar una en el nodo de recuperación del curso, o volver al roadmap y seguir con las lecturas.",
+    "noRecovery": "Este curso todavía no tiene un nodo de recuperación: avisale a tu docente.",
+    "goToRecovery": "Ir al nodo de recuperación",
+    "backToRoadmap": "Volver al roadmap"
+  },
+  "recoveryRequired": {
+    "title": "Faltan nodos de recuperación",
+    "body": "Cada unidad necesita al menos un nodo con el perfil «Recuperación de vida»: es la única forma de que un alumno sin vidas pueda recuperar una.",
+    "action": "Crear nodos de recuperación",
+    "createHeading": "Nuevo nodo de recuperación",
+    "manualHeading": "Nuevo nodo de recuperación en «{{ unit }}»",
+    "created": "Se crearon {{ count }} nodos de recuperación",
+    "createFailed": "No se pudieron crear {{ count }} nodos de recuperación. Probá de nuevo.",
+    "challengesLoading": "Todavía estamos cargando los desafíos. Esperá un instante y probá de nuevo.",
+    "defaultName": "Recuperación de vida"
   },
   "recalculationConflicts": {
     "title": "Conflictos de recálculo",

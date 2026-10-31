@@ -69,6 +69,24 @@ describe('caseConverterInterceptor', () => {
     request.flush({ course_cohort_id: 'cohort-1', parameters: { 'PAR-03': { optional: 60 } } });
   });
 
+  it('keeps the opaque PAR-01 difficulty key when reading and writing the map', async () => {
+    const read = firstValueFrom(http.get('/api/roadmap/courses/cohort-1/effective-parameters'));
+    controller
+      .expectOne('/api/roadmap/courses/cohort-1/effective-parameters')
+      .flush({ difficulty_options: { very_hard: 900 } });
+    const response = (await read) as { difficultyOptions: Record<string, number> };
+    expect(response.difficultyOptions).toEqual({ very_hard: 900 });
+    expect(response.difficultyOptions['veryHard']).toBeUndefined();
+
+    const write = firstValueFrom(
+      http.patch('/api/roadmap/nodes/node-1', { difficultyOptions: { very_hard: 900 } }),
+    );
+    const request = controller.expectOne('/api/roadmap/nodes/node-1');
+    expect(request.request.body).toEqual({ difficulty_options: { very_hard: 900 } });
+    request.flush({});
+    await write;
+  });
+
   it('bypasses the conversion for a request that sets SKIP_CASE_CONVERSION', () => {
     const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
     http

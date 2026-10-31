@@ -75,6 +75,36 @@ describe('backendItemsToAccountingItems', () => {
     });
   });
 
+  it('keeps the row of each equipped unit, since units of one item can sit in different rows', () => {
+    const [item] = backendItemsToAccountingItems([
+      instance('i-1', { status: 'EQUIPPED', equippedRow: 'PRACTICAL' }),
+      instance('i-2', { status: 'EQUIPPED', equippedRow: 'THEORETICAL' }),
+      instance('i-3', { status: 'EQUIPPED', equippedRow: null }),
+    ]);
+
+    expect(item.quantity).toBe(3);
+    expect(item.instanceRows).toEqual({ 'i-1': 'PRACTICAL', 'i-2': 'THEORETICAL' });
+  });
+
+  it('drops a row outside the closed set, so an older or newer Accounting cannot break the backpack', () => {
+    const [item] = backendItemsToAccountingItems([
+      instance('i-1', { status: 'EQUIPPED', equippedRow: 'PRACTICAL' }),
+      instance('i-2', {
+        status: 'EQUIPPED',
+        equippedRow: 'ACCESSORY' as BackendInventoryItem['equippedRow'],
+      }),
+    ]);
+
+    expect(item.quantity).toBe(2);
+    expect(item.instanceRows).toEqual({ 'i-1': 'PRACTICAL' });
+  });
+
+  it('gives no rows to units that are not equipped', () => {
+    const [item] = backendItemsToAccountingItems([instance('i-1'), instance('i-2')]);
+
+    expect(item.instanceRows).toBeUndefined();
+  });
+
   it('keeps the dates of the later units when the first one of the group came without one', () => {
     const { createdDatetime: _undated, ...first } = instance('i-1');
     const [item] = backendItemsToAccountingItems([
