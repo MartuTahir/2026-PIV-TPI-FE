@@ -68,13 +68,24 @@ export interface ContentPage {
 }
 
 /**
+ * A draw rule of the question pool (`DrawRuleRequest`): each attempt gets `drawCount` different
+ * questions, at random, of the ones that name this rule.
+ */
+export interface DrawRule {
+  rule: number;
+  drawCount: number;
+}
+
+/**
  * One question inside a content being composed (`ContentItemRequest`). It
- * travels as `item_version_id`, `order` and `points`.
+ * travels as `item_version_id`, `order` and `points`, plus the rule of the pool it belongs to.
  */
 export interface ComposeQuestionRequest {
   itemVersionId: number;
   order: number;
   points: number;
+  /** Question pool: the `rule` this question belongs to; absent for a fixed question. */
+  drawRule?: number;
 }
 
 /**
@@ -105,6 +116,8 @@ export interface ComposeContentRequest {
   shuffleQuestions?: boolean;
   /** HU78: absent means `STANDARD`. Editing sends back the mode the quiz had. */
   quizMode?: QuizMode;
+  /** Question pool: the rules of the quiz. The composer does not author them; editing sends them back. */
+  drawRules?: DrawRule[];
 }
 
 /**
@@ -134,6 +147,8 @@ export interface TeacherContentQuestion {
   statement: string;
   type: TheoryItemType;
   points: number;
+  /** Question pool: the `rule` this question belongs to; absent for a fixed question. */
+  drawRule?: number;
   payload: unknown;
   criterion: unknown;
 }
@@ -156,6 +171,8 @@ export interface TeacherContent {
   shuffleQuestions?: boolean;
   /** HU78: absent means `STANDARD`. */
   quizMode?: QuizMode;
+  /** Question pool: absent when every question is fixed. */
+  drawRules?: DrawRule[];
 }
 
 /**

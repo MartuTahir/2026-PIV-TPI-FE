@@ -23,7 +23,11 @@ import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
-import { EditableContent, TeacherContent } from '../../data-access/content-catalog.models';
+import {
+  EditableContent,
+  EditContentRequest,
+  TeacherContent,
+} from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -2226,6 +2230,32 @@ describe('ComposeQuizPageComponent', () => {
         questionEdits: [],
       });
       expect(navigateByUrl).toHaveBeenCalledWith('/challenges');
+    });
+
+    it('sends back the question pool of the quiz, so replacing it keeps the draw', async () => {
+      const [first, second] = savedQuiz.questions;
+      loadForEdit.mockReturnValue(
+        of({
+          challengeId,
+          openAttempts: 0,
+          submittedAttempts: 0,
+          content: {
+            ...savedQuiz,
+            questions: [
+              { ...first, drawRule: 1 },
+              { ...second, drawRule: 1 },
+            ],
+            drawRules: [{ rule: 1, drawCount: 1 }],
+          },
+        }),
+      );
+      await startEditing();
+
+      page.save();
+
+      const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
+      expect(sent?.content.items.map(item => item.drawRule)).toEqual([1, 1]);
+      expect(sent?.content.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
     });
 
     it('guarda solo los puntajes por /points después de consultar el impacto', async () => {

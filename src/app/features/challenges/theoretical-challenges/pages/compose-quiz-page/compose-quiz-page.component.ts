@@ -2069,6 +2069,9 @@ export class ComposeQuizPageComponent {
               itemVersionId: item.itemVersionId,
               order: index + 1,
               points: toStoredCents(toCents(selection.pointsInput), gradeScale) / 100,
+              ...(selection.kind === 'bank' && selection.drawRule !== undefined
+                ? { drawRule: selection.drawRule }
+                : {}),
             },
           ]
         : [];
@@ -2085,7 +2088,9 @@ export class ComposeQuizPageComponent {
     edit: QuizEditSeed,
     options: { navigation: NavigationMode; randomOrder: boolean; courseCohortId?: string },
   ): ComposeContentRequest {
-    const { presentationMode, levelKind, gradeScale, quizMode } = edit.preserved;
+    const { presentationMode, levelKind, gradeScale, quizMode, drawRules } = edit.preserved;
+    // A rule none of the questions on screen names any more would be refused by the backend.
+    const keptRules = drawRules?.filter(rule => items.some(item => item.drawRule === rule.rule));
     return {
       challengeId,
       items,
@@ -2095,6 +2100,7 @@ export class ComposeQuizPageComponent {
       shuffleQuestions: options.randomOrder,
       ...(gradeScale === undefined ? {} : { gradeScale }),
       ...(quizMode === undefined ? {} : { quizMode }),
+      ...(keptRules?.length ? { drawRules: keptRules } : {}),
       ...(options.courseCohortId ? { courseCohortId: options.courseCohortId } : {}),
     };
   }
