@@ -24,6 +24,7 @@ export interface TechnologyToggle {
   template: `
     <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
       <legend class="legend">{{ 'technologySelector.legend' | t }}</legend>
+      <ng-content select="[technology-summary]" />
       <p class="hint" [id]="hintId">{{ 'technologySelector.hint' | t }}</p>
       <section class="group" [attr.aria-labelledby]="applicationTitleId">
         <h3 class="group-title" [id]="applicationTitleId">
@@ -67,6 +68,7 @@ export interface TechnologyToggle {
         variant="quiet"
         type="button"
         class="technology-card"
+        [attr.data-kind]="option.kind"
         [class.selected]="selection().includes(option.id)"
         [class.unavailable]="isBlocked(option)"
         [attr.aria-pressed]="selection().includes(option.id)"
@@ -152,13 +154,34 @@ export interface TechnologyToggle {
     .technology-card:hover {
       border-color: var(--tpi-border-strong);
     }
+    .technology-card[data-kind='backend'] {
+      --card-accent: var(--tpi-danger);
+    }
+    .technology-card[data-kind='frontend'] {
+      --card-accent: var(--tpi-primary);
+    }
+    .technology-card[data-kind='dual'] {
+      --card-accent: color-mix(in srgb, var(--tpi-danger) 45%, var(--tpi-primary));
+    }
+    .technology-card:not(.unavailable):is(
+        [data-kind='backend'],
+        [data-kind='frontend'],
+        [data-kind='dual']
+      ) {
+      border-color: color-mix(in srgb, var(--card-accent) 45%, var(--tpi-border));
+      background: color-mix(in srgb, var(--card-accent) 8%, var(--tpi-surface));
+    }
     .technology-card:focus-visible {
       outline: 2px solid var(--tpi-primary);
       outline-offset: 2px;
     }
     .technology-card.selected {
-      border-color: var(--tpi-primary);
-      background: var(--badge-bg);
+      border-color: var(--card-accent, var(--tpi-primary));
+      background: color-mix(
+        in srgb,
+        var(--card-accent, var(--tpi-primary)) 18%,
+        var(--tpi-surface)
+      );
     }
     .technology-card.unavailable {
       color: var(--tpi-text-secondary);

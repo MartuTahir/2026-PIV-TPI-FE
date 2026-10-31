@@ -107,6 +107,14 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(root.querySelector('#language')).toBeNull();
       expect(root.querySelector('#frontendKind')).toBeNull();
       expect(root.querySelector('app-technology-selector fieldset legend')).not.toBeNull();
+      const selector = root.querySelector('app-technology-selector');
+      const summary = selector?.querySelector('app-technology-composition-summary');
+      const group = selector?.querySelector('.group');
+      expect(summary).not.toBeNull();
+      if (!summary || !group) throw new Error('Technology summary or group is missing');
+      expect(
+        summary.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(boxes().length).toBe(2);
     });
 

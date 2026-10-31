@@ -41,6 +41,12 @@ describe('TechnologySelectorComponent', () => {
       'Base H2 en la app',
     ]);
     expect(cards().every(card => card.getAttribute('aria-pressed') === 'false')).toBe(true);
+    expect(cards().map(card => card.getAttribute('data-kind'))).toEqual([
+      'backend',
+      'frontend',
+      'neutral',
+      'persistence',
+    ]);
     expect(
       cards().every(
         card => card.getAttribute('aria-describedby') === host().querySelector('.feedback')?.id,

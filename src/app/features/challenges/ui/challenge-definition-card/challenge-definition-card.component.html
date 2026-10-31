@@ -104,7 +104,21 @@
           [single]="selection.singleTechnology()"
           [disabled]="disabled() || readOnly()"
           (toggled)="onTechnologyToggled($event.id, $event.checked)"
-        />
+        >
+          <app-technology-composition-summary
+            technology-summary
+            [state]="selection.state()"
+            [result]="selection.result()"
+            [options]="selection.options()"
+            [questions]="selection.questions()"
+            [asksFunction]="selection.asksFunction()"
+            [chosenFunction]="selection.chosenFunction()"
+            [inline]="selection.singleTechnology()"
+            (functionChosen)="selection.chooseFunction($event)"
+            (technologyChosen)="selection.answerWithTechnology($event)"
+            (retry)="selection.retry()"
+          />
+        </app-technology-selector>
         @if (selection.droppedNames()) {
           <generic-callout tone="info" density="compact" [live]="true">
             <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
@@ -115,18 +129,6 @@
           [availableCount]="availableCount()"
           [unavailable]="[]"
           (retry)="languageCatalog.reload()"
-        />
-        <app-technology-composition-summary
-          [state]="selection.state()"
-          [result]="selection.result()"
-          [options]="selection.options()"
-          [questions]="selection.questions()"
-          [asksFunction]="selection.asksFunction()"
-          [chosenFunction]="selection.chosenFunction()"
-          [inline]="selection.singleTechnology()"
-          (functionChosen)="selection.chooseFunction($event)"
-          (technologyChosen)="selection.answerWithTechnology($event)"
-          (retry)="selection.retry()"
         />
         @if (pendingSql()) {
           <generic-callout
