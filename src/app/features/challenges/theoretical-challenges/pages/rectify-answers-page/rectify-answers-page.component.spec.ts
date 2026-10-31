@@ -362,6 +362,29 @@ describe('RectifyAnswersPageComponent', () => {
     expect(pendingOf.mock.calls[0]?.[0]()).toBe('challenge-1');
   });
 
+  it('con apelación muestra la bandeja aunque la versión vigente no tenga cuestionario', () => {
+    const pending = signal<PendingAppeal[]>([
+      appeal({ appealId: 'ap-old', contentId: 'old-content' }),
+    ]);
+    TestBed.overrideProvider(AppealQueueService, {
+      useValue: {
+        pending: () => ({
+          value: pending,
+          hasValue: () => true,
+          isLoading: signal(false),
+          error: signal(undefined),
+          reload: vi.fn(),
+        }),
+      },
+    });
+    versionsValue.set([{ versionNumber: 1, contentReference: 'old-content' }]);
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', status: 'appealed' }));
+    const host = render().nativeElement as HTMLElement;
+
+    expect(host.querySelector('[data-appeal="ap-old"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('Este desafío no tiene un cuestionario asociado.');
+  });
+
   it('ignora parámetros inválidos y reacciona al historial de navegación', () => {
     queryParams.next(
       convertToParamMap({ question: '999', result: 'invalid', graded_by: 'STUDENT' }),

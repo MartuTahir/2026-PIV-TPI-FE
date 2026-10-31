@@ -188,7 +188,7 @@ export class RectifyAnswersPageComponent {
     ),
   );
   readonly filteredItems = computed(() => filterSettledCorrections(this.items(), this.filters()));
-  /** `appealed` swaps the settled answers for the appeals still waiting in this content (HU122). */
+  /** `appealed` swaps the settled answers for the appeals still waiting in any version of this challenge (HU122). */
   readonly status = computed<'' | 'appealed'>(() =>
     this.query().get('status') === 'appealed' ? 'appealed' : '',
   );

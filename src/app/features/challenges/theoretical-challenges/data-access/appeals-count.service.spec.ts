@@ -43,7 +43,7 @@ describe('AppealsCountService', () => {
     expect(resource.value()?.pending).toBe(7);
   });
 
-  it('manda la cohorte junto con challengeId', () => {
+  it('manda la cohorte junto con challenge_id', () => {
     const resource = TestBed.runInInjectionContext(() =>
       service.resource(
         () => 'challenge-1',
@@ -57,7 +57,7 @@ describe('AppealsCountService', () => {
     expect(resource).toBeDefined();
   });
 
-  it('no realiza ninguna petición si challengeId es undefined o vacío', () => {
+  it('no realiza ninguna petición si el desafío es undefined o vacío', () => {
     const challengeId = signal<string | undefined>(undefined);
     const resource = TestBed.runInInjectionContext(() => service.resource(challengeId));
     TestBed.tick();

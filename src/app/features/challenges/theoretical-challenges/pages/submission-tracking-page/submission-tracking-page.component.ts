@@ -61,8 +61,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.challenges,
     this.challengeId,
   );
-  /** Some version has a quiz: the current one may have none and an older one still has appeals. */
-  readonly hasQuiz = computed(() => (this.contentResources.contentIds()?.length ?? 0) > 0);
+  readonly hasQuiz = this.contentResources.hasQuiz;
   // Counted per challenge, so the appeals of every version add up; without a quiz there is none.
   readonly appealsResource = this.appealsService.resource(
     () => (this.hasQuiz() ? this.challengeId() : undefined),
