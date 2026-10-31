@@ -291,8 +291,10 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(text).not.toContain('src/main/Main.java');
     expect(text).not.toContain('main/Main.java');
     const names = Array.from(
-      host().querySelectorAll<HTMLElement>('[data-testid="copilot-preview-file"]'),
-    ).map(button => button.textContent?.trim());
+      host().querySelectorAll<HTMLElement>('.tpi-check-text > span:first-child'),
+    ).map(
+      label => label.textContent?.trim(),
+    );
     expect(names).toEqual(['Main.java', 'Main.java']);
   });
 
@@ -322,8 +324,8 @@ describe('PracticalAuthoringPanelComponent', () => {
 
     const rows = host().querySelectorAll<HTMLElement>('.proposal-file');
     expect(rows.length).toBe(2);
-    expect(rows[0].textContent).toContain('Incluir Main.java');
-    expect(rows[1].textContent).toContain('Incluir Main.java');
+    expect(rows[0].textContent).toContain('Main.java');
+    expect(rows[1].textContent).toContain('Main.java');
     expect(rows[1].querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
       'src/test/Main.java',
     );
@@ -331,8 +333,7 @@ describe('PracticalAuthoringPanelComponent', () => {
     rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
 
-    const preview = rows[1].querySelector<HTMLButtonElement>('button')!;
-    expect(preview.getAttribute('aria-label')).toContain('src/test/Main.java');
+    const preview = rows[1].querySelector<HTMLElement>('.tpi-check-text span')!;
     preview.click();
     expect(previewed).toEqual(['src/test/Main.java']);
   });

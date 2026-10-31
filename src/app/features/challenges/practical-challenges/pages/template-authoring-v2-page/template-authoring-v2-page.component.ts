@@ -1370,11 +1370,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     params: () => this.calibrationCourseId() ?? undefined,
     stream: ({ params }) => this.courses.getCohortById(params),
   });
-  /** The copilot is an AI tool: neither a node without AI nor a course without it offers it. */
+  /** Authoring is controlled by the cohort; the node flag only gates student-facing AI features. */
   readonly copilotOffered = computed(
-    () =>
-      this.nodeAllowsAi() &&
-      !(this.courseAi.hasValue() && this.courseAi.value().aiEnabled === false),
+    () => !(this.courseAi.hasValue() && this.courseAi.value().aiEnabled === false),
   );
 
   /** Course context carried by the entry link (`origin=course`). */

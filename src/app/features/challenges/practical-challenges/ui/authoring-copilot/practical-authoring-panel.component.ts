@@ -185,6 +185,13 @@ export class PracticalAuthoringPanelComponent {
     this.fileIncludedChange.emit({ path, included });
   }
 
+  /** The file name opens the editor diff; clicking the checkbox input still toggles inclusion. */
+  previewFileFromFileLabel(event: MouseEvent, path: string): void {
+    if ((event.target as HTMLElement).closest('input')) return;
+    event.preventDefault();
+    this.previewFile.emit(path);
+  }
+
   selectAllFiles(): void {
     this.selectAll.emit();
   }

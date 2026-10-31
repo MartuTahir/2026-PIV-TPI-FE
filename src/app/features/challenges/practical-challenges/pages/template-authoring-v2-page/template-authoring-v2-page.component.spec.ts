@@ -4541,16 +4541,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.calibrationCourseId()).toBe(COHORT_ID);
   });
 
-  it('takes every AI option away when the node was configured without AI', () => {
+  it('keeps the authoring copilot when the node was configured without AI', () => {
     params.next(
       convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, usesAi: 'false' }),
     );
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
 
-    expect(fixture.componentInstance.copilotOffered()).toBe(false);
+    expect(fixture.componentInstance.copilotOffered()).toBe(true);
     expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).not.toBeNull();
   });
 
   it('keeps the AI options when the node was configured with AI', () => {
