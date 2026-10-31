@@ -53,13 +53,34 @@ async function reset() {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2000);
 }
-const card = name => page.locator('app-technology-selector button.technology-card').filter({ hasText: name }).first();
+const card = name =>
+  page.locator('app-technology-selector button.technology-card').filter({ hasText: name }).first();
 await capture('empty');
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.evaluate(() => window.scrollTo(0, 0));
+const summaryBox = await page
+  .locator('app-challenge-definition-card app-technology-composition-summary[technology-summary]')
+  .boundingBox();
+const actionsBox = await page.locator('.create-page .actions').boundingBox();
+if (!summaryBox || !actionsBox || summaryBox.y + summaryBox.height > actionsBox.y) {
+  throw new Error('The execution summary is hidden behind the action bar');
+}
+await page.screenshot({ path: path.join(output, 'visible-summary-1440.png') });
 await card('Java').focus();
 await page.keyboard.press('Space');
-await page.waitForFunction(() => document.querySelector('app-technology-selector button.technology-card')?.getAttribute('aria-pressed') === 'true');
+await page.waitForFunction(
+  () =>
+    document
+      .querySelector('app-technology-selector button.technology-card')
+      ?.getAttribute('aria-pressed') === 'true',
+);
 await page.keyboard.press('Space');
-await page.waitForFunction(() => document.querySelector('app-technology-selector button.technology-card')?.getAttribute('aria-pressed') === 'false');
+await page.waitForFunction(
+  () =>
+    document
+      .querySelector('app-technology-selector button.technology-card')
+      ?.getAttribute('aria-pressed') === 'false',
+);
 await card('Java').click();
 await capture('java');
 await card('Base H2 en la app').click();
