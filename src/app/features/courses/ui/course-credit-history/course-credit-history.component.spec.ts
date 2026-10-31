@@ -9,7 +9,7 @@ import type { ProfessorCreditHistory } from '../../data-access/course-ai-credit.
 import { CourseCreditHistoryComponent } from './course-credit-history.component';
 
 describe('CourseCreditHistoryComponent', () => {
-  it('separates reservations from debits, preserves unknown releases and shows USD only as reported', async () => {
+  it('separates reservations from debits, preserves unknown releases and shows credits without USD', async () => {
     await TestBed.configureTestingModule({
       imports: [CourseCreditHistoryComponent],
       providers: [provideSpanishI18n()],
@@ -25,6 +25,8 @@ describe('CourseCreditHistoryComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-tabs')).toBeNull();
     expect(text).toContain('Saldo apartado');
     expect(text).not.toContain('Créditos descontados');
+    // The professor reads credits; the USD of each entry stays in the consumption reports.
+    expect(text).not.toMatch(/US\$|USD/);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-section-card'),
     ).not.toBeNull();
