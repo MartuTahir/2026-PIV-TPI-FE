@@ -251,6 +251,8 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = fixture.componentInstance;
     page.query.set('Ana');
     fixture.detectChanges();
+    const nav = (fixture.nativeElement as HTMLElement).querySelector('generic-pagination nav');
+    expect(nav?.getAttribute('aria-label')).toMatch(/^Paginación de /);
     page.matchPage.set(2);
     expect(page.shownMatches()).toHaveLength(3);
     page.toggle('18', true);

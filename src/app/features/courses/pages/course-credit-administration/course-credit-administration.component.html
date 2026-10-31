@@ -7,7 +7,7 @@
     </generic-callout>
   } @else {
     @if (pending()) {
-      <generic-callout tone="warning" role="status">
+      <generic-callout tone="warning">
         <p>{{ t('uncertain') }}</p>
         <p>{{ confirmation() }}</p>
         <generic-button variant="secondary" [disabled]="!ready()" (click)="retry()">
@@ -60,6 +60,13 @@
                 [pageSize]="matchPageSize"
                 [pageSizeOptions]="[]"
                 [noun]="t('recipients')"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
               />
             }
           </div>
@@ -123,7 +130,7 @@
         <p role="status">{{ t('incomplete') }}</p>
       }
       @if (error()) {
-        <generic-callout tone="danger" role="alert">{{ error() }}</generic-callout>
+        <generic-callout tone="danger">{{ error() }}</generic-callout>
       }
       @if (success()) {
         <p role="status">{{ t('success') }}</p>
