@@ -1586,7 +1586,10 @@ describe('ParameterCatalogPageComponent', () => {
   });
   describe('restoring the shared value', () => {
     function confirmModalText(): string {
-      return element().querySelector('generic-confirm-modal')?.textContent ?? '';
+      // The open one: the create drawer also mounts a closed confirmation of its own.
+      return (
+        element().querySelector('generic-confirm-modal [role="alertdialog"]')?.textContent ?? ''
+      );
     }
 
     function clickConfirm(): void {
