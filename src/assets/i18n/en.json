@@ -14823,7 +14823,8 @@
     "blocked": "Pick an Engine challenge to continue.",
     "toggle": "Toggle challenges list",
     "emptyFilter": "No challenges found matching the search",
-    "clear": "Clear the search"
+    "clear": "Clear the search",
+    "modalityUnknown": "We could not open the challenge: its modality could not be determined. Try again in a few seconds."
   },
   "dashboard": {
     "greeting": "Welcome!",

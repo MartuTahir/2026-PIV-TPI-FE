@@ -955,6 +955,33 @@ describe('authInterceptor', () => {
       }
     });
 
+    it('caps the wait at 30 seconds when the service asks for an hour', async () => {
+      vi.useFakeTimers();
+      try {
+        httpClient.get('/api/data').subscribe();
+
+        httpTestingController.expectOne('/api/data').flush(
+          {
+            type: 'https://api.example.com/errors/service-unavailable',
+            status: 503,
+            code: 'SERVICE_UNAVAILABLE',
+            title: 'Service Unavailable',
+            params: { retryAfterSeconds: 3600 },
+          },
+          { status: 503, statusText: 'Service Unavailable' },
+        );
+
+        // The cap: an hour-long wait is honoured as 30 s, not left hanging for an hour.
+        await vi.advanceTimersByTimeAsync(29_000);
+        httpTestingController.expectNone('/api/data');
+
+        await vi.advanceTimersByTimeAsync(1_500);
+        httpTestingController.expectOne('/api/data').flush({ success: true });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('retries and succeeds when the retry request succeeds', async () => {
       let result: unknown;
 

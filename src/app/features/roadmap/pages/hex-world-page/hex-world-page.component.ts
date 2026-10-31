@@ -19,6 +19,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
@@ -110,6 +111,7 @@ import {
   type AttemptFeedbackSummary,
   type NodeCountedAttempt,
 } from '../../data-access/challenge-attempt/node-feedback.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -2118,16 +2120,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       open(activity.type);
       return;
     }
-    this.challenges.getChallenge(activity.challengeId!).subscribe({
-      next: challenge =>
-        open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
-      // A failed read cannot tell the modality: the exam is a challenge, so theoretical is the
-      // safe default. It is logged, because a practical exam would open with the wrong one.
-      error: error => {
-        this.logger.warn('Could not read the challenge type; opening as theoretical', error);
-        open('theoretical-challenge');
-      },
-    });
+    // The modality of an exam is only on the Motor, behind a staff permission: a student cannot
+    // read it. Guessing would open a practical exam as theoretical, so the attempt is refused.
+    this.challenges
+      .getChallenge(activity.challengeId!, {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .subscribe({
+        next: challenge =>
+          open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+        error: error => {
+          this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
+          this.toastService.error(this.i18n.t('challengePool.modalityUnknown'));
+        },
+      });
   }
 
   openChallenge(t: ModulePlaced): void {

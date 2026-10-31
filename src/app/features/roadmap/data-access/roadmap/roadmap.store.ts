@@ -853,6 +853,19 @@ export class RoadmapStore {
   }
 
   removeSection(sectionId: string, onOk: () => void = noop, onError: () => void = noop): void {
+    // The unit takes its nodes with it: deleting it cannot remove the last recovery node either.
+    const removed = this.sectionById(sectionId)?.activities ?? [];
+    const recoveries = withSubsections(this.sections())
+      .flatMap(section => section.activities)
+      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+    const keepsOne = recoveries.some(
+      recovery => !removed.some(activity => activity.id === recovery.id),
+    );
+    if (removed.some(activity => activity.livesPolicy === 'RECOVERY') && !keepsOne) {
+      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
+      onError();
+      return;
+    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeSection(courseCohortId, sectionId).subscribe({

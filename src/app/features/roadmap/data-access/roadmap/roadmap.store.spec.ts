@@ -2098,4 +2098,31 @@ describe('RoadmapStore', () => {
       expect(store.roadmap()?.relations).toEqual([]);
     });
   });
+
+  describe('removeSection() and the recovery node', () => {
+    it('refuses to delete the unit that keeps the last recovery node', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const recovery: Activity = {
+        ...unit.activities[0],
+        livesPolicy: 'RECOVERY',
+        challengeId: 'challenge-recovery',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({ ...current, sections: [{ ...unit, activities: [recovery] }] }),
+      );
+      store.syncSections();
+      const remove = vi.spyOn(port, 'removeSection');
+      const failure = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.removeSection(unit.id, vi.fn(), onError);
+
+      expect(remove).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalled();
+      expect(failure.mock.calls[0][0]).toContain('recuperación');
+    });
+  });
 });

@@ -1297,12 +1297,14 @@ export class CohortGeneralPageComponent {
             this.i18n.t('courses.general.createdStatus', { entity, title: section.title }),
           );
           // The section belongs to the course first: the roadmap learns about it on the sync that
-          // `reloadSections` already starts, and only then can the rule be attached to it.
+          // `reloadSections` already starts, and only then can the rule be attached to it. The
+          // notice is armed first: if the sync fails or never runs, the chosen prerequisites are
+          // not lost silently.
+          if (value.prerequisiteIds?.length) this.sectionPrerequisitesPending.set(true);
           this.reloadSections(() => {
             if (!value.prerequisiteIds?.length) return;
             const unit = this.roadmapStore.unitOfCourseSection(section.title, section.id);
             if (unit) this.savePrerequisites(unit.id, value.prerequisiteIds);
-            else this.sectionPrerequisitesPending.set(true);
           });
         },
         error: (error: unknown) =>

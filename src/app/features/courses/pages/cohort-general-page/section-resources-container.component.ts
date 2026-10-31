@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,6 +22,9 @@ import {
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LoggerService } from '../../../../core/logger/logger.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
@@ -115,6 +119,8 @@ export class SectionResourcesContainerComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly jump = inject(PrerequisiteJumpService);
   /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
@@ -457,11 +463,18 @@ export class SectionResourcesContainerComponent {
       open(node.type);
       return;
     }
-    this.challenges.getChallenge(node.challengeId).subscribe({
-      next: challenge =>
-        open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
-      error: () => open('theoretical-challenge'),
-    });
+    // The modality of an exam lives only on the Motor, behind a staff permission: a student
+    // cannot read it. Guessing would open a practical exam as theoretical, so it is refused.
+    this.challenges
+      .getChallenge(node.challengeId, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .subscribe({
+        next: challenge =>
+          open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+        error: error => {
+          this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
+          this.toast.error(this.i18n.t('challengePool.modalityUnknown'));
+        },
+      });
   }
 
   /**

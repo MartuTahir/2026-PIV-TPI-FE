@@ -14764,7 +14764,8 @@
     "blocked": "Escolha um desafio do Motor para continuar.",
     "toggle": "Expandir lista de desafios",
     "emptyFilter": "Nenhum desafio encontrado que corresponda à sua pesquisa",
-    "clear": "Limpar pesquisa"
+    "clear": "Limpar pesquisa",
+    "modalityUnknown": "Não pudemos abrir o desafio: não foi possível determinar sua modalidade. Tente novamente em alguns instantes."
   },
   "dashboard": {
     "greeting": "Bem-vindo!",

@@ -227,10 +227,10 @@ function readProblemBody(body: unknown): unknown {
  * idempotent writes but not for a non-idempotent decision: a lost response is an
  * uncertain state the caller must present, never a silent second POST.
  */
+export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
+
 /** Longest wait the automatic 503 retry will honour, in seconds. */
 const MAX_RETRY_AFTER_SECONDS = 30;
-
-export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
 
 /**
  * Keeps `Retry-After` available to the authoring flows that read it (the silent
@@ -446,8 +446,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           return throwError(() => apiError);
         }
         // The contract puts the wait in the body (`params.retryAfterSeconds`); the header is the
-        // fallback. The wait is capped: a service asking for an hour must not leave the request
-        // hanging, so past the cap the failure is shown instead.
+        // fallback. The wait is capped: a service asking for an hour is retried after the cap
+        // instead of leaving the request hanging for an hour.
         const bodyParam = apiError.params['retryAfterSeconds'];
         const headerRaw = error.headers.get('Retry-After');
         const bodyRetry = bodyParam === undefined ? Number.NaN : Number(bodyParam);
