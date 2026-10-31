@@ -12,7 +12,7 @@ export const challengeVariantsStub = () => ({
   baseRow: signal<ChallengeVariantRow | undefined>(undefined),
   isBaseSelected: signal(false),
   isVariantSelected: signal(false),
-  loadState: signal<VariantsLoadState>('idle'),
+  loadState: signal<VariantsLoadState>('ready'),
   creating: signal(false),
   retryingId: signal<string | null>(null),
   actionError: signal<null>(null),

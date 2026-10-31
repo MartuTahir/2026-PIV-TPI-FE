@@ -94,6 +94,9 @@ describe('grading recalculation rules', () => {
     expect(
       classifyRecalculationError(apiError(409, 'PRACTICAL_GRADING_RECALCULATION_CONFLICT')),
     ).toBe('stale');
+    expect(
+      classifyRecalculationError(apiError(409, 'PRACTICAL_GRADING_RECALCULATION_ITEM_STALE')),
+    ).toBe('stale');
     expect(classifyRecalculationError(apiError(403, 'PRACTICAL_CHALLENGE_EDIT_FORBIDDEN'))).toBe(
       'forbidden',
     );

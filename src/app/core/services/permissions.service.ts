@@ -38,8 +38,9 @@ const RULES = {
   readChallengeVariants: ['PROFESSOR'],
   /**
    * Recalculating the grades of a challenge row after its grading plan changed (preview, start and conflict
-   * decisions). The backend's edit rule decides per challenge (`practical-challenge.challenge.write`), as for the
-   * variants, and the recalculation controller has no permission annotation of its own.
+   * decisions). The recalculation controller requires `practical-challenge.rubric.read` on the class and
+   * `practical-challenge.rubric.write` on the starts and the decisions, so the write code is the one offered; the
+   * backend's edit rule then decides per challenge row, as for the variants.
    */
   recalculateGrades: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
@@ -409,7 +410,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   authorChallenges: ['practical-challenge.challenge.write'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
-  recalculateGrades: ['practical-challenge.challenge.write'],
+  recalculateGrades: ['practical-challenge.rubric.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],

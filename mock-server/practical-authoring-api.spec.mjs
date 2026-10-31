@@ -245,6 +245,7 @@ test('the variant pool lists the base first, then the variants in creation order
         'challenge_id',
         'creation_datetime',
         'id',
+        'name',
         'provisioning_status',
       ]);
       assert.equal(row.challenge_id, 'demo-pool');
@@ -304,6 +305,25 @@ test('a variant is created PROVISIONING with the base statement and turns READY 
     if (previousReadyMs === undefined) delete process.env.PRACTICAL_AUTHORING_MOCK_READY_MS;
     else process.env.PRACTICAL_AUTHORING_MOCK_READY_MS = previousReadyMs;
   }
+});
+
+test('a variant keeps the trimmed name it was added with, and none when the name is blank', async () => {
+  await withMock(async origin => {
+    const post = body =>
+      fetch(`${origin}/challenges/demo-ready/variants`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    assert.equal((await post({ name: '  With recursion ' })).status, 201);
+    assert.equal((await post({ name: '   ' })).status, 201);
+
+    const rows = await (await fetch(`${origin}/challenges/demo-ready/variants`)).json();
+    assert.deepEqual(
+      rows.map(row => row.name),
+      [null, 'With recursion', null],
+    );
+  });
 });
 
 test('adding a variant is refused with 422 for a variant or a base that is not READY', async () => {

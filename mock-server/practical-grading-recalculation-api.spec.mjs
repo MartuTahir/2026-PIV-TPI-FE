@@ -202,6 +202,24 @@ test('the incompatible row refuses the recalculation as a whole, with its proble
   });
 });
 
+test('taking the recalculated grade of attempt-005 answers 409 ITEM_STALE, and keeping it still works', async () => {
+  await withMock(async origin => {
+    const created = await start(origin, 'demo-pool-variant-1', {
+      plan_version_id: ACTIVE_VARIANT_PLAN,
+      reason: 'Style weight changed',
+    });
+    const recalculationId = created.body.id;
+
+    const stale = await resolve(origin, recalculationId, 'attempt-005', 'TAKE_RECALCULATED');
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.code, 'PRACTICAL_GRADING_RECALCULATION_ITEM_STALE');
+
+    const kept = await resolve(origin, recalculationId, 'attempt-005', 'KEEP_MANUAL');
+    assert.equal(kept.status, 200);
+    assert.equal(kept.body.status, 'RESOLVED');
+  });
+});
+
 test('a conflict can be resolved once; a second decision on it answers 409 (the stale path)', async () => {
   await withMock(async origin => {
     const created = await start(origin, 'demo-pool-variant-1', {

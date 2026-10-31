@@ -29,6 +29,8 @@
  * - 404 PRACTICAL_GRADING_RECALCULATION_NOT_FOUND for an unknown recalculation or an attempt outside it.
  * - 409 PRACTICAL_GRADING_RECALCULATION_CONFLICT when a decision is sent for an outcome that is not a conflict
  *   (already resolved, or no longer a conflict): this is the "recalculate again" path of the page.
+ * - 409 PRACTICAL_GRADING_RECALCULATION_ITEM_STALE when `attempt-005` takes the recalculated grade (the grade
+ *   changed after the recalculation): the same "recalculate again" path, with the code the backend uses.
  */
 import { randomUUID } from 'node:crypto';
 import { DEMO_ACTIVE_PLAN_VERSIONS } from './practical-grading-plan-api.mjs';
@@ -384,6 +386,17 @@ export function registerGradingRecalculationMock(
         'grading-recalculation-conflict',
         'PRACTICAL_GRADING_RECALCULATION_CONFLICT',
         'Only a conflict can be resolved',
+      );
+      return;
+    }
+    // The grade of attempt-005 "changed after the recalculation": taking the recalculated one is stale.
+    if (resolution === 'TAKE_RECALCULATED' && outcome.attempt_id === 'attempt-005') {
+      problemBody(
+        res,
+        409,
+        'grading-recalculation-item-stale',
+        'PRACTICAL_GRADING_RECALCULATION_ITEM_STALE',
+        'The attempt grade changed after the recalculation; recalculate again',
       );
       return;
     }

@@ -98,6 +98,12 @@ export const provisioningBadgeKey = (
   `challengeVariants.status.${effectiveStatus(status)}`;
 
 /**
+ * Most provisioning reads one row gets before the panel stops asking: about five minutes at the 3 s
+ * the delay saturates at. A row still PROVISIONING after that is read again when the pool is reloaded.
+ */
+export const PROVISIONING_MAX_POLLS = 100;
+
+/**
  * Wait before the n-th provisioning read (0-based): 1 s at first, growing by a factor and saturating
  * at 3 s, the same schedule as the editor's poller.
  * @param attempt number of the read, starting at 0

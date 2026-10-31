@@ -13,7 +13,7 @@ import {
 import { ChallengeProvisioningStatusResponse } from './challenge-authoring.models';
 import { ChallengeVariant } from './challenge-variants.models';
 import { ChallengeVariantsService, variantsEndpoint } from './challenge-variants.service';
-import { provisioningPollDelayMs } from './challenge-variants.rules';
+import { PROVISIONING_MAX_POLLS, provisioningPollDelayMs } from './challenge-variants.rules';
 
 const BASE_ID = 'challenge-1';
 
@@ -254,6 +254,28 @@ describe('ChallengeVariantsService', () => {
         })),
       );
       expect(reloadSpy).toHaveBeenCalled();
+    });
+
+    it('gives up on a row that stays PROVISIONING after the most reads', () => {
+      const variants = service();
+      variants.select(BASE_ID);
+      let reads = 0;
+      getReply = path => {
+        if (path !== provisioningStatusEndpoint('variant-new')) {
+          return of(statusBody('variant-b', 'FAILED'));
+        }
+        reads += 1;
+        return of(statusBody('variant-new', 'PROVISIONING'));
+      };
+
+      variants.createVariant();
+      vi.advanceTimersByTime(
+        PROVISIONING_MAX_POLLS * provisioningPollDelayMs(PROVISIONING_MAX_POLLS),
+      );
+      expect(reads).toBe(PROVISIONING_MAX_POLLS);
+
+      vi.advanceTimersByTime(60_000);
+      expect(reads).toBe(PROVISIONING_MAX_POLLS);
     });
 
     it('stops polling when the selection is cleared', () => {

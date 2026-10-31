@@ -24397,6 +24397,11 @@
       "body": "Only the content changes here. The grading and the limits are inherited from the base and set there.",
       "openBase": "Go to the base"
     },
+    "unreadable": {
+      "title": "We could not check whether this is a variant",
+      "body": "Until then the grading and the limits are hidden, so they are not changed in a variant by mistake.",
+      "retry": "Try again"
+    },
     "edit": "Edit content",
     "editAria": "Edit the content of {{ label }}",
     "retry": "Retry",

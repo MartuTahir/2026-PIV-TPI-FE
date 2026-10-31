@@ -13,6 +13,9 @@ export const RECALCULATION_REJECTED_CODE = 'PRACTICAL_GRADING_RECALCULATION_REJE
 /** Backend code of a decision that does not apply to the outcome (409): already resolved, or no longer recalculable. */
 export const RECALCULATION_CONFLICT_CODE = 'PRACTICAL_GRADING_RECALCULATION_CONFLICT';
 
+/** Backend code of a decision refused because the attempt grade changed after the recalculation (409). */
+export const RECALCULATION_ITEM_STALE_CODE = 'PRACTICAL_GRADING_RECALCULATION_ITEM_STALE';
+
 /** Backend code of a recalculation or an attempt outcome that does not exist (404). */
 export const RECALCULATION_NOT_FOUND_CODE = 'PRACTICAL_GRADING_RECALCULATION_NOT_FOUND';
 
@@ -111,7 +114,12 @@ export function classifyRecalculationError(error: unknown): RecalculationErrorKi
   const status = httpStatusOf(error);
   const code = error instanceof ApiError ? error.code : null;
   if (status === 422 && code === RECALCULATION_REJECTED_CODE) return 'rejected';
-  if (status === 409 && code === RECALCULATION_CONFLICT_CODE) return 'stale';
+  if (
+    status === 409 &&
+    (code === RECALCULATION_CONFLICT_CODE || code === RECALCULATION_ITEM_STALE_CODE)
+  ) {
+    return 'stale';
+  }
   if (status === 403) return 'forbidden';
   if (status === 404) return 'not-found';
   if (status !== null && status >= 500) return 'server';

@@ -24338,6 +24338,11 @@
       "body": "Aqui só muda o conteúdo. A forma de avaliar e os limites são herdados da base e configurados lá.",
       "openBase": "Ir para a base"
     },
+    "unreadable": {
+      "title": "Não conseguimos verificar se é uma variante",
+      "body": "Enquanto isso, a forma de avaliar e os limites ficam ocultos, para não os alterar numa variante por engano.",
+      "retry": "Tentar de novo"
+    },
     "edit": "Editar conteúdo",
     "editAria": "Editar o conteúdo de {{ label }}",
     "retry": "Tentar de novo",

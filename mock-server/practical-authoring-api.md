@@ -79,7 +79,9 @@ Reason words on a demo row: a reason with `reject` answers `422` `PRACTICAL_GRAD
 with `params.problems` (the plan changed after the preview); a reason with `running` answers `201` with
 status `RUNNING` and no outcomes, and the same recalculation reads `COMPLETED` after 3 s
 (`PRACTICAL_RECALCULATION_MOCK_RUNNING_MS`). Deciding a conflict twice answers `409`
-`PRACTICAL_GRADING_RECALCULATION_CONFLICT` (the "recalculate again" path). An attempt that was never a
+`PRACTICAL_GRADING_RECALCULATION_CONFLICT` (the "recalculate again" path). Taking the recalculated grade of `attempt-005` answers `409`
+`PRACTICAL_GRADING_RECALCULATION_ITEM_STALE` (its grade changed after the recalculation: the same path, with
+the code the backend uses; keeping the manual grade still works). An attempt that was never a
 conflict answers the same `409`; an unknown attempt or recalculation answers `404`
 `PRACTICAL_GRADING_RECALCULATION_NOT_FOUND`. Rows outside the demo pool answer `404`
 `PRACTICAL_CHALLENGE_NOT_FOUND`. Decisions and recalculations are in memory and reset on restart.

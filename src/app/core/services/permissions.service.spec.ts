@@ -684,7 +684,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readChallengePool', 'roadmap.challenge.read'],
     ['manageChallengeVariants', 'practical-challenge.challenge.write'],
     ['readChallengeVariants', 'practical-challenge.challenge.read'],
-    ['recalculateGrades', 'practical-challenge.challenge.write'],
+    ['recalculateGrades', 'practical-challenge.rubric.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],

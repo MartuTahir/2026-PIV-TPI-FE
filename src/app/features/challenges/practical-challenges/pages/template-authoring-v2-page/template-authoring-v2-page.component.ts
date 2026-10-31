@@ -658,6 +658,14 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             }
           </generic-callout>
         }
+        @if (poolUnreadable()) {
+          <generic-callout tone="warning" [title]="'challengeVariants.unreadable.title' | t">
+            <p>{{ 'challengeVariants.unreadable.body' | t }}</p>
+            <generic-button variant="secondary" size="sm" type="button" (click)="variants.reload()">
+              {{ 'challengeVariants.unreadable.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (saveError(); as error) {
           <generic-callout
             role="alert"
@@ -1219,7 +1227,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             />
           </section>
         }
-        @if (rubricVisited() && !inheritsEvaluation()) {
+        @if (rubricVisited() && evaluationEditable()) {
           <section
             class="tab-panel rubric-panel"
             role="tabpanel"
@@ -1501,7 +1509,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.executionTabVisible()) {
       tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
     }
-    if (!this.inheritsEvaluation()) {
+    if (this.evaluationEditable()) {
       tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
     }
     return tabs;
@@ -1512,13 +1520,43 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the editor of a variant hides those tabs.
    */
   readonly inheritsEvaluation = computed(() => this.variants.isVariantSelected());
+  /**
+   * Whether the pool already said if this challenge is a variant. The backend does not stop a variant
+   * from being edited, so the evaluation tabs wait for that answer instead of showing while the pool
+   * loads or when its read fails. Without the variants feature or the read capability there is no pool
+   * to ask, and a challenge missing from it (404) is not a variant.
+   */
+  readonly poolAnswered = computed(() => {
+    if (!this.variantsFlag || !this.permissions.can('readChallengeVariants')) return true;
+    const state = this.variants.loadState();
+    return state === 'ready' || state === 'not-found';
+  });
+  /** Whether the pool read failed, so the page cannot tell if this is a variant and keeps the tabs hidden. */
+  readonly poolUnreadable = computed(
+    () =>
+      this.variantsFlag &&
+      this.permissions.can('readChallengeVariants') &&
+      this.variants.loadState() === 'error',
+  );
+  /** The rubric and the limits can be edited here: the pool confirmed it is not a variant. */
+  readonly evaluationEditable = computed(() => this.poolAnswered() && !this.inheritsEvaluation());
+  /** Leaves an evaluation tab that stops being available (a variant, or a pool that cannot be read). */
+  private readonly keepActiveTabAvailable = effect(() => {
+    if (this.evaluationEditable()) return;
+    untracked(() => {
+      if (this.activeTab() === 'rubric' || this.activeTab() === 'execution') {
+        this.activeTab.set('content');
+        this.shownTab.set('content');
+      }
+    });
+  });
   /** Where the evaluation of a variant is configured: the editor of its base. */
   readonly baseEditorLink = computed(() => {
     const base = this.variants.baseRow();
     return base ? ['/challenges/practical/edit', base.id] : null;
   });
   readonly executionTabVisible = computed(
-    () => this.permissions.can('configureAutoGrading') && !this.inheritsEvaluation(),
+    () => this.permissions.can('configureAutoGrading') && this.evaluationEditable(),
   );
 
   /** Variant pool flag: the variants tab exists only when it is on. */
@@ -3758,7 +3796,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || (id === 'rubric' && !this.inheritsEvaluation())) {
+    if (id === 'content' || (id === 'rubric' && this.evaluationEditable())) {
       this.activeTab.set(id);
     } else if (id === 'preview' && this.previewTabEnabled()) {
       this.activeTab.set(id);

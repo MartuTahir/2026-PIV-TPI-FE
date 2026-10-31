@@ -416,6 +416,7 @@ const PROFESSOR_PERMISSIONS = [
   'llm.provider-credential.write',
   'practical-challenge.challenge.write',
   'practical-challenge.challenge.read',
+  'practical-challenge.rubric.write',
   'practical-challenge.bugfix-baseline.read',
   'practical-challenge.bugfix-baseline.write',
   'practical-challenge.refactoring-baseline.read',

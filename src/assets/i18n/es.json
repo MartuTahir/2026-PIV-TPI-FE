@@ -24397,6 +24397,11 @@
       "body": "Acá solo cambia el contenido. La forma de evaluar y los límites se heredan de la base y se configuran allá.",
       "openBase": "Ir a la base"
     },
+    "unreadable": {
+      "title": "No pudimos comprobar si es una variante",
+      "body": "Mientras tanto no se muestran la forma de evaluar ni los límites, para no cambiarlos en una variante por error.",
+      "retry": "Reintentar"
+    },
     "edit": "Editar contenido",
     "editAria": "Editar el contenido de {{ label }}",
     "retry": "Reintentar",

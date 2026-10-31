@@ -4392,6 +4392,57 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.baseEditorLink()).toEqual(['/challenges/practical/edit', 'base-1']);
   });
 
+  it('keeps the evaluation tabs hidden until the pool says the challenge is not a variant', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.loadState.set('loading');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+
+    variants.loadState.set('ready');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content', 'execution', 'rubric']);
+  });
+
+  it('keeps them hidden and offers a retry when the pool cannot be read', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.loadState.set('error');
+    fixture.detectChanges();
+
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+    expect(page.poolUnreadable()).toBe(true);
+    page.selectTab('rubric');
+    expect(page.activeTab()).toBe('content');
+  });
+
+  it('leaves the rubric tab when the pool turns out to say it is a variant', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+    page.selectTab('rubric');
+    expect(page.activeTab()).toBe('rubric');
+
+    variants.baseRow.set({ id: 'base-1' } as ChallengeVariantRow);
+    variants.isVariantSelected.set(true);
+    fixture.detectChanges();
+
+    expect(page.activeTab()).toBe('content');
+  });
+
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([

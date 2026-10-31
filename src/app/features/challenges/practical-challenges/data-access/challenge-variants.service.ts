@@ -26,6 +26,7 @@ import {
   buildVariantRows,
   effectiveStatus,
   normalizeVariantName,
+  PROVISIONING_MAX_POLLS,
   provisioningPollDelayMs,
   toProvisioningDetail,
   variantErrorKind,
@@ -253,6 +254,11 @@ export class ChallengeVariantsService {
     const watch = new Subscription();
     this.watches.set(variantId, watch);
     const poll = (attempt: number): void => {
+      if (attempt >= PROVISIONING_MAX_POLLS) {
+        // Gives up quietly: the row stays as it is and a pool reload follows it again.
+        this.watches.delete(variantId);
+        return;
+      }
       watch.add(
         timer(provisioningPollDelayMs(attempt))
           .pipe(switchMap(() => this.readStatus(variantId)))

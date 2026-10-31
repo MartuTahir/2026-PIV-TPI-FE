@@ -396,6 +396,22 @@ describe('GradingRecalculationPageComponent', () => {
     expect(host().querySelector('generic-table')).toBeNull();
   });
 
+  it('treats a grade that changed after the recalculation as stale, with the same action', () => {
+    mount();
+    internals().reason.set('Style weight');
+    internals().submit();
+    fixture.detectChanges();
+    recalc.resolve.mockReturnValue(
+      throwError(() => apiError(409, 'PRACTICAL_GRADING_RECALCULATION_ITEM_STALE')),
+    );
+
+    button('Tomar la recalculada')?.click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('La nota cambió. Volvé a recalcular.');
+    expect(button('Recalcular de nuevo')).toBeDefined();
+  });
+
   it('shows a running recalculation with a reload that reads it again', () => {
     recalc.recalculate.mockReturnValue(of({ ...RESULT, status: 'RUNNING', items: [] }));
     mount();

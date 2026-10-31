@@ -191,7 +191,9 @@ export class ChallengeVariantsPanelComponent {
   private readonly focusNewRow = afterRenderEffect(() => {
     const id = this.focusRowId();
     if (!id) return;
-    this.host.nativeElement.querySelector<HTMLElement>(`[data-variant-focus="${id}"]`)?.focus();
+    this.host.nativeElement
+      .querySelector<HTMLElement>(`[data-variant-focus="${CSS.escape(id)}"]`)
+      ?.focus();
   });
 
   /** Opens the dialog with an empty name. */
