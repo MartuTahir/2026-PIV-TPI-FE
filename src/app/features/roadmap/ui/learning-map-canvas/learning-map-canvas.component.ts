@@ -20,6 +20,8 @@ import {
   GenericBadge,
   GenericButtonStyle,
   GenericDropdown,
+  GenericIcon,
+  type GenericIconName,
   type GenericMenuItem,
   type GenericSegmentedOption,
 } from '@2026-p4-fe/ui';
@@ -98,7 +100,7 @@ export interface LearningMapNode {
   /** Translated type, e.g. «Desafío práctico». */
   readonly typeLabel: string;
   /** Decorative glyph of the stored type. */
-  readonly glyph: string;
+  readonly glyph: GenericIconName;
   /** Boss or milestone: kept visible when the region is summarised. */
   readonly landmark: boolean;
   /** Not mandatory for the student: the card says «opcional» and gets the optional style. */
@@ -278,6 +280,7 @@ const LABELS_ALL_FROM = 0.95;
   imports: [
     GenericBadge,
     GenericDropdown,
+    GenericIcon,
     GenericButtonStyle,
     TPipe,
     LearningMapEdgesComponent,

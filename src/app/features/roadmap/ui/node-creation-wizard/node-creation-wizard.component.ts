@@ -919,7 +919,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.i18n.lang();
     return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
       value: biome,
-      label: `${BIOME_LABEL[biome].icon} ${this.i18n.t(BIOME_LABEL[biome].label)}`,
+      label: this.i18n.t(BIOME_LABEL[biome].label),
     }));
   });
 

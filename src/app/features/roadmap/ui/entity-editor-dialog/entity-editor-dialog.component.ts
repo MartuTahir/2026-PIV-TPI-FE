@@ -1787,7 +1787,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.i18n.lang();
     return this.types.map(type => ({
       value: type,
-      label: `${this.iconOf(type)} ${this.i18n.t(this.typeLabel[type])}`,
+      label: this.i18n.t(this.typeLabel[type]),
     }));
   });
 
@@ -1890,23 +1890,6 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
   inputValue(e: Event): string {
     return (e.target as HTMLInputElement | null)?.value ?? '';
-  }
-
-  iconOf(t: AttachmentType): string {
-    switch (t) {
-      case 'document':
-        return '📄';
-      case 'video':
-        return '🎬';
-      case 'link':
-        return '🔗';
-      case 'image':
-        return '🖼️';
-      case 'exercise':
-        return '✏️';
-      default:
-        return '📦';
-    }
   }
 
   /**

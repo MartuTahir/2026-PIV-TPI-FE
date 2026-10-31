@@ -18,7 +18,6 @@
       [class.is-locked]="unlockState().locked"
       [attr.title]="unlockState().full || null"
     >
-      <span aria-hidden="true">{{ unlockState().locked ? '🔒' : '🔓' }}</span>
       <span class="visually-hidden">{{ 'graphEditor.unlock.stateLabel' | t }}:</span>
       <span class="unlock-text">{{ unlockState().text }}</span>
       @if (unlockState().full) {
@@ -418,7 +417,7 @@
               [routerLink]="unitRulesLink()"
               [queryParams]="query"
             >
-              ⚙ {{ 'graphEditor.rule.configure' | t }}
+              {{ 'graphEditor.rule.configure' | t }}
             </a>
             <span class="hint">
               {{ 'graphEditor.rule.unitContext' | t: { unit: unitName() } }}

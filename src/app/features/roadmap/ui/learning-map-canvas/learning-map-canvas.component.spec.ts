@@ -15,7 +15,7 @@ const node = (id: string, name: string, extra: Partial<LearningMapNode> = {}): L
   id,
   name,
   typeLabel: 'Desafío teórico',
-  glyph: '🧠',
+  glyph: 'quiz',
   landmark: false,
   optional: false,
   summary: '',
@@ -267,7 +267,7 @@ describe('LearningMapCanvasComponent', () => {
   });
 
   it('shows type, optional and draft marks, and the lock only when there is a rule', () => {
-    expect(text(card('D').querySelector('.card-glyph'))).toBe('🧠');
+    expect(card('D').querySelector('.card-glyph generic-icon')).not.toBeNull();
     expect(text(card('D').querySelector('.card-name'))).toBe('Lectura extra');
     expect(text(card('D').querySelector('.card-meta'))).toBe('Desafío teórico');
     expect(card('D').classList.contains('is-optional')).toBe(true);

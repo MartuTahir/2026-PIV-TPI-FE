@@ -287,10 +287,9 @@
   white-space: nowrap;
 }
 
-.card-lock {
-  flex: none;
-  align-self: start;
-  font-size: var(--fs-micro);
+.card.is-locked {
+  border-color: color-mix(in srgb, var(--tpi-warning) 55%, var(--tpi-border));
+  background: color-mix(in srgb, var(--tpi-warning) 8%, var(--tpi-surface));
 }
 
 .card.is-circle .card-text {

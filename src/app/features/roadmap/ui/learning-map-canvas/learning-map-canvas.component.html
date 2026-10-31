@@ -173,6 +173,7 @@
                     [class.is-edge-end]="isEdgeEndpoint(node.id)"
                     [class.is-source]="connectFrom() === node.id"
                     [class.is-optional]="node.optional"
+                    [class.is-locked]="!!node.summary"
                     [class.is-landmark]="node.landmark"
                     [attr.aria-pressed]="
                       connectMode()
@@ -184,16 +185,15 @@
                     (pointerdown)="startNodeMove($event, node.id, unit.id)"
                     (click)="activate(node)"
                   >
-                    <span class="card-glyph" aria-hidden="true">{{ node.glyph }}</span>
+                    <span class="card-glyph" aria-hidden="true">
+                      <generic-icon [name]="node.glyph" [size]="18" />
+                    </span>
                     <span class="card-text">
                       <span class="card-name">{{ node.name }}</span>
                       <span class="card-meta">
                         {{ node.typeLabel }}
                       </span>
                     </span>
-                    @if (node.summary) {
-                      <span class="card-lock" aria-hidden="true">🔒</span>
-                    }
                     <span class="visually-hidden" [id]="'lm-desc-' + node.id">
                       {{ cardDescription(node) }}
                     </span>

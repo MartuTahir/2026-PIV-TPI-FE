@@ -13,7 +13,7 @@ const node = (id: string): LearningMapNode => ({
   id,
   name: id,
   typeLabel: 'Desafío',
-  glyph: '🧠',
+  glyph: 'quiz',
   landmark: false,
   optional: false,
   summary: '',

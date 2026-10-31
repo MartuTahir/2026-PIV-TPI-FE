@@ -1,3 +1,4 @@
+import type { GenericIconName } from '@2026-p4-fe/ui';
 import type { NodeType } from '../data-access/roadmap/roadmap.models';
 import type { Biome } from '../data-access/roadmap/biomes';
 
@@ -46,24 +47,24 @@ export function regionThemeOf(biome: Biome | undefined): RegionTheme {
 }
 
 /**
- * Glyph of a node card by its stored type. Only the type decides it: a node without
+ * Kit icon of a node card by its stored type. Only the type decides it: a node without
  * prerequisites is a possible entry point, never an assumed «start». A missing or unknown type
  * gets a plain diamond.
  */
-export function nodeGlyphOf(type: NodeType | undefined): string {
+export function nodeGlyphOf(type: NodeType | undefined): GenericIconName {
   switch (type) {
     case 'theory':
-      return '📄';
+      return 'book';
     case 'theoretical-challenge':
-      return '🧠';
+      return 'quiz';
     case 'practical-challenge':
-      return '🛠️';
+      return 'swords';
     case 'boss':
-      return '👑';
+      return 'medal';
     case 'milestone':
-      return '🏆';
+      return 'trophy';
     default:
-      return '◆';
+      return 'map';
   }
 }
 
