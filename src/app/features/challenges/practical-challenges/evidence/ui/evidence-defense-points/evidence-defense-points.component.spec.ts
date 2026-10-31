@@ -91,7 +91,7 @@ describe('EvidenceDefensePointsComponent', () => {
         },
       ],
     });
-    (root.querySelector('li generic-button button') as HTMLButtonElement).click();
+    root.querySelector<HTMLButtonElement>('li generic-button button')!.click();
     expect(cited).toEqual(['22222222-2222-4222-8222-222222222222']);
   });
 
