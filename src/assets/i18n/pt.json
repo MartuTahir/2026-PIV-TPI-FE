@@ -28328,7 +28328,7 @@
           "loading": "Carregando visualização",
           "error": "Não foi possível exibir {{ filename }}. Tente baixá-lo.",
           "thumbnailError": "Sem prévia",
-          "viewPdf": "Ver PDF",
+          "viewPdf": "Pré-visualizar",
           "viewPdfAria": "Abrir visualização de {{ filename }}",
           "openInNewTab": "Abrir em nova aba",
           "pdfError": "Não foi possível exibir o PDF «{{ filename }}». Tente baixá-lo."
