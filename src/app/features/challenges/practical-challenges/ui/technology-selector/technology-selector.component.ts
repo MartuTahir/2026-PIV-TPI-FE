@@ -1,111 +1,94 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-
 import {
-  GenericBadge,
-  GenericCheckbox,
-  GenericRadioGroup,
-  GenericRadioOption,
-} from '@2026-p4-fe/ui';
-
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-
 import { TechnologyKind, TechnologyOption } from '../../data-access/technology-selection.models';
 
-/** One tick or untick of a technology. */
 export interface TechnologyToggle {
   readonly id: string;
   readonly checked: boolean;
 }
 
-/** Kit tone that paints each capability: frontend blue, backend red, dual violet, query neutral. */
-const KIND_TONE = {
-  frontend: 'primary',
-  backend: 'danger',
-  dual: 'secondary',
-  neutral: 'neutral',
-  persistence: 'neutral',
-} as const satisfies Record<TechnologyKind, string>;
-
-/**
- * Multiselect of the catalog technologies: a labelled group of checkboxes, or of radios when the
- * challenge type takes a single language (`single`). The colour of each entry
- * is only a reinforcement, since its capability is always written next to it; an entry that cannot be
- * ticked stays visible, disabled, with the reason the catalog published. It owns no state: the
- * container holds the pick and the backend's answer.
- */
 @Component({
   selector: 'app-technology-selector',
-  imports: [GenericBadge, GenericCheckbox, GenericRadioGroup, NgTemplateOutlet, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, NgTemplateOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
       <legend class="legend">{{ 'technologySelector.legend' | t }}</legend>
-      <p class="hint" [id]="hintId">
-        {{ (single() ? 'technologySelector.singleHint' : 'technologySelector.hint') | t }}
-      </p>
-      <ul class="options" [attr.aria-label]="'technologySelector.group.languages' | t">
-        @for (option of languageOptions(); track option.id) {
-          <ng-container
-            [ngTemplateOutlet]="entry"
-            [ngTemplateOutletContext]="{ $implicit: option }"
-          />
-        }
-      </ul>
-      @if (queryOptions().length) {
-        <section class="query-group" [attr.aria-labelledby]="queryTitleId">
-          <h3 class="group-title" [id]="queryTitleId">
-            {{ 'technologySelector.group.query' | t }}
-          </h3>
-          <p class="group-hint">
-            {{
-              (single()
-                ? 'technologySelector.group.queryHintSingle'
-                : 'technologySelector.group.queryHint'
-              ) | t
-            }}
-          </p>
-          <ul class="options" [attr.aria-labelledby]="queryTitleId">
-            @for (option of queryOptions(); track option.id) {
+      <p class="hint" [id]="hintId">{{ 'technologySelector.hint' | t }}</p>
+      <section class="group" [attr.aria-labelledby]="applicationTitleId">
+        <h3 class="group-title" [id]="applicationTitleId">
+          {{ 'technologySelector.group.application' | t }}
+        </h3>
+        <p class="group-hint">{{ 'technologySelector.group.applicationHint' | t }}</p>
+        <ul class="options">
+          @for (option of applicationOptions(); track option.id) {
+            <li>
               <ng-container
                 [ngTemplateOutlet]="entry"
                 [ngTemplateOutletContext]="{ $implicit: option }"
               />
+            </li>
+          }
+        </ul>
+      </section>
+      @if (databaseOptions().length) {
+        <section class="group" [attr.aria-labelledby]="databaseTitleId">
+          <h3 class="group-title" [id]="databaseTitleId">
+            {{ 'technologySelector.group.database' | t }}
+          </h3>
+          <p class="group-hint">{{ 'technologySelector.group.databaseHint' | t }}</p>
+          <ul class="options">
+            @for (option of databaseOptions(); track option.id) {
+              <li>
+                <ng-container
+                  [ngTemplateOutlet]="entry"
+                  [ngTemplateOutletContext]="{ $implicit: option }"
+                />
+              </li>
             }
           </ul>
         </section>
       }
+      <p class="feedback" [id]="feedbackId" aria-live="polite">{{ feedback() }}</p>
     </fieldset>
     <ng-template #entry let-option>
-      <li
-        class="option"
-        [class.with-reason]="reasonText(option) !== ''"
-        [attr.data-kind]="option.kind"
+      <button
+        genericButton
+        variant="quiet"
+        type="button"
+        class="technology-card"
+        [class.selected]="selection().includes(option.id)"
+        [class.unavailable]="isBlocked(option)"
+        [attr.aria-pressed]="selection().includes(option.id)"
+        [attr.aria-disabled]="isBlocked(option)"
+        [attr.aria-describedby]="feedbackId"
+        (focus)="focusedId.set(option.id)"
+        (click)="pick(option)"
       >
-        @if (single()) {
-          <!-- One kit radio per card; the shared name makes every card one native radio group. -->
-          <!-- ui-review: each radio is named by its option label, and the group by the selector's legend; a label here would repeat the name. -->
-          <generic-radio-group
-            class="box"
-            [name]="radioName"
-            [options]="radioOptions().get(option.id) ?? []"
-            [value]="selection()[0]"
-            (valueChange)="pick($event)"
-          />
-        } @else {
-          <generic-checkbox
-            class="box"
-            [label]="option.name"
-            [description]="reasonText(option)"
-            [checked]="selection().includes(option.id)"
-            [disabled]="isBlocked(option)"
-            (checkedChange)="toggled.emit({ id: option.id, checked: $event })"
-          />
-        }
-        <generic-badge [tone]="tone(option.kind)" appearance="soft" size="sm">
-          {{ 'technologySelector.kind.' + option.kind | t }}
-        </generic-badge>
-      </li>
+        <generic-icon [name]="iconName(option)" [size]="18" label="" />
+        <span class="card-copy">
+          <span class="card-name">{{ displayName(option) }}</span>
+          <span class="card-role">
+            {{ isBlocked(option) ? ('technologySelector.unavailable' | t) : roleName(option) }}
+          </span>
+        </span>
+        <generic-icon
+          class="card-state"
+          [name]="isBlocked(option) ? 'lock' : 'check'"
+          [size]="16"
+          label=""
+        />
+      </button>
     </ng-template>
   `,
   styles: `
@@ -113,158 +96,177 @@ const KIND_TONE = {
       display: block;
       container-type: inline-size;
     }
-    .selector {
+    .selector,
+    .group {
       display: grid;
       gap: var(--space-2);
+      min-width: 0;
       margin: 0;
       padding: 0;
       border: 0;
-      min-width: 0;
     }
-    .legend {
+    .selector {
+      gap: var(--space-3);
+    }
+    .legend,
+    .group-title {
+      margin: 0;
       padding: 0;
-      font-weight: 600;
       color: var(--tpi-text);
+      font-weight: 600;
+    }
+    .group-title {
+      font-size: var(--fs-body);
     }
     .hint,
-    .group-hint {
+    .group-hint,
+    .feedback {
       margin: 0;
       color: var(--tpi-text-secondary);
     }
     .options {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--space-2);
       margin: 0;
       padding: 0;
       list-style: none;
     }
-    .query-group {
-      display: grid;
-      gap: var(--space-2);
-      padding-block-start: var(--space-2);
-      border-block-start: 1px solid var(--tpi-border);
-    }
-    .group-title {
-      margin: 0;
-      font-size: inherit;
-      font-weight: 600;
-      color: var(--tpi-text);
-    }
-    .option {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-1) var(--space-2);
-      padding: var(--space-2) var(--space-3);
-      border: 1px solid var(--tpi-border);
-      border-inline-start-width: 0.375rem;
-      border-radius: 0.5rem;
-      background: var(--tpi-surface);
-      overflow-wrap: anywhere;
-    }
-    .box {
-      flex: 1 1 auto;
+    .options li {
       min-width: 0;
     }
-    /* An entry with the catalog's reason takes two columns when there is room, so the sentence stays short. */
-    @container (min-width: 26rem) {
-      .with-reason {
-        grid-column: span 2;
+    .technology-card {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      width: 100%;
+      min-height: 60px;
+      height: 100%;
+      padding: var(--space-2) var(--space-3);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-md);
+      background: var(--tpi-surface);
+      color: var(--tpi-text);
+      text-align: start;
+    }
+    .technology-card:hover {
+      border-color: var(--tpi-border-strong);
+    }
+    .technology-card:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
+    }
+    .technology-card.selected {
+      border-color: var(--tpi-primary);
+      background: var(--badge-bg);
+    }
+    .technology-card.unavailable {
+      color: var(--tpi-text-secondary);
+      opacity: 1;
+      cursor: help;
+    }
+    .card-copy {
+      display: grid;
+      min-width: 0;
+      flex: 1;
+      line-height: 1.2;
+    }
+    .card-name {
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .card-role {
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
+    .card-state {
+      visibility: hidden;
+    }
+    .selected .card-state,
+    .unavailable .card-state {
+      visibility: visible;
+    }
+    .feedback {
+      min-height: 2.8em;
+    }
+    @container (width < 600px) {
+      .options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
-    .option[data-kind='frontend'] {
-      border-inline-start-color: var(--accent-primary);
-    }
-    .option[data-kind='backend'] {
-      border-inline-start-color: var(--accent-danger);
-    }
-    .option[data-kind='dual'] {
-      border-inline-start-color: var(--accent-secondary);
+    @media (width <= 900px) {
+      .options {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
   `,
 })
 export class TechnologySelectorComponent {
   readonly options = input.required<readonly TechnologyOption[]>();
-  /** Ids ticked right now. */
   readonly selection = input<readonly string[]>([]);
-  /**
-   * Why an entry cannot be ticked, by id: absent or null when it can, an empty string when the
-   * catalog gave no reason.
-   */
   readonly reasons = input<Readonly<Record<string, string | null>>>({});
   readonly disabled = input(false);
-  /** One technology at most: the entries become a radio group and picking one replaces the pick. */
   readonly single = input(false);
-  /** Ids that cannot be ticked and only say "not available", with no detail (a framework in `single`). */
   readonly unavailable = input<readonly string[]>([]);
   readonly toggled = output<TechnologyToggle>();
-
   private readonly i18n = inject(I18nPort);
+  protected readonly focusedId = signal<string | null>(null);
   protected readonly hintId = 'technology-selector-hint';
-  protected readonly queryTitleId = 'technology-selector-query';
-
-  /** Languages and frameworks: what the challenge is written in. */
-  protected readonly languageOptions = computed(() =>
-    this.options().filter(option => !isQueryKind(option.kind)),
+  protected readonly feedbackId = 'technology-selector-feedback';
+  protected readonly applicationTitleId = 'technology-selector-application';
+  protected readonly databaseTitleId = 'technology-selector-database';
+  protected readonly applicationOptions = computed(() =>
+    this.options().filter(option => !isDatabaseKind(option.kind)),
   );
-  /** SQL (a standalone query challenge) and application persistence, kept apart from the languages. */
-  protected readonly queryOptions = computed(() =>
-    this.options().filter(option => isQueryKind(option.kind)),
+  protected readonly databaseOptions = computed(() =>
+    this.options().filter(option => isDatabaseKind(option.kind)),
   );
-
-  /** Name shared by the radio of every card, so they form one group. */
-  protected readonly radioName = 'technology';
-
-  /** The one-option list each card hands its kit radio, by id; built once per change, not per check. */
-  protected readonly radioOptions = computed(
-    () =>
-      new Map<string, GenericRadioOption[]>(
-        this.options().map(option => [
-          option.id,
-          [
-            {
-              value: option.id,
-              label: option.name,
-              description: this.reasonText(option),
-              disabled: this.isBlocked(option),
-            },
-          ],
-        ]),
-      ),
-  );
-
-  protected pick(id: string | undefined): void {
-    if (id) this.toggled.emit({ id, checked: true });
+  protected readonly feedback = computed(() => {
+    const option = this.options().find(entry => entry.id === this.focusedId());
+    if (!option) return '';
+    if (this.isBlocked(option)) return this.reasonText(option);
+    if (option.kind === 'persistence' && !this.hasJava())
+      return this.i18n.t('technologySelector.h2NeedsJava');
+    if (option.kind === 'persistence') return this.i18n.t('technologySelector.h2Description');
+    if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlDescription');
+    return '';
+  });
+  protected pick(option: TechnologyOption): void {
+    this.focusedId.set(option.id);
+    if (this.isBlocked(option)) return;
+    this.toggled.emit({ id: option.id, checked: !this.selection().includes(option.id) });
   }
-
-  protected tone(kind: TechnologyKind): (typeof KIND_TONE)[TechnologyKind] {
-    return KIND_TONE[kind];
+  protected displayName(option: TechnologyOption): string {
+    if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlName');
+    if (option.kind === 'persistence') return this.i18n.t('technologySelector.h2Name');
+    return option.name;
   }
-
-  /** A ticked entry can always be unticked, so an answer that turns it unavailable never traps the pick. */
+  protected roleName(option: TechnologyOption): string {
+    if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlRole');
+    if (option.kind === 'persistence') return this.i18n.t('technologySelector.h2Role');
+    return this.i18n.t(`technologySelector.kind.${option.kind}`);
+  }
+  protected iconName(option: TechnologyOption): 'calculator' | 'book' {
+    return isDatabaseKind(option.kind) ? 'calculator' : 'book';
+  }
   protected isBlocked(option: TechnologyOption): boolean {
     return (
       (this.reasons()[option.id] != null || this.unavailable().includes(option.id)) &&
       !this.selection().includes(option.id)
     );
   }
-
-  protected reasonText(option: TechnologyOption): string {
+  private hasJava(): boolean {
+    return this.options().some(
+      option => option.language === 'JAVA' && this.selection().includes(option.id),
+    );
+  }
+  private reasonText(option: TechnologyOption): string {
     const reason = this.reasons()[option.id];
     this.i18n.lang();
-    if (reason == null) {
-      return this.unavailable().includes(option.id)
-        ? this.i18n.t('technologySelector.unavailable')
-        : '';
-    }
-    return reason
-      ? this.i18n.t('technologySelector.unavailableWithReason', { reason })
-      : this.i18n.t('technologySelector.notOffered');
+    if (reason == null) return this.i18n.t('technologySelector.unavailable');
+    return reason || this.i18n.t('technologySelector.notOffered');
   }
 }
-
-function isQueryKind(kind: TechnologyKind): boolean {
+function isDatabaseKind(kind: TechnologyKind): boolean {
   return kind === 'neutral' || kind === 'persistence';
 }

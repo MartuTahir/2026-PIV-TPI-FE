@@ -874,6 +874,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.pendingType.set(null);
   }
 
+  cancelTypeReplacement(): void {
+    this.pendingType.set(null);
+  }
+
   /** Name of a modality, as the selector shows it. */
   typeLabel(type: string): string {
     return this.i18n.t('contentPage.type.' + type);

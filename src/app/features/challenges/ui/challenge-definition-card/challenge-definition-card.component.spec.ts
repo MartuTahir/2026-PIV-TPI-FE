@@ -92,10 +92,10 @@ describe('ChallengeDefinitionCardComponent', () => {
       combinations: [],
       ...overrides,
     });
-    const boxes = (): HTMLInputElement[] =>
+    const boxes = (): HTMLButtonElement[] =>
       Array.from(
-        elementOf(fixture).querySelectorAll<HTMLInputElement>(
-          'app-technology-selector input[type="checkbox"]',
+        elementOf(fixture).querySelectorAll<HTMLButtonElement>(
+          'app-technology-selector button.technology-card',
         ),
       );
 
@@ -120,7 +120,7 @@ describe('ChallengeDefinitionCardComponent', () => {
       fixture.detectChanges();
 
       expect(store.selection()).toEqual(['java', 'angular']);
-      expect(boxes().every(box => box.checked)).toBe(true);
+      expect(boxes().every(box => box.getAttribute('aria-pressed') === 'true')).toBe(true);
     });
 
     it('keeps difficulty, modality and the full-width technologies together on one practical card', () => {
@@ -162,8 +162,35 @@ describe('ChallengeDefinitionCardComponent', () => {
       fakeLanguageCatalog().options.set([option('java'), option('sql', { kind: 'neutral' })]);
       fixture.detectChanges();
 
-      const group = elementOf(fixture).querySelector('app-technology-selector .query-group');
-      expect(group?.querySelector('input[type="checkbox"]')).not.toBeNull();
+      const group = elementOf(fixture).querySelectorAll('app-technology-selector .group')[1];
+      expect(group?.querySelector('button.technology-card')).not.toBeNull();
+    });
+
+    it('asks inline before choosing standalone SQL and applies the existing toggle only on confirmation', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
+      fixture.detectChanges();
+      boxes()[1]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual([]);
+      const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
+      expect(alert?.textContent).toContain('Pasar a solo SQL');
+      alert?.querySelectorAll('button')[0]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual(['sql-query']);
+    });
+
+    it('cancels the SQL switch without changing selection', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([option('sql-query', { kind: 'neutral' })]);
+      fixture.detectChanges();
+      boxes()[0]?.click();
+      fixture.detectChanges();
+      const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
+      alert?.querySelectorAll('button')[1]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual([]);
+      expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
     });
 
     it('shows an unavailable technology disabled with the reason the catalog published', () => {
@@ -173,8 +200,10 @@ describe('ChallengeDefinitionCardComponent', () => {
       ]);
       fixture.detectChanges();
 
-      expect(boxes()[1]?.disabled).toBe(true);
-      expect(elementOf(fixture).textContent).toContain('No disponible: No toolchain');
+      expect(boxes()[1]?.getAttribute('aria-disabled')).toBe('true');
+      boxes()[1]?.focus();
+      fixture.detectChanges();
+      expect(elementOf(fixture).querySelector('.feedback')?.textContent).toContain('No toolchain');
     });
 
     describe('under a type that shows one file', () => {
@@ -187,26 +216,18 @@ describe('ChallengeDefinitionCardComponent', () => {
           kind: 'frontend',
         }),
       ];
-      const radios = (): HTMLInputElement[] =>
-        Array.from(
-          elementOf(fixture).querySelectorAll<HTMLInputElement>(
-            'app-technology-selector input[type="radio"]',
-          ),
-        );
-
-      it('picks one language with radios, blocks a framework and says the challenge is solved in the browser', () => {
+      it('picks one language with pressed cards, blocks a framework and says the challenge is solved in the browser', () => {
         const store = TestBed.inject(TechnologySelectionStore);
         fakeLanguageCatalog().options.set(LANGUAGES);
         store.challengeType.set('BUG_HUNTING');
         fixture.detectChanges();
 
-        expect(boxes().length).toBe(0);
-        expect(radios().length).toBe(2);
-        expect(radios()[1]?.disabled).toBe(true);
+        expect(boxes().length).toBe(2);
+        expect(boxes()[1]?.getAttribute('aria-disabled')).toBe('true');
         expect(
           elementOf(fixture)
             .querySelectorAll('app-technology-selector li')[1]
-            ?.querySelector('.tpi-check-desc')
+            ?.querySelector('.card-role')
             ?.textContent?.trim(),
         ).toBe('No disponible');
         const summary = fixture.debugElement.query(
