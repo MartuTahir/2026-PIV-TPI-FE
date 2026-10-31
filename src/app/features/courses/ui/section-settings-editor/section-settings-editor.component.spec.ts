@@ -273,6 +273,37 @@ describe('SectionSettingsEditorComponent', () => {
     dialog.remove();
     aux.remove();
   });
+
+  it('moves tinymce aux sink inside a drawer overlay on init when setup hook is invoked', () => {
+    const component = fixture.componentInstance;
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay';
+    document.body.appendChild(overlay);
+
+    const aux = document.createElement('div');
+    aux.className = 'tox-tinymce-aux';
+    document.body.appendChild(aux);
+
+    const targetEl = document.createElement('div');
+    overlay.appendChild(targetEl);
+
+    const callbacks = new Map<string, () => void>();
+    const fakeEditor = {
+      on: (event: string, cb: () => void): void => {
+        callbacks.set(event, cb);
+      },
+      getElement: (): HTMLElement => targetEl,
+    };
+
+    component.editorConfig.setup?.(fakeEditor);
+    callbacks.get('init')?.();
+
+    expect(overlay.contains(aux)).toBe(true);
+
+    callbacks.get('remove')?.();
+    overlay.remove();
+    aux.remove();
+  });
 });
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { disclosureStates } from '../../../../testing/disclosure.testing';

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
@@ -121,9 +122,12 @@ describe('AttemptFeedbackService', () => {
     TestBed.tick();
     const review = http.expectOne(REVIEW('a1'));
     expect(review.request.headers.get('Accept-Language')).toBe('es-AR');
+    // The page explains a failed read itself: no toast.
+    expect(review.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     review.flush({});
     const submission = http.expectOne('/api/practical-challenge/attempts/a1/submission');
     expect(submission.request.headers.has('Accept-Language')).toBe(false);
+    expect(submission.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     submission.flush({});
   });
 
@@ -228,7 +232,9 @@ describe('AttemptFeedbackService', () => {
     http.expectNone(() => true);
     attempt.set('a1');
     TestBed.tick();
-    http.expectOne('/api/practical-challenge/attempts/a1/submission/diff').flush({
+    const diff = http.expectOne('/api/practical-challenge/attempts/a1/submission/diff');
+    expect(diff.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    diff.flush({
       attempt_id: 'a1',
       base_sha: 'a'.repeat(40),
       submitted_sha: 'b'.repeat(40),
@@ -265,6 +271,7 @@ describe('AttemptFeedbackService', () => {
     TestBed.tick();
     const first = http.expectOne('/api/practical-challenge/attempts/a1/ai-evaluation');
     expect(first.request.headers.has('X-Delegated-User')).toBe(false);
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     attempt.set('a2');
     TestBed.tick();
     expect(first.cancelled).toBe(true);
@@ -317,34 +324,37 @@ describe('AttemptFeedbackService', () => {
       })),
     );
     TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/attempts?courseId=course&studentId=s1')
-      .flush([
-        {
-          attempt_id: 'a2',
-          attempt_number: 2,
-          status: 'COMPLETED',
-          started_at: '2026-10-09T11:00:00',
-          completed_at: '2026-10-09T11:30:00',
-          score: 6,
-          effective_score: 4.5,
-          verdict: 'PASSED',
-          closure_reason: null,
-          late: false,
-        },
-        {
-          attempt_id: 'a1',
-          attempt_number: 1,
-          status: 'COMPLETED',
-          started_at: '2026-10-09T10:00:00',
-          completed_at: '2026-10-09T10:30:00',
-          score: 8,
-          effective_score: 8,
-          verdict: 'PASSED',
-          closure_reason: null,
-          late: null,
-        },
-      ]);
+    const history = http.expectOne(
+      '/api/engine-challenge/challenges/c1/attempts?courseId=course&studentId=s1',
+    );
+    // Another professor gets a 403 on purpose: the page shows no history, without a toast.
+    expect(history.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    history.flush([
+      {
+        attempt_id: 'a2',
+        attempt_number: 2,
+        status: 'COMPLETED',
+        started_at: '2026-10-09T11:00:00',
+        completed_at: '2026-10-09T11:30:00',
+        score: 6,
+        effective_score: 4.5,
+        verdict: 'PASSED',
+        closure_reason: null,
+        late: false,
+      },
+      {
+        attempt_id: 'a1',
+        attempt_number: 1,
+        status: 'COMPLETED',
+        started_at: '2026-10-09T10:00:00',
+        completed_at: '2026-10-09T10:30:00',
+        score: 8,
+        effective_score: 8,
+        verdict: 'PASSED',
+        closure_reason: null,
+        late: null,
+      },
+    ]);
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()?.courseId).toBe('course');
     expect(resource.value()?.title).toBeNull();
@@ -375,13 +385,15 @@ describe('AttemptFeedbackService', () => {
       service.progress(() => ({ courseId: 'course', challengeId: 'c1', studentId: 's1' })),
     );
     TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/courses/course/progress?studentId=s1&page=0&size=48')
-      .flush({
-        content: [{ challenge_id: 'c1', attempts_used: 2, attempts_left: 1, counted_score: 7 }],
-        page: 0,
-        total_pages: 1,
-      });
+    const progress = http.expectOne(
+      '/api/engine-challenge/courses/course/progress?studentId=s1&page=0&size=48',
+    );
+    expect(progress.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    progress.flush({
+      content: [{ challenge_id: 'c1', attempts_used: 2, attempts_left: 1, counted_score: 7 }],
+      page: 0,
+      total_pages: 1,
+    });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()).toEqual({ attemptsUsed: 2, attemptsLeft: 1, countedScore: 7 });
   });

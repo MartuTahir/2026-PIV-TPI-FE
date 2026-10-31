@@ -519,6 +519,10 @@ describe('GeneralSectionCardComponent', () => {
       ...SECTION,
       settings: {
         ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        content: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.content,
+          html: '<p>Cuerpo de la sección</p>',
+        },
         presentation: {
           ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
           showDescription: false,
@@ -531,6 +535,26 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
     expect(host().querySelector('.section-content')).not.toBeNull();
+  });
+
+  it('does not duplicate description as section content when content is empty or matches description', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      description: 'HOLAAA',
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        content: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.content,
+          html: '',
+        },
+      },
+    });
+    fixture.detectChanges();
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-rich-content.section-description')).not.toBeNull();
+    expect(host().querySelector('.section-content')).toBeNull();
   });
 
   it('hides stats when showActivityCount is false', () => {

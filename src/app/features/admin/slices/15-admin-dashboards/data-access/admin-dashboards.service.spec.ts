@@ -349,13 +349,14 @@ describe('AdminDashboardsService', () => {
     expect(service.hasAccountingSource).toBe(true);
   });
 
-  it('has no accounting source by default, so it offers no made-up zeros', () => {
+  it('has no accounting source when the provider answers null, so it offers no made-up zeros', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         AdminDashboardsService,
         { provide: AdminCourseCatalogService, useValue: mockCourseCatalog },
         { provide: AdminUsersService, useValue: mockUsersService },
+        { provide: ADMIN_ACCOUNTING_SOURCE, useValue: null },
       ],
     });
     const withoutSource = TestBed.inject(AdminDashboardsService);

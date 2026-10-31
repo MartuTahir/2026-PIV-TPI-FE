@@ -21,7 +21,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -374,10 +374,8 @@ export class AuctionDetailManagePageComponent {
 
   readonly forbidden = computed(() => !this.canEdit() || isMarketForbidden(this.detail.error()));
 
-  readonly notFound = computed(() => {
-    const error = this.detail.error();
-    return error instanceof HttpErrorResponse && error.status === 404;
-  });
+  /** The interceptor turns a problem+json 404 into an ApiError: read its status, not its type. */
+  readonly notFound = computed(() => httpStatusOf(this.detail.error()) === 404);
 
   readonly errorMessage = computed(() => {
     const error = this.detail.error();

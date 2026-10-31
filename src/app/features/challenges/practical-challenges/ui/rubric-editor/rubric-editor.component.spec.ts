@@ -60,11 +60,12 @@ describe('RubricEditorComponent', () => {
     expect(host().textContent).toContain('Si la solución no llega, las otras áreas no suman.');
   });
 
-  it('puts the starting point in the heading row, with its help, not in the sidebar', () => {
+  it('puts the starting point in the heading row, not in the sidebar, with no help popover', () => {
     render();
 
     expect(host().querySelector('.rubric-heading .preset generic-select')).not.toBeNull();
-    expect(host().querySelector('.rubric-heading .preset app-help-hint')).not.toBeNull();
+    expect(host().querySelector('.rubric-heading app-help-hint')).toBeNull();
+    expect(host().querySelector('.rubric-heading .preset app-help-hint')).toBeNull();
     expect(host().querySelector('app-plan-nav generic-select')).toBeNull();
   });
 
@@ -133,6 +134,25 @@ describe('RubricEditorComponent', () => {
     expect(editor().presetKey()).toBe('custom');
   });
 
+  it('asks before a ready-made level replaces an edited rubric', () => {
+    render(TEST_DOCUMENT);
+    editor().changeArea('correctness', 10);
+    const edited = editor().builtDocument();
+
+    editor().requestPreset('introductory');
+    expect(editor().pendingPreset()).toBe('introductory');
+    expect(editor().builtDocument()).toEqual(edited);
+
+    editor().cancelPreset();
+    expect(editor().pendingPreset()).toBeNull();
+    expect(editor().presetChoice()).toBe('custom');
+    expect(editor().builtDocument()).toEqual(edited);
+
+    editor().requestPreset('introductory');
+    editor().confirmPreset();
+    expect(editor().presetKey()).toBe('introductory');
+  });
+
   it('goes back to the stored rubric when reset', () => {
     render();
     editor().changeArea('correctness', 10);
@@ -140,6 +160,23 @@ describe('RubricEditorComponent', () => {
     editor().reset();
 
     expect(editor().pendingChanges()).toBe(0);
+  });
+
+  it('explains the starting point on screen in its own words, and hides it once it is custom', () => {
+    render(TEST_DOCUMENT);
+    expect(host().querySelector('.preset-description')).toBeNull();
+
+    editor().choosePreset('introductory');
+    fixture.detectChanges();
+
+    expect(host().querySelector('.preset-description')?.textContent).toContain(
+      TEST_PRESET.description,
+    );
+
+    editor().changeArea('correctness', 10);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.preset-description')).toBeNull();
   });
 
   it('shows an area the language cannot evaluate off, with the reason', () => {

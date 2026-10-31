@@ -6,6 +6,7 @@ import {
   backendChallengePoolToItems,
   toChallengeDifficulty,
   toChallengePoolType,
+  toNodeDifficulty,
 } from './challenge-pool-mapper';
 import { challengePoolTypeOf, emptyChallengePoolCatalog } from './challenge-pool.models';
 
@@ -86,7 +87,7 @@ describe('challenge-pool-mapper', () => {
         ]),
       );
 
-      expect(items[0].difficulty).toBe('MEDIUM');
+      expect(items[0].difficulty).toBe('IMPOSSIBLE');
     });
 
     it('reads an empty envelope as no challenges', () => {
@@ -107,6 +108,12 @@ describe('challenge-pool-mapper', () => {
       expect(toChallengeDifficulty('medium')).toBe('MEDIUM');
       expect(toChallengeDifficulty('ADVANCED')).toBe('ADVANCED');
       expect(toChallengeDifficulty(null)).toBe('MEDIUM');
+    });
+
+    it('keeps a custom difficulty as it comes so it still matches PAR-01', () => {
+      expect(toChallengeDifficulty('very_hard')).toBe('very_hard');
+      expect(toNodeDifficulty('very_hard')).toBe('very_hard');
+      expect(toNodeDifficulty('MEDIUM')).toBe('medium');
     });
   });
 

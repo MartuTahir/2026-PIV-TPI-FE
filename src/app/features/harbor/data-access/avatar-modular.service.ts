@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { I18nPort } from '../../../core/i18n';
+import { skipErrorToast } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { ToastService } from '../../../core/services/toast.service';
@@ -249,8 +250,10 @@ export class AvatarModularService {
     if (!this.ownsGlobalAvatar()) return;
     try {
       const response = await firstValueFrom(
+        // Quiet: a failed load falls back to the local cache without bothering the student.
         this.http.get<ApiResponse<{ avatar: Partial<AvatarModularConfig> | null }>>(
           GLOBAL_AVATAR_ENDPOINT,
+          { context: skipErrorToast() },
         ),
       );
       if (token !== this.loadToken) return;
@@ -310,9 +313,12 @@ export class AvatarModularService {
     if (draft && draft.key !== this.draftKey()) return;
     this.uploading = true;
     this.http
+      // Quiet: a failed upload is retried and, if it never goes through, `retryUpload` says so
+      // once; a toast per attempt would repeat the same failure.
       .put<ApiResponse<{ avatar: AvatarModularConfig }>, { avatar: AvatarModularConfig }>(
         GLOBAL_AVATAR_ENDPOINT,
         { avatar: pending },
+        { context: skipErrorToast() },
       )
       .subscribe({
         next: () => {

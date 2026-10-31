@@ -200,6 +200,11 @@ export class CohortContextFacade {
    * both travel with the AI flag.
    */
   applyConfiguration(updated: CourseCohortDetail): void {
+    if (this.inFlightCohortId === updated.id) {
+      this.cancelLoad();
+      this.inFlightCohortId = null;
+      this.isLoading.set(false);
+    }
     this.cohort.update(current =>
       current?.id === updated.id
         ? {
@@ -224,6 +229,36 @@ export class CohortContextFacade {
     if (currentId) {
       this.loadCohort(currentId, true);
     }
+  }
+
+  /**
+   * Silently refreshes the currently active cohort without side effects on error or isLoading.
+   * If retrieval fails, the existing cohort is preserved and error/isLoading are untouched.
+   */
+  refresh(): void {
+    const currentId = this.cohort()?.id;
+    if (!currentId) {
+      return;
+    }
+
+    this.cancelLoad();
+    this.inFlightCohortId = currentId;
+
+    this.loadSubscription = this.coursesService
+      .getCohortById(currentId, { quiet: true })
+      .pipe(
+        tap(detail => {
+          this.cohort.set(detail);
+        }),
+        catchError(() => of(null)),
+        finalize(() => {
+          if (this.inFlightCohortId === currentId) {
+            this.inFlightCohortId = null;
+          }
+          this.loadSubscription = null;
+        }),
+      )
+      .subscribe();
   }
 
   /** Clears the active cohort context. */

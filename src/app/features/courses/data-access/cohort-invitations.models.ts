@@ -1,4 +1,4 @@
-import { ArcadeTone } from '@2026-p4-fe/ui';
+import { Tone } from '@2026-p4-fe/ui';
 
 /**
  * Wire contract of the professor's invitation panel, owned by the Courses
@@ -96,16 +96,16 @@ export const INVITATION_STATUS_LABEL_KEYS: Readonly<Record<InvitationStatus, str
 };
 
 /** Badge tone used for each invitation status. */
-export const INVITATION_STATUS_TONES: Readonly<Record<InvitationStatus, ArcadeTone>> = {
+export const INVITATION_STATUS_TONES: Readonly<Record<InvitationStatus, Tone>> = {
   NOT_INVITED: 'neutral',
   PENDING_SEND: 'gold',
   QUEUED: 'gold',
-  SENT: 'cyan',
-  FAILED: 'red',
-  BOUNCED: 'red',
-  REGISTERED: 'green',
-  ENROLLED: 'green',
-  LOCKED: 'magenta',
+  SENT: 'primary',
+  FAILED: 'danger',
+  BOUNCED: 'danger',
+  REGISTERED: 'success',
+  ENROLLED: 'success',
+  LOCKED: 'secondary',
   SKIPPED: 'neutral',
 };
 
