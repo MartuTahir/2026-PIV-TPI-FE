@@ -37,7 +37,7 @@ Out of scope: backend, community features/behavior, the roadmap feature.
 ## Tasks
 
 - [x] T1 Routes: nest `community` (with `loadChildren: COMMUNITY_ROUTES`) in the `:cohortId` layout children and delete the sibling entry. Test first: rewrite the `courses.routes.spec.ts` community test (RED), then move the route (GREEN). Route: delegated writer.
-- [ ] T2 Guards resolve the cohort id at any nesting depth: `can-create-post`, `can-moderate` (and the editor/moderation chain) use one shared walk-up helper. Test first with nested route snapshots (RED), then fix. Route: delegated writer.
+- [x] T2 (premise falsified, regression spec only; no helper) Guards resolve the cohort id at any nesting depth: `can-create-post`, `can-moderate` (and the editor/moderation chain) use one shared walk-up helper. Test first with nested route snapshots (RED), then fix. Route: delegated writer.
 - [ ] T3 Remove `bindCohortCrumb` (file, calls in community, thread, moderation, editor pages) and fix the specs that stub or spy on breadcrumbs. Test first: assert the pages no longer add a course crumb. Route: delegated writer.
 - [ ] T4 Community feed heading: stop repeating the course name as `h1` (the layout header owns it); render the section heading as `h2` with the "Comunidad" label, forum suffix and help hint kept. Test first on the rendered heading. Route: delegated writer.
 - [ ] T5 Sticky offsets: the community columns' `--sticky-top` accounts for the layout nav (shell header + nav height). Pure computation extracted and unit-tested if feasible; otherwise structural check with the exception stated. Route: delegated writer.
@@ -63,6 +63,8 @@ Mapping done (explorer). T1 done.
 
 - Environment: the test bundle did not build at the start (installed `@2026-p4-fe/ui` was 0.13.0 while the lockfile pins 0.14.0, and a duplicate `OverlayFocusDirective` import in `recalculation-confirm.component.ts` on the branch). The kit was aligned with `npm install --no-save @2026-p4-fe/ui@0.14.0` (node_modules only). The duplicate import line is outside the edit surfaces: it was removed in the working tree only to run tests, never staged or committed.
 - T1 RED: `courses.routes.spec.ts` 1 failed / 39 passed (`mounts the community as a tab under the guarded cohort layout`: `expected [...] to not include ':cohortId/community'`). GREEN: `courses/**` 232 files, 3187 tests passed (a first run had 6 timing failures in unrelated specs that passed on re-run).
+- T1 commit: `ee5d5f780`.
+- T2: no RED. A real-router spec (`community-guard-nesting.spec.ts`, layout `:cohortId` with component > `community` > `new`/`moderation`, store without a current cohort) is GREEN against the unchanged guards: 2/2, community data-access 45 files, 747 tests passed. A probe showed the page route, its parent `community` and the layout all report `cohortId = c-7`, so the componentless `community` route inherits the layout params and the existing one-parent lookup in `can-create-post` / `can-moderate` already works. The shared walk-up helper was not extracted (nothing observable to drive it); the spec stays as regression coverage for the new depth.
 
 ## Next step
 
