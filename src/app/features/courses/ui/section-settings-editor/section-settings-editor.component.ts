@@ -35,6 +35,7 @@ import {
   SectionSettingsRequest,
 } from '../../data-access/section.models';
 import { contentActionItems } from '../section-content-actions/section-content-actions';
+import { findTinyMceOverlayHost } from './tinymce-overlay-host';
 
 /** Longest `description` the backend accepts (`@Size(max = 1000)`); rich HTML goes in `settings.content.html`. */
 export const SECTION_DESCRIPTION_MAX_LENGTH = 1000;
@@ -500,12 +501,7 @@ export class SectionSettingsEditorComponent {
       let observer: MutationObserver | null = null;
       const resolveContainer = (): HTMLElement | null => {
         const elm = ed.getElement();
-        if (!elm) return null;
-        return (
-          elm.closest<HTMLElement>('.overlay') ??
-          elm.closest<HTMLElement>('generic-drawer, generic-modal') ??
-          elm.closest<HTMLElement>('dialog, [role="dialog"]')
-        );
+        return elm ? findTinyMceOverlayHost(elm) : null;
       };
       const moveAuxToDialog = (): void => {
         const container = resolveContainer();
