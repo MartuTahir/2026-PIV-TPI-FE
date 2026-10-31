@@ -134,7 +134,7 @@ const STORE_LIST_LAYOUT = { cols: 1, rows: 5 };
 // Compact list rows keep one-line identity and grouped states above the pager.
 const ROW_MIN_HEIGHT = 94;
 const GAP = 12;
-/** Layout of the showcase before its area is measured, and of the showcase on phones. */
+/** Layout of the showcase before its area is measured, and on phones. */
 const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
 /**
  * Width a showcase card needs at full size for a grouped seven-digit price ("2.000.000") beside
