@@ -341,7 +341,7 @@ export class CoursesService {
         params.set('status', status);
       }
       const search = searchSignal?.().trim();
-      if (search) params.set('search', search);
+      if (search && search.length >= 3) params.set('search', search);
       return {
         url: `/course/course-cohorts/me?${params.toString()}`,
         ...quietOptions(options.quiet),

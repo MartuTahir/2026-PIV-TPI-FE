@@ -126,14 +126,28 @@ describe('CoursesService', () => {
     );
   });
 
-  it('omits blank search', () => {
+  it('omits searches shorter than three trimmed characters', () => {
+    for (const query of ['', 'a', 'al', ' al ', '   ']) {
+      service.getMyCohortsResource(
+        () => 'ALL',
+        () => 0,
+        () => 10,
+        () => query,
+      );
+      expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    }
+  });
+
+  it('sends a search with exactly three trimmed characters', () => {
     service.getMyCohortsResource(
       () => 'ALL',
       () => 0,
       () => 10,
-      () => '   ',
+      () => ' alg ',
     );
-    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=0&size=10&search=alg',
+    );
   });
 
   it('queries an institution by name', () => {

@@ -219,7 +219,7 @@ export function filterStudentCourses(
   });
 
   const normalizedQuery = query.trim().toLowerCase();
-  if (normalizedQuery.length > 0) {
+  if (normalizedQuery.length >= 3) {
     visible = visible.filter(course => course.name.toLowerCase().includes(normalizedQuery));
   }
 

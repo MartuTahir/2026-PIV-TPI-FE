@@ -166,6 +166,13 @@ describe('filterStudentCourses', () => {
     expect(ids(filterStudentCourses(courses, 'all', 'recent', '  metodología '))).toEqual(['b']);
   });
 
+  it('requires three trimmed characters before filtering', () => {
+    for (const query of ['', 'M', 'Me', ' Me ']) {
+      expect(ids(filterStudentCourses(courses, 'all', 'recent', query))).toEqual(['b', 'a', 'o']);
+    }
+    expect(ids(filterStudentCourses(courses, 'all', 'recent', ' Met '))).toEqual(['b']);
+  });
+
   it('sorts by name', () => {
     expect(ids(filterStudentCourses(courses, 'all', 'name', ''))).toEqual(['o', 'a', 'b']);
   });
