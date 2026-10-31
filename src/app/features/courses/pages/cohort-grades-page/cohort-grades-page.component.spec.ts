@@ -311,6 +311,26 @@ describe('CohortGradesPageComponent', () => {
     expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
   });
 
+  it('shows the failure as an announced error state with its retry inside', async () => {
+    load = () => throwError(() => new Error('down'));
+    const host = await render();
+
+    const state = host.querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+
+    load = () => of(snapshot());
+    retry!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(loads).toBe(2);
+    expect(host.querySelector('app-error-state')).toBeNull();
+  });
+
   it('explains an empty course: no challenges to grade', async () => {
     load = () => of(snapshot({ columns: [], matrix: null }));
     const host = await render();
