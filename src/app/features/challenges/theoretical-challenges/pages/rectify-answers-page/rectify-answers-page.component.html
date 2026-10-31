@@ -39,16 +39,37 @@
         <p>{{ failureMessage() }}</p>
       </generic-callout>
     }
+    <!-- Out of the guards: without a current quiz, or when the answers fail, the appeals stay one choice away. -->
+    <div class="filters" [class.filters-appealed]="!showsAnswerFilters()">
+      @if (showsAnswerFilters()) {
+        <generic-select
+          [label]="'rectifyAnswers.filters.question' | t"
+          [options]="questionOptions()"
+          [value]="filters().question"
+          (valueChange)="setFilter('question', $event)"
+        />
+        <generic-select
+          [label]="'rectifyAnswers.filters.result' | t"
+          [options]="resultOptions()"
+          [value]="filters().result"
+          (valueChange)="setFilter('result', $event)"
+        />
+        <generic-select
+          [label]="'rectifyAnswers.filters.gradedBy' | t"
+          [options]="sourceOptions()"
+          [value]="filters().gradedBy"
+          (valueChange)="setFilter('gradedBy', $event)"
+        />
+      }
+      <generic-select
+        [label]="'rectifyAnswers.filters.status' | t"
+        [options]="statusOptions()"
+        [value]="status()"
+        (valueChange)="setStatus($event)"
+      />
+    </div>
     @if (status() === 'appealed') {
       <!-- The appeals ask by challenge: neither the current quiz nor the settled answers gate them. -->
-      <div class="filters filters-appealed">
-        <generic-select
-          [label]="'rectifyAnswers.filters.status' | t"
-          [options]="statusOptions()"
-          [value]="status()"
-          (valueChange)="setStatus($event)"
-        />
-      </div>
       <app-appeal-queue-page [challengeId]="challengeId()" />
     } @else if (challenge.isLoading() || versions.isLoading()) {
       <generic-spinner [label]="'rectifyAnswers.loading' | t" />
@@ -74,32 +95,6 @@
         (retry)="resource.reload()"
       />
     } @else {
-      <div class="filters">
-        <generic-select
-          [label]="'rectifyAnswers.filters.question' | t"
-          [options]="questionOptions()"
-          [value]="filters().question"
-          (valueChange)="setFilter('question', $event)"
-        />
-        <generic-select
-          [label]="'rectifyAnswers.filters.result' | t"
-          [options]="resultOptions()"
-          [value]="filters().result"
-          (valueChange)="setFilter('result', $event)"
-        />
-        <generic-select
-          [label]="'rectifyAnswers.filters.gradedBy' | t"
-          [options]="sourceOptions()"
-          [value]="filters().gradedBy"
-          (valueChange)="setFilter('gradedBy', $event)"
-        />
-        <generic-select
-          [label]="'rectifyAnswers.filters.status' | t"
-          [options]="statusOptions()"
-          [value]="status()"
-          (valueChange)="setStatus($event)"
-        />
-      </div>
       <div class="actions-bar">
         <p role="status" aria-live="polite" aria-atomic="true">
           {{

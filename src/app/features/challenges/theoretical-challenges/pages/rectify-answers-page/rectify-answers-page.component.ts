@@ -192,6 +192,14 @@ export class RectifyAnswersPageComponent {
   readonly status = computed<'' | 'appealed'>(() =>
     this.query().get('status') === 'appealed' ? 'appealed' : '',
   );
+  /** The answer filters only make sense once the settled answers of the current quiz are on screen. */
+  readonly showsAnswerFilters = computed(
+    () =>
+      this.status() !== 'appealed' &&
+      !!this.contentId() &&
+      !this.resource.isLoading() &&
+      !this.resource.error(),
+  );
   readonly statusOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },
     { value: 'appealed', label: this.i18n.t('rectifyAnswers.filters.statusOptions.appealed') },

@@ -362,7 +362,7 @@ describe('RectifyAnswersPageComponent', () => {
     expect(pendingOf.mock.calls[0]?.[0]()).toBe('challenge-1');
   });
 
-  it('con apelación muestra la bandeja aunque la versión vigente no tenga cuestionario', () => {
+  it('sin cuestionario vigente deja elegir "Con apelación" y muestra la bandeja', () => {
     const pending = signal<PendingAppeal[]>([
       appeal({ appealId: 'ap-old', contentId: 'old-content' }),
     ]);
@@ -378,8 +378,21 @@ describe('RectifyAnswersPageComponent', () => {
       },
     });
     versionsValue.set([{ versionNumber: 1, contentReference: 'old-content' }]);
+    // Entra como lo abre el seguimiento: con el curso y sin estado.
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1' }));
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Este desafío no tiene un cuestionario asociado.');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const selects = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .map(element => element.componentInstance as GenericSelect);
+    expect(selects.map(select => select.label())).toEqual(['Estado']);
+
+    selects[0].value.set('appealed');
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toMatchObject({ status: 'appealed' });
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1', status: 'appealed' }));
-    const host = render().nativeElement as HTMLElement;
+    fixture.detectChanges();
 
     expect(host.querySelector('[data-appeal="ap-old"]')).not.toBeNull();
     expect(host.textContent).not.toContain('Este desafío no tiene un cuestionario asociado.');
