@@ -14,15 +14,24 @@ import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
 export const teacherGitAuthorizationsEndpoint = (challengeId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/challenges/${encodeURIComponent(challengeId)}/git-local/authorizations`;
 
-export const teacherGitAuthorizationEndpoint = (challengeId: string, authorizationId: string): string =>
+export const teacherGitAuthorizationEndpoint = (
+  challengeId: string,
+  authorizationId: string,
+): string =>
   `${teacherGitAuthorizationsEndpoint(challengeId)}/${encodeURIComponent(authorizationId)}`;
 
 @Injectable({ providedIn: 'root' })
 export class TeacherGitAuthorizationService {
   private readonly http = inject(HttpGenericService);
 
-  create(challengeId: string, request: TeacherGitAuthorizationRequest): Observable<TeacherGitAuthorization> {
-    return this.http.post<TeacherGitAuthorization>(teacherGitAuthorizationsEndpoint(challengeId), request);
+  create(
+    challengeId: string,
+    request: TeacherGitAuthorizationRequest,
+  ): Observable<TeacherGitAuthorization> {
+    return this.http.post<TeacherGitAuthorization>(
+      teacherGitAuthorizationsEndpoint(challengeId),
+      request,
+    );
   }
 
   list(challengeId: string): Observable<readonly TeacherGitAuthorizationSummary[]> {

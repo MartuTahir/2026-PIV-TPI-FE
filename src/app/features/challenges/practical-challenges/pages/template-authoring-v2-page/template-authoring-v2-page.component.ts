@@ -52,6 +52,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, LangCode, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
@@ -119,6 +120,8 @@ import {
 } from '../../data-access/challenge-provisioning.poller';
 import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
+import { TeacherGitAuthorization } from '../../data-access/teacher-git-authorization.models';
+import { TeacherGitAuthorizationService } from '../../data-access/teacher-git-authorization.service';
 import {
   PracticalAuthoringError,
   PracticalAuthoringService,
@@ -183,6 +186,7 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RefactoringBaselinePanelComponent } from '../../ui/refactoring-baseline-panel/refactoring-baseline-panel.component';
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
+import { GitLocalCloneComponent } from '../../ui/git-local-clone/git-local-clone.component';
 import {
   AuthoringCopilotPhase,
   PracticalAuthoringPanelComponent,
@@ -297,6 +301,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     MonacoDiffEditorComponent,
     ProvisioningBannersComponent,
     PracticalAuthoringPanelComponent,
+    GitLocalCloneComponent,
   ],
   template: `
     <div class="ide-shell template-authoring-v2-screen">
@@ -520,6 +525,16 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     </button>
                   </generic-tooltip>
                 </div>
+              }
+              @if (canOpenCloneDrawer()) {
+                <generic-button
+                  data-testid="open-git-local-clone"
+                  variant="secondary"
+                  size="md"
+                  (click)="openCloneDrawer()"
+                >
+                  {{ 'gitLocalClone.open' | t }}
+                </generic-button>
               }
               <div class="save-block">
                 @if (activeTab() !== 'execution' || savePromptOpen()) {
@@ -1283,6 +1298,17 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           </generic-confirm-modal>
         }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
+        <app-git-local-clone
+          [open]="cloneDrawerOpen()"
+          [ready]="cloneReady()"
+          [canWrite]="cloneCanWrite()"
+          [authorization]="cloneAuthorization()"
+          [loading]="cloneLoading()"
+          [error]="cloneError()"
+          (generate)="generateCloneCommand($event)"
+          (closed)="closeCloneDrawer()"
+          (retry)="retryCloneCommand()"
+        />
       </section>
     </div>
   `,
@@ -1312,6 +1338,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
   private readonly storage = inject(DRAFT_STORAGE);
   readonly permissions = inject(PermissionsService);
+  private readonly teacherGitAuthorizations = inject(TeacherGitAuthorizationService);
   private readonly document = inject(DOCUMENT);
   readonly autoGrading = inject(AutoGradingStore);
 
@@ -1427,6 +1454,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly pendingLeave = signal<{ url: string } | null>(null);
   /** What the header exit is about to discard while its confirmation is open. */
   readonly discardTarget = signal<'files' | 'rubric' | 'both' | null>(null);
+  /** Drawer that generates the one-use local clone command. */
+  readonly cloneDrawerOpen = signal(false);
+  readonly cloneAuthorization = signal<TeacherGitAuthorization | null>(null);
+  readonly cloneLoading = signal(false);
+  readonly cloneError = signal<string | null>(null);
+  /** The server only hands out a command once the repository is ready and writing is allowed. */
+  readonly cloneReady = computed(() => this.provisioning.status() === 'READY');
+  readonly cloneCanWrite = computed(() => this.permissions.can('authorChallenges'));
+  readonly canOpenCloneDrawer = computed(() => this.cloneReady() && this.cloneCanWrite());
+  private cloneRequest = 0;
+  private lastCloneDeviceLabel = '';
   /**
    * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
    * the leave guard lets that navigation through.
@@ -3669,6 +3707,63 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     if (id === 'rubric') this.rubricVisited.set(true);
     this.shownTab.set(this.activeTab());
+  }
+
+  /** Opens the local clone drawer from a clean state: a one-use command is never reused. */
+  openCloneDrawer(): void {
+    if (!this.canOpenCloneDrawer()) return;
+    this.cloneAuthorization.set(null);
+    this.cloneError.set(null);
+    this.cloneDrawerOpen.set(true);
+  }
+
+  /** Closes the drawer and invalidates any answer still in flight. */
+  closeCloneDrawer(): void {
+    this.cloneRequest++;
+    this.cloneDrawerOpen.set(false);
+    this.cloneAuthorization.set(null);
+    this.cloneError.set(null);
+    this.cloneLoading.set(false);
+  }
+
+  /**
+   * Asks the server for one authorization. Repeated submits while the request is in flight are
+   * ignored, so a single device label produces a single POST.
+   * @param deviceLabel device name the teacher typed
+   */
+  generateCloneCommand(deviceLabel: string): void {
+    if (this.cloneLoading()) return;
+    const label = deviceLabel.trim();
+    if (!label) return;
+    const challengeId = this.challengeId();
+    if (!challengeId) return;
+    this.lastCloneDeviceLabel = label;
+    this.cloneError.set(null);
+    this.cloneLoading.set(true);
+    const requestId = ++this.cloneRequest;
+    this.teacherGitAuthorizations
+      .create(challengeId, { device_label: label })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: authorization => {
+          if (requestId !== this.cloneRequest) return;
+          this.cloneLoading.set(false);
+          this.cloneAuthorization.set(authorization);
+        },
+        error: (failure: unknown) => {
+          if (requestId !== this.cloneRequest) return;
+          this.cloneLoading.set(false);
+          this.cloneError.set(
+            userErrorMessage(failure, this.i18n, this.i18n.t('gitLocalClone.errorBody')),
+          );
+        },
+      });
+  }
+
+  /** Repeats the last generation with the same device label after a failure. */
+  retryCloneCommand(): void {
+    if (this.cloneLoading() || !this.lastCloneDeviceLabel) return;
+    this.generateCloneCommand(this.lastCloneDeviceLabel);
   }
 
   /**

@@ -133,10 +133,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
     show: vi.fn(),
   };
   const canConfigureAutoGrading = signal(true);
+  const canAuthorChallenges = signal(true);
   const permissionsStub = {
-    can: vi.fn((cap: string) =>
-      cap === 'configureAutoGrading' ? canConfigureAutoGrading() : true,
-    ),
+    can: vi.fn((cap: string) => {
+      if (cap === 'configureAutoGrading') return canConfigureAutoGrading();
+      if (cap === 'authorChallenges') return canAuthorChallenges();
+      return true;
+    }),
   };
 
   const autoGradingProfilesSignal = signal<GradingProfile[]>([
@@ -584,6 +587,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       })),
     });
     canConfigureAutoGrading.set(true);
+    canAuthorChallenges.set(true);
     autoGradingSelectedProfileIdSignal.set('java21-junit');
     autoGradingTimeoutSecSignal.set(120);
     autoGradingMemoryMbSignal.set(1024);
@@ -738,6 +742,125 @@ describe('TemplateAuthoringV2PageComponent', () => {
       route => route.path === 'authoring/:challengeId',
     );
     expect(authoringRoute?.redirectTo).toBe('edit/:challengeId');
+  });
+
+  describe('local clone drawer (B2)', () => {
+    const FILES = [{ path: 'src/main/java/Main.java', content: 'class Main {}' }];
+    const ENDPOINT = '/api/practical-challenge/challenges/challenge-1/git-local/authorizations';
+    const cta = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="open-git-local-clone"] button',
+      );
+
+    it('offers the clone CTA only when the repository is ready and authoring is allowed', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      expect(cta()).not.toBeNull();
+
+      canAuthorChallenges.set(false);
+      fixture.detectChanges();
+      expect(cta()).toBeNull();
+
+      canAuthorChallenges.set(true);
+      fixture.componentInstance.provisioning.markProvisioning('challenge-1');
+      fixture.detectChanges();
+      expect(cta()).toBeNull();
+      fixture.componentInstance.provisioning.stop();
+    });
+
+    it('generates the command with a single POST and never reads the public list', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+
+      fixture.componentInstance.generateCloneCommand('  Notebook  ');
+      fixture.componentInstance.generateCloneCommand('Notebook');
+
+      const requests = http.match(request => request.url === ENDPOINT);
+      expect(requests.length).toBe(1);
+      expect(requests[0].request.method).toBe('POST');
+      expect(requests[0].request.body).toEqual({ device_label: 'Notebook' });
+      expect(http.match(request => request.method === 'GET')).toEqual([]);
+
+      requests[0].flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneLoading()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('short windows');
+    });
+
+    it('forgets the one-use command when the drawer closes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.generateCloneCommand('Notebook');
+      http.expectOne(ENDPOINT).flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.cloneAuthorization()).not.toBeNull();
+
+      fixture.componentInstance.closeCloneDrawer();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneDrawerOpen()).toBe(false);
+      expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+    });
+
+    it('keeps the device label to retry after a failure', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.generateCloneCommand('Notebook');
+
+      http
+        .expectOne(ENDPOINT)
+        .flush(
+          { status: 500, code: 'SERVICE_UNAVAILABLE' },
+          { status: 500, statusText: 'Server Error' },
+        );
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneError()).toBeTruthy();
+      expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+
+      fixture.componentInstance.retryCloneCommand();
+      const retry = http.expectOne(ENDPOINT);
+      expect(retry.request.body).toEqual({ device_label: 'Notebook' });
+      retry.flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneError()).toBeNull();
+      expect(fixture.componentInstance.cloneAuthorization()).not.toBeNull();
+    });
   });
 
   it('discards a stale local draft when server file paths changed', () => {
@@ -3515,7 +3638,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
-      Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button')).filter(
+        button => !button.closest('[data-testid="open-git-local-clone"]'),
+      );
 
     const saveFromHeader = (host: HTMLElement): void => {
       headerButtons(host)[1].click();

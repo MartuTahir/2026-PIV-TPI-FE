@@ -32089,7 +32089,9 @@
     "device": "Dispositivo: {{ device }}",
     "expires": "Expira: {{ expiresAt }}",
     "error": "No se pudo generar el comando",
+    "errorBody": "No se pudo generar el acceso al repositorio. Revisá tu conexión y volvé a intentarlo.",
     "retry": "Reintentar",
+    "open": "Clonar en mi PC",
     "status": {
       "active": "Activa",
       "expired": "Vencida"

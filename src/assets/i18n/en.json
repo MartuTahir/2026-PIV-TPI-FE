@@ -32089,7 +32089,9 @@
     "device": "Device: {{ device }}",
     "expires": "Expires: {{ expiresAt }}",
     "error": "Could not generate the command",
+    "errorBody": "The repository access could not be generated. Check your connection and try again.",
     "retry": "Retry",
+    "open": "Clone on my PC",
     "status": {
       "active": "Active",
       "expired": "Expired"
