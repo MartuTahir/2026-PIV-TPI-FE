@@ -5,6 +5,7 @@ import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 import { disposeModelSkeletons } from './model-resources';
+import { NodeBarriers, type BarrierTarget } from './node-barriers';
 import { WorldTextures } from './world-3d.textures';
 import { buildDesertDuel, type DesertDuel } from './desert-duel';
 import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-scenery';
@@ -67,7 +68,7 @@ import {
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
 import { buildPortal, portalLabel, type PortalState } from './zone-portal';
-import { fogAnchorsOf, fogNodeOf, fogPuffsOf } from '../domain/world-gen/fog-spots';
+import { fogNodeOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import {
@@ -554,15 +555,6 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
-const FOG_PUFFS_DENSE = 56;
-const FOG_PUFFS_LIGHT = 44;
-/**
- * Safety cap of fog sprites alive at once. The pool grows with the blocked nodes, so a world with
- * every node blocked still shows all of them (2000 / 56 puffs = 35 towers).
- */
-const FOG_POOL_MAX = 2000;
-/** Grey of the fog over a blocked tower or chest, dark enough to read against any biome. */
-const FOG_NODE_TINT = 0x59616b;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -634,6 +626,8 @@ export class World3dService {
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
+  private readonly nodeBarriers = new NodeBarriers(this.scene);
+  private readonly barrierTargets = new Map<string, BarrierTarget>();
   private camController: CameraController | null = null;
   private charController: CharacterController | null = null;
 
@@ -665,11 +659,6 @@ export class World3dService {
   private roadKeys = new Set<string>();
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
-  private fogWall: THREE.Sprite[] = [];
-  private readonly attachmentFogBounds = new Map<
-    string,
-    { x: number; z: number; height: number; radius: number }
-  >();
   private floaters: { s: THREE.Sprite; y: number; p: number }[] = [];
   private spinners: THREE.Object3D[] = [];
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
@@ -699,6 +688,7 @@ export class World3dService {
   private skylineClouds: THREE.Sprite[] = [];
   private cyberpunkArchitectureFx: CyberpunkArchitectureFx | null = null;
   private cyberpunkArchitecturePlacements: readonly CyberpunkArchitecturePlacement[] = [];
+  private cyberpunkVisibleArchitecture: readonly THREE.Object3D[] = [];
   private cyberpunkTraffic: CyberpunkTraffic | null = null;
   private cyberpunkTrafficBounds: CyberpunkTrafficBounds | null = null;
   private tileTop = 0.5;
@@ -1570,6 +1560,7 @@ export class World3dService {
     this.cyberpunkArchitectureFx?.dispose();
     this.cyberpunkArchitectureFx = null;
     this.cyberpunkArchitecturePlacements = [];
+    this.cyberpunkVisibleArchitecture = [];
   }
 
   private syncCyberpunkArchitectureFx(): void {
@@ -1578,11 +1569,21 @@ export class World3dService {
       this.cyberpunkArchitectureFx?.setEnabled(false);
       return;
     }
-    if (!this.cyberpunkArchitectureFx && this.cyberpunkArchitecturePlacements.length) {
-      this.cyberpunkArchitectureFx = buildCyberpunkArchitectureFx(
-        this.scene,
-        this.cyberpunkArchitecturePlacements,
-      );
+    // Facade accents are independently instanced: hiding a GLB alone would leave its roof lit.
+    const placements = this.cyberpunkArchitecturePlacements.filter(
+      placement => placement.object.visible,
+    );
+    const previous = this.cyberpunkVisibleArchitecture ?? [];
+    if (
+      placements.length !== previous.length ||
+      placements.some((placement, i) => placement.object !== previous[i])
+    ) {
+      this.cyberpunkArchitectureFx?.dispose();
+      this.cyberpunkArchitectureFx = null;
+      this.cyberpunkVisibleArchitecture = placements.map(placement => placement.object);
+    }
+    if (!this.cyberpunkArchitectureFx && placements.length) {
+      this.cyberpunkArchitectureFx = buildCyberpunkArchitectureFx(this.scene, placements);
     }
     this.cyberpunkArchitectureFx?.setEnabled(true);
   }
@@ -2168,7 +2169,8 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.layout = layout;
-    this.attachmentFogBounds.clear();
+    this.nodeBarriers.dispose();
+    this.barrierTargets.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
     this.disposeLavaScenery();
@@ -2519,6 +2521,14 @@ export class World3dService {
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
+      if (!m.moduleId.startsWith('__')) {
+        this.barrierTargets.set(`module:${m.moduleId}`, {
+          id: `module:${m.moduleId}`,
+          nodeId: m.moduleId,
+          model: g,
+          adornments: [],
+        });
+      }
       if (snow) snowStructures.push(g);
       if (cyber && m.model !== CYBER.market) {
         architecturePlacements.push({ model: m.model, object: g });
@@ -2537,6 +2547,8 @@ export class World3dService {
         this.scene.add(icon);
         this.groupAdd(m.moduleId, icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
+        const target = this.barrierTargets.get(`module:${m.moduleId}`);
+        if (target) this.barrierTargets.set(target.id, { ...target, adornments: [icon] });
       }
       if (m.moduleId.startsWith('__market') || m.moduleId === LIBRARY_ID) {
         // Same floating 3D icon as the towers (not a flat emoji), so the skyline reads as one set.
@@ -2564,7 +2576,11 @@ export class World3dService {
         prop.position.x += px;
         prop.position.z += pz;
         prop.rotation.y = x.rotY;
-        this.recordAttachmentFogBounds(x.attachmentId, prop);
+        this.barrierTargets.set(`attachment:${x.attachmentId}`, {
+          id: `attachment:${x.attachmentId}`,
+          nodeId: fogNodeOf(x, x.moduleId),
+          model: prop,
+        });
         shadowed(prop);
         this.scene.add(prop);
         this.groupAdd(x.moduleId, prop);
@@ -2583,7 +2599,6 @@ export class World3dService {
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
       }
-      this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
       if (snow) snowStructures.push(g);
@@ -2608,6 +2623,12 @@ export class World3dService {
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
       this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
+      this.barrierTargets.set(`attachment:${x.attachmentId}`, {
+        id: `attachment:${x.attachmentId}`,
+        nodeId: fogNodeOf(x, x.moduleId),
+        model: g,
+        adornments: [spr],
+      });
     }
 
     /** Flames of the cemetery's lampposts and lanterns (world position), for `startGraveLights`. */
@@ -2725,6 +2746,16 @@ export class World3dService {
       this.npcs.push({ ctl, spot, top });
       this.groupAdd(this.groupKey(spot.moduleId), model);
       this.scene.add(model);
+      if (
+        spot.role === 'keeper' &&
+        layout.modules.some(m => m.moduleId === spot.moduleId && this.isNpcChallenge(m))
+      ) {
+        this.barrierTargets.set(`module:${spot.moduleId}`, {
+          id: `module:${spot.moduleId}`,
+          nodeId: spot.moduleId,
+          model,
+        });
+      }
     }
 
     // Tumbleweeds with wind (desert only, ambience: no collision, no seed)
@@ -3648,11 +3679,10 @@ export class World3dService {
   refreshVisibility(): void {
     if (!this.callbacks || !this.layout) return;
 
-    // Every stretch stays visible and the road stays walkable: the fog marks the blocked nodes
-    // instead of walling the way to them.
+    // Every stretch and road stays walkable; only node architecture receives a cosmetic seal.
     for (const [, objs] of this.groups) {
       for (const o of objs) {
-        if (o.visible) continue;
+        if (o.visible || this.nodeBarriers?.isConcealed(o)) continue;
         if (this.booted && !this.grow.some(g => g.o === o)) {
           o.visible = true;
           const base = o.scale.clone();
@@ -3664,87 +3694,19 @@ export class World3dService {
       }
     }
     this.booted = true;
-    this.layoutFog();
+    this.layoutNodeBarriers();
   }
 
-  /**
-   * Draws the grey fog over each blocked challenge and content attachment, following each node's
-   * own prerequisite rule so an attachment can clear independently. A content attachment centers
-   * its fog on the rendered model and reaches its roof; the archipelago shares the puff recipe.
-   */
-  private layoutFog(): void {
+  /** Cosmetic node seals follow the same independent access rules as the former fog. */
+  private layoutNodeBarriers(): void {
     if (!this.layout || !this.callbacks) return;
-    const anchors = fogAnchorsOf(this.layout, id => this.callbacks!.isOpenNode(id));
-    // One puff per anchor, placed by the recipe the archipelago shares (fog-spots.fogPuffsOf).
-    const clouds = anchors.flatMap(anchor => {
-      const [anchorX, anchorZ] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
-      const bounds = anchor.dense ? undefined : this.attachmentFogBounds.get(anchor.placementId);
-      const spread = anchor.dense ? 2 : Math.max(0.9, bounds?.radius ?? 0);
-      const roof = bounds?.height ?? 0;
-      return fogPuffsOf({
-        x: bounds?.x ?? anchorX,
-        z: bounds?.z ?? anchorZ,
-        dense: anchor.dense,
-        count: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT,
-        seed: anchor.q + anchor.r,
-        phaseSeed: anchor.q,
-        spread,
-        baseY: anchor.dense ? 0.6 : 0.45,
-        heightStep: anchor.dense ? 0.9 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
-        scale: anchor.dense ? 2.6 : Math.max(1.7, spread * 2),
-        scaleStep: anchor.dense ? 0.3 : 0.2,
-      });
-    });
-    this.ensureFogPool(Math.min(clouds.length, FOG_POOL_MAX));
-    this.fogWall.forEach((sprite, index) => {
-      const cloud = clouds[index];
-      if (!cloud) {
-        sprite.visible = false;
-        return;
-      }
-      sprite.userData['bx'] = cloud.bx;
-      sprite.userData['by'] = cloud.by;
-      sprite.userData['bz'] = cloud.bz;
-      sprite.userData['ph'] = cloud.phase;
-      sprite.userData['rotSpeed'] = cloud.rotSpeed;
-      sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
-      // The recipe keeps a dense fog for towers and a lighter one for attachments.
-      sprite.material.opacity = cloud.opacity;
-      sprite.material.color.setHex(FOG_NODE_TINT);
-      sprite.position.set(cloud.bx, cloud.by, cloud.bz);
-      sprite.visible = true;
-    });
-  }
-
-  /** Centers a content node's fog on its rendered model and reaches its roof. */
-  private recordAttachmentFogBounds(nodeId: string, model: THREE.Object3D): void {
-    const box = new THREE.Box3().setFromObject(model);
-    if (box.isEmpty()) return;
-    this.attachmentFogBounds.set(nodeId, {
-      x: (box.min.x + box.max.x) / 2,
-      z: (box.min.z + box.max.z) / 2,
-      height: box.max.y - box.min.y,
-      radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.6,
-    });
-  }
-
-  /** Grows the reusable fog pool up to `size` sprites (all sharing one puff texture). */
-  private ensureFogPool(size: number): void {
-    if (this.fogWall.length >= size) return;
-    const tex = this.textures.fogTexture();
-    while (this.fogWall.length < size) {
-      const sprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: tex,
-          transparent: true,
-          depthWrite: false,
-          rotation: (this.fogWall.length * 1.618 * Math.PI) % (Math.PI * 2),
-        }),
-      );
-      sprite.visible = false;
-      this.scene.add(sprite);
-      this.fogWall.push(sprite);
-    }
+    this.nodeBarriers.sync(
+      this.biome,
+      [...this.barrierTargets.values()],
+      id => this.callbacks!.isOpenNode(id),
+      this.effectsOn && !this.reducedMotion,
+    );
+    if (this.biome === 'cyberpunk') this.syncCyberpunkArchitectureFx();
   }
 
   startCelebration(): void {
@@ -3984,25 +3946,11 @@ export class World3dService {
         }
       }
 
-      // Fog animation: gentle swell and slow spin of the fluffy flakes
-      for (const s of this.fogWall) {
-        if (!s.visible) continue;
-        const ph = s.userData['ph'] as number;
-        const rotSpd = (s.userData['rotSpeed'] as number) || 0.02;
-        const k = 1 - Math.exp(-3 * dt);
-        const tx = (s.userData['bx'] as number) + Math.sin(t * 0.35 + ph) * 0.25;
-        const ty = (s.userData['by'] as number) + Math.sin(t * 0.45 + ph * 1.5) * 0.08;
-        const tz = (s.userData['bz'] as number) + Math.cos(t * 0.3 + ph) * 0.2;
-
-        s.material.rotation += rotSpd * dt;
-
-        if (s.position.lengthSq() === 0) s.position.set(tx, ty, tz);
-        else {
-          s.position.x += (tx - s.position.x) * k;
-          s.position.y += (ty - s.position.y) * k;
-          s.position.z += (tz - s.position.z) * k;
-        }
-      }
+      this.nodeBarriers.update(
+        dt,
+        this.camController.camera,
+        this.effectsOn && !this.reducedMotion,
+      );
 
       // Smooth appearance of stretches
       if (this.grow.length) {
@@ -6246,6 +6194,8 @@ export class World3dService {
     this.camController = null;
 
     // Remove independently owned backdrop resources before traversing shared scene assets.
+    this.nodeBarriers?.dispose();
+    this.barrierTargets?.clear();
     this.disposeSnowScenery();
     this.disposeLavaScenery();
     this.lavaSurfaces = [];
@@ -6387,8 +6337,6 @@ export class World3dService {
     this.spinners = [];
     this.floaters = [];
     this.iconFloaters = [];
-    this.fogWall = [];
-    this.attachmentFogBounds.clear();
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();
