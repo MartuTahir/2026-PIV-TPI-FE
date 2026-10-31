@@ -26,13 +26,13 @@ describe('CountBubbleDirective', () => {
   const style = (root: HTMLElement, selector: string): CSSStyleDeclaration =>
     root.querySelector<HTMLElement>(selector)!.style;
 
-  it('fills the danger chip with the kit danger fill and its on-colour text', () => {
+  it('repaints the danger chip with a tint of the accent, its border and the regular text', () => {
     const inline = style(setup(), '.inline');
-    expect(inline.getPropertyValue('--badge-danger-bg').trim()).toBe('var(--accent-danger-fill)');
-    expect(inline.getPropertyValue('--badge-danger-border').trim()).toBe(
-      'var(--accent-danger-fill)',
+    expect(inline.getPropertyValue('--badge-danger-bg').trim()).toBe(
+      'color-mix(in srgb, var(--accent-primary) 30%, var(--bg-surface))',
     );
-    expect(inline.getPropertyValue('--badge-danger-text').trim()).toBe('var(--on-accent-danger)');
+    expect(inline.getPropertyValue('--badge-danger-border').trim()).toBe('var(--accent-primary)');
+    expect(inline.getPropertyValue('--badge-danger-text').trim()).toBe('var(--text-primary)');
   });
 
   it('keeps the count in the flow unless it is pinned to a corner', () => {

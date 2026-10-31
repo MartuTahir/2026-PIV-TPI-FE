@@ -326,3 +326,15 @@ generic-radio-group.radio-columns .tpi-radio-group.is-horizontal {
   order: -1;
   color: var(--accent-success);
 }
+
+/* Count bubble: round with one digit, and the regular badge text in a compact height. The badge
+   markup is the kit's, so this cannot live in the directive. ui-kit#177 */
+generic-badge[appCountBubble] .tpi-badge {
+  box-sizing: border-box;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}

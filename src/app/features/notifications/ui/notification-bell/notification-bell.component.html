@@ -15,7 +15,7 @@
   >
     <generic-icon name="bell" [size]="18" />
     @if (service.unreadCount() > 0) {
-      <generic-badge tone="danger" size="sm" appCountBubble corner>
+      <generic-badge tone="danger" appCountBubble corner>
         {{ service.badgeLabel() }}
       </generic-badge>
     }
