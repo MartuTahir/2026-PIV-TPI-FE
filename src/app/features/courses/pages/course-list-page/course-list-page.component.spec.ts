@@ -201,16 +201,6 @@ class CoursesServiceStub {
     >;
   }
 
-  getAllMyCohortsResource(): ResourceRef<CourseCohortItem[] | undefined> {
-    return {
-      value: () => this.mockCohortsSignal()?.content,
-      hasValue: () => this.mockCohortsSignal() !== undefined,
-      isLoading: this.isLoadingSignal,
-      error: this.errorSignal,
-      reload: () => true,
-    } as unknown as ResourceRef<CourseCohortItem[] | undefined>;
-  }
-
   getMyCohortsResource(
     _statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     _pageSignal?: () => number,
@@ -634,10 +624,18 @@ describe('CourseListPageComponent', () => {
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
     });
 
-    it('filters visible cohorts when searching', () => {
+    it('shows the server search results', () => {
       expect(component.visibleCohorts().length).toBe(2);
 
       component.search.set('Bases');
+      coursesService.mockCohortsSignal.update(
+        data =>
+          data && {
+            ...data,
+            content: data.content.filter(c => c.courseBaseName === 'Bases de Datos'),
+            totalElements: 1,
+          },
+      );
       fixture.detectChanges();
 
       expect(component.visibleCohorts().length).toBe(1);
@@ -748,7 +746,7 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/roadmap/play', 'cohort-101']);
     });
 
-    it('searches and sorts across all pages and resets the page when searching', () => {
+    it('uses server totals and resets the page when searching', () => {
       coursesService.mockCohortsSignal.set({
         content: Array.from(
           { length: 25 },
@@ -770,8 +768,7 @@ describe('CourseListPageComponent', () => {
       component.search.set('target');
       fixture.detectChanges();
       expect(component.page()).toBe(0);
-      expect(component.visibleCohorts().map(course => course.id)).toEqual(['24']);
-      expect(component.totalElements()).toBe(1);
+      expect(component.totalElements()).toBe(25);
       component.search.set('');
       component.onSortChange('name');
       fixture.detectChanges();

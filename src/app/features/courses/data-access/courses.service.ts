@@ -1,18 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import {
-  EMPTY,
-  catchError,
-  expand,
-  forkJoin,
-  map,
-  Observable,
-  of,
-  reduce,
-  switchMap,
-  throwError,
-} from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService, errorStatus } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
@@ -44,7 +33,6 @@ import {
 import {
   CloneCourseCohortRequest,
   CohortStatus,
-  CourseCohortItem,
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
@@ -330,43 +318,16 @@ export class CoursesService {
   }
 
   /**
-   * Complete list for global search and browser-local access ordering. The current API has no
-   * search/sort contract: follow every server page and expose data only when the list is complete.
-   */
-  getAllMyCohortsResource(
-    status: () => CohortStatus | 'ALL' | undefined,
-  ): ResourceRef<CourseCohortItem[] | undefined> {
-    return rxResource({
-      params: status,
-      stream: ({ params }) => {
-        const loadPage = (page: number): Observable<CourseCohortPageResponse> => {
-          const query = new URLSearchParams({ page: String(page), size: '100' });
-          if (params !== 'ALL') query.set('status', params);
-          return this.httpService.get<CourseCohortPageResponse>(
-            `/course/course-cohorts/me?${query}`,
-            quietOptions(true),
-          );
-        };
-        return loadPage(0).pipe(
-          expand((response, index) =>
-            index + 1 < response.totalPages ? loadPage(index + 1) : EMPTY,
-          ),
-          reduce((items, response) => [...items, ...response.content], [] as CourseCohortItem[]),
-        );
-      },
-    });
-  }
-
-  /**
    * Declarative query resource to fetch the cohorts of the authenticated user
    * (any role, see {@link getMyCohorts}).
-   * Dynamically tracks signal reads for status, page, and size.
+   * Dynamically tracks signal reads for status, page, size, and server-side search.
    * `quiet` skips the global toast for a screen that shows the load error itself.
    */
   getMyCohortsResource(
     statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     pageSignal?: () => number,
     sizeSignal?: () => number,
+    searchSignal?: () => string,
     options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
     return this.httpService.resource<CourseCohortPageResponse>(() => {
@@ -379,6 +340,8 @@ export class CoursesService {
       if (status && status !== 'ALL') {
         params.set('status', status);
       }
+      const search = searchSignal?.().trim();
+      if (search) params.set('search', search);
       return {
         url: `/course/course-cohorts/me?${params.toString()}`,
         ...quietOptions(options.quiet),
