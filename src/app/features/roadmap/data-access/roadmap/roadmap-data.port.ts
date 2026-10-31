@@ -249,6 +249,16 @@ export abstract class RoadmapDataPort {
   abstract removeRelation(courseCohortId: string, relationId: string): Observable<void>;
 
   /**
+   * Replaces the relation types the student does not see — mirrors PUT
+   * /roadmaps/{roadmapId}/hidden-relation-types (HU-65 CA3). Hiding `REQUIRES` only changes the
+   * drawing, not the unlock.
+   */
+  abstract setHiddenRelationTypes(
+    courseCohortId: string,
+    types: readonly CatalogRelationType[],
+  ): Observable<void>;
+
+  /**
    * Replaces the rules of a unit — mirrors PATCH /sections/{sectionId}/rules: saves the mode and
    * leaves exactly `prerequisiteSectionIds` as the units to complete (every mandatory node passed)
    * before entering it. Fails with 400 if a unit is not in the same roadmap and with 409 if it

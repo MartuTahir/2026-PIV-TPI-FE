@@ -26,9 +26,17 @@
           @if (item.hidden) {
             <span class="legend-hidden">{{ 'courseMap.hiddenEdge' | t }}</span>
           }
+          <generic-switch
+            [checked]="item.hidden"
+            [label]="'courseMap.hideTypeFromStudent' | t"
+            (checkedChange)="toggleHiddenType(item.type, $event)"
+          />
         </li>
       }
     </ul>
+    @if (requiresHidden()) {
+      <p class="legend-note" role="status">{{ 'courseMap.requiresHiddenNote' | t }}</p>
+    }
     <!-- What a circle means, written: the glyph alone is not a label. -->
     <ul class="map-legend" [attr.aria-label]="'courseMap.legendKinds' | t">
       @for (kind of kindLegend(); track kind.key) {

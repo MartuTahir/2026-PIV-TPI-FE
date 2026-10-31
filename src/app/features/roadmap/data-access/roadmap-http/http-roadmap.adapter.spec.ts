@@ -1573,6 +1573,19 @@ describe('HttpRoadmapAdapter', () => {
       expect(done).toBe(true);
     });
 
+    it('replaces the hidden relation types with PUT, in the wire values', () => {
+      readRoadmapFirst();
+      let done = false;
+
+      adapter
+        .setHiddenRelationTypes('c-1', ['REQUIRES', 'RELATED_TO'])
+        .subscribe(() => (done = true));
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/hidden-relation-types');
+      expect(httpService.lastBody).toEqual({ hiddenTypes: ['requires', 'related_to'] });
+      expect(done).toBe(true);
+    });
+
     it('refuses requires before calling the API: it comes from the rules', () => {
       readRoadmapFirst();
       let error: unknown;

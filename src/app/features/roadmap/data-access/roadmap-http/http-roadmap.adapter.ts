@@ -34,6 +34,7 @@ import {
   NodeDetail,
   NodeRules,
   RuleGroup,
+  CatalogRelationType,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -1164,6 +1165,34 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations/${encodeURIComponent(relationId)}`,
       )
       .pipe(this.fail('removeRelation'));
+  }
+
+  /** PUT /roadmaps/{roadmapId}/hidden-relation-types: the full list of hidden types replaces the old one. */
+  override setHiddenRelationTypes(
+    courseCohortId: string,
+    types: readonly CatalogRelationType[],
+  ): Observable<void> {
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'setHiddenRelationTypes',
+            404,
+            'roadmap.not-found-by-id',
+            courseCohortId,
+          ),
+      );
+    }
+    // The case converter turns `hiddenTypes` into `hidden_types` on the wire.
+    return this.http
+      .put<unknown>(`${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/hidden-relation-types`, {
+        hiddenTypes: types.map(type => CATALOG_TO_WIRE_RELATION[type]),
+      })
+      .pipe(
+        map(() => undefined),
+        this.fail('setHiddenRelationTypes'),
+      );
   }
 
   /** Unit rules (PATCH /sections/{sectionId}/rules): the units to complete before this one. */

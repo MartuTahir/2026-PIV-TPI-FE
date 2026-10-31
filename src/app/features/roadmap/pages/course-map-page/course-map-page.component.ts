@@ -2166,6 +2166,23 @@ export class CourseMapPageComponent {
   });
 
   /**
+   * Hides or shows one relation type for the student: replaces the whole list, then re-reads the
+   * graph so the map draws the new state. The two clicks of a fast teacher cannot overwrite each
+   * other because the list is rebuilt from the graph that came back.
+   */
+  toggleHiddenType(type: CatalogRelationType, hide: boolean): void {
+    const hidden = new Set(this.graphView()?.hiddenTypes ?? []);
+    if (hide) hidden.add(type);
+    else hidden.delete(type);
+    this.store.setHiddenRelationTypes([...hidden], () => this.graphTick.update(tick => tick + 1));
+  }
+
+  /** `REQUIRES` hidden changes only the drawing: the unlock keeps working. */
+  readonly requiresHidden = computed(
+    () => this.graphView()?.hiddenTypes.includes('REQUIRES') ?? false,
+  );
+
+  /**
    * The units the map draws, with the roman numeral each circle carries: the legend names the unit
    * and its identifier, so a unit is never just a colour in the toolbar either.
    */

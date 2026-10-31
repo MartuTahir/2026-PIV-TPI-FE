@@ -17,6 +17,7 @@ import {
   NodeMaterial,
   UnlockedNodeDetail,
   NodeRules,
+  CatalogRelationType,
   PrerequisiteMode,
   RuleGroup,
   Progress,
@@ -677,6 +678,14 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     roadmap.relations = (roadmap.relations ?? []).filter(relation => relation.id !== relationId);
     this.save(roadmap);
+    return of(void 0);
+  }
+
+  /** The in-memory roadmap keeps no hidden types: the call is accepted and changes nothing. */
+  setHiddenRelationTypes(
+    _courseCohortId: string,
+    _types: readonly CatalogRelationType[],
+  ): Observable<void> {
     return of(void 0);
   }
 
