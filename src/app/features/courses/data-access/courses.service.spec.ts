@@ -114,6 +114,56 @@ describe('CoursesService', () => {
     service = TestBed.inject(CoursesService);
   });
 
+  it('loads every page before exposing the global course collection', () => {
+    const url = '/course/course-cohorts/me?';
+    httpService.getResponses.set(
+      url + 'page=0&size=100&status=ACTIVE',
+      of({
+        content: [{ id: 'first' }],
+        page: 0,
+        totalPages: 2,
+      }),
+    );
+    httpService.getResponses.set(
+      url + 'page=1&size=100&status=ACTIVE',
+      of({
+        content: [{ id: 'last' }],
+        page: 1,
+        totalPages: 2,
+      }),
+    );
+    const collection = TestBed.runInInjectionContext(() =>
+      service.getAllMyCohortsResource(() => 'ACTIVE'),
+    );
+    TestBed.tick();
+
+    expect(collection.value()?.map(item => item.id)).toEqual(['first', 'last']);
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('reports a later page failure instead of exposing an incomplete collection', () => {
+    const url = '/course/course-cohorts/me?';
+    httpService.getResponses.set(
+      url + 'page=0&size=100&status=ACTIVE',
+      of({
+        content: [{ id: 'first' }],
+        page: 0,
+        totalPages: 2,
+      }),
+    );
+    httpService.getResponses.set(
+      url + 'page=1&size=100&status=ACTIVE',
+      throwError(() => new Error('offline')),
+    );
+    const collection = TestBed.runInInjectionContext(() =>
+      service.getAllMyCohortsResource(() => 'ACTIVE'),
+    );
+    TestBed.tick();
+
+    expect(collection.error()).toBeDefined();
+    expect(collection.hasValue()).toBe(false);
+  });
+
   it('queries an institution by name', () => {
     service.getInstitutionByName('Universidad Tecnológica Nacional').subscribe();
 

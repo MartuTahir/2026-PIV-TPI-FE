@@ -201,6 +201,16 @@ class CoursesServiceStub {
     >;
   }
 
+  getAllMyCohortsResource(): ResourceRef<CourseCohortItem[] | undefined> {
+    return {
+      value: () => this.mockCohortsSignal()?.content,
+      hasValue: () => this.mockCohortsSignal() !== undefined,
+      isLoading: this.isLoadingSignal,
+      error: this.errorSignal,
+      reload: () => true,
+    } as unknown as ResourceRef<CourseCohortItem[] | undefined>;
+  }
+
   getMyCohortsResource(
     _statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     _pageSignal?: () => number,
@@ -598,7 +608,19 @@ describe('CourseListPageComponent', () => {
     });
 
     it('updates selectedTab and resets page to 0 when onTabChange is called', () => {
-      component.page.set(2);
+      const current = coursesService.mockCohortsSignal();
+      coursesService.mockCohortsSignal.set({
+        content: Array.from(
+          { length: 25 },
+          (_, index) => ({ ...current?.content[0], id: String(index) }) as CourseCohortItem,
+        ),
+        page: 0,
+        size: 10,
+        totalElements: 25,
+        totalPages: 3,
+      });
+      component.goToPage(2);
+      expect(component.page()).toBe(2);
       component.onTabChange('DRAFT');
 
       expect(component.selectedTab()).toBe('DRAFT');
@@ -726,9 +748,48 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/roadmap/play', 'cohort-101']);
     });
 
+    it('searches and sorts across all pages and resets the page when searching', () => {
+      coursesService.mockCohortsSignal.set({
+        content: Array.from(
+          { length: 25 },
+          (_, index) =>
+            ({
+              id: String(index),
+              courseBaseName: index === 24 ? 'AAA target' : `Course ${index}`,
+              status: 'ACTIVE',
+            }) as CourseCohortItem,
+        ),
+        page: 0,
+        size: 10,
+        totalElements: 25,
+        totalPages: 3,
+      });
+      fixture.detectChanges();
+      component.goToPage(2);
+      expect(component.page()).toBe(2);
+      component.search.set('target');
+      fixture.detectChanges();
+      expect(component.page()).toBe(0);
+      expect(component.visibleCohorts().map(course => course.id)).toEqual(['24']);
+      expect(component.totalElements()).toBe(1);
+      component.search.set('');
+      component.onSortChange('name');
+      fixture.detectChanges();
+      expect(component.visibleCohorts()[0].id).toBe('24');
+      expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    });
+
     it('moves to the requested page and keeps the index within bounds', () => {
       coursesService.mockCohortsSignal.set({
-        content: [],
+        content: Array.from(
+          { length: 25 },
+          (_, index) =>
+            ({
+              id: String(index),
+              courseBaseName: `Course ${index}`,
+              status: 'ACTIVE',
+            }) as CourseCohortItem,
+        ),
         page: 0,
         size: 10,
         totalElements: 25,
@@ -986,16 +1047,14 @@ describe('CourseListPageComponent', () => {
 
     it('paginates through the shared pagination previous and next buttons', () => {
       coursesService.mockCohortsSignal.set({
-        content: [
-          {
-            id: 'cohort-101',
-            courseBaseName: 'Programación IV',
-            status: 'ACTIVE',
-            startDate: '2026-03-01',
-            endDate: '2026-07-15',
-            professorRole: 'PROFESSOR',
-          },
-        ],
+        content: Array.from({ length: 25 }, (_, index) => ({
+          id: `cohort-${index}`,
+          courseBaseName: `Course ${index}`,
+          status: 'ACTIVE',
+          startDate: '2026-03-01',
+          endDate: '2026-07-15',
+          professorRole: 'PROFESSOR',
+        })),
         page: 0,
         size: 10,
         totalElements: 25,

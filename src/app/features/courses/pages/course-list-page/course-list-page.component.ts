@@ -317,7 +317,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
             </div>
           }
 
-          @if (totalPages() > 1 && visibleCohorts().length > 0) {
+          @if (!isLoading() && !error() && totalPages() > 1) {
             <generic-pagination
               class="pagination"
               [page]="page()"
@@ -569,6 +569,11 @@ export class CourseListPageComponent {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
+  private readonly teacherPage = signal(0);
+  private readonly teacherCohorts = this.service.getAllMyCohortsResource(() =>
+    this.isStudentView() ? undefined : this.facade.selectedTab(),
+  );
+
   /** Cohorts shown on the student cards: active and archived ones. */
   private readonly studentCohorts = computed(() =>
     this.isStudentView()
@@ -634,6 +639,12 @@ export class CourseListPageComponent {
   });
 
   constructor() {
+    effect(() => {
+      this.search();
+      this.sort();
+      this.facade.selectedTab();
+      untracked(() => this.teacherPage.set(0));
+    });
     effect(() => {
       const isStudent = this.isStudentView();
       untracked(() => {
@@ -706,13 +717,19 @@ export class CourseListPageComponent {
   }
 
   readonly selectedTab = this.facade.selectedTab;
-  readonly page = this.facade.page;
+  readonly page = computed(() => (this.isStudentView() ? this.facade.page() : this.teacherPage()));
   readonly pageSize = this.facade.pageSize;
   readonly cohorts = this.facade.cohorts;
-  readonly totalElements = this.facade.totalElements;
-  readonly totalPages = this.facade.totalPages;
-  readonly isLoading = this.facade.isLoading;
-  readonly error = this.facade.error;
+  readonly totalElements = computed(() =>
+    this.isStudentView() ? this.facade.totalElements() : this.filteredCohorts().length,
+  );
+  readonly totalPages = computed(() => Math.ceil(this.totalElements() / this.pageSize()));
+  readonly isLoading = computed(() =>
+    this.isStudentView() ? this.facade.isLoading() : this.teacherCohorts.isLoading(),
+  );
+  readonly error = computed(() =>
+    this.isStudentView() ? this.facade.error() : this.teacherCohorts.error(),
+  );
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
@@ -748,8 +765,8 @@ export class CourseListPageComponent {
     ];
   });
 
-  readonly visibleCohorts = computed(() => {
-    let list = this.cohorts();
+  private readonly filteredCohorts = computed(() => {
+    let list = this.teacherCohorts.hasValue() ? this.teacherCohorts.value() : [];
     const query = this.search().trim().toLowerCase();
     if (query.length > 0) {
       list = list.filter(cohort => {
@@ -782,6 +799,11 @@ export class CourseListPageComponent {
       }
     }
     return list;
+  });
+
+  readonly visibleCohorts = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.filteredCohorts().slice(start, start + this.pageSize());
   });
 
   onSortChange(value: string): void {
@@ -830,14 +852,17 @@ export class CourseListPageComponent {
   }
 
   onTabChange(tabId: string): void {
+    this.teacherPage.set(0);
     this.facade.setTab(tabId as CohortStatus | 'ALL');
   }
 
   goToPage(page: number): void {
-    this.facade.goToPage(page);
+    if (this.isStudentView()) this.facade.goToPage(page);
+    else if (page >= 0 && page < this.totalPages()) this.teacherPage.set(page);
   }
 
   reloadCohorts(): void {
+    this.teacherCohorts.reload();
     this.facade.reload();
   }
 
