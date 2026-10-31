@@ -190,7 +190,7 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(deepLink?.getAttribute('target')).toBeNull();
   });
 
-  it('sends the telegram docente fields when the form is saved', async () => {
+  it('sends the Telegram fields when the form is saved', async () => {
     let payload: UpdateExternalGroupRequest | undefined;
     const service = TestBed.inject(ExternalGroupsService);
     service.save = (courseId, update): Observable<ExternalGroupView> => {

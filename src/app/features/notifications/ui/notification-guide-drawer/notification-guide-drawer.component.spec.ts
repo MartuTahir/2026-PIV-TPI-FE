@@ -31,6 +31,8 @@ describe('NotificationGuideDrawerComponent', () => {
     expect(component.tabs().map(tab => tab.id)).toEqual(['personal']);
     expect(component.activeTab()).toBe('personal');
     expect(host().textContent).toContain('Esto es un chat privado');
+    expect(component.steps().length).toBe(3);
+    expect(host().textContent).not.toContain('Discord');
     expect(host().textContent).not.toContain('Agregá el bot de la facultad');
     expect(host().textContent).not.toContain('Mirá tus invitaciones');
     expect(host().textContent).not.toContain('1:1');

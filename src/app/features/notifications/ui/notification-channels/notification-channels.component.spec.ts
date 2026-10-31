@@ -117,6 +117,7 @@ describe('NotificationChannelsComponent', () => {
 
   it('shows telegram channel and sound alerts with one row per category', () => {
     expect(host().querySelectorAll('.integration-card').length).toBe(2);
+    expect(host().textContent).toContain('Vinculado');
     // The technical chat id is intentionally not shown in the integration card.
     expect(host().textContent).not.toContain('123***789');
     expect(host().textContent).toContain('Alertas Sonoras');

@@ -127,6 +127,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "Não encontramos essa mensagem. Pode ter sido removido; atualize a conversa.",
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "Esta mensagem está sob retenção e não pode ser editada nem excluída. Consulte um administrador se precisar alterá-la.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Sua solicitação de mensagem continua aguardando a resposta da outra pessoa. Você não pode escrever mais até ela aceitar.",
+      "NOTIFICATIONS_CHAT_REQUEST_DECLINED": "Não foi possível enviar a mensagem porque a pessoa recusou sua solicitação.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "Não encontramos essa solicitação de mensagem. Pode já ter sido resolvido; atualize a lista.",
       "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "Essa solicitação já foi aceita, então não pode ser rejeitada. Se você não quiser receber mensagens dessa pessoa, pode bloqueá-la.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "Não encontramos essa pessoa. Confira o nome ou a matrícula e tente de novo.",
@@ -356,7 +357,7 @@
       "COURSE_SECTION_NESTING_NOT_ALLOWED": "As subseções podem ser aninhadas até {{ max }} níveis.",
       "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "Você não pode alterar seu próprio papel nem se desligar do curso.",
       "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Seu papel não permite fazer essa mudança neste participante.",
-      "COURSE_LAST_TITULAR_PROFESSOR": "O curso precisa ter pelo menos um professor titular ativo.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "O curso precisa ter pelo menos um responsável ativo: um Gestor ou um Professor com permissão de edição.",
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "O professor já está nesse estado. Recarregue a lista.",
       "COURSE_ENROLLMENT_INVALID_STATE": "A inscrição já está nesse estado ou não suporta esta alteração. Recarregue a lista.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "O aluno já tem uma matrícula ativa neste curso.",
@@ -1400,6 +1401,10 @@
     }
   },
   "challengeForm": {
+    "titleCheck": {
+      "loading": "Verificando se o título não se repete…",
+      "failed": "Não foi possível verificar se o título já existe."
+    },
     "practical": {
       "title": "Configuração do desafio prático",
       "preparing": "Preparando conteúdo…",
@@ -1415,6 +1420,7 @@
     },
     "createTitle": "Criar desafio",
     "createSubtitle": "Defina os parâmetros acadêmicos e de configuração do enunciado.",
+    "inheritedTitleHint": "Vem do nome do nó. Se você alterá-lo, o nó adotará este título ao voltar.",
     "editTitle": "Edição de desafio",
     "editSubtitle": "Revise os dados e salve as alterações do desafio.",
     "viewTitle": "Detalhe do desafio",
@@ -1497,6 +1503,7 @@
       "opensAfterDeadline": "A abertura deve ser anterior ao prazo.",
       "titleRequired": "O título é obrigatório e não pode ficar vazio.",
       "titleTooLong": "O título não pode exceder 100 caracteres.",
+      "titleDuplicate": "Já existe um desafio com este título. Escolha outro.",
       "descriptionTooLong": "A descrição não pode exceder 500 caracteres.",
       "typeRequired": "Selecione um tipo de desafio válido.",
       "difficultyRequired": "Selecione uma dificuldade válida.",
@@ -7674,6 +7681,10 @@
       "emptyDescription": "Ainda não há mensagens nesta conversa.",
       "readOnlyTitle": "Somente leitura",
       "readOnlyNotice": "Você não pode enviar mensagens nesta conversa.",
+      "requestPendingTitle": "Solicitação pendente",
+      "requestPendingNotice": "Ainda não aceitaram sua solicitação. Você poderá escrever quando aceitarem.",
+      "requestDeclinedTitle": "Solicitação recusada",
+      "requestDeclinedNotice": "A pessoa recusou sua solicitação, então você não pode enviar mais mensagens.",
       "sendError": "A mensagem não pôde ser enviada.",
       "inputLabel": "Mensagem",
       "placeholder": "Escreva uma mensagem...",
@@ -7715,6 +7726,8 @@
         "admin": "Administrador"
       },
       "unknownPerson": "Pessoa",
+      "requestPending": "Pendente",
+      "requestDeclined": "Recusada",
       "loading": "Carregando conversas…",
       "error": {
         "title": "Não foi possível carregar seus bate-papos",
@@ -7854,6 +7867,9 @@
       "createGroup": "Criar grupo",
       "sent": "Você enviou uma solicitação para {{ name }}",
       "empty": "Não há participantes com esse nome.",
+      "hint": "Selecione as pessoas que deseja adicionar ao grupo. Para escrever para uma só, use Escrever.",
+      "selected": "Selecionados ({{ count }})",
+      "remove": "Remover {{ name }}",
       "searching": "Pesquisando pessoas…"
     },
     "firstMessage": {
@@ -8075,8 +8091,12 @@
       "loading": "Carregando nota de voz…",
       "loadFailed": "Não conseguimos carregar a nota de voz. Tente novamente.",
       "missing": "A nota de voz não está mais disponível.",
+      "play": "Reproduzir nota de voz",
+      "pause": "Pausar nota de voz",
       "playerLabel": "Player da nota de voz de {{ time }}",
       "previewLabel": "Reproduzir a nota de voz gravada",
+      "previewPlay": "Reproduzir a nota de voz gravada",
+      "previewPause": "Pausar a nota de voz gravada",
       "noPlayer": "Seu navegador não consegue reproduzir notas de voz.",
       "errorTitle": "Não é possível enviar a nota de voz",
       "errors": {
@@ -15963,8 +15983,8 @@
       "clonedTitle": "Curso clonado",
       "activatedTitle": "Curso ativado",
       "activateErrorTitle": "Não foi possível ativar o curso",
-      "activateHelpAi": "Revise a lista e a calibração antes de tentar de novo.",
-      "activateHelp": "Revise a lista antes de tentar de novo.",
+      "activateHelpAi": "Verifique se a calibração da IA continua aprovada antes de tentar de novo.",
+      "activateHelp": "Toque em «Ativar curso» para revisar os requisitos e tente de novo.",
       "archivedTitle": "Curso arquivado",
       "archivedBody": "O curso ficou arquivado e em somente leitura.",
       "archiveErrorTitle": "Não foi possível arquivar o curso",
@@ -15978,11 +15998,10 @@
       "requirementState": {
         "met": "Cumprido",
         "unmet": "Falta",
-        "checking": "Verificando…",
-        "unknown": "Não foi possível verificar"
+        "checking": "Verificando…"
       },
       "requirements": {
-        "roster": "A lista deve ter pelo menos um aluno ativo.",
+        "saved": "As configurações não têm alterações sem salvar.",
         "calibration": "A calibração da IA deve estar aprovada."
       },
       "activate": "Ativar curso",
@@ -15992,7 +16011,6 @@
       "aiSwitch": "Usar IA",
       "aiBlocked": "Para ativar o curso, a calibração da IA deve estar aprovada.",
       "aiBlockedActive": "Para habilitar a IA em um curso ativo, a calibração da IA deve ser aprovada.",
-      "activateUnsaved": "Salve ou descarte as alterações antes de ativar o curso.",
       "aiEnabled": "IA habilitada",
       "aiDisabled": "IA desativada",
       "authoringSwitch": "Permitir autoria de práticos com IA",
@@ -16000,8 +16018,7 @@
       "authoringNeedsAiHint": "A autoria foi salva; para usá-la, ative a IA do curso.",
       "activateModalTitle": "Ativar curso",
       "activateModalSubtitle": "Esta ação habilitará o curso e gerará seu código de convite.",
-      "activateQuestionAi": "Você confirma que a lista e a calibração estão prontas para ativar",
-      "activateQuestion": "Você confirma que a lista está pronta para ativar",
+      "activateQuestion": "Você confirma que deseja ativar",
       "activatingAria": "Ativando curso",
       "activating": "Ativando...",
       "confirmActivation": "Confirmar ativação",
@@ -16115,17 +16132,7 @@
         "cancel": "Continuar editando"
       },
       "aiRequested": "Pedido de IA registrado. A IA liga sozinha quando a calibração estiver ativa.",
-      "aiRequestOnSave": "Sem uma calibração aprovada, ao salvar registra-se o pedido de IA e ela se liga quando a calibração ficar ativa.",
-      "activationReadiness": {
-        "title": "Status dos requisitos para ativação",
-        "description": "Revise as condições prévias antes de passar a coorte ao estado Ativo.",
-        "datesValid": "Intervalo de datas da cursada configurado",
-        "datesInvalid": "Faltam definir datas de início e fim válidas",
-        "calibrationApproved": "Calibração de IA aprovada",
-        "calibrationPending": "Calibração de IA pendente de aprovação",
-        "calibrationNotRequired": "Calibração de IA não necessária (IA desativada)",
-        "rosterInfo": "Lista de alunos (opcional para ativar)"
-      }
+      "aiRequestOnSave": "Sem uma calibração aprovada, ao salvar registra-se o pedido de IA e ela se liga quando a calibração ficar ativa."
     },
     "settingsForm": {
       "identification": "Identificação",
@@ -21374,7 +21381,7 @@
     "backSection": "← Unidade",
     "nextDetail": "Próximo: detalhe →",
     "detailIntro": "Conte-nos sobre o nó",
-    "name": "Nome",
+    "name": "Nome do nó",
     "namePlaceholder": "Nome de exibição (2 a 80 caracteres)…",
     "nameRange": "Entre {{ min }} e {{ max }} caracteres.",
     "description": "Descrição",
@@ -21704,6 +21711,9 @@
     },
     "defaultHeading": "Editar",
     "title": "Título",
+    "nodeName": "Nome do nó",
+    "nodeNameHint": "É o nome que os estudantes veem no mapa do roteiro.",
+    "linkedChallengeNameHint": "Pega o título do desafio ao vinculá-lo; você pode alterá-lo.",
     "titlePlaceholder": "Nome ou título...",
     "titleLength": "O nome deve ter entre {{ min }} e {{ max }} caracteres.",
     "titleRequired": "Escreva um título para poder salvar.",
@@ -25849,7 +25859,7 @@
       }
     },
     "invitations": {
-      "lead": "Convites para os grupos Telegram e Discord dos seus cursos. Cada grupo é aceito ou rejeitado separadamente.",
+      "lead": "Convites para os grupos Telegram dos seus cursos. Cada grupo é aceito ou rejeitado separadamente.",
       "what": "O que é um convite",
       "telegramTitle": "Grupo do Telegram de {{ course }}",
       "discordTitle": "Servidor do Discord de {{ course }}",
@@ -26066,11 +26076,11 @@
         },
         "send": {
           "step1Title": "1. Escolha o curso",
-          "step1Desc": "Em Convites você escolhe o curso. Lá você vê se o grupo Telegram e o servidor Discord estão prontos.",
+          "step1Desc": "Em Convites você escolhe o curso. Lá você vê se o grupo Telegram está pronto.",
           "step2Title": "2. Salve o link",
           "step2Desc": "Quando você colar um novo link e tocar em Salvar grupos, avisamos os alunos desse curso.",
           "step3Title": "3. Cada um responde",
-          "step3Desc": "O convite chega a cada aluno separadamente. Aceitar abre o Telegram ou o Discord. Rejeitar não o inclui no grupo.",
+          "step3Desc": "O convite chega a cada aluno separadamente. Aceitar abre o Telegram. Rejeitar não o inclui no grupo.",
           "step4Title": "4. As notas não vão para o grupo",
           "step4Desc": "Entrar no grupo não envia notas nem mensagens privadas. Isso chega ao chat pessoal, se você o vinculou em Configuração de canais."
         }
@@ -26087,7 +26097,7 @@
         "step1Desc": "Na aba Convites você verá o grupo do Telegram de cada curso em que você está.",
         "step2Title": "2. Entre no Telegram",
         "step2Desc": "Aceite, abra o Telegram e envie seu pedido de entrada. Seu professor aprova no grupo.",
-        "step3Title": "3. Suas anotações não vão para o grupo",
+        "step3Title": "3. Suas notas não vão para o grupo",
         "step3Desc": "Entrar no grupo não envia para lá as notas nem as mensagens privadas. Para recebê-las, vincule seu chat em Configuração de canais."
       },
       "telegram": {
@@ -26115,10 +26125,8 @@
         "step1Desc": "O grupo do curso é lido por todos os alunos. Aqui você vincula um chat só seu: as notas, as mensagens e o resto chegam a você, não ao grupo.",
         "step2Title": "2. Telegram",
         "step2Desc": "Em Configuração de canais, toque em Vincular Telegram e depois em Abrir no Telegram. No app, pressione Iniciar antes que o link expire.",
-        "step3Title": "3. Discord",
-        "step3Desc": "Toque em Vincular Discord, autorize sua conta e cole o endereço da página para a qual o Discord redireciona você.",
-        "step4Title": "4. Escolha o que deseja receber",
-        "step4Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado ou Sistema em cada canal. O sininho da web os recebe sempre."
+        "step3Title": "3. Escolha o que deseja receber",
+        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado ou Sistema em cada canal. O sininho da web os recebe sempre."
       },
       "alerts": {
         "step1Title": "1. Avisos se o curso esfriar",
@@ -26164,8 +26172,24 @@
       "validationError": "Confira os valores: os dias devem estar entre 1 e 90, e a porcentagem entre 1 e 100."
     }
   },
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Nome do nó",
+        "step1": "O nome do nó é o que os estudantes veem no mapa do roteiro deste curso.",
+        "step2": "Alterá-lo afeta apenas este nó; não renomeia o desafio no catálogo.",
+        "step3": "Em um nó de desafio, o nome começa com o título do desafio que você vincula; depois você pode alterá-lo."
+      }
+    }
+  },
   "challenges": {
     "help": {
+      "challengeTitle": {
+        "title": "Título do desafio",
+        "step1": "O título do desafio é seu nome no catálogo de desafios.",
+        "step2": "O mesmo desafio pode ser usado em vários nós e cursos, e cada nó tem seu próprio nome.",
+        "step3": "Se você vem de um nó, o título começa com o nome do nó. Ao criar o desafio, o nó recebe este título; se editar um já vinculado, o nó mantém seu nome."
+      },
       "catalog": {
         "title": "Catálogo de Desafios",
         "step1": "O catálogo de desafios reúne os desafios teóricos e práticos que você gerencia, juntamente com suas regras, recompensas e status.",
@@ -26772,7 +26796,9 @@
     "suggestionRole": "Assistente de curso",
     "sources": {
       "title": "Fontes",
-      "page": "pág. {{ page }}"
+      "page": "pág. {{ page }}",
+      "toggleAria": "Ver trechos das fontes",
+      "tooltip": "Ver fontes"
     },
     "chat": {
       "thinking": "O agente está preparando uma resposta…",
@@ -29858,7 +29884,8 @@
       "urlLabel": "Endereço do link",
       "addLink": "Adicionar",
       "invalidUrl": "Use um endereço que comece com https://",
-      "titleLabel": "Título",
+      "titleLabel": "Título do desafio",
+      "challengeTitleHint": "Este é o nome do desafio no catálogo do Motor; você pode reutilizá-lo em outros nós ou cursos.",
       "descriptionLabel": "Descrição",
       "titlePlaceholder": "Título do desafio",
       "descriptionPlaceholder": "Descrição (opcional): o que se pratica, passos, links...",

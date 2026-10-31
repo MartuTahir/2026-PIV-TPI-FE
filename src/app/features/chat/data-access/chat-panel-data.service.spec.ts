@@ -59,6 +59,11 @@ class HttpGenericServiceStub {
 class ChatServiceStub {
   reloadCalls = 0;
   unreadCalls = 0;
+  sentCalls = 0;
+  sentMessageRequests = (): Observable<{ content: never[]; totalElements: number }> => {
+    this.sentCalls += 1;
+    return of({ content: [], totalElements: 0 });
+  };
   markReadCalls: string[] = [];
   markReadHandler: (channelId: string) => Observable<unknown> = (): Observable<unknown> => of({});
   openRequests: OpenConversationRequest[] = [];
@@ -456,6 +461,14 @@ describe('ChatPanelDataService', () => {
     expect(service.conversations()).toBe(conversationsBefore);
     expect(service.groupChannels()).toBe(channelsBefore);
     expect(chatStub.reloadCalls).toBe(reloadsBefore);
+  });
+
+  it('reads the requests the caller sent with every refresh of the counts', () => {
+    const before = chatStub.sentCalls;
+
+    service.refreshUnread();
+
+    expect(chatStub.sentCalls).toBe(before + 1);
   });
 
   it('stays loading until the last parallel request finishes, then turns ready', () => {

@@ -2041,10 +2041,62 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       courseCohortId: store().courseCohortId(),
       nodeUnitId: section.id,
       returnUrl: router.url,
+      title: 'Parcial',
     });
-    // The challenge title starts empty: the node name is not inherited (it is asked when saving).
-    expect(queryParams).not.toHaveProperty('title');
     expect(queryParams).not.toHaveProperty('type');
+  });
+
+  it('always sends a non-empty node name as the Motor title', () => {
+    asProfessor();
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.addChallenge();
+
+    component.onCreateChallenge(section.id, {
+      title: '  Parcial  ',
+      description: '',
+    });
+
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({ title: 'Parcial' });
+  });
+
+  it('does not send title in queryParams when the node name matches an existing challenge title', () => {
+    asProfessor();
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const pool = component.challengePoolStore as unknown as {
+      catalog: {
+        set: (catalog: ChallengePoolCatalog) => void;
+      };
+    };
+    pool.catalog.set({
+      THEORETICAL: { status: 'empty', challenges: [] },
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'chal-1',
+            type: 'PRACTICAL',
+            title: 'Desafío Existente',
+            difficulty: 'MEDIUM',
+            authorId: 'author-1',
+          },
+        ],
+      },
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.addChallenge();
+
+    component.onCreateChallenge(section.id, {
+      title: '  desafío existente  ',
+      description: '',
+      challengeId: 'chal-1',
+    });
+
+    const queryParams = navigate.mock.calls[0]?.[1]?.queryParams as
+      Record<string, unknown> | undefined;
+    expect(queryParams?.['title']).toBeUndefined();
   });
 
   it('keeps sending the modality of an existing challenge node to the creation form', () => {
@@ -2086,7 +2138,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       description: '',
       nodeType: 'practical-challenge',
     });
-    expect(TestBed.inject(NodeDraftStorage).waitingCourseSectionId()).not.toBeNull();
+    expect(TestBed.inject(NodeDraftStorage).waitingSectionIds()).not.toEqual([]);
     first.destroy();
 
     const returned = mount(section.name);
@@ -2381,11 +2433,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(fixture.componentInstance.editing()).toBeNull();
     expect(fixture.componentInstance.wizardDraft()).toMatchObject({
       ...wizard,
+      name: 'Bucles',
       nodeType: 'practical-challenge',
       challengeId: 'motor-new-1',
       difficulty: 'BASIC',
       available: false,
     });
+    expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.wizard?.name).toBe('Bucles');
+    expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.form.title).toBe('Bucles');
   });
 
   it('preserves the assistant target unit while using its host as the return anchor', async () => {
@@ -2400,7 +2455,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const saved = TestBed.inject(NodeDraftStorage).take(section.id);
     expect(saved?.wizard?.sectionId).toBe('another-unit');
     expect(saved?.unitId).toBe(section.id);
-    expect(navigate.mock.calls[0]?.[1]?.queryParams).not.toHaveProperty('title');
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({ title: 'Prueba' });
     await fixture.whenStable();
   });
 
@@ -2637,5 +2692,86 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.detectChanges();
 
     expect(document.body.textContent).toContain('Desafío de otra cátedra');
+  });
+
+  it('keeps the node name when returning from editing its linked challenge, and updates it when choosing a different one', () => {
+    const section = store().sections()[0];
+    vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
+      of({
+        content: [
+          {
+            id: 'challenge-x',
+            title: 'Bucles',
+            description: 'Practicar for',
+            type: 'THEORETICAL',
+            difficulty: 'BASIC',
+            status: 'PUBLISHED',
+          },
+          {
+            id: 'challenge-y',
+            title: 'Recursión',
+            description: 'Practicar recursión',
+            type: 'THEORETICAL',
+            difficulty: 'BASIC',
+            status: 'PUBLISHED',
+          },
+        ],
+      }) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+    );
+
+    // 1. Returning from editing linked challenge X: keeps name 'Ejercicio 3', updates challengeTitle to 'Bucles'
+    TestBed.inject(NodeDraftStorage).save({
+      unitId: section.id,
+      courseSectionId: '',
+      intent: 'challenge',
+      knownIds: [],
+      savedAt: Date.now(),
+      form: {
+        heading: 'roadmapNodes.newChallengeHeading',
+        title: 'Ejercicio 3',
+        description: 'Practicar for',
+        url: '',
+        isMandatory: false,
+        nodeType: 'theoretical-challenge',
+        livesPolicy: 'RECOVERY',
+        challengeId: 'challenge-x',
+      },
+    });
+    TestBed.inject(Location).replaceState('/courses/x', '', {
+      createdChallengeForNode: { nodeUnitId: section.id, challengeId: 'challenge-x' },
+    });
+
+    const fixture = mount(section.name);
+    expect(fixture.componentInstance.editing()?.title).toBe('Ejercicio 3');
+    expect(fixture.componentInstance.editing()?.challengeTitle).toBe('Bucles');
+    expect(fixture.componentInstance.editing()?.challengeId).toBe('challenge-x');
+    fixture.destroy();
+
+    // 2. Returning from creating/choosing a different challenge Y: takes challenge title 'Recursión'
+    TestBed.inject(NodeDraftStorage).save({
+      unitId: section.id,
+      courseSectionId: '',
+      intent: 'challenge',
+      knownIds: [],
+      savedAt: Date.now(),
+      form: {
+        heading: 'roadmapNodes.newChallengeHeading',
+        title: 'Ejercicio 3',
+        description: 'Practicar for',
+        url: '',
+        isMandatory: false,
+        nodeType: 'theoretical-challenge',
+        livesPolicy: 'RECOVERY',
+        challengeId: 'challenge-x',
+      },
+    });
+    TestBed.inject(Location).replaceState('/courses/x', '', {
+      createdChallengeForNode: { nodeUnitId: section.id, challengeId: 'challenge-y' },
+    });
+
+    const fixtureDifferent = mount(section.name);
+    expect(fixtureDifferent.componentInstance.editing()?.title).toBe('Recursión');
+    expect(fixtureDifferent.componentInstance.editing()?.challengeTitle).toBe('Recursión');
+    expect(fixtureDifferent.componentInstance.editing()?.challengeId).toBe('challenge-y');
   });
 });

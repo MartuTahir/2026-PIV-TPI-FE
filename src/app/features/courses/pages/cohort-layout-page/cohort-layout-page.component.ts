@@ -450,7 +450,8 @@ export class CohortLayoutPageComponent {
           const successful = results.filter(r => r.success);
           const failed = results.filter(r => !r.success);
 
-          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
+          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately,
+          // and the participants table of the child route, which loads its own list.
           if (successful.length > 0) {
             this.rosterResource.reload();
             this.facade.loadCohort(cohortId);
