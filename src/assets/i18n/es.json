@@ -2251,6 +2251,12 @@
         "citeHint": "Una presunción o una marca grave necesita al menos dos hechos citados.",
         "removeFact": "Quitar cita",
         "validationHint": "Elegí motivo y gravedad y escribí entre 20 y 2000 caracteres. Por encima de una observación, citá dos hechos distintos. Al confirmar, el alumno verá el fundamento.",
+        "fieldErrors": {
+          "motive": "Elegí el motivo.",
+          "severity": "Elegí la gravedad.",
+          "rationale": "Escribí el fundamento con entre 20 y 2000 caracteres.",
+          "citations": "Citá al menos dos hechos distintos para esta gravedad."
+        },
         "error": "No se pudo guardar la marca",
         "errorDetail": "Revisá el fundamento y los hechos citados, y volvé a intentar.",
         "submit": "Marcar y afirmar",
@@ -11884,7 +11890,11 @@
           "metadataReadOnlyHint": "El nombre y la descripción se definen al crear el parámetro: hoy solo se puede cambiar el valor.",
           "affectedServices": "Servicios afectados",
           "affectedHint": "Microservicios que leen o consumen este parámetro:",
-          "noAffected": "Ningún microservicio consumidor registrado."
+          "noAffected": "Ningún microservicio consumidor registrado.",
+          "namePlaceholder": "Nombre descriptivo del parámetro",
+          "nameRequired": "El nombre no puede estar vacío.",
+          "nameTooLong": "El nombre no puede superar los 100 caracteres.",
+          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su alcance"
         },
         "history": {
           "title": "Historial de {{ key }}",
@@ -12121,6 +12131,20 @@
           "requestErrorTitle": "No se pudo restaurar el valor compartido",
           "forbidden": "No tenés permisos para restaurar el valor compartido de los parámetros.",
           "noOverride": "Este parámetro ya usa el valor compartido: no hay un valor propio de la organización para restaurar."
+        },
+        "delete": {
+          "actionLabel": "Eliminar",
+          "modalTitle": "Eliminar parámetro {{ key }}",
+          "modalMessage": "¿Estás seguro de que deseas eliminar (deprecar) este parámetro?",
+          "affectedWarningTitle": "Impacto en servicios consumidores",
+          "affectedWarningBody": "Los siguientes servicios de la plataforma dependen directamente de este parámetro:",
+          "affectedWarningNotice": "Al dar de baja este parámetro, los servicios consumidores pasan al comportamiento acordado para su ausencia o valor predeterminado.",
+          "noConsumersNotice": "No se registraron microservicios consumidores dependientes de este parámetro.",
+          "confirmButton": "Eliminar parámetro",
+          "cancelButton": "Cancelar",
+          "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
+          "requestErrorTitle": "No se pudo eliminar el parámetro",
+          "forbidden": "No tenés permisos para eliminar parámetros."
         }
       },
       "home": {
@@ -20220,6 +20244,7 @@
     "notOpenBody": "Volvé al desafío y abrilo de nuevo.",
     "statusTitle": "Estado de la app",
     "lastSignal": "Última señal recibida: {{ time }}",
+    "statusStale": "No pudimos actualizar el estado. Mostramos el último que conocemos y seguimos intentando.",
     "requestFailedTitle": "No se pudo pedir el código",
     "requestAnother": "Generar otro código",
     "generate": "Generar código",
@@ -24602,7 +24627,17 @@
       "label": "Punto de partida",
       "placeholder": "Elegí un punto de partida",
       "option": "{{ name }}",
-      "custom": "Personalizada"
+      "custom": "Personalizada",
+      "hint": "Cargá un nivel ya armado y ajustalo a tu gusto. Si cambiás algo, pasa a Personalizada.",
+      "replaceConfirm": {
+        "title": "¿Reemplazar las evaluaciones?",
+        "message": "El punto de partida reemplaza todas las evaluaciones del borrador, y se pierden los cambios que no guardaste.",
+        "confirm": "Reemplazar"
+      }
+    },
+    "conflictNotice": {
+      "title": "La rúbrica cambió mientras la editabas",
+      "body": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, volvé a guardar cuando termines."
     },
     "dimensions": {
       "correctness": "Corrección",
@@ -24618,7 +24653,6 @@
     "saving": "Guardando…",
     "saved": "Rúbrica guardada. Aplica a los intentos nuevos.",
     "saveError": "No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.",
-    "conflict": "La rúbrica cambió mientras la editabas. Cargamos la versión actual: revisala y volvé a guardar.",
     "dimensionHints": {
       "correctness": "Si la solución cumple el enunciado y pasa las pruebas automáticas.",
       "performance": "Cuánto tarda la solución y cuánta memoria usa.",
@@ -24804,7 +24838,6 @@
       "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
       "generic": "Revisá este dato."
     },
-    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.",
     "gradingPlan": {
       "title": "Plan de evaluación",
       "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",
@@ -25624,8 +25657,14 @@
     "saveError": "No se pudieron guardar los cambios",
     "rubricSaveBlocked": "Corregí los problemas de la rúbrica para poder guardarla.",
     "savedFilesRubricPending": "Se guardaron los archivos. La rúbrica sigue con cambios pendientes.",
+    "rubricNotSaved": "La rúbrica no se guardó: tiene problemas marcados en la pestaña Rúbrica.",
     "saveErrorTitle": "No se pudieron guardar los cambios",
-    "draftOutdated": "La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.",
+    "draftRebased": "La plantilla cambió en el servidor desde que empezaste este borrador. Conservamos tus cambios sobre la versión nueva.",
+    "useRepositoryConfirm": {
+      "title": "¿Usar la versión del repositorio?",
+      "message": "Tus cambios en los archivos en conflicto ({{ count }}) se reemplazan por la versión del repositorio. Esta acción no se puede deshacer.",
+      "confirm": "Usar la versión del repositorio"
+    },
     "newFile": "Crear archivo",
     "newFolder": "Crear carpeta",
     "fromTemplate": "Crear a partir de template",
@@ -26455,10 +26494,6 @@
       "emptySubmit": "Escribí tu consulta antes de entregar.",
       "submitted": "Entrega completada"
     },
-    "submitted": {
-      "title": "Entregaste tu consulta",
-      "body": "Se envió la versión actual para su evaluación. El resultado aparece abajo apenas esté listo."
-    },
     "reset": {
       "title": "¿Volvés al texto inicial?",
       "body": "Tu consulta actual se reemplaza por el texto con el que empieza el ejercicio.",
@@ -27254,8 +27289,8 @@
     "limitsEdit": {
       "title": "Perfil y límites",
       "cancel": "Cancelar",
-      "save": "Guardar",
-      "dirty": "Tenés cambios sin guardar",
+      "save": "Aplicar",
+      "dirty": "Tenés cambios sin aplicar. Se guardan con el Guardar de la página.",
       "discardTitle": "¿Descartar los cambios?",
       "discardMessage": "Se vuelven a poner el perfil y los límites que tenías antes de abrir esta sección.",
       "discard": "Descartar",
@@ -29391,7 +29426,6 @@
       "descriptionPlaceholder": "Por ejemplo: La solución pasa las pruebas sin modificar los casos.",
       "weight": "Peso (%)",
       "weightHint": "Entre 0,01 y 100. La suma de todos los criterios debe ser exactamente 100.",
-      "id": "Identificador: {{ id }}",
       "add": "Agregar criterio",
       "remove": "Quitar criterio",
       "empty": "Todavía no hay criterios. Agregá al menos uno."
@@ -29404,7 +29438,6 @@
       "titlePlaceholder": "Por ejemplo: Cómo detallar el puntaje",
       "content": "Instrucciones",
       "contentPlaceholder": "Escribí las indicaciones que el evaluador debe seguir.",
-      "id": "Identificador: {{ id }}",
       "add": "Agregar sección",
       "remove": "Quitar sección",
       "empty": "No hay instrucciones privadas. Podés guardar sin ninguna."
