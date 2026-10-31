@@ -30073,6 +30073,49 @@
             "showing": "Mostrando {{ shown }} de {{ total }} alumnos",
             "viewAll": "Ver todas las notas"
           }
+        },
+        "practical": {
+          "title": "Prácticos",
+          "summary": "Entregados: {{ submitted }} de {{ total }} · Tardías: {{ late }}",
+          "summaryNoData": "Sin entregas todavía",
+          "loading": "Cargando los prácticos del curso…",
+          "notAvailable": "No disponible",
+          "noSubmissions": "Sin entregas",
+          "submitted": "Entregados",
+          "inProgress": "En curso",
+          "late": "Tardías",
+          "lateHint": "Entregadas fuera de plazo, según Prácticos.",
+          "pendingReview": "A revisar",
+          "timeTitle": "Tiempo de entrega",
+          "timeAverage": "Tiempo de entrega, promedio",
+          "timeMedian": "Tiempo de entrega, mediana",
+          "tutorTitle": "Uso del tutor",
+          "tutorStudents": "Alumnos que usaron el tutor",
+          "tutorInteractions": "Consultas al tutor",
+          "tutorAverage": "Consultas por intento",
+          "tutorHint": "Solo se cuentan las consultas, nunca lo que se escribió.",
+          "updatedAt": "Datos de Prácticos al {{ date }}",
+          "challenges": {
+            "title": "Por desafío",
+            "caption": "Entregas, tardías y nota promedio de cada desafío práctico",
+            "challenge": "Desafío",
+            "submitted": "Entregados",
+            "late": "Tardías",
+            "score": "Nota promedio",
+            "noData": "Sin datos"
+          },
+          "noData": {
+            "title": "Todavía no hay entregas",
+            "description": "Cuando los alumnos abran intentos de prácticos, vas a ver acá las entregas y el uso del tutor."
+          },
+          "error": {
+            "title": "No pudimos cargar los prácticos",
+            "description": "El servicio de prácticos no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a los prácticos",
+            "description": "Los ven quienes administran el curso y quien lo dicta."
+          }
         }
       },
       "kpis": {

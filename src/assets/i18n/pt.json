@@ -30255,6 +30255,49 @@
             "showing": "Mostrando {{ shown }} de {{ total }} alunos",
             "viewAll": "Ver todas as notas"
           }
+        },
+        "practical": {
+          "title": "Práticos",
+          "summary": "Entregues: {{ submitted }} de {{ total }} · Atrasados: {{ late }}",
+          "summaryNoData": "Ainda sem entregas",
+          "loading": "Carregando os práticos do curso…",
+          "notAvailable": "Não disponível",
+          "noSubmissions": "Sem entregas",
+          "submitted": "Entregues",
+          "inProgress": "Em andamento",
+          "late": "Atrasados",
+          "lateHint": "Entregues fora do prazo, segundo Práticos.",
+          "pendingReview": "A revisar",
+          "timeTitle": "Tempo de entrega",
+          "timeAverage": "Tempo de entrega, média",
+          "timeMedian": "Tempo de entrega, mediana",
+          "tutorTitle": "Uso do tutor",
+          "tutorStudents": "Alunos que usaram o tutor",
+          "tutorInteractions": "Consultas ao tutor",
+          "tutorAverage": "Consultas por tentativa",
+          "tutorHint": "Só se contam as consultas, nunca o que foi escrito.",
+          "updatedAt": "Dados de Práticos em {{ date }}",
+          "challenges": {
+            "title": "Por desafio",
+            "caption": "Entregas, atrasos e nota média de cada desafio prático",
+            "challenge": "Desafio",
+            "submitted": "Entregues",
+            "late": "Atrasados",
+            "score": "Nota média",
+            "noData": "Sem dados"
+          },
+          "noData": {
+            "title": "Ainda não há entregas",
+            "description": "Quando os alunos abrirem tentativas de práticos, você verá aqui as entregas e o uso do tutor."
+          },
+          "error": {
+            "title": "Não conseguimos carregar os práticos",
+            "description": "O serviço de práticos não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso aos práticos",
+            "description": "Eles são vistos por quem administra o curso e por quem o leciona."
+          }
         }
       },
       "kpis": {
