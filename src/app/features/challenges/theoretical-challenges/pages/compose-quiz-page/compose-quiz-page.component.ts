@@ -388,11 +388,13 @@ export class ComposeQuizPageComponent {
     () => ({ type: 'THEORETICAL', includeArchived: true, size: 50 }),
     () => !!this.challengeId(),
   );
+  /** The challenge, undefined while it loads or when its read failed: `value()` throws on an error. */
+  private readonly loadedChallenge = computed(() =>
+    this.challenge.hasValue() ? this.challenge.value() : undefined,
+  );
   readonly canWriteQuiz = computed(() => {
-    if (
-      this.isEditing() &&
-      (!this.challenge.value() || this.challenge.value()?.status === 'ARCHIVED')
-    ) {
+    const challenge = this.loadedChallenge();
+    if (this.isEditing() && (!challenge || challenge.status === 'ARCHIVED')) {
       return false;
     }
     const role = this.auth.currentUser()?.role;
@@ -410,15 +412,15 @@ export class ComposeQuizPageComponent {
       : role === 'PROFESSOR';
   });
   readonly canDeactivate = computed(() => {
-    if (!this.isEditing() || this.challenge.value()?.status !== 'PUBLISHED') return false;
+    if (!this.isEditing() || this.loadedChallenge()?.status !== 'PUBLISHED') return false;
     const user = this.auth.currentUser();
     return (
       user?.role === 'ADMIN' ||
-      !!this.authoredChallenges
-        .value()
-        ?.content.some(
-          challenge => challenge.id === this.challengeId() && challenge.authorId === user?.id,
-        )
+      !!(
+        this.authoredChallenges.hasValue() ? this.authoredChallenges.value() : undefined
+      )?.content.some(
+        challenge => challenge.id === this.challengeId() && challenge.authorId === user?.id,
+      )
     );
   });
   readonly checkingDeactivation = signal(false);
@@ -427,7 +429,7 @@ export class ComposeQuizPageComponent {
   readonly deactivating = signal(false);
   readonly conflictsResource = this.contentCatalog.conflictsResource(() => this.authoringCohortId);
   readonly conflicts = computed(() =>
-    (this.conflictsResource.value() ?? []).filter(
+    (this.conflictsResource.hasValue() ? (this.conflictsResource.value() ?? []) : []).filter(
       item => item.contentId === this.currentContentId(),
     ),
   );
@@ -1462,10 +1464,12 @@ export class ComposeQuizPageComponent {
    */
   private abandonImpactConfirmation(): void {
     const previewing = this.previewSubscription !== undefined && !this.previewSubscription.closed;
-    if (!previewing && !this.pendingSave) return;
+    if (!previewing && !this.pendingSave && !this.pendingPoints) return;
     this.previewSubscription?.unsubscribe();
     this.previewSubscription = undefined;
     this.pendingSave = null;
+    this.pendingPoints = null;
+    this.pointsImpactCount.set(null);
     this.studentImpact.set(null);
     this.isConfirmOpen.set(false);
     this.submitting.set(false);
@@ -1679,7 +1683,10 @@ export class ComposeQuizPageComponent {
         challengeId,
         readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null),
       );
+      return;
     }
+    // Nothing is written (the permission went away meanwhile): the form must not stay "saving".
+    this.submitting.set(false);
   }
 
   cancelPoints(): void {
@@ -1760,6 +1767,19 @@ export class ComposeQuizPageComponent {
     });
   }
 
+  /** Opens the form of one conflict with nothing carried over from the one that was open before. */
+  selectConflict(correctionId: string): void {
+    this.conflictPoints.set('');
+    this.conflictReason.set('');
+    this.conflictError.set(null);
+    this.selectedConflict.set(correctionId);
+  }
+
+  cancelConflict(): void {
+    this.selectedConflict.set(null);
+    this.conflictError.set(null);
+  }
+
   rectifyConflict(item: RecalculationConflict): void {
     if (!this.canCorrect() || this.correctingConflict() !== null) return;
     const points = /^\d+(?:[.,]\d{1,2})?$/.test(this.conflictPoints())
@@ -1777,6 +1797,7 @@ export class ComposeQuizPageComponent {
         this.correctingConflict.set(null);
         this.conflictPoints.set('');
         this.conflictReason.set('');
+        this.selectedConflict.set(null);
         this.conflictsResource.reload();
       },
       error: () => {
@@ -2146,6 +2167,8 @@ export class ComposeQuizPageComponent {
   private resetComposition(): void {
     this.cancelSave();
     this.pendingSave = null;
+    this.pendingPoints = null;
+    this.pointsImpactCount.set(null);
     this.isConfirmOpen.set(false);
     this.cancelAddAll();
     this.addingAll.set(false);

@@ -4,7 +4,6 @@ import { Observable } from 'rxjs';
 
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { HttpGenericService } from '../../../../core/http';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 
 import {
   ComposeContentRequest,
@@ -57,12 +56,16 @@ export const contentsEndpoint = (page: number, size: number, cohortId?: string):
 @Injectable({ providedIn: 'root' })
 export class ContentCatalogService {
   private readonly httpService = inject(HttpGenericService);
-  private readonly cohortContext = inject(CohortContextFacade);
   private readonly pageIndex = signal(0);
+  /**
+   * The course the listing is about, set by the screen from its URL. It is not read from the context
+   * singleton, which keeps the last course visited: without a course the listing is the one with no course.
+   */
+  readonly cohortId = signal<string | undefined>(undefined);
 
   /** The current page of the professor's own contents. */
   readonly page = this.httpService.resource<ContentPage>(() => ({
-    url: contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE, this.cohortContext.cohort()?.id),
+    url: contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE, this.cohortId()),
     context: inlineErrors(),
   }));
 

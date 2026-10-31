@@ -18,7 +18,9 @@ describe('IntegrityReviewService', () => {
   let service: IntegrityReviewService;
   let http: HttpTestingController;
   // The challenges the gradebook of the course lists; the service reads them to filter by course.
-  const courseColumns = signal<{ challengeId: string }[]>([]);
+  const courseColumns = signal<
+    { challengeId: string; title: string; contentType?: 'THEORETICAL' | 'PRACTICAL' | null }[]
+  >([]);
 
   beforeEach(() => {
     courseColumns.set([]);
@@ -112,7 +114,11 @@ describe('IntegrityReviewService', () => {
     await settled();
     expect([...service.filterTitles().keys()]).toEqual(['challenge-1', 'challenge-2']);
 
-    courseColumns.set([{ challengeId: 'challenge-1' }]);
+    courseColumns.set([
+      { challengeId: 'challenge-1', title: 'Parcial de Java', contentType: 'THEORETICAL' },
+      { challengeId: 'challenge-3', title: 'Cuestionario de un co-docente' },
+      { challengeId: 'challenge-4', title: 'TP práctico', contentType: 'PRACTICAL' },
+    ]);
     service.cohortId.set('cohort-9');
     TestBed.tick();
     http
@@ -120,7 +126,7 @@ describe('IntegrityReviewService', () => {
       .flush({ items: [], page: 0, size: 10, total: 0 });
     await settled();
 
-    expect([...service.filterTitles().keys()]).toEqual(['challenge-1']);
+    expect([...service.filterTitles().keys()]).toEqual(['challenge-1', 'challenge-3']);
     expect(service.challengeTitles().size).toBe(2);
   });
 

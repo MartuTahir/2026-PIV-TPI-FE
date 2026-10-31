@@ -24,6 +24,7 @@ const participants = {
     _search: () => string,
     role: () => string,
   ) => ({
+    hasValue: () => true,
     value: () => ({
       content:
         role() === 'PROFESSOR'
@@ -64,7 +65,12 @@ describe('QuizHistoryPageComponent', () => {
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: ChallengesService,
-          useValue: { getChallengeResource: () => ({ value: () => ({ status: 'PUBLISHED' }) }) },
+          useValue: {
+            getChallengeResource: () => ({
+              hasValue: () => true,
+              value: () => ({ status: 'PUBLISHED' }),
+            }),
+          },
         },
         {
           provide: ContentCatalogService,
@@ -72,6 +78,7 @@ describe('QuizHistoryPageComponent', () => {
             historyResource: () => ({
               isLoading: () => false,
               error: () => null,
+              hasValue: () => true,
               value: () => [entry],
               reload,
             }),
@@ -127,7 +134,9 @@ describe('QuizHistoryPageComponent', () => {
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: ChallengesService,
-          useValue: { getChallengeResource: () => ({ value: () => undefined }) },
+          useValue: {
+            getChallengeResource: () => ({ hasValue: () => false, value: () => undefined }),
+          },
         },
         {
           provide: ContentCatalogService,
@@ -135,6 +144,7 @@ describe('QuizHistoryPageComponent', () => {
             historyResource: () => ({
               isLoading: () => false,
               error: () => null,
+              hasValue: () => true,
               value: () => [],
               reload: vi.fn(),
             }),
@@ -180,7 +190,9 @@ describe('QuizHistoryPageComponent', () => {
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: ChallengesService,
-          useValue: { getChallengeResource: () => ({ value: () => undefined }) },
+          useValue: {
+            getChallengeResource: () => ({ hasValue: () => false, value: () => undefined }),
+          },
         },
         {
           provide: ContentCatalogService,
@@ -188,6 +200,7 @@ describe('QuizHistoryPageComponent', () => {
             historyResource: () => ({
               isLoading: () => false,
               error: () => null,
+              hasValue: () => true,
               value: () => entries,
               reload: vi.fn(),
             }),

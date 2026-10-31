@@ -58,15 +58,20 @@ export class IntegrityReviewService {
     return cohortId ? { cohortId } : undefined;
   });
 
-  /** What the challenge filter offers: with a course, only its challenges (none while they load). */
+  /**
+   * What the challenge filter offers: with a course, the quizzes of its gradebook (also a co-teacher's, which
+   * the professor's own list lacks), none while they load; without one, the professor's own.
+   */
   readonly filterTitles = computed(() => {
-    const titles = this.challengeTitles();
-    if (!this.cohortId().trim()) return titles;
+    if (!this.cohortId().trim()) return this.challengeTitles();
     const columns = this.courseGradebook.hasValue()
       ? (this.courseGradebook.value()?.columns ?? [])
       : [];
-    const inCourse = new Set(columns.map(column => column.challengeId));
-    return new Map([...titles].filter(([id]) => inCourse.has(id)));
+    return new Map(
+      columns
+        .filter(column => column.contentType !== 'PRACTICAL')
+        .map((column): [string, string] => [column.challengeId, column.title]),
+    );
   });
 
   detail(evaluationId: () => string): HttpResourceRef<IntegrityReviewDetail | undefined> {

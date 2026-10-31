@@ -181,7 +181,7 @@ describe('ComposeQuizPageComponent', () => {
             update,
             pointsImpact: vi.fn(() => of({ affectedCount: 0 })),
             updatePoints: vi.fn(() => of({ contentId: 'content-1' })),
-            conflictsResource: () => ({ value: () => [], reload: vi.fn() }),
+            conflictsResource: () => ({ value: () => [], hasValue: () => true, reload: vi.fn() }),
             deactivationCheck: vi.fn(() => of({ allowed: true })),
           },
         },
@@ -205,9 +205,10 @@ describe('ComposeQuizPageComponent', () => {
           useValue: {
             getChallengeResource: () => ({
               value: () => ({ status: 'PUBLISHED' }),
+              hasValue: () => true,
               reload: vi.fn(),
             }),
-            getCatalogResource: () => ({ value: () => ({ content: [] }) }),
+            getCatalogResource: () => ({ value: () => ({ content: [] }), hasValue: () => true }),
             updateChallengeStatus: vi.fn(() => of({})),
           },
         },
@@ -2323,6 +2324,46 @@ describe('ComposeQuizPageComponent', () => {
       const panel = element.querySelector('app-recalculation-confirm [role="dialog"]');
       expect(panel?.textContent).toContain('Esto recalcula 2 entregas');
       expect(panel?.querySelector('textarea')).toBeNull();
+    });
+
+    it('drops the confirmation of a weighting change when the page moves to another challenge', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      const catalog = TestBed.inject(ContentCatalogService);
+      vi.spyOn(catalog, 'pointsImpact').mockReturnValue(of({ affectedCount: 3 }));
+      const updatePoints = vi.spyOn(catalog, 'updatePoints');
+      page.selected.update(selections =>
+        selections.map((selection, index) => ({
+          ...selection,
+          pointsInput: index === 0 ? '7,00' : '3,00',
+        })),
+      );
+      page.save();
+      expect(page.pointsImpactCount()).toBe(3);
+
+      fixture.componentRef.setInput('challengeId', 'another-challenge');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.pointsImpactCount()).toBeNull();
+      page.confirmPoints();
+      expect(updatePoints).not.toHaveBeenCalled();
+    });
+
+    it('opens each conflict form empty and closes it on cancel', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      page.selectConflict('corr-a');
+      page.conflictPoints.set('50');
+      page.conflictReason.set('motivo de A');
+
+      page.selectConflict('corr-b');
+
+      expect(page.selectedConflict()).toBe('corr-b');
+      expect(page.conflictPoints()).toBe('');
+      expect(page.conflictReason()).toBe('');
+      page.cancelConflict();
+      expect(page.selectedConflict()).toBeNull();
     });
 
     it('sends the edit of a saved question with the replacement instead of writing it to the bank first', async () => {

@@ -24,6 +24,7 @@ import { httpStatusOf, ProblemFieldError } from '../../../../../core/models/prob
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import {
   IntegrityContactHistoryState,
   IntegrityContactResponse,
@@ -288,10 +289,16 @@ export class IntegrityReviewDetailPageComponent {
   protected readonly detail = this.review.detail(this.evaluationId);
   private readonly resolutions = inject(IntegrityResolutionService);
   private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
   /** Read-only readers (GESTOR, ADMIN, read-only professors) see the detail and the history, not the actions. */
-  protected readonly canResolve = computed(() =>
-    this.permissions.can('resolveTheoreticalIntegrity'),
-  );
+  protected readonly canResolve = computed(() => {
+    if (!this.permissions.can('resolveTheoreticalIntegrity')) return false;
+    // Writing is the professor's of the course with write access, in the course of the link: the context
+    // singleton may hold another one.
+    const cohortId = this.cohortId();
+    if (!cohortId) return !this.cohortContext.cohort() || this.cohortContext.canWrite();
+    return this.cohortContext.cohort()?.id === cohortId && this.cohortContext.canWrite();
+  });
   protected readonly orderedQuestions = computed(() =>
     [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
   );
@@ -365,6 +372,10 @@ export class IntegrityReviewDetailPageComponent {
   );
 
   constructor() {
+    effect(() => {
+      const cohortId = this.cohortId();
+      if (cohortId) untracked(() => this.cohortContext.loadCohort(cohortId));
+    });
     // Inside a course the crumb above the page is that course's review, with the filter it was opened with.
     inject(BreadcrumbService).bindParentCrumb(() => {
       const cohortId = this.cohortId();

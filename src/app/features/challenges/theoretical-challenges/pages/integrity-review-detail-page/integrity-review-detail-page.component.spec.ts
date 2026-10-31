@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
@@ -173,7 +174,13 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   };
 
+  // The course context the page reads to know whether this professor can write in it.
+  const cohort = signal<{ id: string } | null>(null);
+  const canWrite = signal(true);
+
   beforeEach(() => {
+    cohort.set(null);
+    canWrite.set(true);
     detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
     reload = vi.fn();
     const service = {
@@ -191,6 +198,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: CohortContextFacade, useValue: { cohort, canWrite, loadCohort: vi.fn() } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -247,6 +255,15 @@ describe('IntegrityReviewDetailPageComponent', () => {
     detail.update(value => value && { ...value, snapshotsPurgedAt: null });
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('.snapshots-purged')).toBeNull();
+  });
+
+  it('keeps the decisions out of a course where the professor cannot write', () => {
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(buttonWith(host, 'Descartar')).toBeUndefined();
   });
 
   it('offers the decisions for an OPEN alert and not for a DISMISSED one (HU116)', () => {

@@ -68,7 +68,7 @@
     }
   }
 
-  @if (isEditing() && !canWriteQuiz() && editLoad() === 'ready') {
+  @if (!canWriteQuiz() && (!isEditing() || editLoad() === 'ready')) {
     <generic-callout tone="info" [title]="'myQuiz.readOnly.title' | t">
       <p>{{ 'myQuiz.readOnly.description' | t }}</p>
       @if (currentContentId(); as contentId) {
@@ -80,6 +80,29 @@
         >
           {{ 'quizHistory.viewVersion' | t }}
         </a>
+      }
+      @if (isEditing()) {
+        <a
+          genericButton
+          variant="secondary"
+          [routerLink]="['/challenges/theoretical/history', challengeId()]"
+          [queryParams]="authoringContext"
+        >
+          {{ 'quizHistory.action' | t }}
+        </a>
+        @if (canDeactivate()) {
+          <generic-button
+            variant="danger"
+            [disabled]="checkingDeactivation() || deactivating()"
+            (click)="checkDeactivation()"
+          >
+            {{ 'myQuiz.deactivation.action' | t }}
+          </generic-button>
+        }
+      } @else {
+        <generic-button variant="secondary" (click)="leaveEdit()">
+          {{ 'myQuiz.edit.backToCatalog' | t }}
+        </generic-button>
       }
     </generic-callout>
   }
@@ -110,7 +133,7 @@
                 <generic-button
                   variant="secondary"
                   size="sm"
-                  (click)="selectedConflict.set(conflict.correctionId)"
+                  (click)="selectConflict(conflict.correctionId)"
                 >
                   {{ 'myQuiz.conflicts.rectify' | t }}
                 </generic-button>
@@ -131,6 +154,13 @@
                 @if (conflictError()) {
                   <p role="alert">{{ conflictError() }}</p>
                 }
+                <generic-button
+                  variant="ghost"
+                  [disabled]="correctingConflict() !== null"
+                  (click)="cancelConflict()"
+                >
+                  {{ 'common.actions.cancel' | t }}
+                </generic-button>
                 <generic-button
                   variant="primary"
                   [disabled]="correctingConflict() !== null"

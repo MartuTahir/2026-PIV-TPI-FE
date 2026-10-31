@@ -173,7 +173,7 @@ export class QuizHistoryPageComponent implements OnInit {
         this.context.membership()?.courseCohortId === this.courseCohortId()) &&
       this.context.canWrite() &&
       this.permissions.can('writeTheoreticalQuizzes') &&
-      this.challenge.value()?.status !== 'ARCHIVED',
+      !(this.challenge.hasValue() && this.challenge.value()?.status === 'ARCHIVED'),
   );
   /** Who can edit the quiz in the course: the history names them, it only holds their ids. */
   private readonly editors = EDITOR_ROLES.map(role =>
@@ -190,7 +190,7 @@ export class QuizHistoryPageComponent implements OnInit {
     () =>
       new Map(
         this.editors
-          .flatMap(editors => editors.value()?.content ?? [])
+          .flatMap(editors => (editors.hasValue() ? (editors.value()?.content ?? []) : []))
           .map((person): [string, string] => [person.userId, personName(person)])
           .filter(([, name]) => name !== ''),
       ),
@@ -204,7 +204,12 @@ export class QuizHistoryPageComponent implements OnInit {
   /** The version number of each content the history knows, to name the one a restore went back to. */
   private readonly versionOfContent = computed(
     () =>
-      new Map((this.history.value() ?? []).map(entry => [entry.contentId, entry.versionNumber])),
+      new Map(
+        (this.history.hasValue() ? (this.history.value() ?? []) : []).map(entry => [
+          entry.contentId,
+          entry.versionNumber,
+        ]),
+      ),
   );
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
