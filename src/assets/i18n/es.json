@@ -28223,7 +28223,7 @@
           "loading": "Cargando vista previa",
           "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
           "thumbnailError": "Sin vista previa",
-          "viewPdf": "Ver PDF",
+          "viewPdf": "Previsualizar",
           "viewPdfAria": "Abrir vista previa de {{ filename }}",
           "openInNewTab": "Abrir en pestaña nueva",
           "pdfError": "No se pudo mostrar el PDF «{{ filename }}». Probá descargarlo."

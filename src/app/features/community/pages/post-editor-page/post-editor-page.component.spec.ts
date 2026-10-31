@@ -4,6 +4,7 @@ import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -297,6 +298,7 @@ describe('PostEditorPageComponent', () => {
         { provide: CohortChallengesService, useValue: cohortChallengesMock },
         { provide: PermissionsService, useValue: permissionsMock },
         { provide: Router, useValue: routerMock },
+        { provide: BreadcrumbService, useValue: { bindPageCrumbs: vi.fn() } },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
         { provide: ToastService, useValue: toastMock },
       ],

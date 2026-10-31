@@ -28223,7 +28223,7 @@
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
           "thumbnailError": "No preview",
-          "viewPdf": "View PDF",
+          "viewPdf": "Preview",
           "viewPdfAria": "Open preview of {{ filename }}",
           "openInNewTab": "Open in new tab",
           "pdfError": "Could not display the PDF \"{{ filename }}\". Try downloading it."
