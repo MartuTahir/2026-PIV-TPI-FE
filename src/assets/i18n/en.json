@@ -14635,6 +14635,7 @@
       },
       "retry": "Retry",
       "pickCourse": "Pick another course",
+      "identityIncomplete": "We could not read the students’ names, file numbers or groups. The ranking is complete, but some rows may show no name.",
       "dataStatus": {
         "degraded": "Some data is missing (lives, level or names). The XP order is up to date.",
         "staleToday": "We couldn't update the ranking. Saved data: {{ time }}.",

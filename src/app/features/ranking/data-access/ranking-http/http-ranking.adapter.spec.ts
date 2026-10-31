@@ -154,7 +154,32 @@ describe('HttpRankingAdapter', () => {
       { id: 'g1', name: 'Equipo 1', memberIds: ['u1', 'u2'] },
       { id: 'c1', name: 'Com. 1', memberIds: ['u1'] },
     ]);
+    expect(view.identityIncomplete).toBe(false);
   });
+
+  it.each([
+    ['the participants', 503, 200],
+    ['the enrolments', 200, 503],
+  ])(
+    'flags the staff view as incomplete when %s cannot be read',
+    async (_what, students, files) => {
+      const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+      http
+        .expectOne(URL)
+        .flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+      const answer = (url: string, status: number): void =>
+        http.expectOne(url).flush(status === 200 ? { content: [], total_pages: 1 } : null, {
+          status,
+          statusText: status === 200 ? 'OK' : 'Unavailable',
+        });
+      answer(STUDENTS_URL, students);
+      answer(ENROLLMENTS_URL, files);
+      const view = (await pending) as StaffRankingView;
+
+      expect(view.identityIncomplete).toBe(true);
+    },
+  );
 
   it('reads the current lives of a student from their progress', async () => {
     const pending = firstValueFrom(adapter.getCurrentLives(COURSE, ME));
