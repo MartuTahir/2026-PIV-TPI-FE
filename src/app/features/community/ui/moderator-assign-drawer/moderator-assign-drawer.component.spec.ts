@@ -366,6 +366,19 @@ describe('ModeratorAssignDrawerComponent', () => {
     expect(closed).toBe(0);
   });
 
+  it('cannot be closed while the assignment is being saved', () => {
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    const cancel = button('community.moderators.assign.cancel');
+    expect(cancel.disabled).toBe(true);
+    cancel.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(closed).toBe(0);
+  });
+
   it('emits closed on cancel', () => {
     button('community.moderators.assign.cancel').click();
     fixture.detectChanges();

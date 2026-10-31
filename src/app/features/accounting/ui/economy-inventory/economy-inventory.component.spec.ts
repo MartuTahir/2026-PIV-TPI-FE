@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import {
@@ -122,7 +123,7 @@ describe('EconomyInventoryComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideRouter([]), provideSpanishI18n()],
       imports: [EconomyInventoryComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyInventoryComponent);

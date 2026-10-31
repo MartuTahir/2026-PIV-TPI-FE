@@ -712,21 +712,28 @@ export class CourseMapPageComponent {
     ),
     { initialValue: this.route.snapshot.queryParamMap },
   );
-  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
-    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
-    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
-      value: group.id,
-      label: group.name,
-    })),
-  ]);
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => {
+    const groups = (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+      group => ({ value: group.id, label: group.name }),
+    );
+    // With a single group there is no "all groups" choice, and the selector stays hidden.
+    return groups.length === 1
+      ? groups
+      : [{ value: '', label: this.i18n.t('courseEditor.commissionSelect.all') }, ...groups];
+  });
+  /** The group in the address, or the only group of the course. */
+  private readonly effectiveGroupId = computed(() => {
+    const groups = this.commissionOptions();
+    return this.selectedGroupId().get('group') ?? (groups.length === 1 ? groups[0].value : null);
+  });
   readonly visibleRoadmaps = computed(() =>
     roadmapsVisibleToGroup(
       this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []),
-      this.selectedGroupId().get('group'),
+      this.effectiveGroupId(),
     ),
   );
   readonly hasNoVisibleRoadmaps = computed(
-    () => !!this.selectedGroupId().get('group') && this.visibleRoadmaps().length === 0,
+    () => !!this.effectiveGroupId() && this.visibleRoadmaps().length === 0,
   );
   readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
     this.visibleRoadmaps().map(roadmap => ({

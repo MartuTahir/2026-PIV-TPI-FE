@@ -16,9 +16,9 @@ try {
 import { GenericConfirmModal, GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
@@ -964,6 +964,39 @@ describe('CommunityPageComponent', () => {
 
       expect(communityService.createForum).toHaveBeenCalledTimes(1);
       expect(component.isSubmitting()).toBe(true);
+    });
+
+    it('closes an untouched drawer right away', () => {
+      component.openCreateForm();
+      fixture.detectChanges();
+
+      component.closeForm();
+
+      expect(component.isFormOpen()).toBe(false);
+      expect(component.isForumDiscardConfirmOpen()).toBe(false);
+    });
+
+    it('asks before dropping a changed draft, and keeps it when the person goes back', () => {
+      component.openCreateForm();
+      fixture.detectChanges();
+      const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-community-forum-form input',
+      )!;
+      title.value = 'Dudas del parcial';
+      title.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      component.closeForm();
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.isForumDiscardConfirmOpen()).toBe(true);
+
+      component.cancelForumDiscard();
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.isForumDiscardConfirmOpen()).toBe(false);
+
+      component.closeForm();
+      component.confirmForumDiscard();
+      expect(component.isFormOpen()).toBe(false);
     });
 
     it('does not close the drawer while submitting', () => {

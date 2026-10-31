@@ -17,6 +17,7 @@ import type {
   BackendEquipSelection,
   BackendEquipSelectionItem,
   BackendHistoryPage,
+  BackendItemMovement,
   BackendLivesMovement,
   BackendRejectedItem,
 } from '../../data-access/accounting-http/backend-accounting.dto';
@@ -133,6 +134,7 @@ const xpPage = (
 
 type CoinsPage = BackendHistoryPage<BackendCoinsMovement>;
 type LivesPage = BackendHistoryPage<BackendLivesMovement>;
+type ItemMovementsPage = BackendHistoryPage<BackendItemMovement>;
 
 interface Options {
   coins?: CoinsPage;
@@ -166,6 +168,7 @@ interface FakeLogger {
 interface Asked {
   coins: () => AccountingHistoryQuery | undefined;
   lives: () => AccountingHistoryQuery | undefined;
+  items: () => AccountingHistoryQuery | undefined;
   /** The XP history takes no window: Roadmap cannot narrow it by date. */
   xp: () => XpHistoryQuery | undefined;
 }
@@ -246,6 +249,12 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           ): HttpResourceRef<LivesPage | undefined> => {
             asked.lives = query;
             return lives;
+          },
+          myItemsMovementsResource: (
+            query: Asked['items'],
+          ): HttpResourceRef<ItemMovementsPage | undefined> => {
+            asked.items = query;
+            return stubResource(movementsPage<BackendItemMovement>([], 0));
           },
           replaceMyEquipment: equip,
         },
@@ -734,6 +743,24 @@ describe('AccountingPageComponent', () => {
             .componentInstance as GenericSelect
         ).value(),
       ).toBe('lives');
+    });
+
+    it('reads the whole item ledger only on the inventory', async () => {
+      const { asked, harness } = await open('/accounting');
+      expect(asked.items()).toBeUndefined();
+
+      await harness.navigateByUrl('/accounting/inventory');
+
+      expect(asked.items()).toEqual({ courseId: first.courseId, size: 100 });
+    });
+
+    it('reads the item ledger of the picked period in the full list, not for the auctions', async () => {
+      const { asked, harness } = await open('/accounting/movements');
+      expect(asked.items()).toEqual(asked.coins());
+
+      await harness.navigateByUrl('/accounting/movements?scope=auctions');
+
+      expect(asked.items()).toBeUndefined();
     });
 
     it('shows the full inventory at /accounting/inventory', async () => {

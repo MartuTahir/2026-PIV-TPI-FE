@@ -36,6 +36,8 @@ import {
   customWindow,
   hasChallengeMovements,
   isMovementResourceFilter,
+  itemsToWalletMovements,
+  mergeMovements,
   isMovementScope,
   periodMonths,
   periodStart,
@@ -66,6 +68,7 @@ import { CourseAccountingService } from '../../data-access/course-accounting.ser
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { courseSwitcherNames } from './course-switcher-names';
+import { toItemLedgerEntries } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
   MovementItemService,
@@ -463,6 +466,19 @@ export class AccountingPageComponent {
   private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
 
   /**
+   * Item ledger, read only where it shows: the whole of it beside the equipment, the picked period
+   * in the full list. Auctions are coins only, so that list does not ask for it.
+   */
+  protected readonly itemMovements = this.api.myItemsMovementsResource(() => {
+    const courseId = this.courseId();
+    if (courseId && this.isInventory()) return { courseId, size: MOVEMENTS_PAGE_SIZE };
+    return this.isMovements() && this.scope() !== 'auctions' ? this.movementsQuery() : undefined;
+  });
+  protected readonly itemLedger = computed(() =>
+    toItemLedgerEntries(valueOr(this.itemMovements, undefined)?.content ?? []),
+  );
+
+  /**
    * The own XP movements, from Roadmap. Its history takes no period, so the whole page is read
    * once per course and narrowed here. A failure leaves the XP out of the list instead of breaking
    * it: the two ledgers are Accounting's.
@@ -514,9 +530,12 @@ export class AccountingPageComponent {
       this.xpMovements(),
     ),
   );
-  /** Movements of the full list: every one, or only the auctions won. */
+  /** Movements of the full list: every one with the items, or only the auctions won. */
   protected readonly listedMovements = computed(() =>
-    scopeMovements(this.movements(), this.scope()),
+    mergeMovements(
+      scopeMovements(this.movements(), this.scope()),
+      itemsToWalletMovements(this.itemLedger(), (key, params) => this.label(key, params)),
+    ),
   );
   /** Latest movements of the wallet, newest first. */
   protected readonly recentMovements = computed(() => this.movements().slice(0, RECENT_COUNT));
@@ -544,10 +563,12 @@ export class AccountingPageComponent {
     const coins = valueOr(this.coinsResource, undefined);
     const lives = valueOr(this.livesResource, undefined);
     const xp = valueOr(this.xpResource, undefined);
+    const items = valueOr(this.itemMovements, undefined);
     const xpCut = xp && xp.pagination.totalItems > xp.data.length ? xp.data.length : 0;
     const cuts = [
       isCut(coins) ? coins!.content.length : 0,
       isCut(lives) ? lives!.content.length : 0,
+      isCut(items) ? items!.content.length : 0,
       xpCut,
     ].filter(len => len > 0);
     return cuts.length > 0 ? Math.max(...cuts) : null;
@@ -555,6 +576,10 @@ export class AccountingPageComponent {
   /** The XP is not waited for: it loads beside the ledgers and the list grows when it lands. */
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
+  );
+  /** Waits for the items too, so the full list does not move when they arrive. */
+  protected readonly listLoading = computed(
+    () => this.movementsLoading() || this.itemMovements.isLoading(),
   );
   /**
    * Only the two ledgers can break the list. A failed XP read is not an error of this screen:

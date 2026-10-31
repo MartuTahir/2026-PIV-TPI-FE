@@ -90,6 +90,19 @@
         {{ 'accounting.movements.truncated' | t: { count: limit } }}
       </p>
     }
+    @if (itemsError()) {
+      <generic-callout
+        class="items-failed"
+        tone="danger"
+        density="compact"
+        [title]="'accounting.movements.itemsErrorTitle' | t"
+      >
+        <p>{{ 'accounting.movements.itemsErrorDescription' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="itemsRetry.emit()">
+          {{ 'accounting.errors.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
   }
 
   <div class="body" aria-live="polite">
@@ -113,6 +126,8 @@
           {{ 'accounting.errors.retry' | t }}
         </generic-button>
       </generic-empty-state>
+    } @else if (itemsUnavailable() && groups().length === 0) {
+      <!-- The notice above says the items could not be read. -->
     } @else if (groups().length === 0) {
       <generic-empty-state
         [title]="'accounting.movements.emptyTitle' | t"
@@ -140,7 +155,8 @@
                     <generic-icon name="star" [size]="22" />
                   } @else {
                     <generic-item-icon
-                      [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
+                      [kind]="art(movement).kind"
+                      [tier]="art(movement).tier"
                       [size]="22"
                     />
                   }
@@ -193,6 +209,30 @@
                           </dd>
                         }
                       </div>
+                    }
+                    @if (movement.item; as item) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.movedItem' | t }}</dt>
+                        <dd class="item">
+                          <generic-item-icon
+                            [kind]="item.art.kind"
+                            [tier]="item.art.tier"
+                            [size]="22"
+                          />
+                          {{ item.itemName }}
+                        </dd>
+                      </div>
+                      @if (item.maxUses > 1) {
+                        <div>
+                          <dt>{{ 'accounting.movements.detail.usesLeft' | t }}</dt>
+                          <dd>
+                            {{
+                              'accounting.inventory.uses'
+                                | t: { left: item.usesLeft, max: item.maxUses }
+                            }}
+                          </dd>
+                        </div>
+                      }
                     }
                     <div>
                       <dt>{{ 'accounting.movements.detail.date' | t }}</dt>

@@ -15136,14 +15136,17 @@
         "reversed": "Revertido",
         "item": "Ítem adquirido",
         "itemFallback": "Ítem del Mercado",
-        "itemLoading": "Cargando el ítem adquirido"
+        "itemLoading": "Cargando el ítem adquirido",
+        "movedItem": "Ítem",
+        "usesLeft": "Usos restantes"
       },
       "resource": "Recurso",
       "resources": {
         "all": "Todos",
         "coins": "Monedas",
         "lives": "Vidas",
-        "xp": "XP"
+        "xp": "XP",
+        "items": "Ítems"
       },
       "searchLabel": "Tipo de movimiento",
       "searchPlaceholder": "Compra, desafío, vida…",
@@ -15224,7 +15227,10 @@
           "POST_PASS_REPEAT": "Repetición, sin XP"
         },
         "otherXp": "Otro movimiento de XP"
-      }
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
+      "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
     },
     "help": {
       "coins": {
@@ -15275,7 +15281,28 @@
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }
     },
-    "carousel": {}
+    "carousel": {},
+    "itemLedger": {
+      "title": "Movimientos de ítems",
+      "empty": "Todavía no compraste ni usaste ítems en este curso.",
+      "loading": "Cargando los movimientos de ítems",
+      "kinds": {
+        "ACQUIRED": "Compra",
+        "REVOKED": "Revocación",
+        "RESOLVED": "Uso en desafío",
+        "CHARGE_RESTORED": "Uso devuelto",
+        "RECTIFICATION_SPENT": "Uso por rectificación",
+        "RECTIFICATION_RESTORED": "Uso devuelto por rectificación",
+        "other": "Otro movimiento"
+      },
+      "units": {
+        "unitOne": "unidad",
+        "unitOther": "unidades",
+        "useOne": "uso",
+        "useOther": "usos"
+      },
+      "seeMore": "Ver todos los movimientos de ítems"
+    }
   },
   "challengePool": {
     "label": "Desafío",
@@ -20901,7 +20928,7 @@
     "notFoundDescription": "El desafío no existe o no sos su creador.",
     "duplicatePath": "Ya existe un archivo con esa ruta.",
     "type": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmos con tests automáticos",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + tests",
       "REFACTORING": "Refactorización",
       "TIMED_HACKATHON": "Hackathon cronometrado",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
@@ -22553,6 +22580,8 @@
         "create": "No pudimos confirmar la creación del roadmap",
         "update": "No pudimos confirmar los cambios del roadmap",
         "primary": "No pudimos confirmar el cambio de roadmap principal",
+        "archive": "No pudimos confirmar el archivado del roadmap",
+        "visibility": "No pudimos confirmar el cambio de visibilidad del roadmap",
         "clone": "No pudimos confirmar la copia del roadmap en el curso destino",
         "courses": "No pudimos cargar los cursos destino"
       },
@@ -22598,7 +22627,17 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Hacer principal",
-      "makePrimaryOf": "Hacer principal {{ name }}"
+      "makePrimaryOf": "Hacer principal {{ name }}",
+      "archive": "Archivar",
+      "archiveOf": "Archivar {{ name }}",
+      "archiveTitle": "¿Archivar «{{ name }}»?",
+      "archiveLead": "El roadmap, sus unidades y nodos desaparecen del curso. No se puede deshacer. El progreso y la XP de los alumnos se conservan.",
+      "archiveConfirm": "Archivar roadmap",
+      "hide": "Ocultar a alumnos",
+      "hideOf": "Ocultar {{ name }} a alumnos",
+      "show": "Mostrar a alumnos",
+      "showOf": "Mostrar {{ name }} a alumnos",
+      "hiddenBadge": "Oculto a alumnos"
     },
     "view": {
       "group": "Vista de los roadmaps",
@@ -22650,7 +22689,10 @@
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
-      "primary": "«{{ name }}» es ahora el roadmap principal."
+      "primary": "«{{ name }}» es ahora el roadmap principal.",
+      "archived": "«{{ name }}» fue archivado.",
+      "hidden": "«{{ name }}» ahora está oculto para los alumnos.",
+      "shown": "«{{ name }}» ahora lo ven los alumnos."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -22686,6 +22728,8 @@
       "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
       "primaryOwn": "El roadmap principal debe seguir el contenido del curso. Elegí otro roadmap para hacerlo independiente.",
       "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
+      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro roadmap como principal.",
+      "primaryHidden": "El roadmap principal no se puede ocultar a los alumnos. Primero elegí otro roadmap como principal.",
       "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
@@ -24343,7 +24387,7 @@
       "RETRY_EXHAUSTED": "El entorno no devolvió resultados a tiempo. Quedó pendiente de revisión."
     },
     "modality": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmo con pruebas automáticas",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + tests",
       "REFACTORING": "Refactorización",
       "TIMED_HACKATHON": "Hackathon con límite de tiempo",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
@@ -26556,7 +26600,13 @@
       "linkToChoose": "Vinculá un canal para elegir qué categorías recibe.",
       "unsaved": "Tenés cambios sin guardar",
       "discard": "Descartar",
-      "loadError": "No se pudieron cargar tus canales."
+      "loadError": "No se pudieron cargar tus canales.",
+      "leaveConfirm": {
+        "title": "¿Salir sin guardar?",
+        "message": "Vas a perder los cambios de tus canales que todavía no guardaste.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
+      }
     },
     "preferences": {
       "savedSuccess": "Preferencias guardadas con éxito.",
@@ -26776,7 +26826,8 @@
       "cancel": "Cancelar",
       "inviteBotConfirming": "Confirmando la instalación del bot en Discord…",
       "inviteBotCancelled": "Cancelaste la instalación del bot en Discord.",
-      "inviteBotInvalid": "La invitación del bot venció o faltan parámetros requeridos."
+      "inviteBotInvalid": "La invitación del bot venció o faltan parámetros requeridos.",
+      "telegramThreadIdInvalid": "Escribí solo el número del tema, o dejalo vacío para usar el tema General."
     },
     "guide": {
       "openButton": "Guía interactiva",
@@ -28488,6 +28539,12 @@
         "confirm": "Archivar",
         "cancel": "Cancelar"
       },
+      "discardConfirm": {
+        "title": "¿Descartar los cambios?",
+        "message": "Vas a perder lo que escribiste en este foro.",
+        "confirm": "Descartar",
+        "cancel": "Seguir editando"
+      },
       "selectLabel": "Foro"
     },
     "thread": {
@@ -28626,6 +28683,12 @@
         "successPost": "Publicación eliminada correctamente.",
         "successAnswer": "Respuesta eliminada correctamente.",
         "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
+      },
+      "leaveConfirm": {
+        "title": "¿Salir sin guardar?",
+        "message": "Vas a perder lo que escribiste en este hilo y todavía no guardaste.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
       },
       "deletedContent": "Contenido eliminado",
       "comments": {

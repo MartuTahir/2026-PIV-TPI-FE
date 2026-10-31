@@ -77,24 +77,24 @@ describe('cohort settings helpers', () => {
     expect(settings.longDescription).toBe('Larga');
   });
 
-  it('reads snake_case wire keys and comma-separated tags from backend', () => {
+  it('reads the camelCase keys the case converter delivers and comma-separated tags', () => {
     expect(
       readCohortSettings({
-        display_name: 'Comisión Noche',
+        displayName: 'Comisión Noche',
         description: 'Cursada intensiva',
         color: '#FF5733',
         modality: 'VIRTUAL',
-        start_time: '19:00',
-        end_time: '23:00',
+        startTime: '19:00',
+        endTime: '23:00',
         classroom: 'Meet',
-        enrollment_start_date: '2026-03-01',
-        enrollment_deadline: '2026-03-20',
-        max_students: 50,
+        enrollmentStartDate: '2026-03-01',
+        enrollmentDeadline: '2026-03-20',
+        maxStudents: 50,
         tags: 'utn, noche, virtual',
         visibility: 'PUBLIC',
-        invitation_link_ttl_hours: 72,
-        registration_alert_days: 3,
-        git_organization: 'utn-noche',
+        invitationLinkTtlHours: 72,
+        registrationAlertDays: 3,
+        gitOrganization: 'utn-noche',
       }),
     ).toEqual({
       displayName: 'Comisión Noche',
@@ -137,9 +137,15 @@ describe('cohort settings helpers', () => {
     expect(readCohortSettings({ gitOrganization: 'utn-frc-piv' }).gitOrganization).toBe(
       'utn-frc-piv',
     );
-    expect(readCohortSettings({ git_organization: 'utn-frc-piv' }).gitOrganization).toBe(
+    expect(readCohortSettings({ githubOrganization: 'utn-frc-piv' }).gitOrganization).toBe(
       'utn-frc-piv',
     );
+  });
+
+  it('ignores snake_case keys: the case converter already delivers the settings in camelCase', () => {
+    expect(
+      readCohortSettings({ display_name: 'Comisión', max_students: 40, git_organization: 'utn' }),
+    ).toEqual(EMPTY_SETTINGS);
   });
 
   it('shows the display name when configured and the course base name otherwise', () => {

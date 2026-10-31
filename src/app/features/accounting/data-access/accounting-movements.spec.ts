@@ -11,6 +11,8 @@ import {
   hasChallengeMovements,
   isMovementPeriod,
   isMovementResourceFilter,
+  itemsToWalletMovements,
+  mergeMovements,
   periodMonths,
   periodStart,
   summarizeMovements,
@@ -19,6 +21,7 @@ import {
 } from './accounting-movements';
 import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
 import { SPANISH_DAYS, translateEs } from './accounting.fixtures';
+import type { ItemLedgerEntry } from './item-ledger';
 
 const coin = (
   id: string,
@@ -267,6 +270,47 @@ describe('movement origin and state', () => {
 
     expect(reverted.reversed).toBe(true);
     expect(plain.reversed).toBe(false);
+  });
+});
+
+describe('item movements in the full list', () => {
+  const entry = (id: string, at: string): ItemLedgerEntry => ({
+    id,
+    kindKey: 'accounting.itemLedger.kinds.RESOLVED',
+    purchase: false,
+    itemName: 'Escudo',
+    art: { kind: 'shield', tier: 2 },
+    amount: -1,
+    unit: 'use',
+    usesLeft: 1,
+    maxUses: 2,
+    occurredAt: new Date(at),
+  });
+  const items = itemsToWalletMovements([entry('a', '2026-10-02T10:00:00Z')], (key, params) =>
+    params ? `${params['kind']} - ${params['item']}` : key,
+  );
+
+  it('are named after the movement and the item, so the search finds them by item', () => {
+    expect(items[0]).toMatchObject({ id: 'items-a', resource: 'items', amount: -1 });
+    expect(filterMovements(items, 'items', 'escudo')).toHaveLength(1);
+    expect(filterMovements(items, 'coins', '')).toHaveLength(0);
+  });
+
+  it('never count as coins or lives', () => {
+    expect(summarizeMovements(items)).toEqual({
+      coinsGained: 0,
+      coinsSpent: 0,
+      livesNet: 0,
+      xpNet: 0,
+    });
+  });
+
+  it('merge with the others newest first', () => {
+    const older = { ...items[0], id: 'older', occurredAt: new Date('2026-10-01T10:00:00Z') };
+    expect(mergeMovements([older], items).map(movement => movement.id)).toEqual([
+      'items-a',
+      'older',
+    ]);
   });
 });
 
