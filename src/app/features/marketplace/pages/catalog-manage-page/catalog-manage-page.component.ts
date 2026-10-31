@@ -300,7 +300,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
           [title]="'marketplace.manage.pauseConfirm.title' | t: { name: offer.customName }"
           [message]="'marketplace.manage.pauseConfirm.message' | t"
           [confirmLabel]="'marketplace.manage.pauseConfirm.confirm' | t"
-          [cancelLabel]="'challengeForm.cancel' | t"
+          [cancelLabel]="'marketplace.manage.cancel' | t"
           (confirmed)="confirmPause()"
           (cancelled)="dismissPause()"
         />
