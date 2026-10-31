@@ -21232,17 +21232,10 @@
     },
     "focus": {
       "back": "Volver",
-      "answerColumn": "Respuesta del alumno",
       "criteriaColumn": "Cómo corregirla",
       "rubric": "Tu rúbrica",
       "position": "Respuesta {{ position }} de {{ total }}",
-      "navLabel": "Moverse entre las respuestas",
-      "previous": "Anterior",
-      "next": "Siguiente",
-      "number": "Respuesta {{ position }}",
-      "stateGraded": "corregida",
-      "statePending": "por corregir",
-      "stateCurrent": "la que estás viendo",
+      "student": "Alumno: {{ name }}",
       "gradedBadge": "Corregida",
       "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
       "nextChallenge": "Seguir con {{ title }}"

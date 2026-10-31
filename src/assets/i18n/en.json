@@ -21232,17 +21232,10 @@
     },
     "focus": {
       "back": "Back",
-      "answerColumn": "Student's answer",
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
-      "navLabel": "Move between the answers",
-      "previous": "Previous",
-      "next": "Next",
-      "number": "Answer {{ position }}",
-      "stateGraded": "graded",
-      "statePending": "to grade",
-      "stateCurrent": "the one you are viewing",
+      "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
       "nextChallenge": "Continue with {{ title }}"

@@ -78,6 +78,8 @@ export interface CorrectionAnswer {
 }
 
 export interface PendingCorrection extends CorrectionAnswer {
+  /** Who wrote the answer: the queue is not anonymous anymore. Named by account, never shown as an id. */
+  readonly studentId?: string | null;
   /** HU123 / HU121: what the professor wrote for the student of a graded answer, if anything. */
   readonly teacherFeedback?: string | null;
   /**

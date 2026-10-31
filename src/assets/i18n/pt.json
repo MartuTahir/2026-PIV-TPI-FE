@@ -21268,17 +21268,10 @@
     },
     "focus": {
       "back": "Voltar",
-      "answerColumn": "Resposta do aluno",
       "criteriaColumn": "Como corrigi-la",
       "rubric": "Sua rubrica",
       "position": "Resposta {{ position }} de {{ total }}",
-      "navLabel": "Mover-se entre as respostas",
-      "previous": "Anterior",
-      "next": "Próxima",
-      "number": "Resposta {{ position }}",
-      "stateGraded": "corrigida",
-      "statePending": "para corrigir",
-      "stateCurrent": "a que você está vendo",
+      "student": "Aluno: {{ name }}",
       "gradedBadge": "Corrigida",
       "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio",
       "nextChallenge": "Continuar com {{ title }}"
