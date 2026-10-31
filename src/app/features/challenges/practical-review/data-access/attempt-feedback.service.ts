@@ -37,6 +37,12 @@ const MAX_CACHED_READS = 48;
 const encode = (value: string): string => encodeURIComponent(value);
 
 /**
+ * The review page explains every failure of its reads itself (the review states, the AI
+ * evaluation callout, the code viewer with Retry), so the global toast stays off.
+ */
+const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+/**
  * Data source of the practical review screen. The page talks only to this service.
  *
  * Sources (issue #316 of the engine):
@@ -77,7 +83,10 @@ export class AttemptFeedbackService {
     return this.http.resource<AiEvaluation>(() => {
       const id = attemptId();
       return id
-        ? `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`
+        ? {
+            url: `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`,
+            context: quiet(),
+          }
         : undefined;
     });
   }
@@ -123,6 +132,7 @@ export class AttemptFeedbackService {
               `/engine-challenge/attempts/${encode(params.id)}/review`,
               {
                 headers: { 'Accept-Language': params.locale },
+                context: quiet(),
               },
             ),
           value => value.feedbackState === 'AVAILABLE',
@@ -201,10 +211,11 @@ export class AttemptFeedbackService {
       params: ref,
       stream: ({ params }) =>
         this.remember(
-          `counted:${params.courseId}:${params.nodeId}:${params.challengeId}`,
+          `counted:${params.courseId}:${params.studentId ?? 'me'}:${params.nodeId}:${params.challengeId}`,
           () =>
             this.http.get<NodeCountedAttempt>(
-              `/engine-challenge/courses/${encode(params.courseId)}/students/me/nodes/` +
+              `/engine-challenge/courses/${encode(params.courseId)}/students/` +
+                `${params.studentId ? encode(params.studentId) : 'me'}/nodes/` +
                 `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
             ),
           value => value.state === 'COUNTED',
@@ -220,6 +231,7 @@ export class AttemptFeedbackService {
         this.remember(`submission:${params}`, () =>
           this.http.get<SubmissionMetadata>(
             `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission`,
+            { context: quiet() },
           ),
         ),
     });
@@ -233,6 +245,7 @@ export class AttemptFeedbackService {
         this.remember(`files:${params}`, () =>
           this.http.get<SubmissionFiles>(
             `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/files`,
+            { context: quiet() },
           ),
         ),
     });
@@ -246,6 +259,7 @@ export class AttemptFeedbackService {
         this.remember(`diff:${params}`, () =>
           this.http.get<SubmissionDiff>(
             `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/diff`,
+            { context: quiet() },
           ),
         ),
     });
@@ -272,7 +286,8 @@ export class AttemptFeedbackService {
   /**
    * The attempts of one challenge of one student, from Motor's history. Only the teacher route
    * uses it: Motor accepts a professor assigned to the course with an explicit `studentId`, and
-   * the own-attempt list above answers `STUDENT` only. `null` when the history is empty.
+   * the own-attempt list above answers `STUDENT` only. `null` when the history is empty. Another
+   * professor gets a 403 on purpose, which the page shows as history not available: no toast.
    */
   studentChallengeAttempts(
     target: () => { challengeId: string; courseId: string; studentId: string } | undefined,
@@ -284,6 +299,7 @@ export class AttemptFeedbackService {
           this.http
             .get<AttemptHistoryRow[]>(
               `/engine-challenge/challenges/${encode(params.challengeId)}/attempts?courseId=${encode(params.courseId)}&studentId=${encode(params.studentId)}`,
+              { context: quiet() },
             )
             .pipe(map(rows => historyOfChallenge(rows, params.courseId))),
         ),
@@ -293,7 +309,8 @@ export class AttemptFeedbackService {
   /**
    * Attempts left and counted score of the challenge, from Motor's course progress. `null`
    * when the progress does not list the challenge. With a `studentId` (teacher route) the
-   * progress is the one of that student; without it, the one of the signed-in student.
+   * progress is the one of that student; without it, the one of the signed-in student. A professor
+   * not assigned to the course gets a 403, which the page shows as data not available: no toast.
    */
   progress(
     target: () => { courseId: string; challengeId: string; studentId?: string } | undefined,
@@ -343,6 +360,7 @@ export class AttemptFeedbackService {
     const page = (index: number): Observable<CourseProgressWirePage> =>
       this.http.get<CourseProgressWirePage>(
         `/engine-challenge/courses/${encode(courseId)}/progress?${student}page=${index}&size=${PAGE_SIZE}`,
+        { context: quiet() },
       );
     return page(0).pipe(
       expand(current =>

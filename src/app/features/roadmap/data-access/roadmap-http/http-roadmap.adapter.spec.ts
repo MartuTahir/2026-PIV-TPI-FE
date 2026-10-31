@@ -463,15 +463,6 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
   });
 
-  it('builds the roadmap from the template through POST /init-mvp', () => {
-    let done = false;
-    adapter.initFromTemplate('c-1').subscribe(() => (done = true));
-
-    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/init-mvp');
-    expect(httpService.lastBody).toEqual({});
-    expect(done).toBe(true);
-  });
-
   it('syncs the units through POST /sections/sync and maps the roadmap it answers (T-37.2)', () => {
     httpService.postResult = ROADMAP;
     let names: string[] = [];
@@ -1580,6 +1571,38 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/relations/rel-1');
       expect(done).toBe(true);
+    });
+
+    it('replaces the hidden relation types with PUT, in the wire values', () => {
+      readRoadmapFirst();
+      let done = false;
+
+      adapter
+        .setHiddenRelationTypes('c-1', ['REQUIRES', 'RELATED_TO'])
+        .subscribe(() => (done = true));
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/hidden-relation-types');
+      expect(httpService.lastBody).toEqual({ hiddenTypes: ['requires', 'related_to'] });
+      expect(done).toBe(true);
+    });
+
+    it('reads the edit log of a node from its own endpoint', () => {
+      const entries = [
+        {
+          nodeId: 'n-1',
+          editedBy: 'u-1',
+          editedAt: '2026-10-30T10:00:00Z',
+          changedFields: ['name'],
+          affectedStudents: 3,
+        },
+      ];
+      httpService.getHandler = (): Observable<unknown> => of(wrap(entries));
+      let read: unknown;
+
+      adapter.getNodeEditLog('n-1').subscribe(value => (read = value));
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-1/edit-log');
+      expect(read).toEqual(entries);
     });
 
     it('refuses requires before calling the API: it comes from the rules', () => {

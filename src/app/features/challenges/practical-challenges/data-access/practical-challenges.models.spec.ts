@@ -6,31 +6,24 @@ import {
   EvaluationStatus,
   EvaluationVerdict,
   CREATABLE_WORKSPACE_TYPES,
+  FORM_PRACTICAL_TYPES,
   SUPPORTED_PRACTICAL_MODALITIES,
   isCreatableWorkspaceType,
-  creatableTypesFor,
-  creatablePracticalTypes,
-  isCreatablePracticalType,
   fixedLanguageOf,
   ProgrammingLanguage,
   isSupportedModality,
 } from './practical-challenges.models';
 
 describe('Practical challenge models', () => {
-  it('offers bug fixing, refactoring and architecture modeling only for Java in every creation flow', () => {
-    expect(creatableTypesFor('JAVA')).toEqual(CREATABLE_WORKSPACE_TYPES);
-    expect(creatableTypesFor('JAVA')).toContain(ChallengeType.ArchitectureAndMicroservicesModeling);
-    for (const language of ['PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', '']) {
-      expect(creatableTypesFor(language)).toEqual([ChallengeType.AlgorithmsWithAutomaticTests]);
-    }
-    expect(creatableTypesFor('JAVA')).toContain(ChallengeType.Refactoring);
-    expect(creatableTypesFor('PYTHON')).not.toContain(ChallengeType.Refactoring);
+  it('lists every type the form has a flow for, workspace types first', () => {
+    expect(FORM_PRACTICAL_TYPES).toEqual([
+      ...CREATABLE_WORKSPACE_TYPES,
+      ChallengeType.SqlQuery,
+      ChallengeType.BugHunting,
+      ChallengeType.CodeCompletion,
+    ]);
   });
-  it('offers the SQL query to SQL alone, and nothing else to SQL', () => {
-    expect(creatableTypesFor('SQL')).toEqual([ChallengeType.SqlQuery]);
-    for (const language of ['JAVA', 'JAVASCRIPT']) {
-      expect(creatableTypesFor(language)).not.toContain(ChallengeType.SqlQuery);
-    }
+  it('keeps the SQL query in SQL', () => {
     expect(fixedLanguageOf(ChallengeType.SqlQuery)).toBe(ProgrammingLanguage.Sql);
     expect(fixedLanguageOf(ChallengeType.AlgorithmsWithAutomaticTests)).toBeUndefined();
   });
@@ -147,26 +140,5 @@ describe('Practical challenge models', () => {
     for (const reason of Object.values(CorrectionReason)) {
       expect(spanishI18n().has(`practicalLabels.correctionReason.${reason}`)).toBe(true);
     }
-  });
-
-  it('offers bug fixing, refactoring and the inline types only in Java', () => {
-    expect(creatablePracticalTypes('JAVA')).toEqual([
-      ChallengeType.AlgorithmsWithAutomaticTests,
-      ChallengeType.BugFixing,
-      ChallengeType.Refactoring,
-      ChallengeType.ArchitectureAndMicroservicesModeling,
-      ChallengeType.BugHunting,
-      ChallengeType.CodeCompletion,
-    ]);
-    expect(creatablePracticalTypes('JAVASCRIPT')).toEqual([
-      ChallengeType.AlgorithmsWithAutomaticTests,
-    ]);
-    expect(isCreatablePracticalType(ChallengeType.BugHunting, 'JAVA')).toBe(true);
-    expect(isCreatablePracticalType(ChallengeType.BugHunting, 'JAVASCRIPT')).toBe(false);
-    expect(isCreatablePracticalType(ChallengeType.BugFixing, 'JAVA')).toBe(true);
-    expect(isCreatablePracticalType(ChallengeType.BugFixing, 'JAVASCRIPT')).toBe(false);
-    expect(isCreatablePracticalType(ChallengeType.Refactoring, 'JAVA')).toBe(true);
-    expect(isCreatablePracticalType(ChallengeType.Refactoring, 'JAVASCRIPT')).toBe(false);
-    expect(isCreatablePracticalType(undefined, 'JAVA')).toBe(false);
   });
 });

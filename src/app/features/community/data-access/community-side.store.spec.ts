@@ -105,6 +105,15 @@ describe('CommunitySideStore', () => {
     }
   });
 
+  it('asks for student-written posts only in the unanswered preview, not in the featured one', () => {
+    http.expectOne(TAGS_URL);
+    const unanswered = postsRequest('unanswered');
+    const featured = postsRequest('featured');
+
+    expect(unanswered.request.params.get('author_scope')).toBe('students');
+    expect(featured.request.params.has('author_scope')).toBe(false);
+  });
+
   it('shows 0 for posts and unanswered questions when the back returns null (no data yet)', async () => {
     http.expectOne(TAGS_URL).flush([]);
     postsRequest('unanswered').flush(page([]));
@@ -160,7 +169,7 @@ describe('CommunitySideStore', () => {
     ]);
   });
 
-  it('has nothing to show when a request fails, so the block hides', async () => {
+  it('keeps the lists empty and flags each failed block', async () => {
     http.expectOne(TAGS_URL).flush(null, { status: 500, statusText: 'Server Error' });
     postsRequest('unanswered').flush(null, { status: 500, statusText: 'Server Error' });
     postsRequest('featured').flush(null, { status: 503, statusText: 'Unavailable' });
@@ -169,5 +178,8 @@ describe('CommunitySideStore', () => {
     expect(store.tags()).toEqual([]);
     expect(store.unanswered()).toEqual([]);
     expect(store.featured()).toEqual([]);
+    expect(store.tagsFailed()).toBe(true);
+    expect(store.unansweredFailed()).toBe(true);
+    expect(store.featuredFailed()).toBe(true);
   });
 });

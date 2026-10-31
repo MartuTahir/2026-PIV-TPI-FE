@@ -122,11 +122,15 @@
     <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/runs">
       {{ 'admin.calibration.profile.runsLink' | t }}
     </a>
-    <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/rubric-templates">
-      {{ 'admin.rubricTemplates.link' | t }}
-    </a>
-    <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/cases">
-      {{ 'admin.goldenSetCases.title' | t }}
-    </a>
+    @if (canManageTemplates()) {
+      <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/rubric-templates">
+        {{ 'admin.rubricTemplates.link' | t }}
+      </a>
+    }
+    @if (canReadGoldenSet()) {
+      <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/cases">
+        {{ 'admin.goldenSetCases.title' | t }}
+      </a>
+    }
   </nav>
 </section>

@@ -72,6 +72,17 @@
   min-height: 2rem;
 }
 
+/*
+ * Each tab sits in a slot so its count can hang on the top-right corner, as a small red bubble
+ * that does not take room from the label (the bubble pins itself to the nearest positioned box).
+ */
+.panel-tab-slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .panel-tab {
   flex: 1 1 0;
   min-width: 0;
@@ -93,6 +104,32 @@
   width: 2rem;
   flex: 0 0 2rem;
   padding: 0;
+  color: var(--tpi-text-secondary);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.panel-tool:hover:not(:disabled) {
+  border-color: var(--tpi-text-secondary);
+  background: var(--bg-surface-alt);
+  color: var(--tpi-text);
+}
+
+.panel-tool:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-tool {
+    transition: none;
+  }
+
+  .panel-tool:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .expanded-back-icon {

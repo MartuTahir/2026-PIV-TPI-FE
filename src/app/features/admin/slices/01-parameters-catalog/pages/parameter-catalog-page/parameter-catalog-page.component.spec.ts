@@ -134,6 +134,8 @@ describe('ParameterCatalogPageComponent', () => {
   let role: ReturnType<typeof signal<string | undefined>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
+  let deleteCalls: string[];
+  let deleteResult: Observable<void>;
   let createCalls: ParameterDefinitionRequest[];
   let createResult: Observable<ParameterDefinitionResponse>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
@@ -196,13 +198,17 @@ describe('ParameterCatalogPageComponent', () => {
               updateCalls.push({ key, payload, idempotencyKey });
               return updateResult;
             },
+            deleteParameter: (key: string): Observable<void> => {
+              deleteCalls.push(key);
+              return deleteResult;
+            },
           },
         },
         {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean =>
-              role() === 'admin' && capability === 'editGlobalConfig',
+              role() === 'admin' && capability === 'manageParameters',
           },
         },
         {
@@ -229,6 +235,8 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+    deleteCalls = [];
+    deleteResult = of(void 0);
     createCalls = [];
     createResult = of({
       param_key: 't10.unit.characters_limit',
@@ -707,7 +715,11 @@ describe('ParameterCatalogPageComponent', () => {
     actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button')?.click();
     fixture.detectChanges();
 
-    expect(menuItems().map(item => item.textContent?.trim())).toEqual(['Editar', 'Historial']);
+    expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+      'Editar',
+      'Historial',
+      'Eliminar',
+    ]);
   });
 
   it('should show an object value as labelled values instead of JSON', async () => {
@@ -788,7 +800,11 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.detectChanges();
 
     const entries = menuItems();
-    expect(entries.map(item => item.textContent?.trim())).toEqual(['Editar', 'Historial']);
+    expect(entries.map(item => item.textContent?.trim())).toEqual([
+      'Editar',
+      'Historial',
+      'Eliminar',
+    ]);
     expect(entries.every(item => item.disabled)).toBe(true);
   });
 
@@ -811,6 +827,9 @@ describe('ParameterCatalogPageComponent', () => {
       value: 10,
       version: 1,
       name: 'Intentos diarios',
+      description: 'Límite de envíos',
+      consumers: ['T03'],
+      ownerMicroservice: undefined,
       isDynamic: false,
       valueType: 'INTEGER',
     });
@@ -836,6 +855,9 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()?.parameter()).toEqual({
       key: 't10.rules.enabled',
       name: 'Rules enabled',
+      description: undefined,
+      consumers: undefined,
+      ownerMicroservice: undefined,
       value: true,
       version: 3,
       isDynamic: true,
@@ -1508,6 +1530,167 @@ describe('ParameterCatalogPageComponent', () => {
       // THEN
       expect(fixture.componentInstance.createError()).toContain('No tenés permisos');
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
+    });
+  });
+  describe('parameter deletion', () => {
+    it('opens confirm modal with parameter key when picking delete action', async () => {
+      // GIVEN
+      await createFixture();
+
+      // WHEN
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-01');
+      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-01');
+      expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual([
+        'Desafíos de Código (T03)',
+      ]);
+    });
+
+    it('cancels delete and closes confirm modal without calling mutation service', async () => {
+      // GIVEN
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN
+      fixture.componentInstance.cancelDelete();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.paramToDelete()).toBeNull();
+    });
+
+    it('confirms delete, calls mutation service, reloads catalog and shows toast', async () => {
+      // GIVEN
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN
+      fixture.componentInstance.confirmDelete();
+      fixture.detectChanges();
+
+      // THEN
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(fixture.componentInstance.paramToDelete()).toBeNull();
+      expect(fixture.componentInstance.isDeleting()).toBe(false);
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('clicks real confirm button, keeps modal open and shows error callout when delete fails', async () => {
+      // GIVEN
+      deleteResult = throwError(
+        () => new HttpErrorResponse({ status: 500, error: { message: 'Server error' } }),
+      );
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN
+      const modalButtons = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+      );
+      const confirmButton = modalButtons[modalButtons.length - 1];
+      expect(confirmButton).not.toBeUndefined();
+      confirmButton.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
+      const modalPanel = element().querySelector('generic-confirm-modal [role="alertdialog"]');
+      expect(modalPanel).not.toBeNull();
+      const callout = element().querySelector(
+        'generic-confirm-modal generic-callout[tone="danger"]',
+      );
+      expect(callout).not.toBeNull();
+    });
+    it('handles error on delete and preserves paramToDelete while showing error message', async () => {
+      // GIVEN
+      deleteResult = throwError(
+        () => new HttpErrorResponse({ status: 403, error: { message: 'Forbidden' } }),
+      );
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN
+      fixture.componentInstance.confirmDelete();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.isDeleting()).toBe(false);
+      expect(fixture.componentInstance.deleteError()).toBeTruthy();
+      expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
+    });
+
+    it('displays deprecated badge and disables edit/delete actions after reload with DEPRECATED status', async () => {
+      // GIVEN
+      await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
+
+      // WHEN - simulate successful delete and reload returning DEPRECATED status
+      fixture.componentInstance.confirmDelete();
+      const updatedParams = apiParameters.map(p =>
+        p.key === 'PAR-01' ? { ...p, status: 'DEPRECATED' as const } : p,
+      );
+      resource.setValue(updatedParams);
+      fixture.detectChanges();
+
+      // THEN
+      const par01Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-01');
+      expect(par01Row).toBeDefined();
+      expect(par01Row!['isDeprecated']).toBe(true);
+
+      const menu = fixture.componentInstance.rowMenuFor(par01Row!);
+      const editItem = menu.find(i => i.id === 'edit');
+      const deleteItem = menu.find(i => i.id === 'delete');
+      const historyItem = menu.find(i => i.id === 'history');
+
+      expect(editItem?.disabled).toBe(true);
+      expect(deleteItem?.disabled).toBe(true);
+      expect(historyItem?.disabled).toBeFalsy();
+
+      // Attempting to open edit or delete modal directly returns false
+      const par01Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-01');
+      expect(fixture.componentInstance.openEditModal(par01Param!)).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-01')).toBe(false);
+    });
+
+    it('handles deletion and DEPRECATED status for an external parameter key', async () => {
+      // GIVEN - catalog has PAR-03 provided by backend with DEPRECATED status
+      const updatedParams = [
+        ...apiParameters,
+        {
+          key: 'PAR-03',
+          name: 'Vidas iniciales',
+          value: 5,
+          version: 2,
+          status: 'DEPRECATED' as const,
+        },
+      ];
+      await createFixture();
+      resource.setValue(updatedParams);
+      fixture.detectChanges();
+
+      // THEN - external parameters should not duplicate or overwrite DEPRECATED status
+      const par03Matches = fixture.componentInstance
+        .allParameters()
+        .filter(p => p.key === 'PAR-03');
+      expect(par03Matches.length).toBe(1);
+      expect(par03Matches[0].status).toBe('DEPRECATED');
+
+      const par03Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-03');
+      expect(par03Row!['isDeprecated']).toBe(true);
+
+      const menu = fixture.componentInstance.rowMenuFor(par03Row!);
+      expect(menu.find(i => i.id === 'delete')?.disabled).toBe(true);
+      expect(menu.find(i => i.id === 'edit')?.disabled).toBe(true);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-03')).toBe(false);
     });
   });
 });

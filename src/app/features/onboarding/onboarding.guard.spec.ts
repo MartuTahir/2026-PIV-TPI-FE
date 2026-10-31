@@ -61,6 +61,42 @@ describe('onboardingGuard', () => {
     expect(String(result)).toBe('/dashboard');
   });
 
+  it('returns a completed organization account to its scoped dashboard', () => {
+    setup({ onb: false }, false);
+
+    const result = run('/o/tup/onboarding/github');
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(String(result)).toBe('/o/tup/dashboard');
+  });
+
+  it('returns a completed platform account to the platform home', () => {
+    setup({ onb: false }, false);
+
+    const result = run('/platform/onboarding');
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(String(result)).toBe('/platform');
+  });
+
+  it('sends an account that owes the terms to them even if its onboarding is already done', () => {
+    setup({ onb: false }, false, true);
+
+    expect(String(run('/onboarding'))).toBe('/accept-terms');
+  });
+
+  it('keeps the terms inside the organization namespace', () => {
+    setup({ onb: true }, true, true);
+
+    expect(String(run('/o/tup/onboarding'))).toBe('/o/tup/accept-terms');
+  });
+
+  it('lets an unknown session through even if the terms would be owed: the backend refuses', () => {
+    setup(null, true, true);
+
+    expect(run('/onboarding')).toBe(true);
+  });
+
   it('exempts the OAuth callback so a profile re-link can finish', () => {
     setup({ onb: false }, false);
 

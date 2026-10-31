@@ -10,10 +10,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Observable, of, switchMap } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Observable, catchError, of, switchMap } from 'rxjs';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
@@ -32,10 +32,22 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
-import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
+import { ChallengeVariant } from '../../../practical-challenges/data-access/challenge-variants.models';
+import { variantLabel } from '../../../practical-challenges/data-access/challenge-variants.rules';
+import { variantsEndpoint } from '../../../practical-challenges/data-access/challenge-variants.service';
 import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
 import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../../practical-challenges/data-access/inline-attempt.service';
@@ -242,11 +254,13 @@ export class PracticalReviewPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
+  private readonly httpService = inject(HttpGenericService);
   private readonly reviews = inject(CodeReviewService);
   private readonly llmRubric = inject(LlmGradingRubricService);
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
+  private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
 
@@ -298,22 +312,11 @@ export class PracticalReviewPageComponent {
           query: { cohortId },
           labelKey: 'practicalReview.teacher.back',
         }
-      : { url: '/challenges', query: null, labelKey: 'practicalReview.teacher.back' };
-  });
-  /** The crumb above the review for a teacher who came from the grades or the tracking; else none. */
-  private readonly parentCrumb = computed(() => {
-    const back = this.teacherBack();
-    if (back.url === '/challenges') return null;
-    const name = this.studentName();
-    const label =
-      back.labelKey === 'practicalReview.teacher.back'
-        ? this.i18n.t('practicalReview.teacher.crumbTracking')
-        : name;
-    if (!label) return null;
-    const query = new URLSearchParams(
-      Object.entries(back.query ?? {}).flatMap(([key, value]) => (value ? [[key, value]] : [])),
-    ).toString();
-    return { label, path: query ? `${back.url}?${query}` : back.url };
+      : {
+          url: cohortId ? `/courses/${encodeURIComponent(cohortId)}/grades` : '/courses',
+          query: null,
+          labelKey: 'practicalReview.teacher.back',
+        };
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   /**
@@ -341,6 +344,21 @@ export class PracticalReviewPageComponent {
       return !panels || panels.some(panel => panel.id === selected) ? selected : 'summary';
     },
   });
+  readonly selectedCriterionId = linkedSignal<string | null, string | null>({
+    source: this.attemptId,
+    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
+  });
+  readonly hoveredCriterionId = linkedSignal<string | null, string | null>({
+    source: this.attemptId,
+    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
+  });
+  readonly hoveredBarCriterionId = linkedSignal<string | null, string | null>({
+    source: this.attemptId,
+    computation: (attemptId, previous) => (previous?.source === attemptId ? previous.value : null),
+  });
+  readonly activeCriterionId = computed(
+    () => this.hoveredBarCriterionId() ?? this.hoveredCriterionId() ?? this.selectedCriterionId(),
+  );
   readonly backLabelKey = computed(() =>
     this.isTeacher ? this.teacherBack().labelKey : 'practicalReview.back',
   );
@@ -375,6 +393,34 @@ export class PracticalReviewPageComponent {
     if (id === 'telemetry') this.telemetryOpen.set(true);
     this.host.nativeElement.querySelector<HTMLElement>(`#student-review-tab-${id}`)?.focus();
   }
+
+  selectCriterion(id: string): void {
+    if (!this.panels().some(panel => panel.id === 'review')) return;
+    this.selectedCriterionId.update(selected => (selected === id ? null : id));
+    if (this.activeTab() !== 'review') this.selectTab('review');
+  }
+
+  navigateToReview(): void {
+    if (this.panels().some(panel => panel.id === 'review') && this.activeTab() !== 'review') {
+      this.selectTab('review');
+    }
+  }
+
+  syncSelectedCriterion(id: string | null): void {
+    this.selectedCriterionId.set(id);
+  }
+
+  hoverCriterion(id: string | null): void {
+    if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+      this.hoveredCriterionId.set(id);
+    }
+  }
+
+  hoverBarCriterion(id: string | null): void {
+    if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+      this.hoveredBarCriterionId.set(id);
+    }
+  }
   // ---- Motor: composed review (result and technical detail), attempt list and progress ----
   readonly review = this.service.review(() => this.attemptId() ?? undefined);
   /** The review of the attempt in the address bar; never the one of a previous attempt. */
@@ -392,6 +438,44 @@ export class PracticalReviewPageComponent {
   private readonly breakdownStudentId = computed(() =>
     this.isTeacher ? safeId(this.query().get('studentId')) : null,
   );
+
+  // ---- teacher only: the variant the student drew, numbered in the pool of its base ----
+  /** The base and the variant of the attempt, only when the attempt ran on a variant. */
+  private readonly variantRequest = computed(() => {
+    const base = this.challengeId();
+    const variantId = this.current()?.variantId;
+    return this.isTeacher && base && variantId && variantId !== base
+      ? { base, variantId }
+      : undefined;
+  });
+  /** The pool of the base, read only for a variant attempt; a refused read names the variant by id. */
+  private readonly variantPool = this.httpService.resource<ChallengeVariant[]>(() => {
+    const request = this.variantRequest();
+    return request
+      ? {
+          url: variantsEndpoint(request.base),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+  /** Header line of a variant attempt: the challenge and its variant, or undefined for other attempts. */
+  readonly variantHeader = computed<string | undefined>(() => {
+    this.i18n.lang();
+    const request = this.variantRequest();
+    if (!request) return undefined;
+    const pool = this.variantPool.hasValue() ? (this.variantPool.value() ?? []) : [];
+    const { base, variantId } = request;
+    const label = pool.some(row => row.id === variantId)
+      ? variantLabel({ id: variantId, challengeId: base }, pool)
+      : undefined;
+    const variant =
+      label?.kind === 'variant'
+        ? this.i18n.t('challengeVariants.variantNumber', { number: label.number })
+        : this.i18n.t('challengeVariants.review.variantFallback', {
+            id: variantId.slice(0, 8),
+          });
+    return this.i18n.t('challengeVariants.review.header', { challenge: this.title(), variant });
+  });
 
   // ---- teacher only: the student's name, read from the evidence summary of the attempt ----
   private readonly evidenceSummary = computed(() => {
@@ -423,6 +507,93 @@ export class PracticalReviewPageComponent {
     if (this.evidence.summaryError) return false;
     if (!this.evidenceSummary()) return true;
     return !!this.studentIdentity() && this.studentResource.isLoading();
+  });
+
+  /** The course or cohort this attempt belongs to, gathered from the URL, review or evidence. */
+  readonly courseCohortId = computed(
+    () =>
+      this.cohortId() ??
+      safeId(this.query().get('courseId')) ??
+      this.current()?.courseId ??
+      this.evidenceSummary()?.courseCohortId ??
+      null,
+  );
+
+  /** The course the attempt belongs to, read for its display name in the breadcrumb trail. */
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  /**
+   * Breadcrumb parent trail for the review page.
+   * Connects the review to the course hierarchy (grades breakdown, tracking, or student attempts)
+   * instead of referencing the challenge catalog.
+   */
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    if (this.isTeacher) {
+      const cohortId = this.courseCohortId();
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+
+      if (cohortId) {
+        if (courseLabel) {
+          crumbs.push({
+            label: courseLabel,
+            path: `/courses/${encodeURIComponent(cohortId)}/general`,
+          });
+        }
+
+        const studentId = this.breakdownStudentId();
+        const challengeId = this.challengeId();
+        if (studentId) {
+          const name = this.studentName();
+          const query = new URLSearchParams(
+            Object.entries({ studentId, challengeId }).flatMap(([k, v]) => (v ? [[k, v]] : [])),
+          ).toString();
+          crumbs.push({
+            label: name ?? this.i18n.t('courses.routes.grades.title'),
+            path: query
+              ? `/courses/${encodeURIComponent(cohortId)}/grades?${query}`
+              : `/courses/${encodeURIComponent(cohortId)}/grades`,
+          });
+        } else if (challengeId) {
+          crumbs.push({
+            label: this.i18n.t('practicalReview.teacher.crumbTracking'),
+            path: `/challenges/${encodeURIComponent(challengeId)}/tracking?cohortId=${encodeURIComponent(cohortId)}`,
+          });
+        }
+      }
+
+      return crumbs;
+    }
+
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t('myAttempts.title'),
+        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+      });
+      return crumbs;
+    }
+
+    return null;
   });
   /** The teacher never reads the student's own review mark: the route is the student's. */
   readonly reviewMark = this.reviewMarks.myMark(
@@ -467,11 +638,17 @@ export class PracticalReviewPageComponent {
   );
 
   // ---- Motor: the attempt that counts for the roadmap node of this attempt ----
+  // A teacher reads the reviewed student's counted attempt; `students/me` would be the teacher's own.
   private readonly countedRef = computed(() => {
     const current = this.current();
-    return current?.courseId && current.nodeId
-      ? { courseId: current.courseId, nodeId: current.nodeId, challengeId: current.challengeId }
-      : undefined;
+    if (!current?.courseId || !current.nodeId) return undefined;
+    const ref = {
+      courseId: current.courseId,
+      nodeId: current.nodeId,
+      challengeId: current.challengeId,
+    };
+    if (!this.isTeacher) return ref;
+    return current.studentId ? { ...ref, studentId: current.studentId } : undefined;
   });
   readonly countedAttempt = this.service.countedAttempt(this.countedRef);
   readonly counted = computed(() =>
@@ -564,6 +741,7 @@ export class PracticalReviewPageComponent {
     computation: (source, previous): boolean =>
       source.open || (previous?.source.attemptId === source.attemptId && previous?.value === true),
   });
+  // Practical serves the AI evaluation to the student who owns the attempt and to a teacher of its course.
   readonly aiEvaluation = this.service.aiEvaluation(() =>
     this.aiEvaluationRequested() && !this.isSqlReview() ? this.projectId() : undefined,
   );
@@ -733,11 +911,11 @@ export class PracticalReviewPageComponent {
       this.knownRegrades()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
     );
   });
-  /** With the feature off the routes answer 404: there is nothing to offer, not even the button. */
-  readonly regradeHidden = computed(() => {
-    const error = this.regrades.error();
-    return error instanceof HttpErrorResponse && error.status === 404;
-  });
+  /**
+   * With the feature off the routes answer 404 (plain or problem+json, such as the Gateway's
+   * `route-not-found`): there is nothing to offer, not even the button.
+   */
+  readonly regradeHidden = computed(() => httpStatusOf(this.regrades.error()) === 404);
   /** Offered only after one successful read says the feature answers; never while it is unknown. */
   readonly regradeOffered = computed(
     () => this.regradeRound() !== null && this.knownRegrades() !== null && !this.regradeHidden(),
@@ -1260,10 +1438,10 @@ export class PracticalReviewPageComponent {
     // the embedded panel, so the summary is read once for both.
     if (this.isTeacher) {
       effect(() => this.evidence.select(this.attemptId() ?? undefined));
-      // The "Desafíos" crumb would leave the teacher in the catalog: it goes where the back link
-      // goes, the student's grades or the tracking the review was opened from.
-      inject(BreadcrumbService).bindParentCrumb(() => this.parentCrumb());
     }
+    // Connects review breadcrumbs to the course hierarchy (grades, tracking, or attempts)
+    // instead of referencing the challenge catalog.
+    inject(BreadcrumbService).bindParentCrumb(() => this.parentCrumb());
   }
 
   reloadResult(): void {

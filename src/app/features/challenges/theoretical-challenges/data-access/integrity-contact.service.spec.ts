@@ -3,7 +3,10 @@ import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import {
+  SKIP_ERROR_TOAST,
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
+} from '../../../../core/interceptors/auth.interceptor';
 import { IntegrityContactRequest, IntegrityContactResponse } from './integrity-contact.models';
 import { IntegrityContactService, integrityContactEndpoint } from './integrity-contact.service';
 
@@ -44,5 +47,6 @@ describe('IntegrityContactService.contact (HU117)', () => {
 
     const options = post.mock.calls[0][2] as { context: { get(token: unknown): boolean } };
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(options.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(true);
   });
 });

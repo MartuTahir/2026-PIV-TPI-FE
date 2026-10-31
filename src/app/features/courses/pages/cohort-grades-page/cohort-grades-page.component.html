@@ -81,6 +81,7 @@
           <div class="grade-table-view" [class.is-selected]="viewMode() === 'list'">
             <app-cohort-grades-table
               [columns]="shownColumns()"
+              [singleChallengeFiltered]="isChallengeFiltered()"
               [rows]="shownPageRows()"
               [approvalThreshold]="approvalThreshold()"
               [selectedStudentId]="selectedStudentId()"
@@ -90,6 +91,7 @@
           <div class="grade-card-view" [class.is-selected]="viewMode() === 'cards'">
             <app-cohort-grades-cards
               [rows]="shownPageRows()"
+              [singleChallengeFiltered]="isChallengeFiltered()"
               [challengeCount]="shownColumns().length"
               [approvalThreshold]="approvalThreshold()"
               (selectionChange)="selectStudent($event)"
@@ -159,6 +161,7 @@
           [breakdown]="breakdownData()"
           [columns]="columns()"
           [cohortId]="cohortId()"
+          [canCorrectTheory]="canCorrectTheory()"
           [expandedChallengeId]="challengeFilter() || null"
           (retry)="retryBreakdown()"
         />

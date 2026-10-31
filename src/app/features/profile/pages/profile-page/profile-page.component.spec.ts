@@ -47,11 +47,13 @@ function stubTermsService(): TermsService {
     value: (): TermsOfServiceDocument | undefined => undefined,
     isLoading: (): boolean => true,
     error: (): unknown => undefined,
+    hasValue: (): boolean => false,
   };
   const pageResource = {
     value: (): typeof emptyPage => emptyPage,
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
+    hasValue: (): boolean => true,
   };
   return {
     currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
@@ -451,6 +453,19 @@ describe('ProfilePageComponent logout confirmation', () => {
     expect(logoutCalls).toBe(1);
   });
 
+  it('returns to the login of the organization after logging out', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/uba/profile');
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    openSecurityTab();
+    clickButton('Cerrar sesión');
+
+    const dialog = host.querySelector('[role="alertdialog"]');
+    findButton('Cerrar sesión', dialog ?? host)?.click();
+
+    expect(navigate).toHaveBeenCalledWith('/o/uba/login');
+  });
+
   describe('dyslexia switch', () => {
     // The mode writes to <html> and localStorage, which outlive the fixture.
     afterEach(() => {
@@ -567,6 +582,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       value: () => ({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
       isLoading: () => false,
       error: () => undefined,
+      hasValue: () => true,
     };
   }
 
@@ -592,6 +608,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       value: (): TermsOfServiceDocument => fullUpcomingDoc,
       isLoading: (): boolean => false,
       error: (): unknown => undefined,
+      hasValue: (): boolean => true,
       reload: (): void => reloadUpcomingDoc(),
     };
 
@@ -648,6 +665,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
             // PermissionsService reads these; no session claims in this spec.
             hasAnyRole: (): boolean => false,
             isAdmin: (): boolean => false,
+            organizationId: (): string | null => 'org-1',
+            organizationSlug: (): string | null => 'tup',
           },
         },
         {
@@ -1190,7 +1209,12 @@ describe('ProfilePageComponent cancelled launch notice', () => {
 
   function createFixture(
     meResponse: MeResponse,
-    options: { dismissFails?: boolean; current?: TermsOfServiceDocument } = {},
+    options: {
+      dismissFails?: boolean;
+      current?: TermsOfServiceDocument;
+      currentFails?: boolean;
+      reloadCurrent?: () => boolean;
+    } = {},
   ): void {
     termsCheck = vi.fn();
     dismissCancelledTermsNotice = vi.fn(() =>
@@ -1203,6 +1227,15 @@ describe('ProfilePageComponent cancelled launch notice', () => {
         value: (): TermsOfServiceDocument => current,
         isLoading: (): boolean => false,
         error: (): unknown => undefined,
+      });
+    }
+    if (options.currentFails) {
+      // The service hands out a resource whose value() never throws: undefined while in error.
+      termsStub['currentTermsResource'] = (): unknown => ({
+        value: (): undefined => undefined,
+        isLoading: (): boolean => false,
+        error: (): unknown => new Error('terms unavailable'),
+        reload: options.reloadCurrent ?? ((): boolean => true),
       });
     }
 
@@ -1337,6 +1370,16 @@ describe('ProfilePageComponent cancelled launch notice', () => {
     expect(host.textContent).toContain('v2');
     expect(host.textContent).not.toContain('Seguís con la versión actual');
     expect(host.textContent).not.toContain('()');
+  });
+
+  it('explains on the terms card that the version in force could not be read, with a retry', () => {
+    const reloadCurrent = vi.fn(() => true);
+    createFixture({ ...me, termsVersion: 'v1' }, { currentFails: true, reloadCurrent });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('No pudimos cargar los términos vigentes');
+    findButton('Reintentar')?.click();
+    expect(reloadCurrent).toHaveBeenCalledOnce();
   });
 
   describe('grace period callout', () => {

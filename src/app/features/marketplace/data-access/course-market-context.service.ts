@@ -48,6 +48,9 @@ export class CourseMarketContextService {
   /** Whether the hub offers the own-inventory section (students only). */
   readonly canSeeOwnInventory = computed(() => this.permissions.can('viewOwnInventory'));
 
+  /** Whether the hub offers the catalog management screens (professors). */
+  readonly canManageCatalog = computed(() => this.permissions.can('manageCourseCatalog'));
+
   private readonly cohorts = new Map<string, CohortResource>();
 
   /** Calendar end date from the same cached cohort lookup. */
@@ -153,7 +156,9 @@ export class CourseMarketContextService {
         return cached;
       }
       const cohort = runInInjectionContext(this.injector, () =>
-        rxResource({ stream: () => this.courses.getCohortById(courseId) }),
+        // Quiet: a context lookup nobody asked for; the forms show their own "course failed"
+        // callout with a retry, and the header simply leaves the name out.
+        rxResource({ stream: () => this.courses.getCohortById(courseId, { quiet: true }) }),
       );
       this.cohorts.set(courseId, cohort);
       return cohort;

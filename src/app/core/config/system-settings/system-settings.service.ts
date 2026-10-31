@@ -1,7 +1,7 @@
 import { Injectable, Signal, computed, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../http';
+import { HttpGenericService, skipErrorToast } from '../../http';
 import { TokenStoreService } from '../../services/token-store.service';
 import {
   SystemSetting,
@@ -27,8 +27,13 @@ export class SystemSettingsService {
   private readonly httpService = inject(HttpGenericService);
   private readonly tokenStore = inject(TokenStoreService);
 
+  // Settings belong to an organization: a platform account has none and the Gateway answers 404,
+  // so it keeps the defaults without asking. A background read at sign-in: a failure only keeps the
+  // defaults (the settings screen shows `hasLoadError` itself), so it is never toasted.
   private readonly settingsResource = this.httpService.resource<SystemSetting[]>(() =>
-    this.tokenStore.isAuthenticated() ? SYSTEM_SETTINGS_ENDPOINT : undefined,
+    this.tokenStore.isAuthenticated() && this.tokenStore.organizationId()
+      ? { url: SYSTEM_SETTINGS_ENDPOINT, context: skipErrorToast() }
+      : undefined,
   );
 
   /**
@@ -61,6 +66,7 @@ export class SystemSettingsService {
   /**
    * Saves a new value for one setting (ADMIN only) and, when it succeeds, applies it
    * to `settings()` right away, so every screen picks the change up without reloading.
+   * The settings page shows a failure next to its field, so no global toast or banner.
    *
    * @param key setting identifier, e.g. "SYS-03"
    * @param value new value; its type depends on the key
@@ -74,6 +80,7 @@ export class SystemSettingsService {
       .put<TypedSystemSetting<K>, { value: SystemSettingValueMap[K] }>(
         `${SYSTEM_SETTINGS_ENDPOINT}/${encodeURIComponent(key)}`,
         { value },
+        { context: skipErrorToast() },
       )
       .pipe(tap(updated => this.replaceEntry(updated)));
   }

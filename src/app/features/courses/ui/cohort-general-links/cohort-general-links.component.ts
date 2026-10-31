@@ -36,7 +36,10 @@ export class CohortGeneralLinksComponent {
   protected readonly formName = signal<string>('');
   protected readonly formDescription = signal<string>('');
   protected readonly formUrl = signal<string>('');
-  protected readonly formError = signal<string>('');
+  /** Each validation message goes under its own field. */
+  protected readonly nameError = signal<string>('');
+  protected readonly descriptionError = signal<string>('');
+  protected readonly urlError = signal<string>('');
 
   openAddForm(): void {
     if (this.disabled()) return;
@@ -44,7 +47,7 @@ export class CohortGeneralLinksComponent {
     this.formName.set('');
     this.formDescription.set('');
     this.formUrl.set('');
-    this.formError.set('');
+    this.clearErrors();
     this.isFormOpen.set(true);
   }
 
@@ -56,14 +59,20 @@ export class CohortGeneralLinksComponent {
     this.formName.set(current.name);
     this.formDescription.set(current.description);
     this.formUrl.set(current.url);
-    this.formError.set('');
+    this.clearErrors();
     this.isFormOpen.set(true);
+  }
+
+  private clearErrors(): void {
+    this.nameError.set('');
+    this.descriptionError.set('');
+    this.urlError.set('');
   }
 
   closeForm(): void {
     this.isFormOpen.set(false);
     this.editingIndex.set(null);
-    this.formError.set('');
+    this.clearErrors();
   }
 
   saveLink(): void {
@@ -73,20 +82,14 @@ export class CohortGeneralLinksComponent {
     const description = this.formDescription().trim();
     let url = this.formUrl().trim();
 
-    if (!name) {
-      this.formError.set(this.i18n.t('courses.links.nameRequired'));
-      return;
-    }
-
-    if (description.length > MAX_LINK_DESCRIPTION_LENGTH) {
-      this.formError.set(
-        this.i18n.t('courses.links.descriptionTooLong', { max: MAX_LINK_DESCRIPTION_LENGTH }),
-      );
-      return;
-    }
-
-    if (!url) {
-      this.formError.set(this.i18n.t('courses.links.urlRequired'));
+    this.nameError.set(name ? '' : this.i18n.t('courses.links.nameRequired'));
+    this.descriptionError.set(
+      description.length > MAX_LINK_DESCRIPTION_LENGTH
+        ? this.i18n.t('courses.links.descriptionTooLong', { max: MAX_LINK_DESCRIPTION_LENGTH })
+        : '',
+    );
+    this.urlError.set(url ? '' : this.i18n.t('courses.links.urlRequired'));
+    if (this.nameError() || this.descriptionError() || this.urlError()) {
       return;
     }
 

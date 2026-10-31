@@ -14,6 +14,7 @@ import { AccountingService } from '../../../accounting/data-access/accounting.se
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { CohortCatalogSummary } from '../../data-access/catalog-summary.models';
 import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import {
   CatalogManageListPageComponent,
   STUDENT_HEADING,
@@ -36,19 +37,14 @@ describe('CatalogManageListPageComponent', () => {
   let fixture: ComponentFixture<CatalogManageListPageComponent>;
   let getMyCohortsResource: ReturnType<typeof vi.fn>;
 
-  const mockValue = signal<
+  // Throws on value() while in error, like the real httpResource.
+  const fakeResource = fakeHttpResource<
     { content: CourseCohortItem[]; totalElements: number; totalPages: number } | undefined
   >(undefined);
-  const mockIsLoading = signal(false);
-  const mockError = signal<unknown>(undefined);
-  const reloadSpy = vi.fn();
-
-  const fakeResource = {
-    value: mockValue.asReadonly(),
-    isLoading: mockIsLoading.asReadonly(),
-    error: mockError.asReadonly(),
-    reload: reloadSpy,
-  };
+  const mockValue = fakeResource.value;
+  const mockIsLoading = fakeResource.isLoading;
+  const mockError = fakeResource.error;
+  const reloadSpy = fakeResource.reload;
 
   let summaryResource: ReturnType<typeof vi.fn>;
   const summaryValue = signal<CohortCatalogSummary[] | undefined>(undefined);
@@ -101,6 +97,10 @@ describe('CatalogManageListPageComponent', () => {
   it('requests every status by passing a status function that resolves to ALL', () => {
     const statusArg = getMyCohortsResource.mock.calls[0]?.[0] as () => string;
     expect(statusArg()).toBe('ALL');
+  });
+
+  it('asks for the cohorts quietly: the page shows its own error state', () => {
+    expect(getMyCohortsResource.mock.calls[0]?.[3]).toEqual({ quiet: true });
   });
 
   it('respects an explicit status input when provided', () => {
@@ -217,11 +217,9 @@ describe('CatalogManageListPageComponent', () => {
       });
       fixture.detectChanges();
 
-      expect(element().querySelectorAll('app-shop-course-item app-shop-course-card').length).toBe(
-        2,
-      );
-      expect(element().querySelector('.vit-cta a')?.getAttribute('href')).toBe(
-        '/marketplace/course/c-1',
+      expect(element().querySelectorAll('app-shop-course-item app-vitrina-card').length).toBe(2);
+      expect(element().querySelector('app-vitrina-card a')?.getAttribute('href')).toBe(
+        '/courses/c-1/market',
       );
       expect(element().textContent).not.toContain('Gestionar vitrina');
     });
@@ -260,7 +258,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
       const grid = element().querySelector('.vit-list');
       expect(grid?.getAttribute('data-view')).toBe('cards');
-      expect(element().querySelector('app-shop-course-card article')?.classList).not.toContain(
+      expect(element().querySelector('app-vitrina-card article')?.classList).not.toContain(
         'is-list',
       );
 
@@ -268,9 +266,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(grid?.getAttribute('data-view')).toBe('list');
-      expect(element().querySelector('app-shop-course-card article')?.classList).toContain(
-        'is-list',
-      );
+      expect(element().querySelector('app-vitrina-card article')?.classList).toContain('is-list');
     });
 
     it('names the items "cursos", not "cohortes", in its loading and pagination texts', () => {
@@ -358,8 +354,24 @@ describe('CatalogManageListPageComponent', () => {
 
     const loadingGrid = element().querySelector('[aria-busy="true"]');
     expect(loadingGrid).not.toBeNull();
-    expect(loadingGrid?.querySelectorAll('generic-skeleton').length).toBe(3);
+    expect(loadingGrid?.querySelectorAll('generic-skeleton').length).toBe(10);
     expect(element().querySelector('app-shop-course-item')).toBeNull();
+  });
+
+  it('keeps the cards of the previous page, marked busy, while the next page loads', () => {
+    mockValue.set({ content: [cohort({ id: 'c-1' })], totalElements: 21, totalPages: 3 });
+    fixture.detectChanges();
+
+    // A new page makes the resource drop its value while it loads.
+    mockValue.set(undefined);
+    mockIsLoading.set(true);
+    fixture.detectChanges();
+
+    expect(element().querySelector('generic-skeleton')).toBeNull();
+    expect(element().querySelectorAll('app-vitrina-card').length).toBe(1);
+    expect(element().querySelector('.vit-list[role="region"]')?.getAttribute('aria-busy')).toBe(
+      'true',
+    );
   });
 
   it('shows an error state with a Reintentar action that reloads the list', () => {

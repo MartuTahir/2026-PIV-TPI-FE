@@ -131,7 +131,7 @@ describe('TokenStoreService', () => {
     });
 
     it('is signed-out when another tab signs out', () => {
-      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       service.markSessionEstablished();
 
       (service as unknown as { clearRemote(): void }).clearRemote();
@@ -178,9 +178,21 @@ describe('TokenStoreService', () => {
     });
 
     it('requires the terms of an account that never accepted any version', () => {
-      service.setFromMe(meFor({ termsVersion: null, termsReacceptanceRequired: false }));
+      service.setFromMe(
+        meFor({
+          termsVersion: null,
+          currentTermsVersion: 'v1.0.0',
+          termsReacceptanceRequired: false,
+        }),
+      );
 
       expect(service.termsReacceptanceRequired()).toBe(true);
+    });
+
+    it('does not trap an account with no accepted version when the platform has no active one', () => {
+      service.setFromMe(meFor({ termsVersion: null, termsReacceptanceRequired: false }));
+
+      expect(service.termsReacceptanceRequired()).toBe(false);
     });
 
     it('does not require the terms of an account that already accepted a version', () => {
@@ -201,6 +213,27 @@ describe('TokenStoreService', () => {
       expect(service.termsReacceptanceRequired()).toBe(false);
       expect(service.newerTermsAvailable()).toBe(false);
       expect(service.termsEnforcementDate()).toBeNull();
+    });
+  });
+
+  describe('organization session fields', () => {
+    it('maps the organization identity from /me into memory', () => {
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+
+      expect(service.organizationId()).toBe('org-tup');
+      expect(service.organizationSlug()).toBe('tup');
+    });
+
+    it('remembers the slug after clear(), and forgets it when a platform session starts', () => {
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+      service.clear({ broadcast: false });
+
+      expect(service.organizationSlug()).toBeNull();
+      expect(service.rememberedOrganizationSlug()).toBe('tup');
+
+      service.setFromMe(meFor({ organizationId: null, organizationSlug: null }));
+
+      expect(service.rememberedOrganizationSlug()).toBeNull();
     });
   });
 

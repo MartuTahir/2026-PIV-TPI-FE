@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericButton, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericButton, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -49,7 +49,7 @@ describe('StudentAuctionCardComponent', () => {
   });
 
   it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
-    const lotIcon = (): [string, number, string] => {
+    const lotIcon = (): [string, number | undefined, string] => {
       const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
         .componentInstance as GenericItemIcon;
       return [icon.kind(), icon.tier(), icon.variant()];
@@ -67,6 +67,20 @@ describe('StudentAuctionCardComponent', () => {
     });
     fixture.detectChanges();
     expect(lotIcon()).toEqual(['shield', 2, 'default']);
+  });
+
+  it('never reads an unknown balance as 0: no "not enough", the minimum stays offered', () => {
+    fixture.componentRef.setInput('balance', null);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).not.toContain('marketplace.studentAuctions.notEnough');
+    expect(el.textContent).toContain('marketplace.studentAuctions.bidActive');
+    expect(el.querySelector('input')?.value).toBe('55');
+
+    fixture.componentRef.setInput('balance', 20);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('marketplace.studentAuctions.notEnough');
   });
 
   it('calculates minBid correctly for VISIBLE mode without own bid', () => {
@@ -165,14 +179,40 @@ describe('StudentAuctionCardComponent', () => {
     expect(el.textContent).not.toContain('marketplace.studentAuctions.withdraw');
   });
 
-  it('opens details modal when clicking the title button or detail icon', () => {
+  it('opens a compact (sm) details modal with key facts when clicking the title button or detail icon', () => {
+    fixture.componentRef.setInput('myBid', 50);
+    fixture.detectChanges();
     expect(fixture.componentInstance.detailOpen()).toBe(false);
 
     const el = fixture.nativeElement as HTMLElement;
-    const titleBtn = el.querySelector<HTMLButtonElement>('.title-link');
+    const titleBtn = el.querySelector<HTMLButtonElement>('h3 .title-link');
+    expect(titleBtn?.textContent?.trim()).toBe('Escudo de Roble');
     titleBtn?.click();
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.detailOpen()).toBe(true);
+
+    const modal = fixture.debugElement.query(By.directive(GenericModal))
+      .componentInstance as GenericModal;
+    expect(modal.size()).toBe('sm');
+    expect(modal.title()).toBe('Escudo de Roble');
+
+    const detailEl = el.querySelector('.auction-detail-modal');
+    expect(detailEl).toBeTruthy();
+    expect(detailEl?.textContent).toContain('Absorbe 2 fallos en desafíos.');
+    expect(detailEl?.textContent).toContain('50');
+    expect(detailEl?.textContent).toContain('10');
+    expect(detailEl?.textContent).toContain('+5');
+    expect(detailEl?.textContent).toContain('marketplace.studentAuctions.my.LEADING');
+    expect(detailEl?.textContent).toContain('marketplace.studentAuctions.explain.VISIBLE');
+
+    modal.closed.emit();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.detailOpen()).toBe(false);
+
+    const eyeBtn = el.querySelector<HTMLButtonElement>('.detail-btn button');
+    eyeBtn?.click();
+    fixture.detectChanges();
     expect(fixture.componentInstance.detailOpen()).toBe(true);
   });
 

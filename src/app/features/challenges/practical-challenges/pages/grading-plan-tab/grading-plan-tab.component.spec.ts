@@ -15,7 +15,12 @@ import {
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
-import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../data-access/language-catalog-testing';
+import { JAVA_LANGUAGE } from '../../data-access/language-registry';
+import { TEST_PRESET } from '../../data-access/rubric-document-testing';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent', () => {
@@ -56,12 +61,16 @@ describe('GradingPlanTabComponent', () => {
       configuration: { label: 'Names', description: 'Clear names', params: {} },
     });
 
-  const documentOf = (items: GradingPlanItem[]): GradingPlanDocument => ({
+  const documentOf = (
+    items: GradingPlanItem[],
+    extra: Partial<GradingPlanDocument> = {},
+  ): GradingPlanDocument => ({
     schemaVersion: 1,
     language: 'JAVA',
     passingThreshold: 60,
     items,
     instructionSections: [],
+    ...extra,
   });
 
   const criterion = {
@@ -118,12 +127,13 @@ describe('GradingPlanTabComponent', () => {
   let fixture: ComponentFixture<GradingPlanTabComponent>;
   const tab = (): GradingPlanTabComponent => fixture.componentInstance;
 
-  const render = (state: GradingPlanState = empty): void => {
+  const render = (state: GradingPlanState = empty, language = 'JAVA'): void => {
     stateResource = resource(state);
     service['state'].mockReturnValue(stateResource);
     fixture = TestBed.createComponent(GradingPlanTabComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.componentRef.setInput('aiEnabled', true);
+    fixture.componentRef.setInput('language', language);
     fixture.detectChanges();
   };
 
@@ -145,7 +155,7 @@ describe('GradingPlanTabComponent', () => {
       providers: [
         { provide: GradingPlanService, useValue: service },
         { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
-        { provide: LanguageCatalogService, useValue: { descriptor: () => undefined } },
+        provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
       ],
@@ -163,6 +173,151 @@ describe('GradingPlanTabComponent', () => {
     tab().changeItem(0, { minimum: 50 });
     expect(tab().isDirty()).toBe(true);
     expect(tab().canSaveChanges()).toBe(true);
+  });
+
+  it('asks before a starting point replaces edited evaluations, and loads it when nothing is lost', () => {
+    render();
+    const choose = vi.spyOn(tab(), 'choosePreset').mockImplementation(() => undefined);
+
+    tab().requestPreset('preset-a');
+    expect(choose).toHaveBeenCalledWith('preset-a');
+    choose.mockClear();
+
+    tab().changeItem(0, { minimum: 50 });
+    tab().requestPreset('preset-a');
+    expect(choose).not.toHaveBeenCalled();
+    expect(tab().pendingPreset()).toBe('preset-a');
+
+    // Cancelled: the edits stay and the select shows the starting point in force again.
+    tab().cancelPreset();
+    expect(tab().pendingPreset()).toBeNull();
+    expect(tab().presetChoice()).toBe(tab().presetKey());
+    expect(tab().isDirty()).toBe(true);
+
+    tab().requestPreset('preset-a');
+    tab().confirmPreset();
+    expect(choose).toHaveBeenCalledWith('preset-a');
+    expect(tab().pendingPreset()).toBeNull();
+  });
+
+  it('explains the built-in level of the starting point, and says nothing for Personalizada', () => {
+    service['presets'].mockReturnValue(resource({ language: 'JAVA', presets: [TEST_PRESET] }));
+    render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(tab().presetDescription()).toBe('');
+    expect(host.querySelector('.preset-description')).toBeNull();
+
+    tab().choosePreset('introductory');
+    fixture.detectChanges();
+
+    expect(tab().presetDescription()).toBe(TEST_PRESET.description);
+    expect(host.querySelector('.preset-description')?.textContent).toContain(
+      TEST_PRESET.description,
+    );
+
+    tab().changeThreshold('80');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.preset-description')).toBeNull();
+  });
+
+  it('keeps the saved plan visible but locked and unsavable while the language catalog failed', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    const stored = documentOf([
+      item('correctness', 50),
+      item('style', 30),
+      item('performance', 20),
+    ]);
+    render(stateOf(stored));
+
+    expect(tab().canSaveChanges()).toBe(false);
+    expect(tab().draft()).toEqual(stored);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-language-catalog-notice generic-callout')).not.toBeNull();
+    expect(host.querySelector('app-plan-nav')).not.toBeNull();
+    host
+      .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
+      ?.click();
+    expect(catalog.reloads()).toBe(1);
+  });
+
+  ['CSHARP', 'TYPESCRIPT', 'JAVA'].forEach(language => {
+    describe(`a ${language} challenge the catalog cannot describe`, () => {
+      const official = documentOf([
+        item('correctness', 40),
+        item('performance', 20),
+        item('complexity', 10),
+        item('style', 30),
+      ]);
+
+      beforeEach(() => {
+        const catalog = fakeLanguageCatalog();
+        catalog.languages.set([]);
+        catalog.unavailable.set([{ code: language, name: language, reason: 'Down' }]);
+      });
+
+      it('keeps the official dimensions and weights exactly as stored', () => {
+        render(stateOf({ ...official, language }), language);
+
+        expect(
+          tab()
+            .draft()
+            ?.items.map(entry => [entry.refId, entry.weight]),
+        ).toEqual([
+          ['CORRECTNESS', 40],
+          ['PERFORMANCE', 20],
+          ['COMPLEXITY', 10],
+          ['STYLE', 30],
+        ]);
+        expect(tab().total()).toBe(100);
+        // The stored plan is not reported as invalid because the language is unknown.
+        expect(tab().issues()).toEqual([]);
+        expect(tab().pendingChanges()).toBe(0);
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector('app-language-catalog-notice'),
+        ).toBeNull();
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+          'no están disponibles ahora',
+        );
+      });
+
+      it('cannot be edited or saved, so defaults never replace it', () => {
+        render(stateOf({ ...official, language }), language);
+
+        tab().changeItem(0, { minimum: 50 });
+        tab().changeThreshold('75');
+        tab().choosePreset('standard');
+        tab().addDimension('STYLE');
+        tab().adjustWeights();
+
+        expect(tab().draft()).toEqual({ ...official, language });
+        expect(tab().canSaveChanges()).toBe(false);
+        tab().saveChanges();
+        expect(service['save']).not.toHaveBeenCalled();
+        expect(tab().templateSaveDisabled()).toBe(true);
+      });
+    });
+  });
+
+  it('unlocks the same plan once the catalog describes the language again', () => {
+    const catalog = fakeLanguageCatalog();
+    const stored = documentOf([item('correctness', 70), item('style', 30)]);
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    render(stateOf(stored));
+    expect(tab().languageLocked()).toBe(true);
+
+    catalog.languages.set([JAVA_LANGUAGE]);
+    catalog.state.set('ready');
+    fixture.detectChanges();
+
+    expect(tab().languageLocked()).toBe(false);
+    expect(tab().draft()).toEqual(stored);
+    tab().changeItem(0, { minimum: 50 });
+    expect(tab().pendingChanges()).toBe(1);
   });
 
   it('has nothing to save when the stored plan is untouched', () => {
@@ -332,7 +487,9 @@ describe('GradingPlanTabComponent', () => {
     ).toEqual(['minimum']);
     expect(tab().aiItems()[0].hasIssues).toBe(true);
     expect(tab().systemItems()[0].hasIssues).toBe(false);
-    expect(toast.error).toHaveBeenCalled();
+    // The summary callout and the marked field say it: no toast repeats them.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(tab().saveFailureInline()).toBe(true);
 
     // Editing clears what the backend said about the previous draft.
     tab().changeItem(1, { minimum: 40 });
@@ -357,6 +514,9 @@ describe('GradingPlanTabComponent', () => {
     tab().saveChanges();
 
     expect(tab().rejectedAsWhole()).toBe(true);
+    // The callout of the rejected plan is the one message.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(tab().saveFailureInline()).toBe(true);
   });
 
   it('loads the prompts of a candidate that waits and approves one, then reads the plan again', () => {
@@ -501,53 +661,71 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().isDirty()).toBe(true);
   });
 
-  describe('approving on save the prompts that were shown', () => {
-    const pendingState = (): GradingPlanState =>
-      stateOf(documentOf([ai('names', 100)]), { active: null, pendingPromptItemIds: ['names'] });
-    const shown = (change: Partial<PlanPromptEntry['prompt']> = {}): PlanPromptEntry => ({
-      ...entry,
-      planVersionId: '',
-      prompt: {
-        ...entry.prompt,
-        rubricVersionId: '',
-        previewSha256: '',
-        approvalStatus: 'DRAFT',
-        ...change,
-      },
-    });
-    const saveWith = (saved: PlanPromptEntry['prompt'] | null, read: PlanPromptEntry): void => {
-      const state = pendingState();
-      render(state);
-      service['prompts'].mockClear();
-      service['approvePrompt'].mockClear();
-      service['prompts'].mockReturnValue(of(saved ? [{ ...entry, prompt: saved }] : []));
-      tab().draftPrompts.set([read]);
-      tab().approveShownPrompts(state);
-    };
-
-    it('approves a saved prompt identical in every part to the one shown', () => {
-      saveWith(entry.prompt, shown());
-      expect(service['approvePrompt']).toHaveBeenCalledTimes(1);
-    });
-
-    const changes: [string, Partial<PlanPromptEntry['prompt']>][] = [
-      ['the rules it receives', { systemInstructions: 'Other rules' }],
-      ['the criterion it is given', { inputJson: '{"changed":true}' }],
-      ['the schema it answers with', { outputSchemaJson: '{"changed":true}' }],
-    ];
-    for (const [part, change] of changes) {
-      it(`leaves a saved prompt pending when only ${part} changed`, () => {
-        saveWith({ ...entry.prompt, ...change }, shown());
-        expect(service['approvePrompt']).not.toHaveBeenCalled();
+  describe('the base rules of the prompt', () => {
+    const pendingState = (promptInstructions?: string): GradingPlanState =>
+      stateOf(documentOf([ai('names', 100)], promptInstructions ? { promptInstructions } : {}), {
+        active: null,
+        pendingPromptItemIds: ['names'],
       });
-    }
 
-    it('approves nothing when no prompt was shown', () => {
+    it('counts an edit of the rules as a change and goes back to nothing when restored', () => {
+      render(pendingState());
+      expect(tab().isDirty()).toBe(false);
+
+      tab().changePromptInstructions('Grade only the supplied criteria.');
+      expect(tab().draft()?.promptInstructions).toBe('Grade only the supplied criteria.');
+      expect(tab().isDirty()).toBe(true);
+
+      tab().changePromptInstructions(null);
+      expect(tab().draft()?.promptInstructions).toBeNull();
+      expect(tab().isDirty()).toBe(false);
+    });
+
+    it('offers the saved prompt to approve until the rules are edited, then shows the draft', () => {
+      render(pendingState());
+      expect(tab().showReview()).toBe(true);
+      expect(tab().showPromptPanel()).toBe(true);
+
+      tab().changePromptInstructions('Another text.');
+      expect(tab().showReview()).toBe(false);
+      // The same panel keeps going as the draft: nothing to approve until it is saved.
+      expect(tab().showPromptPanel()).toBe(true);
+
+      tab().changePromptInstructions(null);
+      expect(tab().showReview()).toBe(true);
+    });
+
+    it('shows the saved prompt again when the saved plan already carries the same rules', () => {
+      render(pendingState('Own rules.'));
+      expect(tab().showReview()).toBe(true);
+      tab().changePromptInstructions('Own rules.');
+      expect(tab().showReview()).toBe(true);
+    });
+
+    it('keeps the text and says so when the backend answers a plan without the rules that were sent', () => {
+      render(pendingState());
+      // The backend ignores the field it does not know and answers the plan it already had.
+      service['save'].mockReturnValue(of(pendingState()));
+
+      tab().changePromptInstructions('Own rules.');
+      tab().saveChanges();
+
+      expect(tab().draft()?.promptInstructions).toBe('Own rules.');
+      expect(tab().isDirty()).toBe(true);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('never approves by itself when it saves: the teacher approves the saved prompt', () => {
       const state = pendingState();
       render(state);
       service['approvePrompt'].mockClear();
-      tab().draftPrompts.set([]);
-      tab().approveShownPrompts(state);
+      service['save'].mockReturnValue(of(pendingState('Own rules.')));
+
+      tab().changePromptInstructions('Own rules.');
+      tab().saveChanges();
+
+      expect(service['save']).toHaveBeenCalledTimes(1);
       expect(service['approvePrompt']).not.toHaveBeenCalled();
     });
   });
@@ -572,6 +750,53 @@ describe('GradingPlanTabComponent', () => {
         .map(issue => `${issue.field}:${issue.key}`),
     ).toEqual(['param:max_statements:paramRange']);
     expect(tab().canSaveChanges()).toBe(false);
+  });
+
+  it('uses the refactoring rubric metadata for a refactoring plan', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([
+      {
+        ...JAVA_LANGUAGE,
+        refactoring: {
+          applicableDimensions: ['correctness', 'complexity', 'style'],
+          availableStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+          defaultStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+        },
+      },
+    ]);
+    render(stateOf(documentOf([item('correctness', 100)])));
+    fixture.componentRef.setInput('challengeType', 'REFACTORING');
+    fixture.detectChanges();
+
+    expect(
+      tab()
+        .dimensionChoices()
+        .filter(choice => choice.value === 'COMPLEXITY' || choice.value === 'STYLE')
+        .map(choice => choice.blocked),
+    ).toEqual([null, null]);
+  });
+
+  it('keeps static dimensions blocked for an algorithms plan', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([
+      {
+        ...JAVA_LANGUAGE,
+        applicableDimensions: ['correctness'],
+        refactoring: {
+          applicableDimensions: ['correctness', 'complexity', 'style'],
+          availableStyleChecks: ['NAMING'],
+          defaultStyleChecks: ['NAMING'],
+        },
+      },
+    ]);
+    render(stateOf(documentOf([item('correctness', 100)])));
+
+    expect(
+      tab()
+        .dimensionChoices()
+        .filter(choice => choice.value === 'COMPLEXITY' || choice.value === 'STYLE')
+        .map(choice => choice.blocked),
+    ).toEqual(['notApplicable', 'notApplicable']);
   });
 
   it('offers a criterion the language cannot grade disabled, with its reason', () => {

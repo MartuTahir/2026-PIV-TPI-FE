@@ -11,6 +11,7 @@ import {
   SKIP_CASE_CONVERSION,
 } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
+import { ReportConfig } from '../../../data-access/reports.models';
 
 import { ReportExportJob } from './report-export.models';
 import {
@@ -22,6 +23,16 @@ import {
 } from './report-export.service';
 
 const URL = '/api' + REPORT_EXPORTS_ENDPOINT;
+
+/** Report of the builder that the dynamic metrics export runs. */
+const REPORT: ReportConfig = {
+  courseId: 'CURS-2W2',
+  metrics: ['APPROVAL_RATE', 'ACTIVE_STUDENTS'],
+  groupBy: ['WEEK', 'RISK_LEVEL'],
+  riskLevels: ['RED'],
+  from: '2026-10-01',
+  to: '2026-10-28',
+};
 
 function job(overrides: Partial<ReportExportJob> = {}): ReportExportJob {
   return {
@@ -187,6 +198,65 @@ describe('ReportExportService', () => {
       expect(body).not.toHaveProperty('courseId');
       expect(body).toEqual({ export_type: 'PARAMETERS_AUDIT', format: 'CSV' });
       req.flush(wire(job({ exportType: 'PARAMETERS_AUDIT', courseId: null })));
+    });
+
+    it('sends the report to run inside config, by its wire names, for the dynamic metrics', () => {
+      service
+        .request({ exportType: 'DYNAMIC_METRICS', format: 'XLSX', config: REPORT })
+        .subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({
+        export_type: 'DYNAMIC_METRICS',
+        format: 'XLSX',
+        config: {
+          course_id: 'CURS-2W2',
+          metrics: ['APPROVAL_RATE', 'ACTIVE_STUDENTS'],
+          group_by: ['WEEK', 'RISK_LEVEL'],
+          risk_levels: ['RED'],
+          from: '2026-10-01',
+          to: '2026-10-28',
+        },
+      });
+      req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', format: 'XLSX' })));
+    });
+
+    it('keeps the platform inside config as a null course, never as a course beside it', () => {
+      service
+        .request({
+          exportType: 'DYNAMIC_METRICS',
+          courseId: 'CURS-2W2',
+          config: { ...REPORT, courseId: null },
+        })
+        .subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      const body = req.request.body as { config: Record<string, unknown> };
+      expect(body).not.toHaveProperty('course_id');
+      expect(body.config['course_id']).toBeNull();
+      req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', courseId: null })));
+    });
+
+    it('never sends config with a report that is not the dynamic metrics', () => {
+      service
+        .request({ exportType: 'TEACHER_PANEL', courseId: 'CURS-2W2', config: REPORT })
+        .subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({
+        export_type: 'TEACHER_PANEL',
+        format: 'CSV',
+        course_id: 'CURS-2W2',
+      });
+      req.flush(wire(job({ exportType: 'TEACHER_PANEL' })));
+    });
+
+    it('sends nothing of a report to run when the dynamic metrics come without one', () => {
+      service.request({ exportType: 'DYNAMIC_METRICS', courseId: 'CURS-2W2' }).subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'CSV' });
+      req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', courseId: null })));
     });
   });
 

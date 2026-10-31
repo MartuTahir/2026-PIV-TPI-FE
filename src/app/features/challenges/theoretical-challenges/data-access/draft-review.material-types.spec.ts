@@ -206,7 +206,7 @@ describe('validateQuestionEdit, MISSING_WORD', () => {
     });
 
     expect(errors).toContain('El texto tiene que tener entre 10 y 500 caracteres.');
-    expect(errors).toContain('El texto tiene que tener entre 1 y 5 huecos marcados con ___.');
+    expect(errors).toContain('El texto tiene que tener entre 1 y 5 espacios marcados con ___.');
   });
 
   it('says when the text and the gaps do not match', () => {
@@ -216,7 +216,7 @@ describe('validateQuestionEdit, MISSING_WORD', () => {
         text: `${text} Y también ___.`,
         gaps,
       }),
-    ).toContain('El texto tiene 2 huecos marcados con ___ y hay 1 definidos.');
+    ).toContain('El texto tiene 2 espacios marcados con ___ y hay 1 definidos.');
   });
 
   it('names the gap of each problem', () => {
@@ -226,8 +226,8 @@ describe('validateQuestionEdit, MISSING_WORD', () => {
       gaps: [{ options: ['desapilar', 'Desapilar'] }],
     });
 
-    expect(errors).toContain('Hueco 1: Las opciones tienen que ser distintas entre sí.');
-    expect(errors).toContain('Hueco 1: Marcá cuál es la opción correcta.');
+    expect(errors).toContain('Espacio 1: Las opciones tienen que ser distintas entre sí.');
+    expect(errors).toContain('Espacio 1: Marcá cuál es la opción correcta.');
   });
 
   it('asks for 2 to 4 complete options in a gap', () => {
@@ -237,7 +237,7 @@ describe('validateQuestionEdit, MISSING_WORD', () => {
         text,
         gaps: [{ options: ['desapilar'], correctIndex: 0 }],
       }),
-    ).toContain('Hueco 1: Tiene que tener entre 2 y 4 opciones completas.');
+    ).toContain('Espacio 1: Tiene que tener entre 2 y 4 opciones completas.');
   });
 });
 
@@ -291,7 +291,7 @@ describe('validateQuestionEdit, CLOZE', () => {
         'CLOZE',
         edit([clozeBlanks[0]], 'Una tabla hash se ___ cuando se llena.'),
       ),
-    ).toContain('El texto tiene que tener entre 2 y 5 huecos marcados con ___.');
+    ).toContain('El texto tiene que tener entre 2 y 5 espacios marcados con ___.');
   });
 
   it('checks each blank by its own type and names it', () => {
@@ -305,11 +305,11 @@ describe('validateQuestionEdit, CLOZE', () => {
     );
 
     expect(errors).toEqual([
-      'Hueco 1: La respuesta tiene que ser una sola palabra, sin espacios.',
-      'Hueco 2: Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales.',
-      'Hueco 2: El valor esperado tiene que ser un número.',
-      'Hueco 3: Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales.',
-      'Hueco 3: Completá las 4 opciones.',
+      'Espacio 1: La respuesta tiene que ser una sola palabra, sin espacios.',
+      'Espacio 2: Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales.',
+      'Espacio 2: El valor esperado tiene que ser un número.',
+      'Espacio 3: Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales.',
+      'Espacio 3: Completá las 4 opciones.',
     ]);
   });
 
@@ -322,7 +322,7 @@ describe('validateQuestionEdit, CLOZE', () => {
           edit([{ ...clozeBlanks[0], points }, clozeBlanks[1]], 'Se ___ cuando supera ___.'),
         ),
       ).toContain(
-        'Hueco 1: Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales.',
+        'Espacio 1: Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales.',
       );
     },
   );

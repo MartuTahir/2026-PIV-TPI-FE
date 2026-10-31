@@ -9,7 +9,13 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCheckbox,
+  GenericEmptyState,
+  GenericPagination,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -49,6 +55,7 @@ export type ParticipantSortDir = 'asc' | 'desc';
     AnnouncePaginationDirective,
     NgStyle,
     GenericBadge,
+    GenericCheckbox,
     GenericEmptyState,
     GenericPagination,
     GenericTooltip,
@@ -146,6 +153,52 @@ export class CohortParticipantsTableComponent {
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
 
+  /** Selected participant IDs for batch actions. */
+  readonly selectedIds = input<string[]>([]);
+
+  /** Emitted when row selection changes. */
+  readonly selectionChange = output<string[]>();
+
+  /** List of participants on the current page that can be selected. */
+  readonly selectableParticipants = computed<CohortParticipant[]>(() =>
+    this.participants().filter(p => !this.isInactive(p)),
+  );
+
+  /** Whether every selectable participant on the current page is selected. */
+  readonly isAllSelected = computed<boolean>(() => {
+    const selectable = this.selectableParticipants();
+    if (selectable.length === 0) return false;
+    const selectedSet = new Set(this.selectedIds());
+    return selectable.every(p => selectedSet.has(p.id));
+  });
+
+  isSelected(participantId: string): boolean {
+    return this.selectedIds().includes(participantId);
+  }
+
+  toggleSelect(participantId: string, checked: boolean): void {
+    const current = this.selectedIds();
+    if (checked) {
+      if (!current.includes(participantId)) {
+        this.selectionChange.emit([...current, participantId]);
+      }
+    } else {
+      this.selectionChange.emit(current.filter(id => id !== participantId));
+    }
+  }
+
+  toggleSelectAll(checked: boolean): void {
+    const current = this.selectedIds();
+    const selectableIds = this.selectableParticipants().map(p => p.id);
+    if (checked) {
+      const combined = Array.from(new Set([...current, ...selectableIds]));
+      this.selectionChange.emit(combined);
+    } else {
+      const selectableSet = new Set(selectableIds);
+      this.selectionChange.emit(current.filter(id => !selectableSet.has(id)));
+    }
+  }
+
   /** Custom inline style for fixed positioning of the active dropdown. */
   readonly dropdownStyle = signal<Record<string, string>>({});
 
@@ -192,7 +245,7 @@ export class CohortParticipantsTableComponent {
     return formatRelativeTime(participantOrDate, translate, Date.now(), this.i18n.locale());
   }
 
-  getRoleTone(role: CohortParticipantRole): 'cyan' | 'neutral' {
+  getRoleTone(role: CohortParticipantRole): 'primary' | 'neutral' {
     return getParticipantRoleBadge(role).tone;
   }
 
@@ -200,7 +253,7 @@ export class CohortParticipantsTableComponent {
     return this.translateLabel(getParticipantRoleBadge(role).label);
   }
 
-  getStatusTone(status: string): 'green' | 'gold' | 'neutral' {
+  getStatusTone(status: string): 'success' | 'gold' | 'neutral' {
     return getParticipantStatusBadge(status).tone;
   }
 
@@ -211,6 +264,13 @@ export class CohortParticipantsTableComponent {
   /** Translates a label key; values that are not keys (unknown backend codes) are shown as is. */
   private translateLabel(label: string): string {
     return this.i18n.has(label) ? this.i18n.t(label) : label;
+  }
+
+  isRowEditing(participant: CohortParticipant): boolean {
+    if (this.isInactive(participant)) {
+      return false;
+    }
+    return this.activeEditId() === participant.id;
   }
 
   isInactive(participant: CohortParticipant): boolean {

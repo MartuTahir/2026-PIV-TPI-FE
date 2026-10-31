@@ -1,11 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ChestOfferOption } from '../../data-access/chest-prize-offers';
 import { ChestRequest } from '../../data-access/chest.models';
-import { ChestFormComponent, ChestOfferOption } from './chest-form.component';
+import { ChestFormComponent } from './chest-form.component';
 
+const AVAILABLE = { state: 'ACTIVE', soldOut: false, blockedReason: null } as const;
 const OFFERS: ChestOfferOption[] = [
-  { id: 101, name: 'Escudo Simple', coinPrice: 50, itemType: 'SHIELD' },
-  { id: 102, name: 'Vida Extra', coinPrice: 200, itemType: 'LIFE' },
+  { id: 101, name: 'Escudo Simple', coinPrice: 50, itemType: 'SHIELD', ...AVAILABLE },
+  { id: 102, name: 'Vida Extra', coinPrice: 200, itemType: 'LIFE', ...AVAILABLE },
 ];
 
 describe('ChestFormComponent', () => {
@@ -67,7 +69,30 @@ describe('ChestFormComponent', () => {
     expect(component.nameError()).toBe('Another validation error');
   });
 
-  for (const max of [null, 0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+  it('blocks the submit when a rarity weight goes over the limit of tpi-market', () => {
+    fillValidForm();
+    component.weightRare.set(1001);
+    const emitted: ChestRequest[] = [];
+    component.save.subscribe(value => emitted.push(value));
+    component.onSubmit();
+    expect(emitted.length).toBe(0);
+
+    component.weightRare.set(1000);
+    component.onSubmit();
+    expect(emitted.length).toBe(1);
+  });
+
+  it('flags a price over the maximum before sending it', () => {
+    fillValidForm();
+    component.coinPrice.set(1000000);
+    const emitted: ChestRequest[] = [];
+    component.save.subscribe(value => emitted.push(value));
+    component.onSubmit();
+    expect(emitted.length).toBe(0);
+    expect(component.priceError()).toBeTruthy();
+  });
+
+  for (const max of [null, 0, -1, 1.5, 1000, Number.NaN, Number.POSITIVE_INFINITY]) {
     it(`rejects an enabled purchase limit with invalid maximum ${max}`, () => {
       fillValidForm();
       component.limitEnabled.set(true);

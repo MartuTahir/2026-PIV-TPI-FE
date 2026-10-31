@@ -1,4 +1,4 @@
-﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -27,6 +27,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
@@ -38,6 +39,8 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -50,7 +53,10 @@ import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
+import { challengeDefaultsOf } from '../../data-access/challenge-pool/challenge-defaults';
+import type { MotorChallengeDefaults } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import {
   type NodeDraft,
@@ -60,6 +66,7 @@ import {
 import {
   ITEM_EFFECTS,
   type Activity,
+  type AiRole,
   type Difficulty,
   type EditableActivity,
   type IconKey,
@@ -77,7 +84,7 @@ import {
   prerequisiteModeOf,
   sectionPath,
   withSubsections,
-  XP_BY_DIFFICULTY,
+  BASE_DIFFICULTIES,
 } from '../../data-access/roadmap/roadmap.models';
 import { combinedRuleOf, describeRuleTree, flatRule, isRuleGroup } from '../../domain/rule-tree';
 import {
@@ -106,7 +113,7 @@ import {
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
-import { DIFFICULTY_LABEL, NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
+import { NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -159,10 +166,14 @@ interface Editing extends Pick<
   availableUntil?: string;
   allowedRetries?: number;
   timeLimitMinutes?: number;
-  /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
-  usesAi?: boolean;
+  /** Whether the node uses the platform AI; null means it inherits the challenge's own. */
+  usesAi?: boolean | null;
+  /** Assistants of the node; absent means no override (the challenge's own). */
+  aiRoles?: AiRole[] | null;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
+  /** Whether to show a success announcement in the drawer when a challenge was just created and selected. */
+  challengeCreatedNotice?: boolean;
 }
 
 /**
@@ -242,6 +253,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
     GenericModal,
@@ -269,9 +281,16 @@ export class RoadmapSectionNodesComponent {
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
   private readonly permissions = inject(PermissionsService);
+  private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
+  /** Viewer identity for the node dialog: only the author of a challenge edits its quiz questions. */
+  readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
+  readonly isAdmin = this.tokenStore.isAdmin;
   private readonly feedback = inject(SaveFeedbackService);
   /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Effective PAR-01/PAR-13/PAR-20 of the cohort. */
+  readonly courseParameters = inject(CourseParametersStore);
   private readonly marketCatalog = inject(CatalogManageService);
   private readonly marketOffers = this.marketCatalog.catalogResource(
     () => this.store.courseCohortId() ?? undefined,
@@ -365,6 +384,13 @@ export class RoadmapSectionNodesComponent {
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
+
+  /** Type of the node under its name, with the recovery profile when it gives lives back. */
+  protected nodeTypeText(node: EditableActivity): string {
+    const type = this.i18n.t(NODE_TYPE_LABEL[node.type]);
+    if (node.livesPolicy !== 'RECOVERY') return type;
+    return `${type} - ${this.i18n.t('roadmapLabels.livesPolicy.RECOVERY')}`;
+  }
   private pendingNodeMoves = 0;
   private shortcutNodeId: string | null = null;
 
@@ -415,19 +441,22 @@ export class RoadmapSectionNodesComponent {
   readonly challengeAuthoring = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /**
-   * Retries reported by the Motor for the node being edited (P-23): read-only, never saved.
+   * Configuration reported by the Motor for the node being edited (P-23): read-only, never saved.
    * Every selection starts a new read and cancels the previous one (`switchMap`), so a late
    * answer for another challenge never overwrites the one on screen (race condition).
    */
-  private readonly retriesRequests = new Subject<string | undefined>();
-  readonly retriesFromMotor = toSignal(
-    this.retriesRequests.pipe(
+  private readonly motorDefaultsRequests = new Subject<string | undefined>();
+  readonly challengeDefaultsFromMotor = toSignal(
+    this.motorDefaultsRequests.pipe(
       switchMap(challengeId =>
-        challengeId ? this.retriesOf(challengeId) : of<number | null>(null),
+        challengeId ? this.defaultsOf(challengeId) : of<MotorChallengeDefaults | null>(null),
       ),
     ),
     { initialValue: null },
   );
+
+  /** Retries the Motor brings for the node being edited; `null` while unknown or without a challenge. */
+  readonly retriesFromMotor = computed(() => this.challengeDefaultsFromMotor()?.retries ?? null);
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
@@ -458,6 +487,11 @@ export class RoadmapSectionNodesComponent {
     effect(() => {
       const open = this.dialogOpen();
       untracked(() => this.attachDialogs(open));
+    });
+    // The pool is only read when a dialog that offers challenges opens: mounting the unit must not
+    // ask the Motor for the catalogues of a course nobody is editing.
+    effect(() => {
+      if (this.dialogOpen()) untracked(() => this.challengePoolStore.enable());
     });
     // Back from uploading a resource or authoring the challenge of this unit: the dialog opens
     // again with the state it had, and a created challenge arrives selected.
@@ -1091,6 +1125,23 @@ export class RoadmapSectionNodesComponent {
     );
   }
 
+  /** Motor authoring value for a PAR-01 key; a custom key has no base equivalent. */
+  motorDifficultyOf(key: string | undefined): 'BASIC' | 'MEDIUM' | 'ADVANCED' | null {
+    if (key === 'easy') return 'BASIC';
+    if (key === 'medium') return 'MEDIUM';
+    if (key === 'hard') return 'ADVANCED';
+    return null;
+  }
+
+  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  difficultyLabel(key: string): string {
+    const normalized =
+      key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
+    const base: readonly string[] = BASE_DIFFICULTIES;
+    if (base.includes(normalized)) return this.i18n.t(`roadmapLabels.difficulty.${normalized}`);
+    return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
+  }
+
   /** Second line of a row: what the resource is, then what the node asks of the student. */
   detailsOf(row: NodeRow): string {
     this.i18n.lang();
@@ -1113,8 +1164,8 @@ export class RoadmapSectionNodesComponent {
     if (node.difficulty) {
       parts.push(
         this.i18n.t('courseBuilder.xp', {
-          label: DIFFICULTY_LABEL[node.difficulty],
-          xp: XP_BY_DIFFICULTY[node.difficulty],
+          label: this.difficultyLabel(node.difficulty),
+          xp: this.courseParameters.xpOf(node.difficulty) ?? 0,
         }),
       );
     }
@@ -1179,13 +1230,59 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Asks to remove a node (from the roadmap) or a material (from Courses, when it is not a node
-   * yet). Both are destructive — a material without node is deleted from the course, not just
-   * unlinked — so both wait for the confirmation modal.
+   * Removes a row. A material without node is deleted from Courses, so it always asks first. A node
+   * nothing depends on leaves the roadmap at once; one other nodes require opens the dialog that
+   * names them, to edit their rules first or remove it anyway.
    */
   removeRow(row: NodeRow): void {
-    if (row.kind === 'node' && !this.unit()) return;
+    if (row.kind === 'node') {
+      const unit = this.unit();
+      if (!unit) return;
+      if (this.dependentsOf(row.node.id).length === 0 && !this.shouldDeleteAttachedResource(row)) {
+        this.store.removeActivity(unit.id, row.node.id);
+        return;
+      }
+    }
     this.pendingRemoval.set(row);
+  }
+
+  /** Nodes whose rule requires `nodeId`, in course order: what blocks a clean removal. */
+  dependentsOf(nodeId: string): { id: string; name: string }[] {
+    const dependents = new Set(
+      connectionsWithoutBoundary(this.store.sections(), this.store.connections())
+        .filter(connection => connection.nodeOriginId === nodeId)
+        .map(connection => connection.nodeDestinationId),
+    );
+    return activitiesOf(this.store.sections())
+      .filter(activity => dependents.has(activity.id))
+      .map(activity => ({ id: activity.id, name: activity.name }));
+  }
+
+  /**
+   * «Editar dependientes»: the requirements picker of each node that requires the one to remove,
+   * one after the other (each returns to the next), and finally back to this page.
+   */
+  editDependents(row: NodeRow): void {
+    if (row.kind !== 'node') return;
+    const dependents = this.dependentsOf(row.node.id);
+    const course = this.store.courseCohortId();
+    this.pendingRemoval.set(null);
+    if (!course || dependents.length === 0) return;
+    const first = dependents.reduceRight<string>(
+      (next, dependent) =>
+        this.router.serializeUrl(
+          this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
+            queryParams: {
+              owner: 'node',
+              id: dependent.id,
+              roadmap: this.store.roadmapId(),
+              returnUrl: next,
+            },
+          }),
+        ),
+      this.router.url,
+    );
+    void this.router.navigateByUrl(first);
   }
 
   /** Texts of the confirmation: a node only leaves the map, a material is deleted from Courses. */
@@ -1193,9 +1290,15 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node'
       ? {
           title: 'roadmapNodes.removeConfirmTitle',
-          lead: 'roadmapNodes.removeConfirmLead',
-          aria: 'roadmapNodes.removeConfirmAria',
-          confirm: 'roadmapNodes.removeConfirm',
+          lead: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirmLead'
+            : 'roadmapNodes.removeConfirmLead',
+          aria: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirmAria'
+            : 'roadmapNodes.removeConfirmAria',
+          confirm: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirm'
+            : 'roadmapNodes.removeConfirm',
         }
       : {
           title: 'roadmapNodes.removeResourceConfirmTitle',
@@ -1220,7 +1323,23 @@ export class RoadmapSectionNodesComponent {
       return;
     }
     const unit = this.unit();
-    if (unit) this.store.removeActivity(unit.id, row.node.id);
+    if (!unit) return;
+    const resourceId = this.shouldDeleteAttachedResource(row) ? row.resource?.id : undefined;
+    this.store.removeActivity(unit.id, row.node.id, () => {
+      if (resourceId) this.removeResource.emit(resourceId);
+    });
+  }
+
+  /** Deletes the material with its node only when no other roadmap node uses it. */
+  private shouldDeleteAttachedResource(row: Extract<NodeRow, { kind: 'node' }>): boolean {
+    const resourceId = row.resource?.id;
+    if (!resourceId) return false;
+    return !this.rows().some(
+      candidate =>
+        candidate.kind === 'node' &&
+        candidate.node.id !== row.node.id &&
+        candidate.resource?.id === resourceId,
+    );
   }
 
   edit(row: NodeRow): void {
@@ -1346,6 +1465,7 @@ export class RoadmapSectionNodesComponent {
     r: EditorResult,
     challengeTitle?: string,
   ): NodeDraft {
+    const resolvedTitle = challengeTitle ?? e.challengeTitle ?? undefined;
     return {
       unitId: sectionId,
       nodeId: e.nodeId,
@@ -1361,12 +1481,13 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: r.nodeType ?? e.nodeType,
         challengeId: r.challengeId,
-        ...(challengeTitle ? { challengeTitle } : {}),
-        difficulty: r.difficulty,
+        ...(resolvedTitle ? { challengeTitle: resolvedTitle } : {}),
+        difficulty: r.difficulty ?? undefined,
         livesPolicy: r.livesPolicy,
         available: r.available,
         iconKey: r.iconKey,
         usesAi: r.usesAi,
+        aiRoles: r.aiRoles,
         availableFrom: r.availableFrom,
         availableUntil: r.availableUntil,
         allowedRetries: r.allowedRetries,
@@ -1436,13 +1557,16 @@ export class RoadmapSectionNodesComponent {
       ? {
           commands: ['/challenges', 'new'],
           queryParams: {
-            // E-13: the node name never becomes the challenge title.
+            // E-13: a non-empty node name becomes the new challenge title, unless it matches an existing challenge.
+            ...(this.shouldForwardTitleToAuthoring(draft)
+              ? { title: draft.form.title.trim().slice(0, 100) }
+              : {}),
             description: draft.form.description || null,
-            difficulty: draft.form.difficulty ?? null,
+            difficulty: this.motorDifficultyOf(draft.form.difficulty) ?? null,
             // The node's own "uses AI" switch decides which AI options the next screens offer.
             ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
             ...context,
-            ...(draft.nodeId
+            ...(draft.nodeId && draft.form.nodeType !== 'boss'
               ? {
                   type: draft.form.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
                 }
@@ -1451,8 +1575,12 @@ export class RoadmapSectionNodesComponent {
         }
       : edit.type === 'PRACTICAL'
         ? {
-            commands: ['/challenges', 'practical', 'edit', edit.challengeId],
-            queryParams: context,
+            // The challenge data first; from there the professor continues to its content.
+            commands: ['/challenges', edit.challengeId, 'edit'],
+            queryParams: {
+              ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
+              ...context,
+            },
           }
         : {
             commands: ['/challenges', 'theoretical', 'authoring', edit.challengeId],
@@ -1465,6 +1593,25 @@ export class RoadmapSectionNodesComponent {
       })
       .catch(failed)
       .finally(() => this.challengeAuthoring.set(false));
+  }
+
+  /**
+   * Challenge authoring starts with an empty title when the node name mirrors an existing challenge
+   * from the catalog or the one selected on the node, to prevent duplicate challenge creation.
+   */
+  private shouldForwardTitleToAuthoring(draft: NodeDraft): boolean {
+    const raw = draft.form.title.trim();
+    if (!raw) return false;
+    const lower = raw.toLowerCase();
+    const catalog = this.challengePoolStore.catalog();
+    const catalogChallenges = [...catalog.PRACTICAL.challenges, ...catalog.THEORETICAL.challenges];
+    if (catalogChallenges.some(c => c.title.trim().toLowerCase() === lower)) {
+      return false;
+    }
+    if (draft.form.challengeTitle?.trim().toLowerCase() === lower) {
+      return false;
+    }
+    return this.editing()?.challengeTitle?.trim().toLowerCase() !== lower;
   }
 
   /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
@@ -1514,10 +1661,20 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: e.nodeType,
         usesAi: r.usesAi,
+        aiRoles: r.aiRoles,
       },
     });
     this.cancelEditing();
     this.addResource.emit(target);
+  }
+
+  /**
+   * Back from adding the resource of a new reading in a side sheet, without leaving the page: the
+   * dialog opens again with its draft, as it does when the page is entered again.
+   */
+  resumeAfterResource(): void {
+    const unit = this.unit();
+    if (unit) this.resumeDraft(unit.id);
   }
 
   /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */
@@ -1627,35 +1784,35 @@ export class RoadmapSectionNodesComponent {
     this.loadRetriesFromMotor(node.challengeId);
   }
 
-  /** Starts the read of the Motor retries for a challenge; `undefined` clears the preview. */
+  /** Starts the read of the Motor defaults for a challenge; `undefined` clears the preview. */
   private loadRetriesFromMotor(challengeId: string | undefined): void {
-    this.retriesRequests.next(challengeId);
+    this.motorDefaultsRequests.next(challengeId);
   }
 
-  /** Clears the retries preview and cancels a read still in flight. */
+  /** Clears the defaults preview and cancels a read still in flight. */
   private resetRetries(): void {
-    this.retriesRequests.next(undefined);
+    this.motorDefaultsRequests.next(undefined);
   }
 
-  /** Retries of a challenge: its academic history, or the catalogue when it is not the author's. */
-  private retriesOf(challengeId: string): Observable<number | null> {
-    // Retries live in the academic version, and only its author (or an admin) can read
-    // the history. A professor editing someone else's node falls back to the catalogue,
+  /** Defaults of a challenge: its academic history, or the catalogue when it is not the author's. */
+  private defaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
+    // Retries and settings live in the academic version, and only its author (or an admin) can
+    // read the history. A professor editing someone else's node falls back to the catalogue,
     // so that refusal is not worth a toast.
     return this.challenges
       .getChallengeVersions(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
-        map(versions => versions[0]?.retries ?? null),
-        catchError(() => this.catalogRetriesOf(challengeId)),
+        map(versions => challengeDefaultsOf(versions[0])),
+        catchError(() => this.catalogDefaultsOf(challengeId)),
       );
   }
 
-  /** Retries of a foreign challenge, read from the published catalogue instead of its history. */
-  private catalogRetriesOf(challengeId: string): Observable<number | null> {
+  /** Defaults of a foreign challenge, read from the published catalogue instead of its history. */
+  private catalogDefaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
     return this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).pipe(
-      map(page => page.content.find(item => item.id === challengeId)?.retries ?? null),
+      map(page => challengeDefaultsOf(page.content.find(item => item.id === challengeId))),
       catchError(() => of(null)),
     );
   }
@@ -1702,6 +1859,7 @@ export class RoadmapSectionNodesComponent {
               ...waiting.form,
               challengeId: challenge.id,
               challengeTitle: challenge.title,
+              title: edited ? waiting.form.title : challenge.title.trim().slice(0, 80),
               nodeType: type,
               difficulty: challenge.difficulty,
               available:
@@ -1712,6 +1870,7 @@ export class RoadmapSectionNodesComponent {
                   wizard: {
                     ...waiting.wizard,
                     challengeId: challenge.id,
+                    name: edited ? waiting.wizard.name : challenge.title.trim().slice(0, 80),
                     nodeType: type,
                     difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
                     available: challenge.status === 'PUBLISHED' ? waiting.wizard.available : false,
@@ -1722,12 +1881,15 @@ export class RoadmapSectionNodesComponent {
         }
         const wizard = this.wizardDraft();
         if (wizard && this.wizardSectionId() === unitId) {
+          const wizardEdited = waiting ? edited : wizard.challengeId === challenge.id;
           this.wizardDraft.set({
             ...wizard,
             nodeType: type,
             challengeId: challenge.id,
+            name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,
+            challengeCreatedNotice: true,
           });
           this.challengePoolStore.reload();
           return;
@@ -1736,13 +1898,18 @@ export class RoadmapSectionNodesComponent {
         const current = this.editing();
         if (!current) return;
         this.challengePoolStore.reload();
+        const currentEdited = waiting ? edited : current.challengeId === challenge.id;
         this.editing.set({
           ...current,
           nodeType: type,
           challengeId: challenge.id,
           challengeTitle: challenge.title,
+          // Checked above: the created challenge is not archived, whatever the node had before.
+          challengeUnavailable: false,
+          title: currentEdited ? current.title : challenge.title.trim().slice(0, 80),
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
+          challengeCreatedNotice: true,
         });
         // The new challenge decides the retries an empty field inherits.
         this.loadRetriesFromMotor(challenge.id);
@@ -1897,8 +2064,9 @@ export class RoadmapSectionNodesComponent {
         r.available !== undefined && r.available !== (current.available ?? true);
       // The rule (edited in the same dialog) travels on its own endpoint; the AI flag last.
       const saveAi = (): void => {
-        const usesAi = r.usesAi ?? false;
-        if (usesAi === (current.usesAi ?? false)) {
+        // `null` is a value of its own here: the node gives the decision back to the challenge.
+        const usesAi = r.usesAi === undefined ? (current.usesAi ?? null) : r.usesAi;
+        if (usesAi === (current.usesAi ?? null)) {
           close();
           return;
         }

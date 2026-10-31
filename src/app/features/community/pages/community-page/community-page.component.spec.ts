@@ -13,16 +13,21 @@ try {
   // Already initialized
 }
 
-import { GenericSearchField, ToastService } from '@2026-p4-fe/ui';
+import { GenericConfirmModal, GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { CommunityFeedStore } from '../../data-access/community-feed.store';
+import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
 import { FeedCard } from '../../data-access/feed-view';
+import { CommunityDiscoveryComponent } from '../../ui/community-discovery/community-discovery.component';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { PostModerationPanelComponent } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
@@ -36,6 +41,7 @@ describe('CommunityPageComponent', () => {
   let component: CommunityPageComponent;
   let fixture: ComponentFixture<CommunityPageComponent>;
   let store: CommunityStore;
+  let cohortLoader: { retry: ReturnType<typeof vi.fn> };
   let router: Router;
   let communityService: {
     getCommunity: ReturnType<typeof vi.fn>;
@@ -44,11 +50,14 @@ describe('CommunityPageComponent', () => {
     loadCohortData: ReturnType<typeof vi.fn>;
     createForum: ReturnType<typeof vi.fn>;
     updateForum: ReturnType<typeof vi.fn>;
+    deleteForum: ReturnType<typeof vi.fn>;
     createPost: ReturnType<typeof vi.fn>;
     moderate: ReturnType<typeof vi.fn>;
+    deletePost: ReturnType<typeof vi.fn>;
     popularTags: ReturnType<typeof vi.fn>;
     stats: ReturnType<typeof vi.fn>;
     postsPreview: ReturnType<typeof vi.fn>;
+    reportPage: ReturnType<typeof vi.fn>;
   };
 
   /** Stands in for an `HttpResourceRef` that already answered. */
@@ -104,6 +113,9 @@ describe('CommunityPageComponent', () => {
     },
   };
 
+  /** Total of pending reports the badge reads; a test raises it before building the page. */
+  let pendingReportsTotal = 0;
+
   const mockForums: Forum[] = [
     {
       id: 'f-1',
@@ -141,6 +153,8 @@ describe('CommunityPageComponent', () => {
   ];
 
   beforeEach(async () => {
+    pendingReportsTotal = 0;
+    cohortLoader = { retry: vi.fn() };
     communityService = {
       getCommunity: vi.fn().mockReturnValue(of(mockCommunity)),
       getMe: vi.fn().mockReturnValue(of(mockMe)),
@@ -154,8 +168,10 @@ describe('CommunityPageComponent', () => {
       ),
       createForum: vi.fn(),
       updateForum: vi.fn(),
+      deleteForum: vi.fn(),
       createPost: vi.fn(),
       moderate: vi.fn(),
+      deletePost: vi.fn(),
       popularTags: vi.fn(() => answered([{ id: 't1', name: 'java', normalizedName: 'java' }])),
       stats: vi.fn(() =>
         answered({
@@ -166,6 +182,9 @@ describe('CommunityPageComponent', () => {
         }),
       ),
       postsPreview: vi.fn(() => answered({ items: [], page: 0, size: 3, total: 0 })),
+      reportPage: vi.fn(() =>
+        answered({ items: [], page: 0, size: 1, total: pendingReportsTotal }),
+      ),
     };
 
     await TestBed.configureTestingModule({
@@ -173,6 +192,7 @@ describe('CommunityPageComponent', () => {
       providers: [
         CommunityStore,
         { provide: CommunityService, useValue: communityService },
+        { provide: CommunityCohortLoader, useValue: cohortLoader },
         // The question editor drawer hosts the editor page, which reads the person's attempts.
         {
           provide: MyAttemptsService,
@@ -532,28 +552,21 @@ describe('CommunityPageComponent', () => {
       expect(icon?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('links the moderation tray with canManageReports and the moderators with canAssignModerators', () => {
+    it('links the single moderation screen with canManageReports', () => {
       grant({ canManageReports: true, canAssignModerators: true });
 
       expect(links().map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
         ['community.management.moderation', `/courses/${mockCohortId}/community/moderation`],
-        ['community.management.moderators', `/courses/${mockCohortId}/community/moderators`],
       ]);
     });
 
-    it('shows only the links the person may open', () => {
-      grant({ canManageReports: true });
-      expect(links().map(link => link.getAttribute('href'))).toEqual([
-        `/courses/${mockCohortId}/community/moderation`,
-      ]);
+    it('is not there with only the moderators permission: that panel lives inside moderation', () => {
+      grant({ canManageReports: false, canAssignModerators: true, canViewAudit: true });
 
-      grant({ canManageReports: false, canAssignModerators: true });
-      expect(links().map(link => link.getAttribute('href'))).toEqual([
-        `/courses/${mockCohortId}/community/moderators`,
-      ]);
+      expect(root().querySelector('.management-nav')).toBeNull();
     });
 
-    it('gives a student moderator the moderation tray but not the moderators panel', () => {
+    it('gives a student moderator the same single link', () => {
       store.setMe({
         ...mockMe,
         cohortRole: 'STUDENT',
@@ -565,6 +578,49 @@ describe('CommunityPageComponent', () => {
       expect(links().map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
         ['community.management.moderation', `/courses/${mockCohortId}/community/moderation`],
       ]);
+    });
+  });
+
+  describe('pending reports badge', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const badge = (): HTMLElement | null =>
+      root().querySelector('nav.management-nav generic-badge');
+    const grant = (permissions: Partial<CohortMe['permissions']>): void => {
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, ...permissions } });
+      fixture.detectChanges();
+    };
+    /** Builds the page again so its pending-reports resource reads the new total. */
+    const rerender = async (): Promise<void> => {
+      fixture = TestBed.createComponent(CommunityPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('shows no badge while no report waits', () => {
+      grant({ canManageReports: true });
+
+      expect(badge()).toBeNull();
+    });
+
+    it('counts the pending reports in a red badge named for screen readers', async () => {
+      grant({ canManageReports: true });
+      pendingReportsTotal = 7;
+      await rerender();
+
+      expect(badge()).not.toBeNull();
+      expect(badge()?.textContent?.trim()).toBe('7');
+      expect(badge()?.getAttribute('tone')).toBe('danger');
+      expect(badge()?.getAttribute('aria-label')).toBe('community.management.pendingAria');
+    });
+
+    it('reads the reports only when the person may moderate', () => {
+      const query = communityService.reportPage.mock.calls[0][0] as () => unknown;
+      expect(query()).toBeUndefined();
+
+      grant({ canManageReports: true });
+      expect(query()).toEqual({ cohortId: mockCohortId, status: 'PENDING', page: 0, size: 1 });
     });
   });
 
@@ -910,6 +966,39 @@ describe('CommunityPageComponent', () => {
       expect(component.isSubmitting()).toBe(true);
     });
 
+    it('closes an untouched drawer right away', () => {
+      component.openCreateForm();
+      fixture.detectChanges();
+
+      component.closeForm();
+
+      expect(component.isFormOpen()).toBe(false);
+      expect(component.isForumDiscardConfirmOpen()).toBe(false);
+    });
+
+    it('asks before dropping a changed draft, and keeps it when the person goes back', () => {
+      component.openCreateForm();
+      fixture.detectChanges();
+      const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-community-forum-form input',
+      )!;
+      title.value = 'Dudas del parcial';
+      title.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      component.closeForm();
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.isForumDiscardConfirmOpen()).toBe(true);
+
+      component.cancelForumDiscard();
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.isForumDiscardConfirmOpen()).toBe(false);
+
+      component.closeForm();
+      component.confirmForumDiscard();
+      expect(component.isFormOpen()).toBe(false);
+    });
+
     it('does not close the drawer while submitting', () => {
       communityService.createForum.mockReturnValue(new Observable<Forum>());
       component.openCreateForm();
@@ -988,7 +1077,7 @@ describe('CommunityPageComponent', () => {
       expect(drawerEditor()).toBeNull();
     });
 
-    it('closes after publishing and stays on the forum feed', () => {
+    it('closes after publishing without navigating', () => {
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       communityService.createPost.mockReturnValue(
         of({ id: 'post-9', forumId: 'f-1', postType: 'QUESTION' }),
@@ -1006,9 +1095,7 @@ describe('CommunityPageComponent', () => {
       fixture.detectChanges();
 
       expect(drawerEditor()).toBeNull();
-      expect(navigate).toHaveBeenCalledWith(['/courses', mockCohortId, 'community'], {
-        queryParams: { foro: 'f-1' },
-      });
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 
@@ -1023,15 +1110,18 @@ describe('CommunityPageComponent', () => {
       expect(communityService.updateForum).not.toHaveBeenCalled();
     });
 
-    it('archives after the confirmation and reloads the list', () => {
+    it('archives after the confirmation, updates the forum in place and stays on it', () => {
       communityService.updateForum.mockReturnValue(of(archived));
-      communityService.getForums.mockReturnValue(of([archived, mockForums[1], mockForums[2]]));
+      communityService.getForums.mockClear();
       component.requestArchive();
 
       component.confirmArchive();
 
       expect(communityService.updateForum).toHaveBeenCalledWith('f-1', { isArchived: true });
+      expect(communityService.getForums).not.toHaveBeenCalled();
       expect(store.forums().find(f => f.id === 'f-1')?.isArchived).toBe(true);
+      expect(store.forums().map(f => f.id)).toEqual(mockForums.map(f => f.id));
+      expect(store.selectedForumId()).toBe('f-1');
       expect(component.isArchiveConfirmOpen()).toBe(false);
     });
 
@@ -1056,7 +1146,7 @@ describe('CommunityPageComponent', () => {
     it('restores an archived forum right away, without a confirmation', () => {
       const restored: Forum = { ...mockForums[2], isArchived: false };
       communityService.updateForum.mockReturnValue(of(restored));
-      communityService.getForums.mockReturnValue(of([restored, mockForums[0], mockForums[1]]));
+      communityService.getForums.mockClear();
       store.setSelectedForumId('f-archived');
 
       component.restoreForum();
@@ -1065,7 +1155,9 @@ describe('CommunityPageComponent', () => {
       expect(communityService.updateForum).toHaveBeenCalledWith('f-archived', {
         isArchived: false,
       });
+      expect(communityService.getForums).not.toHaveBeenCalled();
       expect(store.forums().find(f => f.id === 'f-archived')?.isArchived).toBe(false);
+      expect(store.selectedForumId()).toBe('f-archived');
     });
 
     it('reports a failed archive with a danger toast and leaves the list untouched', () => {
@@ -1081,6 +1173,95 @@ describe('CommunityPageComponent', () => {
         tone: 'danger',
       });
       expect(store.forums().find(f => f.id === 'f-1')?.isArchived).toBe(false);
+    });
+  });
+
+  describe('delete forum', () => {
+    const conflict = (): HttpErrorResponse =>
+      new HttpErrorResponse({
+        status: 409,
+        error: { type: 'https://tpi.utn.edu.ar/problems/conflict', status: 409 },
+      });
+
+    it('asks for confirmation first and does not call the server yet', () => {
+      component.requestForumDelete();
+
+      expect(component.isForumDeleteConfirmOpen()).toBe(true);
+      expect(component.forumToDelete()?.id).toBe('f-1');
+      expect(communityService.deleteForum).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the confirmation is cancelled', () => {
+      component.requestForumDelete();
+
+      component.cancelForumDelete();
+
+      expect(communityService.deleteForum).not.toHaveBeenCalled();
+      expect(component.isForumDeleteConfirmOpen()).toBe(false);
+      expect(component.forumToDelete()).toBeNull();
+    });
+
+    it('asks nothing without a selected forum', () => {
+      store.setSelectedForumId(null);
+
+      component.requestForumDelete();
+
+      expect(component.isForumDeleteConfirmOpen()).toBe(false);
+    });
+
+    it('deletes the forum in place and sends the selection to all forums', async () => {
+      communityService.deleteForum.mockReturnValue(of(undefined));
+      communityService.getForums.mockClear();
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      component.requestForumDelete();
+
+      component.confirmForumDelete();
+      await fixture.whenStable();
+
+      expect(communityService.deleteForum).toHaveBeenCalledWith('f-1');
+      expect(communityService.getForums).not.toHaveBeenCalled();
+      expect(store.forums().map(f => f.id)).toEqual(['f-2', 'f-archived']);
+      expect(store.selectedForumId()).toBeNull();
+      expect(router.url).not.toContain('foro=');
+      expect(toast).toHaveBeenCalledWith('community.forums.toast.deleted', { tone: 'success' });
+      expect(component.isForumDeleteConfirmOpen()).toBe(false);
+    });
+
+    it('keeps the selection when the deleted forum was not the selected one', () => {
+      communityService.deleteForum.mockReturnValue(of(undefined));
+      component.requestForumDelete();
+      store.setSelectedForumId('f-2');
+
+      component.confirmForumDelete();
+
+      expect(store.forums().map(f => f.id)).toEqual(['f-2', 'f-archived']);
+      expect(store.selectedForumId()).toBe('f-2');
+    });
+
+    it('explains the refusal of a forum with posts and leaves the list untouched', () => {
+      communityService.deleteForum.mockReturnValue(throwError(conflict));
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      component.requestForumDelete();
+
+      component.confirmForumDelete();
+
+      expect(toast).toHaveBeenCalledWith('community.forums.errors.hasPosts', { tone: 'danger' });
+      expect(store.forums().map(f => f.id)).toEqual(mockForums.map(f => f.id));
+      expect(store.selectedForumId()).toBe('f-1');
+    });
+
+    it('uses its own text for an unexpected failure', () => {
+      communityService.deleteForum.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 418 })),
+      );
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      component.requestForumDelete();
+
+      component.confirmForumDelete();
+
+      expect(toast).toHaveBeenCalledWith('community.forums.errors.deleteUnknown', {
+        tone: 'danger',
+      });
     });
   });
 
@@ -1121,7 +1302,7 @@ describe('CommunityPageComponent', () => {
       expect(root.querySelector('app-community-forum-selector')).toBeNull();
 
       error!.querySelector<HTMLButtonElement>('button')!.click();
-      expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
+      expect(cohortLoader.retry).toHaveBeenCalledWith(mockCohortId, 'f-1');
     });
 
     it('lets a teacher create the first forum from the empty state', () => {
@@ -1155,16 +1336,6 @@ describe('CommunityPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.composer')).toBeNull();
       expect(root.querySelector('aside.community-aside .about-body button')).toBeNull();
-    });
-
-    it('invokes loadCohortData and clears the error on retry', () => {
-      store.setError('community.errorState');
-      fixture.detectChanges();
-
-      component.retry();
-
-      expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
-      expect(store.error()).toBeNull();
     });
 
     it('navigates to the resolution editor when onPublishResolution is invoked', () => {
@@ -1293,6 +1464,139 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('⋮ menu of the cards', () => {
+    const feedCmp = (): CommunityFeedComponent =>
+      fixture.debugElement.query(By.directive(CommunityFeedComponent))
+        .componentInstance as CommunityFeedComponent;
+
+    const discoveryCmp = (): CommunityDiscoveryComponent =>
+      fixture.debugElement.query(By.directive(CommunityDiscoveryComponent))
+        .componentInstance as CommunityDiscoveryComponent;
+
+    const deleteModal = (): GenericConfirmModal | undefined =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericConfirmModal))
+        .map(debug => debug.componentInstance as GenericConfirmModal)
+        // The forum delete confirmation is destructive too, so the post one is told by its title.
+        .find(
+          modal =>
+            modal.destructive() && modal.title() === 'community.thread.deleteConfirm.postTitle',
+        );
+
+    const failure = (status: number, type = 'about:blank'): ApiError =>
+      new ApiError(
+        { type, title: '', status, detail: 'raw backend text', instance: '/x', requestId: 'r' },
+        null,
+      );
+
+    const editUrl = ['/courses', mockCohortId, 'community', 'posts', 'p1', 'edit'];
+
+    it('hands the cards who is looking, so each one decides its own menu', () => {
+      expect(feedCmp().viewer()).toEqual({
+        userId: 'u-1',
+        cohortRole: 'PROFESSOR',
+        isStaff: true,
+        isReadOnly: false,
+        permissions: mockMe.permissions,
+      });
+
+      store.setMe({ ...mockMe, isReadOnly: true });
+      fixture.detectChanges();
+      expect(feedCmp().viewer()?.isReadOnly).toBe(true);
+    });
+
+    it('goes to the unified editor when a feed card asks to edit', () => {
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      feedCmp().editRequested.emit('p1');
+
+      expect(navigate).toHaveBeenCalledWith(editUrl);
+    });
+
+    it('goes to the unified editor when a discovery card asks to edit', async () => {
+      await router.navigateByUrl('/?foro=f-1');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      discoveryCmp().editRequested.emit('p1');
+
+      expect(navigate).toHaveBeenCalledWith(editUrl);
+    });
+
+    it('asks to confirm with a destructive modal before deleting, and sends nothing yet', () => {
+      feedCmp().deleteRequested.emit('p1');
+      fixture.detectChanges();
+
+      expect(deleteModal()?.open()).toBe(true);
+      expect(deleteModal()?.title()).toBe('community.thread.deleteConfirm.postTitle');
+      expect(communityService.deletePost).not.toHaveBeenCalled();
+    });
+
+    it('deletes on confirm, drops the post from both stores and toasts, without reloading', () => {
+      communityService.deletePost.mockReturnValue(of(undefined));
+      const feedRemove = vi.spyOn(component.feed, 'removePost').mockImplementation(() => undefined);
+      const discoveryRemove = vi
+        .spyOn(component.discovery, 'removePost')
+        .mockImplementation(() => undefined);
+      const feedReload = vi.spyOn(component.feed, 'reload');
+      const discoveryReload = vi.spyOn(component.discovery, 'reloadAll');
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+
+      feedCmp().deleteRequested.emit('p1');
+      fixture.detectChanges();
+      deleteModal()?.confirmed.emit();
+      fixture.detectChanges();
+
+      expect(communityService.deletePost).toHaveBeenCalledWith('p1');
+      expect(feedRemove).toHaveBeenCalledWith('p1');
+      expect(discoveryRemove).toHaveBeenCalledWith('p1');
+      expect(feedReload).not.toHaveBeenCalled();
+      expect(discoveryReload).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledWith('community.thread.deleteConfirm.successPost', {
+        tone: 'success',
+      });
+      expect(deleteModal()?.open()).toBe(false);
+    });
+
+    it('does nothing when the confirmation is cancelled', () => {
+      const feedRemove = vi.spyOn(component.feed, 'removePost').mockImplementation(() => undefined);
+
+      feedCmp().deleteRequested.emit('p1');
+      fixture.detectChanges();
+      deleteModal()?.cancelled.emit();
+      fixture.detectChanges();
+
+      expect(communityService.deletePost).not.toHaveBeenCalled();
+      expect(feedRemove).not.toHaveBeenCalled();
+      expect(deleteModal()?.open()).toBe(false);
+    });
+
+    it.each([
+      [failure(409), 'community.thread.errors.locked'],
+      [failure(409, 'https://x/errors/community-read-only'), 'community.thread.errors.readOnly'],
+      [failure(403), 'community.thread.errors.accessDenied'],
+      [failure(500), 'community.thread.deleteConfirm.error'],
+    ])('keeps the post and says why when the delete fails (%#)', (error, key) => {
+      communityService.deletePost.mockReturnValue(throwError(() => error));
+      const feedRemove = vi.spyOn(component.feed, 'removePost').mockImplementation(() => undefined);
+      const discoveryRemove = vi
+        .spyOn(component.discovery, 'removePost')
+        .mockImplementation(() => undefined);
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+
+      feedCmp().deleteRequested.emit('p1');
+      fixture.detectChanges();
+      deleteModal()?.confirmed.emit();
+      fixture.detectChanges();
+
+      expect(feedRemove).not.toHaveBeenCalled();
+      expect(discoveryRemove).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledWith(key, { tone: 'danger' });
+      expect(deleteModal()?.open()).toBe(false);
+    });
+  });
+
   describe('search and discovery', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -1318,13 +1622,34 @@ describe('CommunityPageComponent', () => {
       expect(root().querySelector('app-community-feed')).toBeNull();
     });
 
-    it('reloads the discovery sections after a publish, since the list is not requested there', async () => {
+    it('reloads only the discovery sections in discovery mode', async () => {
       await open('/?foro=f-1');
-      const reloadAll = vi.spyOn(component.discovery, 'reloadAll');
+      const feedStore = fixture.debugElement.injector.get(CommunityFeedStore);
+      const discoveryStore = fixture.debugElement.injector.get(CommunityDiscoveryStore);
+      const reloadAll = vi.spyOn(discoveryStore, 'reloadAll');
+      const reload = vi.spyOn(feedStore, 'reload');
 
       component.onQuestionPublished();
 
-      expect(reloadAll).toHaveBeenCalled();
+      expect(reloadAll).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('reloads only the list after publishing in list mode', async () => {
+      await open('/?tab=recent&browse=1&foro=f1');
+      const feedStore = fixture.debugElement.injector.get(CommunityFeedStore);
+      const discoveryStore = fixture.debugElement.injector.get(CommunityDiscoveryStore);
+      const reload = vi.spyOn(feedStore, 'reload');
+      const reloadAll = vi.spyOn(discoveryStore, 'reloadAll');
+      const navigate = vi.spyOn(router, 'navigate');
+      const url = router.url;
+
+      component.onQuestionPublished();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(reloadAll).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(router.url).toBe(url);
     });
 
     it.each(['/?foro=f-1&q=jpa', '/?foro=f-1&tag=java', '/?foro=f-1&tab=unanswered'])(

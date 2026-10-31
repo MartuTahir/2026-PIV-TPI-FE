@@ -1,15 +1,19 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+
+import { authScopedPath, defaultAuthenticatedPath } from '../../core/auth/auth-navigation.util';
 import { TokenStoreService } from '../../core/services/token-store.service';
 
 /**
  * The onboarding flow is a one-way door: once the backend cleared first_login
  * (tour done + at least one provider link), nobody comes back to these
- * screens. Claims are null on a hard reload until `/me` answers, so an unknown
- * state is allowed through and the backend stays the real gate.
+ * screens. Claims are null until `/me` answers (the boot restore and the
+ * shell's `authGuard` run before this one, so a hard reload has them by now);
+ * an unknown state is allowed through and the backend stays the real gate.
  *
  * The terms come first (DEC-T01): an account that still owes them is sent to
  * `/accept-terms` instead, whoever pointed it here (a link, a refused call).
+ * That check runs before the "onboarding is done" one, as `gatesGuard` does.
  *
  * The OAuth return (`/onboarding/github/callback`) is exempt: it is a one-shot
  * exchange, not a screen, and a completed account re-linking a provider from
@@ -20,11 +24,11 @@ export const onboardingGuard: CanActivateFn = (_route, state) => {
   const router = inject(Router);
 
   if (state.url.startsWith('/onboarding/github/callback')) return true;
-  if (tokenStore.claims() !== null && !tokenStore.onboardingPending()) {
-    return router.createUrlTree(['/dashboard']);
-  }
   if (tokenStore.claims() !== null && tokenStore.termsReacceptanceRequired()) {
-    return router.createUrlTree(['/accept-terms']);
+    return router.parseUrl(authScopedPath({ url: state.url || router.url }, '/accept-terms'));
+  }
+  if (tokenStore.claims() !== null && !tokenStore.onboardingPending()) {
+    return router.parseUrl(defaultAuthenticatedPath({ url: state.url || router.url }));
   }
   return true;
 };

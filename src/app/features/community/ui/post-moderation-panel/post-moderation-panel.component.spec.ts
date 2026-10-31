@@ -104,6 +104,35 @@ describe('PostModerationPanelComponent', () => {
       expect(confirmed).toEqual([]);
     });
 
+    it('reopens, unlocks and features without a reason, telling it is optional', () => {
+      for (const [action, label] of [
+        ['REOPEN', 'Reabrir pregunta'],
+        ['UNLOCK', 'Desbloquear pregunta'],
+        ['FEATURE', 'Destacar pregunta'],
+      ] as const) {
+        confirmed.length = 0;
+        show(action);
+        expect(host.querySelector('generic-textarea')?.textContent).toContain('Opcional');
+
+        button(label).click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('generic-textarea .tpi-err')).toBeNull();
+        expect(confirmed).toEqual([{ reason: '' }]);
+      }
+    });
+
+    it('still asks for a reason to lock', () => {
+      show('LOCK');
+      button('Bloquear pregunta').click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-textarea .tpi-err')?.textContent).toContain(
+        'El motivo es obligatorio',
+      );
+      expect(confirmed).toEqual([]);
+    });
+
     it('hands the trimmed reason to the host', () => {
       show('REOPEN');
       reason('   ya se resolvió por otra vía   ');
@@ -197,7 +226,7 @@ describe('PostModerationPanelComponent', () => {
 
     it('disables Cancel while the action is being sent', () => {
       const cancel = (): HTMLButtonElement | null =>
-        host.querySelector('.moderation-panel-actions button[variant="secondary"]');
+        host.querySelector('.moderation-panel-actions button[variant="ghost"]');
       expect(cancel()?.disabled).toBe(false);
 
       fixture.componentRef.setInput('submitting', true);

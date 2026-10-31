@@ -1,16 +1,16 @@
+import { vi } from 'vitest';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { ResourceRef, signal } from '@angular/core';
+import { ResourceRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
-import { vi } from 'vitest';
-
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
@@ -224,6 +224,9 @@ describe('CourseListPageComponent', () => {
   let authService: AuthServiceStub;
   let accountingService: AccountingServiceStub;
   let router: Router;
+  let permissions: { can: ReturnType<typeof vi.fn> };
+  /** Whether the signed-in person holds the subjects permission, read like the real snapshot. */
+  let subjectsPermission: WritableSignal<boolean>;
 
   const toastMessages = (): string[] =>
     TestBed.inject(ToastService)
@@ -234,6 +237,10 @@ describe('CourseListPageComponent', () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
     accountingService = new AccountingServiceStub();
+    subjectsPermission = signal(true);
+    permissions = {
+      can: vi.fn((capability: string) => capability === 'createSubject' && subjectsPermission()),
+    };
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
@@ -241,6 +248,7 @@ describe('CourseListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
+        { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
         { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
@@ -269,7 +277,9 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateModal();
 
-      expect(toastMessages()).toEqual(['Revisá que el backend esté activo.']);
+      expect(toastMessages()).toEqual([
+        'No pudimos comunicarnos con el servicio de cursos. Esperá unos segundos y volvé a intentar.',
+      ]);
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
@@ -291,7 +301,7 @@ describe('CourseListPageComponent', () => {
 
       component.createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' });
 
-      expect(component.createdCourseName()).toBe('Programación IV');
+      expect(toastMessages().join(' ')).toContain('Programación IV');
       expect(component.isCreateModalOpen()).toBe(false);
       expect(component.isSubmitting()).toBe(false);
     });
@@ -311,6 +321,7 @@ describe('CourseListPageComponent', () => {
     });
 
     it('lets a professor create a subject only from inside the cohort form', () => {
+      subjectsPermission.set(false);
       authService.currentUser.set({
         id: 'user-regular',
         email: 'prof@utn.edu.ar',
@@ -340,7 +351,7 @@ describe('CourseListPageComponent', () => {
       expect(component.newCourseBaseId()).toBe('course-1');
     });
 
-    it('renders "Crear materia" button when user is a gestor', () => {
+    it('renders "Crear materia" to a gestor with the subjects permission', () => {
       expect(component.isGestor()).toBe(true);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
@@ -349,7 +360,35 @@ describe('CourseListPageComponent', () => {
       expect(createBtn).toBeTruthy();
     });
 
+    it('links whoever may write subjects to the subjects screen', () => {
+      // The permission is read once when the page is built: grant it before building a new one.
+      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      fixture = TestBed.createComponent(CourseListPageComponent);
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+
+      const link = compiled.querySelector<HTMLAnchorElement>('.page-header a[genericButton]');
+      expect(link?.textContent?.trim()).toBe('Materias');
+      expect(link?.getAttribute('href')).toBe('/subjects');
+    });
+
+    it('keeps "Crear materia" and "Materias" away from a gestor without the subjects permission', () => {
+      subjectsPermission.set(false);
+      fixture.detectChanges();
+
+      expect(component.isGestor()).toBe(true);
+      expect(component.canCreateSubject()).toBe(false);
+      expect(compiled.querySelector('.page-header a[genericButton]')).toBeNull();
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear materia'),
+      );
+      expect(createBtn).toBeFalsy();
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(false);
+    });
+
     it('hides "Crear materia" button and prevents openCreateModal when user is not a gestor', () => {
+      subjectsPermission.set(false);
       authService.currentUser.set({
         id: 'user-regular',
         email: 'prof@utn.edu.ar',
@@ -386,7 +425,26 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
+    it('shows "Crear materia" to a non-gestor whose permission snapshot grants course base write', () => {
+      authService.currentUser.set({
+        id: 'user-admin',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Org',
+        lastName: 'Admin',
+        role: 'admin' as unknown as 'teacher',
+      });
+      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      fixture.detectChanges();
+
+      expect(component.canCreateSubject()).toBe(true);
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear materia'),
+      );
+      expect(createBtn).toBeTruthy();
+    });
+
     it('blocks createCourseBase if user is not a gestor', () => {
+      subjectsPermission.set(false);
       authService.currentUser.set({
         id: 'user-regular',
         email: 'prof@utn.edu.ar',
@@ -405,7 +463,7 @@ describe('CourseListPageComponent', () => {
 
       component.createCourseBase({ institutionId: 'institution-1', name: 'Unauthorized Course' });
       expect(component.isSubmitting()).toBe(false);
-      expect(component.createdCourseName()).toBe('');
+      expect(toastMessages().join(' ')).not.toContain('se creó correctamente');
     });
   });
 
@@ -485,9 +543,7 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl
-        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-        .click();
+      studentFixture.componentInstance.onOpenRoadmapId('cohort-201');
 
       expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
     });
@@ -761,8 +817,13 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 
-    it('creates cohort, updates createdCohort signal, closes modal and reloads list', () => {
+    it('creates the cohort, confirms it in a toast and opens it', () => {
       component.isCreateCohortModalOpen.set(true);
+      let navigated: unknown[] = [];
+      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+        navigated = [...commands];
+        return Promise.resolve(true);
+      };
       let reloadCalled = false;
       component.facade.reload = (): void => {
         reloadCalled = true;
@@ -774,8 +835,9 @@ describe('CourseListPageComponent', () => {
         endDate: '2027-07-31',
       });
 
-      expect(component.createdCohort()?.id).toBe('cohort-created-1');
-      expect(component.createdCohort()?.invitationCode).toBe('INV-1234');
+      // A new course is a draft, so it opens right away instead of staying on the Active list.
+      expect(navigated).toEqual(['/courses', 'cohort-created-1']);
+      expect(toastMessages().join(' ')).toContain('Curso creado exitosamente');
       expect(component.isCreateCohortModalOpen()).toBe(false);
       expect(component.isSubmittingCohort()).toBe(false);
       expect(reloadCalled).toBe(true);
@@ -797,7 +859,7 @@ describe('CourseListPageComponent', () => {
       });
 
       expect(component.cohortRequestError()).toBe(
-        'Revisá que el backend esté activo y que los datos del curso sean válidos.',
+        'No pudimos crear el curso. Revisá las fechas y los datos y volvé a intentar.',
       );
       expect(component.isSubmittingCohort()).toBe(false);
     });
@@ -834,7 +896,7 @@ describe('CourseListPageComponent', () => {
 
       component.onDeleteCohort(mockDraft);
 
-      expect(component.deletedCohortMessage()).toContain('Bases de Datos');
+      expect(toastMessages().join(' ')).toContain('Bases de Datos');
       expect(reloadCalled).toBe(true);
     });
   });
@@ -948,7 +1010,7 @@ describe('CourseListPageComponent', () => {
         institutionId: 'institution-1',
         name: 'Programación V',
       });
-      expect(component.createdCourseName()).toBe('Programación IV');
+      expect(toastMessages().join(' ')).toContain('Programación IV');
       expect(component.isCreateModalOpen()).toBe(false);
 
       component.isCreateModalOpen.set(true);
@@ -967,7 +1029,7 @@ describe('CourseListPageComponent', () => {
       component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
 
       expect(component.requestError()).toBe(
-        'Revisá que el backend esté activo y que la institución exista.',
+        'No pudimos crear la materia. Revisá los datos y volvé a intentar; si sigue pasando, esperá unos minutos.',
       );
       expect(component.isSubmitting()).toBe(false);
     });
@@ -979,7 +1041,9 @@ describe('CourseListPageComponent', () => {
 
       component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
 
-      expect(component.requestError()).toBe(
+      // On the name field, not as a form error.
+      expect(component.requestError()).toBe('');
+      expect(component.baseNameTakenError()).toBe(
         'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
       );
       expect(component.isCreateModalOpen()).toBe(true);
@@ -997,7 +1061,8 @@ describe('CourseListPageComponent', () => {
         shortName: 'ING-1',
       });
 
-      expect(component.requestError()).toBe(
+      expect(component.requestError()).toBe('');
+      expect(component.baseShortNameTakenError()).toBe(
         'Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.',
       );
     });

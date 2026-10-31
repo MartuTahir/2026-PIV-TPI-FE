@@ -62,7 +62,7 @@ The status is only posted when tracked files are clean, so it always describes t
 | #10 No tokens/roles in `localStorage`                          | ESLint `no-restricted-syntax` (keys matching token/role/jwt/session/secret) |
 | #11 No native `<button>/<table>/<input>/...`                   | `scripts/harness/check-ui-kit-usage.mjs` (`npm run check:ui-kit`)           |
 | Design tokens (no hex/rgb, literal font sizes/families)        | `scripts/harness/check-tokens.mjs` (`npm run check:tokens`)                 |
-| #12 No direct Transloco import, i18n keys in both dictionaries | ESLint `no-restricted-imports`, `dictionaries.spec.ts`                      |
+| #12 No direct Transloco import, i18n keys in both dictionaries | ESLint `no-restricted-imports`, `dictionaries.spec.ts`, `check:i18n`        |
 | #13 Accessibility                                              | ESLint `templateAccessibility`, `scripts/check-overlay-focus-coverage.mjs`  |
 | Conventional Commits, no AI attribution                        | `.husky/commit-msg` (re-run in CI for every commit)                         |
 | OnPush change detection                                        | ESLint `prefer-on-push-component-change-detection`                          |
@@ -71,7 +71,7 @@ Rules without a check (architecture, naming, import order) are reviewed in the P
 
 ### Existing debt (baselines)
 
-Legacy violations of design tokens and native controls are frozen in `.harness/*-baseline.json`. A file may keep its current count but never exceed it; new files start at zero. When you migrate a file, lower the baseline with `npm run check:tokens:update` / `npm run check:ui-kit:update` and commit it.
+Legacy violations of design tokens, native controls and hand-written Spanish copy are frozen in `.harness/*-baseline.json`. A file may keep its current count but never exceed it; new files start at zero. When you migrate a file, lower the baseline with `npm run check:tokens:update` / `npm run check:ui-kit:update` / `npm run check:i18n:update` and commit it. `check:i18n` only sees copy with Spanish letters (á, ñ, ¿...): passing it does not prove a file has no hard-coded text.
 
 ### When the UI kit is missing something
 

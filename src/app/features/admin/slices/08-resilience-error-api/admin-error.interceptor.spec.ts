@@ -1,5 +1,6 @@
 import {
   HttpClient,
+  HttpContext,
   HttpErrorResponse,
   HttpInterceptorFn,
   provideHttpClient,
@@ -11,11 +12,11 @@ import { TestBed } from '@angular/core/testing';
 import { catchError, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { ERROR_API_FIXTURES } from './data-access/error-api.fixtures';
-import { adminErrorInterceptor } from './admin-error.interceptor';
+import { adminErrorInterceptor, SKIP_ADMIN_ERROR_NOTIFICATION } from './admin-error.interceptor';
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -79,6 +80,26 @@ describe('adminErrorInterceptor', () => {
     );
     expect(notifications[0]?.status).toBe(409);
     expect(notificationService.activeError()).toBe(notifications[0] ?? null);
+  });
+
+  it('preserves unrelated notifications and rethrows a locally handled failure without another banner', () => {
+    notificationService.showError('An unrelated operation failed');
+    const previous = notificationService.notifications();
+    let caught: unknown;
+    httpClient
+      .delete('/api/backoffice/reports/alerts/alert-id', {
+        context: new HttpContext().set(SKIP_ADMIN_ERROR_NOTIFICATION, true),
+      })
+      .subscribe({
+        error: error => {
+          caught = error;
+        },
+      });
+    httpTestingController
+      .expectOne('/api/backoffice/reports/alerts/alert-id')
+      .flush({}, { status: 500, statusText: 'Internal Server Error' });
+    expect(caught instanceof HttpErrorResponse).toBe(true);
+    expect(notificationService.notifications()).toEqual(previous);
   });
 
   for (const method of ['POST', 'PATCH', 'DELETE'] as const) {
@@ -363,6 +384,19 @@ describe('adminErrorInterceptor and the global toast', () => {
 
     expect(skipsToast('GET', '/api/backoffice/parameters')).toBe(false);
     expect(skipsToast('PUT', '/api/courses/institution')).toBe(false);
+    detach();
+  });
+
+  it('keeps the banner out of a mutation whose screen shows its own error', () => {
+    const detach = notificationService.attachOutlet();
+    const url = '/api/backoffice/parameters/PAR-01';
+
+    httpClient.put(url, {}, { context: skipErrorToast() }).subscribe({ error: () => undefined });
+    httpTestingController
+      .expectOne(url)
+      .flush(ERROR_API_FIXTURES.conflict, { status: 409, statusText: 'Conflict' });
+
+    expect(notificationService.notifications()).toEqual([]);
     detach();
   });
 });

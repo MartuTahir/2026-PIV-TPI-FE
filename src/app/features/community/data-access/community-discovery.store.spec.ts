@@ -71,9 +71,70 @@ describe('CommunityDiscoveryStore', () => {
     ]);
   });
 
+  it('does not ask again when the selected forum is replaced by an updated copy', () => {
+    community.setSelectedForumId('f2');
+    previews();
+
+    community.upsertForum({ id: 'f2', isArchived: true } as Forum);
+    expect(previews()).toEqual([]);
+
+    community.replaceForums([
+      { id: 'f1', isArchived: false },
+      { id: 'f2', isArchived: true },
+    ] as Forum[]);
+    expect(previews()).toEqual([]);
+  });
+
   it('asks nothing while the page shows results instead of the discovery sections', () => {
     isDiscovery.set(false);
 
     expect(previews()).toEqual([]);
+  });
+
+  describe('removePost', () => {
+    const post = (id: string): Record<string, unknown> => ({
+      id,
+      forumId: 'f1',
+      postType: 'QUESTION',
+      title: `Publicación ${id} de ejemplo`,
+      status: 'OPEN',
+      author: { userId: 'u1', displayName: 'Ana', avatarUrl: null },
+      tags: [],
+      score: 1,
+      answersCount: 0,
+      isFeatured: false,
+      hasAcceptedAnswer: false,
+      createdAt: new Date().toISOString(),
+    });
+
+    async function flushSections(): Promise<CommunityDiscoveryStore> {
+      const store = TestBed.inject(CommunityDiscoveryStore);
+      TestBed.tick();
+      const [news, popular] = http.match(req => req.url === POSTS_URL);
+      news.flush({ items: [post('a'), post('b')], page: 0, size: 4, total: 2 });
+      popular.flush({ items: [post('b'), post('c')], page: 0, size: 4, total: 2 });
+      TestBed.tick();
+      await Promise.resolve();
+      TestBed.tick();
+      return store;
+    }
+
+    it('drops the post from News and from Most Rated', async () => {
+      const store = await flushSections();
+
+      store.removePost('b');
+
+      expect(store.news().cards.map(card => card.id)).toEqual(['a']);
+      expect(store.mostRated().cards.map(card => card.id)).toEqual(['c']);
+    });
+
+    it('does nothing for a post that is in no section', async () => {
+      const store = await flushSections();
+
+      store.removePost('unknown');
+
+      expect(store.news().cards.map(card => card.id)).toEqual(['a', 'b']);
+      expect(store.mostRated().cards.map(card => card.id)).toEqual(['b', 'c']);
+    });
   });
 });

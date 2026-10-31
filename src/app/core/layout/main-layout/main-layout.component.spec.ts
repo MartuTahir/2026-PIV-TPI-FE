@@ -11,6 +11,7 @@ import { AuthService } from '../../auth/auth.service';
 import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
+import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
@@ -34,6 +35,8 @@ describe('MainLayoutComponent', () => {
     role: Role = 'STUDENT',
     avatarUrl: string | null = null,
     terms: { termsNoticePending?: boolean } = {},
+    organizationId: string | null = 'org-tup',
+    organizationSlug: string | null = null,
   ): void {
     refreshAvatarUrl = vi.fn();
     termsCheck = vi.fn();
@@ -44,7 +47,10 @@ describe('MainLayoutComponent', () => {
         provideRouter([
           { path: 'one', component: PageStub },
           { path: 'two', component: PageStub },
+          { path: 'platform', component: PageStub },
           { path: 'login', component: PageStub },
+          { path: 'courses/:cohortId/market', component: PageStub },
+          { path: 'o/:slug/courses/:cohortId/market', component: PageStub },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -72,6 +78,8 @@ describe('MainLayoutComponent', () => {
           useValue: {
             roles: signal<Role[]>([role]),
             userId: signal('user-1'),
+            organizationId: signal<string | null>(organizationId),
+            organizationSlug: signal<string | null>(organizationSlug),
             // The chat polling opens only with a session and no pending gate.
             isAuthenticated: signal(true),
             mustChangePassword: signal(false),
@@ -83,6 +91,9 @@ describe('MainLayoutComponent', () => {
             termsNoticePending: (): boolean => terms.termsNoticePending ?? false,
           },
         },
+        ...(organizationId === null
+          ? [{ provide: PermissionsService, useValue: { can: (): boolean => true } }]
+          : []),
         {
           provide: TermsNoticeSyncService,
           useValue: { serverChanges: signal(0), check: termsCheck },
@@ -120,6 +131,25 @@ describe('MainLayoutComponent', () => {
     expect(host.querySelector(`#${helpId}`)?.textContent).toContain('flechas izquierda y derecha');
   });
 
+  it.each(['/courses/c1/market', '/o/tup/courses/c1/market'])(
+    'lets the course market at %s scroll instead of locking the shell',
+    async url => {
+      vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }));
+      create();
+      const shell = (): Element => host.querySelector('.shell')!;
+
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+      expect(shell().classList).toContain('market-fixed-viewport');
+
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      expect(shell().classList).not.toContain('market-fixed-viewport');
+
+      vi.unstubAllGlobals();
+    },
+  );
+
   it('makes the main content programmatically focusable only', () => {
     create();
 
@@ -153,16 +183,32 @@ describe('MainLayoutComponent', () => {
     const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
       link.getAttribute('href'),
     );
+    // Alert thresholds need backoffice.alerts.write (ADMIN only), so Monitoring stays out of the rail.
     expect(links).toEqual(['/admin', '/admin/users']);
   });
 
   it('gives an ADMIN the overview and every Backoffice group', () => {
     create('ADMIN');
 
+    // The rail lists every destination; the phone bar keeps five tabs and moves the rest to "More".
+    const links = Array.from(
+      host.querySelectorAll('app-sidebar ul.group:not(.secondary) a.tpi-rail-item'),
+    ).map(link => link.getAttribute('href'));
+    expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
+  });
+
+  it('uses the platform home and omits organization courses for a platform session', async () => {
+    create('ADMIN', null, {}, null);
+    await router.navigateByUrl('/platform');
+    fixture.detectChanges();
+
     const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
       link.getAttribute('href'),
     );
-    expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
+
+    expect(links).not.toContain('/courses');
+    expect(host.querySelector('app-sidebar a.brand')?.getAttribute('href')).toBe('/platform');
+    expect(host.querySelector('app-topbar app-notification-bell')).toBeNull();
   });
 
   it('shows the photo of the user and asks for a fresh url when it stops loading', () => {
@@ -183,6 +229,41 @@ describe('MainLayoutComponent', () => {
 
     expect(logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  function signOutTarget(
+    url: string,
+    slug: string | null,
+    orgId: string | null = 'org-tup',
+  ): unknown {
+    create('ADMIN', null, {}, orgId, slug);
+    vi.spyOn(router, 'url', 'get').mockReturnValue(url);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    (fixture.componentInstance as unknown as { signOut(): void }).signOut();
+
+    expect(logout).toHaveBeenCalled();
+    return navigate.mock.calls[0]?.[0];
+  }
+
+  it('signs out of an organization page into that organization login', () => {
+    const target = signOutTarget('/o/tup/dashboard', 'tup');
+    expect(target).toBe('/o/tup/login');
+  });
+
+  it('keeps the slug of the page, not the session, when they differ', () => {
+    const target = signOutTarget('/o/uba/courses?tab=1', 'tup');
+    expect(target).toBe('/o/uba/login');
+  });
+
+  it('falls back to the session slug when the page url has none', () => {
+    const target = signOutTarget('/profile', 'tup');
+    expect(target).toBe('/o/tup/login');
+  });
+
+  it('signs a platform session out into the platform login', () => {
+    const target = signOutTarget('/platform/organizations', null, null);
+    expect(target).toBe('/platform/login');
   });
 
   it('asks whether the terms have news when the shell starts, with no timer', () => {

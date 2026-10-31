@@ -56,7 +56,7 @@ export class LivesComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly current = input.required<number>();
-  readonly max = input(3);
+  readonly max = input.required<number>();
   readonly size = input(14);
 
   protected readonly heartGrid = HEART_GRID;
