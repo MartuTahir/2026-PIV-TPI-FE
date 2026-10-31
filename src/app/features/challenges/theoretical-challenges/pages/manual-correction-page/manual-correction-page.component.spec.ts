@@ -244,7 +244,9 @@ describe('ManualCorrectionPageComponent', () => {
 
       const grading = render('content-1');
       expect(host(grading).hasAttribute('data-hide-course-header')).toBe(true);
-      expect(host(grading).hasAttribute('data-fit-viewport')).toBe(true);
+      // The list fits the window; the correction of one challenge uses the page scroll.
+      expect(host(cards).hasAttribute('data-fit-viewport')).toBe(true);
+      expect(host(grading).hasAttribute('data-fit-viewport')).toBe(false);
     });
   });
 
@@ -595,7 +597,7 @@ describe('ManualCorrectionPageComponent', () => {
       pendingValue.set([answer({ rubric: null })]);
 
       const card = host(render('content-1')).querySelector('[data-correction]')!;
-      expect(card.querySelector('.columns.single')).not.toBeNull();
+      expect(card.querySelector('.rubric-card')).toBeNull();
       expect(card.querySelector('.ai-block')).toBeNull();
     });
 
