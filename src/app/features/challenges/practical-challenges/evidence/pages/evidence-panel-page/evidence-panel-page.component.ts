@@ -55,6 +55,7 @@ import { EvidenceReviewMarksComponent } from '../evidence-review-marks/evidence-
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidenceTelemetryComponent } from './evidence-telemetry.component';
+import { EvidenceWorkProfileComponent } from '../../ui/evidence-work-profile/evidence-work-profile.component';
 import { EvidenceDefensePointsComponent } from '../../ui/evidence-defense-points/evidence-defense-points.component';
 import { EvidenceProvenanceComponent } from '../../ui/evidence-provenance/evidence-provenance.component';
 import { EvidenceReplayComponent } from '../../ui/evidence-replay/evidence-replay.component';
@@ -117,6 +118,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
     EvidenceProvenanceComponent,
     EvidenceReplayComponent,
     EvidenceDefensePointsComponent,
+    EvidenceWorkProfileComponent,
   ],
   template: `
     @if (!embedded() && cohortId() && studentId() && challengeId()) {
@@ -388,6 +390,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
               </header>
               @if (activeTab() === 'origin') {
                 <app-evidence-provenance [attemptId]="data.attemptId" />
+                <app-evidence-work-profile [attemptId]="data.attemptId" />
                 <app-evidence-replay [attemptId]="data.attemptId" />
               }
             </section>

@@ -3100,6 +3100,30 @@
         "file": "Archivo: {{ file }}",
         "noFragment": "El texto de este punto no quedó registrado; mirá el evento que lo cita.",
         "goToEvent": "Ver el evento"
+      },
+      "work": {
+        "title": "Cómo se fue armando el código",
+        "note": "Muestra cuándo cambió el código y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
+        "chartDescription": "Cantidad de líneas del código a lo largo del tiempo, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
+        "legend": "Línea punteada: pegado o bloque insertado de una vez. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo.",
+        "lines": "Líneas",
+        "paste": "Pegado",
+        "insertion": "Bloque insertado",
+        "absence": "Fuera de la app",
+        "summary": "Fuera de la app en total: {{ away }} en {{ absences }} salidas. Pegados o bloques insertados: {{ insertions }}.",
+        "absencesTitle": "Salidas de la app",
+        "insertionsTitle": "Pegados y bloques insertados",
+        "duration": "{{ minutes }} min {{ seconds }} s",
+        "absenceLine": "{{ time }}: {{ duration }} fuera de la app",
+        "absenceOpen": "{{ time }}: {{ duration }} fuera de la app, hasta el último evento leído",
+        "pasteLine": "{{ time }}: pegado en {{ file }}",
+        "insertionLine": "{{ time }}: bloque insertado de una vez en {{ file }}",
+        "unknownFile": "un archivo sin identificar",
+        "truncated": "Se leyó solo una parte de los eventos: los totales pueden estar incompletos.",
+        "empty": {
+          "title": "No hay cambios de código ni salidas de la app",
+          "description": "Este intento no registró cambios de archivos, pegados ni cambios de foco."
+        }
       }
     }
   },
