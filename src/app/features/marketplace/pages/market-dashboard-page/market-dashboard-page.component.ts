@@ -40,6 +40,9 @@ import {
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 
+/** How often the clock moves, so a deadline that passes is noticed within seconds. */
+const CLOCK_TICK_MS = 5000;
+
 /** Course showcase using the catalog's purchase flow and the student's Accounting resources. */
 @Component({
   selector: 'app-market-dashboard-page',
@@ -206,21 +209,33 @@ export class MarketDashboardPageComponent {
   /** Ticks so a deadline that passes while the page is open takes its auction or goal off the card. */
   private readonly now = signal(Date.now());
 
-  constructor() {
-    const timer = setInterval(() => this.now.set(Date.now()), 5000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
-  }
-
-  /** The open auction that closes first. Without one (or while loading or failed) the card teases. */
-  protected readonly featuredAuction = computed<MarketFeaturedItem | null>(() => {
-    if (this.auctions.error()) return null;
+  /**
+   * The open auction that closes first. It is its own computed so the clock only matters here: the
+   * same auction keeps the same reference across ticks, and the card is not rebuilt (which would
+   * reset its zoom) until the clock really changes which auction is next.
+   */
+  private readonly nextAuction = computed(() => {
     const now = this.now();
     // tpi-market sends zoneless UTC times: `Date.parse` would read them in the browser's zone.
     const endsAt = (a: { endsAt?: string | null }): number =>
       parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
-    const next = (this.auctions.value() ?? [])
+    return (this.auctions.value() ?? [])
       .filter(a => a.status === 'OPEN' && endsAt(a) > now)
       .sort((a, b) => endsAt(a) - endsAt(b))[0];
+  });
+
+  /** The goal to feature, unless its deadline passed; stable across ticks like `nextAuction`. */
+  private readonly nextGoal = computed(() => {
+    const goal = this.goals.value()?.content?.[0];
+    if (goal?.status !== 'OPEN') return undefined;
+    const isExpired = goalDeadlineState(goal, new Date(this.now())) === 'CLOSING';
+    return isExpired ? undefined : goal;
+  });
+
+  /** The open auction that closes first. Without one (or while loading or failed) the card teases. */
+  protected readonly featuredAuction = computed<MarketFeaturedItem | null>(() => {
+    if (this.auctions.error()) return null;
+    const next = this.nextAuction();
     if (!next) return null;
     const { lot } = next;
     const name = auctionLotName(this.i18n, lot);
@@ -242,10 +257,8 @@ export class MarketDashboardPageComponent {
   /** The open goal closest to its target; once its deadline passes the card teases instead. */
   protected readonly featuredGoal = computed<MarketFeaturedItem | null>(() => {
     if (this.goals.error()) return null;
-    const goal = this.goals.value()?.content?.[0];
-    if (goal?.status !== 'OPEN' || goalDeadlineState(goal, new Date(this.now())) === 'CLOSING') {
-      return null;
-    }
+    const goal = this.nextGoal();
+    if (!goal) return null;
     const reward = goal.rewardItem;
     const icon = itemIconOf(reward?.itemType, reward, reward?.configuration);
     const progress = this.i18n.t('marketplace.dashboard.goalProgress', {
@@ -281,6 +294,11 @@ export class MarketDashboardPageComponent {
       facts: [{ text: this.coins(chest.coinPrice), coins: true }],
     };
   });
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
 
   private coins(amount: number): string {
     return formatCoinAmount(this.i18n, amount);

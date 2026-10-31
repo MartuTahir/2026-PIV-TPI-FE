@@ -79,7 +79,7 @@ const MIN_SCALE = 0.9;
         #widget
         class="soon-widget"
         [class.scrolls]="scrolls()"
-        [attr.tabindex]="scrolls() ? 0 : null"
+        [attr.tabindex]="scrolls() ? 0 : -1"
         [attr.aria-labelledby]="titleId"
       >
         <header class="heading">
@@ -131,7 +131,7 @@ const MIN_SCALE = 0.9;
               } @else if (error()) {
                 <div class="load-failed" role="alert">
                   <p>{{ 'marketplace.dashboard.loadFailed' | t }}</p>
-                  <generic-button variant="ghost" size="sm" (click)="retry.emit()">
+                  <generic-button variant="ghost" size="sm" (click)="retryClicked()">
                     {{ 'common.actions.retry' | t }}
                   </generic-button>
                 </div>
@@ -233,6 +233,15 @@ export class MarketSectionCardComponent {
       if (scale > MIN_SCALE) this.scale.set(Math.max(MIN_SCALE, scale * fit * 0.98));
       else this.scrolls.set(true);
     });
+  }
+
+  /**
+   * The retry button disappears while the data loads, so focus moves to the card (named by its
+   * heading) instead of falling back to the page.
+   */
+  protected retryClicked(): void {
+    this.widget().nativeElement.focus();
+    this.retry.emit();
   }
 
   /**

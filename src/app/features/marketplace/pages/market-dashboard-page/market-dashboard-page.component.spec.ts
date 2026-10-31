@@ -3,6 +3,7 @@ import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { MarketSectionCardComponent } from '../../ui/market-section-card/market-section-card.component';
 import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -131,6 +132,7 @@ describe('MarketDashboardPageComponent', () => {
           provide: CourseGoalsStudentService,
           useValue: {
             list: (_course: unknown, query: () => unknown): ReturnType<typeof feed> => {
+              // Keeps the latest query callback so a test can read the request the page builds.
               goalsQuery.mockImplementation(query);
               return feed(goalsValue, goalsError, goalsLoading, reloadGoals);
             },
@@ -331,6 +333,98 @@ describe('MarketDashboardPageComponent', () => {
     expect(goalsQuery()).toEqual({ page: 0, size: 1, statuses: ['OPEN'], sort: 'PROGRESS' });
   });
 
+  it('teases when the goal list is empty or its first goal is not open', () => {
+    const [, goals] = Array.from(element().querySelectorAll('app-market-section-card'));
+    goalsValue.set({ content: [] } as unknown as GoalPageResponse);
+    fixture.detectChanges();
+    expect(goals.querySelector('.featured-name')).toBeNull();
+
+    goalsValue.set({
+      content: [
+        {
+          goalId: 4,
+          title: 'Meta cerrada',
+          status: 'CLOSED',
+          benefitType: 'ITEM',
+          progressPercent: 100,
+          confirmedAmount: 1000,
+          targetAmount: 1000,
+          closesAt: '2099-03-01T12:00:00',
+        },
+      ],
+    } as unknown as GoalPageResponse);
+    fixture.detectChanges();
+    expect(goals.querySelector('.featured-name')).toBeNull();
+    expect(goals.querySelector('.soon p')?.textContent).toContain('Juntá monedas');
+  });
+
+  it('keeps the same featured item across clock ticks so the card layout is not reset', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2099-01-01T10:00:00Z'));
+      const live = TestBed.createComponent(MarketDashboardPageComponent);
+      live.componentRef.setInput('courseId', 'c-1');
+      auctionsValue.set([
+        { id: 'soon', status: 'OPEN', endsAt: '2099-01-01T12:00:00', lot: { name: 'Escudo' } },
+      ] as StudentAuctionItem[]);
+      goalsValue.set({
+        content: [
+          {
+            goalId: 2,
+            title: 'Meta cercana',
+            status: 'OPEN',
+            benefitType: 'ITEM',
+            progressPercent: 80,
+            confirmedAmount: 800,
+            targetAmount: 1000,
+            closesAt: '2099-01-01T12:00:00',
+          },
+        ],
+      } as GoalPageResponse);
+      live.detectChanges();
+      const [auctionCard, goalCard] = live.debugElement
+        .queryAll(By.directive(MarketSectionCardComponent))
+        .map(card => card.componentInstance as MarketSectionCardComponent);
+      const auctionItem = auctionCard.featured();
+      const goalItem = goalCard.featured();
+      expect(auctionItem).not.toBeNull();
+      expect(goalItem).not.toBeNull();
+
+      vi.advanceTimersByTime(30_000);
+      live.detectChanges();
+      expect(auctionCard.featured()).toBe(auctionItem);
+      expect(goalCard.featured()).toBe(goalItem);
+
+      // Crossing the deadline still switches both cards to their teaser.
+      vi.advanceTimersByTime(2 * 3_600_000);
+      live.detectChanges();
+      expect(auctionCard.featured()).toBeNull();
+      expect(goalCard.featured()).toBeNull();
+      live.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('puts focus on the card after pressing retry, since the button goes away', () => {
+    chestsError.set(new Error('offline'));
+    fixture.detectChanges();
+
+    const [, , chest] = Array.from(element().querySelectorAll('app-market-section-card'));
+    chest.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    expect(document.activeElement).toBe(chest.querySelector('section'));
+  });
+
+  it('names an auction without a name or an item type with the unnamed label', () => {
+    auctionsValue.set([
+      { id: 'bare', status: 'OPEN', endsAt: '2099-01-01T12:00:00', lot: { templateId: 'tpl-1' } },
+    ] as StudentAuctionItem[]);
+    fixture.detectChanges();
+
+    const [auction] = Array.from(element().querySelectorAll('app-market-section-card'));
+    expect(auction.querySelector('.featured-name')?.textContent?.trim()).toBe('Lote sin nombre');
+  });
+
   it('teases instead of featuring a goal whose deadline already passed', () => {
     goalsValue.set({
       content: [
@@ -453,7 +547,8 @@ describe('MarketDashboardPageComponent', () => {
   });
 
   it('reads a zoneless auction deadline as UTC whatever the zone of the machine', () => {
-    // The specs have no Node typings, and the runner is Node: switch its zone for this test only.
+    // The specs have no Node typings and the runner is Node: switching TZ here changes how its
+    // `Date` reads zoneless strings, which the machine's own zone would otherwise hide.
     const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
       .process.env;
     const zone = env['TZ'];
