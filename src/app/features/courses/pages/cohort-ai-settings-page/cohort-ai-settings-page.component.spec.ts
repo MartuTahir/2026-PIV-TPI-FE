@@ -8,8 +8,8 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
-  FakeResource,
-  fakeResource,
+  FakeHttpResource,
+  fakeHttpResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
@@ -20,17 +20,17 @@ import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/da
 import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.component';
 
 describe('CohortAiSettingsPageComponent', () => {
-  const list = (): FakeResource<readonly never[]> => fakeResource<readonly never[]>([]);
-  const single = (): FakeResource<undefined> => fakeResource(undefined);
+  const list = (): FakeHttpResource<readonly never[]> => fakeHttpResource<readonly never[]>([]);
+  const single = (): FakeHttpResource<undefined> => fakeHttpResource(undefined);
   let cohort: ReturnType<typeof signal<{ id: string } | null>>;
   let cardsResource: ReturnType<typeof vi.fn>;
-  let activations: FakeResource<readonly PersonalKeyActivation[]>;
+  let activations: FakeHttpResource<readonly PersonalKeyActivation[]>;
   let fixture: ComponentFixture<CohortAiSettingsPageComponent>;
 
   function render(role = 'PROFESSOR'): HTMLElement {
     cohort = signal<{ id: string } | null>(null);
     cardsResource = vi.fn(() => list());
-    activations = fakeResource<readonly PersonalKeyActivation[]>([]);
+    activations = fakeHttpResource<readonly PersonalKeyActivation[]>([]);
     TestBed.configureTestingModule({
       imports: [CohortAiSettingsPageComponent],
       providers: [
@@ -59,14 +59,14 @@ describe('CohortAiSettingsPageComponent', () => {
             courseAssignmentsResource: list,
             courseDeploymentsResource: list,
             personalKeysResource: vi.fn(() => activations),
-            courseAgentResource: vi.fn(() => fakeResource({ enabled: false })),
+            courseAgentResource: vi.fn(() => fakeHttpResource({ enabled: false })),
             setCourseAgent: vi.fn(),
           },
         },
         { provide: ToastService, useValue: {} },
         {
           provide: AiConsumptionService,
-          useValue: { myCredentialsResource: () => fakeResource({ items: [] }) },
+          useValue: { myCredentialsResource: () => fakeHttpResource({ items: [] }) },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me', role }) } },
       ],

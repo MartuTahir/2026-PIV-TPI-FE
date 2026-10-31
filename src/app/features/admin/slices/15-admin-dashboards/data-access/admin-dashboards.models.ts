@@ -138,6 +138,11 @@ export interface AdminAccountingSource {
   ): Observable<AccountingMetricsData>;
 }
 
+/**
+ * The platform's accounting totals. No service publishes them yet, so there is no source by
+ * default (null) and the dashboards hide their accounting tab: showing zeros would read as an
+ * economy where nothing moved. Providing a real implementation shows the tab again.
+ */
 export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource>(
   'ADMIN_ACCOUNTING_SOURCE',
   {
