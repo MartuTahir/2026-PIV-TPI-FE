@@ -413,6 +413,20 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'integrity',
+        title: titleOf('courses.routes.integrity.title'),
+        canMatch: [permissionGuard('viewAttemptEvidence')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-integrity-page/cohort-integrity-page.component').then(
+            m => m.CohortIntegrityPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.integrity.title',
+          description: 'courses.routes.integrity.description',
+        },
+      },
+      {
         // TEMPORARY, while the challenges screen is retired: the professor's manual correction
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',
@@ -744,6 +758,8 @@ export const COURSES_ROUTES: Routes = [
                   {
                     path: ':versionId',
                     title: titleOf('courses.routes.calibrationPack.title'),
+                    // Leaving with edits not saved asks first, from any link or the Back button.
+                    canDeactivate: [leaveConfirmationGuard],
                     loadComponent: () =>
                       import('../course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component').then(
                         m => m.RubricPackEditorPageComponent,
@@ -827,6 +843,8 @@ export const COURSES_ROUTES: Routes = [
               {
                 path: 'rubrics/:versionId',
                 title: titleOf('courses.routes.calibrationRubric.title'),
+                // Leaving with edits not saved asks first, from any link or the Back button.
+                canDeactivate: [leaveConfirmationGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/rubric-editor-page/rubric-editor-page.component').then(
                     m => m.RubricEditorPageComponent,
@@ -855,6 +873,8 @@ export const COURSES_ROUTES: Routes = [
                   {
                     path: 'cases/:caseId',
                     title: titleOf('courses.routes.calibrationCase.title'),
+                    // Leaving with edits not saved asks first, from any link or the Back button.
+                    canDeactivate: [leaveConfirmationGuard],
                     loadComponent: () =>
                       import('../course-calibration/pages/golden-set-case-page/golden-set-case-page.component').then(
                         m => m.GoldenSetCasePageComponent,

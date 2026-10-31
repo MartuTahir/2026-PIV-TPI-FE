@@ -44,6 +44,7 @@ describe('EvidenceChallengeInfoComponent', () => {
 
   const answer = async (
     statement = 'Current instructions, not a historical snapshot.',
+    statementFields: Record<string, unknown> = {},
   ): Promise<void> => {
     fixture.detectChanges();
     TestBed.tick();
@@ -51,6 +52,7 @@ describe('EvidenceChallengeInfoComponent', () => {
       id: 'a1',
       challengeTitle: 'Versioned challenge',
       statement,
+      ...statementFields,
     });
     http.expectOne(url('a1', '/correction')).flush({
       attemptId: 'a1',
@@ -66,6 +68,27 @@ describe('EvidenceChallengeInfoComponent', () => {
       .flush({ attemptId: 'a1', submittedAt: '2026-10-20T12:00:00Z', filesAvailable: true });
     await settle();
   };
+
+  it('says the statement is the one the student had when the attempt recorded it', async () => {
+    await answer('Frozen instructions.', {
+      statementFrozen: true,
+      statementChallengeSha: 'a'.repeat(40),
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Consigna que tenía el alumno al empezar este intento.');
+    expect(root.textContent).not.toContain('Consigna actual; puede diferir');
+    expect(root.textContent).toContain('Frozen instructions.');
+    expect(root.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('warns that an attempt older than the snapshot shows the current statement', async () => {
+    await answer('Current instructions.', { statementFrozen: false, statementChallengeSha: null });
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Consigna actual; puede diferir');
+    expect(root.querySelector('generic-callout')?.textContent).toContain(
+      'es anterior al registro de la consigna',
+    );
+  });
 
   it('retains dimension score cards without weights or grading internals', async () => {
     await answer();

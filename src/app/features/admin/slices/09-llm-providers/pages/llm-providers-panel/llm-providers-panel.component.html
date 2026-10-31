@@ -48,7 +48,7 @@
           <b>{{ 'admin.llm.providers.vault.down' | t }}</b>
         </span>
         <span class="muted">{{ 'admin.llm.providers.vault.downBody' | t }}</span>
-      } @else if (status.value() && !status.error()) {
+      } @else if (vaultStatus()) {
         <span>
           <span class="dot ok" aria-hidden="true"></span>
           <b>{{ 'admin.llm.providers.vault.up' | t }}</b>

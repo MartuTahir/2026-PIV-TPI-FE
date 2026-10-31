@@ -6,7 +6,7 @@ import { GenericBadge, GenericButtonStyle, GenericSkeleton, Tone } from '@2026-p
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HistoryRun, isFinalRun, meetsPar14, runTone } from '../../data-access/calibration.models';
-import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
+import { CourseCalibrationRunsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
 
 /** The newest runs of the course the panel looks at (the backend serves up to 100 per page). */
 export const RUNS_LOOKED_AT = 100;
@@ -35,11 +35,15 @@ export class GoldenSetRunsPanelComponent {
   readonly canWrite = input(false);
 
   readonly looked = RUNS_LOOKED_AT;
-  readonly history = this.runs.historyResource(() => ({
-    courseId: this.courseId(),
-    page: 0,
-    size: RUNS_LOOKED_AT,
-  }));
+  /** The panel says so itself when the runs cannot be read. */
+  readonly history = this.runs.historyResource(
+    () => ({
+      courseId: this.courseId(),
+      page: 0,
+      size: RUNS_LOOKED_AT,
+    }),
+    QUIET_WIRE,
+  );
   readonly used = computed<HistoryRun[]>(() =>
     (this.history.value()?.items ?? []).filter(
       run => run.golden_set_version_id === this.goldenSetVersionId(),
