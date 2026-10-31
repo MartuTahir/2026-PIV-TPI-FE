@@ -2224,6 +2224,63 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(saved().livesPolicy).toBe('RECOVERY');
   });
 
+  it('asks where the recovery node goes, with its subsections and the position inside it', async () => {
+    await openChallenge();
+    fixture.componentRef.setInput('asksDestination', true);
+    fixture.componentRef.setInput('destinationSections', [
+      {
+        id: 'u1',
+        name: 'Unidad 1',
+        nodes: [
+          { id: 'n1', name: 'Nodo 1' },
+          { id: 'n2', name: 'Nodo 2' },
+        ],
+        subsections: [
+          {
+            id: 'z1',
+            name: 'Zona 1',
+            nodes: [],
+            subsections: [{ id: 'z1a', name: 'Zona 1.A', nodes: [], subsections: [] }],
+          },
+        ],
+      },
+      { id: 'u2', name: 'Unidad 2', nodes: [], subsections: [] },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.destinationRootOptions().map(option => option.value)).toEqual(['u1', 'u2']);
+    expect(component.destinationId()).toBe('');
+    // A recovery node cannot be saved without knowing where it goes.
+    expect(component.canSave()).toBe(false);
+
+    component.destinationRootValue = 'u1';
+
+    expect(component.destinationId()).toBe('u1');
+    expect(component.canSave()).toBe(true);
+    expect(component.hasDestinationSubsections()).toBe(true);
+    expect(component.destinationSubsectionOptions().map(option => option.value)).toEqual([
+      '',
+      'z1',
+      'z1a',
+    ]);
+    expect(component.destinationPositionOptions().map(option => option.value)).toEqual([
+      '__start',
+      'n1',
+      '__end',
+    ]);
+
+    component.destinationPositionValue = 'n1';
+    component.destinationSubsectionValue = 'z1a';
+
+    // The subsection is the destination and the position restarts for it.
+    expect(component.destinationId()).toBe('z1a');
+    expect(component.destinationPosition()).toBe('__end');
+
+    component.destinationSubsectionValue = '';
+
+    expect(component.destinationId()).toBe('u1');
+  });
+
   it('fixes the recovery profile when the node being created is the recovery one', async () => {
     await openChallenge({ aiEnabled: true });
     component.setLivesPolicy('RECOVERY');

@@ -79,13 +79,25 @@ import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadm
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from '../../../roadmap/data-access/course-parameters/course-parameters.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { prerequisiteOptionsOf } from '../../../roadmap/domain/prerequisite-options';
+import {
+  prerequisiteOptionsForNewNode,
+  prerequisiteOptionsOf,
+} from '../../../roadmap/domain/prerequisite-options';
 import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
-import type {
-  MaterialChoices,
-  Section as RoadmapSection,
+import {
+  isEditableActivity,
+  type MaterialChoices,
+  type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { flatRule } from '../../../roadmap/domain/rule-tree';
+import {
+  EntityEditorDialogComponent,
+  type DestinationUnit,
+  type EditorResult,
+} from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
+import { newNodeFromEditor } from '../../../roadmap/ui/entity-editor-dialog/editor-mappers';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -123,6 +135,7 @@ function errorCode(error: unknown): string | undefined {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
+    EntityEditorDialogComponent,
     OverlayFocusDirective,
     CdkDropList,
     CdkDrag,
@@ -368,10 +381,34 @@ function errorCode(error: unknown): string | undefined {
         (closed)="drawerSection.set(null)"
       />
     }
+    @if (recoveryEditorOpen()) {
+      <app-entity-editor-dialog
+        kind="node"
+        [heading]="'recoveryRequired.createHeading' | t"
+        [isNew]="true"
+        [initialNodeType]="'practical-challenge'"
+        [initialLivesPolicy]="'RECOVERY'"
+        [recoveryOnly]="true"
+        [asksDestination]="true"
+        [destinationSections]="recoveryDestinations()"
+        [(destinationId)]="recoveryDestination"
+        [(destinationPosition)]="recoveryPosition"
+        [challengePool]="challengePoolStore.catalog()"
+        [aiEnabled]="aiEnabled()"
+        [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+        [maxRetries]="courseParameters.maxRetries()"
+        [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
+        [ruleOptions]="recoveryRuleOptions()"
+        [courseCohortId]="cohortId() ?? null"
+        [courseSectionId]="recoveryCourseSectionId()"
+        (cancelled)="closeRecoveryEditor()"
+        (retryChallengePool)="challengePoolStore.reload()"
+        (saveResult)="onRecoveryNodeSave($event)"
+      />
+    }
     @if (assistantOpen()) {
       <app-node-creation-wizard
         [sections]="roadmapStore.sections()"
-        [recoveryOnly]="assistantRecoveryOnly()"
         [challengePool]="challengePoolStore.catalog()"
         [materialsOf]="materialsOf"
         [saving]="assistantSaving()"
@@ -615,17 +652,22 @@ export class CohortGeneralPageComponent {
   readonly materialsOf = (sectionId: string): MaterialChoices =>
     this.roadmapStore.materialChoicesOf(sectionId);
   protected readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Effective PAR-01/PAR-13/PAR-20 of the cohort, for the node editor. */
+  protected readonly courseParameters = inject(CourseParametersStore);
   /**
    * The pool is only read when the assistant that offers challenges opens. Mounting the page (or
    * landing here as an admin without a course) must not ask the Motor for its catalogues.
    */
   private readonly enableChallengePool = effect(() => {
-    if (this.assistantOpen()) untracked(() => this.challengePoolStore.enable());
+    if (this.assistantOpen() || this.recoveryEditorOpen())
+      untracked(() => this.challengePoolStore.enable());
   });
   /** Node assistant, opened from the sections workspace (outside the units). */
   readonly assistantOpen = signal(false);
-  /** Opens the assistant restricted to the node that gives lives back. */
-  readonly assistantRecoveryOnly = signal(false);
+  /** The tabbed node editor creating the recovery node, with its destination. */
+  readonly recoveryEditorOpen = signal(false);
+  readonly recoveryDestination = signal('');
+  readonly recoveryPosition = signal('__end');
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
@@ -1185,24 +1227,84 @@ export class CohortGeneralPageComponent {
   /** Opens the node assistant from the sections workspace; the unit is chosen in its stepper. */
   openAssistant(): void {
     if (!this.canWrite()) return;
-    this.assistantRecoveryOnly.set(false);
     this.assistantOpen.set(true);
   }
 
   /**
-   * Opens the same assistant with the recovery profile already chosen, without leaving the
-   * sections list: the node is created here, not in the roadmap editor.
+   * Opens the node editor with the recovery profile already chosen and asks where the node goes,
+   * without leaving the sections list: it is created here, not in the roadmap editor.
    */
   openRecoveryNode(): void {
     if (!this.canWrite()) return;
-    this.assistantRecoveryOnly.set(true);
-    this.assistantOpen.set(true);
+    this.recoveryDestination.set('');
+    this.recoveryPosition.set('__end');
+    this.recoveryEditorOpen.set(true);
+  }
+
+  /** Closes the recovery node editor without creating anything. */
+  closeRecoveryEditor(): void {
+    this.recoveryEditorOpen.set(false);
+    this.recoveryDestination.set('');
+    this.recoveryPosition.set('__end');
+  }
+
+  /** Units and subsections the recovery node can go in, with their nodes for the position. */
+  readonly recoveryDestinations = computed<readonly DestinationUnit[]>(() =>
+    this.roadmapStore.sections().map(unit => this.destinationUnitOf(unit)),
+  );
+
+  /** Prerequisites of the new node, read from the unit chosen as its destination. */
+  readonly recoveryRuleOptions = computed(() =>
+    prerequisiteOptionsForNewNode(
+      this.roadmapStore.sections(),
+      this.roadmapStore.connections(),
+      this.recoveryDestination(),
+    ),
+  );
+
+  /** Courses section of the destination, for the dialog's material lookups. */
+  readonly recoveryCourseSectionId = computed(() => {
+    const id = this.recoveryDestination();
+    return (id ? this.roadmapStore.sectionById(id)?.courseSectionId : '') ?? '';
+  });
+
+  /** The cohort's AI switch, so the editor locks the AI of a course that has it off. */
+  readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled !== false);
+
+  /** Creates the recovery node in the chosen destination and position. */
+  onRecoveryNodeSave(result: EditorResult): void {
+    const destination = this.recoveryDestination();
+    if (!result.title.trim() || !destination) return;
+    const node = newNodeFromEditor(result);
+    const done = (): void => this.closeRecoveryEditor();
+    if (result.ruleIds === undefined) {
+      this.roadmapStore.addActivityAt(destination, node, this.recoveryPosition(), done);
+      return;
+    }
+    this.roadmapStore.addActivityAt(
+      destination,
+      node,
+      this.recoveryPosition(),
+      done,
+      undefined,
+      result.rule ?? flatRule(result.ruleMode ?? 'AND', result.ruleIds),
+    );
+  }
+
+  private destinationUnitOf(section: RoadmapSection): DestinationUnit {
+    return {
+      id: section.id,
+      name: section.name,
+      nodes: section.activities
+        .filter(isEditableActivity)
+        .map(activity => ({ id: activity.id, name: activity.name })),
+      subsections: (section.subsections ?? []).map(child => this.destinationUnitOf(child)),
+    };
   }
 
   /** Closes the node assistant without saving. */
   closeAssistant(): void {
     this.assistantOpen.set(false);
-    this.assistantRecoveryOnly.set(false);
     this.assistantSaving.set(false);
   }
 

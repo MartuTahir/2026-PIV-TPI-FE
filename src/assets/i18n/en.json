@@ -21444,7 +21444,8 @@
       "candidatesTitle": "Nodes it can require",
       "invalidTitle": "Some prerequisites cannot be required",
       "blockedTitle": "The rule needs a fix"
-    }
+    },
+    "positionEndEmpty": "Last in the unit"
   },
   "courseMap": {
     "zoneRules": "Rules",
@@ -22053,6 +22054,16 @@
       "recovery": "Life recovery",
       "exam": "Exam",
       "examHint": "Leaves the node ready to be taken: 90 minutes, a 3-hour window from now, no attempts, highest difficulty, no AI and no items. You can change every value afterwards."
+    },
+    "destination": {
+      "title": "Location",
+      "section": "Unit",
+      "sectionPlaceholder": "Choose the unit",
+      "subsection": "Subsection",
+      "none": "Directly in the unit",
+      "required": "Choose the unit the node goes in.",
+      "position": "Position",
+      "positionHint": "Where the node goes inside the chosen unit."
     }
   },
   "courseEditor": {
@@ -31615,7 +31626,8 @@
   "recoveryRequired": {
     "title": "The recovery node is missing",
     "body": "The course needs at least one node with the «Life recovery» profile: it is the only way a student without lives can get one back.",
-    "action": "Create recovery node"
+    "action": "Create recovery node",
+    "createHeading": "New recovery node"
   },
   "recalculationConflicts": {
     "title": "Recalculation conflicts",

@@ -45,6 +45,7 @@ import { InMemoryRoadmapAdapter } from '../../../roadmap/data-access/roadmap/in-
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import type { EditorResult } from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
@@ -1957,25 +1958,71 @@ describe('CohortGeneralPageComponent', () => {
   });
 
   describe('recovery node from the sections list', () => {
-    it('opens the node assistant with the recovery profile instead of leaving for the map', () => {
+    const result = (overrides: Partial<EditorResult> = {}): EditorResult => ({
+      title: 'Recuperación',
+      description: '',
+      nodeType: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      ...overrides,
+    });
+
+    it('opens the tabbed node editor instead of leaving for the map', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const component = fixture.componentInstance;
 
       component.openRecoveryNode();
 
-      expect(component.assistantOpen()).toBe(true);
-      expect(component.assistantRecoveryOnly()).toBe(true);
+      expect(component.recoveryEditorOpen()).toBe(true);
+      expect(component.assistantOpen()).toBe(false);
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('clears the preset as soon as the assistant closes', () => {
+    it('forgets the destination as soon as the editor closes', () => {
       const component = fixture.componentInstance;
       component.openRecoveryNode();
+      component.recoveryDestination.set('unit-1');
 
-      component.closeAssistant();
+      component.closeRecoveryEditor();
 
-      expect(component.assistantOpen()).toBe(false);
-      expect(component.assistantRecoveryOnly()).toBe(false);
+      expect(component.recoveryEditorOpen()).toBe(false);
+      expect(component.recoveryDestination()).toBe('');
+      expect(component.recoveryPosition()).toBe('__end');
+    });
+
+    it('creates the node in the unit chosen in the editor, where the position says', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const add = vi.spyOn(store, 'addActivityAt');
+      const component = fixture.componentInstance;
+      component.openRecoveryNode();
+      component.recoveryDestination.set('unit-2');
+      component.recoveryPosition.set('__start');
+
+      component.onRecoveryNodeSave(result());
+
+      expect(add).toHaveBeenCalledWith(
+        'unit-2',
+        expect.objectContaining({ name: 'Recuperación', type: 'practical-challenge' }),
+        '__start',
+        expect.any(Function),
+      );
+      expect(component.recoveryEditorOpen()).toBe(true);
+    });
+
+    it('creates it in the chosen subsection when the unit has one', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const add = vi.spyOn(store, 'addActivityAt');
+      const component = fixture.componentInstance;
+      component.openRecoveryNode();
+      component.recoveryDestination.set('zone-1');
+
+      component.onRecoveryNodeSave(result({ title: 'Recuperación en zona' }));
+
+      expect(add).toHaveBeenCalledWith(
+        'zone-1',
+        expect.objectContaining({ name: 'Recuperación en zona' }),
+        '__end',
+        expect.any(Function),
+      );
     });
   });
 });

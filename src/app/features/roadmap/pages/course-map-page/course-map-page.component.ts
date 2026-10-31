@@ -130,6 +130,7 @@ import { planNodeDrop, type DropNode, type DropPlan, type DropUnit } from './map
 import { readMapViewMode, storeMapViewMode } from './map-view-mode';
 import {
   EntityEditorDialogComponent,
+  type DestinationUnit,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import {
@@ -361,6 +362,8 @@ interface Dlg extends Pick<
   usesAi?: boolean;
   /** Creating the recovery node: the profile stays fixed on recovery. */
   recoveryOnly?: boolean;
+  /** The editor asks the unit, its subsection and the position before creating. */
+  asksDestination?: boolean;
 }
 
 /**
@@ -848,6 +851,9 @@ export class CourseMapPageComponent {
     return id ? this.visits.passed(id) : [];
   });
   readonly dlg = signal<Dlg | null>(null);
+  /** Destination of the recovery node being created, chosen in the editor. */
+  readonly recoveryDestination = signal('');
+  readonly recoveryPosition = signal('__end');
   readonly shortcutsModalOpen = signal(false);
 
   lines = (s: string): string[] => linesFor(s, this.i18n.t('courseMap.untitled'));
@@ -3395,14 +3401,16 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Opens the node editor in the first unit with the recovery profile already chosen. */
+  /** Opens the node editor with the recovery profile and the destination still to be chosen. */
   openRecoveryNode(): void {
     const sectionId = this.store.sections()[0]?.id;
     if (!sectionId) return;
+    this.recoveryDestination.set('');
+    this.recoveryPosition.set('__end');
     this.dlg.set({
       isNew: true,
       sectionId,
-      heading: 'courseMap.newNode',
+      heading: 'recoveryRequired.createHeading',
       title: '',
       description: '',
       biome: 'meadow',
@@ -3410,7 +3418,24 @@ export class CourseMapPageComponent {
       url: '',
       livesPolicy: 'RECOVERY',
       recoveryOnly: true,
+      asksDestination: true,
     });
+  }
+
+  /** Units and subsections the recovery node can go in, with their nodes for the position. */
+  readonly recoveryDestinations = computed<readonly DestinationUnit[]>(() =>
+    this.store.sections().map(unit => this.destinationUnitOf(unit)),
+  );
+
+  private destinationUnitOf(section: Section): DestinationUnit {
+    return {
+      id: section.id,
+      name: section.name,
+      nodes: section.activities
+        .filter(isEditableActivity)
+        .map(activity => ({ id: activity.id, name: activity.name })),
+      subsections: (section.subsections ?? []).map(child => this.destinationUnitOf(child)),
+    };
   }
 
   readonly assistantSaving = signal(false);
@@ -3519,6 +3544,28 @@ export class CourseMapPageComponent {
     if (!d) return;
     if (d.isNew) {
       if (!r.title.trim()) return;
+      // The recovery node goes where the editor asked, not necessarily in this unit.
+      if (d.asksDestination) {
+        const destination = this.recoveryDestination();
+        if (!destination) return;
+        const rule =
+          r.ruleIds === undefined
+            ? undefined
+            : (r.rule ?? flatRule(r.ruleMode ?? 'AND', r.ruleIds));
+        this.store.addActivityAt(
+          destination,
+          newNodeFromEditor(r),
+          this.recoveryPosition(),
+          () => {
+            this.dlg.set(null);
+            this.recoveryDestination.set('');
+            this.recoveryPosition.set('__end');
+          },
+          undefined,
+          rule,
+        );
+        return;
+      }
       this.store.addActivityAfterPrevious(d.sectionId, newNodeFromEditor(r), () => {
         const activities = this.store.sectionById(d.sectionId)?.activities ?? [];
         const a = activities[activities.length - 1];

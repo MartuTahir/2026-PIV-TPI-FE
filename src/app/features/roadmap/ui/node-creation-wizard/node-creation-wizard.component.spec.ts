@@ -54,7 +54,6 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     sections: Section[] = UNITS,
     initialSectionId = '',
     pool: ChallengePoolCatalog = POOL,
-    recoveryOnly = false,
   ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
@@ -64,47 +63,11 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     fixture.componentRef.setInput('sections', sections);
     fixture.componentRef.setInput('challengePool', pool);
     if (initialSectionId) fixture.componentRef.setInput('initialSectionId', initialSectionId);
-    if (recoveryOnly) fixture.componentRef.setInput('recoveryOnly', true);
     fixture.detectChanges();
     return fixture;
   }
 
-  it('restricts the same assistant to a recovery challenge when the list view asks for it', async () => {
-    const fixture = await create(UNITS, '', POOL, true);
-    const component = fixture.componentInstance;
-
-    // The standard steps stay; the unit kind and every other type are blocked.
-    expect(component.kind()).toBe('node');
-    expect(component.activeStepId()).toBe('kind');
-    expect(component.sectionId()).toBe('');
-    expect(component.nodeType()).toBe('practical-challenge');
-    expect(component.livesPolicy()).toBe('RECOVERY');
-    expect(component.kindOptions().find(option => option.value === 'section')?.disabled).toBe(true);
-    expect(
-      component
-        .typeOptions()
-        .filter(option => !option.disabled)
-        .map(option => option.value),
-    ).toEqual(['theoretical-challenge', 'practical-challenge']);
-    expect(component.livesOptions().find(option => option.value === 'STANDARD')?.disabled).toBe(
-      true,
-    );
-  });
-
-  it('does not let a recovery node leave the recovery profile', async () => {
-    const fixture = await create(UNITS, '', POOL, true);
-    const component = fixture.componentInstance;
-
-    component.kindValue = 'section';
-    component.nodeTypeValue = 'theory';
-    component.livesPolicyValue = 'STANDARD';
-
-    expect(component.kind()).toBe('node');
-    expect(component.nodeType()).toBe('practical-challenge');
-    expect(component.livesPolicy()).toBe('RECOVERY');
-  });
-
-  it('keeps the generic assistant when no restriction is asked for', async () => {
+  it('keeps the generic assistant when no preset is asked for', async () => {
     const fixture = await create(UNITS);
     const component = fixture.componentInstance;
 

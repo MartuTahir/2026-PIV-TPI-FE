@@ -160,9 +160,6 @@ const STEP_LABEL: Record<NodeWizardStepId, string> = {
 
 const SELECTABLE_TYPES: readonly NodeType[] = CREATABLE_NODE_TYPES;
 
-/** Types a recovery node may have: a challenge, never a reading or an exam. */
-const RECOVERY_TYPES: readonly NodeType[] = ['practical-challenge', 'theoretical-challenge'];
-
 /** Dictionary keys of the labels of the assistant. */
 const TYPE_LABEL: Record<NodeType, string> = {
   theory: 'nodeWizard.type.theory',
@@ -802,12 +799,6 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Preselected unit (the one that opened the assistant). */
   readonly initialSectionId = input<string>('');
   readonly initialDraft = input<NodeWizardDraft | null>(null);
-  /**
-   * Restricts the same assistant to the recovery node: a challenge that gives a student their
-   * lives back. Only a practical or theoretical challenge may be created, and its lives profile
-   * is fixed to RECOVERY.
-   */
-  readonly recoveryOnly = input(false);
   readonly canCreateChallenge = input(false);
   readonly challengeAuthoring = input(false);
   readonly createChallenge = output<NodeWizardDraft>();
@@ -840,14 +831,6 @@ export class NodeCreationWizardComponent implements OnInit {
     effect(() => {
       const draft = this.initialDraft();
       if (draft) untracked(() => this.restoreDraft(draft));
-    });
-    effect(() => {
-      if (!this.recoveryOnly()) return;
-      untracked(() => {
-        this.kind.set('node');
-        if (!RECOVERY_TYPES.includes(this.nodeType())) this.nodeType.set('practical-challenge');
-        if (this.livesPolicy() !== 'RECOVERY') this.livesPolicy.set('RECOVERY');
-      });
     });
     effect(() => {
       if (!this.isChallenge()) return;
@@ -1096,7 +1079,6 @@ export class NodeCreationWizardComponent implements OnInit {
         value: 'section',
         label: this.i18n.t('nodeWizard.kind.section'),
         description: this.i18n.t('nodeWizard.kindDesc.section'),
-        disabled: this.recoveryOnly(),
       },
     ];
   });
@@ -1107,7 +1089,6 @@ export class NodeCreationWizardComponent implements OnInit {
   }
   set kindValue(value: string | undefined) {
     if (value !== 'node' && value !== 'section') return;
-    if (value === 'section' && this.recoveryOnly()) return;
     if (value !== this.kind()) this.activeStep.set('kind');
     this.kind.set(value);
   }
@@ -1282,7 +1263,6 @@ export class NodeCreationWizardComponent implements OnInit {
       value: t,
       label: this.i18n.t(TYPE_LABEL[t]),
       description: this.i18n.t(TYPE_DESCRIPTION[t]),
-      disabled: this.recoveryOnly() && !RECOVERY_TYPES.includes(t),
     }));
   });
 
@@ -1291,8 +1271,6 @@ export class NodeCreationWizardComponent implements OnInit {
     return this.nodeType();
   }
   set nodeTypeValue(value: string | undefined) {
-    if (this.recoveryOnly() && value !== undefined && !RECOVERY_TYPES.some(type => type === value))
-      return;
     if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
       if (value !== this.nodeType()) this.challengeId.set('');
@@ -1527,11 +1505,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      {
-        value: 'STANDARD',
-        label: this.i18n.t('entityEditor.lives.consume'),
-        disabled: this.recoveryOnly(),
-      },
+      { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
       { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
     ];
   });
@@ -1552,7 +1526,6 @@ export class NodeCreationWizardComponent implements OnInit {
     return this.livesPolicy();
   }
   set livesPolicyValue(value: string) {
-    if (value === 'STANDARD' && this.recoveryOnly()) return;
     if (value === 'STANDARD' || value === 'RECOVERY') this.livesPolicy.set(value);
   }
 
