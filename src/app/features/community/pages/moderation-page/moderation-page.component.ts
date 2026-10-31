@@ -51,7 +51,6 @@ import {
 import { ModerationAuditStore } from '../../data-access/moderation-audit.store';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import {
   moderationQuery,
@@ -486,7 +485,6 @@ export class ModerationPageComponent {
   );
 
   constructor() {
-    bindCohortCrumb();
     effect(() => {
       this.i18n.lang();
       this.pageTitle.setTitle(

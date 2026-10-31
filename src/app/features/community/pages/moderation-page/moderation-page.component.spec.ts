@@ -255,6 +255,16 @@ describe('ModerationPageComponent', () => {
     expect(back?.getAttribute('href')).toBe('/courses/cohort-1/community');
   });
 
+  it('leaves the course crumb to the course layout', () => {
+    const bind = vi.spyOn(BreadcrumbService.prototype, 'bindPageCrumbs');
+    TestBed.createComponent(ModerationPageComponent);
+    const placements = bind.mock.calls.map(([, placement]) => placement);
+    bind.mockRestore();
+
+    // The course layout already puts the course in front of the trail.
+    expect(placements).not.toContain('before');
+  });
+
   it('keeps the status, page and search of the reports in the link to the thread', () => {
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });

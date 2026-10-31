@@ -23,6 +23,7 @@ import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.s
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
@@ -242,6 +243,16 @@ describe('CommunityPageComponent', () => {
 
     const helpHint = root.querySelector('app-help-hint');
     expect(helpHint).toBeTruthy();
+  });
+
+  it('leaves the course crumb to the course layout', () => {
+    const bind = vi.spyOn(BreadcrumbService.prototype, 'bindPageCrumbs');
+    TestBed.createComponent(CommunityPageComponent);
+    const placements = bind.mock.calls.map(([, placement]) => placement);
+    bind.mockRestore();
+
+    // The course layout already puts the course in front of the trail.
+    expect(placements).not.toContain('before');
   });
 
   it('hands the cohort color to the feed, for the outline of its cards', () => {

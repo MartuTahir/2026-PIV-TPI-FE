@@ -583,6 +583,16 @@ describe('ThreadPageComponent', () => {
       );
     });
 
+    it('leaves the course crumb to the course layout', () => {
+      const bind = vi.spyOn(BreadcrumbService.prototype, 'bindPageCrumbs');
+      TestBed.createComponent(ThreadPageComponent);
+      const placements = bind.mock.calls.map(([, placement]) => placement);
+      bind.mockRestore();
+
+      // The course layout already puts the course in front of the trail.
+      expect(placements).not.toContain('before');
+    });
+
     it('ends the breadcrumb in the post title', async () => {
       await render();
 

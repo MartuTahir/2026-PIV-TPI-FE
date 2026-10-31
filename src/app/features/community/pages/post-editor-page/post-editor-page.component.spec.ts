@@ -324,6 +324,11 @@ describe('PostEditorPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('leaves the course crumb to the course layout', () => {
+    // The course layout already puts the course in front of the trail.
+    expect(TestBed.inject(BreadcrumbService).bindPageCrumbs).not.toHaveBeenCalled();
+  });
+
   it('asks for the agent of its cohort and tells the editor when it is turned off', () => {
     const editor = fixture.debugElement.query(By.directive(PostEditorComponent))
       .componentInstance as PostEditorComponent;
