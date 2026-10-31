@@ -14,6 +14,7 @@ import {
   EditImpactPreview,
   ImpactSummary,
 } from '../../data-access/theory-bank.models';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** HU48: the longest reason the backend accepts. */
@@ -40,7 +41,14 @@ export type ImpactCountKey =
  */
 @Component({
   selector: 'app-recalculation-confirm',
-  imports: [GenericButton, GenericCallout, GenericDrawer, GenericTextarea, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericDrawer,
+    GenericTextarea,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   templateUrl: './recalculation-confirm.component.html',
   styleUrl: './recalculation-confirm.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
