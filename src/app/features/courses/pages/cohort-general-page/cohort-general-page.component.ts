@@ -225,7 +225,7 @@ function errorCode(error: unknown): string | undefined {
           [title]="'recoveryRequired.title' | t"
         >
           {{ 'recoveryRequired.body' | t }}
-          <generic-button action variant="secondary" size="sm" (click)="openRoadmapEditor()">
+          <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
             {{ 'recoveryRequired.action' | t }}
           </generic-button>
         </generic-callout>
@@ -371,6 +371,7 @@ function errorCode(error: unknown): string | undefined {
     @if (assistantOpen()) {
       <app-node-creation-wizard
         [sections]="roadmapStore.sections()"
+        [preset]="assistantPreset()"
         [challengePool]="challengePoolStore.catalog()"
         [materialsOf]="materialsOf"
         [saving]="assistantSaving()"
@@ -623,6 +624,8 @@ export class CohortGeneralPageComponent {
   });
   /** Node assistant, opened from the sections workspace (outside the units). */
   readonly assistantOpen = signal(false);
+  /** Profile the assistant opens with; `recovery` creates the node that gives lives back. */
+  readonly assistantPreset = signal<'recovery' | null>(null);
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
@@ -1182,12 +1185,24 @@ export class CohortGeneralPageComponent {
   /** Opens the node assistant from the sections workspace; the unit is chosen in its stepper. */
   openAssistant(): void {
     if (!this.canWrite()) return;
+    this.assistantPreset.set(null);
+    this.assistantOpen.set(true);
+  }
+
+  /**
+   * Opens the same assistant with the recovery profile already chosen, without leaving the
+   * sections list: the node is created here, not in the roadmap editor.
+   */
+  openRecoveryNode(): void {
+    if (!this.canWrite()) return;
+    this.assistantPreset.set('recovery');
     this.assistantOpen.set(true);
   }
 
   /** Closes the node assistant without saving. */
   closeAssistant(): void {
     this.assistantOpen.set(false);
+    this.assistantPreset.set(null);
     this.assistantSaving.set(false);
   }
 
@@ -1226,6 +1241,8 @@ export class CohortGeneralPageComponent {
     prerequisiteIds: readonly string[] | undefined,
   ): void {
     if (!prerequisiteIds?.length) return;
+    // The rule is being saved: the notice goes off now and comes back only if the save fails.
+    this.sectionPrerequisitesPending.set(false);
     this.roadmapStore.updateSectionRules(
       sectionId,
       'AND',

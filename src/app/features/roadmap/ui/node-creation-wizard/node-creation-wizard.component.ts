@@ -799,6 +799,11 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Preselected unit (the one that opened the assistant). */
   readonly initialSectionId = input<string>('');
   readonly initialDraft = input<NodeWizardDraft | null>(null);
+  /**
+   * Profile the assistant opens with, without asking for it: `recovery` starts a practical
+   * challenge with the recovery lives policy, the node that gives a student their lives back.
+   */
+  readonly preset = input<'recovery' | null>(null);
   readonly canCreateChallenge = input(false);
   readonly challengeAuthoring = input(false);
   readonly createChallenge = output<NodeWizardDraft>();
@@ -831,6 +836,10 @@ export class NodeCreationWizardComponent implements OnInit {
     effect(() => {
       const draft = this.initialDraft();
       if (draft) untracked(() => this.restoreDraft(draft));
+    });
+    effect(() => {
+      if (this.preset() !== 'recovery') return;
+      untracked(() => this.applyRecoveryPreset());
     });
     effect(() => {
       if (!this.isChallenge()) return;
@@ -1671,6 +1680,21 @@ export class NodeCreationWizardComponent implements OnInit {
       this.canLeaveDetail() &&
       !this.prerequisitesBlocked(),
   );
+
+  /**
+   * Opens the assistant on the recovery node the list view asked for: a practical challenge that
+   * gives lives back, in the first unit when none was preselected, with the type step next.
+   */
+  private applyRecoveryPreset(): void {
+    if (this.initialDraft()) return;
+    this.kind.set('node');
+    this.nodeType.set('practical-challenge');
+    this.livesPolicy.set('RECOVERY');
+    if (!this.sectionId() && this.sections().length > 0) {
+      this.sectionId.set(this.sections()[0].id);
+    }
+    this.activeStep.set(this.sectionId() ? 'type' : 'section');
+  }
 
   ngOnInit(): void {
     if (!this.initialDraft() && this.initialSectionId())

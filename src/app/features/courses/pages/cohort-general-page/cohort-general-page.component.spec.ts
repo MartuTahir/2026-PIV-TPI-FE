@@ -118,10 +118,10 @@ class SectionsServiceStub {
   listCohortSections = vi.fn(() => this.sectionsResource);
   /** The repository panel of a section reads the section it was opened for. */
   getSectionById = vi.fn(() => ({
-    hasValue: () => true,
-    value: () => this.section,
-    isLoading: () => false,
-    error: () => undefined,
+    hasValue: (): boolean => true,
+    value: (): SectionResponse => this.section,
+    isLoading: (): boolean => false,
+    error: (): undefined => undefined,
     reload: vi.fn<() => void>(),
   }));
   createSection = vi.fn((_cohortId: string, payload: CreateSectionRequest) =>
@@ -171,9 +171,9 @@ class CourseContentServiceStub {
 
   /** The repository panel reads the materials of its section to find the one it edits. */
   listSectionContents = vi.fn(() => ({
-    hasValue: () => true,
-    value: () => [] as CourseContent[],
-    isLoading: () => false,
+    hasValue: (): boolean => true,
+    value: (): CourseContent[] => [],
+    isLoading: (): boolean => false,
   }));
   listContents = vi.fn(
     (
@@ -1953,6 +1953,29 @@ describe('CohortGeneralPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
 
       expect(root.querySelector('.commission-select')).toBeNull();
+    });
+  });
+
+  describe('recovery node from the sections list', () => {
+    it('opens the node assistant with the recovery profile instead of leaving for the map', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const component = fixture.componentInstance;
+
+      component.openRecoveryNode();
+
+      expect(component.assistantOpen()).toBe(true);
+      expect(component.assistantPreset()).toBe('recovery');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('clears the preset as soon as the assistant closes', () => {
+      const component = fixture.componentInstance;
+      component.openRecoveryNode();
+
+      component.closeAssistant();
+
+      expect(component.assistantOpen()).toBe(false);
+      expect(component.assistantPreset()).toBeNull();
     });
   });
 });
