@@ -4,7 +4,6 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   CourseBaseCourse,
@@ -94,7 +93,6 @@ describe('SubjectsPageComponent', () => {
       imports: [SubjectsPageComponent],
       providers: [
         provideSpanishI18n(),
-        provideSystemSettingsTesting(),
         provideRouter([]),
         { provide: CoursesService, useValue: courses },
         { provide: CourseBasesService, useValue: courseBases },
@@ -635,10 +633,10 @@ describe('SubjectsPageComponent', () => {
       expect(component.courseName(archivedCourse)).toBe('Programación IV');
     });
 
-    it('shows each course period and colours its status', async () => {
+    it('colours the status of each course and leaves its dates out', async () => {
       await render();
 
-      expect(component.courseDates(commission)).toMatch(/2026.*–.*2026/);
+      expect(container('piv')).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
       expect(component.courseTone(commission)).toBe('success');
       expect(component.courseTone(course({ status: 'DRAFT' }))).toBe('gold');
       expect(component.courseTone(archivedCourse)).toBe('neutral');

@@ -29,7 +29,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { RegionalFormatService } from '../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -114,7 +113,6 @@ export class SubjectsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
-  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Institution of the subjects, known once the first read answers. */
   readonly institutionId = signal<string | null>(null);
@@ -248,11 +246,6 @@ export class SubjectsPageComponent {
   /** @param course a course of a subject @returns its display name, or the subject name */
   courseName(course: CourseBaseCourse): string {
     return cohortDisplayName(course);
-  }
-
-  /** @param course a course of a subject @returns its period in the platform date format */
-  courseDates(course: CourseBaseCourse): string {
-    return `${this.regionalFormat.date(course.startDate)} – ${this.regionalFormat.date(course.endDate)}`;
   }
 
   /** @param course a course of a subject @returns the badge tone of its status */
