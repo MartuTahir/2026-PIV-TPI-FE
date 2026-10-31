@@ -4,6 +4,7 @@ import { GenericBadge, GenericCard, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ChestEditorFormValue } from '../../../data-access/chest-editor-form';
+import { chestIconOf } from '../../../data-access/chest-icon';
 
 /**
  * Presentational live preview of the chest being built in the wizard.
@@ -23,6 +24,7 @@ export class ChestPreviewComponent {
 
   readonly form = input.required<ChestEditorFormValue>();
 
+  protected readonly icon = computed(() => chestIconOf(this.form()));
   readonly trimmedName = computed<string>(() => this.form().name.trim());
   readonly trimmedDesc = computed<string>(() => this.form().description.trim());
   readonly priceDisplay = computed<string | null>(() => {

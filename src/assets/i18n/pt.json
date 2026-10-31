@@ -7602,6 +7602,16 @@
       }
     },
     "chests": {
+      "iconNote": "Salva-se com o baú e é o que os alunos veem no Mercado.",
+      "iconChangeAria": "Alterar ícone (atual: {{ shape }}, {{ color }})",
+      "iconShapes": {
+        "classic": "Baú Clássico",
+        "cheap": "Baú Barato",
+        "iron": "Baú de Ferro",
+        "emerald": "Baú de Esmeralda",
+        "coins": "Baú de Moedas",
+        "hearts": "Baú de Vidas"
+      },
       "prizeOffers": {
         "groups": {
           "available": "Podem ser escolhidas",
