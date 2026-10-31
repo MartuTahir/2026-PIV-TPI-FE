@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GradingProfilesWire, SANDBOX_API_PATH } from './auto-grading.models';
@@ -228,6 +229,35 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.selectedProfileId()).toBe('node22-vitest');
   });
 
+  it('keeps only the .NET profile for a C# challenge', () => {
+    const dotnet_profile = {
+      ...SAMPLE_WIRE_PAYLOAD.profiles[0],
+      id: 'dotnet10-mstest',
+      display_name: '.NET 10 + MSTest',
+    };
+    const node_profile = { ...SAMPLE_WIRE_PAYLOAD.profiles[0], id: 'node22-vitest' };
+    fakeHttp.setResponse(
+      of({ profiles: [...SAMPLE_WIRE_PAYLOAD.profiles, node_profile, dotnet_profile] }),
+    );
+    store.setLanguage('CSHARP');
+    store.loadProfiles();
+    expect(store.profilesStatus()).toBe('loaded');
+    expect(store.profiles().map(profile => profile.id)).toEqual(['dotnet10-mstest']);
+    expect(store.selectedProfileId()).toBe('dotnet10-mstest');
+  });
+
+  it('keeps every profile for a Java challenge', () => {
+    const dotnet_profile = { ...SAMPLE_WIRE_PAYLOAD.profiles[0], id: 'dotnet10-mstest' };
+    fakeHttp.setResponse(of({ profiles: [...SAMPLE_WIRE_PAYLOAD.profiles, dotnet_profile] }));
+    store.setLanguage('JAVA');
+    store.loadProfiles();
+    expect(store.profiles().map(profile => profile.id)).toEqual([
+      'java21-junit',
+      'python3-pytest',
+      'dotnet10-mstest',
+    ]);
+  });
+
   it('1. happy load: loads profiles and picks the first profile with its defaults', () => {
     fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
 
@@ -238,6 +268,8 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(fakeHttp.lastEndpoint).toBe(gradingProfilesEndpoint());
     expect(gradingProfilesEndpoint()).toBe(`${SANDBOX_API_PATH}/grading/profiles`);
     expect(fakeHttp.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The page explains a failure in its callout: the interceptor must not toast it too.
+    expect(fakeHttp.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     expect(store.profiles().length).toBe(2);
     expect(store.selectedProfileId()).toBe('java21-junit');

@@ -143,6 +143,30 @@ describe('blockReasonOf (HU-14)', () => {
     expect(blockReasonOf(rm, content, progress([], 0))).toBe('prerequisite_pending');
   });
 
+  it('offers the recovery challenge only to a student without lives', () => {
+    const recovery = act('r-1', 'theoretical-challenge', { livesPolicy: 'RECOVERY' });
+    const rm = roadmap({ sections: [{ ...unit, activities: [recovery] }] });
+
+    // With free lives the backend refuses it (`lives_available`), and the front mirrors that.
+    expect(blockReasonOf(rm, recovery, progress([], 3))).toBe('lives_available');
+    // Without them it is the way back: the lives gate does not keep it closed.
+    expect(blockReasonOf(rm, recovery, progress([], 0))).not.toBe('no_lives');
+  });
+
+  it('never asks for lives on an exam: an exam is always taken', () => {
+    const exam = act('e-1', 'boss');
+    const rm = roadmap({ sections: [{ ...unit, activities: [exam] }] });
+
+    expect(blockReasonOf(rm, exam, progress([], 0))).not.toBe('no_lives');
+  });
+
+  it('never asks for lives on an LLM challenge', () => {
+    const llm = act('l-1', 'practical-challenge', { livesPolicy: 'LLM' });
+    const rm = roadmap({ sections: [{ ...unit, activities: [llm] }] });
+
+    expect(blockReasonOf(rm, llm, progress([], 0))).not.toBe('no_lives');
+  });
+
   it('reports a pending prerequisite', () => {
     const rm = roadmap({ connections: [edge('c-1', 'q-1')] });
     expect(blockReasonOf(rm, quiz, progress())).toBe('prerequisite_pending');
@@ -706,6 +730,9 @@ describe('unitLockNextStep (what the student has to do next)', () => {
       'worldsPage.unitLocked.nextStep.archived',
     );
     expect(unitLockNextStep(null, 'no_lives').key).toBe('worldsPage.unitLocked.nextStep.noLives');
+    expect(unitLockNextStep(null, 'lives_available').key).toBe(
+      'worldsPage.unitLocked.nextStep.livesAvailable',
+    );
     expect(unitLockNextStep(null, 'date_restricted').key).toBe(
       'worldsPage.unitLocked.nextStep.dateRestricted',
     );

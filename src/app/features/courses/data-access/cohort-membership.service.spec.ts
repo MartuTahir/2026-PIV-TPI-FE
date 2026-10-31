@@ -5,11 +5,13 @@ import { Observable, of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { CohortMembership } from './cohort-membership.model';
 import { CohortMembershipService } from './cohort-membership.service';
 
 class HttpGenericServiceStub {
   getCalls: string[] = [];
+  lastOptions: RequestOptions | undefined;
   nextResponse: Observable<CohortMembership> = of({
     courseCohortId: 'cohort-1',
     role: 'STUDENT',
@@ -17,8 +19,9 @@ class HttpGenericServiceStub {
     canWrite: false,
   });
 
-  get<T>(endpoint: string, _options?: RequestOptions): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getCalls.push(endpoint);
+    this.lastOptions = options;
     return this.nextResponse as unknown as Observable<T>;
   }
 }
@@ -51,6 +54,12 @@ describe('CohortMembershipService', () => {
 
     expect(httpService.getCalls).toEqual(['/course/course-cohorts/cohort-1/membership']);
     expect(membership?.role).toBe('STUDENT');
+  });
+
+  it('reads the membership without the global toast: its callers explain the failure', () => {
+    service.getMembership('cohort-1').subscribe();
+
+    expect(httpService.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reuses the cached result for repeated calls to the same cohort', () => {

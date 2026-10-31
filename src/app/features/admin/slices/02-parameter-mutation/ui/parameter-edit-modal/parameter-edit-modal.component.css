@@ -106,24 +106,6 @@
   gap: var(--space-3);
 }
 
-.metadata-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.metadata-text {
-  color: var(--tpi-text);
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
-.metadata-hint {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;

@@ -5,7 +5,11 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { toCourseAccounting, unknownScopes } from './accounting-http/accounting-mapper';
-import type { BackendItemStatus } from './accounting-http/backend-accounting.dto';
+import type {
+  BackendEquipSelectionItem,
+  BackendEquipmentRow,
+  BackendItemStatus,
+} from './accounting-http/backend-accounting.dto';
 import { CourseAccounting, CourseRef } from './accounting.models';
 import { enrollmentToCourseRef } from './course-http/course-enrollment-mapper';
 import {
@@ -36,29 +40,40 @@ export interface CourseAccountingRef {
   readonly noCourse: Signal<boolean>;
   reload(): void;
   /**
-   * Marks as EQUIPPED exactly the instances Accounting says are equipped now, and the rest
-   * that were as AVAILABLE, without asking again: only what changed is drawn again.
+   * Marks as EQUIPPED, in its row, exactly the instances Accounting says are equipped now, and
+   * the rest that were as AVAILABLE, without asking again: only what changed is drawn again.
    */
-  applyEquipped(equipped: readonly string[]): void;
+  applyEquipped(equipped: readonly BackendEquipSelectionItem[]): void;
   /** Asks for the inventory again, keeping what is shown until it answers. */
   reloadItems(): void;
 }
 
+/** What `withEquipped` needs of an instance. */
+interface EquippableInstance {
+  itemInstanceId: string;
+  status: BackendItemStatus;
+  equippedRow?: BackendEquipmentRow | null;
+}
+
 /**
- * The instances in their state after an equipment change: the listed ones become EQUIPPED
- * and an EQUIPPED one left out goes back to AVAILABLE. Reserved and consumed ones stay.
+ * The instances in their state after an equipment change: the listed ones become EQUIPPED in
+ * their row (an equipped one may move to another row) and an EQUIPPED one left out goes back
+ * to AVAILABLE without a row. Reserved and consumed ones stay.
  */
-export function withEquipped<T extends { itemInstanceId: string; status: BackendItemStatus }>(
+export function withEquipped<T extends EquippableInstance>(
   items: readonly T[],
-  equipped: readonly string[],
+  equipped: readonly BackendEquipSelectionItem[],
 ): T[] {
-  const on = new Set(equipped);
+  const rows = new Map(equipped.map(item => [item.itemInstanceId, item.row]));
   return items.map(item => {
-    if (item.status === 'AVAILABLE' && on.has(item.itemInstanceId)) {
-      return { ...item, status: 'EQUIPPED' };
+    const row = rows.get(item.itemInstanceId);
+    if (row && (item.status === 'AVAILABLE' || item.status === 'EQUIPPED')) {
+      return item.status === 'EQUIPPED' && item.equippedRow === row
+        ? item
+        : { ...item, status: 'EQUIPPED', equippedRow: row };
     }
-    if (item.status === 'EQUIPPED' && !on.has(item.itemInstanceId)) {
-      return { ...item, status: 'AVAILABLE' };
+    if (item.status === 'EQUIPPED' && !row) {
+      return { ...item, status: 'AVAILABLE', equippedRow: null };
     }
     return item;
   });
