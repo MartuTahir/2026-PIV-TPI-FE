@@ -14,6 +14,11 @@ import { map, of, switchMap } from 'rxjs';
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
   equipmentRejectionKey,
@@ -95,9 +100,25 @@ export class MyInventoryPageComponent {
     const embedded = this.embeddedCourseId();
     return embedded ? embedded : (this.queryParams().get('course') ?? '');
   });
+  private readonly currentUrl = injectCurrentUrl();
+  protected readonly backLink = computed(() =>
+    this.isStudentSession() && this.courseId()
+      ? [this.scopePath('/roadmap/play'), this.courseId()]
+      : [this.scopePath('/courses')],
+  );
+  protected readonly backQuery = computed(() => {
+    if (!this.isStudentSession() || !this.courseId()) return undefined;
+    const roadmap = this.queryParams().get('roadmap');
+    const group = this.queryParams().get('group');
+    return { ...(roadmap ? { roadmap } : {}), ...(group ? { group } : {}) };
+  });
   protected readonly blocked = computed(() =>
     !this.isStudentSession() ? 'not-student' : !this.courseId() ? 'no-course' : undefined,
   );
+
+  protected scopePath(path: string): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.currentUrl()), path);
+  }
   private readonly inventory = this.data.inventoryResource(() =>
     this.blocked() ? undefined : this.courseId(),
   );
@@ -167,7 +188,7 @@ export class MyInventoryPageComponent {
           const next = onTopOfEquipped(fresh.items, shown, selection);
           return next.fits
             ? this.accounting
-                .replaceMyEquipment(courseId, next.ids)
+                .replaceMyEquipment(courseId, next.items)
                 .pipe(map(result => ({ result, gone: next.gone })))
             : of(null);
         }),
@@ -193,7 +214,7 @@ export class MyInventoryPageComponent {
           }
           this.inventory.update(current =>
             current
-              ? { ...current, items: withEquipped(current.items, saved.result.equipped) }
+              ? { ...current, items: withEquipped(current.items, saved.result.items) }
               : current,
           );
         },

@@ -1,8 +1,56 @@
+/* ---------------------------------------------------------------- icon field */
+
+/*
+ * One compact line inside «Información general»: the current icon and a select with the catalogue.
+ * The preview is the 3D render the map already uses, so it never depends on an emoji font. It sits
+ * right under the description, with barely any gap, so it does not push the rest of the form down.
+ */
+.icon-field {
+  display: grid;
+  gap: 0;
+  margin-top: var(--space-1);
+  min-width: 0;
+}
+
+/* The label lines up with the other fields; the preview only pushes the control, never the text. */
+.icon-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.icon-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.icon-preview {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+}
+
+.icon-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 18rem;
+}
+
 .field {
   display: block;
   margin-top: var(--space-3);
   font-size: var(--fs-micro);
   font-weight: 600;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
 }
 
 /* Node panels: two columns when the drawer is wide enough, one on a narrow screen (320 px). */
@@ -98,27 +146,18 @@
   overflow-wrap: anywhere;
 }
 
-.icon-options {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: var(--space-1);
-  margin-top: var(--space-1);
+/* Scope of the panel: one notice at the top, above the tabs. */
+.scope-callout {
+  display: block;
+  margin-bottom: var(--space-3);
 }
 
-.icon-option {
+.create-challenge {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1;
-  padding: calc(var(--space-1) * 1.5);
-  border: 2px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface);
-  cursor: pointer;
-}
-
-.icon-option-on {
-  border-color: var(--accent-primary-fill);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
 }
 
 .color-row {
@@ -225,79 +264,18 @@
   }
 }
 
-.challenge-table {
-  max-height: 18rem;
-  margin-top: var(--space-2);
-  overflow-y: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-/* The challenge just created, as a selected row of the list but larger. */
-.challenge-chosen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'name change'
-    'tags change';
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
-}
-
-.challenge-chosen-name {
-  grid-area: name;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-body);
-}
-
-.challenge-chosen-tags {
-  display: flex;
-  grid-area: tags;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.challenge-chosen-actions {
-  display: flex;
-  grid-area: change;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: flex-end;
-}
-
-/* Same columns as each option, so every title sits over its tags. */
-.challenge-columns,
-.challenge-option {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 8rem 8rem;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.challenge-columns {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--tpi-text-secondary);
-  text-transform: uppercase;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-
-  /* The rows carry a transparent border on each side: the same here, so columns line up exactly. */
-  border-inline: 1px solid transparent;
-}
-
+/*
+ * The picker: one card per challenge, with a radio marker, its meta and its state. The list has no
+ * frame of its own — the rows are the cards — so the text never sits against a border, and the
+ * little padding left over is only the room a focus ring needs inside the scroll box.
+ */
 .challenge-list {
   display: grid;
+  gap: var(--space-2);
+  max-height: 26rem;
+  margin-top: var(--space-3);
+  padding: 2px;
+  overflow-y: auto;
 }
 
 .list-empty {
@@ -308,36 +286,63 @@
   text-align: center;
 }
 
+.radio-dot {
+  flex: 0 0 auto;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid var(--border-subtle);
+  border-radius: 50%;
+  background: transparent;
+}
+
 .challenge-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  min-height: 3.5rem;
+  padding: var(--space-3) var(--space-4);
   cursor: pointer;
   color: inherit;
   font: inherit;
   text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  border-bottom-color: var(--border-subtle);
-}
-
-.challenge-option:last-child {
-  border-bottom: 0;
-}
-
-.challenge-option:hover,
-.challenge-option.selected {
-  /* Neutral surface: the row is a list item, not an action painted in the accent colour. */
   background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.challenge-option:hover {
+  background: var(--bg-surface-alt, var(--bg-surface));
 }
 
 .challenge-option.selected {
-  border-color: var(--border-subtle);
-  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
+  /* The state never relies on colour alone: the badge and `aria-selected` say it too. */
+  border-color: var(--accent-primary-fill);
+  box-shadow: inset 0 0 0 1px var(--accent-primary-fill);
+}
+
+.challenge-option.selected .radio-dot {
+  border-color: var(--accent-primary-fill);
+  box-shadow: inset 0 0 0 3px var(--bg-surface);
+  background: var(--accent-primary-fill);
 }
 
 .challenge-option:focus-visible {
   outline: 2px solid var(--accent-primary-fill);
-  outline-offset: -2px;
+  outline-offset: 2px;
+}
+
+.challenge-option-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.challenge-option-meta {
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  color: var(--tpi-text-secondary);
 }
 
 .item-name {
@@ -351,9 +356,30 @@
   color: var(--text-primary);
 }
 
+/* The name of a challenge row reads one step above its meta line, as in the mockup. */
+.picker-item-name {
+  font-size: var(--fs-body);
+  line-height: 1.3;
+}
+
 .item-badge {
   display: flex;
   justify-content: flex-start;
+}
+
+.rules-field {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.rules-field legend {
+  padding: 0 var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
 }
 
 .dialog-actions {
@@ -371,9 +397,29 @@
   color: var(--tpi-danger);
 }
 
-.archived-notice {
+@media (width >= 640px) {
+  .field-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.archived-notice,
+.created-notice {
   display: block;
   margin-bottom: var(--tpi-space-3);
+}
+
+.linked-mark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-micro);
+  color: var(--tpi-success);
+}
+
+.linked-mark:empty {
+  display: none;
 }
 
 /*
@@ -413,6 +459,44 @@
 .material-source ::ng-deep .tpi-tpl-blurb,
 .material-source ::ng-deep .tpi-tpl-reason {
   margin: 0;
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px dashed var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  text-align: center;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.dropzone.is-dragging {
+  border-color: var(--tpi-primary);
+  background: var(--bg-surface);
+}
+
+.dropzone-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dropzone-icon {
+  color: var(--tpi-text-secondary);
+}
+
+.dropzone-prompt {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .file-picker-content,
@@ -472,6 +556,14 @@
 
 .uploaded-resources li span {
   color: var(--tpi-text-secondary);
+}
+
+/* The row's actions stay together at the right end, one beside the other. */
+.row-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0;
 }
 
 .uploaded-resource-copy {
@@ -664,4 +756,397 @@
   border-radius: 50%;
   background: var(--accent-primary-fill);
   transform: translateY(-50%);
+}
+
+/* ---------------------------------------------------------------- editor header */
+
+/*
+ * The trail, the icon of the record, its name and its state. The drawer head only draws a title,
+ * so this header is the one the editor shows; it keeps the same rhythm as the kit's head.
+ * TODO(ui-kit): remove once `GenericDrawer` projects a lead, an icon and a badge.
+ */
+.editor-head {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.editor-head-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.editor-head-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt, var(--bg-surface));
+  border: 1px solid var(--border-subtle);
+}
+
+.editor-head-titles {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.editor-head-titles h1 {
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.editor-head-titles p {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- node cards */
+
+.node-card {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card, var(--radius-control));
+}
+
+.node-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.node-card-head h2,
+.node-card-head h3 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.node-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.node-options {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.general-section {
+  border-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- challenge card */
+
+.challenge-card-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.challenge-card-body {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.challenge-card-name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.challenge-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* ---------------------------------------------------------------- configuration */
+
+.config-panel {
+  gap: var(--space-3);
+}
+
+.config-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.config-head h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+/* Inside a disclosure the body keeps its own rhythm, away from the summary line. */
+.group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.group-grid > .field {
+  display: block;
+  min-width: 0;
+}
+
+/* The value the challenge brings, always visible next to the field that may replace it. */
+.inherited-value {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  background: var(--bg-surface-alt, var(--bg-surface));
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.inherited-value strong {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.config-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.config-footer .field-hint {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- challenge picker */
+
+.picker-panel {
+  gap: var(--space-4);
+}
+
+.confirmed-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.confirmed-strip-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.confirmed-strip-label {
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.picker-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.picker-list-head h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.picker-notice {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- AI roles */
+
+.ai-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-2);
+}
+
+.ai-roles > generic-checkbox {
+  padding: var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+/* ---------------------------------------------------------------- prerequisites */
+
+.rules-panel {
+  gap: var(--space-3);
+}
+
+/* ---------------------------------------------------------------- group body */
+
+/*
+ * Two columns: the field the node may set, and the value the challenge already brings. The right
+ * column is read-only, so the teacher can compare before overriding.
+ */
+.group-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  padding-top: var(--space-2);
+}
+
+.group-body.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (width <= 40rem) {
+  .group-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.group-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.group-field.window-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.inherited-block {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-3);
+  background: var(--bg-surface-alt, var(--bg-surface));
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.inherited-label {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.inherited-block .inherited-value {
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+  background: none;
+  border: 0;
+}
+
+.inherited-block generic-badge {
+  justify-self: start;
+}
+
+/* ---------------------------------------------------------------- challenge card */
+
+.challenge-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface-alt, var(--bg-surface));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card, var(--radius-control));
+}
+
+.challenge-card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.challenge-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------------------------------------------------------------- group stack */
+
+/* The window and the attempts are read one after the other, not squeezed side by side. */
+.group-stack {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+
+/* Reset of one group, under the value it gives back. */
+.group-reset {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: var(--space-1);
+}
+
+/* Air between the challenge card and the node options that follow it. */
+.node-card + generic-disclosure {
+  margin-top: var(--space-5);
+}
+
+/*
+ * Text fields keep their height: a draggable corner made the drawer jump and pushed the fields
+ * below out of view. The control scrolls inside and follows the caret instead.
+ * TODO(ui-kit#303): expose a `resize` input on `GenericTextarea` instead of reaching into it.
+ */
+generic-textarea ::ng-deep textarea {
+  resize: none;
+}
+
+/* ---------------------------------------------------------------- history tab */
+
+.edit-log {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

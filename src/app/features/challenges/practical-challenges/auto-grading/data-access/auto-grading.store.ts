@@ -1,6 +1,6 @@
 import { computed, inject, linkedSignal, signal } from '@angular/core';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n/i18n.port';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
@@ -250,11 +250,13 @@ export const AutoGradingStore = signalStore(
     const _enabled = signal(false);
     const _language = signal('JAVA');
     const _gradingYaml = signal<string | null>(null);
+    // The page shows a failure in its own callout with Retry, so the toast is skipped.
     const _profilesResource = httpService.resource<GradingProfilesWire>(() =>
       _enabled()
         ? {
             url: gradingProfilesEndpoint(),
-            context: skipCaseConversion(),
+            // SKIP_CASE_CONVERSION: profiles wire keys are snake_case and mapped by mapGradingProfiles
+            context: skipErrorToast(skipCaseConversion()),
           }
         : undefined,
     );

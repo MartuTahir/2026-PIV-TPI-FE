@@ -1,0 +1,59 @@
+<div class="chest-editor">
+  <generic-card class="form-card">
+    <div class="form-wrapper">
+      <generic-stepper [steps]="steps()" [currentIndex]="step()" (stepClick)="goTo($event.index)" />
+
+      @switch (step()) {
+        @case (0) {
+          <fieldset class="pane" tabindex="-1">
+            <app-chest-step-data
+              [form]="value()"
+              [isFrozen]="frozen()"
+              [touched]="dataStepTouched()"
+              [serverErrors]="serverErrors()"
+              (formChange)="patch($event)"
+            />
+          </fieldset>
+        }
+        @case (1) {
+          <fieldset class="pane placeholder-pane" tabindex="-1">
+            <legend class="pane-title">
+              {{ 'marketplace.chests.editor.steps.prizes' | t }}
+            </legend>
+            <p class="pane-hint">{{ 'marketplace.chests.editor.pending.prizes' | t }}</p>
+          </fieldset>
+        }
+        @case (2) {
+          <fieldset class="pane placeholder-pane" tabindex="-1">
+            <legend class="pane-title">
+              {{ 'marketplace.chests.editor.steps.rarities' | t }}
+            </legend>
+            <p class="pane-hint">{{ 'marketplace.chests.editor.pending.rarities' | t }}</p>
+          </fieldset>
+        }
+        @case (3) {
+          <fieldset class="pane placeholder-pane" tabindex="-1">
+            <legend class="pane-title">
+              {{ 'marketplace.chests.editor.steps.review' | t }}
+            </legend>
+            <p class="pane-hint">{{ 'marketplace.chests.editor.pending.review' | t }}</p>
+          </fieldset>
+        }
+      }
+
+      <div class="actions">
+        <generic-button variant="ghost" (click)="back()">
+          {{ prevStepLabel() }}
+        </generic-button>
+
+        @if (!isLastStep()) {
+          <generic-button variant="primary" (click)="next()">
+            {{ nextStepLabel() }}
+          </generic-button>
+        }
+      </div>
+    </div>
+  </generic-card>
+
+  <app-chest-preview [form]="value()" />
+</div>

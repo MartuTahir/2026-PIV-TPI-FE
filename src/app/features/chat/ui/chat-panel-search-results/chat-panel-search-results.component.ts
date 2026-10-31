@@ -42,12 +42,18 @@ export class ChatPanelSearchResultsComponent {
 
   /**
    * Dictionary key of the secondary line of a row: a closed room is read-only and
-   * that dominates the message, an existing room is named as such, and the rest
-   * invite to start a new chat.
+   * that dominates the message, then a request still waiting or declined, an existing
+   * room is named as such, and the rest invite to start a new chat.
    */
   hintKey(result: PanelSearchResult): string {
     if (result.access === 'CLOSED') {
       return 'chat.panel.search.readOnly';
+    }
+    if (result.requestStatus === 'PENDING') {
+      return 'chat.panel.search.pending';
+    }
+    if (result.requestStatus === 'DECLINED') {
+      return 'chat.panel.search.declined';
     }
     return result.existingConversationId === null
       ? 'chat.panel.search.new'

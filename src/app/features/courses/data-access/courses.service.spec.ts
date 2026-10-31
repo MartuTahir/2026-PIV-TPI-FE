@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
@@ -294,7 +295,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/professors');
     expect(httpService.postBody).toEqual({ professorId: 'prof-001', rol: 'PROFESSOR_READ_ONLY' });
-    expect(httpService.postOptions).toBeUndefined();
+    // The assignment modal sums up the failures of every professor: no global toast per request.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(response?.id).toBe('course-1');
   });
 
@@ -332,6 +334,20 @@ describe('CoursesService', () => {
     );
 
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+  });
+
+  it('skips the global error toast in getMyCohortsResource only when asked to be quiet', () => {
+    service.getMyCohortsResource(() => 'ALL');
+    expect(httpService.resourceContext).toBeUndefined();
+
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the roster resource with pagination and search parameters', () => {
@@ -408,6 +424,23 @@ describe('CoursesService', () => {
     service.getCohortById('cohort-99').subscribe(c => (result = c));
 
     expect(result).toEqual(mockDetail);
+  });
+
+  it('skips the global error toast of the cohort detail only when asked to be quiet', () => {
+    const detailUrl = '/course/course-cohorts/cohort-99';
+    httpService.getResponses.set(
+      detailUrl,
+      of({ id: 'cohort-99', courseBaseName: 'Algoritmos', settings: { displayName: 'K1' } }),
+    );
+    const get = vi.spyOn(httpService, 'get');
+    const detailContext = (): HttpContext | undefined =>
+      get.mock.calls.filter(([url]) => url === detailUrl).at(-1)?.[1]?.context;
+
+    service.getCohortById('cohort-99').subscribe();
+    expect(detailContext()?.get(SKIP_ERROR_TOAST)).toBeFalsy();
+
+    service.getCohortById('cohort-99', { quiet: true }).subscribe();
+    expect(detailContext()?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   describe('teaching staff', () => {
@@ -670,6 +703,19 @@ describe('CoursesService', () => {
     );
   });
 
+  it('skips the global error toast of the enrollments resource', () => {
+    service.getCohortEnrollmentsResource(
+      () => 'cohort-1',
+      () => 'PENDING',
+      () => 0,
+      () => 1,
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-1/enrollments?page=0&size=1&status=PENDING',
+    );
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('skips the enrollments request when the cohort id is not available yet', () => {
     service.getCohortEnrollmentsResource(
       () => undefined,
@@ -750,6 +796,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/invitations/resend');
     expect(httpService.postBody).toEqual({ rosterEntryIds: ['entry-1'] });
+    // A one-off action: a failed request is the global toast.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBeUndefined();
   });
 
   it('posts the bulk send of the entries nobody invited yet', () => {
@@ -757,6 +805,7 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/invitations/send');
     expect(httpService.postBody).toEqual({});
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBeUndefined();
   });
 
   it('downloads the not-delivered report with the default status filter', () => {
@@ -789,6 +838,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/reactivate');
     expect(httpService.postBody).toEqual({});
+    // The participants page toasts the failure itself.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries the safe Git configuration of a cohort', () => {

@@ -19,6 +19,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
@@ -243,7 +244,9 @@ export class InvitationManagerComponent {
   );
 
   readonly courses = this.invitations.managedCourses(signal(true));
-  protected readonly rows = computed<readonly ManagedCourse[]>(() => this.courses.value() ?? []);
+  protected readonly rows = computed<readonly ManagedCourse[]>(
+    () => valueOr(this.courses, undefined) ?? [],
+  );
 
   /** Course being configured; the first one until the professor picks another. */
   readonly selectedId = linkedSignal<readonly ManagedCourse[], string | null>({

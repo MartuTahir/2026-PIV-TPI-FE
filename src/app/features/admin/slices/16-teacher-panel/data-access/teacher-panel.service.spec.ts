@@ -1,4 +1,4 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, Observable, of } from 'rxjs';
@@ -37,6 +37,11 @@ class HttpGenericServiceStub {
   }
 }
 
+/** URL of a captured resource request, whichever shape it was given in. */
+function requestUrl(request: string | HttpResourceRequest | undefined): string | undefined {
+  return typeof request === 'string' ? request : request?.url;
+}
+
 describe('TeacherPanelService', () => {
   let httpService: HttpGenericServiceStub;
   let service: TeacherPanelService;
@@ -71,9 +76,44 @@ describe('TeacherPanelService', () => {
     service.panelResource(courseId);
 
     // THEN: HttpGenericService prepends "/api"
-    expect(httpService.capturedRequestFns[0]()).toBe(
+    expect(requestUrl(httpService.capturedRequestFns[0]())).toBe(
       '/backoffice/reports/courses/CURS-2W2/teacher',
     );
+  });
+
+  it('panelResource_withACourse_raisesNoGlobalToast', () => {
+    // GIVEN / WHEN: every screen that reads the panel shows a failure itself
+    service.panelResource(signal<string | undefined>('CURS-2W2'));
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('panelResource_platform_queriesThePanelOfEveryCourse', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>(undefined);
+    const platform = signal(true);
+
+    // WHEN
+    service.panelResource(courseId, platform);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/platform/teacher');
+  });
+
+  it('panelResource_platformTurnedOff_goesBackToTheCourse', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('CURS-A');
+    const platform = signal(true);
+    service.panelResource(courseId, platform);
+
+    // WHEN
+    platform.set(false);
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/courses/CURS-A/teacher');
   });
 
   it('panelResource_courseChanges_queriesTheNewCourse', () => {
@@ -85,7 +125,9 @@ describe('TeacherPanelService', () => {
     courseId.set('CURS-B');
 
     // THEN: the request function reads the signal, which is what makes the resource re-fetch
-    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/courses/CURS-B/teacher');
+    expect(requestUrl(httpService.capturedRequestFns[0]())).toBe(
+      '/backoffice/reports/courses/CURS-B/teacher',
+    );
   });
 
   it('panelResource_courseWithSpaces_trimsTheId', () => {
@@ -96,7 +138,7 @@ describe('TeacherPanelService', () => {
     service.panelResource(courseId);
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe(
+    expect(requestUrl(httpService.capturedRequestFns[0]())).toBe(
       '/backoffice/reports/courses/CURS-2W2/teacher',
     );
   });
@@ -109,7 +151,7 @@ describe('TeacherPanelService', () => {
     service.panelResource(courseId);
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe(
+    expect(requestUrl(httpService.capturedRequestFns[0]())).toBe(
       '/backoffice/reports/courses/a%2Fb%3Fc/teacher',
     );
   });
@@ -259,21 +301,19 @@ describe('TeacherPanelService', () => {
       createdAt: '2026-10-16T21:00:00Z',
       replayed: false,
     });
-    expect(httpService.lastPost).toEqual({
-      url: '/backoffice/reports/alerts/manual',
-      body: {
-        courseId: 'COH-1',
-        title: 'Aviso del docente',
-        message: 'Refuerzo de práctica',
-        recipients: 'SELECTED',
-        studentIds: ['stu-1'],
-      },
-      options: {
-        headers: {
-          'Idempotency-Key': 'key-123',
-        },
-      },
+    expect(httpService.lastPost?.url).toBe('/backoffice/reports/alerts/manual');
+    expect(httpService.lastPost?.body).toEqual({
+      courseId: 'COH-1',
+      title: 'Aviso del docente',
+      message: 'Refuerzo de práctica',
+      recipients: 'SELECTED',
+      studentIds: ['stu-1'],
     });
+    const options = httpService.lastPost?.options as
+      { headers?: Record<string, string>; context?: HttpContext } | undefined;
+    expect(options?.headers).toEqual({ 'Idempotency-Key': 'key-123' });
+    // The panel words a failure in its own toast: no global toast, no Backoffice banner.
+    expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sendManualNotices_postsOneManualAlertNamingEveryStudent', async () => {
@@ -284,16 +324,18 @@ describe('TeacherPanelService', () => {
     await firstValueFrom(service.sendManualNotices('COH-1', studentIds, 'Para todos', 'key-9'));
 
     // THEN: one request, one idempotency key, the students in the order given
-    expect(httpService.lastPost).toEqual({
-      url: '/backoffice/reports/alerts/manual',
-      body: {
-        courseId: 'COH-1',
-        title: 'Aviso del docente',
-        message: 'Para todos',
-        recipients: 'SELECTED',
-        studentIds: ['stu-1', 'stu-2', 'stu-3'],
-      },
-      options: { headers: { 'Idempotency-Key': 'key-9' } },
+    expect(httpService.lastPost?.url).toBe('/backoffice/reports/alerts/manual');
+    expect(httpService.lastPost?.body).toEqual({
+      courseId: 'COH-1',
+      title: 'Aviso del docente',
+      message: 'Para todos',
+      recipients: 'SELECTED',
+      studentIds: ['stu-1', 'stu-2', 'stu-3'],
     });
+    const options = httpService.lastPost?.options as
+      { headers?: Record<string, string>; context?: HttpContext } | undefined;
+    expect(options?.headers).toEqual({ 'Idempotency-Key': 'key-9' });
+    // Like the notice to one student, a failure is worded by the panel only.
+    expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

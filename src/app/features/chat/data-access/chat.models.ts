@@ -62,6 +62,29 @@ export interface MessageRequestPage {
 }
 
 /**
+ * A request the signed-in person sent and still waits for (`GET /chat/requests/sent`). The other
+ * person is not a member of the room until they accept, so this is what names the pending chat.
+ */
+export interface SentMessageRequest {
+  readonly requestId: string;
+  readonly channelId: string;
+  readonly recipientId: string;
+  /** Display name of the person asked; null when Users cannot name them. */
+  readonly recipientName: string | null;
+  /** First message of the request. */
+  readonly preview: string | null;
+  readonly requestedAt: string;
+  /** Still waiting for an answer, or refused by the person (an accepted one leaves the list). */
+  readonly status: 'PENDING' | 'DECLINED';
+}
+
+/** One page of the requests the signed-in person sent. */
+export interface SentMessageRequestPage {
+  readonly content: readonly SentMessageRequest[];
+  readonly totalElements: number;
+}
+
+/**
  * Body of `POST /api/notifications/chat/requests`.
  * Writes to someone the caller has not written to yet: the message opens the request, and the
  * room stays closed until that person accepts. The backend refuses a request without text.
@@ -75,8 +98,32 @@ export interface CreateMessageRequest {
   readonly clientMessageId?: string | null;
 }
 
-/** State of a message request. A declined one is shown to the requester as still pending. */
+/** State of a message request. The panel search shows the requester a declined one as declined. */
 export type MessageRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
+
+/**
+ * One person of the global chat directory (`GET /api/notifications/chat/directory`): any student or
+ * professor of the platform, the caller excluded.
+ */
+export interface GlobalDirectoryPerson {
+  readonly userId: string;
+  readonly firstNames: string | null;
+  readonly lastNames: string | null;
+  readonly fullName: string | null;
+  readonly role: string;
+  /** Whether the caller and this person share an active course. */
+  readonly sharesCourse: boolean;
+  /** Direct room the caller already belongs to with this person; null when there is none. */
+  readonly conversationId: string | null;
+  /** State of the request the caller sent this person; null when the caller sent none. */
+  readonly requestStatus: MessageRequestStatus | null;
+}
+
+/** One page of the global chat directory. */
+export interface GlobalDirectoryPage {
+  readonly content: readonly GlobalDirectoryPerson[];
+  readonly totalElements: number;
+}
 
 /**
  * Answer to creating or accepting a message request: the room both people may write in once it
@@ -522,6 +569,8 @@ export interface ChannelMessage {
   readonly poll?: ChatPoll | null;
   /** The voice note of an `AUDIO` line. */
   readonly audio?: ChatAudioAttachment | null;
+  /** A teacher broadcast delivered the line; absent on older backends. */
+  readonly broadcast?: boolean;
 }
 
 /** What a stored chat line holds. */
@@ -550,6 +599,8 @@ export interface ChatLiveMessage {
   readonly authorType?: 'USER' | 'AGENT';
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
+  /** A teacher broadcast delivered the line; absent on older backends. */
+  readonly broadcast?: boolean;
 }
 
 /** The course @agente is preparing an answer to a message of the viewer (private feedback). */
@@ -772,6 +823,8 @@ export interface LocalChatMessage {
   readonly poll?: ChatPoll;
   /** The voice note of an `AUDIO` line. */
   readonly audio?: ChatAudioAttachment;
+  /** Delivered by a teacher broadcast: the bubble carries the megaphone. */
+  readonly broadcast?: boolean;
 }
 
 /**

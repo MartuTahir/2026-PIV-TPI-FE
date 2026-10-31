@@ -6,7 +6,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Forum } from '../../data-access/community.models';
 
 /** Ids of the overflow menu entries; the component maps them to its outputs. */
-type ForumMenuAction = 'edit' | 'archive' | 'restore';
+type ForumMenuAction = 'edit' | 'archive' | 'restore' | 'delete';
 
 let nextInstanceId = 0;
 
@@ -48,14 +48,24 @@ export class CommunityForumActionsComponent {
   readonly editRequested = output<void>();
   readonly archiveRequested = output<void>();
   readonly restoreRequested = output<void>();
+  readonly deleteRequested = output<void>();
 
-  /** Text-only entries: Edit, plus Archive or Restore depending on the forum state. */
+  /**
+   * Text-only entries: Edit, Archive or Restore depending on the forum state, and Delete. The
+   * forum does not say whether it has posts, so Delete is always offered and the backend refuses
+   * it (409) when the forum is not empty.
+   */
   protected readonly menuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const toggle: ForumMenuAction = this.forum()?.isArchived ? 'restore' : 'archive';
     return [
       { id: 'edit', label: this.i18n.t('community.forums.actions.edit') },
-      { id: toggle, label: this.i18n.t(`community.forums.actions.${toggle}`) },
+      {
+        id: toggle,
+        label: this.i18n.t(`community.forums.actions.${toggle}`),
+        danger: toggle === 'archive',
+      },
+      { id: 'delete', label: this.i18n.t('community.forums.actions.delete'), danger: true },
     ];
   });
 
@@ -83,6 +93,9 @@ export class CommunityForumActionsComponent {
         break;
       case 'restore':
         this.restoreRequested.emit();
+        break;
+      case 'delete':
+        this.deleteRequested.emit();
         break;
     }
   }

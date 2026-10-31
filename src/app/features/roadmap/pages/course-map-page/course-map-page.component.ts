@@ -31,9 +31,11 @@ import type {
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryNodeService } from '../../data-access/recovery/recovery-node.service';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
 import { sectionPath, unitWithZoneNodes } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import type {
   Activity,
   Difficulty,
@@ -358,6 +360,8 @@ interface Dlg extends Pick<
   itemEffects?: ItemEffect[];
   /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
   usesAi?: boolean;
+  /** Creating the recovery node: the profile stays fixed on recovery. */
+  recoveryOnly?: boolean;
 }
 
 /**
@@ -564,6 +568,7 @@ export class CourseMapPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly courseContentService = inject(CourseContentService);
   readonly store = inject(RoadmapStore);
+  private readonly recoveryNodes = inject(RecoveryNodeService);
 
   readonly materialsOf = (sectionId: string): MaterialChoices =>
     this.store.materialChoicesOf(sectionId);
@@ -573,6 +578,8 @@ export class CourseMapPageComponent {
     return id ? ['/courses', id, 'general'] : ['/courses'];
   });
   readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Effective PAR-01/PAR-13/PAR-20 of the cohort. */
+  readonly courseParameters = inject(CourseParametersStore);
   private readonly marketCatalog = inject(CatalogManageService);
   private readonly marketOffers = this.marketCatalog.catalogResource(
     () => this.store.courseCohortId() ?? undefined,
@@ -669,6 +676,11 @@ export class CourseMapPageComponent {
   /** Storage slot already read, so later signal changes never overwrite the live arrangement. */
   private layoutLoadedFor = '';
   constructor() {
+    // The pool is only read when the node editor that offers challenges opens: mounting the map
+    // must not ask the Motor for the catalogues of a course nobody is editing.
+    effect(() => {
+      if (this.dlg()) untracked(() => this.challengePoolStore.enable());
+    });
     effect(() => {
       const units = this.store.sections();
       const signature = units.map(unit => unit.id).join('|');
@@ -712,21 +724,28 @@ export class CourseMapPageComponent {
     ),
     { initialValue: this.route.snapshot.queryParamMap },
   );
-  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
-    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
-    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
-      value: group.id,
-      label: group.name,
-    })),
-  ]);
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => {
+    const groups = (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+      group => ({ value: group.id, label: group.name }),
+    );
+    // With a single group there is no "all groups" choice, and the selector stays hidden.
+    return groups.length === 1
+      ? groups
+      : [{ value: '', label: this.i18n.t('courseEditor.commissionSelect.all') }, ...groups];
+  });
+  /** The group in the address, or the only group of the course. */
+  private readonly effectiveGroupId = computed(() => {
+    const groups = this.commissionOptions();
+    return this.selectedGroupId().get('group') ?? (groups.length === 1 ? groups[0].value : null);
+  });
   readonly visibleRoadmaps = computed(() =>
     roadmapsVisibleToGroup(
       this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []),
-      this.selectedGroupId().get('group'),
+      this.effectiveGroupId(),
     ),
   );
   readonly hasNoVisibleRoadmaps = computed(
-    () => !!this.selectedGroupId().get('group') && this.visibleRoadmaps().length === 0,
+    () => !!this.effectiveGroupId() && this.visibleRoadmaps().length === 0,
   );
   readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
     this.visibleRoadmaps().map(roadmap => ({
@@ -775,6 +794,30 @@ export class CourseMapPageComponent {
     { initialValue: this.route.snapshot.queryParamMap },
   );
 
+  /**
+   * Node to select on arrival (`?select=`): the map comes back with it after the dependents of a
+   * node to remove were edited. Selected once its node is drawn, then the param leaves the address.
+   */
+  private readonly routeSelectId = toSignal(
+    this.route.queryParamMap.pipe(
+      distinctUntilChanged((a, b) => a.get('select') === b.get('select')),
+    ),
+    { initialValue: this.route.snapshot.queryParamMap },
+  );
+  private readonly selectFromRoute = effect(() => {
+    const id = this.routeSelectId()?.get('select');
+    if (!id || !this.nodes().some(node => node.id === id)) return;
+    untracked(() => {
+      this.select(id);
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { select: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  });
+
   private selectedRoadmapIdFromRoute(): string {
     return this.routeRoadmapId()?.get('roadmap') ?? '';
   }
@@ -814,6 +857,10 @@ export class CourseMapPageComponent {
     return id ? this.visits.passed(id) : [];
   });
   readonly dlg = signal<Dlg | null>(null);
+  /** Units the manual recovery flow still has to cover, in order. */
+  private readonly recoveryQueue = signal<readonly string[]>([]);
+  /** Unit the recovery editor is creating the node in. */
+  readonly recoveryUnitId = signal('');
   readonly shortcutsModalOpen = signal(false);
 
   lines = (s: string): string[] => linesFor(s, this.i18n.t('courseMap.untitled'));
@@ -2142,6 +2189,23 @@ export class CourseMapPageComponent {
   });
 
   /**
+   * Hides or shows one relation type for the student: replaces the whole list, then re-reads the
+   * graph so the map draws the new state. The two clicks of a fast teacher cannot overwrite each
+   * other because the list is rebuilt from the graph that came back.
+   */
+  toggleHiddenType(type: CatalogRelationType, hide: boolean): void {
+    const hidden = new Set(this.graphView()?.hiddenTypes ?? []);
+    if (hide) hidden.add(type);
+    else hidden.delete(type);
+    this.store.setHiddenRelationTypes([...hidden], () => this.graphTick.update(tick => tick + 1));
+  }
+
+  /** `REQUIRES` hidden changes only the drawing: the unlock keeps working. */
+  readonly requiresHidden = computed(
+    () => this.graphView()?.hiddenTypes.includes('REQUIRES') ?? false,
+  );
+
+  /**
    * The units the map draws, with the roman numeral each circle carries: the legend names the unit
    * and its identifier, so a unit is never just a colour in the toolbar either.
    */
@@ -3113,7 +3177,7 @@ export class CourseMapPageComponent {
     // A UrlTree keeps `?owner=…&id=…&returnUrl=…` as query params; a string with the query inside
     // was encoded as part of the path and led to the not-found page.
     return this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
-      queryParams: { owner, id, returnUrl: this.router.url },
+      queryParams: { owner, id, roadmap: this.store.roadmapId(), returnUrl: this.router.url },
     });
   }
 
@@ -3361,6 +3425,61 @@ export class CourseMapPageComponent {
     });
   }
 
+  /**
+   * Creates the recovery node every unit owes, at random. Without challenges to assign, it opens
+   * the node editor of each unit in turn so the teacher adds one.
+   */
+  openRecoveryNode(): void {
+    const outcome = this.recoveryNodes.createForMissingSections();
+    if (outcome === 'loading') {
+      // The catalog is on its way: the same click runs once it arrives.
+      this.pendingRecovery.set(true);
+      return;
+    }
+    if (outcome !== 'manual') return;
+    this.recoveryQueue.set(this.store.sectionsMissingRecovery().map(unit => unit.id));
+    this.openNextRecoveryEditor();
+  }
+
+  private readonly pendingRecovery = signal(false);
+
+  private readonly retryRecoveryWhenReady = effect(() => {
+    if (!this.pendingRecovery()) return;
+    const catalog = this.challengePoolStore.catalog();
+    if (catalog.PRACTICAL.status === 'loading' || catalog.THEORETICAL.status === 'loading') return;
+    untracked(() => {
+      this.pendingRecovery.set(false);
+      this.openRecoveryNode();
+    });
+  });
+
+  private openNextRecoveryEditor(): void {
+    const next = this.recoveryQueue()[0];
+    if (!next) {
+      this.closeRecoveryEditor();
+      return;
+    }
+    this.recoveryUnitId.set(next);
+    this.dlg.set({
+      isNew: true,
+      sectionId: next,
+      heading: 'recoveryRequired.createHeading',
+      title: '',
+      description: '',
+      biome: 'meadow',
+      nodeType: 'practical-challenge',
+      url: '',
+      livesPolicy: 'RECOVERY',
+      recoveryOnly: true,
+    });
+  }
+
+  private closeRecoveryEditor(): void {
+    this.dlg.set(null);
+    this.recoveryUnitId.set('');
+    this.recoveryQueue.set([]);
+  }
+
   readonly assistantSaving = signal(false);
   readonly contentUploadPending = signal(false);
   readonly contentUploadError = signal<string | null>(null);
@@ -3467,6 +3586,27 @@ export class CourseMapPageComponent {
     if (!d) return;
     if (d.isNew) {
       if (!r.title.trim()) return;
+      // The manual recovery flow walks the units: the node goes in the one it is on.
+      if (d.recoveryOnly) {
+        const unitId = this.recoveryUnitId();
+        if (!unitId) return;
+        const rule =
+          r.ruleIds === undefined
+            ? undefined
+            : (r.rule ?? flatRule(r.ruleMode ?? 'AND', r.ruleIds));
+        this.store.addActivityAt(
+          unitId,
+          newNodeFromEditor(r),
+          '__end',
+          () => {
+            this.recoveryQueue.update(units => units.slice(1));
+            this.openNextRecoveryEditor();
+          },
+          undefined,
+          rule,
+        );
+        return;
+      }
       this.store.addActivityAfterPrevious(d.sectionId, newNodeFromEditor(r), () => {
         const activities = this.store.sectionById(d.sectionId)?.activities ?? [];
         const a = activities[activities.length - 1];
@@ -3512,33 +3652,81 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Asks for confirmation; nothing is removed until {@link confirmRemoveSelected}. */
+  /**
+   * A node nothing depends on is removed at once. One that is a prerequisite of other nodes opens a
+   * dialog instead: edit those nodes' rules first, or remove it anyway.
+   */
   requestRemoveSelected(): void {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId || s.boundary) return;
-    // Deleting is allowed even when other nodes depend on this one: the panel only says so, so the
-    // teacher is not surprised by the backend refusing a delete that would strand content.
-    const connections = this.store.connections();
-    const dependents = connections
-      .filter(connection => connection.nodeOriginId === s.id)
-      .map(connection => connection.nodeDestinationId);
+    const dependents = [
+      ...new Set(
+        this.store
+          .connections()
+          .filter(connection => connection.nodeOriginId === s.id)
+          .map(connection => connection.nodeDestinationId),
+      ),
+    ];
+    const target = { sectionId: s.sectionId, id: s.id, label: s.label };
+    if (dependents.length === 0) {
+      this.removeNow(target);
+      return;
+    }
     this.removeDependents.set(dependents.map(id => ({ id, name: this.nodeNameOf(id) })));
-    this.removeTarget.set({ sectionId: s.sectionId, id: s.id, label: s.label });
+    this.removeTarget.set(target);
   }
 
+  /** «Borrar igual»: the backend drops the plain requirements on it; saved rule groups keep it. */
   confirmRemoveSelected(): void {
     const target = this.removeTarget();
     this.removeTarget.set(null);
-    if (!target) return;
+    this.removeDependents.set([]);
+    if (target) this.removeNow(target);
+  }
+
+  cancelRemoveSelected(): void {
+    this.removeTarget.set(null);
+    this.removeDependents.set([]);
+  }
+
+  /**
+   * «Editar dependientes»: opens the requirements picker of each node that depends on the one to
+   * remove, one after the other (each picker returns to the next), and finally comes back to this
+   * map with that node selected, so it can be removed once nothing depends on it.
+   */
+  editRemoveDependents(): void {
+    const target = this.removeTarget();
+    const dependents = this.removeDependents();
+    if (!target || dependents.length === 0) return;
+    this.removeTarget.set(null);
+    this.removeDependents.set([]);
+    const course = this.store.courseCohortId() ?? '';
+    const back = this.router.createUrlTree([], {
+      relativeTo: this.route,
+      queryParams: { select: target.id },
+      queryParamsHandling: 'merge',
+    });
+    const first = dependents.reduceRight<UrlTree>(
+      (next, dependent) =>
+        this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
+          queryParams: {
+            owner: 'node',
+            id: dependent.id,
+            roadmap: this.store.roadmapId(),
+            returnUrl: this.router.serializeUrl(next),
+          },
+        }),
+      back,
+    );
+    void this.router.navigateByUrl(first);
+  }
+
+  private removeNow(target: { sectionId: string; id: string; label: string }): void {
     this.store.removeActivity(target.sectionId, target.id, () => {
       if (this.selId() === target.id) this.selId.set('');
       // The rule being built belonged to the node that is gone.
       if (this.multiOwnerId() === target.id) this.cancelMultiSelection(false);
     });
-  }
-
-  cancelRemoveSelected(): void {
-    this.removeTarget.set(null);
   }
 
   removeSelectedEdge(): void {

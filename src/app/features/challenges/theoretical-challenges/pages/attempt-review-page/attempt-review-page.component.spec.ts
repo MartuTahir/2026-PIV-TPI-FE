@@ -12,6 +12,11 @@ import { AttemptReviewService } from '../../data-access/attempt-review.service';
 import { StudentAppealService } from '../../data-access/student-appeal.service';
 import { AttemptResult, StudentContent } from '../../data-access/student-attempt.models';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { AttemptReviewPageComponent, reviewErrorKey } from './attempt-review-page.component';
 
 describe('AttemptReviewPageComponent', () => {
@@ -71,11 +76,13 @@ describe('AttemptReviewPageComponent', () => {
       { itemVersionId: 3, pointsObtained: 12.5, pointsPossible: 25 },
       { itemVersionId: 4, pointsObtained: null, pointsPossible: 25 },
     ],
+    manuallyAdjusted: false,
     ...over,
   });
 
   const service = { load: vi.fn() };
   const appeals = { list: vi.fn(), appeal: vi.fn() };
+  const courses = { getCohortById: vi.fn() };
   let fixture: ComponentFixture<AttemptReviewPageComponent>;
 
   const text = (): string =>
@@ -95,12 +102,17 @@ describe('AttemptReviewPageComponent', () => {
     service.load.mockReset();
     appeals.list.mockReset();
     appeals.appeal.mockReset();
+    courses.getCohortById.mockReset();
+    courses.getCohortById.mockReturnValue(
+      of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
+    );
     appeals.list.mockReturnValue(of([]));
     service.load.mockReturnValue(of({ view, result: result() }));
     TestBed.configureTestingModule({
       providers: [
         { provide: AttemptReviewService, useValue: service },
         { provide: StudentAppealService, useValue: appeals },
+        { provide: CoursesService, useValue: courses },
         provideSpanishI18n(),
         provideRouter([]),
       ],
@@ -340,6 +352,7 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       { itemVersionId: 1, pointsObtained: 50, pointsPossible: 50 },
       { itemVersionId: 4, pointsObtained: 40, pointsPossible: 50 },
     ],
+    manuallyAdjusted: false,
   };
   const service = { load: vi.fn() };
   const appeals = { list: vi.fn(), appeal: vi.fn() };
@@ -645,5 +658,50 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
 
     expect(text()).toContain('No pudimos enviar la apelación');
     expect(text()).toContain('Enviar apelación');
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy with my-attempts crumb when courseId is provided', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      service.load.mockReturnValue(of({ view, result: graded, feedback: { questions: [] } }));
+      TestBed.overrideProvider(CoursesService, {
+        useValue: {
+          getCohortById: () => of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
+        },
+      });
+      fixture = TestBed.createComponent(AttemptReviewPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.componentRef.setInput('courseId', 'cohort-1');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+
+    it('binds standalone attempts crumb without catalog reference when no courseId is provided', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([{ label: 'Mis intentos', path: '/attempts' }]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
   });
 });

@@ -1,0 +1,13 @@
+.summary {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.context {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
+.note {
+  color: var(--tpi-text-secondary);
+}

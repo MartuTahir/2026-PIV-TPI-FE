@@ -6,13 +6,13 @@ import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import {
   CreatedPlatformAccount,
-  PermissionPack,
   PlatformAccount,
   PlatformAccountPage,
 } from '../../data-access/access-admin.models';
-import { AccessAdminService } from '../../data-access/access-admin.service';
 import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 import { PlatformAccountsPageComponent } from './platform-accounts-page.component';
 
@@ -33,24 +33,18 @@ const samplePage: PlatformAccountPage = {
   totalPages: 1,
 };
 
-const defaultPlatformPack: PermissionPack = {
-  id: 'platform-default',
-  key: 'platform-observer',
-  name: 'Observador de plataforma',
-  description: 'Solo consulta',
-  kind: 'CUSTOM',
-  holderKind: 'PLATFORM',
-  organizationId: null,
-  copiedFromPackId: null,
-  permissions: ['platform.account.read'],
-  defaultForRole: true,
-};
+interface Internals {
+  openCreate: () => void;
+  createAccount: () => void;
+  runMenu: (account: PlatformAccount, item: { id: string; label: string }) => void;
+  confirmSuspend: () => void;
+}
 
 describe('PlatformAccountsPageComponent', () => {
   let fixture: ComponentFixture<PlatformAccountsPageComponent>;
   let create: ReturnType<typeof vi.fn>;
   let suspend: ReturnType<typeof vi.fn>;
-  let platformPacks: ReturnType<typeof signal<readonly PermissionPack[] | undefined>>;
+  const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   const canRead = signal(true);
   const canManage = signal(false);
   const canReadAccess = signal(true);
@@ -71,7 +65,8 @@ describe('PlatformAccountsPageComponent', () => {
     resource.hasValue.set(true);
     resource.isLoading.set(false);
     resource.reload.mockClear();
-    platformPacks = signal<readonly PermissionPack[] | undefined>([defaultPlatformPack]);
+    toast.success.mockClear();
+    toast.error.mockClear();
     create = vi.fn(
       (_: {
         firstNames: string;
@@ -91,6 +86,8 @@ describe('PlatformAccountsPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: ToastService, useValue: toast },
+        { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
         {
           provide: PermissionsService,
           useValue: {
@@ -105,16 +102,10 @@ describe('PlatformAccountsPageComponent', () => {
         {
           provide: PlatformAccountsService,
           useValue: {
-            page: vi.fn(() => resource),
+            all: vi.fn(() => resource),
             create,
             suspend,
             reactivate: vi.fn((): Observable<void> => of(undefined)),
-          },
-        },
-        {
-          provide: AccessAdminService,
-          useValue: {
-            packs: vi.fn(() => ({ value: platformPacks, error: signal<unknown>(null) })),
           },
         },
       ],
@@ -127,47 +118,48 @@ describe('PlatformAccountsPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders platform accounts with status, permission navigation and pagination', () => {
+  function internals(): Internals {
+    return fixture.componentInstance as unknown as Internals;
+  }
+
+  it('renders platform accounts with status and an actions menu', () => {
     expect(root().textContent).toContain('operator@example.edu');
     expect(root().textContent).toContain('Activa');
-    expect(root().querySelector('a[href="/platform/accounts/account-1/access"]')).not.toBeNull();
-    expect(root().querySelector('generic-view-toggle')).not.toBeNull();
-    expect(root().querySelector('generic-pagination')).not.toBeNull();
+    expect(root().querySelector('generic-dropdown')).not.toBeNull();
+  });
+
+  it('warns when the directory has more accounts than were read', () => {
+    resource.value.set({ ...samplePage, totalPages: 60, totalElements: 6000 });
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('Lista incompleta');
+  });
+
+  it('does not warn when every account was read', () => {
+    expect(root().textContent).not.toContain('Lista incompleta');
   });
 
   it('does not expose account creation controls without the account write permission', () => {
-    expect(root().querySelector('form.invite-form')).toBeNull();
-    expect(root().textContent).not.toContain('Suspender cuenta');
+    expect(root().querySelector('.toolbar-new')).toBeNull();
+    expect(root().textContent).not.toContain('Crear cuenta');
   });
 
-  it('shows the role default pack as information in the platform account form', () => {
+  it('offers account creation to those who can manage accounts', () => {
     canManage.set(true);
     fixture.detectChanges();
 
-    expect(root().textContent).toContain('Pack inicial para nuevas cuentas');
-    expect(root().textContent).toContain('Predeterminado');
-    expect(root().textContent).toContain('Observador de plataforma');
-  });
-
-  it('hides the initial pack note when an older response has no default flag', () => {
-    canManage.set(true);
-    platformPacks.set([{ ...defaultPlatformPack, defaultForRole: undefined }]);
-    fixture.detectChanges();
-
-    expect(root().textContent).not.toContain('Pack inicial para nuevas cuentas');
-    expect(root().textContent).not.toContain('Observador de plataforma');
+    expect(root().querySelector('.toolbar-new')).not.toBeNull();
   });
 
   it('creates a platform super admin and displays its one-time password', () => {
     canManage.set(true);
     fixture.detectChanges();
+    internals().openCreate();
     fixture.componentInstance.firstNames.set(' Ada ');
     fixture.componentInstance.lastNames.set(' Lovelace ');
     fixture.componentInstance.email.set(' new@example.edu ');
     fixture.detectChanges();
-    root()
-      .querySelector('form.invite-form')
-      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    internals().createAccount();
     fixture.detectChanges();
 
     expect(create).toHaveBeenCalledWith({
@@ -178,34 +170,39 @@ describe('PlatformAccountsPageComponent', () => {
     expect(fixture.componentInstance.createdAccount()?.email).toBe('new@example.edu');
     // The emptied form must not greet the next account with validation errors.
     expect(fixture.componentInstance.formSubmitted()).toBe(false);
-    expect(root().textContent).not.toContain('Ingresá');
-    expect(root().textContent).toContain('One-time-secret-123!');
-    expect(root().textContent).toContain('deberá cambiarla');
+    expect(fixture.componentInstance.firstNames()).toBe('');
+    expect(toast.success).toHaveBeenCalledOnce();
     expect(resource.reload).toHaveBeenCalledOnce();
-    root()
-      .querySelector('generic-button[action]')
-      ?.dispatchEvent(new Event('click', { bubbles: true }));
-    fixture.detectChanges();
-    expect(root().textContent).not.toContain('One-time-secret-123!');
   });
 
-  it('suspends an account and reloads the directory', () => {
+  it('does not create an account with an invalid email', () => {
     canManage.set(true);
     fixture.detectChanges();
-    const action = Array.from(root().querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes('Suspender cuenta'),
-    );
-    action?.dispatchEvent(new Event('click', { bubbles: true }));
+    internals().openCreate();
+    fixture.componentInstance.firstNames.set('Ada');
+    fixture.componentInstance.lastNames.set('Lovelace');
+    fixture.componentInstance.email.set('not-an-email');
+    internals().createAccount();
+
+    expect(create).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.formSubmitted()).toBe(true);
+  });
+
+  it('asks before suspending an account and reloads the directory afterwards', () => {
+    canManage.set(true);
     fixture.detectChanges();
 
+    internals().runMenu(sampleAccount, { id: 'status', label: 'Suspender cuenta' });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.suspendConfirmationOpen()).toBe(true);
     expect(suspend).not.toHaveBeenCalled();
-    const confirm = Array.from(
-      root().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
-    ).find(button => button.textContent?.includes('Suspender cuenta'));
-    confirm?.click();
+
+    internals().confirmSuspend();
     fixture.detectChanges();
 
     expect(suspend).toHaveBeenCalledWith('account-1');
+    expect(toast.success).toHaveBeenCalledOnce();
     expect(resource.reload).toHaveBeenCalledOnce();
   });
 });

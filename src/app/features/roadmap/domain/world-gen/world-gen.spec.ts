@@ -831,7 +831,29 @@ describe('world-gen v2 (world per section)', () => {
     expect(desert.attachments.every(a => a.model === western.annexes![0])).toBe(true);
     expect(desert.castle.model).toBe(western.castle);
     expect(desert.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
-    for (const biome of ['meadow', 'snow', 'lava'] as const) {
+    const lava = genSectionWorld(section({ biome: 'lava' }), 'a1');
+    const lavaDir = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/lava';
+    expect(towersOf(lava).length).toBeGreaterThan(0);
+    expect(towersOf(lava).every(t => t.model === `${lavaDir}/desafio_lava.glb`)).toBe(true);
+    expect(lava.attachments.length).toBeGreaterThan(0);
+    expect(lava.attachments.every(a => a.model === `${lavaDir}/anexos_lava.glb`)).toBe(true);
+    expect(lava.castle.model).toBe(`${lavaDir}/fortaleza_lava.glb`);
+    expect(lava.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
+    expect(towersOf(lava).map(x => [x.moduleId, x.q, x.r, x.rotY])).toEqual(
+      towersOf(desert).map(x => [x.moduleId, x.q, x.r, x.rotY]),
+    );
+    const snow = genSectionWorld(section({ biome: 'snow' }), 'a1');
+    const snowDir = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/snow';
+    expect(towersOf(snow).length).toBeGreaterThan(0);
+    expect(towersOf(snow).every(t => t.model === `${snowDir}/desafio_hielo.glb`)).toBe(true);
+    expect(snow.attachments.length).toBeGreaterThan(0);
+    expect(snow.attachments.every(a => a.model === `${snowDir}/anexo_hielo.glb`)).toBe(true);
+    expect(snow.castle.model).toBe(`${snowDir}/fortaleza_hielo.glb`);
+    expect(snow.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
+    expect(towersOf(snow).map(x => [x.moduleId, x.q, x.r, x.rotY])).toEqual(
+      towersOf(lava).map(x => [x.moduleId, x.q, x.r, x.rotY]),
+    );
+    for (const biome of ['meadow'] as const) {
       expect(BIOME_BUILDINGS[biome]).toBeUndefined();
       const w = genSectionWorld(section({ biome }), 'a1');
       expect(towersOf(w).every(t => t.model.includes('/buildings/green/building_tower_A_'))).toBe(

@@ -18,88 +18,15 @@
     />
     <div class="field-with-hint">
       <generic-input
+        #telegramThreadField
         [label]="'notifications.externalGroups.telegramThreadId' | t"
         [placeholder]="'notifications.externalGroups.telegramThreadIdPlaceholder' | t"
+        [error]="telegramThreadIdError() ? (telegramThreadIdError() | t) : ''"
         [value]="telegramThreadId()"
         (valueChange)="telegramThreadId.set($event)"
         [disabled]="disabled() || saving()"
       />
       <app-help-hint [topic]="telegramTopicTopic" />
-    </div>
-  </section>
-
-  <section class="channel-section" aria-labelledby="discord-heading">
-    <h4 id="discord-heading" class="channel-section-title">
-      {{ 'notifications.externalGroups.discordSection' | t }}
-    </h4>
-    <generic-input
-      [label]="'notifications.externalGroups.discordInvite' | t"
-      [placeholder]="'notifications.externalGroups.discordInvitePlaceholder' | t"
-      [hint]="'notifications.externalGroups.discordInviteHint' | t"
-      [value]="discordInviteUrl()"
-      (valueChange)="discordInviteUrl.set($event)"
-      [disabled]="disabled() || saving()"
-    />
-
-    <div class="bot-row">
-      <div class="bot-status">
-        @if (discordBotReady()) {
-          <generic-badge tone="success" size="sm">
-            {{ 'notifications.externalGroups.botReady' | t }}
-          </generic-badge>
-        } @else if (discordGuildId()) {
-          <generic-badge tone="gold" size="sm">
-            {{ 'notifications.externalGroups.botNeedsChannel' | t }}
-          </generic-badge>
-        } @else {
-          <generic-badge tone="neutral" size="sm">
-            {{ 'notifications.externalGroups.botMissing' | t }}
-          </generic-badge>
-        }
-      </div>
-      <generic-button
-        type="button"
-        variant="secondary"
-        size="sm"
-        [disabled]="disabled() || saving() || invitingDiscord()"
-        (click)="requestDiscordInvite.emit()"
-      >
-        @if (invitingDiscord()) {
-          <generic-spinner size="sm" />
-        }
-        {{ 'notifications.externalGroups.inviteBot' | t }}
-      </generic-button>
-    </div>
-
-    @if (channelOptions().length > 0) {
-      <generic-select
-        [label]="'notifications.externalGroups.discordChannel' | t"
-        [placeholder]="'notifications.externalGroups.discordChannelPlaceholder' | t"
-        [options]="channelOptions()"
-        [value]="discordChannelId()"
-        (valueChange)="discordChannelId.set($event)"
-        [disabled]="disabled() || saving()"
-      />
-    }
-
-    <div class="threads-row">
-      <div class="field-with-hint">
-        <generic-input
-          [label]="'notifications.externalGroups.discordThreadId' | t"
-          [placeholder]="'notifications.externalGroups.discordThreadIdPlaceholder' | t"
-          [value]="discordThreadId()"
-          (valueChange)="discordThreadId.set($event)"
-          [disabled]="disabled() || saving()"
-        />
-        <app-help-hint [topic]="discordThreadTopic" />
-      </div>
-      <generic-input
-        [label]="'notifications.externalGroups.discordThreadName' | t"
-        [placeholder]="'notifications.externalGroups.discordThreadNamePlaceholder' | t"
-        [value]="discordThreadName()"
-        (valueChange)="discordThreadName.set($event)"
-        [disabled]="disabled() || saving()"
-      />
     </div>
   </section>
 
@@ -139,7 +66,11 @@
       } @else {
         <span>{{ 'notifications.personalPreferences.telegram.botMissing' | t }}</span>
       }
-      <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expires_at } }}</span>
+      <span>
+        {{
+          'notifications.externalGroups.expiresAt' | t: { date: (result.expires_at | appDateTime) }
+        }}
+      </span>
     </p>
   }
 </form>

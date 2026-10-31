@@ -20,6 +20,17 @@
   overflow-x: auto;
 }
 
+.target-link {
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.target-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .reason-cell {
   overflow-wrap: anywhere;
 }

@@ -89,10 +89,16 @@ describe('NodeDraftStorage', () => {
     expect(storage.take(DRAFT.unitId)).toBeNull();
   });
 
-  it('says which course section waits for the draft', () => {
+  it('says which sections wait for the draft: its Courses section and its roadmap unit', () => {
     storage.save(DRAFT);
 
-    expect(storage.waitingCourseSectionId()).toBe(DRAFT.courseSectionId);
+    expect(storage.waitingSectionIds()).toEqual(['section-1', 'unit-1']);
+  });
+
+  it('points a unit of its own roadmap, without Courses section, at its roadmap unit', () => {
+    storage.save({ ...DRAFT, courseSectionId: '' });
+
+    expect(storage.waitingSectionIds()).toEqual(['unit-1']);
   });
 
   it('drops a draft whose node type is not one the editor knows', () => {
@@ -107,7 +113,7 @@ describe('NodeDraftStorage', () => {
   it('drops a draft whose difficulty is not one the editor knows', () => {
     sessionStorage.setItem(
       NODE_DRAFT_KEY,
-      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, difficulty: 'IMPOSSIBLE' } }),
+      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, difficulty: 'bad key!' } }),
     );
 
     expect(storage.take(DRAFT.unitId)).toBeNull();

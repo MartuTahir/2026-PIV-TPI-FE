@@ -219,7 +219,7 @@ export class GoalStudentCardComponent {
     if (type === 'SHIELD') return 'shield';
     if (type === 'BOOST_XP') return 'xp-boost';
     if (type === 'BOOST_COINS') return 'coins-boost';
-    return 'chest';
+    return g.benefitType === 'EXTERNAL' ? 'trophy' : 'chest';
   });
   readonly rewardDescription = computed(() => {
     const g = this.goal();

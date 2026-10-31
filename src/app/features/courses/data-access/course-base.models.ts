@@ -1,4 +1,10 @@
-import { CalibrationStatus } from './course-cohort.models';
+import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
+
+/** Maximum character length allowed for a course base short name / sigla. */
+export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 50;
+
+/** Maximum character length allowed for a course base full name. */
+export const COURSE_BASE_NAME_MAX_LENGTH = 100;
 
 /** Payload accepted by the Course Base creation endpoint. */
 export interface CreateCourseBaseRequest {
@@ -7,6 +13,17 @@ export interface CreateCourseBaseRequest {
   name: string;
   shortDescription?: string;
   longDescription?: string;
+}
+
+/**
+ * Payload of the Course Base edition (`PUT /course-base/{id}`). Every field is sent: an empty
+ * optional text clears it, and the institution cannot change.
+ */
+export interface UpdateCourseBaseRequest {
+  shortName: string;
+  name: string;
+  shortDescription: string;
+  longDescription: string;
 }
 
 /** Course Base returned by the courses microservice. */
@@ -19,6 +36,64 @@ export interface CourseBaseResponse {
   longDescription?: string;
   calibrationStatus?: CalibrationStatus;
   createdAt: string;
+  /** Only sent by the listing that includes inactive ones; a missing value means active. */
+  active?: boolean;
+}
+
+/** Which subjects the management screen shows. */
+export type CourseBaseStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
+
+/**
+ * Course of a subject as GET /course-base/{id}/course-cohorts lists it: any status but removed,
+ * the ones in use first. `settings` carries the display name of the course.
+ */
+export type CourseBaseCourse = Pick<
+  CourseCohortItem,
+  'id' | 'courseBaseName' | 'status' | 'startDate' | 'endDate' | 'settings'
+>;
+
+/** Whether a Course Base is active: older answers have no flag and only list active ones. */
+export function isCourseBaseActive(courseBase: CourseBaseResponse): boolean {
+  return courseBase.active !== false;
+}
+
+/**
+ * Keeps the subjects that match the status filter and the search, which looks at the name, the
+ * short name and the short description without telling accents or case apart.
+ */
+export function filterCourseBases(
+  courseBases: readonly CourseBaseResponse[],
+  status: CourseBaseStatusFilter,
+  query: string,
+): CourseBaseResponse[] {
+  const needle = searchKey(query);
+  return courseBases.filter(courseBase => {
+    const active = isCourseBaseActive(courseBase);
+    if (status === 'ACTIVE' && !active) return false;
+    if (status === 'INACTIVE' && active) return false;
+    if (!needle) return true;
+    return [courseBase.name, courseBase.shortName, courseBase.shortDescription].some(text =>
+      searchKey(text ?? '').includes(needle),
+    );
+  });
+}
+
+/** Active subjects first, then by name, so a reactivated one does not jump around. */
+export function sortCourseBases(courseBases: readonly CourseBaseResponse[]): CourseBaseResponse[] {
+  return [...courseBases].sort(
+    (a, b) =>
+      Number(isCourseBaseActive(b)) - Number(isCourseBaseActive(a)) ||
+      a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }),
+  );
+}
+
+/** Lower case without accents, so "Programación" matches "programacion". */
+function searchKey(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 /** Institution returned by the name lookup endpoint. */
