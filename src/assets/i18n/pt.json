@@ -9158,7 +9158,7 @@
       "blankValue": "Valor esperado da lacuna {{ number }}",
       "blankTolerance": "Margem (±) da lacuna {{ number }}",
       "pairTitle": "Par {{ number }}",
-      "sourceLine": "{{ name }} · pág. {{ page }}",
+      "sourcePage": "· pág. {{ page }}",
       "select": "Selecionar a pergunta {{ number }}",
       "moreActions": "Mais ações da pergunta {{ number }}"
     }

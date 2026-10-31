@@ -308,51 +308,7 @@ export type DraftQuestionAction =
           </div>
         }
 
-        <ng-template #aiCorrectionSwitch>
-          @if (asksAiCorrection()) {
-            <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
-            <generic-switch
-              [label]="'theoryForm.aiCorrectionLabel' | t"
-              [disabled]="busy()"
-              [checked]="aiCorrection()"
-              (checkedChange)="aiCorrectionChange.emit($event)"
-            />
-          }
-        </ng-template>
-
-        @if (!editing() && !compact()) {
-          <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
-        }
-
-        @if (!compact()) {
-          @if (q.source && sourceOpen()) {
-            <blockquote class="source" [id]="'source-' + q.id">{{ q.source.text }}</blockquote>
-          }
-          @if (editable() && !editing() && !regenerable()) {
-            <p class="hint">{{ 'theoretical.draftQuestion.limit' | t }}</p>
-          }
-        }
-      </div>
-
-      @if (compact()) {
-        <footer class="footer">
-          <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
-          <div class="actions">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [ariaLabel]="'theoretical.draftQuestion.undoApproval' | t: { number: q.position }"
-              [disabled]="busy()"
-              (click)="action.emit({ kind: 'review', status: 'PENDING' })"
-            >
-              {{ 'theoretical.draftQuestion.undo' | t }}
-            </generic-button>
-          </div>
-        </footer>
-      }
-
-      @if (!compact() && (q.source || (editable() && !editing()))) {
-        <footer class="footer">
+        <ng-template #sourceLine>
           @if (q.source; as source) {
             <!-- HU120: a quiet line, not a card; the warning stays in sight without opening it. -->
             <div class="source-line">
@@ -377,23 +333,85 @@ export type DraftQuestionAction =
                 [attr.aria-controls]="'source-' + q.id"
                 (click)="sourceOpen.set(!sourceOpen())"
               >
-                {{
-                  'theoretical.draftQuestion.sourceLine'
-                    | t: { name: source.documentName, page: source.pageNumber }
-                }}
+                <span class="source-name">{{ source.documentName }}</span>
+                <span class="source-page">
+                  {{ 'theoretical.draftQuestion.sourcePage' | t: { page: source.pageNumber } }}
+                </span>
               </button>
             </div>
           }
+        </ng-template>
+
+        <ng-template #aiCorrectionSwitch>
+          @if (asksAiCorrection()) {
+            <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
+            <generic-switch
+              [label]="'theoryForm.aiCorrectionLabel' | t"
+              [disabled]="busy()"
+              [checked]="aiCorrection()"
+              (checkedChange)="aiCorrectionChange.emit($event)"
+            />
+          }
+        </ng-template>
+
+        @if (!editing() && !compact() && !contained()) {
+          <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
+        }
+
+        @if ((!compact() || contained()) && q.source && sourceOpen()) {
+          <blockquote class="source" [id]="'source-' + q.id">{{ q.source.text }}</blockquote>
+        }
+        @if (!compact() && editable() && !editing() && !regenerable()) {
+          <p class="hint">{{ 'theoretical.draftQuestion.limit' | t }}</p>
+        }
+      </div>
+
+      @if (compact()) {
+        <footer class="footer">
+          <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
+          <!-- In the grid an approved card keeps the rows of the others, so a row of cards lines up. -->
+          @if (contained()) {
+            <ng-container [ngTemplateOutlet]="sourceLine" />
+          }
+          <div class="actions">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [ariaLabel]="'theoretical.draftQuestion.undoApproval' | t: { number: q.position }"
+              [disabled]="busy()"
+              (click)="action.emit({ kind: 'review', status: 'PENDING' })"
+            >
+              {{ 'theoretical.draftQuestion.undo' | t }}
+            </generic-button>
+          </div>
+        </footer>
+      }
+
+      @if (
+        !compact() &&
+        (q.source ||
+          (editable() && !editing()) ||
+          (contained() && !editing() && asksAiCorrection()))
+      ) {
+        <footer class="footer">
+          <!-- In a card of a fixed size it stays at one height, whatever the length of the content. -->
+          @if (contained() && !editing()) {
+            <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
+          }
+          <ng-container [ngTemplateOutlet]="sourceLine" />
           @if (editable() && !editing()) {
             <div class="actions">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="busy() || !regenerable()"
-                (click)="action.emit({ kind: 'regenerate' })"
-              >
-                {{ regenerateLabel() }}
-              </generic-button>
+              <!-- In a narrow card it waits in the menu, unless there is no menu to wait in. -->
+              @if (!contained() || q.generationFailed) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="busy() || !regenerable()"
+                  (click)="action.emit({ kind: 'regenerate' })"
+                >
+                  {{ regenerateLabel() }}
+                </generic-button>
+              }
               @if (q.reviewStatus !== 'DISCARDED') {
                 <generic-button
                   variant="ghost"
@@ -444,7 +462,7 @@ export type DraftQuestionAction =
                   [label]="'theoretical.draftQuestion.moreActions' | t: { number: q.position }"
                   [items]="menuItems()"
                   [disabled]="busy()"
-                  (itemSelect)="startEdit()"
+                  (itemSelect)="onMenuSelect($event)"
                 />
               }
             </div>
@@ -643,27 +661,45 @@ export type DraftQuestionAction =
         flex-basis: 100%;
       }
 
+      /* Held to the width of the card: a long file name is cut instead of pushing the actions out. */
       .question.contained .footer {
         flex-direction: column;
+        flex-wrap: nowrap;
         align-items: stretch;
-      }
-
-      .question.contained .footer:has(generic-switch) {
-        flex-direction: row;
-        align-items: center;
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
       }
 
       .question.contained .source-line {
         flex: none;
         flex-wrap: nowrap;
+        overflow: hidden;
+        max-width: 100%;
+      }
+
+      .question.contained .source-line > generic-icon {
+        flex: none;
       }
 
       .question.contained .source-toggle {
-        display: block;
-        overflow: hidden;
+        display: flex;
+        flex: 0 1 auto;
+        min-width: 0;
         max-width: 100%;
-        text-overflow: ellipsis;
         white-space: nowrap;
+      }
+
+      /* Only the name gives way: the page is what the professor looks for in the document. */
+      .question.contained .source-name {
+        overflow: hidden;
+        min-width: 0;
+        text-overflow: ellipsis;
+      }
+
+      .question.contained .source-page {
+        flex: none;
+        margin-inline-start: var(--space-1);
       }
 
       .question.contained .actions {
@@ -815,10 +851,27 @@ export class DraftQuestionCardComponent {
     return this.t('theoretical.draftQuestion.regenerate');
   });
 
-  /** What does not need to be at hand on every card: editing. */
+  /** What does not need to be at hand on every card: editing and, in a narrow card, regenerating. */
   protected readonly menuItems = computed<GenericMenuItem[]>(() => [
     { id: 'edit', label: this.t('theoretical.draftQuestion.edit') },
+    ...(this.contained()
+      ? [
+          {
+            id: 'regenerate',
+            label: this.regenerateLabel(),
+            disabled: !this.regenerable(),
+          },
+        ]
+      : []),
   ]);
+
+  protected onMenuSelect(item: GenericMenuItem): void {
+    if (item.id === 'regenerate') {
+      this.action.emit({ kind: 'regenerate' });
+      return;
+    }
+    this.startEdit();
+  }
 
   /** The letter of an option, as the student sees it. */
   protected letter(index: number): string {

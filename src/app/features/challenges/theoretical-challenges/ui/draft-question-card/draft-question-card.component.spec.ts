@@ -327,10 +327,133 @@ describe('DraftQuestionCardComponent (HU86)', () => {
       expect(backToPending()).toBeDefined();
     });
 
+    const renderContained = (value: DraftQuestion, courseHasAi = false): HTMLElement => {
+      render(value);
+      fixture.componentRef.setInput('contained', true);
+      fixture.componentRef.setInput('courseHasAi', courseHasAi);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const menu = (): GenericDropdown =>
+      fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+
+    it('leaves regenerating in the menu, so the actions fit in one line', () => {
+      const host = renderContained(question());
+
+      expect(host.querySelector('.actions')?.textContent).not.toContain('Regenerar');
+      expect(
+        menu()
+          .items()
+          .map(item => item.id),
+      ).toEqual(['edit', 'regenerate']);
+    });
+
+    it('regenerates from the menu, without opening the edition', () => {
+      renderContained(question());
+
+      menu().itemSelect.emit(
+        menu()
+          .items()
+          .find(item => item.id === 'regenerate')!,
+      );
+      fixture.detectChanges();
+
+      expect(actions).toEqual([{ kind: 'regenerate' }]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.edit')).toBeNull();
+    });
+
+    it('still edits from the menu', () => {
+      renderContained(question());
+
+      menu().itemSelect.emit(
+        menu()
+          .items()
+          .find(item => item.id === 'edit')!,
+      );
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.edit')).not.toBeNull();
+    });
+
+    it('disables regenerating in the menu when no regenerations are left', () => {
+      renderContained(question({ regenerationsLeft: 0 }));
+
+      expect(
+        menu()
+          .items()
+          .find(item => item.id === 'regenerate')?.disabled,
+      ).toBe(true);
+    });
+
+    it('keeps regenerating at hand on a question that failed to generate, which has no menu', () => {
+      const host = renderContained(question({ generationFailed: true }));
+
+      expect(host.querySelector('.actions')?.textContent).toContain('Regenerar');
+    });
+
+    it('keeps the AI correction out of the content, at the same height in every card', () => {
+      const host = renderContained(question({ type: 'OPEN_ANSWER' }), true);
+
+      expect(body().querySelector('generic-switch')).toBeNull();
+      expect(host.querySelector('.footer generic-switch')).not.toBeNull();
+    });
+
+    it('keeps the AI correction without a source or actions to share the footer with', () => {
+      render(question({ type: 'OPEN_ANSWER', source: undefined }), false);
+      fixture.componentRef.setInput('contained', true);
+      fixture.componentRef.setInput('courseHasAi', true);
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.footer generic-switch'),
+      ).not.toBeNull();
+    });
+
+    /** The rows of the footer, in order. */
+    const footerRows = (host: HTMLElement): string[] =>
+      [...host.querySelectorAll('.footer > *')].map(row =>
+        row.tagName === 'GENERIC-SWITCH' ? 'switch' : row.className.split(' ')[0],
+      );
+
+    it.each(['PENDING', 'APPROVED'] as const)(
+      'lays out the footer of a %s card with the same rows, so a row of the grid lines up',
+      reviewStatus => {
+        const host = renderContained(
+          question({ type: 'OPEN_ANSWER', options: undefined, reviewStatus }),
+          true,
+        );
+
+        expect(footerRows(host)).toEqual(['switch', 'source-line', 'actions']);
+      },
+    );
+
+    it('separates the file name, which is cut, from its page, which stays in sight', () => {
+      const host = renderContained(question());
+
+      expect(host.querySelector('.source-toggle .source-name')?.textContent).toBe('Apuntes.pdf');
+      expect(host.querySelector('.source-toggle .source-page')?.textContent?.trim()).toBe(
+        '· pág. 4',
+      );
+      expect(host.querySelector('.source-toggle')?.textContent?.trim()).toBe(
+        'Apuntes.pdf · pág. 4',
+      );
+    });
+
+    it('opens the source of an approved card too', () => {
+      const host = renderContained(question({ reviewStatus: 'APPROVED' }));
+
+      host.querySelector<HTMLButtonElement>('.source-toggle')?.click();
+      fixture.detectChanges();
+
+      expect(body().querySelector('.source')).not.toBeNull();
+    });
+
     it('keeps the whole text in the list, where it fits', () => {
       render(question({ reviewStatus: 'DISCARDED' }));
 
       const actions = (fixture.nativeElement as HTMLElement).querySelector('.actions');
+      expect(actions?.textContent).toContain('Regenerar');
       expect(actions?.textContent).toContain('Volver a pendiente');
       expect(actions?.textContent).not.toContain('Deshacer');
     });

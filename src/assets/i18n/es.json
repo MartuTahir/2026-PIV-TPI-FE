@@ -9265,7 +9265,7 @@
       "blankValue": "Valor esperado del espacio {{ number }}",
       "blankTolerance": "Margen (±) del espacio {{ number }}",
       "pairTitle": "Par {{ number }}",
-      "sourceLine": "{{ name }} · pág. {{ page }}",
+      "sourcePage": "· pág. {{ page }}",
       "select": "Seleccionar la pregunta {{ number }}",
       "moreActions": "Más acciones de la pregunta {{ number }}"
     }

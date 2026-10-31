@@ -9265,7 +9265,7 @@
       "blankValue": "Expected value of blank {{ number }}",
       "blankTolerance": "Margin (±) of blank {{ number }}",
       "pairTitle": "Pair {{ number }}",
-      "sourceLine": "{{ name }} · p. {{ page }}",
+      "sourcePage": "· p. {{ page }}",
       "select": "Select question {{ number }}",
       "moreActions": "More actions for question {{ number }}"
     }
