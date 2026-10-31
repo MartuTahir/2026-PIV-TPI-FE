@@ -51,6 +51,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewOwnWallet',
     'respondSurveys',
     'viewOwnAttempts',
+    'answerTheoreticalAttempts',
+    'reviewOwnTheoreticalAttempts',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
@@ -74,6 +76,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'writeTheoreticalQuizzes',
     'correctTheoreticalAnswers',
     'resolveTheoreticalIntegrity',
+    'generateQuestions',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
@@ -332,6 +335,29 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('honors a ready permission snapshot that denies challenge authoring', () => {
     expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
+
+  it('opens the question generator to a professor holding the generation write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.generation.write']).can('generateQuestions'),
+    ).toBe(true);
+  });
+
+  it('honors a ready permission snapshot that denies the question generator', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('generateQuestions')).toBe(false);
+  });
+
+  it('keeps the question generator closed to an ADMIN pack that holds the generation code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['llm.generation.write']).can('generateQuestions'),
+    ).toBe(false);
+  });
+
+  it('splits answering a theoretical attempt from reviewing it', () => {
+    const reader = permissionsFor('STUDENT', 'ready', ['theoretical-challenge.attempt.read']);
+
+    expect(reader.can('reviewOwnTheoreticalAttempts')).toBe(true);
+    expect(reader.can('answerTheoreticalAttempts')).toBe(false);
   });
 
   it('lets an ADMIN edit another ADMIN', () => {
