@@ -4292,8 +4292,7 @@
         "notAuthenticated": "Você precisa fazer login para continuar.",
         "passwordChanged": "Sua senha foi atualizada. Faça login com a nova.",
         "onboarded": "Você concluiu o onboarding. Faça login de novo para continuar."
-      },
-      "platformOrganizationHelp": "Você faz parte de uma organização? Entre pelo endereço da sua organização, por exemplo /o/tup."
+      }
     },
     "verify": {
       "title": "Verifique sua identidade",

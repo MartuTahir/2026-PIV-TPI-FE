@@ -4258,7 +4258,6 @@
     "login": {
       "title": "Sign in to TPI 2026",
       "subtitle": "Continue with your institutional email.",
-      "platformOrganizationHelp": "If you belong to an organization, sign in from its address, for example /o/tup.",
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",

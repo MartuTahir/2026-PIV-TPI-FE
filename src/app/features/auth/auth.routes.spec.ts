@@ -197,7 +197,7 @@ describe('AUTH_ROUTES', () => {
     expect(result).toBeInstanceOf(UrlTree);
     if (!(result instanceof UrlTree)) throw new Error('The anonymous route should redirect');
     expect(router.serializeUrl(result)).toBe(
-      '/platform/login?reason=not-authenticated&returnUrl=%2Fdashboard',
+      '/platform/login?returnUrl=%2Fdashboard',
     );
   });
 });
