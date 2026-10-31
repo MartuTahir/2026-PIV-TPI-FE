@@ -9548,7 +9548,7 @@
         "alertsAndThresholds": {
           "title": "Alerts and monitoring thresholds",
           "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
-          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
+          "step2": "By default, enabled thresholds are measured every 15 minutes. With no duration, the alert is triggered on the first measurement outside the range. With a duration, it is triggered only when a later measurement is still outside the range and that time has passed since the first one. If the value comes back into the range, or you save, disable or delete the threshold, the count starts over.",
           "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
         }
       },
@@ -9601,14 +9601,13 @@
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
           "noLimit": "Set at least one limit (minimum or maximum).",
-          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15.",
-          "durationCannotClear": "The duration of an existing threshold cannot be removed; enter a value in minutes."
+          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15."
         },
         "editImmutableTitle": "Threshold rule",
         "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold.",
         "durationLabel": "Duration (minutes)",
         "durationPlaceholder": "Optional (e.g. 60)",
-        "durationHint": "Must be at least 15 and a multiple of 15."
+        "durationHint": "Optional. At least 15, in multiples of 15. Blank: activate on the first measurement outside the range."
       },
       "notifyModal": {
         "title": "Notify at-risk students",

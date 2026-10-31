@@ -9548,7 +9548,7 @@
         "alertsAndThresholds": {
           "title": "Alertas y umbrales de monitoreo",
           "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
-          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
+          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Sin duración, la alerta se dispara en la primera medición fuera del rango. Con duración, se dispara recién cuando una medición posterior sigue fuera del rango y ya pasó ese tiempo desde la primera. Si el valor vuelve al rango, o si guardás, deshabilitás o eliminás el umbral, la cuenta empieza de nuevo.",
           "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
         }
       },
@@ -9601,14 +9601,13 @@
           "maxNegative": "El valor máximo no puede ser negativo.",
           "maxPercent": "El porcentaje máximo no puede superar el 100%.",
           "noLimit": "Debés especificar al menos un límite (mínimo o máximo).",
-          "durationMinMultiple": "La duración debe ser de al menos 15 minutos y múltiplo de 15.",
-          "durationCannotClear": "No se puede quitar la duración de un umbral existente; ingresá un valor en minutos."
+          "durationMinMultiple": "La duración debe ser de al menos 15 minutos y múltiplo de 15."
         },
         "editImmutableTitle": "Regla del umbral",
         "editImmutableBody": "El indicador y el curso definen a qué aplica la métrica y no se pueden modificar en un umbral existente. Si necesitás cambiarlos, podés crear un nuevo umbral.",
         "durationLabel": "Duración (minutos)",
         "durationPlaceholder": "Opcional (ej. 60)",
-        "durationHint": "Debe ser al menos 15 y múltiplo de 15."
+        "durationHint": "Opcional. Mínimo 15, en múltiplos de 15. Vacío: se activa en la primera medición fuera del rango."
       },
       "notifyModal": {
         "title": "Notificar alumnos en riesgo",

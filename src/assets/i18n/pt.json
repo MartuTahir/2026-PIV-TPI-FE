@@ -9548,7 +9548,7 @@
         "alertsAndThresholds": {
           "title": "Alertas e limites de monitoramento",
           "step1": "Um limiar fixa o intervalo aceitável de um indicador. Se vale para toda a plataforma, é medido em cada curso separadamente.",
-          "step2": "Por padrão, os limites ativados são medidos a cada 15 minutos. Se um valor estiver fora do intervalo, um alerta será acionado para esse curso.",
+          "step2": "Por padrão, os limites ativados são medidos a cada 15 minutos. Sem duração, o alerta é acionado na primeira medição fora do intervalo. Com duração, ele só é acionado quando uma medição posterior continua fora do intervalo e esse tempo já passou desde a primeira. Se o valor voltar ao intervalo, ou se você salvar, desativar ou excluir o limite, a contagem recomeça.",
           "step3": "O alerta fica Ativo enquanto o valor continuar fora da faixa e passa sozinho a Inativo quando volta. «Notificar alunos» aparece uma vez por alerta, nos ativos de um curso."
         }
       },
@@ -9601,14 +9601,13 @@
           "maxNegative": "O valor máximo não pode ser negativo.",
           "maxPercent": "A porcentagem máxima não pode superar 100%.",
           "noLimit": "Você deve especificar pelo menos um limite (mínimo ou máximo).",
-          "durationMinMultiple": "A duração deve ser de pelo menos 15 minutos e múltiplo de 15.",
-          "durationCannotClear": "Não é possível remover a duração de um limite existente; informe um valor em minutos."
+          "durationMinMultiple": "A duração deve ser de pelo menos 15 minutos e múltiplo de 15."
         },
         "editImmutableTitle": "Regra do limite",
         "editImmutableBody": "O indicador e o curso definem a que se aplica a métrica e não podem ser modificados em um limite existente. Se precisar alterá-los, você pode criar um novo limite.",
         "durationLabel": "Duração (minutos)",
         "durationPlaceholder": "Opcional (ex. 60)",
-        "durationHint": "Deve ser pelo menos 15 e múltiplo de 15."
+        "durationHint": "Opcional. Mínimo de 15, em múltiplos de 15. Vazio: ativar na primeira medição fora do intervalo."
       },
       "notifyModal": {
         "title": "Notificar alunos em risco",
