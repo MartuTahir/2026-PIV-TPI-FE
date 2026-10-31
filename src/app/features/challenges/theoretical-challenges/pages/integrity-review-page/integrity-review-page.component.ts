@@ -240,10 +240,7 @@ export class IntegrityReviewPageComponent {
     this.service.page.set(0);
   }
   protected challengeTitle(challengeId: string | null): string {
-    return (
-      (challengeId ? this.service.challengeTitles().get(challengeId) : undefined) ??
-      this.i18n.t('integrity.untitledChallenge')
-    );
+    return this.service.titleOf(challengeId) ?? this.i18n.t('integrity.untitledChallenge');
   }
   protected countLabel(key: string, count: number): string {
     return this.i18n.t(`${key}.${count === 1 ? 'one' : 'many'}`, { count });

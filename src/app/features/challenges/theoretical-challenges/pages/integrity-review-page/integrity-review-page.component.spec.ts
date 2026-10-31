@@ -45,6 +45,8 @@ describe('IntegrityReviewPageComponent', () => {
     cohortId,
     challengeTitles,
     filterTitles: challengeTitles,
+    titleOf: (id: string | null): string | undefined =>
+      id ? challengeTitles().get(id) : undefined,
   };
   beforeEach(() => {
     TestBed.configureTestingModule({

@@ -296,7 +296,8 @@ export class IntegrityReviewDetailPageComponent {
     // Writing is the professor's of the course with write access, in the course of the link: the context
     // singleton may hold another one.
     const cohortId = this.cohortId();
-    if (!cohortId) return !this.cohortContext.cohort() || this.cohortContext.canWrite();
+    // Without a course in the link the context singleton says nothing about this alert: the back decides.
+    if (!cohortId) return true;
     return this.cohortContext.cohort()?.id === cohortId && this.cohortContext.canWrite();
   });
   protected readonly orderedQuestions = computed(() =>
@@ -374,6 +375,8 @@ export class IntegrityReviewDetailPageComponent {
   constructor() {
     effect(() => {
       const cohortId = this.cohortId();
+      // The titles of the course's quizzes (a co-teacher's too) are read for the course of the link.
+      untracked(() => this.review.cohortId.set(cohortId));
       if (cohortId) untracked(() => this.cohortContext.loadCohort(cohortId));
     });
     // Inside a course the crumb above the page is that course's review, with the filter it was opened with.
@@ -499,10 +502,7 @@ export class IntegrityReviewDetailPageComponent {
     });
   }
   protected challengeTitle(challengeId: string | null): string {
-    return (
-      (challengeId ? this.review.challengeTitles().get(challengeId) : undefined) ??
-      this.i18n.t('integrity.untitledChallenge')
-    );
+    return this.review.titleOf(challengeId) ?? this.i18n.t('integrity.untitledChallenge');
   }
   protected flagCountLabel(count: number): string {
     return this.i18n.t(`integrity.flagCount.${count === 1 ? 'one' : 'many'}`, { count });

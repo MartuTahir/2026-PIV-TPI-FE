@@ -4,7 +4,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { Component, signal } from '@angular/core';
+import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -215,6 +215,8 @@ describe('ComposeQuizPageComponent', () => {
             cohort: signal({ id: courseCohortId }),
             canWrite: signal(true),
             membership: signal(null),
+            isLoading: signal(false),
+            error: signal(null),
             loadCohort: vi.fn(),
           },
         },
@@ -1790,7 +1792,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
       );
-      expect(reload).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
       expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
     });
@@ -1952,7 +1953,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.submitting()).toBe(false);
       expect(page.selected()).toEqual([]);
       pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
-      expect(reload).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     });
 
@@ -2366,6 +2366,30 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.pointsImpactCount()).toBeNull();
       page.confirmPoints();
       expect(updatePoints).not.toHaveBeenCalled();
+    });
+
+    it('says read only only once the course of the link has answered', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      const context = TestBed.inject(CohortContextFacade) as unknown as {
+        cohort: WritableSignal<{ id: string } | null>;
+        canWrite: WritableSignal<boolean>;
+        isLoading: WritableSignal<boolean>;
+      };
+      context.canWrite.set(false);
+      context.cohort.set(null);
+      context.isLoading.set(true);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Cuestionario de solo lectura',
+      );
+
+      context.isLoading.set(false);
+      context.cohort.set({ id: courseCohortId });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Cuestionario de solo lectura',
+      );
     });
 
     it('opens each conflict form empty and closes it on cancel', async () => {

@@ -433,6 +433,18 @@ export class ComposeQuizPageComponent {
   private readonly loadedChallenge = computed(() =>
     this.challenge.hasValue() ? this.challenge.value() : undefined,
   );
+  /**
+   * Whether the course of the link has answered, so "read only" is a fact and not the instant before the
+   * course loads (the context is empty until then). Without a course there is nothing to wait for.
+   */
+  readonly courseContextReady = computed(() => {
+    const courseId = this.courseCohortId();
+    if (!courseId) return true;
+    return (
+      !this.cohortContext.isLoading() &&
+      (this.cohortContext.cohort()?.id === courseId || !!this.cohortContext.error())
+    );
+  });
   readonly canWriteQuiz = computed(() => {
     const challenge = this.loadedChallenge();
     if (this.isEditing() && (!challenge || challenge.status === 'ARCHIVED')) {
@@ -1746,7 +1758,6 @@ export class ComposeQuizPageComponent {
     this.saveSubscription = this.contentCatalog.updatePoints(contentId, items).subscribe({
       next: () => {
         this.submitting.set(false);
-        this.contentCatalog.reload();
         if (this.challengeId()?.trim() !== challengeId) return;
         this.leaveWith(
           this.router.navigateByUrl(context.returnUrl ?? '/challenges/theoretical/quizzes'),
@@ -1800,7 +1811,6 @@ export class ComposeQuizPageComponent {
       next: () => {
         this.deactivating.set(false);
         this.challenge.reload();
-        this.contentCatalog.reload();
       },
       error: () => {
         this.deactivating.set(false);
@@ -1952,7 +1962,6 @@ export class ComposeQuizPageComponent {
       .subscribe({
         next: () => {
           this.submitting.set(false);
-          this.contentCatalog.reload();
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
           // Opened from a roadmap node editor: back to the course, which links it to the node.

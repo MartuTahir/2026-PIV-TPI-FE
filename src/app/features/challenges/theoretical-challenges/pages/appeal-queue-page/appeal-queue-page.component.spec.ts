@@ -38,7 +38,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
   const service = {
-    pending: { value: pending, isLoading, error },
+    pending: { value: pending, hasValue: () => pending() !== undefined, isLoading, error },
     count: { value: signal(undefined) },
     resolve: vi.fn(),
     reload: vi.fn(),

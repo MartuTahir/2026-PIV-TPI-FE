@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { inlineErrors } from '../../data-access/challenge-error-message';
@@ -9,7 +9,6 @@ import {
   ComposeContentRequest,
   ComposeQuestionRequest,
   ComposedContent,
-  ContentPage,
   ChallengeHistoryEntry,
   ContentPointsImpact,
   DeactivationCheck,
@@ -35,45 +34,14 @@ export const CONTENTS_PATH = '/theoretical-challenge/contents';
 export const contentByChallengeEndpoint = (challengeId: string): string =>
   `${CONTENTS_PATH}/by-challenge/${challengeId}`;
 
-/** Page size used while there is no pager control in "Mis cuestionarios". */
-const DEFAULT_PAGE_SIZE = 20;
-
-/**
- * Builds the endpoint that lists the professor's own contents.
- * @param page the page to fetch, from 0
- * @param size how many contents per page
- * @returns the paginated listing endpoint
- */
-export const contentsEndpoint = (page: number, size: number, cohortId?: string): string =>
-  `${CONTENTS_PATH}?page=${page}&size=${size}${cohortId ? `&cohortId=${encodeURIComponent(cohortId)}` : ''}`;
-
 /**
  * Access to "Mis cuestionarios": the professor's own composed contents.
  *
- * The listing is a declarative `httpResource`, reactive to the page signal.
  * Composing a content is an imperative mutation, so it stays an Observable.
  */
 @Injectable({ providedIn: 'root' })
 export class ContentCatalogService {
   private readonly httpService = inject(HttpGenericService);
-  private readonly pageIndex = signal(0);
-  /**
-   * The course the listing is about, set by the screen from its URL. It is not read from the context
-   * singleton, which keeps the last course visited: without a course the listing is the one with no course.
-   */
-  readonly cohortId = signal<string | undefined>(undefined);
-
-  /** The current page of the professor's own contents. */
-  readonly page = this.httpService.resource<ContentPage>(() => ({
-    url: contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE, this.cohortId()),
-    context: inlineErrors(),
-  }));
-
-  /** Refetches the current page, e.g. right after composing a new content. */
-  reload(): void {
-    this.page.reload();
-  }
-
   /**
    * Composes a new content from the professor's own bank (HU60 CA2/CA3).
    * @param challengeId the engine challenge this content belongs to (HU64)

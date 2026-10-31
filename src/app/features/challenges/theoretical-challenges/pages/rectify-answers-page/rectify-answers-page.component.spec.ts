@@ -343,7 +343,12 @@ describe('RectifyAnswersPageComponent', () => {
     ]);
     TestBed.overrideProvider(AppealQueueService, {
       useValue: {
-        pending: { value: pending, isLoading: signal(false), error: signal(undefined) },
+        pending: {
+          value: pending,
+          hasValue: () => pending() !== undefined,
+          isLoading: signal(false),
+          error: signal(undefined),
+        },
         reload: vi.fn(),
       },
     });

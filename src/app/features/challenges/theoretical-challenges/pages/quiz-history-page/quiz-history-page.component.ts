@@ -173,7 +173,8 @@ export class QuizHistoryPageComponent implements OnInit {
         this.context.membership()?.courseCohortId === this.courseCohortId()) &&
       this.context.canWrite() &&
       this.permissions.can('writeTheoreticalQuizzes') &&
-      !(this.challenge.hasValue() && this.challenge.value()?.status === 'ARCHIVED'),
+      this.challenge.hasValue() &&
+      this.challenge.value()?.status !== 'ARCHIVED',
   );
   /** Who can edit the quiz in the course: the history names them, it only holds their ids. */
   private readonly editors = EDITOR_ROLES.map(role =>
@@ -292,7 +293,6 @@ export class QuizHistoryPageComponent implements OnInit {
       next: () => {
         this.restoring.set(false);
         this.history.reload();
-        this.catalog.reload();
       },
       error: () => {
         this.restoring.set(false);

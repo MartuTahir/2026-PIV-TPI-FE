@@ -68,7 +68,7 @@
     }
   }
 
-  @if (!canWriteQuiz() && (!isEditing() || editLoad() === 'ready')) {
+  @if (!canWriteQuiz() && courseContextReady() && (!isEditing() || editLoad() === 'ready')) {
     <generic-callout tone="info" [title]="'myQuiz.readOnly.title' | t">
       <p>{{ 'myQuiz.readOnly.description' | t }}</p>
       @if (currentContentId(); as contentId) {

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HttpGenericService } from '../../../../core/http';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 
-import { CONTENTS_PATH, ContentCatalogService, contentsEndpoint } from './content-catalog.service';
+import { CONTENTS_PATH, ContentCatalogService } from './content-catalog.service';
 
 describe('ContentCatalogService', () => {
   const post = vi.fn();
@@ -32,12 +32,6 @@ describe('ContentCatalogService', () => {
   };
 
   const ITEMS = [{ itemVersionId: 10, order: 1, points: 100 }];
-
-  it('consulta el catálogo por cohorte', () => {
-    expect(contentsEndpoint(0, 20, 'curso-1')).toBe(
-      `${CONTENTS_PATH}?page=0&size=20&cohortId=curso-1`,
-    );
-  });
 
   it('envía solo versión y puntajes al endpoint de puntos e impacto', () => {
     const catalog = service();

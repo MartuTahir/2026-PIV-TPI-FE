@@ -104,7 +104,7 @@ export class AppealQueuePageComponent {
   protected readonly pending = this.service.pending;
   protected readonly items = computed(() => {
     const contentId = this.contentId();
-    const all = this.pending.value() ?? [];
+    const all = this.pending.hasValue() ? (this.pending.value() ?? []) : [];
     return contentId ? all.filter(appeal => appeal.contentId === contentId) : all;
   });
 

@@ -44,11 +44,13 @@ export class IntegrityReviewService {
     () => OWN_THEORETICAL_CHALLENGES_PATH,
   );
 
-  /** Challenge id to its current title; empty while the engine has not answered. */
+  /** Challenge id to its current title; empty while the engine has not answered (or when it failed). */
   readonly challengeTitles = computed(
     () =>
       new Map(
-        (this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge.title]),
+        (this.challenges.hasValue() ? (this.challenges.value()?.content ?? []) : []).map(
+          challenge => [challenge.id, challenge.title],
+        ),
       ),
   );
 
@@ -73,6 +75,17 @@ export class IntegrityReviewService {
         .map((column): [string, string] => [column.challengeId, column.title]),
     );
   });
+
+  /**
+   * The title of a challenge to name an alert: the professor's own list first, then the quizzes of the course
+   * (a co-teacher's is only there).
+   * @param challengeId the challenge of the alert
+   * @returns its title, or undefined when neither list knows it
+   */
+  titleOf(challengeId: string | null): string | undefined {
+    if (!challengeId) return undefined;
+    return this.challengeTitles().get(challengeId) ?? this.filterTitles().get(challengeId);
+  }
 
   detail(evaluationId: () => string): HttpResourceRef<IntegrityReviewDetail | undefined> {
     return this.http.resource<IntegrityReviewDetail>(() => {

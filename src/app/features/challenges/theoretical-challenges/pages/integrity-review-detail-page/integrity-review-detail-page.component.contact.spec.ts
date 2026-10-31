@@ -83,6 +83,9 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
   const reload = vi.fn();
   const service = {
     challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
+    cohortId: signal(''),
+    titleOf: (id: string | null): string | undefined =>
+      id === 'challenge-1' ? 'Parcial de Java' : undefined,
     detail: vi.fn(() => ({
       value: detail,
       isLoading: signal(false),
