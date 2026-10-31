@@ -28053,13 +28053,16 @@
     },
     "side": {
       "tags": {
-        "title": "Popular tags"
+        "title": "Popular tags",
+        "error": "We could not load the tags."
       },
       "unanswered": {
-        "title": "Help a classmate"
+        "title": "Help a classmate",
+        "error": "We could not load the unanswered questions."
       },
       "featured": {
-        "title": "Featured"
+        "title": "Featured",
+        "error": "We could not load the featured posts."
       }
     },
     "management": {

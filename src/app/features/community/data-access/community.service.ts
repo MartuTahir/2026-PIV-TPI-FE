@@ -204,8 +204,8 @@ export class CommunityService {
   }
 
   /**
-   * The most used tags of a cohort (the backend sends at most 20, by usage). The side column hides
-   * the block when it fails.
+   * The most used tags of a cohort (the backend sends at most 20, by usage). The side column shows
+   * the failure in that block.
    *
    * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
    * @returns Resource with the tags.
@@ -223,8 +223,8 @@ export class CommunityService {
   }
 
   /**
-   * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
-   * block when it fails.
+   * A few posts of the whole community (no forum) for one tab, for the side column. Each block shows
+   * its own failure.
    *
    * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle. It may add
    *   a forum and an `authorScope` of `'students'`, which drops the posts written by staff.

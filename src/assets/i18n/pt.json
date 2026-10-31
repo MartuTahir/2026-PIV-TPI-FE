@@ -28186,13 +28186,16 @@
     },
     "side": {
       "tags": {
-        "title": "Tags populares"
+        "title": "Tags populares",
+        "error": "Não foi possível carregar as tags."
       },
       "unanswered": {
-        "title": "Ajude um colega"
+        "title": "Ajude um colega",
+        "error": "Não foi possível carregar as perguntas sem resposta."
       },
       "featured": {
-        "title": "Destacadas"
+        "title": "Destacadas",
+        "error": "Não foi possível carregar as publicações destacadas."
       }
     },
     "management": {

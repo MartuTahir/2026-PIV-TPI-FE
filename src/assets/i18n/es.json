@@ -28053,13 +28053,16 @@
     },
     "side": {
       "tags": {
-        "title": "Etiquetas populares"
+        "title": "Etiquetas populares",
+        "error": "No pudimos cargar las etiquetas."
       },
       "unanswered": {
-        "title": "Ayudá a un compañero"
+        "title": "Ayudá a un compañero",
+        "error": "No pudimos cargar las preguntas sin responder."
       },
       "featured": {
-        "title": "Destacadas"
+        "title": "Destacadas",
+        "error": "No pudimos cargar las publicaciones destacadas."
       }
     },
     "management": {
