@@ -35,6 +35,7 @@ import {
   Forum,
 } from '../../data-access/community.models';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
@@ -1349,6 +1350,61 @@ describe('ThreadPageComponent', () => {
 
     it('keeps the generic text when the cause is unknown', async () => {
       expect(await calloutText(new Error('Network error'))).toContain('No se pudo cargar');
+    });
+  });
+
+  describe('when the cohort failed to load', () => {
+    const openThread = async (): Promise<HTMLElement> => {
+      store.setError('community.errorState');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const retryButton = (root: HTMLElement): HTMLButtonElement =>
+      [...root.querySelectorAll<HTMLButtonElement>('.thread-cohort-error button')].find(
+        button => button.textContent.trim() === 'Reintentar',
+      )!;
+
+    it('warns when the cohort failed to load', async () => {
+      const root = await openThread();
+
+      const notice = root.querySelector('.thread-cohort-error generic-callout');
+      expect(notice?.textContent).toContain('No se pudo cargar');
+      expect(root.querySelector('.thread-main-card')).not.toBeNull();
+    });
+
+    it('shows no notice when the cohort loaded', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.thread-cohort-error')).toBeNull();
+    });
+
+    it('retries the cohort without reloading the thread', async () => {
+      const retry = vi
+        .spyOn(TestBed.inject(CommunityCohortLoader), 'retry')
+        .mockImplementation(() => undefined);
+      const root = await openThread();
+      communityService.getPostThread.mockClear();
+
+      retryButton(root).click();
+
+      expect(retry).toHaveBeenCalledWith('c-100', null);
+      expect(communityService.getPostThread).not.toHaveBeenCalled();
+    });
+
+    it('moves focus to the post when retrying', async () => {
+      vi.spyOn(TestBed.inject(CommunityCohortLoader), 'retry').mockImplementation(() =>
+        store.setError(null),
+      );
+      const root = await openThread();
+
+      retryButton(root).click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(root.querySelector('.thread-main-card'));
     });
   });
 
