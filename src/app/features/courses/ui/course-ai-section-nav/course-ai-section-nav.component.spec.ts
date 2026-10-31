@@ -1,15 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CourseAiSectionNavComponent } from './course-ai-section-nav.component';
-
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
 
 describe('CourseAiSectionNavComponent', () => {
   it('links the sections in order and shows all sections when AI is disabled or enabled', () => {
@@ -21,9 +17,6 @@ describe('CourseAiSectionNavComponent', () => {
         provideRouter([]),
         { provide: CohortContextFacade, useValue: { cohort } },
       ],
-    }).overrideComponent(CourseAiSectionNavComponent, {
-      remove: { imports: [CourseAiSettingsComponent] },
-      add: { imports: [SettingsStub] },
     });
     const fixture = TestBed.createComponent(CourseAiSectionNavComponent);
     fixture.componentRef.setInput('cohortId', 'cohort-1');

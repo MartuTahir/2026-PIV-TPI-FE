@@ -14,6 +14,7 @@ import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { MyKeysConsumptionComponent } from '../my-keys-consumption/my-keys-consumption.component';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
 
 /** Course models and personal providers for the teacher; administrators manage platform models. */
@@ -23,6 +24,7 @@ import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.compo
     CourseAiPanelComponent,
     GenericSkeleton,
     CourseAiSectionNavComponent,
+    CourseAiSettingsComponent,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
     MyKeysConsumptionComponent,

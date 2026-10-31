@@ -16,8 +16,7 @@ import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
-import { CourseAiSettingsComponent } from '../../ui/course-ai-settings/course-ai-settings.component';
-import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.component';
 
 @Component({ selector: 'app-course-ai-settings', template: '' })
@@ -81,7 +80,7 @@ describe('CohortAiSettingsPageComponent', () => {
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me', role }) } },
       ],
     });
-    TestBed.overrideComponent(CourseAiSectionNavComponent, {
+    TestBed.overrideComponent(CohortAiSettingsPageComponent, {
       remove: { imports: [CourseAiSettingsComponent] },
       add: { imports: [SettingsStub] },
     });

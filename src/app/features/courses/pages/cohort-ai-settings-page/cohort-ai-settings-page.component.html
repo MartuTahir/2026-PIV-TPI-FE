@@ -6,6 +6,7 @@
 
   @if (scope(); as courseScope) {
     @if (courseScope.kind === 'course') {
+      <app-course-ai-settings />
       <app-course-ai-section-nav [cohortId]="courseScope.courseId" [active]="section" />
     }
     @if (section === 'providers') {

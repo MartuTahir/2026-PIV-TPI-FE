@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { CourseAiSettingsComponent } from '../ui/course-ai-settings/course-ai-settings.component';
+import { CourseAiSettingsComponent } from '../pages/course-ai-settings/course-ai-settings.component';
 import { CohortContextFacade } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';

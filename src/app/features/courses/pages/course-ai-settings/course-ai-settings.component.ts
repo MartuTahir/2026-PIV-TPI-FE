@@ -10,7 +10,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericConfirmModal, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiUnsavedChangesRegistry } from '../../data-access/course-ai-unsaved-changes.guard';
@@ -21,6 +21,7 @@ import { CohortFacade } from '../../data-access/cohort.facade';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { configurationErrorMessage } from '../../data-access/cohort-configuration-error';
+import { CourseAiSettingsFormComponent } from '../../ui/course-ai-settings-form/course-ai-settings-form.component';
 
 function preferenceSwitch(cohortId: () => string | undefined, saved: () => boolean) {
   return linkedSignal<{ id: string | undefined; saved: boolean }, boolean>({
@@ -35,12 +36,11 @@ function preferenceSwitch(cohortId: () => string | undefined, saved: () => boole
 /** Edits the saved course AI preferences and keeps the shared cohort context in sync. */
 @Component({
   selector: 'app-course-ai-settings',
-  imports: [GenericButton, GenericCallout, GenericConfirmModal, GenericSwitch, TPipe],
+  imports: [CourseAiSettingsFormComponent, GenericConfirmModal, TPipe],
   templateUrl: './course-ai-settings.component.html',
-  styleUrl: './course-ai-settings.component.css',
+  styles: ':host { display: block; }',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
 })
 export class CourseAiSettingsComponent {
   protected readonly facade = inject(CohortContextFacade);

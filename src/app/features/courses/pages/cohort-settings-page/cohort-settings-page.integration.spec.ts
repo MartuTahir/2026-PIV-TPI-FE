@@ -21,7 +21,7 @@ import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
-import { CourseAiSettingsComponent } from '../../ui/course-ai-settings/course-ai-settings.component';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CohortParametersPageComponent } from '../cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 import { isDisclosureOpen } from '../../../../testing/disclosure.testing';

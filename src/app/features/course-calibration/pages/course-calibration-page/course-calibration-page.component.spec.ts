@@ -17,8 +17,7 @@ import {
   FakeResource,
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import { CourseAiSettingsComponent } from '../../../courses/ui/course-ai-settings/course-ai-settings.component';
-import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiSettingsComponent } from '../../../courses/pages/course-ai-settings/course-ai-settings.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   CourseCalibrationRunsService,
@@ -65,7 +64,7 @@ describe('CourseCalibrationPageComponent', () => {
         { provide: PermissionsService, useValue: { can: (): boolean => canSeeAiGovernance } },
       ],
     });
-    TestBed.overrideComponent(CourseAiSectionNavComponent, {
+    TestBed.overrideComponent(CourseCalibrationPageComponent, {
       remove: { imports: [CourseAiSettingsComponent] },
       add: { imports: [SettingsStub] },
     });

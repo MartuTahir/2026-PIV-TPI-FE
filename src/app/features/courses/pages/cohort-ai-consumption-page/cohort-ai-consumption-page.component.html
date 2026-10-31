@@ -6,6 +6,7 @@
     [description]="t('description')"
   />
   @if (navigationCohortId(); as cohort) {
+    <app-course-ai-settings />
     <app-course-ai-section-nav [cohortId]="cohort" active="consumption" />
   }
   @if (aiEnabled()) {

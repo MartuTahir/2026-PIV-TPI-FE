@@ -9,8 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import { CourseAiSettingsComponent } from '../../ui/course-ai-settings/course-ai-settings.component';
-import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
@@ -82,7 +81,7 @@ describe('CohortAiCreditsPageComponent', () => {
         },
       ],
     })
-      .overrideComponent(CourseAiSectionNavComponent, {
+      .overrideComponent(CohortAiCreditsPageComponent, {
         remove: { imports: [CourseAiSettingsComponent] },
         add: { imports: [SettingsStub] },
       })

@@ -8,8 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import { CourseAiSettingsComponent } from '../../ui/course-ai-settings/course-ai-settings.component';
-import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type {
@@ -91,7 +90,7 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
         { provide: CourseAiConsumptionService, useValue: service },
       ],
     })
-      .overrideComponent(CourseAiSectionNavComponent, {
+      .overrideComponent(CohortAiConsumptionPageComponent, {
         remove: { imports: [CourseAiSettingsComponent] },
         add: { imports: [SettingsStub] },
       })
@@ -177,7 +176,7 @@ describe('CohortAiConsumptionPageComponent with disabled AI', () => {
         },
       ],
     })
-      .overrideComponent(CourseAiSectionNavComponent, {
+      .overrideComponent(CohortAiConsumptionPageComponent, {
         remove: { imports: [CourseAiSettingsComponent] },
         add: { imports: [SettingsStub] },
       })

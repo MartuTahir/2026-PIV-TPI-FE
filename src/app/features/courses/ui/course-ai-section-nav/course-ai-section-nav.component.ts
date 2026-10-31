@@ -4,7 +4,6 @@ import { Router, RouterLink } from '@angular/router';
 import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 
 /** The seven sections of a course's AI area. */
 export type CourseAiSection =
@@ -13,9 +12,8 @@ export type CourseAiSection =
 /** Navigates between the course AI sections with links that preserve browser history. */
 @Component({
   selector: 'app-course-ai-section-nav',
-  imports: [CourseAiSettingsComponent, GenericNavTabs, GenericNavTabLink, RouterLink],
+  imports: [GenericNavTabs, GenericNavTabLink, RouterLink],
   template: `
-    <app-course-ai-settings />
     <generic-nav-tabs [items]="items()" [activeId]="active()" [navLabel]="navLabel()">
       <ng-template genericNavTabLink let-item let-active="active">
         <a

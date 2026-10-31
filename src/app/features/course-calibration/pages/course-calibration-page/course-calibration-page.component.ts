@@ -8,6 +8,7 @@ import { GenericButtonStyle, GenericSkeleton } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiSettingsComponent } from '../../../courses/pages/course-ai-settings/course-ai-settings.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CalibrationRunsTabComponent } from './calibration-runs-tab/calibration-runs-tab.component';
 import { GoldenSetVersionsTabComponent } from './golden-set-versions-tab/golden-set-versions-tab.component';
@@ -30,6 +31,7 @@ const TABS: readonly CalibrationTab[] = ['calibration', 'rubric', 'golden-set'];
     GenericButtonStyle,
     GenericSkeleton,
     CourseAiSectionNavComponent,
+    CourseAiSettingsComponent,
     GoldenSetVersionsTabComponent,
     RubricVersionsTabComponent,
     RouterLink,

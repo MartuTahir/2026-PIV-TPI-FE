@@ -28,6 +28,7 @@
   </header>
 
   @if (courseId(); as id) {
+    <app-course-ai-settings />
     <app-course-ai-section-nav [cohortId]="id" [active]="activeTab()" />
     <div class="panel">
       @switch (activeTab()) {
