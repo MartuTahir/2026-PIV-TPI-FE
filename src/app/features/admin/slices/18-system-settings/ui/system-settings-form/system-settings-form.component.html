@@ -349,6 +349,7 @@
                 </div>
               </header>
 
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
               @let gitLinkField = gitLink();
               @if (gitLinkField.status === 'ready') {
                 <div class="switch-field">
@@ -421,6 +422,7 @@
               </div>
             </header>
 
+            <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
             @let trustedDevicesField = trustedDevices();
             @if (trustedDevicesField.status === 'ready') {
               <!-- An error takes the place of the hint, so the field never grows when it shows one. -->
@@ -759,6 +761,7 @@
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
                 <dd>
+                  <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
                   @let trustedDevicesPreview = preview().trustedDevices;
                   @if (trustedDevicesPreview === null) {
                     —
@@ -821,6 +824,7 @@
                 >
                   {{ 'admin.settings.actions.discard' | t }}
                 </generic-button>
+                <!-- ui-review: the only primary of the preview; the Git card has its own, saved by its own flow. -->
                 <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
                   {{
                     (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t
