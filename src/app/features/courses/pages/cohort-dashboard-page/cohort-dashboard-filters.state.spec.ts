@@ -30,20 +30,30 @@ describe('createCohortDashboardFilters', () => {
   };
 
   const rosterMock = {
-    getRoster: vi.fn().mockReturnValue({
-      hasValue: () => true,
-      value: () => ({ students: [] }),
-      isLoading: () => false,
-      error: () => undefined,
-    }),
+    students: vi.fn().mockReturnValue(of([])),
   };
 
   const studentServiceMock = {
-    studentRead: vi.fn().mockReturnValue({
+    xpTimelineResource: vi.fn().mockReturnValue({
       hasValue: () => false,
       value: () => undefined,
       isLoading: () => false,
       error: () => undefined,
+      reload: vi.fn(),
+    }),
+    attendanceHistoryResource: vi.fn().mockReturnValue({
+      hasValue: () => false,
+      value: () => undefined,
+      isLoading: () => false,
+      error: () => undefined,
+      reload: vi.fn(),
+    }),
+    attendanceSettingsResource: vi.fn().mockReturnValue({
+      hasValue: () => false,
+      value: () => undefined,
+      isLoading: () => false,
+      error: () => undefined,
+      reload: vi.fn(),
     }),
   };
 

@@ -434,7 +434,7 @@ export function formatRelativeTime(
 /**
  * Maps participant enrollment/assignment status string to accessible GenericBadge tone and the
  * i18n key of its label (an unknown status is returned as is).
- * Acceptance criteria requirement: tone must be 'green' | 'gold' | 'neutral'.
+ * Acceptance criteria requirement: tone must be 'success' | 'gold' | 'neutral'.
  */
 export function getParticipantStatusBadge(status: string | null | undefined): {
   tone: 'success' | 'gold' | 'neutral';

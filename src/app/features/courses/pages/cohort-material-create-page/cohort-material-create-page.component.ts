@@ -7,7 +7,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { contentErrorMessage } from '../../data-access/course-content-error';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { type CourseContentDraft } from '../../data-access/course-content.models';
+import {
+  CONTENT_URL_MAX_LENGTH,
+  type CourseContentDraft,
+  validateExternalUrl,
+} from '../../data-access/course-content.models';
 import {
   type ExternalContentFormValue,
   SectionResourcesEditorComponent,
@@ -37,7 +41,17 @@ export class CohortMaterialCreatePageComponent {
   }
 
   publishExternal(value: ExternalContentFormValue): void {
-    this.publish({ type: value.type, title: value.title.trim(), url: value.externalUrl });
+    const title = value.title.trim();
+    if (!title) {
+      this.requestError.set(this.i18n.t('courses.sectionSettings.titleRequired'));
+      return;
+    }
+    const urlError = validateExternalUrl(value.externalUrl);
+    if (urlError) {
+      this.requestError.set(this.i18n.t(urlError, { maxLength: CONTENT_URL_MAX_LENGTH }));
+      return;
+    }
+    this.publish({ type: value.type, title, url: value.externalUrl });
   }
 
   goBack(): void {

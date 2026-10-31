@@ -72,7 +72,6 @@ describe('AttendanceStatusesEditorComponent', () => {
     fieldValue(id: string, field: string): string;
     colorOf(id: string): string;
     onActive(id: string, active: boolean): void;
-    onRemove(id: string): void;
   }
 
   function asProtected(target: AttendanceStatusesEditorComponent): ProtectedStatusesEditor {
@@ -106,7 +105,7 @@ describe('AttendanceStatusesEditorComponent', () => {
     let removedId = '';
     component.remove.subscribe(id => (removedId = id));
 
-    asProtected(component).onRemove('stat-custom');
+    component.remove.emit('stat-custom');
     expect(removedId).toBe('stat-custom');
   });
 });

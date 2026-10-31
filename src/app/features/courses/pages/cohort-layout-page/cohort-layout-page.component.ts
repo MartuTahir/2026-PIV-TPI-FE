@@ -57,17 +57,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
 
-function safeResourceValue<T>(resource: { value?: () => T } | undefined): T | undefined {
-  if (!resource || typeof resource.value !== 'function') {
-    return undefined;
-  }
-  try {
-    return resource.value();
-  } catch {
-    return undefined;
-  }
-}
-
 @Component({
   selector: 'app-cohort-layout-page',
   standalone: true,
@@ -272,7 +261,9 @@ export class CohortLayoutPageComponent {
 
   // `value()` throws while the resource is in error: no assigned ids are known then.
   readonly assignedIds = computed(() =>
-    toCourseCohortProfessorsPaginatedResponse(safeResourceValue(this.rosterResource))
+    toCourseCohortProfessorsPaginatedResponse(
+      this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
+    )
       .data.filter(professor => professor.activo !== false)
       .map(professor => professor.professorId),
   );
@@ -411,7 +402,7 @@ export class CohortLayoutPageComponent {
     this.assignmentError.set('');
 
     const existingProfessors = toCourseCohortProfessorsPaginatedResponse(
-      safeResourceValue(this.rosterResource),
+      this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
     ).data;
 
     const requests = payload.professorIds.map(id => {
