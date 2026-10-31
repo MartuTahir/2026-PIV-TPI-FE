@@ -2316,6 +2316,32 @@ describe('ComposeQuizPageComponent', () => {
       expect(sent?.content.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
     });
 
+    it('sends back the question pool of the quiz, so replacing it keeps the draw', async () => {
+      const [first, second] = savedQuiz.questions;
+      loadForEdit.mockReturnValue(
+        of({
+          challengeId,
+          openAttempts: 0,
+          submittedAttempts: 0,
+          content: {
+            ...savedQuiz,
+            questions: [
+              { ...first, drawRule: 1 },
+              { ...second, drawRule: 1 },
+            ],
+            drawRules: [{ rule: 1, drawCount: 1 }],
+          },
+        }),
+      );
+      await startEditing();
+
+      page.save();
+
+      const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
+      expect(sent?.content.items.map(item => item.drawRule)).toEqual([1, 1]);
+      expect(sent?.content.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
+    });
+
     it('guarda solo los puntajes por /points después de consultar el impacto', async () => {
       loadForEdit.mockReturnValue(loaded());
       await startEditing();
