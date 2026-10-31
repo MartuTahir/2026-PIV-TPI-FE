@@ -137,7 +137,6 @@ export interface CourseChannelMessage {
       [class.message--pending]="isPending()"
       [class.message--with-menu]="hasMenu()"
       [class.message--poll]="message().kind === 'POLL'"
-      [class.message--agent]="message().agent"
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
     >
       <div class="message__meta">

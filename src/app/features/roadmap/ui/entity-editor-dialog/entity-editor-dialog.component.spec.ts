@@ -670,6 +670,26 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Video externo');
   });
 
+  it('keeps only the published resource id when saving an external video node', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.title.set('Video de la clase');
+    component.setMaterialSource('video');
+    component.externalUrl.set('https://www.youtube.com/watch?v=abc123');
+    component.submitExternalResource();
+
+    const result = saved();
+    expect(result.contentId).toBe(PUBLISHED_CONTENT.id);
+    expect(result.url).toBe('');
+  });
+
   it('does not offer HTML pages when creating a cohort-level material without a Courses section', async () => {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;

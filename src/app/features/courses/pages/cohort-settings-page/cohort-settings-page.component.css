@@ -134,29 +134,3 @@ p {
     text-align: left;
   }
 }
-
-.activation-readiness-desc {
-  margin-bottom: 0.5rem;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.activation-readiness-list {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-small);
-}
-
-.readiness-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--tpi-text-secondary);
-}
-
-.readiness-item.is-valid {
-  color: var(--tpi-text);
-}

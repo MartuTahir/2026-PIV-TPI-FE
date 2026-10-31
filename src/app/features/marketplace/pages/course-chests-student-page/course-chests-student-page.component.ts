@@ -158,7 +158,14 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                       [size]="32"
                     />
                     <span class="won-text">
-                      {{ 'marketplace.chests.student.youWon' | t: { name: prize.rewardName } }}
+                      @if (lifeNotCredited()) {
+                        {{
+                          'marketplace.chests.student.lifeNotCredited'
+                            | t: { name: prize.rewardName }
+                        }}
+                      } @else {
+                        {{ 'marketplace.chests.student.youWon' | t: { name: prize.rewardName } }}
+                      }
                     </span>
                   </div>
                 } @else if (confirmedPendingPrize()) {
@@ -318,6 +325,12 @@ export class CourseChestsStudentPageComponent {
   readonly spinning = signal(false);
   readonly round = signal<ChestSpinRound | null>(null);
   readonly wonPrize = signal<OrderChestReward | null>(null);
+  /** The student had every life when the chest was opened: a life prize cannot be credited. */
+  private readonly livesFullAtOpen = signal(false);
+  /** The drawn life was lost to the lives cap (`LIFE_PRIZE_AT_CAP`), so it is not a win. */
+  readonly lifeNotCredited = computed(
+    () => this.wonPrize()?.itemType === 'LIFE' && this.livesFullAtOpen(),
+  );
   readonly confirmedPendingPrize = signal<string | null>(null);
   readonly announcement = signal('');
 
@@ -377,6 +390,8 @@ export class CourseChestsStudentPageComponent {
     this.purchasing.set(true);
     this.wonPrize.set(null);
     this.confirmedPendingPrize.set(null);
+    const account = this.headerData.accountOf(this.courseId());
+    this.livesFullAtOpen.set(!!account && account.currentLives >= account.maxLives);
 
     const idempotencyKey = this.purchaseKeys.get(chest.chestId) ?? generateUuidV4();
     this.purchaseKeys.set(chest.chestId, idempotencyKey);
@@ -495,10 +510,12 @@ export class CourseChestsStudentPageComponent {
     const prizeName = prize.rewardName ?? ('name' in prize ? prize.name : '');
     const rarityLabel = this.i18n.t(`marketplace.chests.rarity.${prize.rarity}`);
     this.announcement.set(
-      this.i18n.t('marketplace.chests.student.announcementWon', {
-        name: prizeName,
-        rarity: rarityLabel,
-      }),
+      this.lifeNotCredited()
+        ? this.i18n.t('marketplace.chests.student.lifeNotCredited', { name: prizeName })
+        : this.i18n.t('marketplace.chests.student.announcementWon', {
+            name: prizeName,
+            rarity: rarityLabel,
+          }),
     );
 
     this.headerData.reloadAccount();

@@ -356,7 +356,7 @@
       "COURSE_SECTION_NESTING_NOT_ALLOWED": "Subsections can be nested up to {{ max }} levels.",
       "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "You cannot change your own role or remove yourself from the course.",
       "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Your role does not allow that change on this participant.",
-      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active lead professor.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active person in charge: a Manager or a Professor with edit access.",
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
       "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
@@ -7142,7 +7142,24 @@
           "hourLabel": "Hour",
           "minuteLabel": "Minutes"
         },
-        "viewLabel": "Auctions view"
+        "viewLabel": "Auctions view",
+        "bids": {
+          "title": "Bids",
+          "empty": "Nobody has bid on this auction yet.",
+          "error": "We could not load the bids.",
+          "retry": "Retry",
+          "student": "Student",
+          "amount": "Amount",
+          "placedAt": "Date and time",
+          "statusHeader": "Status",
+          "status": {
+            "WINNING": "Winning",
+            "ACTIVE": "Current",
+            "REPLACED": "Replaced",
+            "WITHDRAWN": "Withdrawn",
+            "UNKNOWN": "No status"
+          }
+        }
       },
       "time": {
         "dayUnit": "d",
@@ -7273,6 +7290,7 @@
           "descriptionLabel": "Description",
           "descriptionPlaceholder": "Briefly explain what this chest offers...",
           "priceLabel": "Price in coins",
+          "pricePlaceholder": "e.g. 150",
           "showProbabilitiesLabel": "Show probabilities to students",
           "showProbabilitiesHint": "Students will be able to see the probability of each prize before opening the chest.",
           "weightsSectionTitle": "Rarity weights",
@@ -7427,6 +7445,7 @@
         "limitReached": "You reached the allowed purchase limit for this period.",
         "spinning": "Drawing reward...",
         "youWon": "You won: {{ name }}!",
+        "lifeNotCredited": "You drew {{ name }}, but it could not be credited: you already have the maximum lives.",
         "emptyTitle": "No chests available",
         "emptyDescription": "The professor has not published any chests for this course yet.",
         "errorTitle": "Error loading chests",
@@ -8056,8 +8075,12 @@
       "loading": "Loading voice note…",
       "loadFailed": "We could not load the voice note. Try again.",
       "missing": "The voice note is no longer available.",
+      "play": "Play voice note",
+      "pause": "Pause voice note",
       "playerLabel": "Voice note player, {{ time }}",
       "previewLabel": "Play the recorded voice note",
+      "previewPlay": "Play the recorded voice note",
+      "previewPause": "Pause the recorded voice note",
       "noPlayer": "Your browser cannot play voice notes.",
       "errorTitle": "The voice note cannot be sent",
       "errors": {
@@ -13834,7 +13857,45 @@
         "REJECTED": "The coin hold was rejected"
       }
     },
-    "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
+    "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list.",
+    "history": {
+      "title": "Purchase history",
+      "hint": "Who bought what and when. Filter by person or by item to see how much they spent and how many units they bought.",
+      "filters": {
+        "student": "Person",
+        "item": "Item",
+        "sort": "Sort by",
+        "allStudents": "Everyone",
+        "allItems": "All items",
+        "clear": "Clear filters",
+        "optionWithCoins": "{{ label }} · {{ coins }} coins"
+      },
+      "sort": {
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "mostCoins": "Most coins first",
+        "fewestCoins": "Fewest coins first"
+      },
+      "totals": {
+        "orders": "Purchases",
+        "units": "Units",
+        "coins": "Coins spent"
+      },
+      "columns": {
+        "purchasedAt": "Date and time",
+        "student": "Person",
+        "item": "Item",
+        "units": "Units",
+        "coins": "Coins"
+      },
+      "chestItem": "Chest: {{ name }}",
+      "empty": "No purchases in this period yet.",
+      "noMatch": "No purchase matches the filters.",
+      "error": "We could not load the purchase history.",
+      "pager": {
+        "noun": "purchases"
+      }
+    }
   },
   "ranking": {
     "groups": {
@@ -15472,9 +15533,11 @@
       "creating": "Creating...",
       "submit": "Create subject",
       "errors": {
-        "shortNameLength": "The short name can have up to 50 characters.",
+        "shortNameLength": "The short name can have up to 20 characters.",
         "nameRequired": "The name is required.",
-        "nameLength": "The name can have up to 200 characters."
+        "nameLength": "The name can have up to 100 characters.",
+        "shortDescriptionLength": "The short description can have up to 255 characters.",
+        "longDescriptionLength": "The long description can have up to 4000 characters."
       }
     },
     "options": {
@@ -15904,8 +15967,8 @@
       "clonedTitle": "Course cloned",
       "activatedTitle": "Course activated",
       "activateErrorTitle": "Couldn't activate the course",
-      "activateHelpAi": "Check the roster and the calibration before trying again.",
-      "activateHelp": "Check the roster before trying again.",
+      "activateHelpAi": "Check that the AI calibration is still approved before trying again.",
+      "activateHelp": "Select “Activate course” to review the requirements and try again.",
       "archivedTitle": "Course archived",
       "archivedBody": "The course is now archived and read-only.",
       "archiveErrorTitle": "Couldn't archive the course",
@@ -15919,11 +15982,10 @@
       "requirementState": {
         "met": "Done",
         "unmet": "Missing",
-        "checking": "Checking…",
-        "unknown": "Couldn't check"
+        "checking": "Checking…"
       },
       "requirements": {
-        "roster": "The roster must have at least one active student.",
+        "saved": "The settings have no unsaved changes.",
         "calibration": "The AI calibration must be approved."
       },
       "activate": "Activate course",
@@ -15933,7 +15995,6 @@
       "aiSwitch": "Use AI",
       "aiBlocked": "To activate the course, the AI calibration must be approved.",
       "aiBlockedActive": "To enable AI in an active course, the AI calibration must be approved.",
-      "activateUnsaved": "Save or discard your changes before activating the course.",
       "aiEnabled": "AI enabled",
       "aiDisabled": "AI disabled",
       "authoringSwitch": "Allow AI practical authoring",
@@ -15941,8 +16002,7 @@
       "authoringNeedsAiHint": "Authoring is saved; to use it, turn on the course AI.",
       "activateModalTitle": "Activate course",
       "activateModalSubtitle": "This enables the course and generates its invitation code.",
-      "activateQuestionAi": "Do you confirm the roster and calibration are ready to activate",
-      "activateQuestion": "Do you confirm the roster is ready to activate",
+      "activateQuestion": "Do you confirm you want to activate",
       "activatingAria": "Activating course",
       "activating": "Activating...",
       "confirmActivation": "Confirm activation",
@@ -15957,7 +16017,7 @@
       "readOnlyAccess": "You have read-only access to this course: you can view its settings, but not change them.",
       "activationErrors": {
         "forbidden": "You don't have permission to activate this course. Only the Manager and professors with edit permission can do it.",
-        "conflict": "The course doesn't meet the requirements to be activated yet: it must be a Draft, have at least one active student in the roster and, if it uses AI, an approved calibration.",
+        "conflict": "The course doesn't meet the requirements to be activated yet: it must be a Draft and, if it uses AI, have an approved calibration.",
         "generic": "Couldn't activate the course. Try again in a few minutes."
       },
       "configErrors": {
@@ -16056,17 +16116,7 @@
         "cancel": "Keep editing"
       },
       "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
-      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active.",
-      "activationReadiness": {
-        "title": "Activation readiness status",
-        "description": "Review the conditions before setting this cohort to Active.",
-        "datesValid": "Course date range configured",
-        "datesInvalid": "Valid start and end dates are required",
-        "calibrationApproved": "AI calibration approved",
-        "calibrationPending": "AI calibration pending approval",
-        "calibrationNotRequired": "AI calibration not required (AI disabled)",
-        "rosterInfo": "Student roster (optional to activate)"
-      }
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
       "identification": "Identification",
@@ -16544,7 +16594,12 @@
         "CARD": "Card",
         "BANNER": "Featured banner",
         "COMPACT": "Compact"
-      }
+      },
+      "editorMode": "Editor mode",
+      "modeVisual": "Visual",
+      "modeCode": "HTML Code",
+      "htmlCode": "HTML Code",
+      "codeHelp": "Write HTML code directly (tags like <button>, <div>, tables and styles)."
     },
     "resourcesEditor": {
       "title": "Section resources",
@@ -16779,7 +16834,10 @@
       "filtersTitle": "Participant filters",
       "filtersDone": "Done",
       "activeAndPendingFilter": "Active and pending",
-      "pendingFilter": "Pending"
+      "pendingFilter": "Pending",
+      "bulkSelected": "{{ count }} selected",
+      "bulkClear": "Deselect all",
+      "bulkAria": "Bulk participant actions"
     },
     "participantsTable": {
       "paginationNoun": "participants",
@@ -16811,7 +16869,9 @@
       },
       "reactivate": "Reactivate participant",
       "reactivateAria": "Reactivate {{ name }}",
-      "rowActionsAria": "Actions for {{ name }}"
+      "rowActionsAria": "Actions for {{ name }}",
+      "selectAllAria": "Select all participants on this page",
+      "selectRowAria": "Select {{ name }}"
     },
     "roster": {
       "title": "Course roster",
@@ -22120,6 +22180,9 @@
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
     "removeConfirm": "Delete node",
+    "removeNodeWithResourceConfirmLead": "The node and its attached material will be deleted. Students will stop seeing it and it cannot be recovered from here.",
+    "removeNodeWithResourceConfirmAria": "Confirm deleting the node and its material {{ name }}",
+    "removeNodeWithResourceConfirm": "Delete node and material",
     "editHtml": "Edit code",
     "editHtmlAria": "Edit the HTML code of «{{ name }}»"
   },
@@ -25879,13 +25942,11 @@
       },
       "join": {
         "step1Title": "1. Check your invitations",
-        "step1Desc": "On the Invitations tab you will see the Telegram group and the Discord server of each course you are in.",
+        "step1Desc": "On the Invitations tab you will see the Telegram group of each course you are in.",
         "step2Title": "2. Join Telegram",
         "step2Desc": "Accept opens Telegram and sends your request to join. Your teacher approves it in the group.",
-        "step3Title": "3. Join Discord",
-        "step3Desc": "Accept opens Discord and you enter the course server.",
-        "step4Title": "4. Your grades do not go to the group",
-        "step4Desc": "Joining the group does not send your grades or private messages there. To receive them yourself, link your chat in Channel settings."
+        "step3Title": "3. Your grades do not go to the group",
+        "step3Desc": "Joining the group does not send your grades or private messages there. To receive them yourself, link your chat in Channel settings."
       },
       "telegram": {
         "step1Title": "1. Create the course group",
@@ -26334,7 +26395,7 @@
         "okButtonEmpty": "Create",
         "cancel": "Cancel"
       },
-      "importDialog": {
+      "importDrawer": {
         "title": "Import tests from file",
         "help": "Load many tests at once using a .json or .csv file. Each row defines name, {{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility. No ID required: the system assigns it. If you provide a ref and that test already exists, it updates instead of duplicating so you can re-import the file safely.",
         "downloadJson": "Download JSON template",
@@ -29970,7 +30031,7 @@
       "createErrorTitle": "We could not create the organization",
       "allowedDomainsLabel": "Allowed email domains",
       "nameTooLong": "The name can be up to 160 characters.",
-      "title": "Organization management",
+      "title": "Organizations",
       "createAction": "Create organization",
       "slug": "Organization identifier",
       "suspendConfirmTitle": "Suspend {{name}}?",
@@ -30005,6 +30066,8 @@
       "allowedDomainsDescription": "Restrict new organization accounts and invitations to these exact email domains. Leave blank to allow any domain.",
       "emailInvalid": "Enter a valid email address.",
       "listErrorDescription": "Check your connection and try again.",
+      "incompleteTitle": "Incomplete list",
+      "incompleteDescription": "Showing {{ shown }} of {{ total }} records: the search does not include the rest.",
       "courseVocabulary": "Here, Course is a specific teaching group and Subject is the academic unit shared by courses.",
       "createNotFound": "We could not find the create service. Return to the list and try again.",
       "forbiddenDescription": "Your account does not have the required permission. Ask a platform administrator for access.",
@@ -30033,7 +30096,33 @@
       "createConflict": "That identifier or email is already in use. Review the details and try different values.",
       "firstPage": "Return to the first page",
       "slugInvalid": "The identifier must be 3 to 40 characters: lowercase letters, numbers and hyphens, not starting with a hyphen.",
-      "detailErrorTitle": "We could not load the details"
+      "detailErrorTitle": "We could not load the details",
+      "table": {
+        "organization": "Organization",
+        "status": "Status",
+        "createdAt": "Created",
+        "search": "Search by name or identifier"
+      },
+      "detail": {
+        "data": "Data",
+        "edit": "Edit",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "saved": "Changes saved.",
+        "fixFields": "Check the highlighted fields before saving."
+      },
+      "emailTooLong": "Use up to 255 characters.",
+      "allowedDomainsTooMany": "You can add up to 100 domains.",
+      "filters": {
+        "status": "Status",
+        "all": "All",
+        "active": "Active",
+        "suspended": "Suspended",
+        "search": "Search",
+        "clearSearch": "Clear search",
+        "noResultsTitle": "No results",
+        "noResultsDescription": "Try another search or clear the filters."
+      }
     },
     "permissions": {
       "includedPermissions": "Included permissions",
@@ -30056,7 +30145,8 @@
         "caption": "Account effective permissions",
         "expand": "Show details",
         "collapse": "Hide details",
-        "details": "Details"
+        "details": "Details",
+        "actions": "Actions"
       },
       "deletePack": "Delete pack",
       "noDirectPermissions": "There are no direct permissions or denials.",
@@ -30105,6 +30195,26 @@
         "accessExceptions": {
           "step1": "Rules for this account that add or block permissions beyond those inherited from its role and packs.",
           "title": "Access exceptions"
+        },
+        "defaultPack": {
+          "title": "Default pack",
+          "step1": "It is the pack that new accounts of a role receive.",
+          "step2": "Accounts that already exist do not change."
+        },
+        "basePack": {
+          "title": "Base pack",
+          "step1": "It is a factory pack: it ships with the platform and cannot be deleted.",
+          "step2": "If you change it, the change only applies to your organization and you can restore it to factory."
+        },
+        "organizationBasePacks": {
+          "title": "Organization base packs",
+          "step1": "They are the factory packs every organization starts with.",
+          "step2": "A change here reaches every organization that did not customize that pack."
+        },
+        "managePacks": {
+          "title": "Manage packs",
+          "step1": "A pack is a set of permissions that can be assigned to an account.",
+          "step2": "From here you see the existing packs, create new ones and edit your own."
         }
       },
       "keyLabel": "Identifier",
@@ -30244,10 +30354,99 @@
       "unknownPermissionLabel": "Permission description unavailable",
       "effectTooltip": "Grant enables this permission for the account; Deny blocks it even when it comes from a role or pack; Reset removes the exception.",
       "createPack": "Create pack",
-      "packNameUnavailable": "Unnamed pack"
+      "packNameUnavailable": "Unnamed pack",
+      "browser": {
+        "searchLabel": "Search permission",
+        "searchPlaceholder": "Search across all permissions",
+        "showCodes": "Show codes",
+        "hideCodes": "Hide codes",
+        "areas": "Areas",
+        "areaActive": "{{ count }} of {{ total }} active",
+        "areaCount": "{{ count }} permissions in this area",
+        "selectAll": "Select all",
+        "clearAll": "Clear all",
+        "whatItAllows": "What it allows: {{ permission }}"
+      },
+      "view": {
+        "managePacks": "Manage packs",
+        "basePacksLink": "Organization base packs",
+        "backToRoles": "Back to roles",
+        "backToPacks": "Back to packs",
+        "rolesGroup": "Role",
+        "roleSummary": "{{ count }} permissions in {{ areas }} areas",
+        "packsHeading": "Packs",
+        "packsTotal": "{{ count }} in total",
+        "typeBase": "Base",
+        "typeCustom": "Custom",
+        "modified": "Modified",
+        "none": "None",
+        "viewDetail": "View detail",
+        "actionsFor": "Actions for {{ name }}",
+        "detailClose": "Close detail",
+        "includedCount": "Included permissions · {{ count }}",
+        "createdFromLabel": "Start from",
+        "createdFromEmpty": "Empty (no permissions)",
+        "factoryNote": "This is a base pack: your changes are saved as a customization of your organization and can be restored to factory.",
+        "adminNote": "The permissions that manage packs and access are not shown because this pack always keeps them.",
+        "selectedCount": "{{ count }} permissions selected",
+        "selectedCountOne": "1 permission selected",
+        "createTitle": "Create pack",
+        "editTitle": "Edit {{ name }}",
+        "saveBusy": "Saving…",
+        "tableColumns": {
+          "pack": "Pack",
+          "description": "Description",
+          "type": "Type",
+          "default": "Default for",
+          "permissions": "Permissions"
+        },
+        "filterAll": "All",
+        "searchPacks": "Search pack by name or key",
+        "emptyTable": "No pack matches the filters.",
+        "defaultAny": "Default for: any",
+        "createdFromHint": "Pick a pack to copy its permissions and adjust them, or leave it empty to start from scratch.",
+        "packData": "Pack details",
+        "permissionsTitle": "Permissions",
+        "defaultForLabel": "Default for",
+        "lockedNote": "Locked permissions are not enabled for your account, so you cannot include them in a pack."
+      },
+      "toasts": {
+        "packCreated": "Pack created.",
+        "packUpdated": "Pack saved.",
+        "packDeleted": "Pack deleted.",
+        "packReset": "Pack restored to factory.",
+        "defaultSet": "Default pack updated.",
+        "required": "Fill in the name, the key and at least one permission.",
+        "duplicateKey": "A pack with that key already exists.",
+        "failed": "We could not complete the action.",
+        "tooLong": "The key allows up to 60 characters and the name up to 120.",
+        "descriptionTooLong": "The description allows up to 500 characters."
+      },
+      "account": {
+        "addPack": "Add pack",
+        "summary": "{{ active }} active permissions · {{ exceptions }} exceptions",
+        "onlyExceptions": "Exceptions only",
+        "lockedTitle": "This account cannot be edited",
+        "lockedDescription": "It is the only active platform super administrator account: if it lost a permission, the platform would have no super administrator.",
+        "removePack": "Remove pack",
+        "removePackAria": "Remove the pack {{ name }}",
+        "removePackTitle": "Remove the pack {{ name }}?",
+        "removePackDescription": "The account will stop receiving this pack's permissions. Manual exceptions are kept.",
+        "packAdded": "Pack added.",
+        "packRemoved": "Pack removed.",
+        "updated": "Permissions updated.",
+        "pending": "{{ count }} unsaved changes",
+        "pendingOne": "1 unsaved change"
+      },
+      "validation": {
+        "required": "Fill in this field.",
+        "keyTooLong": "Use up to 60 characters.",
+        "nameTooLong": "Use up to 120 characters.",
+        "descriptionTooLong": "Use up to 500 characters."
+      }
     },
     "basePacks": {
-      "title": "Base packs",
+      "title": "Organization base packs",
       "subtitle": "The permissions each role starts with in every organization.",
       "scopeTitle": "Scope of a change",
       "scopeDescription": "Adding or removing a permission changes the base pack of every organization that did not customize it. Administrator and Organization admin change together. New registry permissions are added once on their own: if you remove one, it does not come back.",
@@ -30285,7 +30484,19 @@
           "ADDED": "Added",
           "REMOVED": "Removed",
           "SEEDED": "Seeded"
-        }
+        },
+        "open": "View history",
+        "back": "Back to base packs",
+        "search": "Search by permission or person",
+        "columns": {
+          "action": "Action",
+          "permission": "Permission",
+          "pack": "Pack",
+          "person": "Person",
+          "date": "Date"
+        },
+        "allActions": "All",
+        "allPacks": "All packs"
       },
       "errors": {
         "generic": "We could not save the change. Check your connection and try again.",
@@ -30293,6 +30504,19 @@
         "wrongScope": "That permission does not belong to this pack: platform permissions only go to the platform pack.",
         "locked": "That permission cannot be removed: without it nobody could manage packs or access again.",
         "denied": "You are not allowed to edit the base packs."
+      },
+      "draft": {
+        "willAdd": "Will be added",
+        "willRemove": "Will be removed",
+        "count": "{{ count }} unsaved changes",
+        "countOne": "1 unsaved change",
+        "discard": "Discard",
+        "save": "Save changes",
+        "confirm": "Save changes",
+        "reviewTitle": "Review before saving",
+        "region": "Unsaved changes",
+        "discarded": "Changes discarded.",
+        "saved": "Changes saved."
       }
     },
     "platformAccounts": {
@@ -30340,7 +30564,7 @@
       "listDescription": "Manage the status and permissions of each account.",
       "defaultPackDescription": "The default pack {{ pack }} will be used when the account is created.",
       "description": "Manage accounts that can access the platform console.",
-      "createTitle": "Create a super administrator",
+      "createTitle": "Create a platform account",
       "duplicateEmail": "An account already uses this email address.",
       "superAdmin": "Platform super administrator",
       "actionFailed": "We could not apply the change",
@@ -30359,7 +30583,15 @@
       "emailLabel": "Email",
       "firstNamesLabel": "First name",
       "lastNamesRequired": "Enter a last name.",
-      "errorDescription": "Check your connection and try again."
+      "errorDescription": "Check your connection and try again.",
+      "table": {
+        "email": "Email",
+        "status": "Status",
+        "createdAt": "Created",
+        "search": "Search by email"
+      },
+      "nameTooLong": "Use up to 100 characters.",
+      "emailTooLong": "Use up to 255 characters."
     },
     "domains": {
       "confirmDescription": "{{ count }} active accounts use email addresses that would fall outside the new list. Existing accounts will not be changed.",
@@ -30373,7 +30605,8 @@
       "errors": {
         "required": "Enter at least one full domain.",
         "invalid": "Enter valid domains without @, URLs, or wildcards.",
-        "server": "The server rejected the list. Correct the domains and try again."
+        "server": "The server rejected the list. Correct the domains and try again.",
+        "tooMany": "You can add up to 100 domains."
       },
       "unrestrictedTitle": "There is no domain restriction",
       "preview": "Preview impact",
@@ -30401,7 +30634,15 @@
       "saveError": "Check the values and try again.",
       "title": "Organization",
       "unrestrictedDescription": "Emails from any domain are accepted.",
-      "editTitle": "Edit allowed domains"
+      "editTitle": "Edit allowed domains",
+      "alreadyAdded": "That domain was already in the list.",
+      "addedOne": "Domain added.",
+      "addedMany": "{{ count }} domains added.",
+      "removed": "{{ domain }} was removed.",
+      "statusRestricted": "Restricted · {{ count }}",
+      "statusOpen": "Unrestricted",
+      "inputPlaceholder": "e.g. frc.utn.edu.ar, utn.edu.ar",
+      "addShort": "Add"
     }
   },
   "termsNotice": {
@@ -31288,6 +31529,158 @@
       "message": "You have changes you did not correct. If you leave now they are lost.",
       "confirm": "Leave anyway",
       "cancel": "Keep editing"
+    }
+  },
+  "challengeRetest": {
+    "routeTitle": "Retest attempts",
+    "title": "Retest submitted attempts",
+    "subtitle": "Grade again the attempts that were graded with earlier tests or an earlier rubric.",
+    "intro": {
+      "title": "Nothing changes until you confirm",
+      "body": "Each attempt is run again first and you see how many grades go up, down or stay the same. The new grades are applied only when you confirm the batch, and each one is a new revision: the previous grade is kept."
+    },
+    "candidates": {
+      "heading": "Attempts of the challenge",
+      "caption": "Submitted attempts of the challenge and whether they can be graded again",
+      "empty": "This challenge has no submitted attempts yet.",
+      "loadFailed": "We could not load the attempts.",
+      "retry": "Retry",
+      "selectOutdated": "Select the outdated ones",
+      "clearSelection": "Clear the selection",
+      "selectedCount": "{{ count }} selected",
+      "noneSelected": "If you select none, every outdated attempt is graded again.",
+      "column": {
+        "select": "Select",
+        "student": "Student",
+        "grade": "Current grade",
+        "tests": "Tests",
+        "rubric": "Rubric",
+        "status": "Status"
+      },
+      "outdated": "Outdated",
+      "current": "Up to date",
+      "eligible": "Can be graded again",
+      "noGrade": "No grade",
+      "selectRow": "Select the attempt of {{ student }}",
+      "unknownStudent": "Unidentified student"
+    },
+    "options": {
+      "reasonLabel": "Reason for the retest",
+      "reasonHelp": "It is stored in the batch and in every grade revision. Up to 2000 characters.",
+      "reasonRequired": "Write the reason to ask for the retest.",
+      "rubricLabel": "Grade with the current rubric of the challenge",
+      "rubricHelp": "By default each attempt keeps the rubric it started with. Turn it on only if you changed the rubric and want it applied to these attempts.",
+      "reinferLabel": "Ask the AI for the grade again if what it sees changed",
+      "reinferHelp": "Only for attempts with a grading plan. If the test results changed, the AI criteria are scored again. It spends AI budget and you will authorize it first, seeing how many calls it takes."
+    },
+    "request": {
+      "submit": "Retest attempts",
+      "submitting": "Asking for the retest…",
+      "failed": "We could not ask for the retest. Try again; if it was already asked, it is the same batch.",
+      "conflict": "There are no attempts to retest, or a request with other data already exists.",
+      "notFound": "We could not find the challenge, or you are not its creator."
+    },
+    "skipReason": {
+      "ADJUSTED_BY_PROFESSOR": "A professor already set the grade by hand; it is not overridden.",
+      "NOT_GRADED": "It has no grade yet.",
+      "UNSUPPORTED_GRADING": "The AI grades it without a plan; it cannot be retested.",
+      "BASELINE_NOT_READY": "The comparison baseline for the new tests is not ready. Try again in a few minutes.",
+      "STILL_EVALUATING": "It is being graded now. Wait for it to finish.",
+      "NOT_A_REPOSITORY_ATTEMPT": "It is not a repository attempt.",
+      "DISPATCH_FAILED": "The run could not be started.",
+      "RUN_FAILED": "The run ended without a grade.",
+      "COURSE_CLOSED": "The course is closed; its grades cannot change.",
+      "GRADE_CHANGED": "The grade changed meanwhile; it was not applied.",
+      "MINIMUMS_NOT_MET": "It failed a minimum of the plan; only a professor can waive it.",
+      "AI_UNAVAILABLE": "It could not be scored again by the AI (no budget, permission or data).",
+      "ADJUSTMENT_REFUSED": "The grading system did not accept the change."
+    },
+    "batch": {
+      "heading": "Result of the retest",
+      "running": "Grading the attempts… This screen updates by itself.",
+      "loadFailed": "We could not read the batch.",
+      "confirmedBy": "Confirmed on {{ date }}.",
+      "summary": {
+        "total": "Attempts",
+        "ready": "With a new grade",
+        "rising": "Going up",
+        "falling": "Going down",
+        "unchanged": "Same",
+        "noLongerCompiling": "No longer compile",
+        "failed": "Failed",
+        "skipped": "Not graded",
+        "firstGraded": "First grade",
+        "awaitingAi": "Waiting for the AI"
+      },
+      "column": {
+        "student": "Attempt",
+        "previous": "Previous grade",
+        "proposed": "New grade",
+        "change": "Change",
+        "status": "Status",
+        "exclude": "Leave out"
+      },
+      "change": {
+        "UP": "Up",
+        "DOWN": "Down",
+        "SAME": "Same",
+        "NEW": "First grade",
+        "UNKNOWN": "No result"
+      },
+      "status": {
+        "QUEUED": "Queued",
+        "CLAIMED": "Running",
+        "DISPATCHED": "Ready to confirm",
+        "SKIPPED": "Not graded",
+        "FAILED": "Failed",
+        "UNCHANGED": "No change",
+        "APPLIED": "Grade applied",
+        "SUPERSEDED": "Changed meanwhile",
+        "EXCLUDED": "Left out",
+        "CONFLICT": "Could not be applied",
+        "GRADED": "Has its first grade"
+      },
+      "aiState": {
+        "AWAITING_AUTHORIZATION": "Waits for your authorization",
+        "RUNNING": "The AI is scoring",
+        "READY": "Scored again",
+        "UNAVAILABLE": "Could not be scored"
+      },
+      "excludeRow": "Leave out the attempt of {{ student }}",
+      "noNewGrade": "No new grade"
+    },
+    "ai": {
+      "title": "Your authorization to use the AI is needed",
+      "body": "The test results changed, so {{ attempts }} attempts need the AI to score their criteria again. That is {{ calls }} calls in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
+      "authorize": "Authorize {{ calls }} calls",
+      "authorizing": "Authorizing…",
+      "failed": "We could not authorize the spend. Try again.",
+      "running": "The AI is scoring the authorized attempts. This screen updates by itself."
+    },
+    "confirm": {
+      "button": "Confirm and apply the grades",
+      "title": "Confirm the batch",
+      "message": "{{ ready }} new grades will be applied: {{ rising }} go up, {{ falling }} go down and {{ unchanged }} stay the same. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "cancel": "Not yet",
+      "submit": "Apply the grades",
+      "submitting": "Applying…",
+      "done": "The grades were applied. Students already see that they were revised.",
+      "failed": "We could not confirm the batch. Check its state and try again.",
+      "notReady": "It cannot be confirmed yet: attempts are running or waiting for the AI authorization.",
+      "nothing": "There are no new grades to apply."
+    },
+    "gradeReview": {
+      "title": "Your grade was revised",
+      "testsChanged": "The professor corrected the tests of the challenge and graded your submission again with them. Your grade was updated on {{ date }}.",
+      "rubricChanged": "The professor changed the rubric of the challenge and graded your submission again with it. Your grade was updated on {{ date }}.",
+      "times": "Your grade was revised {{ count }} times. The latest one is the one that counts.",
+      "keepsHistory": "Your submission did not change: it is the same one you sent. The previous grade is kept in the history."
+    },
+    "back": "Back to the challenge",
+    "notice": {
+      "title": "Some attempts were graded with earlier versions",
+      "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
+      "action": "Retest attempts"
     }
   }
 }

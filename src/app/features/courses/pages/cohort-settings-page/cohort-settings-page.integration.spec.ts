@@ -42,15 +42,6 @@ class CoursesServiceStub {
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
   archiveCourseCohort = vi.fn();
   activateCourseCohort = vi.fn();
-  getCohortRosterResource = vi.fn(
-    () =>
-      ({
-        value: signal(undefined),
-        isLoading: signal(false),
-        error: signal<unknown>(null),
-        reload: vi.fn(),
-      }) as unknown as HttpResourceRef<undefined>,
-  );
   getCohortParametersResource = vi.fn(
     () =>
       ({
@@ -490,7 +481,6 @@ describe('CohortSettingsPageComponent (integration)', () => {
 describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
   let harness: RouterTestingHarness;
   let controller: HttpTestingController;
-  let service: CoursesService;
   let facade: CohortContextFacade;
 
   const cohort: CourseCohortDetail = {
@@ -609,13 +599,6 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       ],
     });
     controller = TestBed.inject(HttpTestingController);
-    service = TestBed.inject(CoursesService);
-    vi.spyOn(service, 'getCohortRosterResource').mockReturnValue({
-      value: signal(undefined),
-      isLoading: signal(false),
-      error: signal<unknown>(null),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<undefined>);
     facade = TestBed.inject(CohortContextFacade);
     harness = await RouterTestingHarness.create();
   });
