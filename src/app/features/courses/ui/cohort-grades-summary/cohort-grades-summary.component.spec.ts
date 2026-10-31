@@ -1,0 +1,205 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
+import { DashboardAccessibleChartComponent } from '../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
+import { CourseGradesSummaryView } from '../../data-access/cohort-grades-summary.models';
+import { GRADES_SUMMARY_LOCAL_STUDENT_LIMIT } from '../../data-access/cohort-grades-summary.view';
+import { CohortGradesSummaryComponent } from './cohort-grades-summary.component';
+
+const summary = (overrides: Partial<CourseGradesSummaryView> = {}): CourseGradesSummaryView => ({
+  courseId: 'cohort-1',
+  generatedAt: '2026-10-31T12:00:00Z',
+  status: 'AVAILABLE',
+  source: 'local',
+  rule: 'AVERAGE_MANDATORY',
+  approvalThreshold: 60,
+  students: {
+    total: 40,
+    approved: 22,
+    failed: 6,
+    inProgress: 8,
+    notStarted: 4,
+    pendingCorrectionAttempts: 7,
+  },
+  finalScore: {
+    average: 68.4,
+    median: 70,
+    distribution: { '0-19': 1, '20-39': 3, '40-59': 6, '60-79': 18, '80-100': 12 },
+  },
+  challenges: [],
+  ...overrides,
+});
+
+describe('CohortGradesSummaryComponent', () => {
+  let fixture: ComponentFixture<CohortGradesSummaryComponent>;
+
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  /** Text of the stat whose label is `label`, whatever order the kit prints label and value. */
+  const statNamed = (label: string): string =>
+    Array.from(root().querySelectorAll('generic-stat'))
+      .map(stat => (stat.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .find(content => content.includes(label)) ?? '';
+
+  /** The line under the title of the section while it is closed. */
+  const summaryLine = (): string =>
+    (root().querySelector('.tpi-disc-sum')?.textContent ?? '').trim();
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortGradesSummaryComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CohortGradesSummaryComponent);
+  });
+
+  function show(inputs: {
+    state: 'loading' | 'error' | 'ready';
+    summary?: CourseGradesSummaryView;
+    forbidden?: boolean;
+  }): void {
+    fixture.componentRef.setInput('state', inputs.state);
+    fixture.componentRef.setInput('summary', inputs.summary);
+    fixture.componentRef.setInput('forbidden', inputs.forbidden ?? false);
+    fixture.detectChanges();
+  }
+
+  it('loading_keepsTheTitleShowsSkeletonsAndAnnouncesTheState', () => {
+    show({ state: 'loading' });
+
+    expect(root().querySelector('h2 .title-text')?.textContent).toContain('Notas y aprobación');
+    expect(summaryLine()).toBe('Cargando…');
+    expect(root().querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('Cargando las notas');
+    expect(root().querySelector('generic-stat')).toBeNull();
+  });
+
+  it('ready_startsClosedWithApprovedAndPendingInItsSummaryLine', () => {
+    show({ state: 'ready', summary: summary() });
+
+    expect(isDisclosureOpen(root())).toBe(false);
+    expect(summaryLine()).toBe('Aprobados: 22 de 40 · A corregir: 7');
+  });
+
+  it('ready_opensFromItsTitleButton', () => {
+    show({ state: 'ready', summary: summary() });
+
+    disclosureToggle(root())?.click();
+    fixture.detectChanges();
+
+    expect(isDisclosureOpen(root())).toBe(true);
+  });
+
+  it('ready_showsEachCourseStatusWithItsCount', () => {
+    show({ state: 'ready', summary: summary() });
+
+    expect(statNamed('Aprobados')).toContain('22');
+    expect(statNamed('Desaprobados')).toContain('6');
+    expect(statNamed('En curso')).toContain('8');
+    expect(statNamed('Sin empezar')).toContain('4');
+    expect(statNamed('Intentos a corregir')).toContain('7');
+  });
+
+  it('ready_explainsTheApprovedShareOfTheCohort', () => {
+    show({ state: 'ready', summary: summary() });
+
+    expect(statNamed('Aprobados')).toContain('55');
+    expect(statNamed('Aprobados')).toContain('40');
+  });
+
+  it('ready_showsAverageAndMedianOfTheFinalScore', () => {
+    show({ state: 'ready', summary: summary() });
+
+    expect(statNamed('Promedio')).toContain('68,4');
+    expect(statNamed('Mediana')).toContain('70');
+  });
+
+  it('ready_withoutAnyFinalScoreSaysSoInsteadOfDrawingZero', () => {
+    const empty = summary().finalScore;
+    show({
+      state: 'ready',
+      summary: summary({
+        finalScore: {
+          ...empty,
+          average: null,
+          median: null,
+          distribution: { '0-19': 0, '20-39': 0, '40-59': 0, '60-79': 0, '80-100': 0 },
+        },
+      }),
+    });
+
+    expect(statNamed('Promedio')).toContain('Sin notas');
+    expect(statNamed('Mediana')).toContain('Sin notas');
+    expect(statNamed('Promedio')).not.toMatch(/\b0\b/);
+  });
+
+  it('ready_drawsTheDistributionWithItsTextAlternative', () => {
+    show({ state: 'ready', summary: summary() });
+
+    const chart = fixture.debugElement.query(By.directive(DashboardAccessibleChartComponent))
+      .componentInstance as DashboardAccessibleChartComponent;
+    expect(chart.chartData()).toEqual([
+      { label: '0-19', value: 1 },
+      { label: '20-39', value: 3 },
+      { label: '40-59', value: 6 },
+      { label: '60-79', value: 18 },
+      { label: '80-100', value: 12 },
+    ]);
+    expect(chart.caption()).toContain('Distribución');
+  });
+
+  it('noData_explainsThereIsNothingToGradeYetAndDrawsNoNumbers', () => {
+    show({ state: 'ready', summary: summary({ status: 'NO_DATA' }) });
+
+    expect(root().querySelector('generic-empty-state')).not.toBeNull();
+    expect(root().querySelector('generic-stat')).toBeNull();
+    expect(summaryLine()).toBe('Sin notas todavía');
+  });
+
+  it('ready_namesTheSourceOfTheNumbersWhenTheBrowserComputedThem', () => {
+    show({ state: 'ready', summary: summary({ source: 'local' }) });
+
+    expect(root().textContent).toContain('Calculado en el navegador');
+  });
+
+  it('ready_warnsOnlyWhenTheCohortIsAboveTheLocalLimit', () => {
+    const students = summary().students;
+    show({
+      state: 'ready',
+      summary: summary({
+        students: { ...students, total: GRADES_SUMMARY_LOCAL_STUDENT_LIMIT },
+      }),
+    });
+    expect(root().querySelector('generic-callout')).toBeNull();
+
+    show({
+      state: 'ready',
+      summary: summary({
+        students: { ...students, total: GRADES_SUMMARY_LOCAL_STUDENT_LIMIT + 1 },
+      }),
+    });
+    expect(root().querySelector('generic-callout')?.textContent).toContain('200');
+  });
+
+  it('error_replacesTheSectionWithARetryableError', () => {
+    let retried = 0;
+    fixture.componentInstance.retry.subscribe(() => retried++);
+    show({ state: 'error' });
+
+    expect(root().querySelector('app-cohort-summary-section')).toBeNull();
+    const button = root().querySelector<HTMLButtonElement>('app-error-state button');
+    expect(button).not.toBeNull();
+    button?.click();
+    expect(retried).toBe(1);
+  });
+
+  it('forbidden_explainsTheMissingAccessWithoutOfferingARetry', () => {
+    show({ state: 'error', forbidden: true });
+
+    expect(root().querySelector('app-error-state')).not.toBeNull();
+    expect(root().querySelector('app-error-state button')).toBeNull();
+    expect(root().textContent).toContain('No tenés acceso');
+  });
+});

@@ -30026,6 +30026,39 @@
             "title": "You do not have access to these surveys",
             "description": "Only administrators and assigned teachers can view them."
           }
+        },
+        "grades": {
+          "title": "Grades and approval",
+          "summary": "Approved: {{ approved }} of {{ total }} · To grade: {{ pending }}",
+          "summaryNoData": "No grades yet",
+          "loading": "Loading the grades of the course…",
+          "approved": "Approved",
+          "approvedHint": "{{ percent }} of {{ total }} students",
+          "failed": "Failed",
+          "inProgress": "In progress",
+          "notStarted": "Not started",
+          "pending": "Attempts to grade",
+          "pendingHint": "Submissions waiting for a teacher to grade them.",
+          "scoreTitle": "Final score",
+          "average": "Average",
+          "median": "Median",
+          "noScore": "No scores",
+          "distributionCaption": "Distribution of the final score of the students that already have one",
+          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
+          "sourceLocal": "Computed in the browser from the grades of Engine.",
+          "updatedAt": "Data as of {{ date }}.",
+          "noData": {
+            "title": "No grades yet",
+            "description": "Once there are students and challenges with attempts, approval and the distribution will show here."
+          },
+          "error": {
+            "title": "We could not load the grades",
+            "description": "The grades service did not answer. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to the grades",
+            "description": "They are seen by those who manage the course and by its teacher."
+          }
         }
       },
       "kpis": {

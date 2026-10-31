@@ -30026,6 +30026,39 @@
             "title": "No tenés acceso a estas encuestas",
             "description": "Lo ven los administradores y docentes asignados."
           }
+        },
+        "grades": {
+          "title": "Notas y aprobación",
+          "summary": "Aprobados: {{ approved }} de {{ total }} · A corregir: {{ pending }}",
+          "summaryNoData": "Sin notas todavía",
+          "loading": "Cargando las notas del curso…",
+          "approved": "Aprobados",
+          "approvedHint": "{{ percent }} de {{ total }} alumnos",
+          "failed": "Desaprobados",
+          "inProgress": "En curso",
+          "notStarted": "Sin empezar",
+          "pending": "Intentos a corregir",
+          "pendingHint": "Entregas que esperan la corrección de un docente.",
+          "scoreTitle": "Nota final",
+          "average": "Promedio",
+          "median": "Mediana",
+          "noScore": "Sin notas",
+          "distributionCaption": "Distribución de la nota final de los alumnos que ya tienen nota",
+          "largeCohort": "Este curso tiene más de {{ limit }} alumnos: las cuentas se hacen en el navegador y pueden tardar en cargar.",
+          "sourceLocal": "Calculado en el navegador con las notas de Engine.",
+          "updatedAt": "Datos al {{ date }}.",
+          "noData": {
+            "title": "Todavía no hay notas",
+            "description": "Cuando haya alumnos y desafíos con intentos, vas a ver acá la aprobación y la distribución."
+          },
+          "error": {
+            "title": "No pudimos cargar las notas",
+            "description": "El servicio de notas no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a las notas",
+            "description": "Las ven quienes administran el curso y quien lo dicta."
+          }
         }
       },
       "kpis": {
