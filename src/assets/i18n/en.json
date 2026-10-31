@@ -2769,7 +2769,12 @@
         "openHint": "The content of this event loads only when you ask for it."
       },
       "signalsNote": "Signals guide the review; they do not prove misconduct.",
-      "timeZone": "Local time · {{ zone }}"
+      "timeZone": "Local time · {{ zone }}",
+      "technical": {
+        "label": "Show technical events",
+        "hidden": "{{ count }} system events are hidden (heartbeats, file copies, automatic pushes). They remain in the evidence.",
+        "shown": "The {{ count }} system events are shown; they are not student actions."
+      }
     },
     "detail": {
       "unclassifiedContent": "A content view is not yet available for this record type. Uninterpreted technical fields are not displayed.",

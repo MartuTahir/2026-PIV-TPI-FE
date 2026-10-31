@@ -2769,7 +2769,12 @@
         "openHint": "El contenido de este evento se carga solo cuando lo pedís."
       },
       "signalsNote": "Las señales orientan la revisión; no prueban una conducta indebida.",
-      "timeZone": "Horario local · {{ zone }}"
+      "timeZone": "Horario local · {{ zone }}",
+      "technical": {
+        "label": "Mostrar eventos técnicos",
+        "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos). Siguen en la evidencia.",
+        "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
+      }
     },
     "detail": {
       "unclassifiedContent": "Este tipo de registro todavía no tiene una vista de contenido disponible. Los campos técnicos sin interpretar no se muestran.",
