@@ -6482,7 +6482,14 @@
       "chestsDescription": "Open chests with your coins and find out which items you get.",
       "comingSoon": "Coming soon",
       "viewGoals": "View goals",
-      "viewAuctions": "View auctions"
+      "viewAuctions": "View auctions",
+      "viewChests": "View chests",
+      "loading": "Loading…",
+      "closes": "Closes {{ date }}",
+      "auctionBid": "Current bid: {{ amount }}",
+      "auctionBase": "From {{ amount }}",
+      "goalProgress": "{{ confirmed }} of {{ target }} ({{ percent }}%)",
+      "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
       "title": "Course auctions",

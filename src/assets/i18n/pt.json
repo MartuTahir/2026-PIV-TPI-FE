@@ -6375,7 +6375,14 @@
       "chestsDescription": "Abra baús com suas moedas e descubra quais itens você ganha.",
       "comingSoon": "Em breve",
       "viewGoals": "Ver metas",
-      "viewAuctions": "Ver leilões"
+      "viewAuctions": "Ver leilões",
+      "viewChests": "Ver baús",
+      "loading": "Carregando…",
+      "closes": "Encerra em {{ date }}",
+      "auctionBid": "Lance atual: {{ amount }}",
+      "auctionBase": "A partir de {{ amount }}",
+      "goalProgress": "{{ confirmed }} de {{ target }} ({{ percent }}%)",
+      "loadFailed": "Não foi possível carregar esta seção."
     },
     "studentAuctions": {
       "title": "Leilões de cursos",
