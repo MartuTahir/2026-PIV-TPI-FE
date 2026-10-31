@@ -1047,6 +1047,61 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(options[0]?.getAttribute('tabindex')).toBe('-1');
   });
 
+  it('keeps a tab stop when a filter hides the focused option', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.openChallengeSelection();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const first = root.querySelectorAll<HTMLElement>('[role="option"]')[0];
+    first?.focus();
+    fixture.detectChanges();
+    expect(first?.getAttribute('tabindex')).toBe('0');
+
+    // The focused challenge is not of this difficulty: it leaves the list.
+    component.setChallengeDifficultyFilter('BASIC');
+    fixture.detectChanges();
+
+    const options = [...root.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.length).toBe(1);
+    expect(options[0]?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('keeps a tab stop when the search hides the focused option', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.openChallengeSelection();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelectorAll<HTMLElement>('[role="option"]')[0]?.focus();
+    fixture.detectChanges();
+
+    component.challengeSearch.set('memoria');
+    fixture.detectChanges();
+
+    const options = [...root.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.length).toBe(1);
+    expect(options[0]?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('starts the picker again from its first result', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.openChallengeSelection();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelectorAll<HTMLElement>('[role="option"]')[1]?.focus();
+    fixture.detectChanges();
+
+    component.cancelChallengeSelection();
+    fixture.detectChanges();
+    component.openChallengeSelection();
+    fixture.detectChanges();
+
+    const options = [...root.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options[0]?.getAttribute('tabindex')).toBe('0');
+    expect(options[1]?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('filters by a custom PAR-01 difficulty the cohort offers', async () => {
     await openChallenge({
       PRACTICAL: {

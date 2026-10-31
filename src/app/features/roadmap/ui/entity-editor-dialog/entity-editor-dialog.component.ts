@@ -2468,11 +2468,18 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Challenge that owns the list's single tab stop, so the list is one Tab away. */
   private readonly focusedChallengeId = signal<string | null>(null);
 
-  /** Whether this option is the list's tab stop (the focused one, else the first). */
+  /**
+   * Whether this option is the list's tab stop (the focused one, else the first). The focused
+   * option may be filtered out by the search or a filter: the list still needs one tab stop, or
+   * Tab would skip every result.
+   */
   protected isChallengeTabStop(challengeId: string): boolean {
+    const challenges = this.filteredChallenges();
     const focused = this.focusedChallengeId();
-    if (focused) return focused === challengeId;
-    return this.filteredChallenges()[0]?.challengeId === challengeId;
+    if (focused && challenges.some(option => option.challengeId === focused)) {
+      return focused === challengeId;
+    }
+    return challenges[0]?.challengeId === challengeId;
   }
 
   /** Keeps the tab stop on the option the person is on. */
@@ -2517,6 +2524,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Opens the picker with the current challenge as the staged one. */
   openChallengeSelection(): void {
+    // A picker opened again starts from its first result, whatever was focused last time.
+    this.focusedChallengeId.set(null);
     this.pendingChallengeId.set(this.challengeId());
     this.pendingChallengeType.set(this.challengeTypeOf(this.challengeId()));
     this.challengeSelectionOpen.set(true);
