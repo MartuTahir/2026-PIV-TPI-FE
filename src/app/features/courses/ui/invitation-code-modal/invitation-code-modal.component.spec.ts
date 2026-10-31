@@ -109,8 +109,8 @@ describe('InvitationCodeModalComponent', () => {
   it('flags a disallowed character while typing, naming it, without submitting', () => {
     type('A&B');
 
-    expect(errorText()).toBe('Caracter no permitido: &. Usá solo letras, números, - y _.');
-    expect(root.textContent).toContain('Caracter no permitido: &');
+    expect(errorText()).toBe('Carácter no permitido: &. Usá solo letras, números, - y _.');
+    expect(root.textContent).toContain('Carácter no permitido: &');
     expect(saveButton().disabled).toBe(true);
   });
 
@@ -240,7 +240,7 @@ describe('InvitationCodeModalComponent', () => {
       .split(' ')
       .map(id => document.getElementById(id)?.textContent ?? '')
       .join(' ');
-    expect(described).toContain('Caracter no permitido');
+    expect(described).toContain('Carácter no permitido');
   });
 
   it('does not mark a valid code as invalid', () => {

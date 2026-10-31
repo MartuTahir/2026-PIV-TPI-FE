@@ -1,0 +1,262 @@
+import { TemplateRefExpectation } from './challenge-authoring.models';
+import {
+  ComponentAddDiagnostic,
+  ComponentAddField,
+  ComponentAddIntent,
+  ComponentAddTechnology,
+  ComponentFunction,
+  ExistingComponentRef,
+} from './component-add.models';
+
+/** Public composition document of a challenge, on the `main` branch. */
+export const COMPOSITION_PATH = '.tpi/composition.json';
+
+/** Private evaluation document of a challenge, on the `tests` branch. */
+export const COMPOSITION_EVALUATION_PATH = 'tests/composition-evaluation.json';
+
+/** The ref the backend reads for an absent branch. */
+const ZERO_SHA = '0'.repeat(40);
+
+/*
+ * The wire is snake_case; the case-converter interceptor turns it into the camelCase shapes below.
+ * The documents carried as strings (`composition_json`) are never traversed.
+ */
+
+/** One (technology, function) pair of `GET /technology-catalog/composition-capabilities`. */
+export interface CompositionCapabilityWire {
+  readonly technologyId: string;
+  readonly function: string;
+  readonly available: boolean;
+  readonly unavailableReason?: string | null;
+}
+
+export interface CompositionCapabilitiesWire {
+  readonly maxComponents: number;
+  readonly capabilities: readonly CompositionCapabilityWire[];
+}
+
+/** The part of `GET /challenges/{id}/composition` this screen reads. */
+export interface CompositionReadWire {
+  readonly status: 'ABSENT' | 'PRESENT' | 'INVALID';
+  readonly components?: readonly {
+    readonly id: string;
+    readonly technologyId: string;
+    readonly function: string;
+    readonly root: string;
+  }[];
+}
+
+export interface ScaffoldDiagnosticWire {
+  readonly code: string;
+  readonly field?: string | null;
+  readonly componentId?: string | null;
+  readonly message?: string | null;
+  readonly repairable: boolean;
+}
+
+/** Answer of `POST /challenges/{id}/composition/scaffold-preview`. */
+export interface ScaffoldPreviewWire {
+  readonly status: 'PROPOSED' | 'REJECTED';
+  readonly proposedFiles?: readonly { readonly path: string; readonly content: string }[];
+  readonly proposedDeletedPaths?: readonly string[];
+  readonly diagnostics?: readonly ScaffoldDiagnosticWire[];
+}
+
+/** Body of the scaffold preview, in the shape the interceptor serializes to the wire. */
+export interface ScaffoldPreviewRequest {
+  readonly expectedRefs: readonly { readonly ref: string; readonly sha: string }[];
+  readonly intent: {
+    readonly technologyId: string;
+    readonly function: ComponentFunction;
+    readonly name: string;
+    readonly rootPath: string;
+  };
+  readonly draft: {
+    readonly compositionJson?: string;
+    readonly evaluationJson?: string;
+    readonly paths: readonly string[];
+  };
+}
+
+/** Body of `POST /challenges/{id}/composition/initial-preview`; its answer is a scaffold preview. */
+export interface InitialPreviewRequest {
+  readonly expectedRefs: readonly { readonly ref: string; readonly sha: string }[];
+  readonly draft: {
+    readonly compositionJson?: string;
+    readonly paths: readonly string[];
+  };
+}
+
+/** The backend refused to propose the first composition; carries the codes it answered with. */
+export class InitialCompositionRejected extends Error {
+  constructor(readonly codes: readonly string[]) {
+    super('Initial composition rejected');
+  }
+}
+
+/** The first composition would replace a draft file the author already has with other content. */
+export class InitialCompositionClash extends Error {
+  constructor() {
+    super('Initial composition clashes with the draft');
+  }
+}
+
+const isFunction = (value: string): value is ComponentFunction =>
+  value === 'BACKEND' || value === 'FRONTEND';
+
+/**
+ * Technologies the author may add, exactly as the capability model publishes them. A function is
+ * offered only when its pair is available; a technology with no available pair is listed as
+ * unavailable with the first reason the backend gave, never invented. Unknown functions are ignored.
+ * @param wire the capability model
+ * @param names display names by catalog id; an id without a name is labelled by the id
+ * @returns the technologies in the order the backend listed them
+ */
+export function toAddTechnologies(
+  wire: CompositionCapabilitiesWire,
+  names: ReadonlyMap<string, string>,
+): readonly ComponentAddTechnology[] {
+  const byId = new Map<string, { functions: ComponentFunction[]; reason: string | null }>();
+  for (const capability of wire.capabilities) {
+    if (!isFunction(capability.function)) continue;
+    const entry = byId.get(capability.technologyId) ?? { functions: [], reason: null };
+    if (capability.available) entry.functions.push(capability.function);
+    else entry.reason ??= capability.unavailableReason ?? null;
+    byId.set(capability.technologyId, entry);
+  }
+  return [...byId.entries()].map(([id, entry]) => ({
+    id,
+    name: names.get(id) ?? id,
+    functions: entry.functions,
+    available: entry.functions.length > 0,
+    reason: entry.functions.length > 0 ? null : entry.reason,
+  }));
+}
+
+/**
+ * Components the composition already holds, to keep a new id and root clear of them.
+ * @param read the composition read of the challenge
+ * @param added components added to the draft and not saved yet
+ * @returns ids and roots
+ */
+export function toExistingComponents(
+  read: CompositionReadWire | undefined,
+  added: readonly ExistingComponentRef[],
+): readonly ExistingComponentRef[] {
+  const saved = (read?.components ?? []).map(component => ({
+    id: component.id,
+    rootPath: component.root,
+  }));
+  return [...saved, ...added.filter(item => !saved.some(known => known.id === item.id))];
+}
+
+/**
+ * Refs in the shape the composition endpoints compare: an absent branch is the all-zero sha, not
+ * null (`template/sync` accepts null, these endpoints would call it stale).
+ * @param refs refs the editor baseline was served at
+ * @returns the refs to send
+ */
+export function toCompositionRefs(
+  refs: readonly TemplateRefExpectation[],
+): { ref: string; sha: string }[] {
+  return refs.map(item => ({ ref: item.ref, sha: item.sha ?? ZERO_SHA }));
+}
+
+/**
+ * Builds the scaffold preview body from the author intent and the draft the editor holds.
+ * @param intent what the author asked for
+ * @param refs refs of the baseline the editor holds
+ * @param draftFiles every file of the draft
+ * @returns the request body
+ */
+export function toScaffoldPreviewRequest(
+  intent: ComponentAddIntent,
+  refs: readonly TemplateRefExpectation[],
+  draftFiles: readonly { readonly path: string; readonly content: string }[],
+): ScaffoldPreviewRequest {
+  const compositionJson = draftFiles.find(file => file.path === COMPOSITION_PATH)?.content;
+  const evaluationJson = draftFiles.find(
+    file => file.path === COMPOSITION_EVALUATION_PATH,
+  )?.content;
+  return {
+    expectedRefs: toCompositionRefs(refs),
+    intent: {
+      technologyId: intent.technologyId,
+      function: intent.function,
+      name: intent.name,
+      rootPath: intent.rootPath,
+    },
+    draft: {
+      ...(compositionJson !== undefined ? { compositionJson } : {}),
+      ...(evaluationJson !== undefined ? { evaluationJson } : {}),
+      paths: draftFiles.map(file => file.path),
+    },
+  };
+}
+
+/**
+ * Builds the initial preview body: the refs and the draft the editor holds, without an intent
+ * because the backend derives the first composition from the stack of the challenge itself.
+ * @param refs refs of the baseline the editor holds
+ * @param draftFiles every file of the draft
+ * @returns the request body
+ */
+export function toInitialPreviewRequest(
+  refs: readonly TemplateRefExpectation[],
+  draftFiles: readonly { readonly path: string; readonly content: string }[],
+): InitialPreviewRequest {
+  const compositionJson = draftFiles.find(file => file.path === COMPOSITION_PATH)?.content;
+  return {
+    expectedRefs: toCompositionRefs(refs),
+    draft: {
+      ...(compositionJson !== undefined ? { compositionJson } : {}),
+      paths: draftFiles.map(file => file.path),
+    },
+  };
+}
+
+const FIELD_OF: Readonly<Record<string, ComponentAddField>> = {
+  name: 'name',
+  rootPath: 'rootPath',
+  root_path: 'rootPath',
+  technologyId: 'technology',
+  technology_id: 'technology',
+  function: 'function',
+};
+
+/** What the screen does with a scaffold answer. */
+export type ScaffoldOutcome =
+  | { readonly kind: 'proposed'; readonly files: readonly { path: string; content: string }[] }
+  | {
+      readonly kind: 'rejected';
+      /** Field-level rejections the dialog can show next to its inputs. */
+      readonly diagnostics: readonly ComponentAddDiagnostic[];
+      /** Codes the dialog has no field for (stale refs, template source, ...). */
+      readonly codes: readonly string[];
+      /** Whether the author can fix it by changing the dialog values. */
+      readonly repairable: boolean;
+    };
+
+/**
+ * Reads a scaffold answer. A proposal that deletes anything, or that has no file, is refused: the
+ * preview must only add, and an empty proposal would be a fake success.
+ * @param wire the answer of the preview
+ * @returns a proposal to merge into the draft, or the rejections
+ */
+export function toScaffoldOutcome(wire: ScaffoldPreviewWire): ScaffoldOutcome {
+  const files = wire.proposedFiles ?? [];
+  if (wire.status === 'PROPOSED' && files.length > 0 && !(wire.proposedDeletedPaths ?? []).length) {
+    return { kind: 'proposed', files: files.map(file => ({ ...file })) };
+  }
+  const diagnostics = wire.diagnostics ?? [];
+  const fieldLevel = diagnostics.flatMap((item): ComponentAddDiagnostic[] => {
+    const field = item.field ? (FIELD_OF[item.field] ?? null) : null;
+    return field ? [{ code: item.code, field }] : [];
+  });
+  return {
+    kind: 'rejected',
+    diagnostics: fieldLevel,
+    codes: diagnostics.filter(item => !item.field || !FIELD_OF[item.field]).map(item => item.code),
+    repairable: diagnostics.length > 0 && diagnostics.every(item => item.repairable),
+  };
+}

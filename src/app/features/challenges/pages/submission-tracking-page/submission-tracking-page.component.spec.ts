@@ -9,6 +9,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
@@ -209,30 +213,39 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(annul).not.toHaveBeenCalled();
   });
 
-  it('preserves the reason and reports a concurrent closure without claiming success', () => {
-    const page = render().componentInstance;
-    const pending = new Subject<unknown>();
-    annul.mockReturnValue(pending);
-    page.openAnnulment(page.rows()[0]);
-    page.reason.set('Keep this reason');
-    page.submitAnnulment(new Event('submit'));
-    pending.error(new HttpErrorResponse({ status: 409 }));
-    expect(page.reason()).toBe('Keep this reason');
-    expect(page.mutationError()).toContain('ya está cerrado');
-    expect(success).not.toHaveBeenCalled();
-    expect(page.submitting()).toBe(false);
-  });
-  it('reports the concurrent closure Motor sends as a problem response', () => {
-    const page = render().componentInstance;
-    const pending = new Subject<unknown>();
-    annul.mockReturnValue(pending);
-    page.openAnnulment(page.rows()[0]);
-    page.reason.set('Keep this reason');
-    page.submitAnnulment(new Event('submit'));
-    pending.error(problem(409, 'attempt-already-closed'));
-    expect(page.mutationError()).toContain('ya está cerrado');
-    expect(page.reason()).toBe('Keep this reason');
-  });
+  it.each(['THEORETICAL', 'PRACTICAL'] as const)(
+    'preserves the reason after an unclassified conflict in a %s challenge',
+    type => {
+      response.set({ ...data, challenge: { ...data.challenge, type } });
+      const page = render().componentInstance;
+      const pending = new Subject<unknown>();
+      annul.mockReturnValue(pending);
+      page.openAnnulment(page.rows()[0]);
+      page.reason.set('Keep this reason');
+      page.submitAnnulment(new Event('submit'));
+      pending.error(new HttpErrorResponse({ status: 409 }));
+      expect(page.reason()).toBe('Keep this reason');
+      expect(page.mutationError()).toContain('por su estado actual');
+      expect(page.mutationError()).not.toContain('ya está cerrado');
+      expect(success).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+    },
+  );
+  it.each(['THEORETICAL', 'PRACTICAL'] as const)(
+    'handles the Motor problem response in a %s challenge without inferring closure',
+    type => {
+      response.set({ ...data, challenge: { ...data.challenge, type } });
+      const page = render().componentInstance;
+      const pending = new Subject<unknown>();
+      annul.mockReturnValue(pending);
+      page.openAnnulment(page.rows()[0]);
+      page.reason.set('Keep this reason');
+      page.submitAnnulment(new Event('submit'));
+      pending.error(problem(409, 'attempt-already-closed'));
+      expect(page.mutationError()).toContain('por su estado actual');
+      expect(page.reason()).toBe('Keep this reason');
+    },
+  );
   it('does not offer cancellation to a read-only cohort professor', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
     const page = render().componentInstance;
@@ -370,15 +383,15 @@ describe('SubmissionTrackingPageComponent', () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seguimiento incompleto');
-    expect(element.textContent).toContain('No pudimos cargar la nómina del curso');
+    expect(element.textContent).toContain('No pudimos cargar la lista de alumnos del curso');
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
-  it('links back to the catalog inside the app, keeping the challenge and cohort it came from', () => {
+  it('links back to the grades of the cohort it came from, inside the app', () => {
     const element = render().nativeElement as HTMLElement;
     const back = element.querySelector<HTMLAnchorElement>('.breadcrumb a');
 
-    expect(back?.getAttribute('href')).toBe('/challenges?challenge=challenge-1&cohortId=cohort-1');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-1/grades');
   });
   it('renders explicit failure instead of an empty successful table', () => {
     error.set(new HttpErrorResponse({ status: 403 }));
@@ -412,7 +425,9 @@ describe('SubmissionTrackingPageComponent', () => {
     error.set(problem(403, 'access-denied'));
     response.set(undefined);
     const element = render().nativeElement as HTMLElement;
-    expect(element.textContent).toContain('No tenés permiso para consultar uno de los datos');
+    expect(element.textContent).toContain(
+      'No tenés permiso para completar esta acción en el seguimiento',
+    );
   });
   it('shows the agreed text of a known error type', () => {
     const unavailable = problem(503, 'service-unavailable');
@@ -533,6 +548,25 @@ describe('SubmissionTrackingPageComponent', () => {
       pending.complete();
       await settle(fixture);
       expect(root.querySelector('generic-modal [role="dialog"]')).toBeNull();
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy with grades crumb when cohortId is present in query', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([
+        { label: 'Mis cursos', path: '/courses' },
+        { label: 'Course', path: '/courses/cohort-1/general' },
+        { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });

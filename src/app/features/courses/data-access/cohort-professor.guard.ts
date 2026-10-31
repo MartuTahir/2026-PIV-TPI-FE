@@ -9,7 +9,11 @@ import {
 import { catchError, map, Observable, of } from 'rxjs';
 
 import { CohortContextFacade } from './cohort-context.facade';
-import { ACCESS_DENIED_PATH, COHORT_ID_PARAM } from './cohort-membership.guard';
+import {
+  ACCESS_DENIED_PATH,
+  COHORT_ID_PARAM,
+  membershipFailureRedirect,
+} from './cohort-membership.guard';
 import { CohortMembershipService } from './cohort-membership.service';
 import { MembershipRole } from './course-cohort.models';
 
@@ -57,7 +61,7 @@ export const cohortProfessorGuard: CanActivateFn = (
       cohortFacade.loadCohort(cohortId);
       return true;
     }),
-    catchError(() => of(router.parseUrl(ACCESS_DENIED_PATH))),
+    catchError((error: unknown) => of(membershipFailureRedirect(router, cohortId, error))),
   );
 };
 

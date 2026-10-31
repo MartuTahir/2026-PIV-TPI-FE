@@ -81,6 +81,7 @@ import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movem
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import {
   CourseSwitcherComponent,
   SwitchableCourse,
@@ -95,6 +96,10 @@ import { lastAccessed } from '../../../courses/data-access/course-access.util';
  * `truncatedAt` tell the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
+
+/** Session storage entry of the last course seen on the page (see `selected`). */
+const COURSE_STORAGE_FEATURE = 'accounting';
+const COURSE_STORAGE_KEY = 'course';
 
 /** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
 const RECENT_COUNT = 5;
@@ -180,6 +185,7 @@ export class AccountingPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
+  private readonly storage = inject(OrganizationScopedStorageService);
 
   /**
    * The course, when the page is embedded in a course market (`/courses/:id/market/inventory`):
@@ -261,6 +267,13 @@ export class AccountingPageComponent {
     // The effects run after construction, once the errors below are defined.
     effect(() => this.logLoadError('courses', this.coursesError()));
     effect(() => this.logLoadError('course', this.courseError()));
+    // Coming back without `?course=` (the menu, a reload of the bare page) reopens this course.
+    effect(() => {
+      const courseId = this.courseId() ?? this.courseParam();
+      if (!courseId) return;
+      this.rememberedCourse.set(courseId);
+      this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
+    });
 
     // One page draws the three views, so the window keeps the scroll of the view left behind
     // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
@@ -354,13 +367,22 @@ export class AccountingPageComponent {
   );
 
   /**
-   * The course named by the URL; while none is named (or it disappeared), the one the student
-   * opened last, so the shell link does not jump to another course; else the first one.
+   * Course last seen on this page in the tab, kept per organization and account. A signal, not a
+   * one-time read: the menu link to the bare page reuses this component.
+   */
+  private readonly rememberedCourse = signal(
+    this.storage.getSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY),
+  );
+
+  /**
+   * The course named by the URL; without one (or if it disappeared), the one last seen in the tab,
+   * and only then the first one.
    */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
     return (
       courses.find(c => c.courseId === (this.courseId() ?? this.courseParam())) ??
+      courses.find(c => c.courseId === this.rememberedCourse()) ??
       lastAccessed(courses, c => c.courseId) ??
       courses[0]
     );
@@ -391,7 +413,8 @@ export class AccountingPageComponent {
   });
   /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
   protected readonly courseError = computed(() => {
-    const error = this.accounting.error();
+    // Enrollment failures are already logged through `coursesError`; do not log them twice.
+    const error = this.accounting.accountingError();
     return error ? toAccountingLoadError(error) : undefined;
   });
 

@@ -1,8 +1,8 @@
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 /**
- * Help of the satisfaction KPI screen: one beside the page heading (what the four cards say and
- * when they are hidden) and one beside the distribution heading. The texts live in the
+ * Help of the satisfaction KPI screen: one beside the page heading (what the four cards say, the
+ * anonymity of the answers and when the values are hidden) and one beside the distribution heading. The texts live in the
  * `admin.kpiDashboard.help.*` dictionaries. The cards have no help of their own because the kit
  * draws their labels inside, so the page heading explains them. The period of the CSV has none
  * until the export of the KPIs is defined: the backend does not apply a period to them. The

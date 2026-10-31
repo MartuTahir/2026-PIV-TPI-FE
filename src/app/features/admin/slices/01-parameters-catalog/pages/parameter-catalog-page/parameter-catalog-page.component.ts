@@ -19,6 +19,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDropdown,
   GenericMenuItem,
   GenericSearchField,
@@ -30,6 +31,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -66,6 +68,7 @@ import { historyLoadErrorMessage } from '../../../04-parameter-history/data-acce
 import { parameterErrorMessage } from '../../data-access/parameter-error-message';
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
+import { formatMicroserviceList } from '../../data-access/format-microservice';
 import {
   OWNER_MICROSERVICE_KEYS,
   ParameterCapability,
@@ -97,6 +100,7 @@ const COLUMNS: GenericTableColumn[] = [
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDropdown,
     GenericSearchField,
     GenericSpinner,
@@ -141,27 +145,53 @@ export class ParameterCatalogPageComponent {
   ];
 
   /** Actions of every table row, in the three-dots menu. */
-  readonly rowActions: GenericMenuItem[] = [
-    { id: 'edit', label: 'Editar' },
-    { id: 'history', label: 'Historial' },
-  ];
+  readonly rowActions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: 'Editar' },
+      { id: 'history', label: 'Historial' },
+      {
+        id: 'restore',
+        label: this.i18n.t('admin.backoffice.parameters.restore.actionLabel'),
+        danger: true,
+      },
+    ];
+  });
 
   /**
-   * Row menu entries: a read-only session sees them disabled.
-   * TODO(ui-kit#K3): disable the whole row trigger once the kit supports it.
+   * Row menu entries computed per row:
+   * - read-only sessions see all items disabled.
+   * - deprecated parameters disable edit and restore actions while keeping history accessible
+   *   (unreachable today: `GET /parameters` never returns DEPRECATED).
    */
-  readonly rowMenuItems = computed<GenericMenuItem[]>(() =>
-    this.isReadOnly()
-      ? this.rowActions.map(item => ({ ...item, disabled: true }))
-      : this.rowActions,
+  rowMenuFor(row: GenericTableRow): GenericMenuItem[] {
+    const isReadOnly = this.isReadOnly();
+    const isDeprecated = Boolean(row['isDeprecated']);
+    return this.rowActions().map(item => {
+      if (isReadOnly) {
+        return { ...item, disabled: true };
+      }
+      if (isDeprecated && (item.id === 'edit' || item.id === 'restore')) {
+        return { ...item, disabled: true };
+      }
+      return item;
+    });
+  }
+
+  /** Menu of a parameter the registry does not hold yet: there is no stored value to edit. */
+  readonly missingRowMenuItems = computed<GenericMenuItem[]>(() =>
+    this.rowActions().map(item =>
+      item.id === 'edit' || this.isReadOnly() ? { ...item, disabled: true } : item,
+    ),
   );
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
-   * (PAR-26 and PAR-27): they are shown there, not listed twice.
+   * (PAR-26 and PAR-27): they are shown there, not listed twice. None while the read failed:
+   * value() throws then, and the header reads this before the error branch.
    */
   private readonly registryParameters = computed(() =>
-    (this.parametersResource.value() ?? []).filter(
+    (valueOr(this.parametersResource, undefined) ?? []).filter(
       param => !PARAMETERS_EDITED_IN_SETTINGS.includes(param.key),
     ),
   );
@@ -221,6 +251,31 @@ export class ParameterCatalogPageComponent {
   });
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
+
+  /** Parameter whose shared value is pending restore confirmation; null keeps the modal closed. */
+  readonly paramToRestore = signal<GlobalParameter | null>(null);
+  readonly isRestoring = signal(false);
+  readonly restoreError = signal<string | null>(null);
+
+  readonly restoreModalTitle = computed(() => {
+    const param = this.paramToRestore();
+    return param
+      ? this.i18n.t('admin.backoffice.parameters.restore.modalTitle', { key: param.key })
+      : '';
+  });
+
+  readonly affectedMicroservicesForRestore = computed<string[]>(() => {
+    const param = this.paramToRestore();
+    if (!param) return [];
+    const rawServices: string[] = [];
+    if (param.ownerMicroservice) {
+      rawServices.push(param.ownerMicroservice);
+    }
+    if (param.consumers && param.consumers.length > 0) {
+      rawServices.push(...param.consumers);
+    }
+    return formatMicroserviceList(rawServices, key => this.i18n.t(key));
+  });
 
   /** Parameter being edited; `null` keeps the edit drawer closed. */
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
@@ -293,6 +348,16 @@ export class ParameterCatalogPageComponent {
     return error ? parameterErrorMessage(error, this.i18n) : null;
   });
 
+  /**
+   * Keys of the reference parameters (`EXTERNAL_PARAMETERS`) the registry does not hold yet. They
+   * are listed so the admin knows they exist, but their front-end defaults are not real values:
+   * the table says there is no value in the registry and they cannot be edited.
+   */
+  readonly missingKeys = computed<ReadonlySet<string>>(() => {
+    const inRegistry = new Set(this.registryParameters().map(param => param.key));
+    return new Set(EXTERNAL_PARAMETERS.map(param => param.key).filter(key => !inRegistry.has(key)));
+  });
+
   readonly allParameters = computed<GlobalParameter[]>(() => {
     const combined = [...this.registryParameters()];
     // The backend holds the confirmed and candidate parameters; the static ones fill the gaps.
@@ -322,6 +387,9 @@ export class ParameterCatalogPageComponent {
       drift: param.drift ?? false,
       ownerMicroservice: param.ownerMicroservice ?? null,
       plannedLabel: this.plannedLabel(param.ownerMicroservice),
+      missing: this.missingKeys().has(param.key),
+      status: param.status,
+      isDeprecated: param.status === 'DEPRECATED',
     })),
   );
 
@@ -348,6 +416,8 @@ export class ParameterCatalogPageComponent {
       opened = this.openEditByKey(key);
     } else if (action === 'history') {
       opened = this.viewHistory(key);
+    } else if (action === 'restore') {
+      opened = this.openRestoreConfirm(key);
     }
     // An action that opened nothing must not leave a stale opener behind.
     if (opened) {
@@ -456,10 +526,11 @@ export class ParameterCatalogPageComponent {
    * Opens a parameter in the edit drawer. The drawers are modal, so no other one is open when
    * a row action runs.
    *
-   * @returns whether the drawer opened; a read-only role cannot open it.
+   * @returns whether the drawer opened; a read-only role cannot open it, and a reference
+   *   parameter the registry does not hold yet has no stored value to edit.
    */
   openEditModal(param: GlobalParameter): boolean {
-    if (this.isReadOnly()) {
+    if (this.isReadOnly() || this.missingKeys().has(param.key) || param.status === 'DEPRECATED') {
       return false;
     }
     this.historyKey.set(null);
@@ -470,6 +541,9 @@ export class ParameterCatalogPageComponent {
       value: param.value,
       version: param.version,
       name: param.name,
+      description: param.description,
+      consumers: param.consumers,
+      ownerMicroservice: param.ownerMicroservice,
       isDynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       valueType: param.valueType,
     });
@@ -481,6 +555,61 @@ export class ParameterCatalogPageComponent {
       return;
     }
     this.selectedParamForEdit.set(null);
+  }
+
+  openRestoreConfirm(key: string): boolean {
+    if (this.isReadOnly()) {
+      return false;
+    }
+    const param = this.allParameters().find(p => p.key === key);
+    if (!param || param.status === 'DEPRECATED') {
+      return false;
+    }
+    this.restoreError.set(null);
+    this.paramToRestore.set(param);
+    return true;
+  }
+
+  cancelRestore(): void {
+    if (this.isRestoring()) {
+      return;
+    }
+    this.paramToRestore.set(null);
+    this.restoreError.set(null);
+  }
+
+  confirmRestore(): void {
+    const param = this.paramToRestore();
+    if (!param || this.isReadOnly() || this.isRestoring()) {
+      return;
+    }
+    this.isRestoring.set(true);
+    this.restoreError.set(null);
+
+    this.mutationService
+      .restoreSharedValue(param.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isRestoring.set(false);
+          this.paramToRestore.set(null);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.restore.successToast', {
+              key: param.key,
+            }),
+          );
+          this.parametersResource.reload();
+        },
+        error: (error: unknown) => {
+          this.isRestoring.set(false);
+          this.restoreError.set(
+            parameterErrorMessage(error, this.i18n, {
+              403: 'admin.backoffice.parameters.restore.forbidden',
+              409: 'admin.backoffice.parameters.restore.noOverride',
+            }),
+          );
+        },
+      });
   }
 
   saveParameter(payload: UpdateParameterPayload): void {

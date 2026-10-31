@@ -11,8 +11,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Subscription, catchError } from 'rxjs';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Subscription, catchError, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -36,7 +36,13 @@ import {
   AttemptReviewSource,
 } from '../../data-access/attempt-review.service';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
-import { bindCourseTrail } from '../../../../courses/data-access/course-trail';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -224,6 +230,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                   'theoretical.attempt.review.grade'
                     | t: { grade: current.grade, scale: current.scale }
                 }}
+              </p>
+            }
+            @if (current.manuallyAdjusted) {
+              <p>
+                <generic-badge tone="gold" appearance="soft" size="sm">
+                  {{ 'theoretical.attempt.review.manuallyAdjusted' | t }}
+                </generic-badge>
               </p>
             }
             <p>
@@ -506,6 +519,39 @@ export class AttemptReviewPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly appealService = inject(StudentAppealService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  /** The course the attempt belongs to, read for its display name in the breadcrumb trail. */
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  /** Parent breadcrumb trail: connects to the course hierarchy or attempts list, never the catalog. */
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t('myAttempts.title'),
+        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+      });
+      return crumbs;
+    }
+    return [{ label: this.i18n.t('myAttempts.title'), path: '/attempts' }];
+  });
 
   /** The attempt of the route (`attempts/:attemptId/review`). */
   readonly attemptId = input.required<string>();
@@ -567,8 +613,7 @@ export class AttemptReviewPageComponent {
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
 
   constructor() {
-    // The attempt belongs to its course: the breadcrumb says that course, not the catalog.
-    bindCourseTrail();
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));

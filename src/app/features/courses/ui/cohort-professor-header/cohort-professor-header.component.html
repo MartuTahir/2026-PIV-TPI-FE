@@ -26,9 +26,15 @@
     </div>
 
     @if (isStudent()) {
-      @if (studentState(); as state) {
-        <app-course-level-pill [state]="state" [courseId]="cohort().id" />
-      }
+      <div class="top-nav-bar">
+        @if (hasGitOrganization()) {
+          <!-- Only a course with a Git organization runs practical challenges, so only it needs the IDE. -->
+          <app-practical-environment-button />
+        }
+        @if (studentState(); as state) {
+          <app-course-level-pill [state]="state" [courseId]="cohort().id" />
+        }
+      </div>
     } @else {
       <div class="top-nav-bar">
         <generic-button
@@ -41,6 +47,10 @@
           <generic-icon name="star" [size]="14" />
           {{ 'courses.card.roadmap' | t }}
         </generic-button>
+        @if (hasGitOrganization()) {
+          <!-- The teacher checks the same download the students need. -->
+          <app-practical-environment-button />
+        }
         @if (showAdminMenu()) {
           <generic-dropdown
             [label]="'courses.header.adminMenu' | t"

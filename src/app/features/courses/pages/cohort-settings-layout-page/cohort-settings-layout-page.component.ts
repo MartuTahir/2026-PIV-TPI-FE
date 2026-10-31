@@ -8,19 +8,16 @@ import { RouteTabsComponent } from '../../../../core/layout/route-tabs/route-tab
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 
-/** Sections of the course configuration, relative to `/courses/:cohortId/settings`. */
+/** Sections of the course configuration, relative to `/courses/:cohortId`. */
 const SECTIONS = [
-  { id: 'course', path: '', label: 'courses.nav.settingsCourse' },
-  { id: 'parameters', path: 'parameters', label: 'courses.nav.parameters' },
-  { id: 'ai', path: 'ai', label: 'courses.nav.aiConsumption' },
-  { id: 'ai-consumption', path: 'ai-consumption', label: 'courses.routes.aiConsumption.title' },
-  { id: 'calibration', path: 'calibration', label: 'courses.routes.calibration.title' },
+  { id: 'course', path: 'settings', label: 'courses.nav.settingsCourse' },
+  { id: 'parameters', path: 'settings/parameters', label: 'courses.nav.parameters' },
+  { id: 'ai', path: 'ai-consumption/providers', label: 'courses.nav.aiConsumption' },
 ] as const;
 
 /**
- * The single configuration destination of a course (NAV-20): the course settings, its parameters,
- * the AI settings and consumption, and the calibration, as sections of one place instead of a tab
- * and several menu entries.
+ * The single configuration destination of a course (NAV-20): the course settings and its
+ * parameters as sections of one place; the AI tab opens the course AI area.
  */
 @Component({
   selector: 'app-cohort-settings-layout-page',
@@ -45,16 +42,14 @@ export class CohortSettingsLayoutPageComponent {
 
   protected readonly tabs = computed((): GenericNavTabItem[] => {
     const cohort = this.facade.cohort();
-    const base = `/courses/${encodeURIComponent(cohort?.id ?? '')}/settings`;
+    const base = `/courses/${encodeURIComponent(cohort?.id ?? '')}`;
     // Each section shows only when its guard would let the member in.
     const shown = (id: string): boolean =>
-      id === 'ai-consumption'
-        ? cohort?.aiEnabled === true
-        : id !== 'parameters' || this.permissions.can('configureCohortParameters');
+      id !== 'parameters' || this.permissions.can('configureCohortParameters');
     return SECTIONS.filter(s => shown(s.id)).map(section => ({
       id: section.id,
       label: this.label(section.label),
-      href: section.path ? `${base}/${section.path}` : base,
+      href: `${base}/${section.path}`,
     }));
   });
 

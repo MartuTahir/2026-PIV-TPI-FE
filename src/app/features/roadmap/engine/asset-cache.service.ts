@@ -89,6 +89,11 @@ export class AssetCacheService {
   }
 
   async loadDesertBuilding(url: string): Promise<THREE.Group> {
+    return this.loadStaticBuilding(url);
+  }
+
+  /** Lava and western GLBs share the same safe static batching and world-scoped ownership. */
+  async loadStaticBuilding(url: string): Promise<THREE.Group> {
     const normUrl = this.normalizeUrl(url);
     const generation = this.generation;
     const cached = this.buildingCache.get(normUrl);

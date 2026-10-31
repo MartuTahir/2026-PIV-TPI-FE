@@ -1,13 +1,10 @@
 import { inject } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRouteSnapshot, CanActivateFn, Router, UrlTree } from '@angular/router';
 
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 
-import { ApiError } from '../../../core/models/problem-details.model';
 import { LoggerService } from '../../../core/logger/logger.service';
-import { CommunityService } from './community.service';
-import { CommunityStore } from './community.store';
+import { CommunityCohortLoader } from './community-cohort-loader';
 
 export const COMMUNITY_COHORT_ID_PARAM = 'cohortId';
 
@@ -17,11 +14,19 @@ export const COMMUNITY_COHORT_ID_PARAM = 'cohortId';
  *
  * Redirects to the access-denied view on HTTP 403.
  */
-export const communityAccessGuard: CanActivateFn = (
+export const communityAccessGuard: CanActivateFn = (route: ActivatedRouteSnapshot) =>
+  resolveCommunityAccess(route, false);
+
+/**
+ * Shared body of the community guards. With `refresh`, the cached cohort is ignored so the
+ * caller checks the current permissions (the editor must not open on a revoked permission).
+ * Must run in an injection context.
+ */
+export function resolveCommunityAccess(
   route: ActivatedRouteSnapshot,
-): Observable<boolean | UrlTree> => {
-  const communityService = inject(CommunityService);
-  const communityStore = inject(CommunityStore);
+  refresh: boolean,
+): Observable<boolean | UrlTree> {
+  const loader = inject(CommunityCohortLoader);
   const router = inject(Router);
   const logger = inject(LoggerService);
 
@@ -37,34 +42,15 @@ export const communityAccessGuard: CanActivateFn = (
     return of(router.parseUrl('/courses'));
   }
 
-  if (communityStore.currentCohortId() !== cohortId) {
-    communityStore.reset();
-  }
-
-  const requestedForumId = route.queryParamMap.get('foro');
-
-  communityStore.setCohortId(cohortId);
-  communityStore.setLoading(true);
-  communityStore.setError(null);
-
-  return communityService.loadCohortData(cohortId).pipe(
-    map(data => {
-      communityStore.applyCohortData(data, requestedForumId);
-      communityStore.setLoading(false);
-      return true;
-    }),
-    catchError((error: unknown): Observable<boolean | UrlTree> => {
-      communityStore.setLoading(false);
-      if (
-        (error instanceof HttpErrorResponse && error.status === 403) ||
-        (error instanceof ApiError && error.problem.status === 403)
-      ) {
-        logger.info('Access denied to community for cohort', cohortId);
-        return of(router.parseUrl(`/courses/${cohortId}/community/access-denied`));
-      }
-      logger.error('Failed to resolve community access', error);
-      communityStore.setError('community.errorState');
-      return of(true);
-    }),
+  const preferredForumId = route.queryParamMap.get('foro');
+  const load = refresh
+    ? loader.reload(cohortId, preferredForumId)
+    : loader.ensure(cohortId, preferredForumId);
+  return load.pipe(
+    map(outcome =>
+      outcome === 'forbidden'
+        ? router.parseUrl(`/courses/${cohortId}/community/access-denied`)
+        : true,
+    ),
   );
-};
+}

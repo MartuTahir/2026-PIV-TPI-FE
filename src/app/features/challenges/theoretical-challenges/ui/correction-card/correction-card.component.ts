@@ -15,10 +15,12 @@ import {
   StatementTextPipe,
   StatementViewComponent,
 } from '../statement-view/statement-view.component';
+import { OpenAnswerTextPipe } from '../open-answer-text.pipe';
 
 @Component({
   selector: 'app-correction-card',
   imports: [
+    OpenAnswerTextPipe,
     GenericBadge,
     GenericButton,
     GenericCard,
@@ -40,6 +42,7 @@ export class CorrectionCardComponent {
   readonly dueSoon = input(false);
   readonly integrityFlags = input(0);
   readonly historyAvailable = input(true);
+  readonly readOnly = input(false);
   readonly grade = input('');
   readonly reason = input('');
   readonly gradeError = input('');

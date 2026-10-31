@@ -14,7 +14,10 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 import { toLastCourse } from '../courses/data-access/course-access.guard';
 
+import { CourseAuctionsStudentPageComponent } from './pages/course-auctions-student-page/course-auctions-student-page.component';
+import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
 import { CourseStorePageComponent } from './pages/course-store-page/course-store-page.component';
+import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
 import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
 import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
@@ -34,9 +37,6 @@ import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
 import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
-import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
-import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
-import { CourseAuctionsStudentPageComponent } from './pages/course-auctions-student-page/course-auctions-student-page.component';
 import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
 import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
 import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';

@@ -1,11 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ChestOfferOption } from '../../data-access/chest-prize-offers';
 import { ChestRequest } from '../../data-access/chest.models';
-import { ChestFormComponent, ChestOfferOption } from './chest-form.component';
+import { ChestFormComponent } from './chest-form.component';
 
+const AVAILABLE = { state: 'ACTIVE', soldOut: false, blockedReason: null } as const;
 const OFFERS: ChestOfferOption[] = [
-  { id: 101, name: 'Escudo Simple', coinPrice: 50, itemType: 'SHIELD' },
-  { id: 102, name: 'Vida Extra', coinPrice: 200, itemType: 'LIFE' },
+  { id: 101, name: 'Escudo Simple', coinPrice: 50, itemType: 'SHIELD', ...AVAILABLE },
+  { id: 102, name: 'Vida Extra', coinPrice: 200, itemType: 'LIFE', ...AVAILABLE },
 ];
 
 describe('ChestFormComponent', () => {

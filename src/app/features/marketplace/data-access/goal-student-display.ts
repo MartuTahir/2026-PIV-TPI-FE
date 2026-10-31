@@ -1,4 +1,5 @@
 import { GoalMyContribution, GoalStatus, GoalStudentView } from './course-goals-student.models';
+import { parseMarketDateTime } from './offer-publication';
 
 /** Tabs of the student goals list (US-9481). */
 export type StudentGoalTab = 'inProgress' | 'finished';
@@ -25,10 +26,8 @@ export function studentGoalTab(status: GoalStatus): StudentGoalTab {
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
 export function formatGoalDate(value: string, locale: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const date = parseMarketDateTime(value);
+  return date ? date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : value;
 }
 
 /**

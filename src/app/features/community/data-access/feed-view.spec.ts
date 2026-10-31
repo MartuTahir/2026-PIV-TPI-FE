@@ -18,7 +18,7 @@ const params = (values: Record<string, string>): { get(name: string): string | n
   get: (name: string): string | null => values[name] ?? null,
 });
 
-const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 20 };
+const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 12 };
 
 const post = (overrides: Partial<FeedPost> = {}): FeedPost => ({
   id: 'p1',
@@ -110,6 +110,16 @@ describe('toFeedCard', () => {
     ['unanswered', { answersCount: 0 }],
   ] as const)('gives a single status: %s', (status, overrides) => {
     expect(toFeedCard(post(overrides), now, 'es-AR').status).toBe(status);
+  });
+
+  it.each([
+    ['OPEN', null],
+    ['HIDDEN', null],
+    ['DUPLICATE', 'DUPLICATE'],
+    ['LOCKED', 'LOCKED'],
+    ['CLOSED', 'CLOSED'],
+  ] as const)('maps post status %s to lifecycleStatus %s', (status, expected) => {
+    expect(toFeedCard(post({ status }), now, 'es-AR').lifecycleStatus).toBe(expected);
   });
 
   it('shows at most two tags and counts the rest', () => {

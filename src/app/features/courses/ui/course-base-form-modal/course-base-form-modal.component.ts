@@ -16,7 +16,11 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
+import {
+  COURSE_BASE_NAME_MAX_LENGTH,
+  COURSE_BASE_SHORT_NAME_MAX_LENGTH,
+  CreateCourseBaseRequest,
+} from '../../data-access/course-base.models';
 import {
   LONG_DESCRIPTION_MAX_LENGTH,
   SHORT_DESCRIPTION_MAX_LENGTH,
@@ -57,7 +61,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [label]="'courses.baseForm.name' | t"
           [required]="true"
           [placeholder]="'courses.baseForm.namePlaceholder' | t"
-          [error]="nameError()"
+          [hint]="nameHint()"
+          [maxlength]="nameMaxLength"
+          [required]="true"
+          [error]="nameError() || nameTakenError()"
           [disabled]="submitting()"
           [(value)]="name"
         />
@@ -65,7 +72,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         <generic-input
           [label]="'courses.baseForm.shortName' | t"
           [placeholder]="'courses.baseForm.shortNamePlaceholder' | t"
-          [error]="shortNameError()"
+          [hint]="shortNameHint()"
+          [maxlength]="shortNameMaxLength"
+          [error]="shortNameError() || shortNameTakenError()"
           [disabled]="submitting()"
           [(value)]="shortName"
         />
@@ -140,9 +149,15 @@ export class CourseBaseFormModalComponent {
   readonly institutionId = input.required<string>();
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** The server refused the name as taken: shown under its field, not above the form. */
+  readonly nameTakenError = input('');
+  /** The server refused the short name as taken: shown under its field. */
+  readonly shortNameTakenError = input('');
   readonly submitted = output<CreateCourseBaseRequest>();
   readonly cancelled = output<void>();
 
+  readonly shortNameMaxLength = COURSE_BASE_SHORT_NAME_MAX_LENGTH;
+  readonly nameMaxLength = COURSE_BASE_NAME_MAX_LENGTH;
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
 
@@ -152,11 +167,18 @@ export class CourseBaseFormModalComponent {
   readonly longDescription = signal('');
   readonly hasSubmitted = signal(false);
 
+  readonly shortNameHint = computed(
+    () => `${this.shortName().length} / ${this.shortNameMaxLength}`,
+  );
+  readonly nameHint = computed(() => `${this.name().length} / ${this.nameMaxLength}`);
+
   readonly shortNameError = computed(() => {
     if (!this.hasSubmitted()) return '';
     this.i18n.lang();
     const sName = this.shortName().trim();
-    return sName.length <= 50 ? '' : this.i18n.t('courses.baseForm.errors.shortNameLength');
+    return sName.length <= this.shortNameMaxLength
+      ? ''
+      : this.i18n.t('courses.baseForm.errors.shortNameLength');
   });
 
   readonly nameError = computed(() => {
@@ -164,7 +186,9 @@ export class CourseBaseFormModalComponent {
     this.i18n.lang();
     const name = this.name().trim();
     if (!name) return this.i18n.t('courses.baseForm.errors.nameRequired');
-    return name.length <= 200 ? '' : this.i18n.t('courses.baseForm.errors.nameLength');
+    return name.length <= this.nameMaxLength
+      ? ''
+      : this.i18n.t('courses.baseForm.errors.nameLength');
   });
 
   submit(event: SubmitEvent): void {

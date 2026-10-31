@@ -143,6 +143,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
       isLoading: signal(options.accounting?.loading ?? false),
       error: signal(failureOf(options.accounting)),
+      accountingError: signal(failureOf(options.accounting)),
+      noCourse: signal(false),
       reload: vi.fn<() => void>(),
       applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
       reloadItems: vi.fn<() => void>(),
@@ -212,6 +214,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
 }
 
 describe('AccountingPageComponent', () => {
+  // The page remembers its course in the tab: each test starts without one.
+  beforeEach(() => sessionStorage.clear());
+
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
     const crumb = (_host: HTMLElement): string =>
@@ -244,6 +249,22 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/accounting?course=nope');
 
       expect(crumb(host)).toContain(first.courseName);
+    });
+
+    it('reopens the course last seen in the tab when the URL names none', async () => {
+      const { harness } = await open(`/accounting?course=${third.courseId}`);
+      await harness.navigateByUrl('/accounting');
+      harness.detectChanges();
+
+      expect(crumb(harness.routeNativeElement!)).toContain(third.courseName);
+    });
+
+    it('lets the URL win over the course last seen in the tab', async () => {
+      const { harness } = await open(`/accounting?course=${third.courseId}`);
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+      harness.detectChanges();
+
+      expect(crumb(harness.routeNativeElement!)).toContain(second.courseName);
     });
 
     it('writes the course to the URL when the student picks another course', async () => {
@@ -420,12 +441,16 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-economy-inventory')).toBeNull();
     });
 
-    it('keeps lives and coins on top, then auctions with equipment and movements with the XP', async () => {
+    it('keeps coins, reserved coins and lives on top, then auctions with equipment and movements with the XP', async () => {
       const { host } = await open('/accounting');
       const [balance, xp] = Array.from(host.querySelectorAll('app-economy-stats'));
       const grid = host.querySelector('.wallet')!;
 
-      expect(balance.querySelectorAll('.res').length).toBe(2);
+      expect(Array.from(balance.querySelectorAll('.res')).map(cell => cell.classList[1])).toEqual([
+        'coins',
+        'reserved',
+        'lives',
+      ]);
       expect(balance.querySelector('.xp')).toBeNull();
       // The XP is a kit card of its own, with the icon and name of the lives and coins cells.
       expect(xp.querySelector('.strip')).toBeNull();

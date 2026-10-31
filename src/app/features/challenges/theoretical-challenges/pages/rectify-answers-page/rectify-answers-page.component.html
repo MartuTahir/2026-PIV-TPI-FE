@@ -9,6 +9,19 @@
     class="rectify-page"
     [attr.aria-busy]="challenge.isLoading() || versions.isLoading() || resource.isLoading()"
   >
+    <generic-button
+      variant="secondary"
+      size="sm"
+      [disabled]="resource.isLoading() || !contentId()"
+      (click)="resource.reload()"
+    >
+      {{
+        (resource.isLoading()
+          ? 'manualCorrection.refreshingState'
+          : 'manualCorrection.refreshState'
+        ) | t
+      }}
+    </generic-button>
     @if (notice()) {
       <generic-callout tone="success" [title]="'manualCorrection.settledTitle' | t">
         <p>{{ 'rectifyAnswers.saved' | t }}</p>
@@ -23,7 +36,7 @@
     }
     @if (failed()) {
       <generic-callout tone="danger" [title]="'manualCorrection.errorTitle' | t">
-        <p>{{ 'manualCorrection.settleFailed' | t }}</p>
+        <p>{{ failureMessage() }}</p>
       </generic-callout>
     }
     @if (challenge.isLoading() || versions.isLoading()) {
@@ -79,7 +92,7 @@
         />
       </div>
       @if (status() === 'appealed') {
-        <app-appeal-queue-page [contentId]="contentId()" />
+        <app-appeal-queue-page [contentIds]="contentIds()" />
       } @else {
         <div class="actions-bar">
           <p role="status" aria-live="polite" aria-atomic="true">
@@ -88,21 +101,23 @@
                 | t: { shown: filteredItems().length, total: items().length }
             }}
           </p>
-          <div class="bulk-action-area">
-            <generic-button
-              variant="primary"
-              [disabled]="bulkDisabled()"
-              [attr.aria-describedby]="!selectedQuestionId() ? 'bulk-question-help' : null"
-              (click)="openBulkDrawer()"
-            >
-              {{ 'rectifyAnswers.bulk.openButton' | t: { count: filteredItems().length } }}
-            </generic-button>
-            @if (!selectedQuestionId()) {
-              <p class="bulk-question-help" id="bulk-question-help">
-                {{ 'rectifyAnswers.bulk.selectQuestionHelp' | t }}
-              </p>
-            }
-          </div>
+          @if (canCorrect()) {
+            <div class="bulk-action-area">
+              <generic-button
+                variant="primary"
+                [disabled]="bulkDisabled()"
+                [attr.aria-describedby]="!selectedQuestionId() ? 'bulk-question-help' : null"
+                (click)="openBulkDrawer()"
+              >
+                {{ 'rectifyAnswers.bulk.openButton' | t: { count: filteredItems().length } }}
+              </generic-button>
+              @if (!selectedQuestionId()) {
+                <p class="bulk-question-help" id="bulk-question-help">
+                  {{ 'rectifyAnswers.bulk.selectQuestionHelp' | t }}
+                </p>
+              }
+            </div>
+          }
         </div>
         @if (items().length === 0) {
           <generic-empty-state
@@ -121,6 +136,7 @@
               <li>
                 <app-correction-card
                   [item]="item"
+                  [readOnly]="!canCorrect()"
                   [headingLevel]="2"
                   [grade]="typed()[item.correctionId] ?? score(item.currentScore, item)"
                   [reason]="reasons()[item.correctionId] ?? ''"
@@ -167,7 +183,7 @@
           <generic-spinner [label]="'manualCorrection.historyLoading' | t" />
         } @else if (history.error()) {
           <app-error-state
-            [title]="'manualCorrection.errorTitle' | t"
+            [title]="'manualCorrection.historyErrorTitle' | t"
             [description]="'manualCorrection.historyLoadError' | t"
             [retryLabel]="'manualCorrection.retry' | t"
             (retry)="history.reload()"

@@ -14,7 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   Observable,
@@ -47,8 +47,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
-import { userErrorMessage } from '../../../../../core/http/user-error-message';
+import { errorCodeMessage, userErrorMessage } from '../../../../../core/http/user-error-message';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -59,7 +67,11 @@ import {
   loadDevAttempts,
   loadedDevAttempts,
 } from '../../data-access/dev-attempts';
-import { FORWARD_ONLY_KEY, hasBackendProblem } from '../../data-access/theory-bank.models';
+import {
+  FORWARD_ONLY_KEY,
+  hasBackendProblem,
+  parseBackendError,
+} from '../../data-access/theory-bank.models';
 import {
   AttemptResult,
   DraftSaved,
@@ -68,8 +80,13 @@ import {
   engineClosesAtTimeUp,
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
+import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  AttemptSettlementService,
+  AttemptSettlementStep,
+} from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -84,6 +101,7 @@ import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
+import { AttemptRewardComponent } from '../../ui/attempt-reward/attempt-reward.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
 import {
@@ -92,7 +110,6 @@ import {
 } from '../../ui/attempt-question-nav/attempt-question-nav.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
-import { bindCourseTrail } from '../../../../courses/data-access/course-trail';
 
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
@@ -183,6 +200,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
     AttemptResultComponent,
+    AttemptRewardComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
     AttemptTimerComponent,
@@ -266,10 +284,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <ng-template #modeControl>
         @if (canSwitchMode()) {
           <span class="mode-tool">
-            <!-- The same small "?" as "Repartir parejo" in the composer, left of the control: what
+            <!-- The same small "?" as "Repartir equitativamente" in the composer, left of the control: what
                  each view is. -->
             <generic-tooltip
-              [text]="'theoretical.attempt.modeSwitch.helpText' | t"
+              [text]="arcadeBlockedReason() ?? ('theoretical.attempt.modeSwitch.helpText' | t)"
               position="bottom"
             >
               <button
@@ -401,6 +419,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasRoadmap]="roadmapLink !== null"
               [gradeLabel]="gradeLabel()"
+              [reward]="reward()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
               [startIndex]="currentIndex()"
@@ -433,6 +452,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
             <div #detail class="attempt-detail" tabindex="-1">
+              @if (reward(); as step) {
+                <app-attempt-reward [step]="step" />
+              }
               <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
               @if (attempt.items.length > 0) {
                 <div class="detail-actions">
@@ -453,20 +475,27 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             @if (result(); as attempt) {
               @if (attempt.status !== 'OPEN') {
                 <div #detail class="attempt-detail" tabindex="-1">
+                  <!-- With a grade the reward sits beside it, inside the result; without one it stands alone. -->
+                  @if (attempt.status !== 'GRADED' && reward(); as step) {
+                    <app-attempt-reward [step]="step" />
+                  }
                   <app-attempt-result
                     [result]="attempt"
+                    [reward]="reward()"
                     [questions]="view()?.questions ?? []"
                     [detail]="showDetail()"
                     [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
-                  @if (attempt.submitted && !showDetail()) {
+                  @if (attempt.submitted) {
                     <div class="detail-actions">
                       <generic-button variant="primary" (click)="openReview()">
                         {{ 'theoretical.attempt.result.viewAnswers' | t }}
                       </generic-button>
-                      <generic-button variant="ghost" (click)="openDetail()">
-                        {{ 'theoretical.attempt.result.showDetail' | t }}
-                      </generic-button>
+                      @if (!showDetail()) {
+                        <generic-button variant="ghost" (click)="openDetail()">
+                          {{ 'theoretical.attempt.result.showDetail' | t }}
+                        </generic-button>
+                      }
                     </div>
                   }
                   @if (dev() && attempt.submitted) {
@@ -500,6 +529,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [gradeScale]="gradeScale()"
                 [disabled]="!canAnswer() || isFixed(question.itemVersionId) || needsModeChoice()"
                 [canGoBack]="canGoBack()"
+                [canDeliver]="canDeliver()"
                 [notice]="stageNotice()"
                 (responseChange)="answer(question.itemVersionId, $event)"
                 (back)="back()"
@@ -563,7 +593,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         [title]="'theoretical.attempt.modeChoice.title' | t"
       >
         <p class="mode-choice-hint">{{ 'theoretical.attempt.modeChoice.hint' | t }}</p>
-        <app-presentation-mode-picker [(value)]="pendingMode" [world]="worlds.world()" />
+        <app-presentation-mode-picker
+          [(value)]="pendingMode"
+          [world]="worlds.world()"
+          [blockedReason]="arcadeBlockedReason()"
+        />
         @if (roadmapLink) {
           <generic-button footer variant="ghost" (click)="backToRoadmap()">
             {{ 'theoretical.attempt.header.backToRoadmap' | t }}
@@ -746,7 +780,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         }
       }
 
-      /* Clásico / Arcade with its small "?", as "Repartir parejo" in the composer. */
+      /* Classic / Arcade with its small "?", as "Repartir equitativamente" in the composer. */
       .mode-tool {
         display: inline-flex;
         gap: 0.35rem;
@@ -999,6 +1033,17 @@ export class AttemptPageComponent {
   /** Whether and how the attempt was submitted. */
   readonly result = signal<AttemptResult | null>(null);
 
+  private readonly settlement = inject(AttemptSettlementService);
+
+  /**
+   * What the delivery changed in the student's account, as the settlement reports it. Null until
+   * the attempt was delivered in this page, and when the challenge has no course to read it from.
+   */
+  readonly reward = signal<AttemptSettlementStep | null>(null);
+
+  /** Course of the challenge, read with its world: the account the settlement reads belongs to it. */
+  private worldCourse: string | null = null;
+
   /** Current answers, by question version. */
   readonly answers = signal<Record<number, unknown>>({});
 
@@ -1085,6 +1130,39 @@ export class AttemptPageComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t('myAttempts.title'),
+        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+      });
+      return crumbs;
+    }
+    return [{ label: this.i18n.t('myAttempts.title'), path: '/attempts' }];
+  });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -1156,17 +1234,38 @@ export class AttemptPageComponent {
     () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
   );
 
-  /** The two views of the mode control, in the language of the page (HU97). */
+  /**
+   * Why the arcade is not offered for this quiz: one of its questions is long or has code, so only
+   * the classic view can answer it (D-D). Null when the arcade is offered or not enabled at all.
+   */
+  readonly arcadeBlockedReason = computed<string | null>(() => {
+    this.i18n.lang();
+    const questions = this.view()?.questions ?? [];
+    if (!this.arcadeEnabled || questions.every(question => isArcadeCompatible(question))) {
+      return null;
+    }
+    return this.i18n.t('presentationMode.arcadeBlocked');
+  });
+
+  /** The two views of the mode control, in the language of the page (HU97, D-D). */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
+    const blocked = this.arcadeBlockedReason() !== null;
     return [
       { value: 'CLASSIC', label: this.i18n.t('theoretical.attempt.modeSwitch.classic') },
-      { value: 'ARCADE', label: this.i18n.t('theoretical.attempt.modeSwitch.arcade') },
+      {
+        value: 'ARCADE',
+        label: this.i18n.t('theoretical.attempt.modeSwitch.arcade'),
+        disabled: blocked,
+      },
     ];
   });
 
-  /** Whether the walkway is shown: the student picked the arcade view (HU97). */
-  readonly arcade = computed(() => this.arcadeEnabled && this.chosenMode() === 'ARCADE');
+  /** Whether the walkway is shown: the student picked the arcade view and the quiz allows it (HU97). */
+  readonly arcade = computed(
+    () =>
+      this.arcadeEnabled && this.arcadeBlockedReason() === null && this.chosenMode() === 'ARCADE',
+  );
 
   /**
    * Whether the page is drawn as the arcade: when the student plays it and, while they still choose,
@@ -1218,6 +1317,16 @@ export class AttemptPageComponent {
 
   /** Whether "Volver" shows: free navigation only, and not on the first question (HU74). */
   readonly canGoBack = computed(() => !this.forward() && this.currentIndex() > 0);
+
+  /**
+   * Whether "Entregar" is enabled in the classic view. A sequential (`FORWARD_ONLY`) attempt only
+   * once the student went through every question, that is, reached the last one; a free one always.
+   */
+  readonly canDeliver = computed(
+    () =>
+      !this.forward() ||
+      this.currentIndex() >= Math.max((this.view()?.questions.length ?? 1) - 1, 0),
+  );
 
   /** The side grid: whether each question has its whole answer and whether it is fixed. */
   readonly navItems = computed<AttemptNavItem[]>(() =>
@@ -1334,8 +1443,7 @@ export class AttemptPageComponent {
   private draftSave: Observable<DraftSaved> | null = null;
 
   constructor() {
-    // The attempt belongs to its course: the breadcrumb says that course, not the catalog.
-    bindCourseTrail();
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.timer);
       clearTimeout(this.phaseTimer);
@@ -1589,26 +1697,41 @@ export class AttemptPageComponent {
 
   /**
    * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) and the one of the deadline
-   * (HU102) are translated by their key; any other error shows the text of its `code`, the agreed
-   * text of its type, or the screen's own text, never the backend `detail`.
+   * (HU102) are translated by their key; other errors prefer their known code, then the
+   * operation's permission, availability, conflict or failure text, never backend diagnostics.
    * @param error the failed call
-   * @param fallback the screen's own text
+   * @param operation the write being attempted
    * @returns the message
    */
-  private errorText(error: unknown, fallback: string): string {
+  private errorText(error: unknown, operation: 'save' | 'submit'): string {
     if (hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)) {
       return this.i18n.t('theoretical.attempt.errors.forwardOnly');
     }
     // The backend's text for the deadline is for logs ("el plazo del intento ya paso"): the
     // student reads ours, which also says what counts (HU102).
-    return isDeadlinePassed(error)
-      ? this.i18n.t('theoretical.attempt.errors.deadlinePassed')
-      : userErrorMessage(error, this.i18n, fallback);
+    if (isDeadlinePassed(error)) return this.i18n.t('theoretical.attempt.errors.deadlinePassed');
+    const known = errorCodeMessage(error, this.i18n);
+    if (known) return known;
+    const status = httpStatusOf(error);
+    const key =
+      status === 0
+        ? operation
+        : status === 403
+          ? 'writeForbidden'
+          : status === 404
+            ? 'writeNotAvailable'
+            : status === 409
+              ? 'writeConflict'
+              : `${operation}Failed`;
+    const message = this.i18n.t(`theoretical.attempt.errors.${key}`);
+    if (status !== 400 && status !== 422) return message;
+    const fields = Object.values(parseBackendError(this.i18n, error).fieldErrors);
+    return [message, ...new Set(fields)].join(' ');
   }
 
   private failSave(error: unknown): void {
     this.saveState.set('error');
-    this.saveError.set(this.errorText(error, this.i18n.t('theoretical.attempt.errors.save')));
+    this.saveError.set(this.errorText(error, 'save'));
   }
 
   /**
@@ -1807,6 +1930,8 @@ export class AttemptPageComponent {
             this.syncChannel.broadcast({ type: 'roadmap_updated' });
           }
           this.finishSending();
+          // A real delivery shows what it changed in the account (a test attempt has no account).
+          if (!devData && result.submitted) this.startReward(attemptId);
         },
         error: (error: unknown) => {
           this.submitting.set(false);
@@ -1814,11 +1939,24 @@ export class AttemptPageComponent {
           if (this.saveState() === 'saving') {
             this.saveState.set('error');
           }
-          this.submitError.set(
-            this.errorText(error, this.i18n.t('theoretical.attempt.errors.submit')),
-          );
+          this.submitError.set(this.errorText(error, 'submit'));
         },
       });
+  }
+
+  /**
+   * Starts the settlement of a delivery: what the attempt changed in the student's account, read
+   * from Motor and Accounting. It runs in the background, so the grade shows whatever it answers.
+   * @param attemptId the delivered attempt
+   */
+  private startReward(attemptId: string): void {
+    const challengeId = this.view()?.challengeId;
+    const courseId = this.worldCourse;
+    if (!challengeId || !courseId) return;
+    this.settlement
+      .settle(courseId, challengeId, attemptId)
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe(step => this.reward.set(step));
   }
 
   /**
@@ -1847,6 +1985,8 @@ export class AttemptPageComponent {
     const tourNext = this.arcadeTourNext();
     this.delivery.set('idle');
     if (!tourNext) {
+      // Classic: the grade and the detail per question come at once, with no extra click.
+      this.showDetail.set(true);
       this.revealDetail();
     }
   }
@@ -1863,6 +2003,7 @@ export class AttemptPageComponent {
   private load(attemptId: string): void {
     this.attemptEpoch++;
     this.attemptChanged.next();
+    this.reward.set(null);
     if (this.integrityOn) {
       this.integrityOn = false;
       this.integrity.stop();
@@ -1941,15 +2082,16 @@ export class AttemptPageComponent {
         error: (error: unknown) => {
           this.loading.set(false);
           this.loadError.set(
-            challengeErrorStatus(error) === 404
-              ? this.i18n.t('theoretical.attempt.errors.notFound')
-              : challengeErrorStatus(error) === 403
-                ? this.i18n.t('theoretical.attempt.errors.forbidden')
-                : userErrorMessage(
-                    error,
-                    this.i18n,
-                    this.i18n.t('theoretical.attempt.errors.generic'),
-                  ),
+            errorCodeMessage(error, this.i18n) ??
+              (challengeErrorStatus(error) === 404
+                ? this.i18n.t('theoretical.attempt.errors.notFound')
+                : challengeErrorStatus(error) === 403
+                  ? this.i18n.t('theoretical.attempt.errors.forbidden')
+                  : userErrorMessage(
+                      error,
+                      this.i18n,
+                      this.i18n.t('theoretical.attempt.errors.generic'),
+                    )),
           );
         },
       });
@@ -1993,6 +2135,7 @@ export class AttemptPageComponent {
     this.worlds
       .resolve(challengeId)
       .pipe(
+        tap(courseId => (this.worldCourse = courseId)),
         switchMap(courseId => this.pets.load(courseId)),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),

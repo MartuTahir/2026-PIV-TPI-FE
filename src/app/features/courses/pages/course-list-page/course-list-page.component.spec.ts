@@ -272,7 +272,9 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateModal();
 
-      expect(toastMessages()).toEqual(['Revisá que el backend esté activo.']);
+      expect(toastMessages()).toEqual([
+        'No pudimos comunicarnos con el servicio de cursos. Esperá unos segundos y volvé a intentar.',
+      ]);
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
@@ -294,7 +296,7 @@ describe('CourseListPageComponent', () => {
 
       component.createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' });
 
-      expect(component.createdCourseName()).toBe('Programación IV');
+      expect(toastMessages().join(' ')).toContain('Programación IV');
       expect(component.isCreateModalOpen()).toBe(false);
       expect(component.isSubmitting()).toBe(false);
     });
@@ -426,7 +428,7 @@ describe('CourseListPageComponent', () => {
 
       component.createCourseBase({ institutionId: 'institution-1', name: 'Unauthorized Course' });
       expect(component.isSubmitting()).toBe(false);
-      expect(component.createdCourseName()).toBe('');
+      expect(toastMessages().join(' ')).not.toContain('se creó correctamente');
     });
   });
 
@@ -506,9 +508,7 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl
-        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-        .click();
+      studentFixture.componentInstance.onOpenRoadmapId('cohort-201');
 
       expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
     });
@@ -782,8 +782,13 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 
-    it('creates cohort, updates createdCohort signal, closes modal and reloads list', () => {
+    it('creates the cohort, confirms it in a toast and opens it', () => {
       component.isCreateCohortModalOpen.set(true);
+      let navigated: unknown[] = [];
+      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+        navigated = [...commands];
+        return Promise.resolve(true);
+      };
       let reloadCalled = false;
       component.facade.reload = (): void => {
         reloadCalled = true;
@@ -795,8 +800,9 @@ describe('CourseListPageComponent', () => {
         endDate: '2027-07-31',
       });
 
-      expect(component.createdCohort()?.id).toBe('cohort-created-1');
-      expect(component.createdCohort()?.invitationCode).toBe('INV-1234');
+      // A new course is a draft, so it opens right away instead of staying on the Active list.
+      expect(navigated).toEqual(['/courses', 'cohort-created-1']);
+      expect(toastMessages().join(' ')).toContain('Curso creado exitosamente');
       expect(component.isCreateCohortModalOpen()).toBe(false);
       expect(component.isSubmittingCohort()).toBe(false);
       expect(reloadCalled).toBe(true);
@@ -818,7 +824,7 @@ describe('CourseListPageComponent', () => {
       });
 
       expect(component.cohortRequestError()).toBe(
-        'Revisá que el backend esté activo y que los datos del curso sean válidos.',
+        'No pudimos crear el curso. Revisá las fechas y los datos y volvé a intentar.',
       );
       expect(component.isSubmittingCohort()).toBe(false);
     });
@@ -855,7 +861,7 @@ describe('CourseListPageComponent', () => {
 
       component.onDeleteCohort(mockDraft);
 
-      expect(component.deletedCohortMessage()).toContain('Bases de Datos');
+      expect(toastMessages().join(' ')).toContain('Bases de Datos');
       expect(reloadCalled).toBe(true);
     });
   });
@@ -973,7 +979,7 @@ describe('CourseListPageComponent', () => {
         institutionId: 'institution-1',
         name: 'Programación V',
       });
-      expect(component.createdCourseName()).toBe('Programación IV');
+      expect(toastMessages().join(' ')).toContain('Programación IV');
       expect(component.isCreateModalOpen()).toBe(false);
 
       component.isCreateModalOpen.set(true);
@@ -992,7 +998,7 @@ describe('CourseListPageComponent', () => {
       component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
 
       expect(component.requestError()).toBe(
-        'Revisá que el backend esté activo y que la institución exista.',
+        'No pudimos crear la materia. Revisá los datos y volvé a intentar; si sigue pasando, esperá unos minutos.',
       );
       expect(component.isSubmitting()).toBe(false);
     });
@@ -1004,7 +1010,9 @@ describe('CourseListPageComponent', () => {
 
       component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
 
-      expect(component.requestError()).toBe(
+      // On the name field, not as a form error.
+      expect(component.requestError()).toBe('');
+      expect(component.baseNameTakenError()).toBe(
         'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
       );
       expect(component.isCreateModalOpen()).toBe(true);
@@ -1022,7 +1030,8 @@ describe('CourseListPageComponent', () => {
         shortName: 'ING-1',
       });
 
-      expect(component.requestError()).toBe(
+      expect(component.requestError()).toBe('');
+      expect(component.baseShortNameTakenError()).toBe(
         'Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.',
       );
     });

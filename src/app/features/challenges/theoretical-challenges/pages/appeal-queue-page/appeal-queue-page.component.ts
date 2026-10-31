@@ -28,6 +28,8 @@ import {
 import { focusFirstInvalid } from '../../../../../core/forms';
 import { errorCode, errorStatus } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { appealResponseError } from '../../data-access/appeal-response';
 import {
@@ -43,6 +45,7 @@ import {
   StatementTextPipe,
   StatementViewComponent,
 } from '../../ui/statement-view/statement-view.component';
+import { OpenAnswerTextPipe } from '../../ui/open-answer-text.pipe';
 
 /** The errors of the form of one appeal, by field. */
 interface AppealFormErrors {
@@ -61,6 +64,7 @@ interface AppealFormErrors {
 @Component({
   selector: 'app-appeal-queue-page',
   imports: [
+    OpenAnswerTextPipe,
     StatementTextPipe,
     StatementViewComponent,
     GenericBadge,
@@ -82,20 +86,35 @@ interface AppealFormErrors {
 })
 export class AppealQueuePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  protected readonly canResolve = computed(
+    () =>
+      this.permissions.can('correctTheoreticalAnswers') &&
+      (!this.cohortContext.cohort() || this.cohortContext.canWrite()),
+  );
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly service = inject(AppealQueueService);
 
-  /** Narrows the inbox to one content, when the page embeds it (the rectify screen); empty shows all. */
-  readonly contentId = input<string | undefined>();
+  /**
+   * Narrows the inbox to the contents of one challenge (all its versions), when the page embeds it
+   * (the rectify screen); undefined shows all.
+   */
+  readonly contentIds = input<readonly string[] | undefined>();
 
   protected readonly pending = this.service.pending;
   protected readonly items = computed(() => {
-    const contentId = this.contentId();
-    const all = this.pending.value() ?? [];
-    return contentId ? all.filter(appeal => appeal.contentId === contentId) : all;
+    const contentIds = this.contentIds();
+    const all = this.pending.hasValue() ? (this.pending.value() ?? []) : [];
+    return contentIds ? all.filter(appeal => contentIds.includes(appeal.contentId)) : all;
   });
+
+  constructor() {
+    // The list lives in root and outlives the page: read it again on every visit.
+    this.service.reload();
+  }
 
   protected readonly countLabel = computed(() => {
     this.i18n.lang();
@@ -165,6 +184,7 @@ export class AppealQueuePageComponent {
    * @param appeal the appeal to resolve
    */
   protected resolve(appeal: PendingAppeal): void {
+    if (!this.canResolve()) return;
     if (this.resolving() !== null) {
       return;
     }

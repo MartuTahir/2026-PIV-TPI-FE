@@ -44,16 +44,65 @@ export function agentReasonKey(reason: AgentUnavailableReason): string {
   return `agent.unavailable.${reason}`;
 }
 
+/** Fenced code blocks (``` or ~~~, closed by the same fence or by the end of the text). */
+const FENCED_CODE = /(```|~~~)[\s\S]*?(?:\1|$)/g;
+
+/** Inline code spans between backticks on a single line, like the backend's `INLINE_CODE`. */
+const INLINE_CODE = /`[^`\n]*`/g;
+
+/** `@agente` not preceded by a letter, digit, `_`, `@` or `.` and not followed by a letter, digit or `_`. */
+const AGENT_MENTION = /(?<![\p{L}\p{N}_@.])@agente(?![\p{L}\p{N}_])/iu;
+
 /**
- * Whether a text mentions the agent as `@agente`, ignoring case. The mention may follow an opening
- * sign, parenthesis or quote (`¿@agente`, `(@agente)`, `"@agente"`), but not a word (`mail@agente`).
+ * Whether a text mentions the agent as `@agente`, ignoring case. Same rule as the backend's mention
+ * detector: the mention is not glued to a word before (`mail@agente`) or after (`@agentes`), and
+ * text inside code blocks or inline code does not count.
  */
 export function mentionsAgent(text: string): boolean {
-  return /(^|[\s¿¡("'«])@agente(?=$|[\s.,;:!?)"'»])/iu.test(text);
+  const withoutCode = text.replace(FENCED_CODE, ' ').replace(INLINE_CODE, ' ');
+  return AGENT_MENTION.test(withoutCode);
+}
+
+/** Whether an edit adds a mention of the agent that the previous text did not have. */
+export function addedAgentMention(previous: string, current: string): boolean {
+  return mentionsAgent(current) && !mentionsAgent(previous);
 }
 
 /** Adds `@agente ` at the end of a draft, with one space before it when the draft needs it. */
 export function appendAgentMention(text: string): string {
   const separator = text.length === 0 || /\s$/.test(text) ? '' : ' ';
   return `${text}${separator}@${AGENT_MENTION_NAME} `;
+}
+
+/** `(ver archivo.pdf)` / `(see doc.pdf, p. 3)`: only a file name counts, never a plain `(ver Figura 3)`. */
+const INLINE_CITATION =
+  /[ \t]*\(\s*(?:ver|see)\s+[^()\n]*?\.(?:pdf|docx?|pptx?|xlsx?|md|txt)\b[^()\n]*\)/gi;
+
+/** `(ver Apunte Unidad 3)` / `(fuente: clase.ipynb, pág. 2)` for the documents the answer cites. */
+function citedDocumentsPattern(citations: readonly AgentCitation[]): RegExp {
+  const names = [...new Set(citations.map(citation => citation.documentName.trim()))]
+    .filter(name => name.length > 0)
+    .sort((left, right) => right.length - left.length)
+    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`));
+  // Matches nothing when the answer cites no document with a name.
+  const alternatives = names.length > 0 ? names.join('|') : '(?!)';
+  return new RegExp(
+    String.raw`[ \t]*\(\s*(?:ver|see|fuente|source)\s*:?\s*(?:${alternatives})[^()\n]*\)`,
+    'gi',
+  );
+}
+
+/**
+ * Removes parenthetical inline source references such as `(ver archivo.pdf)` or
+ * `(ver apunte.pdf, pág. 3)` from agent answer text so the displayed text remains clean.
+ */
+export function stripInlineCitations(
+  text: string,
+  citations: readonly AgentCitation[] = [],
+): string {
+  return text
+    .replace(citedDocumentsPattern(citations), '')
+    .replace(INLINE_CITATION, '')
+    .replace(/[ \t]+([.,;:!?])/g, '$1')
+    .trim();
 }

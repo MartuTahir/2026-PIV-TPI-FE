@@ -1,3 +1,30 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+app-auth-card-head {
+  text-align: center;
+}
+
+.step {
+  animation: step-in 0.28s var(--ease-out) both;
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    animation: none;
+  }
+}
+
 .notice {
   display: grid;
   gap: var(--space-3);

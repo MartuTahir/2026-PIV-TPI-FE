@@ -26,6 +26,7 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseRubricsService,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import { CalibrationHistoryPageComponent } from './calibration-history-page.component';
 
@@ -60,6 +61,7 @@ describe('CalibrationHistoryPageComponent', () => {
   let page: CalibrationHistoryPageComponent;
   let resource: FakeResource<HistoryPage | undefined>;
   let asked: () => unknown;
+  let askedOptions: unknown;
   let active: FakeResource<ActiveCalibration | undefined>;
   let verification: { reactivate: Mock };
   let toast: { success: Mock; error: Mock };
@@ -82,8 +84,12 @@ describe('CalibrationHistoryPageComponent', () => {
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            historyResource: (query: () => unknown): FakeResource<HistoryPage | undefined> => {
+            historyResource: (
+              query: () => unknown,
+              options?: unknown,
+            ): FakeResource<HistoryPage | undefined> => {
               asked = query;
+              askedOptions = options;
               return resource;
             },
             activeResource: (): FakeResource<ActiveCalibration | undefined> => active,
@@ -160,9 +166,13 @@ describe('CalibrationHistoryPageComponent', () => {
     const element = render(PAGE);
 
     expect(asked()).toEqual({ courseId: 'c1', page: 0, size: 20 });
+    // The page shows a failed read itself: no global toast on top.
+    expect(askedOptions).toBe(QUIET_WIRE);
     expect(page.rows()).toHaveLength(3);
     expect(page.rows()[0]['rubric']).toBe('courses.calibration.start.versionOption');
-    expect(page.runLink(page.rows()[0])).toBe('/courses/c1/settings/calibration/runs/run-aaaa1111');
+    expect(page.runLink(page.rows()[0])).toBe(
+      '/courses/c1/ai-consumption/calibration/runs/run-aaaa1111',
+    );
     expect(element.textContent).toContain('courses.calibration.history.open');
   });
 
@@ -193,8 +203,8 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(page.stateTone(page.rows()[1])).toBe('danger');
   });
 
-  it('filters the page on screen by state and ignores unknown filters', () => {
-    render(PAGE);
+  it('filters the history by state while it fits on one page, and ignores unknown filters', () => {
+    render({ ...PAGE, total_elements: PAGE.items.length });
 
     page.setFilter('FAILED');
     expect(page.rows().map(row => row['id'])).toEqual(['run-bbbb2222']);
@@ -203,14 +213,23 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(page.filterOptions().find(option => option.value === 'PASSED')?.count).toBe(1);
   });
 
-  it('filters the page on screen without asking the backend again', () => {
-    render(PAGE);
-    page.setPage(1);
+  it('filters without asking the backend again', () => {
+    render({ ...PAGE, total_elements: PAGE.items.length });
 
     page.setFilter('FAILED');
 
-    expect(page.page()).toBe(1);
-    expect(asked()).toEqual({ courseId: 'c1', page: 1, size: 20 });
+    expect(page.page()).toBe(0);
+    expect(asked()).toEqual({ courseId: 'c1', page: 0, size: 20 });
+  });
+
+  it('offers no state filter when the history spans more pages than the one on screen', () => {
+    const element = render(PAGE);
+    page.setFilter('FAILED');
+    fixture.detectChanges();
+
+    expect(page.filterable()).toBe(false);
+    expect(element.querySelector('generic-segmented')).toBeNull();
+    expect(page.rows()).toHaveLength(3);
   });
 
   it('moves to another page of the history', () => {

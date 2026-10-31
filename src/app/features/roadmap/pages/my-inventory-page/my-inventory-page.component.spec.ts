@@ -3,9 +3,9 @@ import { DebugElement, type ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, defer, Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -181,6 +181,71 @@ describe('MyInventoryPageComponent', () => {
     return fixture;
   }
 
+  it('returns the student to the archipelago of the inventory course', async () => {
+    const fixture = await render();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+    ).toBe(`/roadmap/play/${ROUTED_COURSE_ID}`);
+  });
+
+  it('preserves roadmap/group selection on return and ignores arbitrary destinations', async () => {
+    const fixture = await render();
+    queryParams.next(
+      convertToParamMap({
+        course: ROUTED_COURSE_ID,
+        roadmap: 'r-2',
+        group: 'g-2',
+        returnTo: 'https://outside.invalid',
+      }),
+    );
+    await settle(fixture);
+    const href = (fixture.nativeElement as HTMLElement)
+      .querySelector('.bar a')!
+      .getAttribute('href')!;
+    expect(href).toBe(`/roadmap/play/${ROUTED_COURSE_ID}?roadmap=r-2&group=g-2`);
+    expect(href).not.toContain('outside.invalid');
+  });
+
+  it('updates the return course when the same inventory page changes course', async () => {
+    const fixture = await render();
+    queryParams.next(convertToParamMap({ course: 'cohort-next' }));
+    await settle(fixture);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+    ).toBe('/roadmap/play/cohort-next');
+  });
+
+  it('returns to the same organization without losing roadmap or group selection', async () => {
+    const url = vi
+      .spyOn(TestBed.inject(Router), 'url', 'get')
+      .mockReturnValue('/o/tup/roadmap/student/inventory');
+    try {
+      const fixture = await render();
+      queryParams.next(
+        convertToParamMap({ course: ROUTED_COURSE_ID, roadmap: 'r-2', group: 'g-2' }),
+      );
+      await settle(fixture);
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+      ).toBe(`/o/tup/roadmap/play/${ROUTED_COURSE_ID}?roadmap=r-2&group=g-2`);
+    } finally {
+      url.mockRestore();
+    }
+  });
+
+  it.each(['no-course', 'not-student'] as const)(
+    'returns %s sessions to course selection',
+    async state => {
+      if (state === 'no-course') routeCourseId = null;
+      else sessionRole = 'teacher';
+      const fixture = await render();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+      ).toBe('/courses');
+    },
+  );
+
   function text(fixture: ComponentFixture<MyInventoryPageComponent>): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
@@ -200,6 +265,15 @@ describe('MyInventoryPageComponent', () => {
     await render();
     expect(port.reads).toBe(1);
     expect(port.lastCourseId).toBe(ROUTED_COURSE_ID);
+  });
+
+  it('uses the menu course instead of the current route without navigating', async () => {
+    queryParams.next(convertToParamMap({ course: ROUTED_COURSE_ID }));
+    const fixture = TestBed.createComponent(MyInventoryPageComponent);
+    fixture.componentRef.setInput('embeddedCourseId', OTHER_COURSE_ID);
+    await settle(fixture);
+    expect(port.lastCourseId).toBe(OTHER_COURSE_ID);
+    expect(accountCourseIds).toContain(OTHER_COURSE_ID);
   });
 
   it('gives the HUD the maximum lives that Accounting reports for the routed course', async () => {

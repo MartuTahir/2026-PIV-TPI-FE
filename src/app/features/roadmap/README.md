@@ -320,3 +320,7 @@ El requerimiento de integración prevalece sobre las suposiciones históricas de
   en TPI), sobre todo en funciones auxiliares de `engine/`.
 - **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`)
   y deberían pasar a recibir datos por `input()` desde su página.
+
+## Menú y experiencia del mapa
+
+La documentación funcional y técnica está en [Menú del mapa](../../../../docs/roadmap/world-menu.md), [Música y efectos](../../../../docs/roadmap/stage-audio.md), [Índice flotante de nodos](../../../../docs/roadmap/floating-node-menu.md) y [Validación](../../../../docs/roadmap/world-menu-validation.md).

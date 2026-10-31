@@ -1,0 +1,84 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+
+import {
+  GenericEmptyState,
+  GenericTable,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { RegionalFormatService } from '../../../../core/format';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { AuctionBidHistoryItem, AuctionBidStatus } from '../../data-access/auction-manage.models';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
+
+const STATUS_KEYS: Record<AuctionBidStatus, string> = {
+  WINNING: 'marketplace.professor.auctions.bids.status.WINNING',
+  ACTIVE: 'marketplace.professor.auctions.bids.status.ACTIVE',
+  REPLACED: 'marketplace.professor.auctions.bids.status.REPLACED',
+  WITHDRAWN: 'marketplace.professor.auctions.bids.status.WITHDRAWN',
+};
+
+/**
+ * Bids of one auction for the professor: who bid, how much and when, newest first as the
+ * backend sends them. Presentational: the page loads the bids.
+ */
+@Component({
+  selector: 'app-auction-bids-table',
+  imports: [GenericEmptyState, GenericTable, TPipe],
+  template: `
+    @if (bids().length === 0) {
+      <generic-empty-state [title]="'marketplace.professor.auctions.bids.empty' | t" />
+    } @else {
+      <div
+        class="table-scroll"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'marketplace.professor.auctions.bids.title' | t"
+      >
+        <generic-table
+          [caption]="'marketplace.professor.auctions.bids.title' | t"
+          [columns]="columns()"
+          [rows]="rows()"
+          [pageSize]="10"
+          [searchable]="false"
+        />
+      </div>
+    }
+  `,
+  styleUrl: './auction-bids-table.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AuctionBidsTableComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
+
+  readonly bids = input<readonly AuctionBidHistoryItem[]>([]);
+
+  protected readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`marketplace.professor.auctions.bids.${key}`);
+    return [
+      { key: 'student', header: t('student') },
+      { key: 'amount', header: t('amount'), align: 'right' },
+      { key: 'placedAt', header: t('placedAt') },
+      { key: 'status', header: t('statusHeader'), priority: 'secondary' },
+    ];
+  });
+
+  protected readonly rows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.bids().map(bid => ({
+      // An empty name reads as text too, never as the raw student UUID.
+      student: bid.displayName?.trim()
+        ? bid.displayName.trim()
+        : this.i18n.t('marketplace.goals.manage.detail.unnamedStudent'),
+      amount: `${formatCoinAmount(this.i18n, bid.amount)} ${this.i18n.t('marketplace.goals.manage.units.coins')}`,
+      placedAt: this.format.dateTime(bid.placedAt),
+      // A status newer than this client still reads as text, never as a raw enum.
+      status: this.i18n.t(
+        STATUS_KEYS[bid.status] ?? 'marketplace.professor.auctions.bids.status.UNKNOWN',
+      ),
+    }));
+  });
+}

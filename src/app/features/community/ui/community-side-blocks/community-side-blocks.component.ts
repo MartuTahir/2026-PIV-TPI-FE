@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericSectionCard } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericSectionCard } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { SidePost } from '../../data-access/community-side.store';
@@ -13,13 +13,14 @@ import { CommunityTagExplorerComponent } from '../community-tag-explorer/communi
 /**
  * Presentational blocks of the side column: popular tags (the top few, the rest in a drawer),
  * «Ayudá a un compañero» (unanswered posts) and «Destacadas» (featured posts), each a titled
- * section that is left out when it has nothing to show.
+ * section that is left out when it has nothing to show and says so when it could not load.
  */
 @Component({
   selector: 'app-community-side-blocks',
   imports: [
     CommunityAuthorComponent,
     CommunityTagExplorerComponent,
+    GenericCallout,
     GenericSectionCard,
     NgTemplateOutlet,
     RouterLink,
@@ -38,6 +39,9 @@ export class CommunitySideBlocksComponent {
   readonly showActivity = input(true);
   readonly unanswered = input<SidePost[]>([]);
   readonly featured = input<SidePost[]>([]);
+  readonly tagsFailed = input(false);
+  readonly unansweredFailed = input(false);
+  readonly featuredFailed = input(false);
 
   /** The tag the person picked, to filter the feed (same path as a tag on a card). */
   readonly tagSelected = output<string>();

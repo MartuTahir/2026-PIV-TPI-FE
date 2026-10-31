@@ -90,6 +90,7 @@ export type ErrorTypeSlug =
   | 'practical-content-not-ready'
   | 'theoretical-content-not-ready'
   | 'refactoring-baseline-not-ready'
+  | 'refactoring-metrics-unavailable'
   | 'bug-fix-baseline-not-ready'
   | 'resource-not-found'
   | 'attempt-not-found'
@@ -278,6 +279,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'theoretical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
   'refactoring-baseline-not-ready':
     'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
+  'refactoring-metrics-unavailable':
+    'La solución no se pudo analizar, así que no se calificó como cero. Avisá al docente para que revise la entrega.',
   'bug-fix-baseline-not-ready':
     'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
   'resource-not-found': 'No encontramos lo que buscabas.',

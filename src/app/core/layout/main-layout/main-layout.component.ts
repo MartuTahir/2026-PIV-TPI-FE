@@ -27,6 +27,7 @@ import { organizationBrandName } from '../../organization/organization.models';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
 } from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -72,7 +73,10 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     </a>
     <app-nav-icon-sprite />
 
-    <div class="shell" [class.market-fixed-viewport]="marketFixedViewport()">
+    <div
+      class="shell"
+      [class.market-fixed-viewport]="marketFixedViewport() && !courseMarketRoute()"
+    >
       @if (showRail()) {
         <app-sidebar
           [navigation]="navigation()"
@@ -375,6 +379,10 @@ export class MainLayoutComponent {
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
   private readonly currentUrl = injectCurrentUrl();
+  /** Embedded market pages scroll with the course instead of locking the shell's height. */
+  protected readonly courseMarketRoute = computed(() =>
+    /^\/courses\/[^/]+\/market(?:\/|$)/.test(stripOrganizationRoutePrefix(this.currentUrl())),
+  );
   protected readonly isPlatform = computed(() => this.tokenStore.organizationId() === null);
   protected readonly organizationRoutePrefix = computed(() =>
     organizationPathPrefix(this.currentUrl()),

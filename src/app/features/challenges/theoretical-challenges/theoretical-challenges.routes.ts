@@ -4,6 +4,7 @@ import { ActivatedRouteSnapshot, Routes, Router, UrlTree } from '@angular/router
 import { I18nPort } from '../../../core/i18n';
 import { GENERATOR_ENABLED } from './generator-flag';
 import { Role } from '../../../core/models/auth.model';
+import { permissionGuard } from '../../../core/guards/permission.guard';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
@@ -71,8 +72,9 @@ export const GENERATOR_ROUTES: Routes = [
  * challenges hub under `/challenges/theoretical`.
  */
 export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
-  // Sin pestaña de listado, la entrada por defecto es la corrección pendiente.
-  { path: '', pathMatch: 'full', redirectTo: 'corrections' },
+  // La cola de corrección vive en el curso (`/courses/:cohortId/grades/corrections`): sin curso en la URL
+  // no hay una cola global que mostrar, así que la entrada por defecto es el catálogo de desafíos.
+  { path: '', pathMatch: 'full', redirectTo: '/challenges' },
   // The question bank and its editor live only in the course (`/courses/:cohortId/question-bank`,
   // see courses.routes.ts): there is no bank of every course here.
   ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
@@ -83,7 +85,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     children: [
       {
         path: 'quizzes',
-        canActivate: [localRoleGuard('PROFESSOR')],
+        canMatch: [permissionGuard('readTheoreticalChallenges')],
         pathMatch: 'full',
         title: () => inject(I18nPort).t('myQuizzes.title'),
         loadComponent: () =>
@@ -93,7 +95,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       },
       {
         path: 'quizzes/:contentId/preview',
-        canActivate: [localRoleGuard('PROFESSOR')],
+        canMatch: [permissionGuard('readTheoreticalChallenges')],
         title: () => inject(I18nPort).t('myQuiz.preview.title'),
         loadComponent: () =>
           import('./pages/quiz-preview-page/quiz-preview-page.component').then(
@@ -101,6 +103,15 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
           ),
       },
     ],
+  },
+  {
+    path: 'history/:challengeId',
+    canMatch: [permissionGuard('readTheoreticalChallenges')],
+    title: () => inject(I18nPort).t('quizHistory.title'),
+    loadComponent: () =>
+      import('./pages/quiz-history-page/quiz-history-page.component').then(
+        m => m.QuizHistoryPageComponent,
+      ),
   },
   {
     // Angular rejects a guard next to redirectTo; the authoring route guards it.
@@ -111,7 +122,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.
     path: 'authoring/:challengeId',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('readTheoreticalChallenges')],
     canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('myQuiz.title'),
     loadComponent: () =>
@@ -138,18 +149,28 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
-    path: 'corrections',
+    // Grading (10.2/10.3b/10.6): the professor reviews the attempt and corrects its grades. With
+    // unapplied changes, the page asks before leaving. It lives under `teacher/`, not `attempts/`,
+    // because the student view requires the STUDENT role.
+    path: 'teacher/attempts/:attemptId',
     canActivate: [localRoleGuard('PROFESSOR')],
-    title: () => inject(I18nPort).t('manualCorrection.title'),
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('teacherAttempt.title'),
     loadComponent: () =>
-      import('./pages/manual-correction-page/manual-correction-page.component').then(
-        m => m.ManualCorrectionPageComponent,
+      import('./pages/teacher-attempt-detail-page/teacher-attempt-detail-page.component').then(
+        m => m.TeacherAttemptDetailPageComponent,
       ),
   },
   {
+    // HU36/HU56: la cola de correccion manual del profesor es del curso (courses.routes.ts); el enlace global
+    // anterior queda como redireccion para no dar 404 a un favorito.
+    path: 'corrections',
+    pathMatch: 'full',
+    redirectTo: '/challenges',
+  },
+  {
     path: ':challengeId/rectify',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('readTheoreticalChallenges')],
     title: () => inject(I18nPort).t('rectifyAnswers.title'),
     loadComponent: () =>
       import('./pages/rectify-answers-page/rectify-answers-page.component').then(
@@ -157,8 +178,18 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    path: 'integrity',
+    // O-6 and HU53: the professor resolves grade recalculation conflicts without student data.
+    path: 'recalculation-conflicts',
     canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('recalculationConflicts.title'),
+    loadComponent: () =>
+      import('./pages/recalculation-conflicts-page/recalculation-conflicts-page.component').then(
+        m => m.RecalculationConflictsPageComponent,
+      ),
+  },
+  {
+    path: 'integrity',
+    canMatch: [permissionGuard('readTheoreticalChallenges')],
     title: () => inject(I18nPort).t('integrity.title'),
     loadComponent: () =>
       import('./pages/integrity-review-page/integrity-review-page.component').then(
@@ -167,7 +198,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'integrity/:evaluationId',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('readTheoreticalChallenges')],
     title: () => inject(I18nPort).t('integrity.detailTitleShort'),
     loadComponent: () =>
       import('./pages/integrity-review-detail-page/integrity-review-detail-page.component').then(

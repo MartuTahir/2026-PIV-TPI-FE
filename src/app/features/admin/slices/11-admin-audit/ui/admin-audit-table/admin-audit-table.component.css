@@ -43,6 +43,19 @@
   justify-content: flex-end;
 }
 
+/* The key is data to copy and match against the "Recurso" filter, so it reads as code; both it and
+   the change may wrap inside their own cell instead of widening the table. */
+.cell-key {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.change {
+  overflow-wrap: anywhere;
+  color: var(--tpi-text-secondary);
+}
+
 .cell-sub {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -34,6 +34,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
@@ -90,6 +96,30 @@ export class SubmissionTrackingPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const cohortId = this.context()?.cohortId;
+    if (cohortId) {
+      const cohort = this.snapshot()?.cohort;
+      const courseLabel = cohort ? cohortDisplayName(cohort) : null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(cohortId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t('courses.routes.grades.title'),
+        path: `/courses/${encodeURIComponent(cohortId)}/grades`,
+      });
+      return crumbs;
+    }
+    return null;
+  });
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -104,15 +134,13 @@ export class SubmissionTrackingPageComponent {
     const cohortId = this.query().get('cohortId')?.trim();
     return challengeId && cohortId ? { challengeId, cohortId } : undefined;
   });
-  /** Back to the catalog, with the challenge and cohort it was opened from. */
-  readonly backTree = computed(() =>
-    this.router.createUrlTree(['/challenges'], {
-      queryParams: {
-        challenge: this.params().get('challengeId'),
-        cohortId: this.query().get('cohortId'),
-      },
-    }),
-  );
+  /** Back to the grades of the cohort it was opened from, or to the courses without one. */
+  readonly backTree = computed(() => {
+    const cohortId = this.context()?.cohortId;
+    return cohortId
+      ? this.router.createUrlTree(['/courses', cohortId, 'grades'])
+      : this.router.createUrlTree(['/courses']);
+  });
   readonly resource = this.service.resource(this.context);
   readonly snapshot = computed(() =>
     this.resource.hasValue() && !this.resource.isLoading() ? this.resource.value() : undefined,
@@ -169,6 +197,7 @@ export class SubmissionTrackingPageComponent {
   readonly rowMap = computed(() => new Map(this.rows().map(row => [row.id, row])));
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.context();
       this.selected.set(null);
@@ -307,11 +336,14 @@ export class SubmissionTrackingPageComponent {
         error: (error: unknown) => {
           if (!this.sameContext(context)) return;
           this.mutationError.set(
-            this.i18n.t(
-              challengeErrorStatus(error) === 409
-                ? 'submissionTracking.closedError'
-                : 'submissionTracking.annulError',
-            ),
+            errorCodeMessage(error, this.i18n) ??
+              this.i18n.t(
+                challengeErrorStatus(error) === 409
+                  ? 'submissionTracking.closedError'
+                  : challengeErrorStatus(error) === 403
+                    ? 'submissionTracking.forbidden'
+                    : 'submissionTracking.annulError',
+              ),
           );
         },
       });

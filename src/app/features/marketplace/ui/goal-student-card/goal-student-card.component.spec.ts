@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { GenericItemIcon } from '@2026-p4-fe/ui';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,11 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-student.models';
 import { GoalStudentCardComponent } from './goal-student-card.component';
-import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 describe('GoalStudentCardComponent', () => {
   let fixture: ComponentFixture<GoalStudentCardComponent>;
-
   const goal: GoalSummary = {
     goalId: 42,
     title: 'Escudo para el parcial',
@@ -41,12 +41,104 @@ describe('GoalStudentCardComponent', () => {
   it('shows the confirmed progress and time left, not the contributors', () => {
     const text = native().textContent ?? '';
     expect(text).toContain('Escudo para el parcial');
-    expect(text).toContain('400 de 1.000 monedas');
-    expect(text).toContain('40%');
+    expect(text).toContain('400 / 1.000 monedas');
+    expect(text).toContain('Faltan 600 monedas');
+    expect(text).toContain('40 %');
     expect(text).not.toContain('aportantes');
     expect(text).toContain('quedan 3 días');
   });
 
+  it('uses the local chest without inventing a reward when summary data is absent', () => {
+    expect(native().querySelector('.reward-name')?.textContent).toContain('Recompensa de la meta');
+    expect(native().querySelector('.reward-description')).toBeNull();
+    expect(fixture.componentInstance.rewardKind()).toBe('chest');
+  });
+
+  it('uses the supplied item name, description and Marketplace sprite', () => {
+    fixture.componentRef.setInput('goal', {
+      ...goal,
+      rewardItem: {
+        itemType: 'SHIELD',
+        customName: 'Escudo del Estudiante',
+        customDescription: 'Una recompensa del curso.',
+      },
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.rewardKind()).toBe('shield');
+    expect(native().querySelector('.reward-name')?.textContent).toContain('Escudo del Estudiante');
+    expect(native().querySelector('.reward-description')?.textContent).toContain(
+      'Una recompensa del curso.',
+    );
+  });
+
+  it('renders only the benefit matching the goal type', () => {
+    fixture.componentRef.setInput('goal', {
+      ...goal,
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Taller del curso', description: 'Actividad grupal' },
+      rewardItem: { customName: 'No mostrar' },
+    });
+    fixture.detectChanges();
+    expect(native().querySelector('.reward-name')?.textContent).toContain('Taller del curso');
+    expect(native().querySelector('.reward-description')?.textContent).toContain(
+      'Actividad grupal',
+    );
+    expect(native().textContent).not.toContain('No mostrar');
+    expect(fixture.componentInstance.rewardKind()).toBe('trophy');
+  });
+
+  it('never shows a negative amount remaining when the goal is exceeded', () => {
+    fixture.componentRef.setInput('goal', { ...goal, confirmedAmount: 1200, progressPercent: 120 });
+    fixture.detectChanges();
+    expect(native().querySelector('.remaining-coins')?.textContent?.trim()).toBe(
+      'Faltan 0 monedas',
+    );
+  });
+  it('uses the exact source offer from the shop for the reward the list sends', () => {
+    fixture.componentRef.setInput('goal', {
+      ...goal,
+      rewardItem: { sourceOfferId: 17, itemType: 'BOOST_XP', customName: 'Nombre anterior' },
+    });
+    fixture.componentRef.setInput('offers', [
+      {
+        id: 17,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'xp',
+        itemType: 'BOOST_XP',
+        name: 'Pócima XP de la tienda',
+        description: 'El mismo ítem.',
+        coinPrice: 100,
+        limitedStock: false,
+        iconShape: 3,
+        iconVariant: 'default',
+      },
+      { id: 18, name: 'Otro ítem con el mismo tipo', itemType: 'BOOST_XP' },
+    ]);
+    fixture.detectChanges();
+    expect(native().querySelector('.reward-name')?.textContent).toContain('Pócima XP de la tienda');
+    const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
+      .componentInstance as GenericItemIcon;
+    expect(icon.kind()).toBe('xp-boost');
+    expect(icon.tier()).toBe(3);
+    expect(icon.variant()).toBe('default');
+  });
+
+  it('keeps the reward snapshot if the source offer is no longer in the shop', () => {
+    fixture.componentRef.setInput('goal', {
+      ...goal,
+      rewardItem: {
+        sourceOfferId: 17,
+        itemType: 'LIFE',
+        customName: 'Vida del curso',
+        iconShape: 2,
+        iconVariant: 'default',
+      },
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.rewardKind()).toBe('heart');
+    expect(fixture.componentInstance.rewardIcon().shape).toBe(2);
+    expect(native().querySelector('.reward-name')?.textContent).toContain('Vida del curso');
+  });
   it('labels the status in words, not only by color', () => {
     expect(native().textContent).toContain('Abierta');
   });
@@ -124,16 +216,12 @@ describe('GoalStudentCardComponent', () => {
     expect(bar?.getAttribute('aria-label')).toBe('Progreso de la meta');
   });
 
-  it('keeps the full title reachable when a long one is cut on screen', () => {
+  it('keeps the full title available for long names', () => {
     const longTitle = 'Escudo para el parcial '.repeat(12).trim();
     fixture.componentRef.setInput('goal', { ...goal, title: longTitle });
     fixture.detectChanges();
 
     expect(native().querySelector('.goal-title')?.textContent.trim()).toBe(longTitle);
-
-    const host = native().querySelector('generic-tooltip');
-    host?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
-    fixture.detectChanges();
-    expect(tooltipOf(host)?.textContent.trim()).toBe(longTitle);
+    expect(native().querySelector('[role="tooltip"]')).toBeNull();
   });
 });

@@ -1,11 +1,3 @@
-.resource-error {
-  margin-top: 1rem;
-}
-
-.resource-error p {
-  margin: 0;
-}
-
 /* Plain rows, not cards: the section already is the card. */
 .group-title {
   margin: var(--space-5) 0 var(--space-1);

@@ -35,6 +35,7 @@ const GENERAL_TAB: NavTab = {
 export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   GENERAL_TAB,
   { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'check' },
+  { id: 'integrity', label: 'courses.nav.integrity', path: 'integrity', icon: 'eye' },
   { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'calendar' },
   { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
@@ -62,7 +63,13 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
       <div class="nav-container">
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
-            <li role="none" class="nav-item">
+            <li
+              role="none"
+              class="nav-item"
+              routerLinkActive
+              #activeLink="routerLinkActive"
+              [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
+            >
               <a
                 class="nav-link"
                 role="menuitem"
@@ -73,7 +80,18 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
                 [attr.aria-label]="tab.label | t"
               >
                 <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label | t" />
-                <span class="nav-label">{{ tab.label | t }}</span>
+                @if (tab.id === 'ai-consumption') {
+                  <span
+                    class="ai-status"
+                    [class.ai-enabled]="aiEnabled()"
+                    [class.ai-disabled]="!aiEnabled()"
+                  >
+                    <span class="ai-dot" aria-hidden="true"></span>
+                    {{ tab.label | t }}
+                  </span>
+                } @else {
+                  <span class="nav-label">{{ tab.label | t }}</span>
+                }
               </a>
             </li>
           }
@@ -160,6 +178,28 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
       font-weight: 600;
     }
 
+    .ai-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .ai-enabled {
+      color: var(--tpi-success);
+    }
+
+    .ai-disabled {
+      color: var(--tpi-danger);
+    }
+
+    .ai-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
     .nav-label {
       display: inline-block;
     }
@@ -177,12 +217,16 @@ export class CohortProfessorNavComponent {
   readonly aiEnabled = input<boolean>(false);
   /** Tabs the member's pack cannot open (their endpoints would answer 403). */
   readonly hiddenTabs = input<readonly string[]>([]);
+  /** Whether the user may read attempt evidence, which the integrity board is made of. */
+  readonly canViewIntegrity = input<boolean>(false);
 
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
       return STUDENT_COURSE_TABS.filter(tab => !hidden.includes(tab.id));
     }
-    return PROFESSOR_COURSE_TABS.filter(tab => !hidden.includes(tab.id));
+    return PROFESSOR_COURSE_TABS.filter(
+      tab => !hidden.includes(tab.id) && (tab.id !== 'integrity' || this.canViewIntegrity()),
+    );
   });
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BADGE_ICONS } from './badge-icons';
 import { GENERIC_ICONS } from './generic-icons';
+import { TIER_COLORS } from './badge-icon-tier';
 import { insigniaArtOf, insigniaColorOf } from './insignia-art';
 
 describe('insigniaArtOf', () => {
@@ -18,6 +19,18 @@ describe('insigniaArtOf', () => {
   it('maps the streak badge to an existing kit art, not the fallback (HU-73, T-73.6)', () => {
     expect(insigniaArtOf('badge_streak_flame')).toBe('bolt');
     expect(insigniaArtOf('BADGE_STREAK_FLAME')).toBe('bolt');
+  });
+});
+
+describe('insigniaColorOf with a metal', () => {
+  it('takes the color of the metal on any icon, simple or art', () => {
+    expect(insigniaColorOf('generic_star', 'GOLD')).toBe(TIER_COLORS.GOLD.main);
+    expect(insigniaColorOf('GENERIC_GEM', 'RUBY')).toBe(TIER_COLORS.RUBY.main);
+    expect(insigniaColorOf('badge_milestone_xp_bronze', 'EMERALD')).toBe(TIER_COLORS.EMERALD.main);
+  });
+
+  it('keeps the icon color without a metal', () => {
+    expect(insigniaColorOf('generic_star', null)).toBe(insigniaColorOf('generic_star'));
   });
 });
 

@@ -14,6 +14,12 @@ export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
 /**
+ * Endpoint of the teacher panel of every course of the organization together (ADMIN only). Each
+ * student row keeps its course, and a student enrolled in two courses has a row in each.
+ */
+export const PLATFORM_TEACHER_PANEL_ENDPOINT = '/backoffice/reports/platform/teacher';
+
+/**
  * Title of the manual alert behind a notice to one student. Students receive only the message;
  * the title names the alert in the Backoffice list (`ManualAlertRequestDto`).
  */

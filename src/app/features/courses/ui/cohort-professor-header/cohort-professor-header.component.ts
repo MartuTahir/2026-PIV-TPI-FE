@@ -32,6 +32,7 @@ import { CourseStudentState } from '../../data-access/student-course-overview.se
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseLevelPillComponent } from '../course-level-pill/course-level-pill.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
+import { PracticalEnvironmentButtonComponent } from '../practical-environment-button/practical-environment-button.component';
 
 interface StatusConfig {
   /** i18n key of the status label. */
@@ -80,6 +81,7 @@ export type CourseMenuSection = (typeof MENU_SECTIONS)[number];
     CourseLevelPillComponent,
     CourseTeamChipsComponent,
     HelpHintComponent,
+    PracticalEnvironmentButtonComponent,
     TPipe,
   ],
   templateUrl: './cohort-professor-header.component.html',
@@ -100,6 +102,8 @@ export class CohortProfessorHeaderComponent {
   /** Sections the member's pack cannot open, as the tabs hide them (their endpoints answer 403). */
   readonly hiddenTabs = input<readonly string[]>([]);
   readonly roleLabel = input<string>('');
+  /** The cohort has a Git organization, so the student panel offers the practical environment. */
+  readonly hasGitOrganization = input<boolean>(false);
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();

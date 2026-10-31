@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,7 +26,7 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { userErrorMessage } from '../../data-access/http-error.utils';
+import { errorStatus, userErrorMessage } from '../../data-access/http-error.utils';
 import {
   CreateSectionRequest,
   SectionResponse,
@@ -328,9 +327,9 @@ export class CohortSectionDetailPageComponent {
   readonly section = computed(() => {
     if (this.resource.error()) return undefined;
     if (this.facade.canWrite()) return this.resource.value();
-    return (this.sectionsResource.value()?.content ?? []).find(
-      item => item.id === this.sectionId(),
-    );
+    // `value()` throws while the resource is in error; the page shows the error callout instead.
+    const page = this.sectionsResource.hasValue() ? this.sectionsResource.value() : undefined;
+    return (page?.content ?? []).find(item => item.id === this.sectionId());
   });
   /** The `h1` of the page: the section title, or a generic name while it loads or fails. */
   readonly pageTitle = computed(() => {
@@ -367,7 +366,9 @@ export class CohortSectionDetailPageComponent {
     if (!s) return 1;
     let depth = 1;
     let current: SectionResponse | undefined = s;
-    const all = this.sectionsResource.value()?.content ?? [];
+    const all = this.sectionsResource.hasValue()
+      ? (this.sectionsResource.value()?.content ?? [])
+      : [];
     const byId = new Map(all.map(item => [item.id, item]));
     while (current?.parentSectionId) {
       depth++;
@@ -391,8 +392,9 @@ export class CohortSectionDetailPageComponent {
     });
 
     effect(() => {
-      const error = this.resource.error();
-      if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 404)) {
+      // The interceptor rethrows the answer as an `ApiError`: read the status with `errorStatus`.
+      const status = errorStatus(this.resource.error());
+      if (status === 403 || status === 404) {
         this.sectionsResource.reload();
       }
     });
@@ -497,8 +499,10 @@ export class CohortSectionDetailPageComponent {
     }
   }
 
+  /** Reloads whatever failed: staff read the section itself, students the list it comes from. */
   reload(): void {
-    this.resource.reload();
+    if (this.facade.canWrite()) this.resource.reload();
+    else this.sectionsResource.reload();
   }
 
   goToCourses(): void {

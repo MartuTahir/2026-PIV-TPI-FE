@@ -96,6 +96,18 @@ describe('shared market header', () => {
     http.expectNone(ACCOUNT_URL);
   });
 
+  it.each([
+    ['/courses/c-1/market', 'showcase'],
+    ['/courses/c-1/market/offers/7', 'catalog'],
+    ['/o/tup/courses/c-1/market/auctions/a-9', 'auctions'],
+    ['/o/tup/courses/c-1/market?tab=x', 'showcase'],
+  ])('marks the tab of %s as %s, with or without an organisation prefix', async (url, id) => {
+    const { fixture } = await render('', false);
+    await TestBed.inject(Router).navigateByUrl(url);
+    const header = fixture.componentInstance as unknown as { activeSection(): string };
+    expect(header.activeSection()).toBe(id);
+  });
+
   it('shows no wallet to staff and never asks Accounting', async () => {
     const { element } = await render('', false);
     expect(element.querySelector('.wallet')).toBeNull();

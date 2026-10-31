@@ -23,6 +23,54 @@ describe('HudTrayHeadComponent', () => {
     fixture.componentRef.setInput('groupLabel', 'Head options');
   });
 
+  it('makes the first custom color reachable from a named preset', () => {
+    fixture.componentRef.setInput('palette', {
+      prop: 'hairColor',
+      current: 'brown',
+      swatches: [{ hex: '#654321', val: 'brown', key: 'Brown' }],
+    });
+    fixture.detectChanges();
+    const picker = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type=color]',
+    );
+    expect(picker).not.toBeNull();
+    expect(picker?.value).toBe('#654321');
+    const picked = vi.fn();
+    fixture.componentInstance.colorPicked.subscribe(picked);
+    picker!.value = '#a12bc3';
+    picker!.dispatchEvent(new Event('input'));
+    expect(picked).toHaveBeenCalledWith({ prop: 'hairColor', val: '#a12bc3' });
+  });
+
+  it('keeps texture variants explicit instead of offering unsupported custom colors', () => {
+    fixture.componentRef.setInput('palette', {
+      prop: 'guitarColor',
+      current: 'A',
+      customColor: false,
+      swatches: [{ hex: '#ec4899', val: 'A', key: 'Variant A' }],
+    });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[type=color]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.hud-swatch')).toHaveLength(1);
+  });
+
+  it('emits arbitrary custom colors through the active palette property', () => {
+    fixture.componentRef.setInput('palette', {
+      prop: 'shoesColor',
+      current: '#ffffff',
+      swatches: [],
+    });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-input')).not.toBeNull();
+    const picked = vi.fn();
+    fixture.componentInstance.colorPicked.subscribe(picked);
+    const picker = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type=color]',
+    )!;
+    picker.value = '#a12bc3';
+    picker.dispatchEvent(new Event('input'));
+    expect(picked).toHaveBeenCalledWith({ prop: 'shoesColor', val: '#a12bc3' });
+  });
   it('renders one chip per subtab with pressed state', () => {
     fixture.detectChanges();
 

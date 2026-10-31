@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -6,19 +6,76 @@ import {
 } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortParticipant } from '../../data-access/cohort-participant.models';
+import { CohortRosterService } from '../../data-access/cohort-roster.service';
 import { dayInStudentZone, lastIsoWeeksRange } from '../../data-access/cohort-xp-weeks';
 import { CohortDashboardPageComponent } from './cohort-dashboard-page.component';
+import { CohortDashboardFiltersState } from './cohort-dashboard-filters.state';
+
+/** The page as the tests reach its filters, which the template binds. */
+interface PageWithFilters {
+  filters: CohortDashboardFiltersState;
+}
 
 const summaryUrl = (cohortId: string): string => `/api/course/course-cohorts/${cohortId}/summary`;
 const progressUrl = (cohortId: string): string =>
   `/api/roadmap/courses/${cohortId}/progress/summary`;
 const timelineUrl = (cohortId: string): string => `/api/roadmap/courses/${cohortId}/xp-timeline`;
+const communityUrl = (cohortId: string): string => `/api/community/cohorts/${cohortId}/stats`;
+const riskUrl = (cohortId: string): string => `/api/backoffice/reports/courses/${cohortId}/teacher`;
+const aiUrl = (cohortId: string): string => `/api/llm/courses/${cohortId}/ai-consumption`;
+const surveyUrl = (cohortId: string): string => `/api/backoffice/reports/courses/${cohortId}/kpis`;
+
+/** Reads of the risk, AI and survey blocks (#1734), which most cases here do not look at. */
+const isRiskAiOrSurveyRead = (url: string): boolean =>
+  url.endsWith('/teacher') || url.endsWith('/ai-consumption') || url.endsWith('/kpis');
+
+/** What each block of another backend needs, the same ones its endpoint asks. */
+const BLOCK_CAPABILITIES = [
+  'readCohortCommunityStats',
+  'readCohortRiskSummary',
+  'readCohortAiConsumption',
+  'readCohortSurveyKpis',
+] as const;
+
+const wireRisk = (cohortId: string): Record<string, unknown> => ({
+  course_id: cohortId,
+  risk_distribution: { GREEN: 30, YELLOW: 7, RED: 3 },
+  course_approval_rate: 85,
+});
+
+const wireAi = (cohortId: string, from: string, to: string): Record<string, unknown> => ({
+  course_cohort_id: cohortId,
+  period: { from, to },
+  include_non_ai: false,
+  estimated: true,
+  calls: 120,
+  tokens_in: 30000,
+  tokens_out: 15000,
+  cost_usd: '1.45',
+  providers: [
+    { provider: 'OPENAI', calls: 120, tokens_in: 30000, tokens_out: 15000, cost_usd: '1.45' },
+  ],
+});
+
+const wireSurvey = (cohortId: string): Record<string, unknown> => ({
+  course_id: cohortId,
+  distribution: { 1: 1, 2: 1, 3: 2, 4: 10, 5: 14 },
+  responses: 28,
+  abstentions: 12,
+  satisfied_pct: 85.7,
+  detractor_pct: 7.1,
+  insufficient_sample: false,
+  available_after_course_close: false,
+});
 
 const wireSummary = (cohortId: string, validated = 38): Record<string, unknown> => ({
   cohort_id: cohortId,
@@ -78,15 +135,117 @@ const wireTimeline = (cohortId: string): Record<string, unknown> =>
     ],
   });
 
+const wireCommunity = (cohortId: string, posts = 64, unanswered = 5): Record<string, unknown> => ({
+  cohort_id: cohortId,
+  status: 'OK',
+  generated_at: '2026-10-26T12:00:00Z',
+  posts,
+  questions_unanswered: unanswered,
+  answers_validated_by_teacher: 12,
+  open_reports: 1,
+  active_participants_7d: 17,
+  median_first_response_seconds: 5400,
+});
+
+const ROSTER: CohortParticipant[] = [
+  {
+    id: 'membership-2',
+    userId: 'student-2',
+    fullName: 'Alan Turing',
+    email: 'alan@example.com',
+    role: 'STUDENT',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'membership-1',
+    userId: 'student-1',
+    fullName: 'Ada Lovelace',
+    email: 'ada@example.com',
+    role: 'STUDENT',
+    status: 'ACTIVE',
+  },
+];
+
+const studentXpUrl = (cohortId: string, studentId: string): string =>
+  `/api/roadmap/courses/${cohortId}/students/${studentId}/xp-timeline`;
+const historyUrl = (cohortId: string): string =>
+  `/api/course/course-cohorts/${cohortId}/attendance/history`;
+const attendanceSettingsUrl = (cohortId: string): string =>
+  `/api/course/course-cohorts/${cohortId}/attendance/settings`;
+
+/** A period of four ISO weeks that ends today: valid whatever day the suite runs. */
+const customPeriod = (): { from: string; to: string } => lastIsoWeeksRange(dayInStudentZone(), 4);
+
+const wireStudentTimeline = (from: string, to: string): Record<string, unknown> =>
+  envelope({
+    generated_at: '2026-10-25T18:00:00Z',
+    granularity: 'week',
+    from,
+    to,
+    status: 'AVAILABLE',
+    points: [{ period: '2026-W43', xp: 75 }],
+  });
+
+/** The cohort has two classes in the period; the student was present in one of them. */
+const wireHistory = (day: string, firstMark = 'present'): Record<string, unknown> => ({
+  classes: [
+    { id: 'c1', course_cohort_id: 'cohort-a', class_date: day, method: 'MANUAL', status: 'CLOSED' },
+    { id: 'c2', course_cohort_id: 'cohort-a', class_date: day, method: 'MANUAL', status: 'CLOSED' },
+  ],
+  students: [
+    {
+      student_id: 'student-1',
+      status_by_class: { c1: firstMark, c2: 'absent' },
+      absences: 1,
+      flagged: false,
+    },
+  ],
+  summary: { classes_given: 2, flagged_count: 0 },
+});
+
+const wireAttendanceSettings = (): Record<string, unknown> => ({
+  statuses: [
+    {
+      id: 'present',
+      code: 'PRESENT',
+      name: 'Presente',
+      letter: 'P',
+      color: 'GREEN',
+      value: 1,
+      system_defined: true,
+      active: true,
+      sort_order: 0,
+    },
+    {
+      id: 'absent',
+      code: 'ABSENT',
+      name: 'Ausente',
+      letter: 'A',
+      color: 'RED',
+      value: 0,
+      system_defined: true,
+      active: true,
+      sort_order: 1,
+    },
+  ],
+});
+
 describe('CohortDashboardPageComponent', () => {
   let fixture: ComponentFixture<CohortDashboardPageComponent>;
   let http: HttpTestingController;
   let routeCohort: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let loadedCohort: WritableSignal<{ id: string } | null>;
   let canView: WritableSignal<boolean>;
+  let canReadAttendance: WritableSignal<boolean>;
+  /** The capabilities of the blocks of other backends the person holds right now (#1725). */
+  let blockCapabilities: WritableSignal<ReadonlySet<string>>;
+  let routeQuery: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let rosterRead: (cohortId: string) => Observable<CohortParticipant[]>;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => el().textContent ?? '';
+  const communityText = (): string =>
+    el().querySelector('app-cohort-community-summary')?.textContent ?? '';
 
   async function settle(): Promise<void> {
     await new Promise(resolve => setTimeout(resolve));
@@ -100,31 +259,50 @@ describe('CohortDashboardPageComponent', () => {
     await settle();
   }
 
-  /** The three reads of a cohort, in the order the page makes them. */
+  /** The reads of a cohort, in the order the page makes them. */
   function reads(cohortId: string): {
     summary: TestRequest;
     progress: TestRequest;
     xp: TestRequest;
+    community: TestRequest;
   } {
     return {
       summary: http.expectOne(summaryUrl(cohortId)),
       progress: http.expectOne(progressUrl(cohortId)),
       xp: http.expectOne(req => req.url === timelineUrl(cohortId)),
+      community: http.expectOne(communityUrl(cohortId)),
     };
   }
 
-  /** Answers the three reads of a cohort with good data. */
+  /** Answers the risk, AI and survey reads (#1734) of a cohort with good data. */
+  function answerRiskAiAndSurvey(cohortId: string): void {
+    http.expectOne(riskUrl(cohortId)).flush(wireRisk(cohortId));
+    const ai = http.expectOne(req => req.url === aiUrl(cohortId));
+    ai.flush(
+      wireAi(cohortId, ai.request.params.get('from') ?? '', ai.request.params.get('to') ?? ''),
+    );
+    http.expectOne(surveyUrl(cohortId)).flush(wireSurvey(cohortId));
+  }
+
+  /** Answers the reads of a cohort with good data. */
   function answerAll(cohortId: string): void {
-    const { summary, progress, xp } = reads(cohortId);
+    const { summary, progress, xp, community } = reads(cohortId);
     summary.flush(wireSummary(cohortId));
     progress.flush(wireProgress(cohortId));
     xp.flush(wireTimeline(cohortId));
+    community.flush(wireCommunity(cohortId));
+    answerRiskAiAndSurvey(cohortId);
   }
 
   beforeEach(async () => {
     routeCohort = new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-a' }));
     loadedCohort = signal<{ id: string } | null>({ id: 'cohort-a' });
     canView = signal(true);
+    canReadAttendance = signal(true);
+    blockCapabilities = signal(new Set(BLOCK_CAPABILITIES));
+    // The roster is stubbed so the reads of the blocks stay the only HTTP calls of the page.
+    routeQuery = new BehaviorSubject(convertToParamMap({}));
+    rosterRead = (): Observable<CohortParticipant[]> => of(ROSTER);
 
     await TestBed.configureTestingModule({
       imports: [CohortDashboardPageComponent],
@@ -132,10 +310,26 @@ describe('CohortDashboardPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { parent: { paramMap: routeCohort } } },
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { parent: { paramMap: routeCohort }, queryParamMap: routeQuery },
+        },
+        {
+          provide: CohortRosterService,
+          useValue: { students: (id: string): Observable<CohortParticipant[]> => rosterRead(id) },
+        },
         {
           provide: CohortContextFacade,
           useValue: { cohort: loadedCohort, canViewDashboard: canView },
+        },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              (capability === 'readCourseAttendance' && canReadAttendance()) ||
+              blockCapabilities().has(capability),
+          },
         },
       ],
     }).compileComponents();
@@ -144,9 +338,16 @@ describe('CohortDashboardPageComponent', () => {
     fixture = TestBed.createComponent(CohortDashboardPageComponent);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // The risk, AI and survey blocks read on their own; the cases about them answer them first.
+    http
+      .match(req => isRiskAiOrSurveyRead(req.url))
+      .filter(req => !req.cancelled)
+      .forEach(req => req.flush(null));
+    http.verify();
+  });
 
-  it('page_cohortLoadedAndReadable_readsTheThreeBlocksAndDrawsThem', async () => {
+  it('page_cohortLoadedAndReadable_readsEveryBlockAndDrawsThem', async () => {
     // GIVEN / WHEN
     fixture.detectChanges();
     answerAll('cohort-a');
@@ -158,9 +359,11 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('Avance promedio');
     expect(text()).toContain('820,5');
     expect(text()).toContain('XP generada por semana');
-    expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
+    expect(el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart')).toBeNull();
     await openXp();
-    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    expect(
+      el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
+    ).not.toBeNull();
   });
 
   it('page_header_hasTheHelpOfTheSummaryBesideTheTitleAndNotInsideIt', () => {
@@ -200,7 +403,7 @@ describe('CohortDashboardPageComponent', () => {
 
     // THEN
     http.expectNone(() => true);
-    expect(el().querySelectorAll('[role="status"]').length).toBe(3);
+    expect(el().querySelectorAll('[role="status"]').length).toBe(7);
   });
 
   it('page_userCannotReadTheSummary_sendsNothing', () => {
@@ -220,6 +423,7 @@ describe('CohortDashboardPageComponent', () => {
     answerAll('cohort-a');
     await settle();
     expect(text()).toContain('820,5');
+    expect(communityText()).toContain('Publicaciones: 64 · Preguntas sin responder: 5');
 
     // WHEN: the URL moves to B while the context still holds A
     routeCohort.next(convertToParamMap({ cohortId: 'cohort-b' }));
@@ -229,7 +433,8 @@ describe('CohortDashboardPageComponent', () => {
     http.expectNone(() => true);
     expect(text()).not.toContain('Inscripciones validadas');
     expect(text()).not.toContain('820,5');
-    expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
+    expect(communityText()).not.toContain('Publicaciones: 64');
+    expect(el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart')).toBeNull();
 
     // WHEN: B finishes loading in the context
     loadedCohort.set({ id: 'cohort-b' });
@@ -238,11 +443,14 @@ describe('CohortDashboardPageComponent', () => {
     next.summary.flush(wireSummary('cohort-b', 7));
     next.progress.flush(wireProgress('cohort-b', 111.5));
     next.xp.flush(wireTimeline('cohort-b'));
+    next.community.flush(wireCommunity('cohort-b', 23, 2));
     await settle();
 
     // THEN
     expect(text()).toContain('111,5');
     expect(text()).not.toContain('820,5');
+    expect(communityText()).toContain('Publicaciones: 23 · Preguntas sin responder: 2');
+    expect(communityText()).not.toContain('Publicaciones: 64');
   });
 
   it('page_previousCohortStillInFlight_isCancelledAndNeverReplacesTheNewOne', async () => {
@@ -259,14 +467,18 @@ describe('CohortDashboardPageComponent', () => {
     next.summary.flush(wireSummary('cohort-b', 7));
     next.progress.flush(wireProgress('cohort-b', 111.5));
     next.xp.flush(wireTimeline('cohort-b'));
+    next.community.flush(wireCommunity('cohort-b', 23, 2));
     await settle();
 
     // THEN
     expect(late.summary.cancelled).toBe(true);
     expect(late.progress.cancelled).toBe(true);
     expect(late.xp.cancelled).toBe(true);
+    expect(late.community.cancelled).toBe(true);
     expect(text()).toContain('111,5');
     expect(text()).not.toContain('820,5');
+    expect(communityText()).toContain('Publicaciones: 23 · Preguntas sin responder: 2');
+    expect(communityText()).not.toContain('Publicaciones: 64');
   });
 
   it('page_answerNamingAnotherCohort_isNotDrawnAndTheOtherBlocksStayUsable', async () => {
@@ -283,7 +495,9 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('No pudimos cargar el avance');
     expect(text()).toContain('Inscripciones validadas');
     await openXp();
-    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    expect(
+      el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
+    ).not.toBeNull();
   });
 
   it('page_coursesForbiddenButRoadmapAnswers_failsOnlyTheCoursesBlock', async () => {
@@ -299,7 +513,9 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('No tenés acceso a este resumen');
     expect(text()).toContain('820,5');
     await openXp();
-    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    expect(
+      el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
+    ).not.toBeNull();
   });
 
   it('page_roadmapRefusesAProfessorWhoDoesNotOwnTheCohort_failsOnlyTheRoadmapBlocks', async () => {
@@ -337,7 +553,9 @@ describe('CohortDashboardPageComponent', () => {
     await settle();
     expect(text()).not.toContain('No pudimos cargar la XP semanal');
     await openXp();
-    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    expect(
+      el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
+    ).not.toBeNull();
   });
 
   it('page_coursesServerError_showsRetryAndRetryReadsAgain', async () => {
@@ -359,5 +577,531 @@ describe('CohortDashboardPageComponent', () => {
     // THEN
     expect(text()).toContain('Inscripciones validadas');
     expect(text()).not.toContain('No pudimos cargar el resumen');
+  });
+
+  it('page_communityAnswers_drawsItsBlockLastWithTheNumbersOfTheCohort', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN
+    const sections = el().querySelector('.sections')?.children;
+    expect(sections?.[sections.length - 1]?.tagName.toLowerCase()).toBe(
+      'app-cohort-community-summary',
+    );
+    const block = el().querySelector('app-cohort-community-summary');
+    expect(block?.textContent).toContain('Publicaciones: 64 · Preguntas sin responder: 5');
+    expect(block?.textContent).toContain('2 h');
+  });
+
+  it('page_communityNotProvisioned_isANeutralNoticeAndTheOtherBlocksStayUsable', async () => {
+    // GIVEN / WHEN: the community of the cohort was not provisioned yet
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush({ code: 'NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    // THEN
+    const block = el().querySelector('app-cohort-community-summary');
+    expect(block?.querySelector('app-error-state')).toBeNull();
+    expect(block?.textContent).toContain('La comunidad de esta cohorte todavía no está activa');
+    expect(el().querySelectorAll('app-error-state').length).toBe(0);
+    expect(text()).toContain('820,5');
+  });
+
+  it('page_riskAiAndSurveyAnswer_drawsTheirBlocksWithTheNumbersOfTheCohort', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN
+    expect(el().querySelector('app-cohort-risk-summary')?.textContent).toContain('Hay 3 alumno(s)');
+    expect(el().querySelector('app-cohort-ai-summary')?.textContent).toContain('$1.45');
+    expect(el().querySelector('app-cohort-survey-summary')?.textContent).toContain('28');
+  });
+
+  it('page_aiUsage_readsThePeriodOfTheTabWithTutorCallsOnly', () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+
+    // THEN: the same query as the AI consumption section (T07), over the period of the filters
+    const range = lastIsoWeeksRange(dayInStudentZone());
+    const ai = http.expectOne(req => req.url === aiUrl('cohort-a'));
+    expect(ai.request.params.get('from')).toBe(range.from);
+    expect(ai.request.params.get('to')).toBe(range.to);
+    expect(ai.request.params.get('include_non_ai')).toBe('false');
+    ai.flush(wireAi('cohort-a', range.from, range.to));
+    // Matched before reading their URLs above, so the other reads are answered by hand.
+    http.match(req => !isRiskAiOrSurveyRead(req.url)).forEach(req => req.flush(null));
+  });
+
+  it('page_riskForbidden_failsOnlyTheRiskBlockWithoutRetry', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush(wireCommunity('cohort-a'));
+    http
+      .expectOne(riskUrl('cohort-a'))
+      .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN
+    const risk = el().querySelector('app-cohort-risk-summary');
+    expect(risk?.textContent).toContain('No tenés acceso a este panel de riesgo');
+    expect(risk?.querySelector('app-error-state button')).toBeNull();
+    expect(text()).toContain('Inscripciones validadas');
+  });
+
+  it('page_communityForbidden_failsOnlyTheCommunityBlockWithoutRetry', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN
+    expect(text()).toContain('No tenés acceso a la actividad de la comunidad');
+    expect(text()).toContain('Inscripciones validadas');
+    expect(el().querySelectorAll('app-error-state button').length).toBe(0);
+  });
+
+  it('page_communityAnswerNamingAnotherCohort_failsOnlyTheCommunityBlockWithoutItsNumbers', async () => {
+    // GIVEN / WHEN: Community answers the numbers of a cohort different from the one asked
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush(wireCommunity('cohort-x', 999, 77));
+    await settle();
+
+    // THEN
+    expect(communityText()).toContain('No pudimos cargar la actividad de la comunidad');
+    expect(text()).not.toContain('999');
+    expect(text()).not.toContain('77');
+    expect(el().querySelector('app-cohort-community-summary generic-stat')).toBeNull();
+    expect(text()).toContain('Inscripciones validadas');
+    expect(text()).toContain('820,5');
+    expect(el().querySelectorAll('app-error-state').length).toBe(1);
+  });
+
+  it('page_communityUnavailable_retryReadsOnlyTheCommunityAgain', async () => {
+    // GIVEN
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush({ title: 'Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+    expect(text()).toContain('No pudimos cargar la actividad de la comunidad');
+
+    // WHEN
+    el()
+      .querySelector<HTMLButtonElement>('app-cohort-community-summary app-error-state button')
+      ?.click();
+    fixture.detectChanges();
+
+    // THEN
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    await settle();
+    expect(text()).not.toContain('No pudimos cargar la actividad de la comunidad');
+  });
+
+  it('page_noStudent_showsTheFiltersAndSaysWhichBlocksDoNotDependOnThePeriod', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN: the plain tab reads the cohort as before, with the filters on their defaults
+    const options = Array.from(
+      el().querySelectorAll<HTMLOptionElement>('app-cohort-dashboard-filters select option'),
+    ).map(option => option.textContent?.trim());
+    expect(options).toEqual(['Toda la cohorte', 'Ada Lovelace', 'Alan Turing']);
+    expect(text()).toContain(
+      'Matrícula, asistencia de la cohorte y avance son de toda la cohorte: no dependen del período elegido.',
+    );
+    expect(el().querySelector('app-cohort-student-attendance')).toBeNull();
+  });
+
+  it('page_studentAndPeriodInTheUrl_readsThePersonalSeriesAndAttendanceAndKeepsTheCohortBlocks', async () => {
+    // GIVEN
+    const period = customPeriod();
+    routeQuery.next(convertToParamMap({ student: 'student-1', ...period }));
+
+    // WHEN
+    fixture.detectChanges();
+    await settle();
+
+    // THEN: Courses and Roadmap summaries are still the cohort ones; the series is the student's
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http.expectNone(req => req.url === timelineUrl('cohort-a'));
+    const xp = http.expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'));
+    expect(xp.request.params.get('from')).toBe(period.from);
+    expect(xp.request.params.get('to')).toBe(period.to);
+    xp.flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-a')).flush(wireHistory(period.to));
+    await settle();
+    http.expectOne(attendanceSettingsUrl('cohort-a')).flush(wireAttendanceSettings());
+    await settle();
+
+    expect(text()).toContain('Asistencia de Ada Lovelace');
+    expect(text()).toContain('Presente en 1 de 2 clases');
+    expect(text()).toContain('XP generada por semana: Ada Lovelace');
+    expect(text()).toContain('siguen siendo de toda la cohorte, no de Ada Lovelace');
+    expect(text()).toContain('Inscripciones validadas');
+    const link = el().querySelector<HTMLAnchorElement>('a.progress-link');
+    expect(link?.getAttribute('href')).toContain('/courses/cohort-a/students/student-1/progress');
+  });
+
+  it('page_studentPicked_writesItInTheUrlWithoutTheDefaultPeriod', async () => {
+    // GIVEN
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // WHEN
+    const select = el().querySelector<HTMLSelectElement>('app-cohort-dashboard-filters select')!;
+    select.value = 'student-1';
+    select.dispatchEvent(new Event('change'));
+
+    // THEN
+    const [commands, extras] = navigate.mock.calls[0];
+    expect(commands).toEqual([]);
+    expect(extras?.queryParams).toEqual({ student: 'student-1', from: null, to: null });
+    expect(extras?.queryParamsHandling).toBe('merge');
+    expect(extras?.replaceUrl).toBe(true);
+  });
+
+  it('page_invalidPeriod_readsNothingNewAndWarnsTheNumbersAreOld', async () => {
+    // GIVEN: the cohort is on screen
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+    const { from, to } = customPeriod();
+
+    // WHEN: the start is moved after the end
+    (fixture.componentInstance as unknown as PageWithFilters).filters.change({
+      studentId: '',
+      from: to,
+      to: from,
+    });
+    fixture.detectChanges();
+    await settle();
+
+    // THEN
+    http.expectNone(() => true);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(text()).toContain('No actualizamos el resumen');
+    expect(text()).toContain('La fecha de inicio tiene que ser anterior o igual a la de fin.');
+    expect(text()).toContain('XP generada por semana');
+  });
+
+  it('page_rosterFails_keepsTheCohortUsableAndOffersARetry', async () => {
+    // GIVEN
+    rosterRead = (): Observable<CohortParticipant[]> =>
+      throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Unavailable' }));
+
+    // WHEN
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN
+    expect(text()).toContain('No pudimos cargar los alumnos');
+    expect(text()).toContain('Inscripciones validadas');
+  });
+  /** Opens the tab on a student and a period from the URL, with the roster already read. */
+  async function openOnStudent(period: { from: string; to: string }): Promise<void> {
+    routeQuery.next(convertToParamMap({ student: 'student-1', ...period }));
+    fixture.detectChanges();
+    await settle();
+  }
+
+  it('page_studentInsideAnOrganization_linksToTheProgressAndBackWithinTheSameOrganization', async () => {
+    // GIVEN: the tab is open under the namespace of an organization
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '**', children: [] }]);
+    await router.navigateByUrl('/o/acme/courses/cohort-a/dashboard');
+
+    // WHEN
+    await openOnStudent(customPeriod());
+    http.match(() => true);
+
+    // THEN: neither the progress nor the way back leave /o/acme
+    const link = el().querySelector<HTMLAnchorElement>('a.progress-link');
+    expect(link?.getAttribute('href')).toBe(
+      '/o/acme/courses/cohort-a/students/student-1/progress' +
+        '?returnTo=%2Fo%2Facme%2Fcourses%2Fcohort-a%2Fdashboard',
+    );
+  });
+
+  it('page_studentChosenByAMemberWithoutAttendancePermission_readsNoAttendanceAndKeepsTheXp', async () => {
+    // GIVEN: an ADMIN, whose pack has no course.attendances.read (Courses answers 403)
+    canReadAttendance.set(false);
+    const period = customPeriod();
+
+    // WHEN
+    await openOnStudent(period);
+
+    // THEN: the personal series is read, the attendance history never is
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http.expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'));
+    http.expectNone(historyUrl('cohort-a'));
+    await settle();
+    expect(el().querySelector('app-cohort-student-attendance')).toBeNull();
+    expect(text()).toContain('XP generada por semana: Ada Lovelace');
+    expect(el().querySelector('a.progress-link')).not.toBeNull();
+  });
+
+  it('page_studentOfTheLinkNotInTheRoster_dropsItFromTheUrlAndSaysSo', async () => {
+    // GIVEN
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    routeQuery.next(convertToParamMap({ student: 'someone-else' }));
+
+    // WHEN: the roster answers without that student
+    fixture.detectChanges();
+    await settle();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN: the id leaves the URL without a history entry, and the person is told why
+    const [, extras] = navigate.mock.calls[0];
+    expect(extras?.queryParams).toEqual({ student: null });
+    expect(extras?.queryParamsHandling).toBe('merge');
+    expect(extras?.replaceUrl).toBe(true);
+    expect(text()).toContain('El alumno del enlace no está en esta cohorte');
+  });
+
+  it('page_rosterFailsWithAStudentInTheLink_keepsTheLinkAsItIs', async () => {
+    // GIVEN
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    rosterRead = (): Observable<CohortParticipant[]> =>
+      throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Unavailable' }));
+    routeQuery.next(convertToParamMap({ student: 'student-1' }));
+
+    // WHEN
+    fixture.detectChanges();
+    await settle();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN: a roster that could not answer cannot say the student is not there
+    expect(navigate).not.toHaveBeenCalled();
+    expect(text()).not.toContain('El alumno del enlace no está en esta cohorte');
+    expect(text()).toContain('No pudimos cargar los alumnos');
+  });
+
+  it('page_noClassCountsInThePeriod_neverReadsTheAttendanceSettings', async () => {
+    // GIVEN: the only classes of the cohort are before the period
+    const period = customPeriod();
+    await openOnStudent(period);
+
+    // WHEN
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http
+      .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
+      .flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-a')).flush(wireHistory('2020-01-06'));
+    await settle();
+
+    // THEN: Courses creates the default settings on that read, so it is not made
+    http.expectNone(attendanceSettingsUrl('cohort-a'));
+    expect(text()).toContain('Sin clases en el período');
+  });
+
+  it('page_attendanceSettingsForbidden_showsTheAttendanceBlockAsForbidden', async () => {
+    // GIVEN
+    const period = customPeriod();
+    await openOnStudent(period);
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http
+      .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
+      .flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-a')).flush(wireHistory(period.to));
+    await settle();
+
+    // WHEN
+    http
+      .expectOne(attendanceSettingsUrl('cohort-a'))
+      .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN: only that block fails, and there is nothing to retry in it
+    expect(text()).toContain('No tenés acceso a la asistencia del alumno');
+    expect(el().querySelector('app-cohort-student-attendance app-error-state button')).toBeNull();
+    expect(text()).toContain('XP generada por semana: Ada Lovelace');
+  });
+
+  it('page_cohortChangesWithAStudentChosen_readsTheStudentInTheNewCohortAndDropsTheOldNumbers', async () => {
+    // GIVEN: Ada is on screen in cohort A, present in 1 of 2 classes
+    const period = customPeriod();
+    await openOnStudent(period);
+    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+    http
+      .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
+      .flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-a')).flush(wireHistory(period.to));
+    await settle();
+    http.expectOne(attendanceSettingsUrl('cohort-a')).flush(wireAttendanceSettings());
+    await settle();
+    expect(text()).toContain('Presente en 1 de 2 clases');
+
+    // WHEN: the URL moves to B, which is loaded afterwards
+    routeCohort.next(convertToParamMap({ cohortId: 'cohort-b' }));
+    await settle();
+    expect(text()).not.toContain('Presente en 1 de 2 clases');
+    loadedCohort.set({ id: 'cohort-b' });
+    fixture.detectChanges();
+    await settle();
+
+    // THEN: the same student is read in B, with the same period
+    http.expectOne(summaryUrl('cohort-b')).flush(wireSummary('cohort-b'));
+    http.expectOne(progressUrl('cohort-b')).flush(wireProgress('cohort-b'));
+    http.expectOne(communityUrl('cohort-b')).flush(wireCommunity('cohort-b'));
+    const xp = http.expectOne(req => req.url === studentXpUrl('cohort-b', 'student-1'));
+    expect(xp.request.params.get('from')).toBe(period.from);
+    xp.flush(wireStudentTimeline(period.from, period.to));
+    http.expectOne(historyUrl('cohort-b')).flush(wireHistory(period.to, 'absent'));
+    await settle();
+    http.expectOne(attendanceSettingsUrl('cohort-b')).flush(wireAttendanceSettings());
+    await settle();
+    expect(text()).toContain('Presente en 0 de 2 clases');
+    expect(text()).not.toContain('Presente en 1 de 2 clases');
+  });
+
+  // #1725: each of these blocks belongs to a backend that asks its own permission, so the page
+  // neither reads nor offers it to someone who would only get a 403.
+  describe('blocks of other backends', () => {
+    const BLOCKS = [
+      ['readCohortCommunityStats', 'app-cohort-community-summary', communityUrl],
+      ['readCohortRiskSummary', 'app-cohort-risk-summary', riskUrl],
+      ['readCohortAiConsumption', 'app-cohort-ai-summary', aiUrl],
+      ['readCohortSurveyKpis', 'app-cohort-survey-summary', surveyUrl],
+    ] as const;
+
+    // The cases below look at what was and was not asked for, not at the answers.
+    afterEach(() => {
+      http.match(() => true);
+    });
+
+    const without = (capability: string): ReadonlySet<string> =>
+      new Set(BLOCK_CAPABILITIES.filter(candidate => candidate !== capability));
+
+    for (const [capability, selector, urlOf] of BLOCKS) {
+      it(`page_withoutTheCapabilityOf_${selector}_sendsNoRequestAndHidesTheBlock`, async () => {
+        // GIVEN: the person holds every capability but one
+        blockCapabilities.set(without(capability));
+
+        // WHEN
+        fixture.detectChanges();
+        await settle();
+
+        // THEN: no request for that block, and no block; the others are untouched
+        http.expectNone(req => req.url === urlOf('cohort-a'));
+        expect(el().querySelector(selector)).toBeNull();
+        expect(el().querySelector('app-cohort-courses-summary')).not.toBeNull();
+        for (const [other, otherSelector] of BLOCKS) {
+          if (other !== capability) {
+            expect(el().querySelector(otherSelector)).not.toBeNull();
+          }
+        }
+      });
+
+      it(`page_withTheCapabilityOf_${selector}_readsAndDrawsTheBlock`, async () => {
+        // GIVEN / WHEN
+        fixture.detectChanges();
+        await settle();
+
+        // THEN
+        expect(http.match(req => req.url === urlOf('cohort-a')).length).toBe(1);
+        expect(el().querySelector(selector)).not.toBeNull();
+      });
+    }
+
+    it('page_noCapabilityAtAll_readsOnlyTheBlocksOfItsOwnBackends', async () => {
+      // GIVEN: a member who may read the summary, but none of the other backends' numbers
+      blockCapabilities.set(new Set());
+
+      // WHEN
+      fixture.detectChanges();
+      await settle();
+
+      // THEN
+      for (const [, selector, urlOf] of BLOCKS) {
+        http.expectNone(req => req.url === urlOf('cohort-a'));
+        expect(el().querySelector(selector)).toBeNull();
+      }
+      http.expectOne(summaryUrl('cohort-a'));
+      http.expectOne(progressUrl('cohort-a'));
+    });
+
+    it('page_capabilityGrantedWhenTheSnapshotIsReady_startsReadingTheCommunityAndDrawsIt', async () => {
+      // GIVEN: the community block is not offered yet
+      blockCapabilities.set(without('readCohortCommunityStats'));
+      fixture.detectChanges();
+      await settle();
+      http.expectNone(communityUrl('cohort-a'));
+
+      // WHEN: the snapshot arrives and grants it
+      blockCapabilities.set(new Set(BLOCK_CAPABILITIES));
+      fixture.detectChanges();
+      await settle();
+
+      // THEN
+      http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+      await settle();
+      expect(communityText()).toContain('Publicaciones: 64');
+    });
+
+    it('page_capabilityDeniedWhenTheSnapshotIsReady_dropsTheBlockAndItsNumbers', async () => {
+      // GIVEN: the role fallback let the block in while the snapshot was loading
+      fixture.detectChanges();
+      answerAll('cohort-a');
+      await settle();
+      expect(communityText()).toContain('Publicaciones: 64');
+      expect(el().querySelector('app-cohort-survey-summary')).not.toBeNull();
+
+      // WHEN: the ready snapshot denies the community and the survey
+      blockCapabilities.set(
+        new Set(['readCohortRiskSummary', 'readCohortAiConsumption'] as readonly string[]),
+      );
+      fixture.detectChanges();
+      await settle();
+
+      // THEN: both blocks are gone with their numbers, and nothing is read for them again
+      expect(el().querySelector('app-cohort-community-summary')).toBeNull();
+      expect(el().querySelector('app-cohort-survey-summary')).toBeNull();
+      expect(text()).not.toContain('Publicaciones: 64');
+      http.expectNone(req => req.url === communityUrl('cohort-a'));
+      http.expectNone(req => req.url === surveyUrl('cohort-a'));
+      expect(el().querySelector('app-cohort-risk-summary')).not.toBeNull();
+    });
   });
 });

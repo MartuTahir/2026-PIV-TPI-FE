@@ -43,6 +43,22 @@ describe('CohortProfessorHeaderComponent', () => {
     );
   });
 
+  it('offers the practical environment only with a GitHub organization', () => {
+    const button = (): Element | null =>
+      compiled().querySelector('.top-nav-bar app-practical-environment-button');
+
+    expect(button()).toBeNull();
+
+    fixture.componentRef.setInput('hasGitOrganization', true);
+    fixture.detectChanges();
+    expect(button()).not.toBeNull();
+
+    // The header is the only place left for it: students see the same download.
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+    expect(button()).not.toBeNull();
+  });
+
   it('explains the course status next to the course name, not inside it', () => {
     const labels = [...compiled().querySelectorAll('.titles-row app-help-hint button')].map(
       button => button.getAttribute('aria-label'),

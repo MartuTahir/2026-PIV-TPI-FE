@@ -184,12 +184,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                   [options]="groupOptions(condition.cohortGroupId)"
                   [value]="selectsReady() ? (condition.cohortGroupId ?? '') : ''"
                   [disabled]="readOnly() || saving() || groupsLoading() || !!groupsError()"
+                  [error]="groupsError()"
                   (valueChange)="updateGroup(condition.clientId, $event)"
                 />
                 @if (groupsLoading()) {
                   <p class="field-help">{{ 'courses.restrictionEditor.loadingGroups' | t }}</p>
                 } @else if (groupsError()) {
-                  <p class="field-error">{{ groupsError() }}</p>
+                  <!-- The select shows the failure as its own error. -->
                 } @else if (availableGroups().length === 0) {
                   <p class="field-help">{{ 'courses.restrictionEditor.noGroups' | t }}</p>
                 } @else {
@@ -202,12 +203,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                   [options]="sectionOptions(condition.requiredSectionId)"
                   [value]="selectsReady() ? (condition.requiredSectionId ?? '') : ''"
                   [disabled]="readOnly() || saving() || sectionsLoading() || !!sectionsError()"
+                  [error]="sectionsError()"
                   (valueChange)="updateRequiredSection(condition.clientId, $event)"
                 />
                 @if (sectionsLoading()) {
                   <p class="field-help">{{ 'courses.restrictionEditor.loadingSections' | t }}</p>
                 } @else if (sectionsError()) {
-                  <p class="field-error">{{ sectionsError() }}</p>
+                  <!-- The select shows the failure as its own error. -->
                 } @else if (availableSections().length === 0) {
                   <p class="field-help">{{ 'courses.restrictionEditor.noSections' | t }}</p>
                 } @else {
@@ -292,14 +294,10 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
       font-size: 1rem;
     }
     .conditions-header p,
-    .field-help,
-    .field-error {
+    .field-help {
       margin: 0.25rem 0 0;
       color: var(--text-muted);
       font-size: 0.78rem;
-    }
-    .field-error {
-      color: var(--tpi-danger);
     }
     .visually-hidden {
       position: absolute;

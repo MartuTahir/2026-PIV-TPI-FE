@@ -14,6 +14,7 @@ import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../../../../core/organization/organization-route.util';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
@@ -40,6 +41,7 @@ interface AttendanceTab {
     RouterLinkActive,
     RouterOutlet,
     CourseTabHeaderComponent,
+    ErrorStateComponent,
     GenericCallout,
     GenericNavTabLink,
     GenericNavTabs,
@@ -97,9 +99,12 @@ interface AttendanceTab {
           <generic-skeleton variant="card" aria-hidden="true" />
         </div>
       } @else if (store.hasError()) {
-        <generic-callout tone="danger" [title]="'courses.attendance.loadError.title' | t">
-          <p>{{ 'courses.attendance.loadError.body' | t }}</p>
-        </generic-callout>
+        <app-error-state
+          [title]="'courses.attendance.loadError.title' | t"
+          [description]="'courses.attendance.loadError.body' | t"
+          [retryLabel]="'common.actions.retry' | t"
+          (retry)="store.reload()"
+        />
       } @else {
         <router-outlet />
       }

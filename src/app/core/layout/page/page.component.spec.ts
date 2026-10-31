@@ -19,6 +19,7 @@ import { PageComponent } from './page.component';
       [focusTitle]="focusTitle()"
     >
       <div actions><button type="button" class="test-action">Crear</button></div>
+      <span titleAside class="test-beside">i</span>
       <p class="test-body">Contenido principal</p>
     </app-page>
   `,
@@ -134,6 +135,15 @@ describe('PageComponent', () => {
     const subtitleEl = element.querySelector('generic-subtitle');
     expect(subtitleEl).not.toBeNull();
     expect(subtitleEl?.textContent?.trim()).toBe('Subtítulo explicativo');
+  });
+
+  it('puts what is marked titleAside on the same line as the title, right after it', () => {
+    fixture.detectChanges();
+    const line = element.querySelector('.title-line');
+    const title = element.querySelector('generic-title');
+
+    expect(line?.contains(title)).toBe(true);
+    expect(title?.nextElementSibling?.classList.contains('test-beside')).toBe(true);
   });
 
   it('projects actions and default body content into the page', () => {

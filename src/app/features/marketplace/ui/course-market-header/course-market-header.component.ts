@@ -31,9 +31,9 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
 @Component({
   selector: 'app-course-market-header',
   imports: [
+    GenericIcon,
     RouterLink,
     CourseSwitcherComponent,
-    GenericIcon,
     GenericItemIcon,
     GenericTooltip,
     TPipe,
@@ -60,6 +60,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
               </span>
               @if (reserved() > 0) {
                 <span class="part reserved">
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                   <generic-icon name="lock" [size]="16" />
                   {{ 'marketplace.header.wallet.reserved' | t: { n: reservedText() } }}
                 </span>
@@ -79,6 +80,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
         }
       </div>
     </header>
+    <div class="purchase-tracking"><ng-content /></div>
     <h1 class="tpi-sr-only">{{ heading() }}</h1>
   `,
   styleUrl: './course-market-header.component.css',

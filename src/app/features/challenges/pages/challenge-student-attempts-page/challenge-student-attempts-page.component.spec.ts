@@ -14,6 +14,10 @@ import { vi } from 'vitest';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   ChallengeCourseAssignment,
@@ -1014,6 +1018,27 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       expect(badge).not.toBeNull();
       expect(badge?.textContent?.trim()).toBe('v1');
       expect(badge?.getAttribute('aria-label')).toBe('Versión 1');
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds breadcrumbs connecting to course when courseId is selected', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      fixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+      component = fixture.componentInstance;
+      expect(bound).toBeDefined();
+      component.selectedCourseId.set('course-1');
+      component.courseName.set('Programación IV');
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([
+        { label: 'Mis cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/course-1/general' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });

@@ -18,6 +18,17 @@ describe('CohortProfessorNavComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([
+          { path: 'courses/:cohortId/ai-consumption/calibration', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/ai-consumption/providers', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/ai-consumption/models', component: DummyRouteComponent },
+          {
+            path: 'o/:org/courses/:cohortId/ai-consumption/models',
+            component: DummyRouteComponent,
+          },
+          {
+            path: 'courses/:cohortId/ai-consumption/calibration/runs/:runId',
+            component: DummyRouteComponent,
+          },
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
           { path: 'courses/:cohortId/ranking', component: DummyRouteComponent },
           { path: 'courses/:cohortId/grades', component: DummyRouteComponent },
@@ -35,6 +46,22 @@ describe('CohortProfessorNavComponent', () => {
     fixture.componentRef.setInput('cohortId', 'test-cohort-123');
     fixture.componentRef.setInput('aiEnabled', true);
     fixture.detectChanges();
+  });
+
+  it('shows the integrity tab only to a user who may read attempt evidence', () => {
+    const hrefs = (): (string | null)[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-link')).map(link =>
+        link.getAttribute('href'),
+      );
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/integrity');
+
+    fixture.componentRef.setInput('canViewIntegrity', true);
+    fixture.detectChanges();
+    expect(hrefs()).toContain('/courses/test-cohort-123/integrity');
+
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/integrity');
   });
 
   it('gives the professor Curso, Calificaciones, Asistencias, Ranking and Comunidad', () => {
