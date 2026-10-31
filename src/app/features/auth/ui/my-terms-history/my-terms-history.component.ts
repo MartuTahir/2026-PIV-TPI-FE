@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 
 import {
   GenericBadge,
+  GenericButton,
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
@@ -26,6 +27,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
     AnnouncePaginationDirective,
     LocalDateTimePipe,
     GenericBadge,
+    GenericButton,
     GenericCallout,
     GenericDisclosure,
     GenericEmptyState,

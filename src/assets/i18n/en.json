@@ -127,6 +127,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "We couldn't find that message. It may have been deleted; refresh the conversation.",
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "This message is under retention and can't be edited or deleted. Ask an administrator if you need to change it.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Your message request is still waiting for the other person's reply. You can't write more until they accept it.",
+      "NOTIFICATIONS_CHAT_REQUEST_DECLINED": "The message could not be sent because the person declined your request.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "We couldn't find that message request. It may already be resolved; refresh the list.",
       "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "That request was already accepted, so it can't be declined. If you don't want messages from that person, you can block them.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "We couldn't find that person. Check the name or student ID and try again.",
@@ -1400,6 +1401,10 @@
     }
   },
   "challengeForm": {
+    "titleCheck": {
+      "loading": "Checking that the title is not taken…",
+      "failed": "We could not check whether the title already exists."
+    },
     "practical": {
       "title": "Practical challenge settings",
       "preparing": "Preparing content…",
@@ -1415,6 +1420,7 @@
     },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
+    "inheritedTitleHint": "It comes from the node name. If you change it, the node takes this title when you return.",
     "editTitle": "Challenge editing",
     "editSubtitle": "Review the details and save your challenge changes.",
     "viewTitle": "Challenge details",
@@ -1497,6 +1503,7 @@
       "opensAfterDeadline": "The opening must be before the deadline.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
+      "titleDuplicate": "A challenge with this title already exists. Choose another one.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",
       "typeRequired": "Select a valid challenge type.",
       "difficultyRequired": "Select a valid difficulty.",
@@ -4504,6 +4511,12 @@
         "currentIncorrect": "The current password is incorrect.",
         "policy": "The new password does not meet the required policy.",
         "generic": "We couldn't change the password. Please try again."
+      },
+      "signOut": "Sign out",
+      "signOutConfirm": {
+        "title": "Sign out without changing your password?",
+        "text": "You'll leave your account. We'll ask you to change it the next time you sign in.",
+        "confirm": "Sign out"
       }
     },
     "gates": {
@@ -7891,6 +7904,10 @@
       "emptyDescription": "There are no messages in this conversation yet.",
       "readOnlyTitle": "Read only",
       "readOnlyNotice": "You cannot send messages in this conversation.",
+      "requestPendingTitle": "Request pending",
+      "requestPendingNotice": "They have not accepted your request yet. You can write once they do.",
+      "requestDeclinedTitle": "Request declined",
+      "requestDeclinedNotice": "The person declined your request, so you cannot send them more messages.",
       "sendError": "Could not send the message.",
       "inputLabel": "Message",
       "placeholder": "Type a message…",
@@ -7932,6 +7949,8 @@
         "admin": "Administrator"
       },
       "unknownPerson": "Person",
+      "requestPending": "Pending",
+      "requestDeclined": "Declined",
       "loading": "Loading conversations…",
       "error": {
         "title": "We could not load your chats",
@@ -8071,6 +8090,9 @@
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
       "empty": "No participants match that name.",
+      "hint": "Select the people you want to add to the group. To message just one person, use Write.",
+      "selected": "Selected ({{ count }})",
+      "remove": "Remove {{ name }}",
       "searching": "Searching people…"
     },
     "firstMessage": {
@@ -8292,8 +8314,12 @@
       "loading": "Loading voice note…",
       "loadFailed": "We could not load the voice note. Try again.",
       "missing": "The voice note is no longer available.",
+      "play": "Play voice note",
+      "pause": "Pause voice note",
       "playerLabel": "Voice note player, {{ time }}",
       "previewLabel": "Play the recorded voice note",
+      "previewPlay": "Play the recorded voice note",
+      "previewPause": "Pause the recorded voice note",
       "noPlayer": "Your browser cannot play voice notes.",
       "errorTitle": "The voice note cannot be sent",
       "errors": {
@@ -9574,6 +9600,8 @@
         "loadingLabel": "Identifying affected students…",
         "loadingDescription": "Identifying students at risk in the course…",
         "studentsListAria": "List of affected students",
+        "studentsLoadErrorTitle": "Could not load the affected students",
+        "studentsLoadError": "Without the list we cannot tell whom to notify, and the notification would reach every active student of the cohort. Retry before sending it.",
         "noIndividualStudents": "No individual students were identified with a threshold breach. Active cohort students will be notified.",
         "reasonLabel": "Pedagogical reason or message (optional)",
         "reasonPlaceholder": "E.g., We are reaching out to remind you about tutoring channels and submission deadlines...",
@@ -10305,6 +10333,7 @@
     "userRole": {
       "updated": "Role updated",
       "pick": "Choose the new role for this user.",
+      "save": "Save role",
       "errors": {
         "lastAdmin": "The ADMIN role cannot be removed from the last administrator.",
         "invalidTransition": "That role change is not allowed.",
@@ -11725,6 +11754,7 @@
           },
           "noMatch": "No parameter matches the search.",
           "readOnlyHint": "Only ADMIN can edit parameters",
+          "notInRegistry": "No value in the registry",
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
@@ -11741,6 +11771,7 @@
           "button": "Create parameter",
           "title": "New parameter",
           "subtitle": "Choose a setting and the value it will start with.",
+          "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
           "errorTitle": "Could not create parameter",
           "forbidden": "You do not have permissions to create parameter definitions.",
           "conflict": "A parameter definition with this key already exists.",
@@ -12859,6 +12890,11 @@
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
         "discard": "Discard",
+        "discardConfirm": {
+          "title": "Discard the unsaved changes?",
+          "message": "The models you picked are lost and the function keeps the ones it has saved.",
+          "stay": "Keep editing"
+        },
         "save": "Save",
         "saveReindex": "Save and reindex",
         "saving": "Saving…",
@@ -13410,7 +13446,17 @@
         "publishing": "Publishing…",
         "creatingNext": "Creating the new version…",
         "saved": "Draft saved.",
-        "published": "Template published."
+        "published": "Template published.",
+        "publishConfirm": {
+          "title": "Publish this template?",
+          "body": "A published version cannot be edited nor deleted. The rubrics courses create from now on use it; the ones they already created keep their copy."
+        },
+        "leave": {
+          "title": "Leave without saving the template?",
+          "message": "The changes you did not save in the draft will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        }
       }
     },
     "settings": {
@@ -13598,6 +13644,10 @@
         "cancel": "Keep editing",
         "apply": "Apply to the whole platform"
       },
+      "discardConfirm": {
+        "title": "Discard the unsaved changes?",
+        "description": "The fields go back to the saved values and what you changed is lost."
+      },
       "leave": {
         "title": "Leave without saving the settings?",
         "description": "The changes you did not save will be lost.",
@@ -13767,7 +13817,13 @@
         "back": "Back to the version",
         "title": "Institutional golden set case",
         "intro": "Load the conversation between the student and the tutor, and the reference score of each of the five institutional dimensions.",
-        "readOnlyBody": "This version is already published. To change a case, create the next version."
+        "readOnlyBody": "This version is already published. To change a case, create the next version.",
+        "leave": {
+          "title": "Leave without saving the case?",
+          "message": "The conversation, the scores and their justifications you did not save will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        }
       },
       "help": {
         "institutionalGoldenSet": {
@@ -17814,6 +17870,9 @@
             "clear": "Clear the search"
           }
         },
+        "tokenUnavailableTitle": "The QR is unavailable",
+        "tokenUnavailableBody": "We could not obtain a valid code. Try again or record attendance manually from the panel.",
+        "tokenLoading": "Getting a valid QR…",
         "wifiNotice": "To register your attendance, use the university wifi.",
         "loadErrorRetryBody": "It may be a dropped connection or a brief server problem. Try again in a few seconds.",
         "renewFailedTitle": "The QR code is not being renewed",
@@ -17822,8 +17881,11 @@
         "reopenedToast": "Class reopened. The code works again."
       },
       "scan": {
+        "invalidCode": "The QR link is incomplete or invalid. Scan the QR on the projector again.",
+        "missingOrganization": "We could not identify the institution for this link. Scan the current QR on the projector.",
+        "manualFallback": "If you cannot complete the scan, ask your teacher to record your attendance manually.",
         "title": "Attendance",
-        "claiming": "Confirming your attendance…",
+        "claiming": "Validating the scanned code…",
         "loginBody": "Sign in to confirm your attendance to this class.",
         "login": "Sign in",
         "account": "You are about to register the attendance of {{ name }}.",
@@ -17832,7 +17894,7 @@
         "notYou": "Not {{ name }}? Sign out",
         "loggingOut": "Signing out…",
         "registered": "Attendance registered",
-        "expired": "The code expired",
+        "expired": "Scan the QR again",
         "expiredBody": "Scan the QR on the projector again.",
         "errorTitle": "We could not register your attendance"
       },
@@ -19011,10 +19073,8 @@
         "emptyTitle": "No runs yet",
         "emptyBody": "When you start a calibration, its runs show up here.",
         "filterLabel": "Filter runs by state",
-        "filterHint": "The filter applies to the page on screen ({{ page }} of {{ pages }}, {{ total }} runs in all).",
         "noMatchTitle": "No results on this page",
         "noMatchBody": "No run on this page has that state.",
-        "noMatchOtherPages": "No run on this page has that state. The history has {{ pages }} pages: the others may have such runs.",
         "caption": "Calibration runs of the course",
         "open": "View detail",
         "noun": "runs",
@@ -19456,6 +19516,12 @@
           "createInvalid": "The server rejected the challenge rubric. Check the details and try again.",
           "createFailed": "Could not create the challenge rubric. Try again in a few minutes."
         }
+      },
+      "leave": {
+        "title": "Leave without saving your changes?",
+        "body": "The changes you did not save on this page will be lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     },
     "groupEdit": {
@@ -21630,7 +21696,7 @@
     "backSection": "← Unit",
     "nextDetail": "Next: detail →",
     "detailIntro": "Tell us about the node",
-    "name": "Name",
+    "name": "Node name",
     "namePlaceholder": "Visible name (2 to 80 characters)…",
     "nameRange": "Between {{ min }} and {{ max }} characters.",
     "description": "Description",
@@ -21971,6 +22037,9 @@
     },
     "defaultHeading": "Edit",
     "title": "Title",
+    "nodeName": "Node name",
+    "nodeNameHint": "Students see this name on the roadmap map.",
+    "linkedChallengeNameHint": "Takes the challenge title when linked; you can change it.",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "titleRequired": "Enter a title to be able to save.",
@@ -25972,7 +26041,7 @@
       }
     },
     "invitations": {
-      "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",
+      "lead": "Invitations to the Telegram groups of your courses. Each group is accepted or declined on its own.",
       "what": "What an invitation is",
       "telegramTitle": "Telegram group of {{ course }}",
       "discordTitle": "Discord server of {{ course }}",
@@ -26189,11 +26258,11 @@
         },
         "send": {
           "step1Title": "1. Pick the course",
-          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group and the Discord server are ready.",
+          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group is ready.",
           "step2Title": "2. Save the link",
           "step2Desc": "When you paste a new link and tap Save groups, we tell the students of that course.",
           "step3Title": "3. Each person answers",
-          "step3Desc": "Each student gets their own invitation. Accept opens Telegram or Discord. Decline keeps them out of the group.",
+          "step3Desc": "Each student gets their own invitation. Accept opens Telegram. Decline keeps them out of the group.",
           "step4Title": "4. Grades do not go to the group",
           "step4Desc": "Joining the group does not send grades or private messages. Those reach the personal chat, if they linked it in Channel settings."
         }
@@ -26238,10 +26307,8 @@
         "step1Desc": "Every student can read the course group. Here you link a chat that is only yours: grades, messages and the rest reach you, not the group.",
         "step2Title": "2. Telegram",
         "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
-        "step3Title": "3. Discord",
-        "step3Desc": "Tap Link Discord, authorize your account and paste the address of the page Discord redirected you to.",
-        "step4Title": "4. Choose what you want to receive",
-        "step4Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
+        "step3Title": "3. Choose what you want to receive",
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
       },
       "alerts": {
         "step1Title": "1. Notices when the course goes quiet",
@@ -26287,8 +26354,24 @@
       "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
     }
   },
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Node name",
+        "step1": "The node name is what your students see on this course’s roadmap map.",
+        "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
+        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
+      }
+    }
+  },
   "challenges": {
     "help": {
+      "challengeTitle": {
+        "title": "Challenge title",
+        "step1": "The challenge title is its name in the challenge catalog.",
+        "step2": "The same challenge can be used in several nodes and courses, and each node has its own name.",
+        "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name."
+      },
       "catalog": {
         "title": "Challenge catalog",
         "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
@@ -26895,7 +26978,9 @@
     "suggestionRole": "Course assistant",
     "sources": {
       "title": "Sources",
-      "page": "p. {{ page }}"
+      "page": "p. {{ page }}",
+      "toggleAria": "View source excerpts",
+      "tooltip": "View sources"
     },
     "chat": {
       "thinking": "The agent is preparing an answer…",
@@ -29981,7 +30066,8 @@
       "urlLabel": "Link address",
       "addLink": "Add",
       "invalidUrl": "Use an address that starts with https://",
-      "titleLabel": "Title",
+      "titleLabel": "Challenge title",
+      "challengeTitleHint": "This names the challenge in the Motor catalog; it can be reused in other nodes or courses.",
       "descriptionLabel": "Description",
       "titlePlaceholder": "Challenge title",
       "descriptionPlaceholder": "Description (optional): what is practiced, steps, links…",

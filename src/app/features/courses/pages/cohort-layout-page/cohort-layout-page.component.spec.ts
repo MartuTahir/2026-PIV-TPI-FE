@@ -347,11 +347,12 @@ describe('CohortLayoutPageComponent', () => {
             createdAt: '2026-10-15T00:00:00Z',
           });
         }
+        // A 409 now means "already assigned, reactivate" and succeeds, so fail with a server error.
         return throwError(
           () =>
             new HttpErrorResponse({
-              status: 409,
-              error: { code: 'CONFLICT' },
+              status: 500,
+              error: { code: 'INTERNAL_ERROR' },
             }),
         );
       });

@@ -18,6 +18,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
@@ -30,6 +31,7 @@ import {
   GenericSegmentedOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
@@ -58,6 +60,7 @@ import {
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
+import { NotificationsService } from '../../../notifications/data-access/services/notifications.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import {
   BroadcastRecipient,
@@ -104,6 +107,11 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
  * covers the caller's course rosters: the container never reads a global directory, so a student
  * session stays inside its courses.
  */
+/** A tab of the panel and how many things are new in it. */
+interface PanelTabOption extends GenericSegmentedOption {
+  readonly count: number;
+}
+
 @Component({
   selector: 'app-chat-panel-page',
   standalone: true,
@@ -115,8 +123,10 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
+    CountBubbleDirective,
     CourseChannelPageComponent,
     DirectConversationPageComponent,
+    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
@@ -142,6 +152,7 @@ export class ChatPanelPageComponent {
   readonly data = inject(ChatPanelDataService);
   readonly invitations = inject(ChatGroupInvitationsService);
   readonly requests = inject(ChatMessageRequestsService);
+  private readonly notifications = inject(NotificationsService);
 
   private readonly presence = inject(PresenceService);
   private readonly auth = inject(AuthService);
@@ -272,13 +283,16 @@ export class ChatPanelPageComponent {
     () => new Set([...this.requests.pending(), ...this.invitations.pending()]),
   );
 
-  /** Individuales, Grupales and Solicitudes, with what is new in each. Admins only chat 1:1. */
-  readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
+  /**
+   * Individuales, Grupales and Solicitudes, with what is new in each. Admins only chat 1:1. The count
+   * is not part of the label: the tab draws it as a small red bubble on its corner.
+   */
+  readonly tabOptions = computed<PanelTabOption[]>(() => {
     this.i18n.lang();
-    const tab = (value: ChatPanelTab, count: number): GenericSegmentedOption => ({
+    const tab = (value: ChatPanelTab, count: number): PanelTabOption => ({
       value,
-      // The count rides in the label ("Grupales 3"), as in the team mock.
-      label: [this.i18n.t(`chat.panel.tabs.${value}`), count > 0 ? count : ''].join(' ').trim(),
+      label: this.i18n.t(`chat.panel.tabs.${value}`),
+      count,
     });
     if (this.isAdmin()) {
       return [tab('individual', this.individualUnread())];
@@ -308,8 +322,22 @@ export class ChatPanelPageComponent {
     return 'ready';
   });
 
+  /**
+   * Whether the list is replaced by the "no courses" notice. Chat is not tied to a course: the search,
+   * a first message and a new group work across the whole directory, the requests tab holds what other
+   * people wrote, and a request that was accepted leaves a direct room that belongs to no course. The
+   * notice only stands in for a panel with nothing else to show.
+   */
   readonly showsNoCourses = computed(
-    () => this.listStatus() === 'ready' && this.data.courses().length === 0,
+    () =>
+      this.listStatus() === 'ready' &&
+      this.data.courses().length === 0 &&
+      this.state.tab() !== 'requests' &&
+      !this.isSearching() &&
+      this.firstMessageTo() === null &&
+      !this.newGroupOpen() &&
+      this.data.allIndividualRows().length === 0 &&
+      this.groupRows().length === 0,
   );
 
   /** Raw search text with the surrounding spaces trimmed. */
@@ -434,6 +462,13 @@ export class ChatPanelPageComponent {
           this.invitations.load();
           this.requests.load();
         });
+      }
+    });
+
+    // Somebody declined a request of the caller: its room stops saying "Pendiente" and shuts for good.
+    effect(() => {
+      if (this.notifications.requestDeclinedNotices() > 0) {
+        untracked(() => this.requests.loadSent());
       }
     });
 
@@ -667,6 +702,7 @@ export class ChatPanelPageComponent {
         next: () => {
           this.firstMessageTo.set(null);
           this.chat.conversations.reload();
+          this.requests.loadSent();
           this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name }));
         },
         error: (error: unknown) =>
@@ -879,7 +915,7 @@ export class ChatPanelPageComponent {
   }
 
   /** Tabs shown in the expanded sidebar — same as the panel (Difusión has its own nav button). */
-  readonly expandedTabOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly expandedTabOptions = computed<PanelTabOption[]>(() => {
     this.i18n.lang();
     return [...this.tabOptions()];
   });

@@ -127,6 +127,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "No encontramos ese mensaje. Puede haber sido eliminado; actualizá la conversación.",
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "Este mensaje está bajo retención y no se puede editar ni eliminar. Consultá con un administrador si necesitás cambiarlo.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Tu solicitud de mensaje sigue esperando la respuesta de la otra persona. No podés escribir más hasta que la acepte.",
+      "NOTIFICATIONS_CHAT_REQUEST_DECLINED": "No se pudo enviar el mensaje porque la persona rechazó tu solicitud.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "No encontramos esa solicitud de mensaje. Puede que ya se haya resuelto; actualizá la lista.",
       "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "Esa solicitud ya fue aceptada, así que no se puede rechazar. Si no querés recibir mensajes de esa persona, podés bloquearla.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "No encontramos a esa persona. Revisá el nombre o el legajo e intentá de nuevo.",
@@ -1400,6 +1401,10 @@
     }
   },
   "challengeForm": {
+    "titleCheck": {
+      "loading": "Comprobando que el título no se repita…",
+      "failed": "No pudimos comprobar si el título ya existe."
+    },
     "practical": {
       "title": "Configuración del práctico",
       "preparing": "Preparando contenido…",
@@ -1415,6 +1420,7 @@
     },
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
+    "inheritedTitleHint": "Viene del nombre del nodo. Si lo cambiás, el nodo toma este título al volver.",
     "editTitle": "Edición de desafío",
     "editSubtitle": "Revisá los datos y guardá los cambios del desafío.",
     "viewTitle": "Detalle de desafío",
@@ -1497,6 +1503,7 @@
       "opensAfterDeadline": "La apertura tiene que ser anterior a la fecha límite.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
+      "titleDuplicate": "Ya existe un desafío con este título. Elegí otro.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
       "typeRequired": "Seleccioná un tipo de desafío válido.",
       "difficultyRequired": "Seleccioná una dificultad válida.",
@@ -4504,6 +4511,12 @@
         "currentIncorrect": "La contraseña actual es incorrecta.",
         "policy": "La nueva contraseña no cumple la política requerida.",
         "generic": "No pudimos cambiar la contraseña. Probá de nuevo."
+      },
+      "signOut": "Cerrar sesión",
+      "signOutConfirm": {
+        "title": "¿Cerrar sesión sin cambiar la contraseña?",
+        "text": "Vas a salir de tu cuenta. La próxima vez que inicies sesión te vamos a pedir que la cambies.",
+        "confirm": "Cerrar sesión"
       }
     },
     "gates": {
@@ -7891,6 +7904,10 @@
       "emptyDescription": "Todavía no hay mensajes en esta conversación.",
       "readOnlyTitle": "Solo lectura",
       "readOnlyNotice": "No podés enviar mensajes en esta conversación.",
+      "requestPendingTitle": "Solicitud pendiente",
+      "requestPendingNotice": "Todavía no aceptaron tu solicitud. Vas a poder escribir cuando lo hagan.",
+      "requestDeclinedTitle": "Solicitud rechazada",
+      "requestDeclinedNotice": "La persona rechazó tu solicitud, así que no podés enviarle más mensajes.",
       "sendError": "No se pudo enviar el mensaje.",
       "inputLabel": "Mensaje",
       "placeholder": "Escribí un mensaje…",
@@ -7932,6 +7949,8 @@
         "admin": "Administrador"
       },
       "unknownPerson": "Persona",
+      "requestPending": "Pendiente",
+      "requestDeclined": "Rechazada",
       "loading": "Cargando conversaciones…",
       "error": {
         "title": "No pudimos cargar tus chats",
@@ -8071,6 +8090,9 @@
       "createGroup": "Crear grupo",
       "sent": "Le enviaste una solicitud a {{ name }}",
       "empty": "No hay participantes con ese nombre.",
+      "hint": "Seleccioná a las personas que querés agregar al grupo. Para escribirle a una sola, usá Escribir.",
+      "selected": "Seleccionados ({{ count }})",
+      "remove": "Quitar a {{ name }}",
       "searching": "Buscando personas…"
     },
     "firstMessage": {
@@ -8292,8 +8314,12 @@
       "loading": "Cargando nota de voz…",
       "loadFailed": "No pudimos cargar la nota de voz. Probá de nuevo.",
       "missing": "La nota de voz ya no está disponible.",
+      "play": "Reproducir nota de voz",
+      "pause": "Pausar nota de voz",
       "playerLabel": "Reproductor de la nota de voz de {{ time }}",
       "previewLabel": "Reproducir la nota de voz grabada",
+      "previewPlay": "Reproducir la nota de voz grabada",
+      "previewPause": "Pausar la nota de voz grabada",
       "noPlayer": "Tu navegador no puede reproducir notas de voz.",
       "errorTitle": "No se puede enviar la nota de voz",
       "errors": {
@@ -9574,6 +9600,8 @@
         "loadingLabel": "Identificando alumnos afectados…",
         "loadingDescription": "Identificando alumnos en riesgo en el curso…",
         "studentsListAria": "Lista de alumnos afectados",
+        "studentsLoadErrorTitle": "No se pudieron cargar los alumnos afectados",
+        "studentsLoadError": "Sin la lista no sabemos a quién avisar, y la notificación les llegaría a todos los alumnos activos de la cohorte. Reintentá antes de enviarla.",
         "noIndividualStudents": "No se identificaron alumnos individuales con transgresión de umbral. Se notificará a los alumnos activos de la cohorte.",
         "reasonLabel": "Motivo o mensaje pedagógico (opcional)",
         "reasonPlaceholder": "Ej.: Te contactamos para recordarte los canales de tutoría y el plazo de entrega...",
@@ -10305,6 +10333,7 @@
     "userRole": {
       "updated": "Rol actualizado",
       "pick": "Elegí el nuevo rol para este usuario.",
+      "save": "Guardar rol",
       "errors": {
         "lastAdmin": "No se puede quitar el rol ADMIN al último administrador.",
         "invalidTransition": "Ese cambio de rol no está permitido.",
@@ -11725,6 +11754,7 @@
           },
           "noMatch": "Ningún parámetro coincide con la búsqueda.",
           "readOnlyHint": "Solo ADMIN puede editar parámetros",
+          "notInRegistry": "Sin valor en el registro",
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
@@ -11741,6 +11771,7 @@
           "button": "Crear parámetro",
           "title": "Nuevo parámetro",
           "subtitle": "Elegí un ajuste y el valor con el que empezará.",
+          "discardMessage": "Si salís ahora, se pierde lo que cargaste en los tres pasos. Para crear el parámetro, volvé al formulario y presioná “Crear parámetro”.",
           "errorTitle": "No se pudo crear el parámetro",
           "forbidden": "No tenés permisos para crear definiciones de parámetros.",
           "conflict": "Ya existe una definición de parámetro con esta clave.",
@@ -12859,6 +12890,11 @@
         "notOffered": "El proveedor ya no ofrece este modelo",
         "notApplied": "Los cambios no se aplican hasta que guardes.",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "¿Descartar los cambios sin guardar?",
+          "message": "Los modelos que elegiste se pierden y la función sigue con los que tiene guardados.",
+          "stay": "Seguir editando"
+        },
         "save": "Guardar",
         "saveReindex": "Guardar y reindexar",
         "saving": "Guardando…",
@@ -13410,7 +13446,17 @@
         "publishing": "Publicando…",
         "creatingNext": "Creando la nueva versión…",
         "saved": "Borrador guardado.",
-        "published": "Plantilla publicada."
+        "published": "Plantilla publicada.",
+        "publishConfirm": {
+          "title": "¿Publicar esta plantilla?",
+          "body": "Una versión publicada no se edita ni se borra. Las rúbricas que los cursos creen desde ahora la usan; las que ya crearon conservan su copia."
+        },
+        "leave": {
+          "title": "¿Salir sin guardar la plantilla?",
+          "message": "Los cambios que no guardaste en el borrador se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        }
       }
     },
     "settings": {
@@ -13598,6 +13644,10 @@
         "cancel": "Seguir editando",
         "apply": "Aplicar a toda la plataforma"
       },
+      "discardConfirm": {
+        "title": "¿Descartar los cambios sin guardar?",
+        "description": "Los campos vuelven a los valores guardados y lo que cambiaste se pierde."
+      },
       "leave": {
         "title": "¿Salir sin guardar la configuración?",
         "description": "Los cambios que no guardaste se van a perder.",
@@ -13767,7 +13817,13 @@
         "back": "Volver a la versión",
         "title": "Caso del golden set institucional",
         "intro": "Cargá la conversación entre el alumno y el tutor, y la nota de referencia de cada una de las cinco dimensiones institucionales.",
-        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente."
+        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente.",
+        "leave": {
+          "title": "¿Salir sin guardar el caso?",
+          "message": "La conversación, las notas y sus justificaciones que no guardaste se van a perder.",
+          "stay": "Seguir editando",
+          "confirm": "Salir sin guardar"
+        }
       },
       "help": {
         "institutionalGoldenSet": {
@@ -17814,6 +17870,9 @@
             "clear": "Borrar la búsqueda"
           }
         },
+        "tokenUnavailableTitle": "El QR no está disponible",
+        "tokenUnavailableBody": "No pudimos obtener un código vigente. Volvé a intentarlo o registrá la asistencia manualmente desde el panel.",
+        "tokenLoading": "Obteniendo un QR vigente…",
         "wifiNotice": "Para registrar tu asistencia, usá el wifi de la facultad.",
         "loadErrorRetryBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
         "renewFailedTitle": "El código QR no se está renovando",
@@ -17822,8 +17881,11 @@
         "reopenedToast": "Clase reabierta. El código vuelve a funcionar."
       },
       "scan": {
+        "invalidCode": "El enlace del QR está incompleto o no es válido. Volvé a escanear el QR del proyector.",
+        "missingOrganization": "No pudimos identificar la institución de este enlace. Escaneá el QR actual del proyector.",
+        "manualFallback": "Si no podés completar el escaneo, pedile al docente que registre tu asistencia manualmente.",
         "title": "Asistencia",
-        "claiming": "Confirmando tu asistencia…",
+        "claiming": "Validando el código escaneado…",
         "loginBody": "Iniciá sesión para confirmar tu asistencia a esta clase.",
         "login": "Iniciar sesión",
         "account": "Vas a registrar la asistencia de {{ name }}.",
@@ -17832,7 +17894,7 @@
         "notYou": "¿No sos {{ name }}? Cerrar sesión",
         "loggingOut": "Cerrando sesión…",
         "registered": "Asistencia registrada",
-        "expired": "El código venció",
+        "expired": "Volvé a escanear el QR",
         "expiredBody": "Volvé a escanear el QR del proyector.",
         "errorTitle": "No pudimos registrar tu asistencia"
       },
@@ -19011,10 +19073,8 @@
         "emptyTitle": "Todavía no hay corridas",
         "emptyBody": "Cuando inicies una calibración, sus corridas aparecen acá.",
         "filterLabel": "Filtrar corridas por estado",
-        "filterHint": "El filtro se aplica a la página que estás viendo ({{ page }} de {{ pages }}, {{ total }} corridas en total).",
         "noMatchTitle": "Sin resultados en esta página",
         "noMatchBody": "Ninguna corrida de esta página tiene ese estado.",
-        "noMatchOtherPages": "Ninguna corrida de esta página tiene ese estado. El historial tiene {{ pages }} páginas: puede haber corridas así en las otras.",
         "caption": "Corridas de calibración del curso",
         "open": "Ver detalle",
         "noun": "corridas",
@@ -19456,6 +19516,12 @@
           "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
           "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
+      },
+      "leave": {
+        "title": "¿Salir sin guardar los cambios?",
+        "body": "Los cambios que no guardaste en esta página se pierden.",
+        "stay": "Seguir editando",
+        "confirm": "Salir sin guardar"
       }
     },
     "groupEdit": {
@@ -21630,7 +21696,7 @@
     "backSection": "← Unidad",
     "nextDetail": "Siguiente: detalle →",
     "detailIntro": "Contanos del nodo",
-    "name": "Nombre",
+    "name": "Nombre del nodo",
     "namePlaceholder": "Nombre visible (2 a 80 caracteres)…",
     "nameRange": "Entre {{ min }} y {{ max }} caracteres.",
     "description": "Descripción",
@@ -21971,6 +22037,9 @@
     },
     "defaultHeading": "Editar",
     "title": "Título",
+    "nodeName": "Nombre del nodo",
+    "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del roadmap.",
+    "linkedChallengeNameHint": "Toma el título del desafío al enlazarlo; podés cambiarlo.",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "titleRequired": "Escribí un título para poder guardar.",
@@ -25972,7 +26041,7 @@
       }
     },
     "invitations": {
-      "lead": "Invitaciones a los grupos de Telegram y Discord de tus cursos. Cada grupo se acepta o se rechaza por separado.",
+      "lead": "Invitaciones a los grupos de Telegram de tus cursos. Cada grupo se acepta o se rechaza por separado.",
       "what": "Qué es una invitación",
       "telegramTitle": "Grupo de Telegram de {{ course }}",
       "discordTitle": "Servidor de Discord de {{ course }}",
@@ -26189,11 +26258,11 @@
         },
         "send": {
           "step1Title": "1. Elegí el curso",
-          "step1Desc": "En Invitaciones elegís el curso. Ahí ves si el grupo de Telegram y el servidor de Discord están listos.",
+          "step1Desc": "En Invitaciones elegís el curso. Ahí ves si el grupo de Telegram está listo.",
           "step2Title": "2. Guardá el enlace",
           "step2Desc": "Cuando pegás un enlace nuevo y tocás Guardar grupos, les avisamos a los alumnos de ese curso.",
           "step3Title": "3. Cada uno responde",
-          "step3Desc": "La invitación le llega a cada alumno por separado. Aceptar abre Telegram o Discord. Rechazar no lo suma al grupo.",
+          "step3Desc": "La invitación le llega a cada alumno por separado. Aceptar abre Telegram. Rechazar no lo suma al grupo.",
           "step4Title": "4. Las notas no van al grupo",
           "step4Desc": "Entrar al grupo no manda notas ni mensajes privados. Eso llega al chat personal, si lo vinculó en Configuración de canales."
         }
@@ -26238,10 +26307,8 @@
         "step1Desc": "El grupo del curso lo leen todos los alumnos. Acá vinculás un chat solo tuyo: las notas, los mensajes y el resto te llegan a vos, no al grupo.",
         "step2Title": "2. Telegram",
         "step2Desc": "En Configuración de canales, tocá Vincular Telegram y después Abrir en Telegram. En la app, presioná Iniciar antes de que venza el enlace.",
-        "step3Title": "3. Discord",
-        "step3Desc": "Tocá Vincular Discord, autorizá tu cuenta y pegá la dirección de la página a la que Discord te redirige.",
-        "step4Title": "4. Elegí qué querés recibir",
-        "step4Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado o Sistema en cada canal. La campanita de la web los recibe siempre."
+        "step3Title": "3. Elegí qué querés recibir",
+        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado o Sistema en cada canal. La campanita de la web los recibe siempre."
       },
       "alerts": {
         "step1Title": "1. Avisos si el curso se enfría",
@@ -26287,8 +26354,24 @@
       "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
     }
   },
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Nombre del nodo",
+        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del roadmap de este curso.",
+        "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
+        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
+      }
+    }
+  },
   "challenges": {
     "help": {
+      "challengeTitle": {
+        "title": "Título del desafío",
+        "step1": "El título del desafío es su nombre en el catálogo de desafíos.",
+        "step2": "Un mismo desafío puede usarse en varios nodos y cursos, y cada nodo tiene su propio nombre.",
+        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre."
+      },
       "catalog": {
         "title": "Catálogo de desafíos",
         "step1": "El catálogo de desafíos reúne los desafíos teóricos y prácticos que gestionás, junto con sus reglas, recompensas y estado.",
@@ -26895,7 +26978,9 @@
     "suggestionRole": "Asistente del curso",
     "sources": {
       "title": "Fuentes",
-      "page": "pág. {{ page }}"
+      "page": "pág. {{ page }}",
+      "toggleAria": "Ver fragmentos de las fuentes",
+      "tooltip": "Ver fuentes"
     },
     "chat": {
       "thinking": "El agente está preparando una respuesta…",
@@ -29981,7 +30066,8 @@
       "urlLabel": "Dirección del enlace",
       "addLink": "Agregar",
       "invalidUrl": "Usá una dirección que empiece con https://",
-      "titleLabel": "Título",
+      "titleLabel": "Título del desafío",
+      "challengeTitleHint": "Es el nombre del desafío en el catálogo del Motor; podés reutilizarlo en otros nodos o cursos.",
       "descriptionLabel": "Descripción",
       "titlePlaceholder": "Título del desafío",
       "descriptionPlaceholder": "Descripción (opcional): qué se practica, pasos, enlaces…",

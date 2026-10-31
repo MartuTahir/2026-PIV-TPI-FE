@@ -41,7 +41,8 @@ export class IaGovernanceService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Reactive query over the alerts visible to the caller, newest first.
+   * Reactive query over the alerts visible to the caller, newest first. The alerts page shows a
+   * failure in its own callout (a 403 included), so the global toast is skipped.
    *
    * @param query request parameters; re-reading any signal inside it re-fetches.
    * @returns the alerts resource.
@@ -55,12 +56,14 @@ export class IaGovernanceService {
       if (courseId) {
         params[COURSE_FILTER] = courseId;
       }
-      return { url: ALERTS_PATH, params };
+      return { url: ALERTS_PATH, params, context: skipErrorToast() };
     });
   }
 
   /**
-   * Reactive query over the projected calibration state of one course.
+   * Reactive query over the projected calibration state of one course. The calibration page
+   * explains every failure itself (the expected 404 "no data yet" and the 403 included), so the
+   * global toast is skipped.
    *
    * @param courseId course to read; a null value leaves the resource idle.
    * @returns the calibration resource.
@@ -70,7 +73,9 @@ export class IaGovernanceService {
   ): HttpResourceRef<CourseCalibration | undefined> {
     return this.httpService.resource<CourseCalibration>(() => {
       const id = courseId();
-      return id ? `${CALIBRATION_PATH}/${id}/calibration-status` : undefined;
+      return id
+        ? { url: `${CALIBRATION_PATH}/${id}/calibration-status`, context: skipErrorToast() }
+        : undefined;
     });
   }
 
