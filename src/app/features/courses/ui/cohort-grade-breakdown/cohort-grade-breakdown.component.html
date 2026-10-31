@@ -230,7 +230,10 @@
                       </a>
                     </div>
                   } @else if (
-                    challenge.theoretical && attempt.pendingManual && cohortId() && canCorrect()
+                    challenge.theoretical &&
+                    attempt.pendingManual &&
+                    cohortId() &&
+                    canCorrectTheory()
                   ) {
                     <a
                       class="attempt-action"

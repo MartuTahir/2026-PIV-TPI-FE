@@ -408,10 +408,10 @@ describe('CohortGradeBreakdownComponent', () => {
   });
 
   /** A theoretical attempt that waits for the teacher, shown to the staff. */
-  const renderPendingCorrection = (canCorrect: boolean): void => {
+  const renderPendingCorrection = (canCorrectTheory: boolean): void => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('cohortId', 'cohort-1');
-    fixture.componentRef.setInput('canCorrect', canCorrect);
+    fixture.componentRef.setInput('canCorrectTheory', canCorrectTheory);
     fixture.componentRef.setInput('breakdown', {
       ...breakdown,
       challenges: [
