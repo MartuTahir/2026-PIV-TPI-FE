@@ -390,6 +390,12 @@ export class ChallengeMarketplacePageComponent {
     persistViewMode(MARKETPLACE_VIEW_KEY, mode);
   }
 
+  /** A copy is on its way: the others wait, since only one runs at a time. */
+  readonly copyInFlight = computed(() => {
+    const phase = this.copyState()?.phase;
+    return phase === 'requesting' || phase === 'pending';
+  });
+
   /** Copy phase of one challenge; every other card stays idle. */
   phaseFor(challengeId: string): CopyFlowPhase {
     const state = this.copyState();

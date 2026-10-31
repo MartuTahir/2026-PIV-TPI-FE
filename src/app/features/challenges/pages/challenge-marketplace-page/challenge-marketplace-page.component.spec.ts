@@ -942,6 +942,27 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(status.textContent).toContain('Abrir el borrador');
     });
 
+    it('disables the copy of the other challenges while one copy is in flight', async () => {
+      await respond();
+      const buttons = (): HTMLElement[] =>
+        Array.from(root.querySelectorAll('app-challenge-marketplace-card button[genericbutton]'));
+      expect(buttons().map(button => button.getAttribute('aria-disabled'))).toEqual([null, null]);
+
+      buttons()[0].click();
+      fixture.detectChanges();
+
+      expect(buttons().map(button => button.getAttribute('aria-disabled'))).toEqual([
+        'true',
+        'true',
+      ]);
+      http
+        .expectOne(req => req.url === copyEndpointOf('c1'))
+        .flush(wireOperation('c1', 'COMPLETED'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(buttons().map(button => button.getAttribute('aria-disabled'))).toEqual([null, null]);
+    });
+
     it('polls a pending operation until the engine completes it', async () => {
       await respond();
       vi.useFakeTimers();
@@ -1039,6 +1060,7 @@ describe('ChallengeMarketplacePageComponent', () => {
         vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
       }
       expect(component.copyState()?.phase).toBe('failed');
+      fixture.detectChanges();
 
       copyButton().click();
 
