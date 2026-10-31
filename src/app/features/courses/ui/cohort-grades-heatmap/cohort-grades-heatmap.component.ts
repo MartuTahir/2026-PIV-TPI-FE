@@ -41,7 +41,7 @@ export class CohortGradesHeatmapComponent {
   /** Every student of the roster; only the first ones are drawn. */
   readonly rows = input.required<GradebookRow[]>();
   /** Where the whole gradebook is; without it no link is offered. */
-  readonly gradesLink = input<string | null>(null);
+  readonly gradesLink = input<readonly string[] | null>(null);
 
   protected readonly tableColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();

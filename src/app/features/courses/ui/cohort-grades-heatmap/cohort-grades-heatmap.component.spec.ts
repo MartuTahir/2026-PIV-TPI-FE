@@ -46,7 +46,7 @@ describe('CohortGradesHeatmapComponent', () => {
     fixture = TestBed.createComponent(CohortGradesHeatmapComponent);
   });
 
-  function show(rows: GradebookRow[], gradesLink: string | null = null): void {
+  function show(rows: GradebookRow[], gradesLink: readonly string[] | null = null): void {
     fixture.componentRef.setInput('columns', [column('c1', 'Quiz 1'), column('c2', 'Práctico 1')]);
     fixture.componentRef.setInput('rows', rows);
     fixture.componentRef.setInput('gradesLink', gradesLink);
@@ -121,7 +121,7 @@ describe('CohortGradesHeatmapComponent', () => {
     show(base);
     expect(root().querySelector('a')).toBeNull();
 
-    show(base, '/courses/cohort-1/grades');
+    show(base, ['/courses', 'cohort-1', 'grades']);
     const link = root().querySelector('a');
     expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades');
     expect(link?.textContent).toContain('Ver todas las notas');

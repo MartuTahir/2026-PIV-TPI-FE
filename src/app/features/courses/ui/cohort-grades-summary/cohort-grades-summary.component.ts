@@ -78,7 +78,7 @@ export class CohortGradesSummaryComponent {
   /** Student-by-challenge grades for the heatmap; without them the heatmap is not drawn. */
   readonly gradebook = input<GradesSummaryGradebook | null>(null);
   /** Where the whole gradebook is, offered under the heatmap. */
-  readonly gradesLink = input<string | null>(null);
+  readonly gradesLink = input<readonly string[] | null>(null);
   readonly retry = output<void>();
 
   protected readonly limit = GRADES_SUMMARY_LOCAL_STUDENT_LIMIT;
