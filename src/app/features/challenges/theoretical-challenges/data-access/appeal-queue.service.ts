@@ -12,7 +12,7 @@ import { CORRECTIONS_PATH } from './manual-correction.service';
 /** Base path of the professor's appeals (HU122). */
 export const APPEALS_PATH = `${CORRECTIONS_PATH}/appeals`;
 
-/** How many appeals wait for the professor; read by `AppealsCountService`, per content. */
+/** How many appeals wait for the professor; read by `AppealsCountService`, per challenge. */
 export const APPEALS_COUNT_PATH = `${APPEALS_PATH}/count`;
 
 /**
@@ -34,6 +34,8 @@ export class AppealQueueService {
 
   /** The pending appeals of the professor's contents, oldest first. */
   readonly pending = this.httpService.resource<PendingAppeal[]>(() => {
+    // Without a course the back only lists contents outside any course: wait for the one loading.
+    if (this.cohortContext.isLoading()) return undefined;
     const id = this.cohortContext.cohort()?.id;
     return id ? `${APPEALS_PATH}?cohortId=${encodeURIComponent(id)}` : APPEALS_PATH;
   });

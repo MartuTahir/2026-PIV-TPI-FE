@@ -170,6 +170,7 @@ export class RectifyAnswersPageComponent {
   readonly challenge = this.contentResources.challenge;
   readonly versions = this.contentResources.versions;
   readonly contentId = this.contentResources.contentId;
+  readonly contentIds = this.contentResources.contentIds;
   readonly backTree = computed(() =>
     this.router.createUrlTree(['/challenges', this.challengeId(), 'tracking'], {
       queryParams: { cohortId: this.query().get('cohortId') },

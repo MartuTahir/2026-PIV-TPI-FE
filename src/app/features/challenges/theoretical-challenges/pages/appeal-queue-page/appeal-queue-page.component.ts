@@ -98,15 +98,23 @@ export class AppealQueuePageComponent {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly service = inject(AppealQueueService);
 
-  /** Narrows the inbox to one content, when the page embeds it (the rectify screen); empty shows all. */
-  readonly contentId = input<string | undefined>();
+  /**
+   * Narrows the inbox to the contents of one challenge (all its versions), when the page embeds it
+   * (the rectify screen); undefined shows all.
+   */
+  readonly contentIds = input<readonly string[] | undefined>();
 
   protected readonly pending = this.service.pending;
   protected readonly items = computed(() => {
-    const contentId = this.contentId();
+    const contentIds = this.contentIds();
     const all = this.pending.hasValue() ? (this.pending.value() ?? []) : [];
-    return contentId ? all.filter(appeal => appeal.contentId === contentId) : all;
+    return contentIds ? all.filter(appeal => contentIds.includes(appeal.contentId)) : all;
   });
+
+  constructor() {
+    // The list lives in root and outlives the page: read it again on every visit.
+    this.service.reload();
+  }
 
   protected readonly countLabel = computed(() => {
     this.i18n.lang();
