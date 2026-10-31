@@ -42,7 +42,21 @@ Out of scope: backend, community features/behavior, the roadmap feature.
 - [x] T4 Community feed heading: stop repeating the course name as `h1` (the layout header owns it); render the section heading as `h2` with the "Comunidad" label, forum suffix and help hint kept. Test first on the rendered heading. Route: delegated writer.
 - [x] T5 Sticky offsets: the community columns' `--sticky-top` accounts for the layout nav (shell header + nav height). Pure computation extracted and unit-tested if feasible; otherwise structural check with the exception stated. Route: delegated writer.
 - [x] T6 Nav and regression specs: Comunidad stays the only active tab on nested community URLs (feed, thread, editor, moderation). Test only (should already be GREEN; report honestly). Route: delegated writer.
-- [ ] T7 Visual check in the browser (QA proxy) for feed, thread, editor, moderation under the tabs: sticky overlap, double scrollbars, spacing. Pending unless a QA environment is available.
+- [ ] T7 Visual check in the browser (QA proxy) for feed, thread, editor, moderation under the tabs: sticky overlap, double scrollbars, spacing. Pending unless a QA environment is available. (Folded into R6.)
+
+### Review follow-up (PR #1942, review by Sandoval Agustin: changes requested; an earlier review by Bonfanti Galo was dismissed and overlaps)
+
+Accepted by the user: resolve the review with ODD and strict TDD. Blocking items first.
+
+- [x] R1 One `h1` per community screen (blocking). Thread and moderation use `<app-page>`, which renders `generic-title [level]="1"`; the post editor has `generic-title [level]="1"` in `post-editor.component.html`. Inside the course layout the course header owns the only `h1`: lower those titles to `h2` (an optional title-level input on `app-page`, default 1 so every other screen is unchanged) and add a test per screen that no `h1` is rendered by the community page itself. Record the in-course-layout exception in `docs/design/navigation.md` (it says every screen starts with the `h1` of `app-page`). Test first. Route: delegated writer.
+- [ ] R2 Sticky overlap (blocking). `app-page` `.head` is `position: sticky; top: var(--shell-header-height); z-index: 20` and the course tabs stick at the same `top` with a higher `z-index`, so on the thread and moderation screens the tabs cover the title. Make the page header stick below the course tabs when it renders inside the course layout (nav height published by the layout; pure computation unit-tested; the existing `stickyInsetOf`/`columnStickyTop` reused where possible). Test what is testable first; state the exception for the rest. Route: delegated writer.
+- [ ] R3 Breadcrumb on the post editor, post edit and access-denied screens lacks "Comunidad" (Inicio › Cursos › Curso › Hacer una pregunta). Add it the way thread and moderation do (`bindPageCrumbs`/`bindParentCrumb`) and prove each screen's trail with a real-router test. Test first. Route: delegated writer.
+- [ ] R4 `canActivateChild: [pendingSurveyGuard]` on the layout now runs on every internal community navigation and, for students, does an uncached GET (`refreshPendingSurveys`). Measure/inspect it; change code only if the cost is real and a test can drive the change; otherwise report. Route: delegated writer (investigation).
+- [ ] R5 Investigate: with the `/o/tup` prefix no course tab was marked active in the reviewer's environment (not even Resumen), so "Comunidad is the only active tab" could not be confirmed. Check with the QA proxy whether the cause is outside this PR; fix only if it is caused by this PR. Also confirm that every role renders the course tabs through `CohortProfessorNavComponent` (the sticky inset measures only that element). Route: delegated writer (investigation).
+- [ ] R6 Visual check (replaces T7): screenshots of feed, thread, editor and moderation, scrolled, in a viewport taller than 640 px (below that `app-page` is not sticky), through `npm run dev:community`. Screenshots stay local in the scratchpad; the parent decides what to publish. Route: delegated writer.
+- [ ] R7 Minor: `community-page.component.spec.ts` imports `BreadcrumbService` out of the order of its neighbours; fix the import order. Route: delegated writer.
+
+Parent-owned, not code: answer the review on the PR (items answered with evidence rather than changed: `odd/tasks` is tracked on `develop` already (37 files), the branch name, splitting the proxy profile into its own PR, the checklist), and update the PR description checklist. Nothing is posted without the user's go-ahead.
 
 ## Authorized scope (edit surfaces)
 
@@ -73,10 +87,11 @@ Mapping done (explorer). T1 done.
 - T5 RED: `community-sticky-top.spec.ts` (pure `columnStickyTop` and `stickyInsetOf`) failed to compile because the module did not exist (`Cannot find module './community-sticky-top'`), which is a missing-implementation RED, not a behavioral one. GREEN: 7 new tests; `community/**` 94 files, 1870 tests passed. Exception: the ResizeObserver wiring in `community-page.component.ts` cannot run in jsdom (the code returns early without `ResizeObserver`), so the real sticky offset below shell header + course tabs is a structural change only (inset = nav `top` + nav height, nav observed for resizes); the visual check stays in T7. CSS is unchanged: it already reads `--sticky-top`.
 - T5 commit: `cb4b29873`. T6 commit: `f809b342d`.
 - T6: the nav behavior was already correct (prefix match). The first run of the 5 new cases (post, editor, post edit, moderation, moderation with query) failed 5/5 only because the spec's test router had no nested community routes (`NG04002 Cannot match any routes`); adding one `courses/:cohortId/community/**` route to the spec fixture made them GREEN. `courses/**`: 232 files, 3192 tests passed. No production change in T6.
+- R1 RED: `page.component.spec.ts` did not compile (`NG8002: Can't bind to 'titleLevel'`; compile-level RED, the input did not exist). After adding the `titleLevel` input, 11/11 GREEN in `page.component.spec`. RED of the screens (4 new tests, the test exposes the real DOM): thread, moderation, editor page and `app-post-editor` each `expected …(1) to have a length of +0 but got 1` (4 failed / 367 passed). GREEN after `[titleLevel]="2"` on thread and moderation and `generic-title [level]="2"` in `post-editor.component.html`: 5 files, 371 tests passed. `app-page` default stays 1 (its existing h1 test stays green). `docs/design/navigation.md` now records the in-course-layout exception.
 
 ## Next step
 
-T7 (browser visual check: sticky overlap, double scroll, spacing) is still pending and belongs to the parent.
+R1-R7 (review follow-up of PR #1942): one delegated writer, one work-unit commit per item, then the parent spot-checks and answers the review.
 
 ## Route declaration
 

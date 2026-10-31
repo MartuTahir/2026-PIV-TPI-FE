@@ -546,6 +546,18 @@ describe('ThreadPageComponent', () => {
     expect(compiled.querySelector('.thread-main-card h1')).toBeNull();
   });
 
+  it('titles the thread with an h2: the course header owns the only h1', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(compiled.querySelector('app-page [aria-level="2"]')?.textContent?.trim()).toBe(
+      '¿Cómo funciona la recursión?',
+    );
+  });
+
   describe('thread as conversation', () => {
     const render = async (post: PostDetail = mockPost): Promise<HTMLElement> => {
       communityService.getPostThread.mockReturnValue(of(post));

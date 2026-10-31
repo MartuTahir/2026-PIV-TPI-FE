@@ -324,6 +324,15 @@ describe('PostEditorPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('titles the editor with an h2: the course header owns the only h1', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(root.querySelector('app-post-editor [aria-level="2"]')?.textContent?.trim()).toBe(
+      'Hacer una pregunta',
+    );
+  });
+
   it('leaves the course crumb to the course layout', () => {
     // The course layout already puts the course in front of the trail.
     expect(TestBed.inject(BreadcrumbService).bindPageCrumbs).not.toHaveBeenCalled();
