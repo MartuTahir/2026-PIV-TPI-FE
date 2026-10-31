@@ -69,7 +69,7 @@
                 {{ node?.name ?? resource?.title }}
                 <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
               </a>
-            } @else if (node?.challengeId) {
+            } @else if (node?.challengeId && !node?.challengeUnavailable) {
               <button
                 genericButton
                 type="button"

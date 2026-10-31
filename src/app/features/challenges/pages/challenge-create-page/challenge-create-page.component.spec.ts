@@ -330,6 +330,18 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.componentRef.setInput('challengeId', challenge.id);
     }
 
+    it('shows nothing of a challenge dado de baja in its view, only that it is gone', () => {
+      serviceStub.opening.value.set({ opensAt: null });
+      loadChallenge(null);
+      serviceStub.catalog.value.set({ ...mockCreatedChallenge, status: 'ARCHIVED' });
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.textContent).toContain('Este desafío fue dado de baja');
+      expect(root.querySelector('form')?.hidden).toBe(true);
+    });
+
     it('presents the view route as read-only without changing edit permissions', () => {
       serviceStub.opening.value.set({ opensAt: null });
       loadChallenge(null);

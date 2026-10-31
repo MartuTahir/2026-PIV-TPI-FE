@@ -783,9 +783,13 @@ export class EntityEditorDialogComponent implements OnInit {
     const query = this.challengeSearch().trim().toLowerCase();
     const type = this.challengeTypeFilter();
     const difficulty = this.challengeDifficultyFilter();
+    // The one the node lost is not offered again: the pool does not say which are dados de baja,
+    // but this one is known to be (the node arrives flagged), and picking it would change nothing.
+    const lost = this.challengeUnavailable() ? this.initialChallengeId() : '';
     return this.challengeCatalog()
       .challenges.filter(
         c =>
+          c.challengeId !== lost &&
           (type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty === difficulty) &&
           (!query || c.title.toLowerCase().includes(query)),
