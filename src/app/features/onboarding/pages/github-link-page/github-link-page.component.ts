@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import {
@@ -114,23 +123,36 @@ export class GithubLinkPageComponent {
   /** An error came back from the provider. Stay on the list so it can be read. */
   private readonly showingNotice = this.gitLinks.hasNotice();
 
+  /**
+   * Whether to look for an existing link on arrival. Decided once: a later claim change must not
+   * read the links again. With a notice the answer would be ignored (the providers list reads the
+   * links itself), and without the policy there is nothing to check.
+   */
+  private readonly checksLinksOnArrival = this.linkRequired() && !this.showingNotice;
+  private readonly existingLinks = rxResource({
+    params: () => (this.checksLinksOnArrival ? true : undefined),
+    stream: () => this.gitLinks.list(),
+  });
+
+  private readonly routeByExistingLinks = effect(() => {
+    if (!this.checksLinksOnArrival) return;
+    const status = this.existingLinks.status();
+    if (status !== 'resolved' && status !== 'error') return;
+    const hasLink = status === 'resolved' && (this.existingLinks.value()?.length ?? 0) > 0;
+    untracked(() => {
+      if (this.phase() !== 'checking') return;
+      if (hasLink) this.enter();
+      else this.phase.set('tour');
+    });
+  });
+
   constructor() {
     if (!this.linkRequired()) {
       this.phase.set('tour');
       return;
     }
-    // With a notice the answer would be ignored: the providers list reads the links itself.
-    if (this.showingNotice) {
-      this.phase.set('link');
-      return;
-    }
-    this.gitLinks.list().subscribe({
-      next: links => {
-        if (links.length > 0) this.enter();
-        else this.phase.set('tour');
-      },
-      error: () => this.phase.set('tour'),
-    });
+    // With a notice the providers list reads the links itself and the person stays on it.
+    if (this.showingNotice) this.phase.set('link');
   }
 
   protected loadingLabel(): string {

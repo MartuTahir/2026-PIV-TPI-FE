@@ -96,6 +96,20 @@ export class CommunityService {
   }
 
   /**
+   * Forums of the cohort as a resource, for re-reading the list after a change.
+   *
+   * @param cohortId Signal emitting the cohort id, or `undefined` to keep it idle.
+   * @returns Resource with the forums, ordered by the server.
+   */
+  forums(cohortId: () => string | undefined): HttpResourceRef<Forum[] | undefined> {
+    return this.http.resource<Forum[]>(() => {
+      const id = cohortId();
+      if (!id) return undefined;
+      return { url: `${COMMUNITY_BASE}/cohorts/${id}/forums`, context: skipErrorToast() };
+    });
+  }
+
+  /**
    * Creates an official forum in the cohort community. The caller refetches the list afterwards
    * because the server owns the ordering (display_order, title, id).
    */

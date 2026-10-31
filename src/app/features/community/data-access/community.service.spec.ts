@@ -992,6 +992,25 @@ describe('CommunityService', () => {
     });
   });
 
+  describe('forums resource', () => {
+    type Request = { url: string; context: HttpContext } | undefined;
+
+    it('stays idle until a cohort is given, then reads its forums without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.forums(cohortId);
+      const request = httpMock.resource.mock.calls[0][0] as () => Request;
+
+      expect(request()).toBeUndefined();
+
+      cohortId.set(mockCohortId);
+      expect(request()?.url).toBe(`/community/cohorts/${mockCohortId}/forums`);
+      expect(request()?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+      cohortId.set('c-200');
+      expect(request()?.url).toBe('/community/cohorts/c-200/forums');
+    });
+  });
+
   describe('moderation audit resource', () => {
     type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
 
@@ -1066,6 +1085,7 @@ describe('CommunityService', () => {
       getCommunity: () => service.getCommunity(mockCohortId),
       getMe: () => service.getMe(mockCohortId),
       getForums: () => service.getForums(mockCohortId),
+      forums: () => service.forums(cohort),
       createForum: () => service.createForum(mockCohortId, BODY),
       updateForum: () => service.updateForum('f-1', BODY),
       reportPage: () => service.reportPage(pageQuery),

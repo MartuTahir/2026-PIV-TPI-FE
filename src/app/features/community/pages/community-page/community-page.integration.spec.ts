@@ -137,6 +137,8 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(create.request.method).toBe('POST');
     expect(create.request.body).toEqual({ title: 'Nuevo', description: '', display_order: 1 });
     create.flush(wireForum('f-new', 'Nuevo', 1), { status: 201, statusText: 'Created' });
+    // The list is re-read by a resource, which starts on the next change detection pass.
+    fixture.detectChanges();
 
     // The server decides the order: display_order 1 ties with f-2, title breaks the tie.
     http
@@ -161,7 +163,7 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(router.url).toContain('foro=f-new');
   });
 
-  it('sends only the archived flag when archiving, after the confirmation', () => {
+  it('sends only the archived flag when archiving, after the confirmation', async () => {
     store.setSelectedForumId('f-2');
     component.requestArchive();
     http.expectNone(r => r.method === 'PATCH');
@@ -172,6 +174,7 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(patch.request.method).toBe('PATCH');
     expect(patch.request.body).toEqual({ is_archived: true });
     patch.flush(wireForum('f-2', 'Dudas TP', 1, true));
+    fixture.detectChanges();
     http
       .expectOne(forumsUrl)
       .flush([
@@ -180,7 +183,10 @@ describe('CommunityPageComponent with the forums API', () => {
         wireForum('f-old', 'Viejo', 2, true),
       ]);
 
-    expect(store.forums().find(f => f.id === 'f-2')?.isArchived).toBe(true);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(store.forums().find(f => f.id === 'f-2')?.isArchived).toBe(true);
+    });
   });
 
   it('shows the server validation of display_order on the right field and keeps the drawer', () => {

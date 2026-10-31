@@ -35,8 +35,12 @@ describe('GithubLinkPageComponent', () => {
   let hasNotice = false;
 
   function setup(): void {
+    setupWith(vi.fn(() => of(links)));
+  }
+
+  function setupWith(listMock: ReturnType<typeof vi.fn>): void {
     navigate = vi.fn().mockResolvedValue(true);
-    list = vi.fn(() => of(links));
+    list = listMock;
     patchOnboardingClaims = vi.fn();
     TestBed.configureTestingModule({
       imports: [GithubLinkPageComponent],
@@ -276,6 +280,60 @@ describe('GithubLinkPageComponent', () => {
       reportUnavailable('GITHUB', 'BITBUCKET', 'GITLAB');
 
       expect(host.textContent).toContain(t('onboarding.providersUnavailable'));
+    });
+  });
+
+  describe('check for an existing link on arrival', () => {
+    it('shows the loading state and does not route while the links are loading', () => {
+      onboardingPending = true;
+      list = vi.fn(() => new Observable<never>());
+      setupWith(list);
+
+      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.textContent).toContain(t('onboarding.loading'));
+      expect(host.textContent).not.toContain(t('onboarding.welcomeTitle'));
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the tour when the read fails', () => {
+      onboardingPending = true;
+      list = vi.fn(() => throwError(() => new Error('down')));
+      setupWith(list);
+
+      expect(host.querySelector('generic-spinner')).toBeNull();
+      expect(host.textContent).toContain(t('onboarding.welcomeTitle'));
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows the tour when there is no link yet', () => {
+      onboardingPending = true;
+      links = [];
+      setup();
+
+      expect(host.textContent).toContain(t('onboarding.welcomeTitle'));
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('reads the links once and does not read them again when the policy changes', () => {
+      onboardingPending = true;
+      links = [];
+      setup();
+
+      gitLinkRequired.set(false);
+      fixture.detectChanges();
+      gitLinkRequired.set(true);
+      fixture.detectChanges();
+
+      expect(list).toHaveBeenCalledTimes(1);
+    });
+
+    it('still records the tour after the check (mutations keep working)', () => {
+      onboardingPending = false;
+      links = [];
+      setup();
+      finishTour();
+
+      expect(navigate).toHaveBeenCalledWith('/dashboard');
     });
   });
 
