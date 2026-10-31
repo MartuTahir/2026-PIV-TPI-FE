@@ -449,12 +449,25 @@ export class CohortParticipantsPageComponent {
         }
       }
     }
+    const cohortSettings = this.contextFacade.cohort()?.settings as
+      { professors?: { id?: string; professorId?: string; role?: string }[] } | undefined;
+    const cohortProfessors = cohortSettings?.professors ?? [];
+    const gestorIds = new Set<string>(
+      cohortProfessors
+        .filter(cp => (cp.role ?? '').toUpperCase() === 'GESTOR')
+        .map(cp => cp.id ?? cp.professorId ?? '')
+        .filter(Boolean),
+    );
+
     const dedupedList = Array.from(dedupMap.values());
 
     return dedupedList.map(p => {
+      const isConfiguredGestor =
+        gestorIds.has(p.id) || (p.userId ? gestorIds.has(p.userId) : false);
+      const baseRole = isConfiguredGestor && p.role === 'PROFESSOR' ? 'GESTOR' : p.role;
       const overrideRole =
         roleOverrides.get(p.id) ?? (p.userId ? roleOverrides.get(p.userId) : undefined);
-      const effectiveRole = overrideRole ?? p.role;
+      const effectiveRole = overrideRole ?? baseRole;
       const overrideGroups =
         groupOverrides.get(p.id) ?? (p.userId ? groupOverrides.get(p.userId) : undefined);
       const overrideStatus =
@@ -813,7 +826,15 @@ export class CohortParticipantsPageComponent {
     return participant.role === 'STUDENT';
   }
 
+  isSelf(participant: CohortParticipant): boolean {
+    const myId = this.currentUserId();
+    return Boolean(myId && (participant.userId === myId || participant.id === myId));
+  }
+
   openStatusModal(participant: CohortParticipant): void {
+    if (this.isSelf(participant)) {
+      return;
+    }
     this.statusModalParticipant.set(participant);
     this.statusWithdrawReason.set('');
     this.statusReasonTouched.set(false);
@@ -910,6 +931,9 @@ export class CohortParticipantsPageComponent {
   }
 
   openReactivateModal(participant: CohortParticipant): void {
+    if (this.isSelf(participant)) {
+      return;
+    }
     this.reactivateModalParticipant.set(participant);
   }
 
@@ -994,6 +1018,7 @@ export class CohortParticipantsPageComponent {
     }
 
     const canManage = (p: CohortParticipant): boolean =>
+      !this.isSelf(p) &&
       canManageParticipantHierarchically(this.currentUserRole(), this.currentUserId(), p);
 
     const isBulk =

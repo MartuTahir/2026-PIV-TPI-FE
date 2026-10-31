@@ -36,16 +36,13 @@ interface NavTab {
         }
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
-            <li
-              role="none"
-              class="nav-item"
-              routerLinkActive
-              #activeLink="routerLinkActive"
-              [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
-            >
+            <li role="none" class="nav-item">
               <a
                 class="nav-link"
                 role="menuitem"
+                routerLinkActive="active"
+                #activeLink="routerLinkActive"
+                [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
                 [routerLink]="
                   tab.id === 'ai-consumption'
                     ? ['/courses', cohortId(), 'ai-consumption', 'providers']
@@ -208,7 +205,8 @@ interface NavTab {
     .nav-link.active {
       color: var(--tpi-primary);
       border-bottom-color: var(--tpi-primary);
-      font-weight: 600;
+      font-weight: 700;
+      background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
     }
 
     .ai-status {
@@ -269,7 +267,7 @@ export class CohortProfessorNavComponent {
     label: 'courses.nav.general',
     path: 'general',
     icon: 'folder',
-    exact: true,
+    exact: false,
   };
 
   private readonly allNavTabs: NavTab[] = [

@@ -105,7 +105,7 @@
                 <td class="select-cell">
                   <generic-checkbox
                     [checked]="isSelected(participant.id)"
-                    [disabled]="isInactive(participant)"
+                    [disabled]="isInactive(participant) || isSelf(participant)"
                     [attr.aria-label]="
                       'courses.participantsTable.selectRowAria'
                         | t: { name: getDisplayName(participant) }
@@ -300,11 +300,11 @@
                 <td class="actions-cell">
                   <app-participant-row-actions
                     [name]="getDisplayName(participant)"
-                    [canEdit]="canEdit()"
-                    [canViewProgress]="canViewProgress(participant)"
+                    [canEdit]="canEdit() && !isSelf(participant)"
+                    [canViewProgress]="canViewProgress(participant) && !isSelf(participant)"
                     [editing]="isRowEditing(participant)"
                     [inactive]="isInactive(participant)"
-                    [canWithdraw]="canManage(participant)"
+                    [canWithdraw]="canManage(participant) && !isSelf(participant)"
                     (viewProgress)="viewProgress.emit(participant)"
                     (toggleEdit)="toggleEditRow(participant)"
                     (withdraw)="onDeactivateClick(participant)"
