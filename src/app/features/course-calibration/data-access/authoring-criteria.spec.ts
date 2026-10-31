@@ -48,28 +48,25 @@ describe('criterion keys', () => {
 });
 
 describe('weights', () => {
-  it('adds the weights with two decimals and moves the last one to reach 100', () => {
-    const criteria = [criterion('A', 33.33), criterion('B', 33.33), criterion('C', 10)];
-    expect(weightTotal(criteria)).toBe(76.66);
-    expect(adjustToTotal(criteria).map(item => item.weight)).toEqual([33.33, 33.33, 33.34]);
+  it('adds the weights with two decimals', () => {
+    expect(weightTotal([criterion('A', 33.33), criterion('B', 33.33), criterion('C', 10)])).toBe(
+      76.66,
+    );
   });
 
-  it('never leaves the last weight below zero', () => {
-    expect(adjustToTotal([criterion('A', 80), criterion('B', 40)])[1].weight).toBe(20);
-    expect(adjustToTotal([criterion('A', 120), criterion('B', 5)])[1].weight).toBe(0);
-    expect(adjustToTotal([])).toEqual([]);
-  });
-
-  it('leaves the criterion being edited as it is and moves the others', () => {
-    const criteria = [criterion('A', 50), criterion('B', 30), criterion('C', 30)];
-    expect(adjustToTotal(criteria, 2).map(item => item.weight)).toEqual([50, 20, 30]);
-    // When the one before cannot give enough, the next one up gives the rest.
+  it('scales every weight in proportion to reach 100, like the practical challenges', () => {
     expect(
-      adjustToTotal([criterion('A', 50), criterion('B', 10), criterion('C', 90)], 2).map(
+      adjustToTotal([criterion('A', 50), criterion('B', 70)]).map(item => item.weight),
+    ).toEqual([41.67, 58.33]);
+    expect(
+      adjustToTotal([criterion('A', 20), criterion('B', 20), criterion('C', 10)]).map(
         item => item.weight,
       ),
-    ).toEqual([10, 0, 90]);
-    expect(adjustToTotal([criterion('A', 80)], 0)[0].weight).toBe(100);
+    ).toEqual([40, 40, 20]);
+    expect(adjustToTotal([criterion('A', 0), criterion('B', 0)]).map(item => item.weight)).toEqual([
+      0, 0,
+    ]);
+    expect(adjustToTotal([])).toEqual([]);
   });
 
   it('sends trimmed criteria with their keys', () => {

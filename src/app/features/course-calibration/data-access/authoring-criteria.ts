@@ -1,3 +1,4 @@
+import { adjustLlmWeights } from '../../challenges/practical-challenges/data-access/plan-items';
 import { AUTHORING_LIMITS, AuthoringDimensionInput } from './rubric-authoring.models';
 
 /** A criterion as the teacher writes it. The technical key is derived from the name. */
@@ -54,22 +55,20 @@ export function weightTotal(criteria: readonly Criterion[]): number {
 }
 
 /**
- * Moves the weights so that the total is 100, from the last criterion up and never below 0. The
- * criterion the teacher is editing (`keep`) is left as it is, so adjusting never undoes the
- * change just made; it only moves when it is the only criterion.
- *
- * @param keep index of the criterion that must keep its weight, if any
+ * Scales the weights proportionally so they add up to exactly 100, with two decimals: the same
+ * "Ajustar a 100 %" as the rubric of a practical challenge (`adjustLlmWeights`). While every
+ * weight is 0 they stay as they are.
  */
-export function adjustToTotal(criteria: readonly Criterion[], keep?: number): Criterion[] {
-  const next = criteria.map(item => ({ ...item, weight: Number(item.weight) || 0 }));
-  const order = next.map((_, index) => index).reverse();
-  const movable = order.filter(index => index !== keep);
-  for (const index of movable.length ? movable : order) {
-    const missing = Math.round((WEIGHT_TOTAL - weightTotal(next)) * 100) / 100;
-    if (missing === 0) break;
-    next[index].weight = Math.max(0, Math.round((next[index].weight + missing) * 100) / 100);
-  }
-  return next;
+export function adjustToTotal(criteria: readonly Criterion[]): Criterion[] {
+  const adjusted = adjustLlmWeights(
+    criteria.map((item, index) => ({
+      criterionId: String(index),
+      label: item.name,
+      description: item.description,
+      weight: String(Number(item.weight) || 0),
+    })),
+  );
+  return criteria.map((item, index) => ({ ...item, weight: Number(adjusted[index].weight) }));
 }
 
 /** @returns the criteria as the authoring endpoints take them */

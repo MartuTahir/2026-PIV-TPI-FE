@@ -268,8 +268,7 @@ export class AuthoringFlowStore {
 
   adjustWeights(): void {
     this.record({ key: 'calibrationFlow.undo.adjust' }, null);
-    // The criterion on display is the one the teacher just changed: the others make room.
-    this.criteria.update(list => adjustToTotal(list, this.selected()));
+    this.criteria.update(adjustToTotal);
   }
 
   undo(): void {
