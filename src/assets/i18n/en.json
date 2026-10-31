@@ -32130,11 +32130,11 @@
           "action": "Start: with the platform AI"
         },
         "external": {
-          "title": "With another AI",
+          "title": "With an external AI",
           "description": "You copy a text, paste it into the AI you use and paste its answer here.",
           "steps": "Criteria → copy and paste → levels → cases",
           "cta": "Start",
-          "action": "Start: with another AI"
+          "action": "Start: with an external AI"
         },
         "launch": {
           "title": "Launch calibration",
@@ -32151,7 +32151,7 @@
         "intro": "You enter the criteria and the AI proposes levels and test cases. You review them."
       },
       "external": {
-        "title": "With another AI",
+        "title": "With an external AI",
         "intro": "You enter the criteria, copy a text into the AI you use and paste its answer here."
       }
     },
@@ -32201,6 +32201,7 @@
       "template": "Template",
       "templateHint": "Optional: load the criteria of a template or of another course rubric.",
       "templateLoaded": "Its criteria were loaded. Change at least one so it is a new rubric.",
+      "templateChanged": "You already changed it: it will be saved as a new rubric.",
       "blankTemplate": "Blank",
       "platformTemplate": "Platform template · {{ name }} · {{ n }} criteria",
       "courseTemplate": "{{ name }} · v{{ version }} (from the course)",
@@ -32292,7 +32293,7 @@
       "fixCriteria": "Fix the criteria",
       "blocked": "You tried 3 times in a row without enough information. You can try again in",
       "blockOver": "You can try again now.",
-      "blockedHint": "Meanwhile you can improve the descriptions or use «With another AI».",
+      "blockedHint": "Meanwhile you can improve the descriptions or use «With an external AI».",
       "backToCriteria": "Back to the criteria",
       "tryAgain": "Try again",
       "received": "Proposal received",
@@ -32312,7 +32313,7 @@
       }
     },
     "external": {
-      "title": "Use the AI you prefer",
+      "title": "Use an external AI",
       "intro": "Copy the text on the left, paste it into your AI and paste its answer on the right. No platform AI is spent.",
       "copyTitle": "1. Copy this into your AI",
       "copyHint": "Paste it as is into ChatGPT, Gemini or the AI you use. It includes the rules and the template it has to fill in.",
@@ -32570,7 +32571,7 @@
       "modes": {
         "title": "Ways to build the rubric",
         "step1": "The first three ways end the same: a rubric with levels and test cases that you review before calibrating.",
-        "step2": "What changes is who writes the first draft: you, the platform AI or another AI."
+        "step2": "What changes is who writes the first draft: you, the platform AI or an external AI."
       },
       "criteria": {
         "title": "Criteria",
@@ -32608,8 +32609,8 @@
         "step2": "Before building anything, it checks that each criterion has enough information; if not, it tells you what is missing."
       },
       "external": {
-        "title": "Another AI",
-        "step1": "Useful if you prefer another AI.",
+        "title": "External AI",
+        "step1": "Useful if you prefer an external AI.",
         "step2": "Nothing is saved until you start the calibration and no platform AI is spent."
       },
       "levels": {

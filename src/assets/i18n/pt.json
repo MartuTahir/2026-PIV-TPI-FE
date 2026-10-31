@@ -32130,11 +32130,11 @@
           "action": "Começar: com a IA da plataforma"
         },
         "external": {
-          "title": "Com outra IA",
+          "title": "Com IA externa",
           "description": "Você copia um texto, cola na IA que usa e cola aqui a resposta.",
           "steps": "Critérios → copiar e colar → níveis → casos",
           "cta": "Começar",
-          "action": "Começar: com outra IA"
+          "action": "Começar: com IA externa"
         },
         "launch": {
           "title": "Lançar calibração",
@@ -32151,7 +32151,7 @@
         "intro": "Você informa os critérios e a IA propõe níveis e casos de teste. Você os revisa."
       },
       "external": {
-        "title": "Com outra IA",
+        "title": "Com IA externa",
         "intro": "Você informa os critérios, copia um texto na IA que usa e cola aqui a resposta."
       }
     },
@@ -32201,6 +32201,7 @@
       "template": "Modelo",
       "templateHint": "Opcional: carregue os critérios de um modelo ou de outra rubrica do curso.",
       "templateLoaded": "Os critérios foram carregados. Altere pelo menos um para que seja uma rubrica nova.",
+      "templateChanged": "Você já a alterou: será salva como uma rubrica nova.",
       "blankTemplate": "Em branco",
       "platformTemplate": "Modelo da plataforma · {{ name }} · {{ n }} critérios",
       "courseTemplate": "{{ name }} · v{{ version }} (do curso)",
@@ -32292,7 +32293,7 @@
       "fixCriteria": "Corrigir critérios",
       "blocked": "Você tentou 3 vezes seguidas sem informação suficiente. Pode tentar de novo em",
       "blockOver": "Você já pode tentar de novo.",
-      "blockedHint": "Enquanto isso, você pode melhorar as descrições ou usar «Com outra IA».",
+      "blockedHint": "Enquanto isso, você pode melhorar as descrições ou usar «Com IA externa».",
       "backToCriteria": "Voltar aos critérios",
       "tryAgain": "Tentar de novo",
       "received": "Proposta recebida",
@@ -32312,7 +32313,7 @@
       }
     },
     "external": {
-      "title": "Use a IA que preferir",
+      "title": "Use uma IA externa",
       "intro": "Copie o texto da esquerda, cole na sua IA e cole a resposta à direita. Não se gasta IA da plataforma.",
       "copyTitle": "1. Copie isto na sua IA",
       "copyHint": "Cole tal como está no ChatGPT, Gemini ou na IA que você usa. Inclui as regras e o modelo que ela tem que preencher.",
@@ -32570,7 +32571,7 @@
       "modes": {
         "title": "Formas de montar a rubrica",
         "step1": "As três primeiras formas terminam igual: uma rubrica com níveis e casos de teste que você revisa antes de calibrar.",
-        "step2": "Muda quem escreve o primeiro rascunho: você, a IA da plataforma ou outra IA."
+        "step2": "Muda quem escreve o primeiro rascunho: você, a IA da plataforma ou uma IA externa."
       },
       "criteria": {
         "title": "Critérios",
@@ -32608,8 +32609,8 @@
         "step2": "Antes de montar qualquer coisa, confere se cada critério tem informação suficiente; se não, diz o que falta."
       },
       "external": {
-        "title": "Outra IA",
-        "step1": "Serve se você prefere usar outra IA.",
+        "title": "IA externa",
+        "step1": "Serve se você prefere usar uma IA externa.",
         "step2": "Nada é salvo até você iniciar a calibração e não se gasta IA da plataforma."
       },
       "levels": {

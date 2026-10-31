@@ -33,7 +33,9 @@
                   [label]="'calibrationFlow.criteria.template' | t"
                   [hint]="
                     (store.templateId()
-                      ? 'calibrationFlow.criteria.templateLoaded'
+                      ? store.templateUnchanged()
+                        ? 'calibrationFlow.criteria.templateLoaded'
+                        : 'calibrationFlow.criteria.templateChanged'
                       : 'calibrationFlow.criteria.templateHint'
                     ) | t
                   "

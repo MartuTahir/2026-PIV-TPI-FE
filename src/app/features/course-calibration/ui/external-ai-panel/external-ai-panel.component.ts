@@ -15,7 +15,7 @@ import { AUTHORING_LIMITS } from '../../data-access/rubric-authoring.models';
 export type PasteCheck = { valid: true } | { valid: false; problems: string[] } | null;
 
 /**
- * "Con otra IA": copy a text into the AI the teacher uses and paste its answer back. Nothing is
+ * "Con IA externa": copy a text into the AI the teacher uses and paste its answer back. Nothing is
  * saved nor any platform AI spent until the calibration starts.
  */
 @Component({

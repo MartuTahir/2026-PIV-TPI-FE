@@ -53,14 +53,23 @@ export function weightTotal(criteria: readonly Criterion[]): number {
   return Math.round(sum * 100) / 100;
 }
 
-/** @returns the criteria with the last weight moved so that the total is 100 (never below 0) */
-export function adjustToTotal(criteria: readonly Criterion[]): Criterion[] {
-  if (criteria.length === 0) return [];
-  const last = criteria.length - 1;
-  const rest = weightTotal(criteria.slice(0, last));
-  return criteria.map((item, index) =>
-    index === last ? { ...item, weight: Math.max(0, WEIGHT_TOTAL - rest) } : item,
-  );
+/**
+ * Moves the weights so that the total is 100, from the last criterion up and never below 0. The
+ * criterion the teacher is editing (`keep`) is left as it is, so adjusting never undoes the
+ * change just made; it only moves when it is the only criterion.
+ *
+ * @param keep index of the criterion that must keep its weight, if any
+ */
+export function adjustToTotal(criteria: readonly Criterion[], keep?: number): Criterion[] {
+  const next = criteria.map(item => ({ ...item, weight: Number(item.weight) || 0 }));
+  const order = next.map((_, index) => index).reverse();
+  const movable = order.filter(index => index !== keep);
+  for (const index of movable.length ? movable : order) {
+    const missing = Math.round((WEIGHT_TOTAL - weightTotal(next)) * 100) / 100;
+    if (missing === 0) break;
+    next[index].weight = Math.max(0, Math.round((next[index].weight + missing) * 100) / 100);
+  }
+  return next;
 }
 
 /** @returns the criteria as the authoring endpoints take them */

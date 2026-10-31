@@ -70,6 +70,19 @@ describe('AuthoringFlowStore', () => {
     expect(store.block()).toBeNull();
   });
 
+  it('counts a changed weight of the last criterion as a change, even after adjusting to 100', () => {
+    store.setName('TP2');
+    store.lockName();
+    store.applyTemplate(template);
+    store.selectCriterion(1);
+    store.editCriterion(1, 'weight', 70);
+    expect(store.block()).toBe('weights');
+    store.adjustWeights();
+    expect(store.criteria().map(item => item.weight)).toEqual([30, 70]);
+    expect(store.templateUnchanged()).toBe(false);
+    expect(store.block()).toBeNull();
+  });
+
   it('blocks criteria equal to a published rubric of the course', () => {
     store.setName('TP2');
     store.lockName();

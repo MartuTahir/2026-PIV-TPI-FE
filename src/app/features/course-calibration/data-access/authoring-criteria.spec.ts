@@ -60,6 +60,18 @@ describe('weights', () => {
     expect(adjustToTotal([])).toEqual([]);
   });
 
+  it('leaves the criterion being edited as it is and moves the others', () => {
+    const criteria = [criterion('A', 50), criterion('B', 30), criterion('C', 30)];
+    expect(adjustToTotal(criteria, 2).map(item => item.weight)).toEqual([50, 20, 30]);
+    // When the one before cannot give enough, the next one up gives the rest.
+    expect(
+      adjustToTotal([criterion('A', 50), criterion('B', 10), criterion('C', 90)], 2).map(
+        item => item.weight,
+      ),
+    ).toEqual([10, 0, 90]);
+    expect(adjustToTotal([criterion('A', 80)], 0)[0].weight).toBe(100);
+  });
+
   it('sends trimmed criteria with their keys', () => {
     expect(toDimensionInputs([criterion(' Claridad ', 100, ' Mira la explicación. ')])).toEqual([
       { key: 'claridad', name: 'Claridad', weight: 100, description: 'Mira la explicación.' },

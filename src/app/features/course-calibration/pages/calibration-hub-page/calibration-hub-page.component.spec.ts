@@ -94,7 +94,7 @@ describe('CalibrationHubPageComponent', () => {
     expect(titles).toEqual([
       'Armar a mano',
       'Con IA de la plataforma',
-      'Con otra IA',
+      'Con IA externa',
       'Lanzar calibración',
     ]);
     const actions = [...host().querySelectorAll<HTMLButtonElement>('.option-action')];
