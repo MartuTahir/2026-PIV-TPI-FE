@@ -28,6 +28,9 @@
       [attr.data-emphasis]="item.emphasis"
       [attr.data-kind]="item.relation.kind"
       [attr.data-style]="item.relation.lineStyle"
+      [style.--edge-hue]="
+        hues().get((item.relation.sourceKind ?? 'node') + ':' + item.relation.sourceId)
+      "
       (pointerenter)="hovered.emit(item.members[0])"
       (pointerleave)="hovered.emit(null)"
     >

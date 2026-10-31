@@ -22,13 +22,23 @@
 /* Requiere: solid, heaviest, the action colour, a clear arrow. */
 .edge-group {
   --edge-colour: color-mix(in srgb, var(--tpi-primary) 75%, var(--tpi-text-secondary));
-  --edge-width: 2.25;
+  --edge-width: 3;
+}
+
+/* Same lightness and chroma as the base blue; only the hue turns with each new source node. */
+@supports (color: oklch(from red l c h)) {
+  .edge-group {
+    --edge-colour: oklch(
+      from color-mix(in srgb, var(--tpi-primary) 75%, var(--tpi-text-secondary)) l c
+        calc(h + var(--edge-hue, 0))
+    );
+  }
 }
 
 /* Recomienda: dashed, medium weight, secondary. */
 .edge-group[data-style='dashed'] {
   --edge-colour: var(--tpi-text-secondary);
-  --edge-width: 1.6;
+  --edge-width: 2;
 }
 
 .edge-group[data-style='dashed'] .edge {
@@ -38,7 +48,7 @@
 /* Relacionado: dotted, thin, the most discreet. */
 .edge-group[data-style='dotted'] {
   --edge-colour: color-mix(in srgb, var(--tpi-text-secondary) 70%, transparent);
-  --edge-width: 1.25;
+  --edge-width: 1.5;
 }
 
 .edge-group[data-style='dotted'] .edge {
@@ -78,7 +88,7 @@
 /* Selection keeps the type's pattern and colour: only brighter, thicker, with a soft halo. */
 .edge-group[data-emphasis='focus'] .edge {
   stroke-width: calc(var(--edge-width) + 1);
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--tpi-primary) 55%, transparent));
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--edge-colour) 55%, transparent));
 }
 
 .edge-group[data-emphasis='dim'] .edge,

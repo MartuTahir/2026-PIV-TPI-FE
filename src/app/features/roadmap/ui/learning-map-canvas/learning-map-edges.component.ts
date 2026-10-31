@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { TPipe } from '../../../../core/i18n';
 import type { Point } from '../../domain/map-layout/edge-router';
 import type { MapRect } from '../../domain/map-layout/map-layout';
 import type { DrawnRelation } from './learning-map-canvas.component';
+
+/** Hue step between consecutive sources: the golden angle keeps neighbours apart, then wraps. */
+const HUE_STEP = 137.5;
 
 /** Renders the map's interactive relation paths without owning connection state. */
 @Component({
@@ -31,6 +34,15 @@ export class LearningMapEdgesComponent {
   readonly width = input.required<number>();
   readonly height = input.required<number>();
   readonly drawn = input.required<readonly DrawnRelation[]>();
+  /** Hue shift per source endpoint, in order of appearance: the first source keeps the base blue. */
+  protected readonly hues = computed(() => {
+    const hues = new Map<string, number>();
+    for (const { relation } of this.drawn()) {
+      const key = `${relation.sourceKind ?? 'node'}:${relation.sourceId}`;
+      if (!hues.has(key)) hues.set(key, (hues.size * HUE_STEP) % 360);
+    }
+    return hues;
+  });
   readonly selectedRelationKey = input<string | null>(null);
   readonly editingKey = input<string | null>(null);
   readonly pendingPaths = input.required<readonly { readonly key: string; readonly d: string }[]>();
