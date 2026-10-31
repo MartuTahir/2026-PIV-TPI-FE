@@ -101,7 +101,9 @@ const PLAYER_BAR_COUNT = 28;
           </div>
         </div>
       </div>
-      @if (source()?.status === 'missing') {
+      @if (source()?.status === 'loading') {
+        <p class="voice__sr-only" role="status">{{ 'chat.audio.loading' | t }}</p>
+      } @else if (source()?.status === 'missing') {
         <p class="voice__status" role="alert">{{ 'chat.audio.missing' | t }}</p>
       } @else if (source()?.status === 'failed') {
         <p class="voice__status" role="alert">{{ 'chat.audio.loadFailed' | t }}</p>
@@ -227,6 +229,24 @@ const PLAYER_BAR_COUNT = 28;
     .voice__loading-dot {
       animation: voice-pulse 1s ease-in-out infinite;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .voice__loading-dot {
+        animation: none;
+        opacity: 0.6;
+      }
+    }
+
+    /* ── Screen-reader-only utility ── */
+    .voice__sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      margin: 0;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -257,9 +277,15 @@ export class ChatAudioMessageComponent {
     });
   }
 
-  readonly progress = computed(() =>
-    this.durationMs2() > 0 ? this.currentTimeMs() / this.durationMs2() : 0,
-  );
+  readonly progress = computed(() => {
+    // Chrome doesn't embed duration in webm recordings — loadedmetadata gives Infinity.
+    // Fall back to the server-reported duration in that case.
+    const dur =
+      isFinite(this.durationMs2()) && this.durationMs2() > 0
+        ? this.durationMs2()
+        : this.durationMs();
+    return dur > 0 ? this.currentTimeMs() / dur : 0;
+  });
 
   readonly currentTimeText = computed(() => formatAudioDuration(this.currentTimeMs()));
 

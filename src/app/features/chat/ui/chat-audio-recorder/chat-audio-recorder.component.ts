@@ -108,7 +108,9 @@ const WAVE_BAR_COUNT = 24;
                 class="recorder__play-btn"
                 type="button"
                 (click)="togglePreview(previewAudio)"
-                [attr.aria-label]="'chat.audio.previewLabel' | t"
+                [attr.aria-label]="
+                  (previewPlaying() ? 'chat.audio.previewPause' : 'chat.audio.previewPlay') | t
+                "
               >
                 @if (previewPlaying()) {
                   <svg
@@ -339,8 +341,24 @@ const WAVE_BAR_COUNT = 24;
     /* ── Actions row ── */
     .recorder__actions {
       display: flex;
+      flex-wrap: wrap;
       justify-content: flex-end;
       gap: var(--space-2);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .recorder__dot,
+      .recorder__bar {
+        animation: none;
+      }
+
+      .recorder__dot {
+        opacity: 1;
+      }
+
+      .recorder__bar {
+        opacity: 0.75;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
