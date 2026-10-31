@@ -15135,14 +15135,17 @@
         "reversed": "Reverted",
         "item": "Item bought",
         "itemFallback": "Mercado item",
-        "itemLoading": "Loading the item bought"
+        "itemLoading": "Loading the item bought",
+        "movedItem": "Item",
+        "usesLeft": "Uses left"
       },
       "resource": "Resource",
       "resources": {
         "all": "All",
         "coins": "Coins",
         "lives": "Lives",
-        "xp": "XP"
+        "xp": "XP",
+        "items": "Items"
       },
       "searchLabel": "Movement type",
       "searchPlaceholder": "Purchase, challenge, life…",
@@ -15223,7 +15226,10 @@
           "POST_PASS_REPEAT": "Repeat, no XP"
         },
         "otherXp": "Other XP movement"
-      }
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemsErrorTitle": "We could not load your item movements",
+      "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
     },
     "help": {
       "coins": {
@@ -15274,7 +15280,28 @@
         "step3": "One item of each effect is used, starting with the one you have had the longest."
       }
     },
-    "carousel": {}
+    "carousel": {},
+    "itemLedger": {
+      "title": "Item movements",
+      "empty": "You have not bought or used items in this course yet.",
+      "loading": "Loading the item movements",
+      "kinds": {
+        "ACQUIRED": "Purchase",
+        "REVOKED": "Revocation",
+        "RESOLVED": "Used in a challenge",
+        "CHARGE_RESTORED": "Use returned",
+        "RECTIFICATION_SPENT": "Use from a rectification",
+        "RECTIFICATION_RESTORED": "Use returned by a rectification",
+        "other": "Other movement"
+      },
+      "units": {
+        "unitOne": "unit",
+        "unitOther": "units",
+        "useOne": "use",
+        "useOther": "uses"
+      },
+      "seeMore": "See all item movements"
+    }
   },
   "challengePool": {
     "label": "Challenge",

@@ -68,13 +68,18 @@
           [course]="loaded"
           [saving]="savingEquipment()"
           [saveError]="equipmentError()"
+          [ledgerEntries]="itemLedger()"
+          [ledgerLoading]="itemMovements.isLoading()"
+          [ledgerError]="!!itemMovements.error()"
           (selectionChange)="saveEquipment($event)"
+          (ledgerRetry)="itemMovements.reload()"
         />
       } @else if (isMovements()) {
         <app-wallet-movements
           [movements]="listedMovements()"
-          [loading]="movementsLoading()"
+          [loading]="listLoading()"
           [error]="movementsError()"
+          [itemsError]="!!itemMovements.error()"
           [truncatedAt]="truncatedAt()"
           [rangeProblem]="rangeProblem()"
           [openItem]="openItem()"
@@ -85,6 +90,7 @@
           [(rangeFrom)]="rangeFrom"
           [(rangeTo)]="rangeTo"
           (retry)="reloadMovements()"
+          (itemsRetry)="itemMovements.reload()"
         />
       } @else {
         <!-- Lives, coins and XP together: the three filter the movements below. -->

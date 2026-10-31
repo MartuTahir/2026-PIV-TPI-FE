@@ -15135,14 +15135,17 @@
         "reversed": "Revertido",
         "item": "Ítem adquirido",
         "itemFallback": "Ítem del Mercado",
-        "itemLoading": "Cargando el ítem adquirido"
+        "itemLoading": "Cargando el ítem adquirido",
+        "movedItem": "Ítem",
+        "usesLeft": "Usos restantes"
       },
       "resource": "Recurso",
       "resources": {
         "all": "Todos",
         "coins": "Monedas",
         "lives": "Vidas",
-        "xp": "XP"
+        "xp": "XP",
+        "items": "Ítems"
       },
       "searchLabel": "Tipo de movimiento",
       "searchPlaceholder": "Compra, desafío, vida…",
@@ -15223,7 +15226,10 @@
           "POST_PASS_REPEAT": "Repetición, sin XP"
         },
         "otherXp": "Otro movimiento de XP"
-      }
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
+      "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
     },
     "help": {
       "coins": {
@@ -15274,7 +15280,28 @@
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
       }
     },
-    "carousel": {}
+    "carousel": {},
+    "itemLedger": {
+      "title": "Movimientos de ítems",
+      "empty": "Todavía no compraste ni usaste ítems en este curso.",
+      "loading": "Cargando los movimientos de ítems",
+      "kinds": {
+        "ACQUIRED": "Compra",
+        "REVOKED": "Revocación",
+        "RESOLVED": "Uso en desafío",
+        "CHARGE_RESTORED": "Uso devuelto",
+        "RECTIFICATION_SPENT": "Uso por rectificación",
+        "RECTIFICATION_RESTORED": "Uso devuelto por rectificación",
+        "other": "Otro movimiento"
+      },
+      "units": {
+        "unitOne": "unidad",
+        "unitOther": "unidades",
+        "useOne": "uso",
+        "useOther": "usos"
+      },
+      "seeMore": "Ver todos los movimientos de ítems"
+    }
   },
   "challengePool": {
     "label": "Desafío",
