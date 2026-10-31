@@ -1,8 +1,26 @@
 import type { GenericAchievementBadge } from '@2026-p4-fe/ui';
 
+import type { RegionalFormatService } from '../../../../core/format';
 import type { I18nPort } from '../../../../core/i18n';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
+import { type BadgeTextSource, badgeDescription, badgeName } from './badge-text';
 import { CRITERIA_WITH_VALUE, type StudentBadge } from './badges.models';
+
+/** Longest free description a showcase card shows; a longer one would overflow the card. */
+export const MAX_REASON_LENGTH = 140;
+
+/**
+ * Cuts a free text to {@link MAX_REASON_LENGTH} characters, at a word, with an ellipsis.
+ * @param text free text, e.g. the description a badge came with
+ * @returns the text, shortened when it is too long
+ */
+export function clampReason(text: string): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= MAX_REASON_LENGTH) return clean;
+  const cut = clean.slice(0, MAX_REASON_LENGTH - 1);
+  const atWord = cut.lastIndexOf(' ');
+  return `${(atWord > MAX_REASON_LENGTH / 2 ? cut.slice(0, atWord) : cut).trimEnd()}…`;
+}
 
 /**
  * Why a badge is earned: its criterion in words ("Sección completada sin perder vidas", with its
@@ -12,9 +30,16 @@ import { CRITERIA_WITH_VALUE, type StudentBadge } from './badges.models';
  * @param badge the student's badge
  * @returns the reason, or empty when there is none
  */
-export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
+export function badgeReason(
+  i18n: I18nPort,
+  badge: StudentBadge & Pick<BadgeTextSource, 'node'>,
+): string {
+  // With the node's name known, the sentence names it instead of the generic criterion label.
+  if (badge.node && badge.criterion === 'SPECIFIC_MANDATORY_NODE') {
+    return clampReason(badgeDescription(i18n, badge));
+  }
   const key = `badges.criteria.${badge.criterion}`;
-  if (!badge.criterion || !i18n.has(key)) return badge.description || '';
+  if (!badge.criterion || !i18n.has(key)) return clampReason(badgeDescription(i18n, badge));
   const label = i18n.t(key);
   return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
     ? `${label}: ${badge.valueCriterion}`
@@ -22,22 +47,14 @@ export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
 }
 
 /**
- * Award date in the active language (dd/mm/yyyy in Spanish).
- * @param i18n translation port
+ * Award date with the system format and time zone.
+ * @param format regional formatter
  * @param isoDate ISO-8601 instant
  * @returns the date, or empty when unknown
  */
-export function badgeDate(i18n: I18nPort, isoDate?: string): string {
-  const date = isoDate ? new Date(isoDate) : null;
-  if (!date || Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(
-    i18n.lang() === 'en' ? 'en-US' : i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR',
-    {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    },
-  ).format(date);
+export function badgeDate(format: Pick<RegionalFormatService, 'date'>, isoDate?: string): string {
+  if (!isoDate || Number.isNaN(Date.parse(isoDate))) return '';
+  return format.date(isoDate);
 }
 
 /**
@@ -50,22 +67,23 @@ export function badgeDate(i18n: I18nPort, isoDate?: string): string {
  */
 export function badgeShowcaseItem(
   i18n: I18nPort,
-  badge: StudentBadge,
+  format: Pick<RegionalFormatService, 'date'>,
+  badge: StudentBadge & Pick<BadgeTextSource, 'node'>,
   earned: boolean,
   imageUrl?: string,
 ): GenericAchievementBadge {
   const reason = badgeReason(i18n, badge);
-  const date = earned ? badgeDate(i18n, badge.grantedIn) : '';
+  const date = earned ? badgeDate(format, badge.grantedIn) : '';
   const when = date ? i18n.t('badges.mine.earnedOn', { date }) : '';
   const description = [reason, when].filter(Boolean).join(' · ');
   return {
     id: badge.badgeId,
-    label: badge.name,
+    label: badgeName(i18n, badge),
     imageUrl,
     imageAlt: '',
     art: insigniaArtOf(badge.code),
     // Badges sharing an art (bronze, silver and gold milestones) differ by their own color
-    color: insigniaColorOf(badge.code),
+    color: insigniaColorOf(badge.code, badge.iconTier),
     earned,
     description: description || undefined,
   };

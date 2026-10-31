@@ -1,4 +1,6 @@
-import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { GradingPlanService } from '../../data-access/grading-plan.service';
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -12,7 +14,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
-import { expect, it as vitestIt, vi } from 'vitest';
+import { expect, it as vitestIt, vi, type MockInstance } from 'vitest';
 
 import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -35,9 +37,13 @@ import {
   PracticalAuthoringError,
   PracticalAuthoringService,
 } from '../../data-access/practical-authoring.service';
+import { ComponentAddStore } from '../../data-access/component-add.store';
+import { ScaffoldPreviewWire } from '../../data-access/component-add.wire';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { sha256Hex } from '../../auto-grading/data-access/dry-run/sha256-hex';
+import { sha256Hex } from '../../data-access/sha256-hex';
+import { languageDefinition } from '../../data-access/language-registry';
+import { refactoringSourceHash } from '../../data-access/refactoring-source-hash';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -55,6 +61,7 @@ import {
 } from '../../data-access/challenge-authoring.service';
 import {
   AUTHORING_DRAFT_VERSION,
+  draftFilesSignature,
   readAuthoringDraft,
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
@@ -80,12 +87,12 @@ import { RubricDocument } from '../../data-access/rubric-document.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
 } from '../../../../course-calibration/data-access/course-calibration-api';
-import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
@@ -108,10 +115,15 @@ class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
 
+/** What the page's own read of the saved grading plan answers; each test sets it before the page exists. */
+let gradingPlanOn = false;
+let savedPlanState: unknown;
+
 describe('TemplateAuthoringV2PageComponent', () => {
   const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
   const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
   const RETURN_URL = '/courses/12/sections/34';
+  const TEST_COMMIT_MESSAGE = 'test: commit message';
   const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
   const toast = {
     info: vi.fn(),
@@ -207,7 +219,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingMemoryMbSignal.set(mb);
     }),
     reset: vi.fn(),
-    setChallengeId: vi.fn(),
     gradingYamlChanged: vi.fn(),
     validation: signal(initialGradingValidationState),
     clearServerErrors: vi.fn(),
@@ -265,10 +276,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
     retryProvisioning: vi.fn(),
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
+    editorBaselineRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
     templateResourceRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
+    holdsRepositoryRefs: vi.fn(() => true),
     syncTemplate: vi.fn(
-      (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
-        of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
+      (
+        _files: readonly { path: string; content: string }[],
+        _deleted: readonly string[] = [],
+        _message = '',
+      ) => of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
     ),
   };
   // The rubric tab container reads its own service; the page spec only checks it mounts.
@@ -287,6 +303,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     document: { ...resource(), set: vi.fn() },
     catalog: resource(),
     presets: resource(),
+    // The rubric in force: the tab waits for it before it mounts the editor.
+    current: resource(),
     select: vi.fn(),
     reload: vi.fn(),
     validate: vi.fn((document: RubricDocument): Observable<unknown> => of(validationOf(document))),
@@ -425,6 +443,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.templateFiles.hasValue = (): boolean => true;
     api.templateFiles.value = (): unknown => files;
     fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentInstance.commitMessage.set(TEST_COMMIT_MESSAGE);
+    fixture.detectChanges();
+  };
+  const expectSynced = (
+    files: readonly { path: string; content: string }[],
+    deleted: readonly string[] = [],
+    message = TEST_COMMIT_MESSAGE,
+  ): void => {
+    expect(api.syncTemplate).toHaveBeenCalledWith(files, deleted, message);
+  };
+  const saveWithPrompt = (message = TEST_COMMIT_MESSAGE): void => {
+    fixture.componentInstance.saveHeader();
+    fixture.detectChanges();
+    fixture.componentInstance.commitMessage.set(message);
+    fixture.componentInstance.confirmSave();
     fixture.detectChanges();
   };
   const challenge = {
@@ -475,7 +508,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.templateResourceRefs.mockReturnValue([]);
     toast.error.mockClear();
     toast.show.mockClear();
-    api.syncTemplate.mockClear();
+    api.syncTemplate.mockReset();
+    api.syncTemplate.mockImplementation(
+      (
+        _files: readonly { path: string; content: string }[],
+        _deleted: readonly string[] = [],
+        _message = '',
+      ) => of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
+    );
     copilotOperation.set(undefined);
     copilotProposalValue.set(undefined);
     copilotProposalError.set(undefined);
@@ -555,6 +595,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
+        { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
         { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: RubricLibraryService, useValue: rubricLibraryApi },
@@ -571,6 +613,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
+        provideChallengeRetestStub(),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -776,6 +819,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(top!.querySelector('.challenge-actions')).not.toBeNull();
       expect(top!.querySelector('generic-tabs')).toBeNull();
       expect(tabs).not.toBeNull();
+      expect(host.querySelectorAll('generic-tabs.authoring-tabs')).toHaveLength(1);
       expect(top!.compareDocumentPosition(tabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       const saveBlock = top!.querySelector<HTMLElement>('.save-block');
@@ -1098,7 +1142,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
   });
 
-  it('exits a clean standalone editor to the challenges list without a back link', async () => {
+  it('exits a clean standalone editor to the basic data of the challenge without a back link', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
@@ -1110,13 +1154,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(host.querySelector('.challenge-heading a')).toBeNull();
     expect(exit.disabled).toBe(false);
-    expect(exit.textContent?.trim()).toBe('Volver a desafíos');
-    expect(fixture.componentInstance.exitHint()).toContain('listado de desafíos');
+    expect(exit.textContent?.trim()).toBe('Volver a la edición');
+    expect(fixture.componentInstance.exitHint()).toContain('datos básicos');
 
     exit.click();
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
   });
 
   it('exits a clean course editor through its return URL with the node hand-back state', async () => {
@@ -1194,8 +1240,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.draftFiles()).toEqual(files);
     fixture.componentInstance.selectFile(files[0].path);
     fixture.componentInstance.editContent('saved main');
-    fixture.componentInstance.save();
-    expect(api.syncTemplate).toHaveBeenCalledWith(
+    saveWithPrompt();
+    expectSynced(
       [
         { path: files[0].path, content: 'saved main' },
         { path: files[1].path, content: 'secret' },
@@ -1212,10 +1258,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const answers: boolean[] = [];
 
       fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.componentInstance.commitMessage.set('fix: execution');
+      fixture.componentInstance.confirmSave();
+      fixture.detectChanges();
 
-      expect(api.syncTemplate).toHaveBeenCalledWith(
+      expectSynced(
         [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
         [],
+        'fix: execution',
       );
       expect(answers).toEqual([true]);
     });
@@ -1228,6 +1278,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const answers: boolean[] = [];
 
       fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.componentInstance.commitMessage.set('fix: execution');
+      fixture.componentInstance.confirmSave();
+      fixture.detectChanges();
 
       expect(answers).toEqual([false]);
     });
@@ -1244,13 +1297,287 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
+  describe('commit message before a file save', () => {
+    const popoverPanel = (): HTMLElement | null =>
+      document.body.querySelector<HTMLElement>('.tpi-popover-panel[role="dialog"]');
+    const commitField = (): HTMLTextAreaElement | null =>
+      popoverPanel()?.querySelector<HTMLTextAreaElement>('generic-textarea textarea') ?? null;
+    const popoverButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from(popoverPanel()?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+        button => button.textContent?.trim() === label,
+      );
+    const saveTrigger = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.action-group-save generic-popover > button',
+      ) ??
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.action-group-save button.save-button',
+      );
+    const openSavePopover = async (): Promise<void> => {
+      fixture.detectChanges();
+      saveTrigger()?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const typeMessage = (message: string): void => {
+      const field = commitField();
+      if (!field) throw new Error('Expected the commit message field');
+      field.value = message;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const pressPopoverButton = (label: string): void => {
+      const button = popoverButton(label);
+      if (!button) throw new Error(`Expected the ${label} button`);
+      button.click();
+      fixture.detectChanges();
+    };
+    const renderedDraft = (): string => fixture.componentInstance.draftFiles()[0]?.content ?? '';
+
+    it('opens from Guardar cambios and sends nothing until Enviar', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+
+      await openSavePopover();
+
+      expect(popoverPanel()).not.toBeNull();
+      expect(commitField()).not.toBeNull();
+      expect(popoverPanel()?.textContent).toContain('Mensaje del commit');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('rejects a blank message, marks the field and keeps the draft', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      await openSavePopover();
+
+      typeMessage('   ');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(commitField()?.getAttribute('aria-invalid')).toBe('true');
+      expect(popoverPanel()?.textContent).toContain('obligatorio');
+      expect(document.activeElement).toBe(commitField());
+      expect(renderedDraft()).toBe('class Main { int answer = 42; }');
+    });
+
+    it('sends the raw message and the operation snapshot, not later draft edits', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const pending = new Subject<{ commitSha: string; branch: string; timestamp: string }>();
+      api.syncTemplate.mockReturnValueOnce(pending);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      await openSavePopover();
+
+      typeMessage('  fix: keep spacing  ');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      const [files, deleted, message] = api.syncTemplate.mock.calls[0] as [
+        { path: string; content: string }[],
+        string[],
+        string,
+      ];
+      expect(message).toBe('  fix: keep spacing  ');
+      expect(files).toEqual([{ path: 'Main.java', content: 'class Main { int answer = 42; }' }]);
+      expect(files[0]).not.toBe(fixture.componentInstance.draftFiles()[0]);
+      expect(deleted).toEqual([]);
+
+      fixture.componentInstance.editContent('class Main { int later = 7; }');
+      expect(files[0].content).toBe('class Main { int answer = 42; }');
+
+      pending.next({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
+      pending.complete();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(1);
+      expect(fixture.componentInstance.draftFiles()[0].content).toBe(
+        'class Main { int later = 7; }',
+      );
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('sends nothing on Cancelar and keeps the draft', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      await openSavePopover();
+
+      typeMessage('fix: not sent');
+      pressPopoverButton('Cancelar');
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(renderedDraft()).toBe('class Main { int answer = 42; }');
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('keeps the typed message and draft after a failure and retries with that message', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      await openSavePopover();
+
+      typeMessage('fix: retry me');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate.mock.calls[0][2]).toBe('fix: retry me');
+      expect(fixture.componentInstance.saveError()).toBeTruthy();
+      expect(renderedDraft()).toBe('class Main { int answer = 42; }');
+
+      if (!popoverPanel()) await openSavePopover();
+      expect(commitField()?.value).toBe('fix: retry me');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(2);
+      expect(api.syncTemplate.mock.calls[1][2]).toBe('fix: retry me');
+    });
+
+    it('requires the same message when the execution tab asks for a save', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      const answers: boolean[] = [];
+
+      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(popoverPanel()).not.toBeNull();
+      expect(answers).toEqual([]);
+
+      typeMessage('fix: execution');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate.mock.calls[0][2]).toBe('fix: execution');
+      expect(answers).toEqual([true]);
+    });
+
+    it('asks for the commit message from the execution tab and settles its callback', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }', 'Main.java');
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+
+      const autoGrading = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+        .componentInstance as AutoGradingPageComponent;
+      const saveBar = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'app-save-bar .save-bar generic-button button',
+      )!;
+      const answers: boolean[] = [];
+      saveBar.focus();
+      autoGrading.saveRequested.emit(saved => answers.push(saved));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(popoverPanel()).not.toBeNull();
+      expect(commitField()).not.toBeNull();
+      expect(fixture.componentInstance.activeTab()).toBe('execution');
+
+      typeMessage('   ');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(answers).toEqual([]);
+      expect(commitField()?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(commitField());
+
+      pressPopoverButton('Cancelar');
+
+      expect(answers).toEqual([false]);
+      expect(fixture.componentInstance.activeTab()).toBe('execution');
+      expect(
+        fixture.componentInstance.draftFiles().find(file => file.path === 'Main.java')?.content,
+      ).toBe('class Main { int answer = 42; }');
+      expect(document.activeElement).toBe(saveBar);
+
+      const sentAnswers: boolean[] = [];
+      autoGrading.saveRequested.emit(saved => sentAnswers.push(saved));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      typeMessage('fix: execution tab');
+      pressPopoverButton('Enviar');
+
+      expectSynced(
+        [
+          { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+          { path: 'Main.java', content: 'class Main { int answer = 42; }' },
+        ],
+        [],
+        'fix: execution tab',
+      );
+      expect(sentAnswers).toEqual([true]);
+    });
+
+    it('asks again for each secondary save instead of reusing a previous message', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      fixture.componentInstance.commitMessage.set('previous message');
+
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(popoverPanel()).not.toBeNull();
+    });
+
+    it('offers the profile Git link and keeps the draft when the save is refused for Git', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.syncTemplate.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(422, 'Git not configured', {
+              code: 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED',
+              type: 'https://tpi.utn.frc/errors/professor-git-not-configured',
+              title: 'Git not configured',
+              detail: 'raw backend detail',
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+        'generic-callout a[href="/profile"]',
+      );
+      expect(link).not.toBeNull();
+      expect(link?.getAttribute('target')).toBe('_blank');
+      expect(link?.getAttribute('rel')).toContain('noopener');
+      expect(fixture.componentInstance.saveError()).toContain('GitHub');
+      expect(fixture.componentInstance.draftFiles()[0].content).toBe(
+        'class Main { int answer = 42; }',
+      );
+    });
+  });
+
   it('shows save failures in a visible callout as well as the live status', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
 
     fixture.componentInstance.editContent('class Main { int answer = 42; }');
-    fixture.componentInstance.save();
+    saveWithPrompt();
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -1334,7 +1661,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         renderBugFixing(COMPLETE_DRAFT);
         givenPreview({ status });
         fixture.componentInstance.editContent('class Main { int changed; }');
-        fixture.componentInstance.saveHeader();
+        saveWithPrompt();
         expect(api.syncTemplate).toHaveBeenCalledTimes(1);
         expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
       });
@@ -1344,7 +1671,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderBugFixing(COMPLETE_DRAFT);
       fixture.componentInstance.editContent('class Main { int changed; }');
-      fixture.componentInstance.saveHeader();
+      saveWithPrompt();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
       expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
     });
@@ -1366,13 +1693,63 @@ describe('TemplateAuthoringV2PageComponent', () => {
         ),
       );
       fixture.componentInstance.editContent('class Main { int changed; }');
-      fixture.componentInstance.saveHeader();
+      saveWithPrompt();
       fixture.detectChanges();
       expect(fixture.componentInstance.isDirty()).toBe(true);
       expect(fixture.componentInstance.saveError()).toContain('No se');
       expect(fixture.componentInstance.saveError()).toContain('compilaci');
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+      const alert = page().querySelector<HTMLElement>('generic-callout[role="alert"]');
+      expect(alert?.textContent).toContain('No se guardó');
+      expect(alert?.closest('.tab-panel')).toBeNull();
     });
+
+    for (const code of [
+      'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED',
+      'PRACTICAL_TEST_SOURCE_MISPLACED',
+    ]) {
+      it(`replaces preview and save feedback in both directions for ${code}`, () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(COMPLETE_DRAFT);
+        const component = fixture.componentInstance;
+        component.editContent('class Main { int changed; }');
+        const failure = new ChallengeAuthoringWriteError(
+          code === 'PRACTICAL_TEST_SOURCE_MISPLACED' ? 400 : 409,
+          'Rejected',
+          { code, type: undefined, title: undefined, detail: undefined, retryAfter: undefined },
+        );
+        const previewFailure = (): void => {
+          if (code === 'PRACTICAL_TEST_SOURCE_MISPLACED') {
+            api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => failure));
+          }
+          component.rerunBugFixBaseline();
+          if (code !== 'PRACTICAL_TEST_SOURCE_MISPLACED') {
+            givenPreview({ status: 'FAILED', errorCode: code });
+          }
+          fixture.detectChanges();
+        };
+        previewFailure();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).not.toBeNull();
+        api.syncTemplate.mockReturnValueOnce(throwError(() => failure));
+
+        saveWithPrompt();
+
+        expect(component.saveError()).toBeTruthy();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).toBeNull();
+        expect(page().querySelectorAll('generic-callout[role="alert"]').length).toBe(1);
+        expect(component.isDirty()).toBe(true);
+
+        previewFailure();
+
+        expect(component.saveError()).toBe('');
+        expect(component.saveMessage()).toBe('');
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).not.toBeNull();
+        expect(page().querySelectorAll('generic-callout[role="alert"]').length).toBe(1);
+        expect(component.isDirty()).toBe(true);
+      });
+    }
 
     it('tells nothing and offers no new run for an algorithms challenge', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -1431,7 +1808,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       fixture.componentInstance.editContent('class Main { int fixed; }');
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
       next({
         baselineId: 'run-2',
         templateCommitSha: 'sha-1',
@@ -1518,10 +1895,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderBugFixing();
 
       expect(text('[data-testid="bug-fix-preview-status"]')).toBe('Borrador: Estado no disponible');
-      expect(toast.error).toHaveBeenCalledWith(
-        'No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.',
+      expect(toast.error.mock.lastCall?.[0]).toContain(
+        'El servicio no pudo completar la solicitud',
       );
+      expect(text('[data-testid="bug-fix-preview-error"]')).toContain('Conservamos tu borrador');
       expect(rerunButton()?.disabled).toBe(false);
+    });
+
+    it('bounds a pending draft preview and keeps its timeout visible until a new result', async () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenRun({ status: 'READY' });
+        givenPreview({ status: 'PENDING' });
+        renderBugFixing(COMPLETE_DRAFT);
+
+        await vi.advanceTimersByTimeAsync(300_001);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.bugFixPreviewPending()).toBe(false);
+        expect(rerunButton()?.disabled).toBe(false);
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain('tiempo de espera');
+        expect(fixture.componentInstance.draftFiles().length).toBe(COMPLETE_DRAFT.length);
+
+        givenPreview({ previewId: 'preview-2', status: 'READY' });
+        fixture.detectChanges();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows stable compilation feedback persistently without exposing backend diagnostics', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      givenPreview({
+        status: 'FAILED',
+        errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED',
+        reason: 'internal compiler diagnostics',
+      });
+      renderBugFixing(COMPLETE_DRAFT);
+
+      const message = text('[data-testid="bug-fix-preview-error"]');
+      expect(message).toContain('no compilan');
+      expect(message).not.toContain('internal compiler diagnostics');
+      expect(fixture.componentInstance.draftFiles().length).toBe(COMPLETE_DRAFT.length);
     });
 
     it('lists the tests of the saved validation outside the editor', () => {
@@ -1590,13 +2008,31 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.isDirty()).toBe(true);
     });
 
+    it('clears the previous preview error while retrying the saved validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing(COMPLETE_DRAFT);
+      const component = fixture.componentInstance;
+      api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => new Error('down')));
+      component.rerunBugFixBaseline();
+      expect(component.bugFixPreviewFeedback()?.key).toBe(
+        'practicalAuthoringV2.bugFixBaseline.previewRequestFailed',
+      );
+      api.retryStoredBugFixBaseline.mockReturnValueOnce(NEVER);
+
+      component.retryStoredBugFixBaseline();
+
+      expect(component.bugFixPreviewFeedback()).toBeNull();
+      expect(component.rerunningBaseline()).toBe(true);
+    });
+
     it('reads the run again after each save', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderBugFixing();
 
       fixture.componentInstance.editContent('class Main { int fixed; }');
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(api.bugFixBaseline.reload).toHaveBeenCalled();
     });
@@ -1609,7 +2045,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         renderBugFixing();
         fixture.componentInstance.editContent('class Main { int changed; }');
 
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         expect(text('[data-testid="bug-fix-run-status"]')).toContain('En ejecución');
@@ -1652,7 +2088,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         renderBugFixing();
         fixture.componentInstance.editContent('class Main { int changed; }');
 
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
@@ -1662,7 +2098,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
         fixture.componentInstance.editContent('class Main { int changedAgain; }');
 
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
         vi.advanceTimersByTime(BUG_FIX_BASELINE_TIMEOUT_MS - BUG_FIX_BASELINE_POLL_MS);
         fixture.detectChanges();
@@ -1705,7 +2141,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         api.bugFixBaseline.reload.mockImplementation(() => failure.set({ status: 404 }));
         renderBugFixing();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        expect(() => fixture.componentInstance.save()).not.toThrow();
+        expect(() => saveWithPrompt()).not.toThrow();
         fixture.detectChanges();
 
         for (let i = 0; i < 2; i++) {
@@ -1970,10 +2406,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.selectTab('rubric');
       fixture.detectChanges();
       expect(actions?.hasAttribute('hidden')).toBe(false);
-
-      fixture.componentInstance.selectTab('calibration');
-      fixture.detectChanges();
-      expect(actions?.hasAttribute('hidden')).toBe(true);
     });
 
     it('shows the required files that are still missing', () => {
@@ -2003,10 +2435,42 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ).not.toBeNull();
       expect(page().querySelector('[data-testid="refactoring-preview-stale"]')).not.toBeNull();
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
       fixture.detectChanges();
       expect(api.clearRefactoringPreview).toHaveBeenCalled();
       expect(fixture.componentInstance.refactoringPreview()).toBeNull();
+    });
+
+    it('does not announce a preview that ended after the draft changed', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      const current = signal<Record<string, unknown>>({
+        previewId: 'preview-1',
+        status: 'PENDING',
+        metrics,
+        baselineMetrics: metrics,
+        complexityImprovementPct: 16.67,
+        styleRegressionPct: 0,
+        minComplexityImprovementPct: 10,
+        maxStyleRegressionPct: 0,
+        failingTests: [],
+        passingTests: [],
+        reason: null,
+        requestedAt: '2026-01-01T00:00:00Z',
+        completedAt: null,
+      });
+      api.refactoringPreview.hasValue = (): boolean => true;
+      api.refactoringPreview.value = (): unknown => current();
+      refactoringPreviewSignature.set('previous-draft');
+      renderRefactoring();
+      toast.show.mockClear();
+
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      current.set({ ...current(), status: 'READY', passingTests: ['MainTest#works'] });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.refactoringPreviewStale()).toBe(true);
+      expect(toast.show).not.toHaveBeenCalled();
     });
 
     it('keeps a preview stale when the draft changed before re-entering the page', () => {
@@ -2142,7 +2606,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring();
 
       fixture.componentInstance.editContent('class Main { int changed; }');
-      fixture.componentInstance.save();
+      saveWithPrompt();
       next({
         baselineId: 'run-2',
         templateCommitSha: 'sha-1',
@@ -2210,6 +2674,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring();
 
       expect(fixture.componentInstance.refactoringBaselineForbidden()).toBe(true);
+      expect(text('[data-testid="refactoring-run-status"]')).toBe(
+        'Validación guardada: Sin permiso',
+      );
       expect(retryReadButton()).toBeUndefined();
       expect(retryRunButton()).toBeUndefined();
       expect(toast.show).toHaveBeenCalledWith(
@@ -2236,6 +2703,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(previewButton()?.disabled).toBe(true);
     });
 
+    it('keeps a reused baseline current after a documentation-only save', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({
+        status: 'READY',
+        templateCommitSha: 'old-sha',
+        sourceHash,
+      });
+      api.templateResourceRefs.mockReturnValue([
+        { ref: 'refs/heads/main', sha: 'doc-only-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
+      fixture.destroy();
+    });
+
+    it('keeps the preview enabled after an unsaved source edit', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY', sourceHash });
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(previewButton()?.disabled).toBe(false);
+
+      fixture.componentInstance.editContent('class Main { int a; }');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false);
+      expect(previewButton()?.disabled).toBe(false);
+      fixture.destroy();
+    });
+
     it('tells about the refactoring policy when the save is refused as incomplete', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
@@ -2254,7 +2767,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
 
       fixture.componentInstance.editContent('class Main { int changed; }');
-      fixture.componentInstance.save();
+      saveWithPrompt();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.saveError()).toContain('tests/refactoring.yml');
@@ -2296,9 +2809,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(typeof previewSignature).toBe('string');
     });
 
+    it('does not stale the preview for documentation-only changes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderRefactoring([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'README.md', content: '# Starter' },
+      ]);
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
+      expect(previewFiles).toEqual([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'README.md', content: '# Starter' },
+      ]);
+      expect(previewSignature).toBe(
+        draftFilesSignature([{ path: 'Main.java', content: 'class Main {}' }]),
+      );
+    });
+
     it('retries a failed starter validation', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'FAILED' });
+      renderRefactoring();
+
+      fixture.componentInstance.retryStoredRefactoringBaseline();
+
+      expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
+    });
+
+    it('retries an invalid starter validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'INVALID' });
       renderRefactoring();
 
       fixture.componentInstance.retryStoredRefactoringBaseline();
@@ -2312,7 +2854,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       api.refactoringBaseline.reload.mockClear();
 
       fixture.componentInstance.editContent('class Main { int x; }');
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(api.syncTemplate).toHaveBeenCalled();
       expect(api.refactoringBaseline.reload).toHaveBeenCalled();
@@ -2326,7 +2868,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const next = givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
         renderRefactoring();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución');
@@ -2358,7 +2900,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
         renderRefactoring();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         vi.advanceTimersByTime(REFACTORING_BASELINE_DELAY_MS);
@@ -2389,7 +2931,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const next = givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
         renderRefactoring();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         next({ baselineId: 'failed-run', templateCommitSha: 'sha-1', status: 'FAILED' });
@@ -2417,7 +2959,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         api.refactoringBaseline.reload.mockImplementation(() => failure.set({ status: 404 }));
         renderRefactoring();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        expect(() => fixture.componentInstance.save()).not.toThrow();
+        expect(() => saveWithPrompt()).not.toThrow();
         fixture.detectChanges();
 
         for (let i = 0; i < 2; i++) {
@@ -2440,7 +2982,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('tells what to change instead of sending a draft without Java sources', () => {
+    it('tells what to change instead of sending a draft without source files', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
       renderRefactoring([{ path: 'README.md', content: '# Calc' }]);
@@ -2449,7 +2991,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledWith(
-        'El borrador necesita al menos un archivo .java para probarlo.',
+        'El borrador necesita al menos un archivo de código del lenguaje del desafío para probarlo.',
       );
     });
 
@@ -2533,9 +3075,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     for (const content of ['class Main { int x; }', 'class Main { int x; int y; }']) {
       fixture.componentInstance.editContent(content);
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
-      expect(api.syncTemplate).toHaveBeenCalledWith([{ path: 'Main.java', content }], []);
+      expectSynced([{ path: 'Main.java', content }], []);
       expect(fixture.componentInstance.isDirty()).toBe(false);
       expect(fixture.componentInstance.saveError()).toBe('');
       expect(navigateByUrl).not.toHaveBeenCalled();
@@ -2551,56 +3093,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     fixture.componentInstance.editContent('class Main { int x; }');
 
-    fixture.componentInstance.save();
+    saveWithPrompt();
 
     expect(fixture.componentInstance.saveError()).toBeTruthy();
     expect(navigateByUrl).not.toHaveBeenCalled();
-  });
-
-  describe('publishCorrection', () => {
-    beforeEach(() => {
-      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([{ path: 'Main.java', content: 'class Main {}' }]);
-    });
-
-    it('syncsTheWorkingCopyAndReportsItAsPublished', () => {
-      fixture.componentInstance.editContent('class Main { int x; }');
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(api.syncTemplate).toHaveBeenCalledWith(
-        [{ path: 'Main.java', content: 'class Main { int x; }' }],
-        [],
-      );
-      expect(fixture.componentInstance.publishState()).toBe('published');
-    });
-
-    it('reportsAFailedSyncAndKeepsTheDraft', () => {
-      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
-      fixture.componentInstance.editContent('class Main { int x; }');
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(fixture.componentInstance.publishState()).toBe('failed');
-      expect(fixture.componentInstance.isDirty()).toBe(true);
-    });
-
-    it('isPublishedWithoutSyncingWhenThereIsNothingLeftToSave', () => {
-      api.syncTemplate.mockClear();
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(api.syncTemplate).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.publishState()).toBe('published');
-    });
-
-    it('goesBackToIdleWhenTheWorkingCopyChangesAfterPublishing', () => {
-      fixture.componentInstance.publishCorrection();
-
-      fixture.componentInstance.editContent('class Main { int y; }');
-
-      expect(fixture.componentInstance.publishState()).toBe('idle');
-    });
   });
 
   it('keeps the editor when the entry was standalone', () => {
@@ -2609,7 +3105,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.editContent('class Main { int x; }');
-    fixture.componentInstance.save();
+    saveWithPrompt();
 
     expect(api.syncTemplate).toHaveBeenCalled();
     expect(navigateByUrl).not.toHaveBeenCalled();
@@ -2672,11 +3168,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       'plantilla todavía no tiene archivos',
     );
     page.editContent('class Helper {}');
-    page.save();
-    expect(api.syncTemplate).toHaveBeenCalledWith(
-      [{ path: 'Helper.java', content: 'class Helper {}' }],
-      [],
-    );
+    saveWithPrompt();
+    expectSynced([{ path: 'Helper.java', content: 'class Helper {}' }], []);
     expect(page.isDirty()).toBe(false);
     expect(api.readTemplateBaseline).toHaveBeenCalledWith('challenge-1');
     expect(api.contentStatus.reload).toHaveBeenCalledTimes(1);
@@ -2697,8 +3190,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.newName()).toBe('');
     page.newName.set('Helper.java');
     page.createEntry();
-    page.save();
-    expect(api.syncTemplate).toHaveBeenCalledWith(
+    saveWithPrompt();
+    expectSynced(
       [
         { path: 'helpers/.gitkeep', content: '' },
         { path: 'helpers/Helper.java', content: '' },
@@ -2841,7 +3334,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.cancelHeader();
     await fixture.whenStable();
     expect(page.discardTarget()).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
     navigate.mockClear();
 
     page.editContent('main edited');
@@ -2868,7 +3363,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
     expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
     expect(api.syncTemplate).not.toHaveBeenCalled();
   });
 
@@ -2991,6 +3488,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       rubricApi.catalog.value = (): unknown => TEST_CATALOG;
       rubricApi.presets.hasValue = (): boolean => true;
       rubricApi.presets.value = (): unknown => ({ language: 'JAVA', presets: [TEST_PRESET] });
+      rubricApi.current.hasValue = (): boolean => true;
+      rubricApi.current.value = (): unknown => ({ language: 'JAVA' });
       rubricApi.saveDocument.mockClear();
       rubricApi.saveDocument.mockReturnValue(of({}));
       rubricApi.refreshDocument.mockReturnValue(of(storedRubric));
@@ -3000,6 +3499,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       rubricApi.document.value = (): unknown => undefined;
       rubricApi.catalog.hasValue = (): boolean => false;
       rubricApi.catalog.value = (): unknown => undefined;
+      rubricApi.current.hasValue = (): boolean => false;
+      rubricApi.current.value = (): unknown => undefined;
       rubricApi.presets.hasValue = (): boolean => false;
       rubricApi.presets.value = (): unknown => undefined;
     });
@@ -3021,6 +3522,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+
+    const saveFromHeader = (host: HTMLElement): void => {
+      headerButtons(host)[1].click();
+      fixture.detectChanges();
+      fixture.componentInstance.commitMessage.set(TEST_COMMIT_MESSAGE);
+      fixture.componentInstance.confirmSave();
+      fixture.detectChanges();
+    };
     const statusText = (host: HTMLElement): string =>
       host.querySelector('.challenge-heading .status')?.textContent ?? '';
     const editFile = (): void => {
@@ -3029,17 +3538,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     };
     const confirmButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
-
-    it('shows the header block on the rubric tab and hides it on calibration', () => {
-      const host = openRubric();
-      const actions = host.querySelector<HTMLElement>('.challenge-actions')!;
-      expect(actions.hidden).toBe(false);
-
-      fixture.componentInstance.selectTab('calibration');
-      fixture.detectChanges();
-
-      expect(actions.hidden).toBe(true);
-    });
 
     it('starts unchanged with exit enabled and save disabled on every tab', () => {
       const host = openRubric();
@@ -3078,15 +3576,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.selectTab('content');
       fixture.componentInstance.editContent('class Main { int answer = 42; }');
       fixture.detectChanges();
-      headerButtons(host)[1].click();
-      fixture.detectChanges();
+      saveFromHeader(host);
 
       expect(rubricApi.saveDocument).not.toHaveBeenCalled();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
-      expect(api.syncTemplate).toHaveBeenCalledWith(
-        [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
-        [],
-      );
+      expectSynced([{ path: 'Main.java', content: 'class Main { int answer = 42; }' }], []);
       expect(fixture.componentInstance.isDirty()).toBe(false);
       expect(fixture.componentInstance.saveError()).toBe('');
     });
@@ -3150,7 +3644,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+        state: undefined,
+      });
     });
 
     it('keeps the content actions on the content tab', () => {
@@ -3251,7 +3747,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
         toast.success.mockClear();
         toast.error.mockClear();
         toast.warning.mockClear();
-        api.syncTemplate.mockClear();
+        api.syncTemplate.mockReset();
+        api.syncTemplate.mockImplementation(
+          (
+            _files: readonly { path: string; content: string }[],
+            _deleted: readonly string[] = [],
+            _message = '',
+          ) => of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
+        );
       });
       /** Puts the rubric in the state a 422 of the dry run leaves it in: dirty and unsavable. */
       const blockRubric = (): void => {
@@ -3298,8 +3801,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.componentInstance.selectTab('content');
         editFile();
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(api.syncTemplate).toHaveBeenCalledTimes(1);
         expect(rubricApi.saveDocument).not.toHaveBeenCalled();
@@ -3321,8 +3823,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           return of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
         });
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(rubricApi.saveDocument).not.toHaveBeenCalled();
         expect(toast.warning).toHaveBeenCalledTimes(1);
@@ -3407,8 +3908,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.componentInstance.selectTab('rubric');
         fixture.detectChanges();
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(api.syncTemplate).toHaveBeenCalledTimes(1);
         expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
@@ -3438,8 +3938,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         editFile();
         api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
         expect(fixture.componentInstance.isDirty()).toBe(true);
@@ -3455,8 +3954,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         editFile();
         rubricApi.saveDocument.mockReturnValueOnce(throwError(() => new Error('unavailable')));
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(api.syncTemplate).toHaveBeenCalledTimes(1);
         expect(fixture.componentInstance.isDirty()).toBe(false);
@@ -3485,7 +3983,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.rubricDirty()).toBe(false);
         expect(statusText(host)).toContain('Sin cambios');
         expect(navigate).toHaveBeenCalledTimes(1);
-        expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+          state: undefined,
+        });
       });
     });
 
@@ -3606,12 +4106,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(unload().defaultPrevented).toBe(false);
       });
 
-      it('does not ask when switching between content, execution and calibration with file changes', () => {
+      it('does not ask when switching between content and execution with file changes', () => {
         openRubric();
         fixture.componentInstance.selectTab('content');
         editFile();
 
-        for (const tab of ['execution', 'calibration', 'content', 'calibration', 'execution']) {
+        for (const tab of ['execution', 'content', 'execution']) {
           fixture.componentInstance.selectTab(tab);
           expect(fixture.componentInstance.activeTab()).toBe(tab);
           expect(fixture.componentInstance.pendingLeave()).toBeNull();
@@ -3689,7 +4189,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         editFile();
         expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
 
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         expect(fixture.componentInstance.saving()).toBe(false);
@@ -3733,294 +4233,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
-  it('mounts the calibration tab for the course the challenge was opened from', () => {
-    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-    render([{ path: 'Main.java', content: 'class Main {}' }]);
-    const host = fixture.nativeElement as HTMLElement;
-    expect(fixture.componentInstance.tabItems().map(tab => tab.id)).toContain('calibration');
-    expect(host.querySelector('app-challenge-calibration-panel')).toBeNull();
-
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-
-    const panel = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
-    expect(panel).not.toBeNull();
-    const instance = panel.componentInstance as ChallengeCalibrationPanelComponent;
-    expect(instance.courseId()).toBe(COHORT_ID);
-    expect(instance.challengeId()).toBe('challenge-1');
-    expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
-
-    const exit = host.querySelector<HTMLButtonElement>('[data-testid="calibration-exit"] button')!;
-    expect(exit).not.toBeNull();
-    expect(exit.disabled).toBe(false);
-    expect(exit.textContent?.trim()).toBe('Volver a desafíos');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    exit.click();
-    fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
-  });
-
-  describe('LLM evaluator permission of the rubric tab', () => {
-    const openRubric = (): void => {
-      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([{ path: 'Main.java', content: 'class Main {}' }]);
-      fixture.componentInstance.selectTab('rubric');
-      fixture.detectChanges();
-      TestBed.tick();
-      fixture.detectChanges();
-    };
-
-    it('offers it only when the course says AI is enabled', () => {
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-      openRubric();
-
-      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
-    });
-
-    it('does not know yet while the course is being read, so no editor can be edited and lost', () => {
-      coursesApi.getCohortById.mockReturnValue(NEVER);
-      openRubric();
-
-      expect(fixture.componentInstance.rubricAiEnabled()).toBeUndefined();
-    });
-
-    it('reads the course once and keeps the answer for the next visits', () => {
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-      openRubric();
-      const reads = coursesApi.getCohortById.mock.calls.length;
-
-      fixture.componentInstance.selectTab('content');
-      fixture.detectChanges();
-      TestBed.tick();
-      fixture.componentInstance.selectTab('rubric');
-      fixture.detectChanges();
-      TestBed.tick();
-
-      expect(coursesApi.getCohortById.mock.calls.length).toBe(reads);
-      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
-    });
-
-    it('keeps the institutional editor when the course does not say AI is enabled', () => {
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-      openRubric();
-
-      expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
-    });
-
-    describe('evaluator intention from creation query param', () => {
-      /** The rubric tab asks only once it knows the evaluator in force: INTERNAL here. */
-      const internalEvaluator = (): void => {
-        llmRubricApi.evaluator.mockImplementationOnce(() => ({
-          ...resource(),
-          hasValue: (): boolean => true,
-          value: (): unknown => ({ challengeId: 'challenge-1', evaluator: 'INTERNAL' }),
-        }));
-      };
-
-      it('reads aiEvaluator=LLM query param and passes it as intention to the rubric tab', () => {
-        internalEvaluator();
-        params.next(
-          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
-        );
-        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        expect(fixture.componentInstance.evaluatorIntention()).toBe('LLM');
-
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-        TestBed.tick();
-        fixture.detectChanges();
-
-        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
-          .componentInstance as RubricAuthoringTabComponent;
-        expect(tab.evaluatorIntention()).toBe('LLM');
-        // The intention asks for the cost confirmation; nothing is prepared before it.
-        expect(tab.costOpen()).toBe(true);
-        expect(tab.preparingLlm()).toBe(false);
-      });
-
-      it('ignores intention when the course cohort does not allow AI', () => {
-        params.next(
-          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
-        );
-        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: false }));
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        expect(fixture.componentInstance.evaluatorIntention()).toBe('LLM');
-
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-        TestBed.tick();
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
-
-        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
-          .componentInstance as RubricAuthoringTabComponent;
-        expect(tab.aiEnabled()).toBe(false);
-        expect(tab.preparingLlm()).toBe(false);
-      });
-
-      it('asks once per load and keeps INTERNAL when the teacher cancels', () => {
-        internalEvaluator();
-        params.next(
-          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
-        );
-        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-        TestBed.tick();
-        fixture.detectChanges();
-
-        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
-          .componentInstance as RubricAuthoringTabComponent;
-        expect(tab.costOpen()).toBe(true);
-
-        tab.cancelLlm();
-        fixture.detectChanges();
-        expect(tab.costOpen()).toBe(false);
-        expect(tab.preparingLlm()).toBe(false);
-        expect(tab.selection()).toBe('INTERNAL');
-
-        // Navigating back and forth between tabs does not ask again
-        fixture.componentInstance.selectTab('content');
-        fixture.detectChanges();
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-
-        expect(tab.costOpen()).toBe(false);
-        expect(tab.preparingLlm()).toBe(false);
-        expect(tab.selection()).toBe('INTERNAL');
-      });
-
-      it('does not set intention and maintains default behavior without query param', () => {
-        params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        expect(fixture.componentInstance.evaluatorIntention()).toBeUndefined();
-
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-        TestBed.tick();
-        fixture.detectChanges();
-
-        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
-          .componentInstance as RubricAuthoringTabComponent;
-        expect(tab.evaluatorIntention()).toBeUndefined();
-        expect(tab.preparingLlm()).toBe(false);
-        expect(tab.selection()).toBe('INTERNAL');
-      });
-    });
-  });
-
-  describe('calibration write permission', () => {
-    const membership = (courseCohortId: string, canWrite: boolean): unknown => ({
-      courseCohortId,
-      role: canWrite ? 'PROFESSOR' : 'PROFESSOR_READ_ONLY',
-      canRead: true,
-      canWrite,
-    });
-    const openCalibration = (): ChallengeCalibrationPanelComponent => {
-      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([{ path: 'Main.java', content: 'class Main {}' }]);
-      fixture.componentInstance.selectTab('calibration');
-      fixture.detectChanges();
-      TestBed.tick();
-      fixture.detectChanges();
-      return fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent))
-        .componentInstance as ChallengeCalibrationPanelComponent;
-    };
-
-    it('lets a teacher who can write in that course change it', () => {
-      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, true)));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-
-      expect(openCalibration().canWrite()).toBe(true);
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
-    });
-
-    it('keeps a read-only teacher of that course read-only', () => {
-      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, false)));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-
-      expect(openCalibration().canWrite()).toBe(false);
-    });
-
-    it('never uses the membership of another course', () => {
-      memberships.getMembership.mockReturnValue(of(membership('other-course', true)));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-
-      expect(openCalibration().canWrite()).toBe(false);
-    });
-
-    it('without a membership record, follows the teacher role in the course like the course page', () => {
-      memberships.getMembership.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 404 })),
-      );
-      coursesApi.getCohortById.mockReturnValue(
-        of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR' }),
-      );
-      expect(openCalibration().canWrite()).toBe(true);
-
-      coursesApi.getCohortById.mockReturnValue(
-        of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR_READ_ONLY' }),
-      );
-      expect(openCalibration().canWrite()).toBe(false);
-    });
-
-    it('is read-only in an archived course, and while the permission cannot be read', () => {
-      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, true)));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ARCHIVED' }));
-      expect(openCalibration().canWrite()).toBe(false);
-
-      memberships.getMembership.mockReturnValue(throwError(() => new Error('down')));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-      expect(openCalibration().canWrite()).toBe(false);
-    });
-  });
-
-  it('keeps the calibration panel mounted when the teacher switches tabs', () => {
-    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-    render([{ path: 'Main.java', content: 'class Main {}' }]);
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-    const before = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
-
-    fixture.componentInstance.selectTab('content');
-    fixture.detectChanges();
-    const hidden = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
-    expect(hidden.componentInstance).toBe(before.componentInstance);
-    expect((hidden.nativeElement as HTMLElement).closest('section')!.hidden).toBe(true);
-
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-    const after = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
-    expect(after.componentInstance).toBe(before.componentInstance);
-  });
-
-  it('explains the tab when the challenge has no course at all', () => {
-    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-    render([{ path: 'Main.java', content: 'class Main {}' }]);
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('app-challenge-calibration-panel')).toBeNull();
-    expect(host.querySelector('.calibration-no-course')).not.toBeNull();
-    expect(fixture.componentInstance.calibrationCourseId()).toBeNull();
-  });
-
   it('uses the challenge cohort when the URL carries no course', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     api.challenge.hasValue = (): boolean => true;
@@ -4031,6 +4243,93 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.calibrationCourseId()).toBe(COHORT_ID);
+  });
+
+  it('takes every AI option away when the node was configured without AI', () => {
+    params.next(
+      convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, usesAi: 'false' }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    expect(fixture.componentInstance.copilotOffered()).toBe(false);
+    expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).toBeNull();
+  });
+
+  it('keeps the AI options when the node was configured with AI', () => {
+    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, usesAi: 'true' }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    expect(fixture.componentInstance.copilotOffered()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).not.toBeNull();
+  });
+
+  it('offers no AI criteria when the Evaluator was left unchecked at creation', () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        usesAi: 'true',
+        aiEvaluator: 'INTERNAL',
+      }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    // The Tutor and the copilot are separate choices and stay on offer.
+    expect(fixture.componentInstance.copilotOffered()).toBe(true);
+  });
+
+  describe('exit guard with a saved prompt pending', () => {
+    const planState = (
+      overrides: Partial<Record<'isLoading' | 'error' | 'hasValue' | 'value', unknown>>,
+    ): unknown => ({
+      isLoading: () => false,
+      error: () => undefined,
+      hasValue: () => true,
+      value: () => ({ pendingPromptItemIds: [] }),
+      ...overrides,
+    });
+    const open = (state: unknown): TemplateAuthoringV2PageComponent => {
+      gradingPlanOn = true;
+      savedPlanState = state;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      return fixture.componentInstance;
+    };
+
+    afterEach(() => {
+      gradingPlanOn = false;
+      savedPlanState = undefined;
+    });
+
+    it('blocks leaving from Content when the saved plan has a prompt waiting, without opening Rubric', () => {
+      const page = open(planState({ value: () => ({ pendingPromptItemIds: ['design'] }) }));
+      expect(page.activeTab()).toBe('content');
+      expect(page.exitBlocked()).toBe(true);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page.cancelHeader();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(page.canLeave('/challenges')).toBe(false);
+    });
+
+    it('holds the exit while the saved plan is still being read', () => {
+      expect(open(planState({ isLoading: () => true, hasValue: () => false })).exitBlocked()).toBe(
+        true,
+      );
+    });
+
+    it('does not trap the professor when the saved plan cannot be read', () => {
+      const page = open(planState({ error: () => new Error('down'), hasValue: () => false }));
+      expect(page.exitBlocked()).toBe(false);
+    });
+
+    it('lets the professor leave when nothing is pending', () => {
+      expect(open(planState({})).exitBlocked()).toBe(false);
+    });
   });
 
   it('ignores unknown tab ids', () => {
@@ -4073,11 +4372,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     render([{ path: 'Main.java', content: 'class Main {}' }]);
 
     const tabIdsWithout = fixture.componentInstance.tabItems().map(tab => tab.id);
-    expect(tabIdsWithout).toEqual(['content', 'rubric', 'calibration']);
+    expect(tabIdsWithout).toEqual(['content', 'rubric']);
 
     canConfigureAutoGrading.set(true);
     const tabIdsWith = fixture.componentInstance.tabItems().map(tab => tab.id);
-    expect(tabIdsWith).toEqual(['content', 'execution', 'rubric', 'calibration']);
+    expect(tabIdsWith).toEqual(['content', 'execution', 'rubric']);
   });
 
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
@@ -4149,12 +4448,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       const save = host.querySelector<HTMLButtonElement>('.save-button')!;
-      const tooltipHost = host.querySelector<HTMLElement>('.action-group-save generic-tooltip');
+      const tooltipHost = save.closest<HTMLElement>('generic-tooltip');
 
       expect(tooltipHost).not.toBeNull();
+      expect(tooltipHost?.closest('.action-group-save')).not.toBeNull();
+      if (!tooltipHost) throw new Error('Expected the Save tooltip');
       expect(save.closest('generic-tooltip')).toBe(tooltipHost);
       expect(save.disabled).toBe(false);
-      expect(save.getAttribute('aria-disabled')).toBe('true');
       expect(save.hasAttribute('title')).toBe(false);
       expect(host.querySelector('#save-hint')).toBeNull();
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
@@ -4173,12 +4473,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       expect(tooltipOf(tooltipHost)).toBeNull();
 
-      tooltipHost!.dispatchEvent(new MouseEvent('mouseenter'));
+      tooltipHost.dispatchEvent(new MouseEvent('mouseenter'));
       fixture.detectChanges();
       expect(tooltipOf(tooltipHost)?.textContent).toContain('Sumá 10 puntos');
 
       save.click();
+      fixture.detectChanges();
       expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(document.body.querySelector('.tpi-popover-panel')).toBeNull();
     } finally {
       autoGradingCanSaveSignal.set(true);
       autoGradingSaveReasonSignal.set(null);
@@ -4226,8 +4528,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(gradingDraft?.content).toContain('name: Public Suites');
     expect(fixture.componentInstance.isDirty()).toBe(true);
 
-    fixture.componentInstance.save();
-    expect(api.syncTemplate).toHaveBeenCalledWith(
+    saveWithPrompt();
+    expectSynced(
       [
         { path: 'tests/grading.yml', content: gradingDraft!.content },
         { path: 'Main.java', content: 'class Main {}' },
@@ -4250,8 +4552,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
 
       expect(fixture.componentInstance.canSave()).toBe(false);
-      const save = host.querySelector<HTMLButtonElement>('.save-button')!;
-      expect(save.getAttribute('aria-disabled')).toBe('true');
+      const save = host.querySelector<HTMLButtonElement>('button.save-button')!;
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
       save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
@@ -4286,11 +4587,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.canSave()).toBe(true);
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
-      const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+      const save = host.querySelector<HTMLButtonElement>(
+        '.action-group-save generic-popover > button',
+      )!;
       save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
       expect(tooltipOf(save)).toBeNull();
-      fixture.componentInstance.saveHeader();
+      saveWithPrompt();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
     } finally {
       autoGradingCanSaveSignal.set(true);
@@ -4393,6 +4696,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       'Crear archivo',
       'Crear carpeta',
       'Crear a partir de template',
+      'Agregar componente',
       'Cargar desafío de ejemplo',
       'Contraer explorador de archivos',
     ]);
@@ -4401,6 +4705,382 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(button.title).not.toBe('');
       expect(button.querySelector('i.codicon')).not.toBeNull();
     }
+  });
+
+  describe('add component', () => {
+    const intent = {
+      technologyId: 'angular',
+      function: 'FRONTEND' as const,
+      name: 'web-2',
+      rootPath: 'components/web-2',
+    };
+    const COMPOSITION = '.tpi/composition.json';
+    const preview = (answer: unknown): ComponentAddStore => {
+      const store = fixture.componentInstance.componentAdd;
+      vi.spyOn(store, 'preview').mockReturnValue(of(answer as ScaffoldPreviewWire));
+      vi.spyOn(fixture.componentInstance, 'componentAddUnavailable').mockReturnValue(null);
+      vi.spyOn(store, 'refresh').mockImplementation(() => undefined);
+      return store;
+    };
+
+    it('merges a proposal into the draft without a Git write and keeps the other files', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: COMPOSITION, content: '{}' },
+      ]);
+      preview({
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/web-2/package.json', content: '{}' },
+        ],
+        proposedDeletedPaths: [],
+      });
+      const syncCalls = api.syncTemplate.mock.calls.length;
+
+      fixture.componentInstance.addComponent(intent);
+
+      const files = fixture.componentInstance.draftFiles();
+      expect(files.find(file => file.path === COMPOSITION)?.content).toBe('{"components":2}');
+      expect(files.map(file => file.path)).toContain('components/web-2/package.json');
+      expect(files.find(file => file.path === 'Main.java')?.content).toBe('class Main {}');
+      expect(api.syncTemplate.mock.calls.length).toBe(syncCalls);
+      expect(fixture.componentInstance.componentAddOpen()).toBe(false);
+    });
+
+    describe('first composition of a new draft', () => {
+      const initial = (answer: unknown): { store: ComponentAddStore; first: MockInstance } => {
+        const store = preview({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: 'components/web-2/package.json', content: '{}' }],
+        });
+        vi.spyOn(store, 'needsInitial').mockReturnValue(true);
+        const first = vi
+          .spyOn(store, 'initialPreview')
+          .mockReturnValue(of(answer as ScaffoldPreviewWire));
+        return { store, first };
+      };
+
+      it('proposes the composition first, then previews the component against the updated draft', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store, first } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: COMPOSITION, content: '{"components":1}' }],
+        });
+        const syncCalls = api.syncTemplate.mock.calls.length;
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(first).toHaveBeenCalledTimes(1);
+        const draftSeenByScaffold = vi.mocked(store.preview).mock.calls[0][2];
+        expect(draftSeenByScaffold.find(file => file.path === COMPOSITION)?.content).toBe(
+          '{"components":1}',
+        );
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+          'components/web-2/package.json',
+        );
+        expect(api.syncTemplate.mock.calls.length).toBe(syncCalls);
+      });
+
+      it('never calls the scaffold preview and keeps the draft when the backend refuses a legacy draft', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store } = initial({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'COMPOSITION_ABSENT_LEGACY', repairable: false }],
+        });
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'Main.java',
+        ]);
+        expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(
+          'error',
+          expect.any(String),
+          expect.stringContaining('diseño original'),
+          8000,
+        );
+      });
+
+      it('explains a stack the first composition cannot represent and keeps the draft', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store } = initial({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'STACK_NOT_REPRESENTABLE', repairable: false }],
+        });
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'Main.java',
+        ]);
+        expect(toast.show).toHaveBeenCalledWith(
+          'error',
+          expect.any(String),
+          expect.stringContaining('no se puede describir como componentes'),
+          8000,
+        );
+      });
+
+      it('rebases on a stale baseline before the first composition and leaves the dialog open', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        fixture.componentInstance.openComponentAdd();
+        const { store } = initial({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'BASELINE_STALE', repairable: true }],
+        });
+        const verify = vi
+          .spyOn(fixture.componentInstance, 'verifyBaseline')
+          .mockImplementation(() => undefined);
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(verify).toHaveBeenCalled();
+        expect(store.refresh).toHaveBeenCalled();
+        expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'Main.java',
+        ]);
+      });
+
+      it('asks for the first composition once and builds the next add on the unsaved copy', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store, first } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: COMPOSITION, content: '{"components":1}' }],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+        vi.mocked(store.preview).mockReturnValue(
+          of({
+            status: 'PROPOSED',
+            proposedFiles: [
+              { path: COMPOSITION, content: '{"components":2}' },
+              { path: 'components/api-2/pom.xml', content: '<project/>' },
+            ],
+          } as ScaffoldPreviewWire),
+        );
+        fixture.componentInstance.addComponent({
+          ...intent,
+          technologyId: 'java',
+          function: 'BACKEND',
+          name: 'api-2',
+          rootPath: 'components/api-2',
+        });
+
+        // The backend still reads ABSENT until the save, but the draft already carries the document.
+        expect(store.needsInitial()).toBe(true);
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(store.preview).toHaveBeenCalledTimes(2);
+        const secondDraft = vi.mocked(store.preview).mock.calls[1][2];
+        expect(secondDraft.find(file => file.path === COMPOSITION)?.content).toBe(
+          '{"components":1}',
+        );
+        const files = fixture.componentInstance.draftFiles();
+        expect(files.find(file => file.path === COMPOSITION)?.content).toBe('{"components":2}');
+        expect(files.map(file => file.path)).toContain('components/api-2/pom.xml');
+      });
+
+      it('never overwrites a draft file with other content and asks for no component', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'tests/composition-evaluation.json', content: 'mine' },
+        ]);
+        fixture.componentInstance.openComponentAdd();
+        const { store } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":1}' },
+            { path: 'tests/composition-evaluation.json', content: 'theirs' },
+          ],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.draftFiles()).toEqual([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'tests/composition-evaluation.json', content: 'mine' },
+        ]);
+        expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(
+          'error',
+          expect.any(String),
+          expect.stringContaining('No se cambió nada'),
+          8000,
+        );
+      });
+
+      it('keeps a draft file the first composition proposes with the same content', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'tests/composition-evaluation.json', content: '{}' }]);
+        const { store } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":1}' },
+            { path: 'tests/composition-evaluation.json', content: '{}' },
+          ],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).toHaveBeenCalledTimes(1);
+        expect(
+          fixture.componentInstance
+            .draftFiles()
+            .filter(file => file.path === 'tests/composition-evaluation.json'),
+        ).toEqual([{ path: 'tests/composition-evaluation.json', content: '{}' }]);
+      });
+
+      it('skips the initial preview for a composition that already exists', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: COMPOSITION, content: '{}' }]);
+        const store = preview({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: 'x/y', content: '' }],
+        });
+        vi.spyOn(store, 'needsInitial').mockReturnValue(false);
+        const first = vi.spyOn(store, 'initialPreview');
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(first).not.toHaveBeenCalled();
+      });
+    });
+
+    it('never overwrites a draft file other than the composition', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'components/web-2/package.json', content: 'mine' },
+      ]);
+      fixture.componentInstance.openComponentAdd();
+      preview({
+        status: 'PROPOSED',
+        proposedFiles: [{ path: 'components/web-2/package.json', content: 'theirs' }],
+      });
+
+      fixture.componentInstance.addComponent(intent);
+
+      expect(
+        fixture.componentInstance.draftFiles().find(file => file.path.endsWith('package.json'))
+          ?.content,
+      ).toBe('mine');
+      expect(fixture.componentInstance.componentAddDiagnostics()).toEqual([
+        { code: 'PATH_EXISTS', field: 'rootPath' },
+      ]);
+    });
+
+    describe('a response that arrives late', () => {
+      const proposal = {
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/web-2/package.json', content: '{}' },
+        ],
+        proposedDeletedPaths: [],
+      } as unknown as ScaffoldPreviewWire;
+      const deferred = (): Subject<ScaffoldPreviewWire> => {
+        const pending = new Subject<ScaffoldPreviewWire>();
+        const store = fixture.componentInstance.componentAdd;
+        vi.spyOn(store, 'preview').mockReturnValue(pending);
+        vi.spyOn(fixture.componentInstance, 'componentAddUnavailable').mockReturnValue(null);
+        return pending;
+      };
+
+      it('is ignored after the challenge changes, which also resets the dialog and busy state', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION, content: '{}' },
+        ]);
+        const pending = deferred();
+        fixture.componentInstance.openComponentAdd();
+        fixture.componentInstance.addComponent(intent);
+        expect(fixture.componentInstance.componentAddBusy()).toBe(true);
+
+        fixture.componentRef.setInput('challengeId', 'challenge-2');
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+        expect(fixture.componentInstance.componentAddOpen()).toBe(false);
+        expect(pending.observed).toBe(false);
+
+        pending.next(proposal);
+
+        const paths = fixture.componentInstance.draftFiles().map(file => file.path);
+        expect(paths).not.toContain('components/web-2/package.json');
+        expect(
+          fixture.componentInstance.draftFiles().find(f => f.path === COMPOSITION)?.content,
+        ).toBe('{}');
+        expect(toast.show).not.toHaveBeenCalledWith(
+          'success',
+          expect.any(String),
+          expect.any(String),
+          expect.any(Number),
+        );
+      });
+
+      it('is discarded when the draft composition changed after the request', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION, content: '{}' },
+        ]);
+        const pending = deferred();
+        fixture.componentInstance.openComponentAdd();
+        fixture.componentInstance.addComponent(intent);
+
+        fixture.componentInstance.draftFiles.update(files =>
+          files.map(file =>
+            file.path === COMPOSITION ? { ...file, content: '{"newer":1}' } : file,
+          ),
+        );
+        pending.next(proposal);
+
+        const files = fixture.componentInstance.draftFiles();
+        expect(files.find(file => file.path === COMPOSITION)?.content).toBe('{"newer":1}');
+        expect(files.map(file => file.path)).not.toContain('components/web-2/package.json');
+        expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+        expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          expect.stringContaining('borrador cambió'),
+          8000,
+        );
+      });
+    });
+
+    it('keeps the draft and the dialog when the preview is rejected, and rebases on a stale baseline', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.openComponentAdd();
+      const store = preview({
+        status: 'REJECTED',
+        diagnostics: [{ code: 'BASELINE_STALE', repairable: true }],
+      });
+      const verify = vi
+        .spyOn(fixture.componentInstance, 'verifyBaseline')
+        .mockImplementation(() => undefined);
+
+      fixture.componentInstance.addComponent(intent);
+
+      expect(verify).toHaveBeenCalled();
+      expect(store.refresh).toHaveBeenCalled();
+      expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual(['Main.java']);
+      expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+      expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+    });
   });
 
   describe('sample challenge button', () => {
@@ -4850,6 +5530,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           provideSpanishI18n(),
+          provideChallengeRetestStub(),
           {
             provide: ActivatedRoute,
             useValue: {
@@ -5313,7 +5994,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(page.copilotOpen()).toBe(false);
-      expect(page.calibrationVisited()).toBe(false);
       expect(page.copilotGateReason()).toContain('Esperá');
       expect(page.copilotGateReason()).not.toContain('No tenés permiso');
       expect(page.copilotEnabled()).toBe(false);
@@ -6288,9 +6968,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('[data-testid="copilot-central-diff"]')).toBeNull();
       expect(api.syncTemplate).not.toHaveBeenCalled();
 
-      host.querySelector<HTMLElement>('[data-testid="action-group-save"] .save-button')!.click();
+      saveWithPrompt();
       await vi.waitFor(() => expect(api.syncTemplate).toHaveBeenCalledTimes(1));
-      expect(api.syncTemplate).toHaveBeenCalledWith(
+      expectSynced(
         [
           { path: 'Main.java', content: AFTER },
           { path: 'src/main/a_B.java', content: 'class Nueva {}' },
@@ -7456,7 +8136,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page.editContent('class Main { int value; }');
       loading.set(true);
 
-      page.save();
+      saveWithPrompt();
 
       expect(api.challenge.reload).toHaveBeenCalledTimes(1);
       expect(page.copilotMetadataRefreshing()).toBe(true);
@@ -7500,12 +8180,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       await page.acceptCopilotProposal(['Old.java']);
       expect(api.syncTemplate).not.toHaveBeenCalled();
 
-      page.save();
+      saveWithPrompt();
 
-      expect(api.syncTemplate).toHaveBeenCalledWith(
-        [{ path: 'Main.java', content: MAIN }],
-        ['Old.java'],
-      );
+      expectSynced([{ path: 'Main.java', content: MAIN }], ['Old.java']);
     });
   });
 });

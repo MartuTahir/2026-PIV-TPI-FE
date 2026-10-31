@@ -3,6 +3,7 @@ import { Injectable, type Signal, inject, signal } from '@angular/core';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { joinedPersonName } from './person-name';
 
 /** A person the chat directory knows, as `GET /chat/directory/people` names them. */
@@ -24,6 +25,16 @@ function idKey(id: string | null | undefined): string {
   return id?.trim().toLowerCase() ?? '';
 }
 
+/**
+ * Whether a failed lookup is worth asking again later: the network failed (status 0, or no HTTP
+ * status at all) or the server did (5xx). A 4xx answers the same way every time, so asking again
+ * would only repeat the same failure.
+ */
+function isRetryable(error: unknown): boolean {
+  const status = httpStatusOf(error);
+  return status === null || status === 0 || status >= 500;
+}
+
 /** Name to show for a directory entry: first and last names, else its full name, else null. */
 function displayNameOf(person: ChatPersonName): string | null {
   return (
@@ -41,7 +52,11 @@ function displayNameOf(person: ChatPersonName): string | null {
  *
  * Only entries that carry a real name are kept: an entry without one, or an id the response leaves
  * out, stays unnamed so callers keep their own fallback (the public profile, the roster) instead of
- * a placeholder. A failed request is optional: its ids are forgotten so a later call asks again.
+ * a placeholder. A failed request is optional and never toasts: callers keep their fallback. Its ids
+ * are forgotten, so a later call asks again, only when the network or the server failed (status 0
+ * or 5xx). After a 4xx (for example a role the directory does not answer) they stay asked and are
+ * not requested again in this session: the effects that call {@link request} would otherwise send
+ * the same failing request every time the chat or the bell renders.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatPeopleNamesService {
@@ -95,7 +110,9 @@ export class ChatPeopleNamesService {
       })
       .subscribe({
         next: people => this.remember(ids, Array.isArray(people) ? people : []),
-        error: () => ids.forEach(id => this.asked.delete(id)),
+        error: (error: unknown) => {
+          if (isRetryable(error)) ids.forEach(id => this.asked.delete(id));
+        },
       });
   }
 

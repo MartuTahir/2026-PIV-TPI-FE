@@ -1673,11 +1673,12 @@ describe('ChallengeListPageComponent', () => {
       expect(page.selectedQuizEdit()).toBeNull();
     });
 
-    it('opens the composer on the quiz of the challenge and comes back to the catalog', () => {
+    it('opens the composer on the quiz of the challenge and comes back to the courses', () => {
       page.openQuestionsEditor(theoretical);
 
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'quiz-1'], {
-        queryParams: { edit: 1, returnUrl: '/challenges' },
+        // No course in the list's filter: the router drops a null, so the composer decides by role.
+        queryParams: { edit: 1, returnUrl: '/courses', courseCohortId: null },
       });
     });
   });

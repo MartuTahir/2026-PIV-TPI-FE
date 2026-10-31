@@ -38,6 +38,7 @@ function configure(providers: unknown[] = []): void {
           hasAnyRole: (): boolean => true,
           isAdmin: (): boolean => true,
           userId: signal<string | null>(null),
+          organizationId: (): string => 'org-tup',
         },
       },
       ...(providers as never[]),
@@ -160,6 +161,7 @@ describe('BackofficeShellComponent', () => {
         'Funcionalidades',
         'Evolución del costo',
         'Consumo por curso',
+        'Créditos',
         'Sistemas',
       ]);
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
@@ -171,6 +173,7 @@ describe('BackofficeShellComponent', () => {
       expect(tabButtons(host).map(tabName)).toEqual([
         'Proveedores LLM',
         'Modelos LLM',
+        'Golden set institucional',
         'Calibración',
       ]);
     });
@@ -213,6 +216,7 @@ describe('BackofficeShellComponent', () => {
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes('GESTOR'),
             isAdmin: (): boolean => false,
             userId: signal<string | null>(null),
+            organizationId: (): string => 'org-tup',
           },
         },
       ]);
@@ -229,8 +233,32 @@ describe('BackofficeShellComponent', () => {
       TestBed.inject(HttpTestingController).expectNone(() => true);
     });
 
+    it('reads the source freshness and the alerts for an organization ADMIN', () => {
+      configure([
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: (): Role[] => ['ADMIN'],
+            hasAnyRole: (allowed: Role[]): boolean => allowed.includes('ADMIN'),
+            isAdmin: (): boolean => true,
+            userId: signal<string | null>(null),
+            organizationId: (): string => 'org-tup',
+          },
+        },
+      ]);
+      const shell = TestBed.createComponent(BackofficeShellComponent);
+      shell.detectChanges();
+
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(request => request.url.includes('freshness')).flush([]);
+      http.expectOne(request => request.url.includes('alerts')).flush([]);
+    });
+
     it('shows the teacher panel on its own capability, without the governance sections', async () => {
-      const { host } = await renderAt('/admin/reports/teacher', [allowing(['viewTeacherPanel'])]);
+      // The menu (and the breadcrumb built from it) only names the Backoffice to who can open it.
+      const { host } = await renderAt('/admin/reports/teacher', [
+        allowing(['openBackoffice', 'openTeacherPanel']),
+      ]);
 
       // A lone section needs no tab to be chosen: the top bar breadcrumb already says where the user is.
       expect(tabButtons(host)).toEqual([]);
@@ -239,8 +267,10 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
-      // Parameters and system settings need editGlobalConfig, so the terms are left alone.
-      const { host } = await renderAt('/admin/legal/terms', [allowing(['manageTerms'])]);
+      // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
+      const { host } = await renderAt('/admin/legal/terms', [
+        allowing(['openBackoffice', 'manageTerms']),
+      ]);
 
       expect(tabButtons(host)).toEqual([]);
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
@@ -262,6 +292,14 @@ describe('BackofficeShellComponent', () => {
       expect(tabButtons(host).every(tab => tab.getAttribute('href')?.startsWith('/admin'))).toBe(
         true,
       );
+    });
+
+    it('keeps the active organization slug on every section link', async () => {
+      const { host } = await renderAt('/o/tup/admin/users', [allowing('all')]);
+
+      const links = tabButtons(host).map(tab => tab.getAttribute('href'));
+      expect(links.length).toBeGreaterThan(1);
+      expect(links.every(link => link?.startsWith('/o/tup/admin/'))).toBe(true);
     });
 
     it('goes to a section when its tab is clicked', async () => {
@@ -417,6 +455,11 @@ describe('BackofficeShellComponent', () => {
       expect(matchScreen('/admin/parameters/%E0%A4%A/history', segments)).toBe('%E0%A4%A');
       expect(matchScreen('/admin/parameters/PAR%2D01/history', segments)).toBe('PAR-01');
       expect(matchScreen('/admin/alerts', segments)).toBeNull();
+    });
+
+    it('names the GoldenSet section once on its list page', async () => {
+      const { shell } = await openAt('/admin/llm/golden-set/cases');
+      expect(trail(shell)).toBe('IA / Golden set institucional');
     });
 
     it('keeps the calibration section as the parent of its runs', async () => {

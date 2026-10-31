@@ -47,7 +47,7 @@ describe('shared market header', () => {
     accountResponse: 'ok' | 'error' = 'ok',
   ): Promise<{ fixture: ComponentFixture<MarketHeaderComponent>; element: HTMLElement }> {
     await TestBed.inject(Router).navigateByUrl(
-      '/marketplace/course/c-1' + (section ? '/' + section : ''),
+      '/courses/c-1/market' + (section ? '/' + section : ''),
     );
     const fixture = TestBed.createComponent(MarketHeaderComponent);
     fixture.componentRef.setInput('courseId', 'c-1');
@@ -81,11 +81,11 @@ describe('shared market header', () => {
           link.getAttribute('href'),
         ),
       ).toEqual([
-        '/marketplace/course/c-1',
-        '/marketplace/course/c-1/catalog',
-        '/marketplace/course/c-1/auctions',
-        '/marketplace/course/c-1/goals',
-        '/marketplace/course/c-1/chests',
+        '/courses/c-1/market',
+        '/courses/c-1/market/catalog',
+        '/courses/c-1/market/auctions',
+        '/courses/c-1/market/goals',
+        '/courses/c-1/market/chests',
       ]);
 
       // The shop reloads this very account after a final order status: the header follows.
@@ -104,6 +104,18 @@ describe('shared market header', () => {
     expect(data.walletOf('c-1')).toEqual({ available: 75, reserved: 20 });
     expect(data.walletOf('c-2')).toBeUndefined();
     http.expectNone(ACCOUNT_URL);
+  });
+
+  it.each([
+    ['/courses/c-1/market', 'showcase'],
+    ['/courses/c-1/market/offers/7', 'catalog'],
+    ['/o/tup/courses/c-1/market/auctions/a-9', 'auctions'],
+    ['/o/tup/courses/c-1/market?tab=x', 'showcase'],
+  ])('marks the tab of %s as %s, with or without an organisation prefix', async (url, id) => {
+    const { fixture } = await render('', false);
+    await TestBed.inject(Router).navigateByUrl(url);
+    const header = fixture.componentInstance as unknown as { activeSection(): string };
+    expect(header.activeSection()).toBe(id);
   });
 
   it('shows no wallet to staff and never asks Accounting', async () => {

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,6 +31,7 @@ import {
   GenericIcon,
   GenericPagination,
   GenericSectionCard,
+  GenericText,
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption, ItemSlotState } from '@2026-p4-fe/ui';
 
@@ -136,6 +138,8 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
 @Component({
   selector: 'app-economy-inventory',
   imports: [
+    NgTemplateOutlet,
+    GenericText,
     AnnouncePaginationDirective,
     TPipe,
     CdkConnectedOverlay,
@@ -161,6 +165,8 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
 })
 export class EconomyInventoryComponent {
   readonly course = input.required<CourseAccounting>();
+  /** Menu projection: suitcase above a compact catalog of the available units. */
+  readonly menuLayout = input(false);
   /** True while the page is saving the last selection. */
   readonly saving = input(false);
   /** Key of the message about the last save, when it did not go through. */

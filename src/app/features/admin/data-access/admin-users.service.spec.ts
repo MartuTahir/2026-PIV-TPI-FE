@@ -110,6 +110,8 @@ describe('AdminUsersService (wire contract)', () => {
       two_factor_code: '123456',
       username_confirmation: 'ana',
     });
+    // The delete modal explains every failure itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(null);
   });
 
@@ -122,6 +124,8 @@ describe('AdminUsersService (wire contract)', () => {
     const req = controller.expectOne(r => r.method === 'PATCH');
     expect(req.request.url).toBe(API.userRole('u-1'));
     expect(req.request.body).toEqual({ role: 'PROFESSOR' });
+    // The role drawer explains every failure itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ id: 'u-1', first_names: 'Ana', last_names: 'Paz', account_status: 'ACTIVE' });
 
     expect(accountStatus).toBe('ACTIVE');
@@ -140,6 +144,8 @@ describe('AdminUsersService (wire contract)', () => {
 
     const req = controller.expectOne(r => r.method === 'POST' && r.url === API.whitelist);
     expect(req.request.body).toEqual({ email: 'p@utn.edu.ar', role: 'PROFESSOR' });
+    // The new user drawer and the whitelist page explain every failure themselves.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ id: 'w-1' });
   });
 
@@ -207,6 +213,17 @@ describe('AdminUsersService (wire contract)', () => {
     const req = controller.expectOne(r => r.method === 'PATCH');
     expect(req.request.url).toBe(API.whitelistRequestById('w-1'));
     expect(req.request.body).toEqual({ approve: false, rejection_reason: 'duplicate' });
+    // The whitelist page words the failure in its own toast.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null);
+  });
+
+  it('removes a whitelist entry without a global toast, the page words the failure', () => {
+    service.removeWhitelistEntry('w-1').subscribe();
+
+    const req = controller.expectOne(r => r.method === 'DELETE');
+    expect(req.request.url).toBe(`${API.whitelist}/w-1`);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(null);
   });
 });
@@ -336,6 +353,8 @@ describe('AdminUsersService · whitelist request contract', () => {
     service.listWhitelistRequests().subscribe(value => (response = value));
     const request = http.expectOne('/api/users/whitelist/requests');
     expect(request.request.method).toBe('GET');
+    // The page shows its own callout, so the interceptor must not toast the same failure.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush([
       {
         id: 'request-1',

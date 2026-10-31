@@ -202,8 +202,26 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     });
     flushHistory();
     await settle();
-    expect(text()).toContain('Cuenta sin inicializar');
+    // In a course that limits, the account opens on its own on the first AI use: not a block.
+    expect(text()).toContain('Se activa en el primer uso');
+    expect(text()).toContain('se abre sola');
     expect(text()).not.toContain('No se pudieron cargar');
+  });
+  it('says nothing about opening the account in a course without credit limits', async () => {
+    tick();
+    request(DETAIL).flush({
+      ...student,
+      availability: {
+        ...student.availability,
+        budget_mode: 'OFF',
+        initialization_status: 'UNINITIALIZED',
+        status: 'NOT_ENFORCED',
+      },
+    });
+    flushHistory();
+    await settle();
+    expect(text()).toContain('Sin límite de créditos');
+    expect(text()).not.toContain('todavía no se abrió');
   });
   it('shows denied access without a retry and never exposes server detail', async () => {
     tick();

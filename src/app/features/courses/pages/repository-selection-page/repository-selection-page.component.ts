@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
   Injector,
   afterNextRender,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -23,11 +25,11 @@ import {
   GenericPageLoading,
   GenericTabItem,
   GenericTabs,
-  ToastService,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
@@ -68,11 +70,16 @@ const PRIVATE_REPOSITORY_CODES: readonly string[] = [
 
 type BoardTab = 'chosen' | 'student';
 
+/** Marks, in the pending exit, that the way out is closing the drawer, not a route. */
+const EMBEDDED_EXIT = '#embedded';
+
 /**
  * "Repositorio de GitHub" of a section: the professor points to a repository, sees its whole tree,
  * checks what students may see and publishes only that. With `contentId` it changes what a
  * published repository shows, at the commit it is pinned to. Nothing is created or changed until
- * the professor confirms; the token of a private repository lives only in this page.
+ * the professor confirms; the token of a private repository lives only in this page. Without
+ * `sectionId` the repository belongs to the course itself, as the materials of a unit that exists
+ * only in its roadmap.
  */
 @Component({
   selector: 'app-repository-selection-page',
@@ -86,13 +93,17 @@ type BoardTab = 'chosen' | 'student';
     GenericPageLoading,
     GenericTabs,
     HelpHintComponent,
+    NgTemplateOutlet,
     PageComponent,
     RepositoryTreePickerComponent,
     TPipe,
   ],
   templateUrl: './repository-selection-page.component.html',
   styleUrl: './repository-selection-page.component.css',
-  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+    '[class.embedded]': 'embedded()',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RepositorySelectionPageComponent implements LeaveConfirmable {
@@ -106,10 +117,15 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly sectionId = input<string>();
+  readonly cohortId = input<string>();
   /** The published repository to change; absent to publish a new one. */
   readonly contentId = input<string>();
   /** The page the professor came from, to go back to it. */
   readonly returnUrl = input<string>();
+  /** Shown inside a drawer of the course page: it closes itself instead of navigating away. */
+  readonly embedded = input(false);
+  /** The panel is done (published, saved or discarded): the host closes the drawer. */
+  readonly finished = output<void>();
 
   /** Help button beside the page title: what the page does and that nothing changes until confirmed. */
   protected readonly helpTopic: HelpTopic = {
@@ -127,14 +143,22 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
+  /** Course the repository is published in: its section's, or the route's when it has no section. */
+  private readonly courseCohortId = computed(() =>
+    this.sectionId() ? this.section()?.courseCohortId : this.cohortId(),
+  );
   readonly canWrite = this.facade.canWrite;
   readonly editing = computed(() => !!this.contentId());
 
-  /** The section's materials, only to find the repository being changed. */
-  private readonly sectionContents = this.contents.listSectionContents(
-    () => (this.editing() ? this.section()?.courseCohortId : undefined),
+  /** The materials where the repository lives, only to find the one being changed. */
+  private readonly sectionContents = this.contents.listContents(
+    () => (this.editing() ? this.courseCohortId() : undefined),
     () => this.section()?.id,
+    undefined,
+    { quiet: true },
   );
+  /** The repository being changed could not be looked up: the form cannot be shown. */
+  readonly editedLoadFailed = computed(() => this.editing() && !!this.sectionContents.error());
   readonly edited = computed<CourseContent | null>(() => {
     const items = this.sectionContents.hasValue() ? (this.sectionContents.value() ?? []) : [];
     const match = items.find(item => item.id === this.contentId());
@@ -274,15 +298,15 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   /** Reads the whole tree of the repository: the published commit when changing one. */
   loadPreview(): void {
     this.triedToLoad.set(true);
-    const section = this.section();
+    const cohortId = this.courseCohortId();
     const externalUrl = this.editing() ? this.edited()?.externalUrl : this.url().trim();
-    if (!section || !externalUrl || this.urlError() || this.tokenError()) return;
+    if (!cohortId || !externalUrl || this.urlError() || this.tokenError()) return;
     const token = (this.showsToken() ? this.token().trim() : '') || undefined;
     this.loadingPreview.set(true);
     this.previewError.set('');
     const requestedUrl = this.url();
     this.contents
-      .previewRepository(section.courseCohortId, externalUrl, token)
+      .previewRepository(cohortId, externalUrl, token)
       .pipe(finalize(() => this.loadingPreview.set(false)))
       .subscribe({
         next: preview => {
@@ -335,8 +359,8 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
 
   save(): void {
     this.triedToSave.set(true);
-    const section = this.section();
-    if (!section || !this.canSave() || this.titleError()) return;
+    const cohortId = this.courseCohortId();
+    if (!cohortId || !this.canSave() || this.titleError()) return;
     this.saving.set(true);
     this.saveError.set('');
     // Only a repository that asked for it gets the token, as in the preview: a public one never.
@@ -346,7 +370,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     const request: Observable<CourseContent> = contentId
       ? this.contents.updateRepositorySelection(contentId, rules, token)
       : this.contents.publish(
-          section.courseCohortId,
+          cohortId,
           {
             type: 'GITHUB_REPO',
             title: this.title().trim(),
@@ -354,21 +378,20 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
             ...(token ? { repositoryToken: token } : {}),
             includePaths: rules.includePaths,
           },
-          section.id,
+          this.sectionId(),
         );
     request.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.token.set('');
-        this.toast.show(
+        this.toast.success(
           this.i18n.t(
             contentId
               ? 'courses.repositorySelection.updated'
               : 'courses.repositorySelection.published',
           ),
-          { tone: 'success' },
         );
         this.leaveAllowed = true;
-        void this.router.navigateByUrl(this.exitUrl());
+        this.exit();
       },
       error: (error: unknown) =>
         this.saveError.set(this.errorMessage(error, 'courses.repositorySelection.saveError')),
@@ -376,6 +399,33 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   }
 
   cancel(): void {
+    this.requestClose();
+  }
+
+  /** Looks the repository being changed up again after a failed read. */
+  reloadEdited(): void {
+    this.sectionContents.reload();
+  }
+
+  /**
+   * Leaves the panel. A drawer asks first when there is unsaved work (the route guard does it for
+   * the page); either way it ends by going back to where the professor came from.
+   */
+  requestClose(): void {
+    if (this.embedded() && !this.leaveAllowed && this.hasUnsavedChanges()) {
+      this.pendingLeaveUrl = EMBEDDED_EXIT;
+      this.isLeaveConfirmationOpen.set(true);
+      return;
+    }
+    this.exit();
+  }
+
+  /** The panel is done: close the drawer, or navigate back when it is a page. */
+  private exit(): void {
+    if (this.embedded()) {
+      this.finished.emit();
+      return;
+    }
     void this.router.navigateByUrl(this.exitUrl());
   }
 
@@ -393,6 +443,10 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     this.isLeaveConfirmationOpen.set(false);
     if (target === null) return;
     this.leaveAllowed = true;
+    if (target === EMBEDDED_EXIT) {
+      this.finished.emit();
+      return;
+    }
     void this.router.navigateByUrl(target).then(navigated => {
       if (!navigated) this.leaveAllowed = false;
     });
@@ -473,7 +527,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private exitUrl(): string {
     const back = safeReturnUrl(this.returnUrl() ?? null);
     if (back) return back;
-    const cohortId = this.section()?.courseCohortId ?? this.facade.cohort()?.id;
+    const cohortId = this.courseCohortId() ?? this.facade.cohort()?.id;
     return cohortId ? `/courses/${cohortId}/general` : '/courses';
   }
 }

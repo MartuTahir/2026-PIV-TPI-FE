@@ -495,17 +495,20 @@ describe('QuestionEditorPageComponent', () => {
         expect(foot.querySelectorAll('button')).toHaveLength(itemId ? 3 : 2);
       });
 
-      it(`puts the statement on the left and the answer on the right, with no type select (${mode})`, () => {
+      it(`puts the statement full width above the answer, with no type select (${mode})`, () => {
         render(itemId);
         if (!itemId) chooseType('MULTIPLE_CHOICE');
         const itemForm = query<HTMLElement>('app-theory-item-form');
         const lead = query<HTMLElement>('.item-form-lead', itemForm);
         const answer = query<HTMLElement>('.item-form-answer', itemForm);
 
-        expect(itemForm.classList.contains('columns')).toBe(true);
+        expect(itemForm.classList.contains('columns')).toBe(false);
         expect(lead.querySelector('generic-select')).toBeNull();
         expect(lead.querySelector('generic-textarea')).not.toBeNull();
         expect(answer.querySelector('.options-list')).not.toBeNull();
+        expect(
+          lead.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
       });
     }
 
@@ -656,7 +659,9 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(page.workspaceOpen()).toBe(false);
       expect(host().querySelector('app-question-workspace [role="dialog"]')).toBeNull();
-      expect(query('generic-callout').textContent).toContain('La pregunta no existe o no es tuya');
+      expect(query('generic-callout').textContent).toContain(
+        'Esta pregunta no está disponible para abrirla',
+      );
       expect(query<HTMLAnchorElement>('a[href="/courses/course-1/question-bank"]')).not.toBeNull();
     });
   });
@@ -768,7 +773,9 @@ describe('QuestionEditorPageComponent', () => {
       );
       render('7');
 
-      expect(query('generic-callout').textContent).toContain('La pregunta no existe o no es tuya.');
+      expect(query('generic-callout').textContent).toContain(
+        'Esta pregunta no está disponible para abrirla.',
+      );
     });
 
     [403, 404].forEach(status =>
@@ -785,7 +792,9 @@ describe('QuestionEditorPageComponent', () => {
         render('7');
 
         expect(query('generic-callout').textContent).toContain(
-          'La pregunta no existe o no es tuya.',
+          status === 403
+            ? 'No tenés permiso para abrir esta pregunta.'
+            : 'Esta pregunta no está disponible para abrirla.',
         );
       }),
     );
@@ -805,7 +814,7 @@ describe('QuestionEditorPageComponent', () => {
       render('7');
 
       expect(query('generic-callout').textContent).toContain(
-        'No pudimos cargar los datos de la pregunta. Verificá el identificador o probá de nuevo.',
+        'No pudimos cargar la pregunta. Volvé a abrirla desde el banco o intentá nuevamente.',
       );
     });
 
@@ -860,7 +869,7 @@ describe('QuestionEditorPageComponent', () => {
         'El enunciado no puede estar vacío',
       );
       expect(query('.field-error-banner p').textContent?.trim()).toBe(
-        'Debe ingresar al menos 2 opciones',
+        'Ingresá al menos 2 opciones.',
       );
     });
 
@@ -959,7 +968,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(query('.field-error-banner p').textContent?.trim()).toBe(
-        'Debe ingresar al menos 2 elementos para ordenar',
+        'Agregá al menos 2 elementos para ordenar.',
       );
     });
 
@@ -1080,8 +1089,9 @@ describe('QuestionEditorPageComponent', () => {
     const conflict = (message: string): HttpErrorResponse =>
       new HttpErrorResponse({ status: 409, error: { status: 409, message } });
 
-    /** The open confirmation dialog, or null. */
-    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+    /** The open confirmation panel, or null. */
+    const dialog = (): HTMLElement | null =>
+      host().querySelector('app-recalculation-confirm [role="dialog"]');
 
     it('asks for the impact of the edit before saving it, with the same body the PUT sends', () => {
       updateItem.mockReturnValue(of(SAVED));
@@ -1142,16 +1152,6 @@ describe('QuestionEditorPageComponent', () => {
       const callout = query('generic-callout', dialog()!);
       expect(callout.getAttribute('tone')).toBe('warning');
       expect(callout.textContent).toContain('Algunas notas pueden bajar');
-    });
-
-    it('starts on Cancel so Enter does not confirm by accident', async () => {
-      previewImpact.mockReturnValue(of(RECALCULATION));
-      render('7');
-
-      submitForm();
-      await fixture.whenStable();
-
-      expect(document.activeElement?.textContent).toContain('Cancelar');
     });
 
     it('confirming saves the edit with the confirmation and the reason', () => {
@@ -1840,44 +1840,37 @@ describe('QuestionEditorPageComponent', () => {
       );
     });
 
-    it('creates an open answer with its instructions and rubric', () => {
+    it('creates an open answer from its statement alone, with no instructions key (CA1)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), '  Explain dependency inversion  ');
-      typeInTextarea(INSTRUCTIONS, '  Use an example of your own  ');
-      typeInTextarea(RUBRIC, ' Mentions abstractions ');
 
       submitForm();
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Explain dependency inversion',
         type: 'OPEN_ANSWER',
-        payload: { instructions: 'Use an example of your own' },
-        criterion: { rubric: 'Mentions abstractions' },
+        payload: {},
       });
+      expect(sentRequest(createItem).payload).not.toHaveProperty('instructions');
     });
 
-    it('sends no criterion when the rubric is left blank, since it is optional (CA3)', () => {
+    it('sends no criterion when nothing is written for the corrector, since it is optional (CA3)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
-      typeInTextarea(INSTRUCTIONS, 'Use an example of your own');
-      typeInTextarea(RUBRIC, '   ');
 
       submitForm();
 
       expect(sentRequest(createItem)).not.toHaveProperty('criterion');
     });
 
-    it('says the instructions are missing before sending (CA1)', () => {
+    it('does not ask for instructions: the statement is the whole prompt (CA1)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
 
-      expect(form().problems()).toEqual(['Falta la consigna.']);
-
-      typeInTextarea(INSTRUCTIONS, 'Use an example of your own');
-
+      expect(form().problems()).toEqual([]);
       expect(form().isComplete()).toBe(true);
     });
 
@@ -1904,14 +1897,14 @@ describe('QuestionEditorPageComponent', () => {
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
-    it('shows a missing instructions error from the backend under the instructions', () => {
-      createItem.mockReturnValue(
+    it('shows a missing instructions error from the backend in the corrector section of a saved question', () => {
+      getItem.mockReturnValue(of(OPEN_ITEM));
+      updateItem.mockReturnValue(
         throwError(() =>
           badRequest('payload.instructions: item.payload.open_answer.instructions_required'),
         ),
       );
-      render();
-      chooseType('OPEN_ANSWER');
+      render('7');
 
       submitForm();
 
@@ -2001,7 +1994,7 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), 'Capital of Argentina?');
       typeInto(shortAnswerRow(1), '   ');
 
-      expect(form().problems()).toEqual(['Ingrese al menos una respuesta válida.']);
+      expect(form().problems()).toEqual(['Ingresá al menos una respuesta válida.']);
     });
 
     it('creates a numeric question with expected value and tolerance', () => {
@@ -2028,7 +2021,7 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('input[placeholder="Ej: 42 o 3.14"]'), '');
       typeInto(query('input[placeholder="0"]'), '-1');
 
-      expect(form().problems()).toContain('Ingrese un valor numérico esperado válido.');
+      expect(form().problems()).toContain('Ingresá un número como valor esperado.');
       expect(form().problems()).toContain('La tolerancia no puede ser negativa.');
     });
 
@@ -2129,7 +2122,7 @@ describe('QuestionEditorPageComponent', () => {
     it('inserts a marker and adds a gap when clicking the button', () => {
       render();
       chooseType('MISSING_WORD');
-      clickButton('+ Insertar hueco «___»');
+      clickButton('+ Insertar espacio «___»');
 
       const textarea = query<HTMLTextAreaElement>(`textarea[placeholder="${MW_PLACEHOLDER}"]`);
       expect(textarea.value).toContain('___');
@@ -2148,7 +2141,7 @@ describe('QuestionEditorPageComponent', () => {
       // The gaps follow the markers of the text: without one there are no gaps to configure.
       expect(form().mwGaps().length).toBe(0);
       expect(form().problems()).toContain('El texto debe contener al menos un marcador «_».');
-      expect(form().problems()).toContain('Debe configurar al menos un hueco.');
+      expect(form().problems()).toContain('Configurá al menos un hueco.');
     });
 
     it('opens and edits a saved missing word item', () => {

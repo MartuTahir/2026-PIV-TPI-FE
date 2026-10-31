@@ -7,6 +7,7 @@ import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
+  AuctionBidHistoryPage,
   AuctionCancelRequest,
   AuctionCloseRequest,
   AuctionDetail,
@@ -107,6 +108,28 @@ export class AuctionManageService {
     });
   }
 
+  /**
+   * `GET /auctions/{id}/bids`: every bid of the auction, newest first, with the student's name.
+   * shortcut: one page of 100 that the table pages locally; ask the server per page if an auction
+   * ever gets more bids than that.
+   */
+  bids(
+    courseId: () => string | undefined,
+    auctionId: () => string | undefined,
+  ): HttpResourceRef<AuctionBidHistoryPage | undefined> {
+    return this.http.resource<AuctionBidHistoryPage>(() => {
+      const id = courseId();
+      const auction = auctionId();
+      return id && auction
+        ? {
+            url: API.marketAuctionBids(id, auction),
+            params: { page: '0', size: '100' },
+            context: quiet(),
+          }
+        : undefined;
+    });
+  }
+
   /** `GET /auctions/{id}`: the staff copy in any state, with the version edits must send. */
   auction(
     courseId: () => string | undefined,
@@ -189,11 +212,7 @@ export class AuctionManageService {
     );
   }
 
-  /**
-   * Opens a draft now. The screens keep it hidden behind `AUCTION_OPEN_NOW_AVAILABLE`.
-   * TODO(backend): POST /api/market/courses/{courseId}/auctions/{auctionId}/open does not exist
-   * in tpi-market yet (only schedule and cancel do).
-   */
+  /** `POST /auctions/{id}/open`: opens a complete draft now; bidding starts at once. */
   openNow(
     courseId: string,
     auctionId: string,

@@ -9,9 +9,19 @@ describe('telegramAppHref', () => {
     );
   });
 
+  it('opens the bot for group binding in the Telegram app', () => {
+    expect(telegramAppHref('https://t.me/tpi_bot?startgroup=groupcode')).toBe(
+      'tg://resolve?domain=tpi_bot&startgroup=groupcode',
+    );
+    expect(
+      telegramAppHref('https://t.me/tpi_bot?startgroup=groupcode&admin=invite_users+post_messages'),
+    ).toBe('tg://resolve?domain=tpi_bot&startgroup=groupcode&admin=invite_users+post_messages');
+  });
+
   it('does not open the Telegram homepage when the bot name is missing', () => {
     expect(telegramAppHref('https://t.me/bot?start=code')).toBeNull();
     expect(telegramAppHref('https://t.me/Bot?start=code')).toBeNull();
+    expect(telegramAppHref('https://t.me/bot?startgroup=code')).toBeNull();
     expect(telegramAppHref(null)).toBeNull();
   });
 });

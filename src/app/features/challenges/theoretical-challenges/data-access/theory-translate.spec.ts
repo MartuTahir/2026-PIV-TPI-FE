@@ -31,8 +31,16 @@ const translator =
 
 describe('PR475: localized generator, draft and import messages', () => {
   it.each([
-    [es, 'El enunciado tiene que tener entre 10 y 500 caracteres.', 'Sin conexión con el banco.'],
-    [en, 'The statement must contain between 10 and 500 characters.', 'No connection to the bank.'],
+    [
+      es,
+      'El enunciado tiene que tener entre 10 y 500 caracteres.',
+      'No pudimos conectarnos para importar la pregunta. Revisá tu conexión y volvé a intentar.',
+    ],
+    [
+      en,
+      'The statement must contain between 10 and 500 characters.',
+      'We could not connect to import the question. Check your connection and try again.',
+    ],
   ])(
     'uses the supplied dictionary and interpolates validation limits',
     (dictionary, statement, offline) => {
@@ -57,7 +65,7 @@ describe('PR475: localized generator, draft and import messages', () => {
     expect(
       describeGeneratorError(new HttpErrorResponse({ status: 429, error: { retryAfter: 120 } }), t)
         .message,
-    ).toBe("You reached today's request limit for this course. You can request again in 2 min.");
+    ).toBe('You reached the request limit. You can try again in 2 min.');
   });
 
   it('translates document validation and never interpolates an unknown rejection (UUID-015)', () => {

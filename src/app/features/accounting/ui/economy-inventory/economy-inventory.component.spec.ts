@@ -158,6 +158,14 @@ describe('EconomyInventoryComponent', () => {
     expect(mood()).toBe('oops');
   });
 
+  it('keeps the real course suitcase with the available catalog below it in menu mode', () => {
+    fixture.componentRef.setInput('menuLayout', true);
+    fixture.detectChanges();
+    expect(host.querySelector('app-inventory-suitcase')).not.toBeNull();
+    expect(host.querySelector('.catalog')).not.toBeNull();
+    expect(host.querySelector('.catalog generic-card')).toBeNull();
+  });
+
   it('shows the backpack in 3D with no robot, under the "Ítems equipados" title, named after the course', () => {
     expect(host.querySelector('.suitcase app-mascot')).toBeNull();
     expect(host.querySelector('.suitcase h2')?.textContent?.trim()).toBe('Ítems equipados');

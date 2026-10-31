@@ -4,9 +4,13 @@
       <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
       <app-help-hint [topic]="help.calibrationRuns" />
     </div>
-    <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
-      {{ (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t }}
-    </generic-button>
+    @if (canStart()) {
+      <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
+        {{
+          (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t
+        }}
+      </generic-button>
+    }
   </header>
 
   @if (calloutMessage(); as message) {
@@ -121,11 +125,11 @@
     <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>
     <!-- Always mounted, so the start of a load is announced; the skeleton is hidden from readers. -->
     <p class="tpi-sr-only" role="status">
-      @if (runs.isLoading()) {
+      @if (runsFirstLoad()) {
         {{ 'admin.calibration.runs.loading' | t }}
       }
     </p>
-    @if (runs.isLoading()) {
+    @if (runsFirstLoad()) {
       <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     } @else if (loadError(); as message) {
       <generic-callout tone="danger" [title]="'admin.calibration.runs.loadErrorTitle' | t">

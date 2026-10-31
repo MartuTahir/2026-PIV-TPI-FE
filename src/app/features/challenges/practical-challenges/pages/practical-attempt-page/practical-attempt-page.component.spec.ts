@@ -7,6 +7,10 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -14,6 +18,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { InlineAttemptViewWire, InlineResultWire } from '../../data-access/inline-attempt.models';
 import { ChallengeType, ResolutionMode } from '../../data-access/practical-challenges.models';
+import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
@@ -71,6 +76,7 @@ describe('PracticalAttemptPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         provideRouter([]),
+        provideChallengeRetestStub(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: ToastService, useValue: toast },
       ],
@@ -88,6 +94,11 @@ describe('PracticalAttemptPageComponent', () => {
   afterEach(() => {
     fixture.destroy();
     vi.useRealTimers();
+    // The page reads the course only to name its breadcrumb; most tests never look at it.
+    http
+      .match(req => req.url.includes('/course-cohorts/'))
+      .filter(req => !req.cancelled)
+      .forEach(req => req.flush({}));
     http.verify();
   });
 
@@ -225,7 +236,12 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('Empezaste a marcar un bug en la línea 2');
     lineButtons()[2].click();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Bug 1: líneas 2–3');
+    const range = (fixture.nativeElement as HTMLElement)
+      .querySelector('.ranges-item')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim();
+    expect(range).toContain('Bug 1');
+    expect(range).toContain('Líneas 2–3');
 
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     const save = http.expectOne(`${BASE}/answer`);
@@ -843,5 +859,23 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectNone(`${BASE}/inline/result`);
     http.expectNone('/api/practical-challenge/attempts/attempt-2/inline/result');
     expect(fixture.componentInstance.locked()).toBe(false);
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course breadcrumb when courseId query param is present', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      const compFixture = TestBed.createComponent(PracticalAttemptPageComponent);
+      compFixture.componentRef.setInput('attemptId', ATTEMPT);
+      compFixture.detectChanges();
+
+      expect(bound).toBeDefined();
+      // This second page asked for its own attempt; nothing here answers it.
+      compFixture.destroy();
+      http.match(() => true);
+    });
   });
 });

@@ -99,7 +99,8 @@ describe('NodeCreationWizardComponent («Prerrequisitos» step)', () => {
       'review',
     ]);
     expect(fixture.componentInstance.activeStepId()).toBe('prerequisites');
-    expect(text(fixture)).toContain('¿Qué hay que completar antes de «Desafío final»?');
+    expect(fixture.componentInstance.name()).toBe('Práctica de punteros');
+    expect(text(fixture)).toContain('¿Qué hay que completar antes de «Práctica de punteros»?');
   });
 
   it('offers nodes of every unit from the shared policy and says why one is refused', async () => {
@@ -152,7 +153,7 @@ describe('NodeCreationWizardComponent («Prerrequisitos» step)', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.prerequisiteSummary()).toBe(
-      'Punteros y (Memoria o Intro) · ≥ 50 XP',
+      'Punteros y (Memoria o Intro · ≥ 50 XP)',
     );
     expect(text(fixture)).toContain('2 elementos agregados a «Subgrupo 1».');
     expect(emitted(fixture)?.rule).toEqual({

@@ -41,7 +41,7 @@
                 @if (a.loadFailed) {
                   <p class="subject-desc subject-desc-error" role="alert">
                     {{ 'teacherHome.unitsError' | t }}
-                    <generic-button variant="link" size="sm" (click)="load()">
+                    <generic-button variant="secondary" size="sm" (click)="load()">
                       {{ 'teacherHome.retry' | t }}
                     </generic-button>
                   </p>
@@ -77,14 +77,16 @@
                   >
                     {{ 'teacherHome.edit' | t }}
                   </a>
-                  <a
-                    genericButton
-                    size="sm"
-                    variant="gold"
-                    [routerLink]="['/roadmap/badges', a.courseCohortId]"
-                  >
-                    {{ 'teacherHome.badges' | t }}
-                  </a>
+                  @if (permissions.can('manageBadges')) {
+                    <a
+                      genericButton
+                      size="sm"
+                      variant="gold"
+                      [routerLink]="['/roadmap/badges', a.courseCohortId]"
+                    >
+                      {{ 'teacherHome.badges' | t }}
+                    </a>
+                  }
                   <a
                     genericButton
                     size="sm"

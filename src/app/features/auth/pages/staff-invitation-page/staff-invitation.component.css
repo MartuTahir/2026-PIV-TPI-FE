@@ -4,14 +4,15 @@
   gap: var(--space-4);
 }
 
+app-auth-card-head {
+  text-align: center;
+}
+
 .step {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-
-  /* `backwards`, not `both`: holding the end keyframe would leave a transform on the form, and the
-     terms drawer (position: fixed) would anchor to it instead of the viewport. */
-  animation: step-in 0.28s var(--ease-out) backwards;
+  gap: var(--space-4);
+  animation: step-in 0.28s var(--ease-out) both;
 }
 
 @keyframes step-in {
@@ -21,22 +22,98 @@
   }
 }
 
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.form-row {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  align-items: start;
+}
+
+.hint {
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+/* Role of the invitation and the expiry of its link, centred under the title. */
 .meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
   margin: 0;
   color: var(--text-muted);
-  font-size: var(--fs-ui);
-}
-
-.foot {
-  text-align: center;
   font-size: var(--fs-small);
-  color: var(--text-muted);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .step {
-    animation: none;
-  }
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--tpi-text-secondary);
+}
+
+.loading p {
+  margin: 0;
+}
+
+.photo {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4);
+  border: var(--border-width) dashed var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-app);
+  text-align: center;
+}
+
+.photo-pick {
+  margin: 0;
+  font-weight: 600;
+}
+
+.photo p {
+  margin: 0;
+}
+
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* Space between the terms disclosure and its checkbox. */
+app-terms-acceptance {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Code, resend and actions share the width of the six boxes. */
+.otp-form {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+/* The kit's boxes paint --bg-surface, the same as the card, so they vanish: use the field
+   background of GenericInput (--bg-app) instead. Same override as the login's code step. */
+generic-otp-input {
+  --bg-surface: var(--bg-app);
+
+  display: flex;
+  justify-content: center;
 }
 
 .link {
@@ -46,4 +123,55 @@
 .link:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+.otp-actions {
+  display: grid;
+  gap: var(--space-3);
+  width: min(calc(6 * 48px + 5 * 8px), 100%);
+}
+
+.otp-actions .link {
+  justify-self: center;
+}
+
+/* Back on the left, the primary action takes the rest of the row. */
+.verify-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.verify-actions > generic-button:last-child {
+  flex: 1;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.actions-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.actions-center {
+  justify-content: center;
+}
+
+.foot {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    animation: none;
+  }
 }

@@ -1,9 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   DestroyRef,
   OnDestroy,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -13,19 +16,26 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
-import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, catchError, of, switchMap, tap } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericButtonStyle,
+  GenericInput,
   GenericSelect,
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
+  GenericCard,
   GenericTextarea,
+  GenericTitle,
   GenericPageLoading,
   GenericSpinner,
   ThemeService,
@@ -33,11 +43,22 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
 import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
 import { TemplateFileKind, isTestKind } from '../../data-access/java-setup-templates';
+import { ChallengeComposition } from '../../data-access/technology-selection.models';
+import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
+import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
+import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import {
   isLanguageTestPath,
@@ -49,6 +70,7 @@ import {
   validTeachingDestination,
 } from '../../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
+import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
 import { TeachingDestinationPickerComponent } from '../../ui/teaching-destination-picker/teaching-destination-picker.component';
 import { httpStatus, isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
@@ -65,13 +87,7 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
-import {
-  fixedLanguageOf,
-  ChallengeType,
-  ProgrammingLanguage,
-  WorkspaceFileDto,
-  creatablePracticalTypes,
-} from '../../data-access/practical-challenges.models';
+import { ChallengeType, WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { supportsStatementPreview } from '../../data-access/statement-preview';
 import {
   describeWriteHttpError,
@@ -89,7 +105,11 @@ import {
   syncBlanksWithSource,
   toAnswerKeyFile,
 } from '../../data-access/inline-answer-key';
-import { isInlineType, isKeyAuthoredType } from '../../data-access/inline-attempt.models';
+import {
+  isInlineType,
+  isKeyAuthoredType,
+  rangeLabel,
+} from '../../data-access/inline-attempt.models';
 import {
   SQL_STARTER_PATH,
   SqlAnswerKeyDraft,
@@ -139,6 +159,12 @@ const PREVIEW_DEBOUNCE_MS = 400;
  * sent back on a content save.
  */
 const STATEMENT_FILE_PATH = 'consigna.md';
+
+/**
+ * Temporary user-authorized commit text for this setup page, whose message field has not been
+ * designed yet. It is not UI copy: /practical/edit collects the professor's real message.
+ */
+const SETUP_COMMIT_MESSAGE = 'Update challenge content';
 
 /**
  * Tells whether a template path is the statement file.
@@ -260,15 +286,24 @@ const writeEditorHeight = (key: string, height: number): void => {
  */
 @Component({
   selector: 'app-challenge-content-page',
+  host: { '[attr.data-editor-viewport]': 'isInline() ? "" : null' },
   imports: [
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
+    GenericBadge,
     GenericButton,
+    GenericButtonStyle,
+    GenericInput,
     GenericSelect,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
+    GenericCard,
     GenericTextarea,
+    GenericTitle,
     InlineKeyEditorComponent,
     SqlSetupWizardComponent,
     GenericPageLoading,
@@ -276,11 +311,14 @@ const writeEditorHeight = (key: string, height: number): void => {
     MarkdownViewerComponent,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
+    LanguageCatalogNoticeComponent,
+    TechnologySelectorComponent,
+    TechnologyCompositionSummaryComponent,
     TPipe,
   ],
   template: `
-    <section class="content">
-      <!-- The SQL setup follows its mock: the breadcrumb of the shell is the way back. -->
+    <section class="content" [class.content--editor-viewport]="isInline()">
+      <!-- The SQL wizard uses the shell breadcrumb as its back navigation. -->
       @if (!sqlWizard()) {
         <a [routerLink]="backTarget()" [state]="backState()" class="content__back">
           {{ backLabelKey() | t }}
@@ -311,64 +349,73 @@ const writeEditorHeight = (key: string, height: number): void => {
               }
             } @else {
               <p>{{ 'teachingDestination.manual' | t }}</p>
-              <label for="course">{{ 'contentPage.course' | t }}</label>
-              <input
-                id="course"
-                formControlName="course"
+              <generic-input
+                [label]="'contentPage.course' | t"
+                [value]="courseForm.controls.course.value"
+                (valueChange)="
+                  courseForm.controls.course.setValue($event);
+                  courseForm.controls.course.markAsDirty()
+                "
                 [placeholder]="'contentPage.coursePlaceholder' | t"
               />
-              <label for="cohort">{{ 'contentPage.cohortOptional' | t }}</label>
-              <input
-                id="cohort"
-                formControlName="cohort"
+              <generic-input
+                [label]="'contentPage.cohortOptional' | t"
+                [value]="courseForm.controls.cohort.value"
+                (valueChange)="
+                  courseForm.controls.cohort.setValue($event);
+                  courseForm.controls.cohort.markAsDirty()
+                "
                 [placeholder]="'contentPage.cohortPlaceholder' | t"
               />
             }
-            <div class="add__row">
-              <div class="add__field">
-                <generic-select
-                  [label]="'contentPage.language' | t"
-                  [options]="languageOptions()"
-                  [value]="courseForm.controls.language.value"
-                  (valueChange)="courseForm.controls.language.setValue($event)"
-                />
-              </div>
-              @if (offersFrontendChoices()) {
-                <div class="add__field">
-                  <generic-select
-                    [label]="'practicalFrontend.label' | t"
-                    [options]="frontendOptions()"
-                    [value]="courseForm.controls.frontendKind.value"
-                    (valueChange)="courseForm.controls.frontendKind.setValue($event)"
-                  />
-                </div>
-              }
-              <div class="add__field">
-                <label for="type">{{ 'contentPage.challengeType' | t }}</label>
-                <select id="type" formControlName="type">
-                  @for (option of typeOptions(); track option) {
-                    <option [value]="option">
-                      {{ 'contentPage.type.' + option | t }}
-                    </option>
-                  }
-                </select>
-              </div>
-            </div>
-
-            @if (
-              languageCatalog.languages().length === 1 &&
-              languageCatalog.languages()[0].code === 'JAVA'
-            ) {
-              <p class="add__hint">{{ 'contentPage.javaOnly' | t }}</p>
+            <generic-select
+              [label]="'contentPage.challengeType' | t"
+              [options]="typeSelectOptions()"
+              [disabled]="ensuring()"
+              [value]="courseForm.controls.type.value"
+              (valueChange)="chooseType($event)"
+            />
+            <app-technology-selector
+              [options]="selection.options()"
+              [selection]="selection.selection()"
+              [reasons]="technologyReasons()"
+              [unavailable]="selection.notStandaloneIds()"
+              [disabled]="ensuring()"
+              [single]="selection.singleTechnology()"
+              (toggled)="selection.toggle($event.id, $event.checked)"
+            />
+            @if (selection.droppedNames()) {
+              <generic-callout tone="info" density="compact" [live]="true">
+                <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
+              </generic-callout>
             }
+            <app-language-catalog-notice
+              [state]="languageCatalog.state()"
+              [availableCount]="availableTechnologyCount()"
+              [unavailable]="[]"
+              (retry)="languageCatalog.reload()"
+            />
+            <app-technology-composition-summary
+              [state]="selection.state()"
+              [result]="selection.result()"
+              [options]="selection.options()"
+              [questions]="selection.questions()"
+              [asksFunction]="selection.asksFunction()"
+              [chosenFunction]="selection.chosenFunction()"
+              [inline]="selection.singleTechnology()"
+              (functionChosen)="selection.chooseFunction($event)"
+              (technologyChosen)="selection.answerWithTechnology($event)"
+              (retry)="selection.retry()"
+            />
             <generic-button
               variant="primary"
               size="sm"
               type="submit"
               [disabled]="
-                teaching.enabled()
+                !compositionValid() ||
+                (teaching.enabled()
                   ? !destination()?.courseId || teaching.loading() || !!teaching.error()
-                  : courseForm.invalid
+                  : courseForm.invalid)
               "
             >
               {{ 'contentPage.prepare' | t }}
@@ -456,6 +503,28 @@ const writeEditorHeight = (key: string, height: number): void => {
       } @else if (challengeDetail(); as detail) {
         <header class="content__header">
           <h1>{{ detail.title }}</h1>
+          @if (isInline()) {
+            <div class="content__meta">
+              <generic-badge tone="secondary" appearance="soft" size="sm">
+                {{ 'inlineAttempt.kind.' + inlineType() | t }}
+              </generic-badge>
+              <generic-badge tone="secondary" appearance="soft" size="sm">
+                {{ language().label }}
+              </generic-badge>
+              <generic-badge
+                [tone]="configurationReady() ? 'success' : 'gold'"
+                appearance="soft"
+                size="sm"
+              >
+                {{
+                  (configurationReady()
+                    ? 'inlineAuthoring.configured'
+                    : 'inlineAuthoring.needsReview'
+                  ) | t
+                }}
+              </generic-badge>
+            </div>
+          }
         </header>
 
         @if (statusFailed()) {
@@ -467,130 +536,439 @@ const writeEditorHeight = (key: string, height: number): void => {
           </generic-callout>
         }
 
-        <section class="card">
-          <generic-textarea
-            [label]="'contentPage.statement' | t"
-            [placeholder]="'contentPage.statementPlaceholder' | t"
-            [error]="statementError() ?? ''"
-            [required]="true"
-            [rows]="6"
-            [value]="statement()"
-            (valueChange)="onStatementChange($event)"
-          />
-          @if (showStatementPreview()) {
-            <section class="preview" [attr.aria-label]="'contentPage.statementPreviewLabel' | t">
-              <h3>{{ 'contentPage.statementPreviewTitle' | t }}</h3>
-              @if (previewSource().trim()) {
-                <app-markdown-viewer [source]="previewSource()" />
+        <ng-template #statementPanel>
+          <generic-card
+            class="statement-card"
+            stack
+            [attr.tabindex]="isInline() ? 0 : null"
+            [attr.role]="isInline() ? 'region' : null"
+            [attr.aria-label]="isInline() ? ('contentPage.statement' | t) : null"
+          >
+            <section
+              class="statement"
+              [attr.aria-label]="isInline() ? null : ('contentPage.statement' | t)"
+            >
+              @if (editingStatement()) {
+                <generic-textarea
+                  [label]="'contentPage.statement' | t"
+                  [placeholder]="'contentPage.statementPlaceholder' | t"
+                  [error]="statementError() ?? ''"
+                  [required]="true"
+                  [disabled]="savingContent()"
+                  [rows]="6"
+                  [value]="statement()"
+                  (valueChange)="onStatementChange($event)"
+                />
+                <div class="statement__actions">
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="savingContent()"
+                    (click)="saveStatement()"
+                  >
+                    {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveStatement') | t }}
+                  </generic-button>
+                </div>
               } @else {
-                <p class="add__hint">{{ 'contentPage.statementPreviewEmpty' | t }}</p>
+                <header class="statement__header">
+                  <generic-title [level]="2">{{ 'contentPage.statement' | t }}</generic-title>
+                  <generic-button
+                    #editStatementButton
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="savingContent()"
+                    (click)="setStatementEditing(true)"
+                  >
+                    {{ 'contentPage.editStatement' | t }}
+                  </generic-button>
+                </header>
+                <app-markdown-viewer [source]="statement()" />
+              }
+              @if (editingStatement() && showStatementPreview()) {
+                <section
+                  class="preview"
+                  [attr.aria-label]="'contentPage.statementPreviewLabel' | t"
+                >
+                  <h3>{{ 'contentPage.statementPreviewTitle' | t }}</h3>
+                  @if (previewSource().trim()) {
+                    <app-markdown-viewer [source]="previewSource()" />
+                  } @else {
+                    <p class="add__hint">{{ 'contentPage.statementPreviewEmpty' | t }}</p>
+                  }
+                </section>
               }
             </section>
-          }
-        </section>
+          </generic-card>
+        </ng-template>
 
-        @if (isInline() || isSql()) {
-          <section class="card">
-            @if (isInline() && inlineKeyEditable()) {
-              <app-inline-key-editor
-                [source]="inlineSource()"
-                [keyDraft]="inlineKey()"
-                [theme]="monacoTheme()"
-                (sourceChange)="onInlineSource($event)"
-                (keyChange)="onInlineKey($event)"
-              />
-            } @else {
-              <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
-                <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
-              </generic-callout>
-            }
-            <div class="save-area">
+        @if (isBugHunting()) {
+          <div class="bug-authoring-layout">
+            <div class="bug-authoring-sidebar">
+              <ng-container [ngTemplateOutlet]="statementPanel" />
+              <generic-card class="bug-list" fill stack>
+                <generic-title id="bug-list-title" [level]="2">
+                  {{ 'inlineAuthoring.bugsTitle' | t }}
+                </generic-title>
+                <generic-badge tone="gold" appearance="soft" size="sm">
+                  {{ 'inlineAuthoring.bugCount' | t: { count: inlineKey().bugs.length } }}
+                </generic-badge>
+                @if (inlineKey().bugs.length === 0) {
+                  <p class="add__hint">{{ 'inlineAuthoring.noBugs' | t }}</p>
+                } @else {
+                  <div class="bug-list__scroll">
+                    <ol class="bug-list__items">
+                      @for (bug of inlineKey().bugs; track bug.id; let index = $index) {
+                        <li class="bug-list__item">
+                          <span class="bug-list__label">
+                            <strong>{{ 'inlineAuthoring.bugNumber' | t: { n: index + 1 } }}</strong>
+                            <span>
+                              {{ 'inlineAuthoring.lines' | t: { lines: bugRangeLabel(bug.lines) } }}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            genericIconButton
+                            size="sm"
+                            [attr.aria-label]="
+                              'inlineAuthoring.removeNamed'
+                                | t: { name: ('codeLines.rangeTag' | t: { range: index + 1 }) }
+                            "
+                            [attr.title]="'inlineAuthoring.remove' | t"
+                            (click)="removeInlineBug(index)"
+                          >
+                            <generic-icon name="close" [size]="16" />
+                          </button>
+                        </li>
+                      }
+                    </ol>
+                  </div>
+                }
+              </generic-card>
+            </div>
+            <generic-card class="bug-authoring-editor" fill stack>
+              @if (inlineKeyEditable()) {
+                <app-inline-key-editor
+                  [source]="inlineSource()"
+                  [keyDraft]="inlineKey()"
+                  [theme]="monacoTheme()"
+                  [language]="language().monacoId"
+                  [showBugList]="false"
+                  (sourceChange)="onInlineSource($event)"
+                  (keyChange)="onInlineKey($event)"
+                />
+              } @else {
+                <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
+                  <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
+                </generic-callout>
+              }
+            </generic-card>
+            <generic-card class="configuration-status" stack>
+              <generic-title [level]="2">
+                {{ 'inlineAuthoring.configurationStatus' | t }}
+              </generic-title>
+              <generic-badge
+                [tone]="configurationReady() ? 'success' : 'gold'"
+                appearance="soft"
+                size="sm"
+              >
+                {{
+                  (configurationReady()
+                    ? 'inlineAuthoring.configured'
+                    : 'inlineAuthoring.needsReview'
+                  ) | t
+                }}
+              </generic-badge>
+              <ul class="configuration-status__items">
+                <li>
+                  {{
+                    (statement().trim()
+                      ? 'inlineAuthoring.statementComplete'
+                      : 'inlineAuthoring.statementMissing'
+                    ) | t
+                  }}
+                </li>
+                <li>
+                  {{
+                    (inlineSource().trim()
+                      ? 'inlineAuthoring.codeLoaded'
+                      : 'inlineAuthoring.codeMissing'
+                    ) | t
+                  }}
+                </li>
+                <li>{{ 'inlineAuthoring.bugCount' | t: { count: inlineKey().bugs.length } }}</li>
+              </ul>
+              @if (inlineProblems().length > 0) {
+                <generic-callout tone="warning" [title]="'inlineAuthoring.reviewWarnings' | t">
+                  <p>{{ 'inlineAuthoring.reviewBeforeSave' | t }}</p>
+                  <ul>
+                    @for (problem of inlineProblems(); track problem) {
+                      <li>{{ problem | t }}</li>
+                    }
+                  </ul>
+                </generic-callout>
+              }
+            </generic-card>
+            <div class="save-area bug-authoring-save">
               @if (contentSaved()) {
                 <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
               }
-              <!-- One action: the save writes the code and the answer key and goes back. -->
               <generic-button
                 variant="primary"
                 size="md"
-                [disabled]="savingContent()"
+                [disabled]="savingContent() || !configurationReady() || !inlineKeyEditable()"
                 (click)="saveAndReturnToCatalog()"
               >
                 {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
               </generic-button>
             </div>
-          </section>
+          </div>
         } @else {
-          <section class="card">
-            <header class="template-heading">
-              <h2>{{ 'contentPage.projectTitle' | t }}</h2>
-              <pre
-                class="tree"
-                [attr.aria-label]="'contentPage.projectStructureAria' | t"
-              ><code>{{ language().code === 'JAVA' ? ('contentPage.projectStructure' | t: { privateTestsPath: templatePaths()['test-private'] }) : scaffoldPaths() }}</code></pre>
-            </header>
-
-            @if (draft().length === 0) {
-              <generic-empty-state
-                [title]="'contentPage.noFilesTitle' | t"
-                [description]="'contentPage.noFilesDescription' | t"
-              />
+          @if (!isInline()) {
+            <ng-container [ngTemplateOutlet]="statementPanel" />
+          }
+          @if (isSql()) {
+            <section class="card">
+              <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
+                <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
+              </generic-callout>
+              <div class="save-area">
+                @if (contentSaved()) {
+                  <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
+                }
+                <!-- One action: the save writes the code and the answer key and goes back. -->
+                <generic-button
+                  variant="primary"
+                  size="md"
+                  [disabled]="savingContent()"
+                  (click)="saveAndReturnToCatalog()"
+                >
+                  {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
+                </generic-button>
+              </div>
+            </section>
+          } @else if (isInline()) {
+            @if (inlineKeyEditable()) {
+              <app-inline-key-editor
+                [twoColumnLayout]="true"
+                [source]="inlineSource()"
+                [keyDraft]="inlineKey()"
+                [theme]="monacoTheme()"
+                [language]="language().monacoId"
+                (sourceChange)="onInlineSource($event)"
+                (keyChange)="onInlineKey($event)"
+              >
+                <div editorStatement class="completion-statement">
+                  <ng-container [ngTemplateOutlet]="statementPanel" />
+                </div>
+                <div editorActions class="save-area completion-save">
+                  @if (contentSaved()) {
+                    <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
+                  }
+                  <generic-button
+                    variant="primary"
+                    size="md"
+                    [disabled]="savingContent() || !configurationReady() || !inlineKeyEditable()"
+                    (click)="saveAndReturnToCatalog()"
+                  >
+                    {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
+                  </generic-button>
+                </div>
+              </app-inline-key-editor>
             } @else {
-              <nav class="tabs" [attr.aria-label]="'contentPage.fileGroups' | t">
-                <button
-                  type="button"
-                  class="tab"
-                  [class.tab--active]="mainTab() === 'code'"
-                  (click)="setMainTab('code')"
-                >
-                  {{ 'contentPage.tabProject' | t }}
-                </button>
-                <button
-                  type="button"
-                  class="tab"
-                  [class.tab--active]="mainTab() === 'tests'"
-                  (click)="setMainTab('tests')"
-                >
-                  {{ 'contentPage.tabTests' | t }}
-                </button>
-              </nav>
+              <ng-container [ngTemplateOutlet]="statementPanel" />
+              <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
+                <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
+              </generic-callout>
+            }
+          } @else {
+            <section class="card">
+              <header class="template-heading">
+                <h2>{{ 'contentPage.projectTitle' | t }}</h2>
+                <pre
+                  class="tree"
+                  [attr.aria-label]="'contentPage.projectStructureAria' | t"
+                ><code>{{ language().code === 'JAVA' ? ('contentPage.projectStructure' | t: { privateTestsPath: templatePaths()['test-private'] }) : scaffoldPaths() }}</code></pre>
+              </header>
 
-              <nav class="tabs tabs--files" [attr.aria-label]="'contentPage.groupFiles' | t">
-                @for (file of filesOfMainTab(); track file.path) {
+              @if (draft().length === 0) {
+                <generic-empty-state
+                  [title]="'contentPage.noFilesTitle' | t"
+                  [description]="'contentPage.noFilesDescription' | t"
+                />
+              } @else {
+                <nav class="tabs" [attr.aria-label]="'contentPage.fileGroups' | t">
                   <button
+                    genericButton
+                    variant="quiet"
                     type="button"
                     class="tab"
-                    [class.tab--active]="selectedFilePath() === file.path"
-                    [attr.aria-label]="
-                      modifiedPaths().includes(file.path)
-                        ? ('contentPage.unsavedAria' | t: { name: fileName(file.path) })
-                        : fileName(file.path)
-                    "
-                    (click)="selectFile(file.path)"
+                    [class.tab--active]="mainTab() === 'code'"
+                    (click)="setMainTab('code')"
                   >
-                    {{ fileName(file.path) }}
-                    @if (modifiedPaths().includes(file.path)) {
-                      <span class="tab__dot" aria-hidden="true">•</span>
-                    }
+                    {{ 'contentPage.tabProject' | t }}
                   </button>
-                }
-              </nav>
+                  <button
+                    genericButton
+                    variant="quiet"
+                    type="button"
+                    class="tab"
+                    [class.tab--active]="mainTab() === 'tests'"
+                    (click)="setMainTab('tests')"
+                  >
+                    {{ 'contentPage.tabTests' | t }}
+                  </button>
+                </nav>
 
-              @if (filesOfMainTab().length === 0) {
-                <generic-empty-state
-                  [title]="
-                    (mainTab() === 'tests' ? 'contentPage.noTestsTitle' : 'contentPage.noCodeTitle')
-                      | t
-                  "
-                  [description]="'contentPage.emptyGroupDescription' | t"
-                />
-              } @else if (selectedFile(); as file) {
-                <div class="editor-pane" #filePane>
+                <nav class="tabs tabs--files" [attr.aria-label]="'contentPage.groupFiles' | t">
+                  @for (file of filesOfMainTab(); track file.path) {
+                    <button
+                      genericButton
+                      variant="quiet"
+                      type="button"
+                      class="tab"
+                      [class.tab--active]="selectedFilePath() === file.path"
+                      [attr.aria-label]="
+                        modifiedPaths().includes(file.path)
+                          ? ('contentPage.unsavedAria' | t: { name: fileName(file.path) })
+                          : fileName(file.path)
+                      "
+                      (click)="selectFile(file.path)"
+                    >
+                      {{ fileName(file.path) }}
+                      @if (modifiedPaths().includes(file.path)) {
+                        <span class="tab__dot" aria-hidden="true">•</span>
+                      }
+                    </button>
+                  }
+                </nav>
+
+                @if (filesOfMainTab().length === 0) {
+                  <generic-empty-state
+                    [title]="
+                      (mainTab() === 'tests'
+                        ? 'contentPage.noTestsTitle'
+                        : 'contentPage.noCodeTitle'
+                      ) | t
+                    "
+                    [description]="'contentPage.emptyGroupDescription' | t"
+                  />
+                } @else if (selectedFile(); as file) {
+                  <div class="editor-pane" #filePane>
+                    @defer {
+                      <app-monaco-editor
+                        class="files__editor"
+                        [value]="file.content"
+                        (valueChange)="onFileContent(file.path, $event)"
+                        [language]="languageForPath(file.path)"
+                        [theme]="monacoTheme()"
+                      />
+                    } @placeholder {
+                      <div class="files__editor-loading">
+                        <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                      </div>
+                    } @loading {
+                      <div class="files__editor-loading">
+                        <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                      </div>
+                    }
+                  </div>
+                  <div class="file__actions">
+                    @if (modifiedPaths().includes(file.path)) {
+                      <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
+                    }
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      destructive
+                      (click)="requestRemoval(file.path)"
+                    >
+                      {{ 'contentPage.removeFile' | t }}
+                    </generic-button>
+                  </div>
+                }
+              }
+
+              <div class="save-area">
+                @if (contentSaved()) {
+                  <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
+                }
+                @if (missingHint()) {
+                  <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
+                }
+                <generic-button
+                  variant="primary"
+                  size="md"
+                  [disabled]="savingContent()"
+                  (click)="saveContent()"
+                >
+                  {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveContent') | t }}
+                </generic-button>
+                <generic-button
+                  variant="primary"
+                  size="md"
+                  [disabled]="savingContent()"
+                  (click)="saveAndReturnToCatalog()"
+                >
+                  {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveAndReturn') | t }}
+                </generic-button>
+              </div>
+            </section>
+
+            <section class="card">
+              <h2>{{ 'contentPage.addProjectFileTitle' | t }}</h2>
+              <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
+                <div class="add__row">
+                  <label for="kind">{{ 'contentPage.fileKind' | t }}</label>
+                  <select id="kind" formControlName="kind" (change)="onKindChange()">
+                    <option value="readme">{{ 'contentPage.kindReadme' | t }}</option>
+                    <option value="pom">
+                      {{
+                        language().code === 'JAVA'
+                          ? ('contentPage.kindPom' | t)
+                          : language().descriptor
+                      }}
+                    </option>
+                    <option value="main">{{ 'contentPage.kindMain' | t }}</option>
+                    <option value="test-public">{{ 'contentPage.kindPublicTest' | t }}</option>
+                    <option value="test-private">{{ 'contentPage.kindPrivateTest' | t }}</option>
+                  </select>
+                  <generic-input
+                    [ariaLabel]="'contentPage.testFileNameAria' | t"
+                    [hidden]="!isTestSelected()"
+                    [placeholder]="testPlaceholder()"
+                    [value]="addForm.controls.name.value"
+                    (valueChange)="
+                      addForm.controls.name.setValue($event); addForm.controls.name.markAsDirty()
+                    "
+                  />
+                </div>
+                <p class="add__hint">
+                  {{ 'contentPage.filePath' | t }}
+                  <code>{{ addPreview() }}</code>
+                  @if (isTestSelected()) {
+                    {{
+                      (language().code === 'JAVA'
+                        ? 'contentPage.testsInJava'
+                        : 'autoGrading.languageFileTests'
+                      ) | t
+                    }}
+                    {{
+                      addValue().kind === 'test-private'
+                        ? ('contentPage.privateTestHint' | t)
+                        : ('contentPage.publicTestHint' | t)
+                    }}.
+                  }
+                </p>
+                <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
+                  {{ 'contentPage.useExample' | t }}
+                </generic-button>
+                <div class="editor-pane" #addPane>
                   @defer {
                     <app-monaco-editor
                       class="files__editor"
-                      [value]="file.content"
-                      (valueChange)="onFileContent(file.path, $event)"
-                      [language]="languageForPath(file.path)"
+                      [value]="addContent()"
+                      (valueChange)="onAddContentChange($event)"
+                      [language]="addLanguage()"
                       [theme]="monacoTheme()"
                     />
                   } @placeholder {
@@ -603,128 +981,22 @@ const writeEditorHeight = (key: string, height: number): void => {
                     </div>
                   }
                 </div>
-                <div class="file__actions">
-                  @if (modifiedPaths().includes(file.path)) {
-                    <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
-                  }
+                @if (addError(); as message) {
+                  <p class="add__error">{{ message }}</p>
+                }
+                <div class="add__actions">
                   <generic-button
-                    variant="ghost"
+                    variant="primary"
                     size="sm"
-                    destructive
-                    (click)="requestRemoval(file.path)"
+                    type="submit"
+                    [disabled]="addForm.invalid"
                   >
-                    {{ 'contentPage.removeFile' | t }}
+                    {{ 'contentPage.add' | t }}
                   </generic-button>
                 </div>
-              }
-            }
-
-            <div class="save-area">
-              @if (contentSaved()) {
-                <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
-              }
-              @if (missingHint()) {
-                <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
-              }
-              <generic-button
-                variant="primary"
-                size="md"
-                [disabled]="savingContent()"
-                (click)="saveContent()"
-              >
-                {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveContent') | t }}
-              </generic-button>
-              <generic-button
-                variant="primary"
-                size="md"
-                [disabled]="savingContent()"
-                (click)="saveAndReturnToCatalog()"
-              >
-                {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveAndReturn') | t }}
-              </generic-button>
-            </div>
-          </section>
-
-          <section class="card">
-            <h2>{{ 'contentPage.addProjectFileTitle' | t }}</h2>
-            <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
-              <div class="add__row">
-                <label for="kind">{{ 'contentPage.fileKind' | t }}</label>
-                <select id="kind" formControlName="kind" (change)="onKindChange()">
-                  <option value="readme">{{ 'contentPage.kindReadme' | t }}</option>
-                  <option value="pom">
-                    {{
-                      language().code === 'JAVA'
-                        ? ('contentPage.kindPom' | t)
-                        : language().descriptor
-                    }}
-                  </option>
-                  <option value="main">{{ 'contentPage.kindMain' | t }}</option>
-                  <option value="test-public">{{ 'contentPage.kindPublicTest' | t }}</option>
-                  <option value="test-private">{{ 'contentPage.kindPrivateTest' | t }}</option>
-                </select>
-                <input
-                  id="name"
-                  [attr.aria-label]="'contentPage.testFileNameAria' | t"
-                  [hidden]="!isTestSelected()"
-                  [placeholder]="testPlaceholder()"
-                  formControlName="name"
-                />
-              </div>
-              <p class="add__hint">
-                {{ 'contentPage.filePath' | t }}
-                <code>{{ addPreview() }}</code>
-                @if (isTestSelected()) {
-                  {{
-                    (language().code === 'JAVA'
-                      ? 'contentPage.testsInJava'
-                      : 'autoGrading.languageFileTests'
-                    ) | t
-                  }}
-                  {{
-                    addValue().kind === 'test-private'
-                      ? ('contentPage.privateTestHint' | t)
-                      : ('contentPage.publicTestHint' | t)
-                  }}.
-                }
-              </p>
-              <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
-                {{ 'contentPage.useExample' | t }}
-              </generic-button>
-              <div class="editor-pane" #addPane>
-                @defer {
-                  <app-monaco-editor
-                    class="files__editor"
-                    [value]="addContent()"
-                    (valueChange)="onAddContentChange($event)"
-                    [language]="addLanguage()"
-                    [theme]="monacoTheme()"
-                  />
-                } @placeholder {
-                  <div class="files__editor-loading">
-                    <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                  </div>
-                } @loading {
-                  <div class="files__editor-loading">
-                    <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                  </div>
-                }
-              </div>
-              @if (addError(); as message) {
-                <p class="add__error">{{ message }}</p>
-              }
-              <div class="add__actions">
-                <generic-button
-                  variant="primary"
-                  size="sm"
-                  type="submit"
-                  [disabled]="addForm.invalid"
-                >
-                  {{ 'contentPage.add' | t }}
-                </generic-button>
-              </div>
-            </form>
-          </section>
+              </form>
+            </section>
+          }
         }
       } @else {
         <generic-empty-state
@@ -774,6 +1046,187 @@ const writeEditorHeight = (key: string, height: number): void => {
         gap: var(--page-gap);
       }
 
+      .content--editor-viewport {
+        gap: var(--space-3);
+      }
+
+      :host:has(.content--editor-viewport) {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      :host([data-editor-viewport]) {
+        flex: 1;
+        min-height: 0;
+      }
+
+      .content--editor-viewport {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      .content--editor-viewport:has(.bug-authoring-layout) {
+        overflow: hidden;
+      }
+
+      .bug-authoring-layout {
+        display: grid;
+        flex: 1 1 0;
+        max-height: calc(
+          100% - var(--space-4) - var(--space-4) - var(--space-4) - var(--space-4) - var(
+              --page-gap
+            ) - var(--page-gap)
+        );
+        grid-template-columns: minmax(16rem, 0.5fr) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto auto;
+        gap: var(--page-gap);
+        min-height: 0;
+      }
+
+      .bug-authoring-sidebar {
+        display: grid;
+        grid-column: 1;
+        grid-row: 1 / span 3;
+        grid-template-rows: fit-content(calc((100% - var(--space-4)) / 2)) minmax(0, 1fr);
+        gap: var(--space-4);
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .bug-list {
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .statement-card,
+      .configuration-status {
+        min-width: 0;
+      }
+
+      .content--editor-viewport .statement-card {
+        min-height: 0;
+        max-height: 40dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .completion-statement {
+        display: grid;
+        min-height: 0;
+      }
+
+      @media (width > 70rem) and (height > 44rem) {
+        .bug-authoring-sidebar > .statement-card,
+        .completion-statement > .statement-card {
+          max-height: 100%;
+        }
+      }
+
+      .statement-card:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+
+      .bug-list generic-badge {
+        margin-block-start: var(--space-2);
+      }
+
+      .configuration-status generic-badge {
+        margin-block: var(--space-2);
+      }
+
+      .configuration-status__items {
+        display: grid;
+        gap: var(--space-2);
+        margin: 0;
+        padding-inline-start: var(--space-4);
+      }
+
+      .bug-list__items {
+        display: grid;
+        gap: var(--space-3);
+        margin: 0;
+        padding-inline-start: var(--space-4);
+      }
+
+      .bug-list__scroll {
+        flex: 1 1 0;
+        margin-block-start: var(--space-2);
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .bug-list__item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        padding-block: var(--space-2);
+        border-bottom: 1px solid var(--tpi-border);
+      }
+
+      .bug-list__label {
+        display: grid;
+        gap: var(--space-1);
+      }
+
+      .bug-list__label > span {
+        color: var(--tpi-warning);
+      }
+
+      .bug-authoring-editor {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .bug-authoring-editor app-inline-key-editor {
+        display: block;
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .bug-authoring-save {
+        grid-column: 2;
+        grid-row: 3;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-end;
+      }
+
+      .configuration-status {
+        grid-column: 2;
+        grid-row: 2;
+      }
+
+      .content--editor-viewport > .card:has(app-inline-key-editor) {
+        display: grid;
+        flex: 1;
+        grid-template-rows: minmax(0, 1fr) auto;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .content--editor-viewport app-inline-key-editor {
+        display: block;
+        min-width: 0;
+      }
+
+      .content--editor-viewport > app-inline-key-editor {
+        flex: 1 1 0;
+        min-height: 0;
+      }
+
+      .save-area.completion-save {
+        align-items: center;
+      }
+
       .content__back {
         color: var(--tpi-primary, #0056b3);
         text-decoration: none;
@@ -781,9 +1234,20 @@ const writeEditorHeight = (key: string, height: number): void => {
 
       .content__header {
         display: flex;
+        flex-wrap: wrap;
         align-items: baseline;
         justify-content: space-between;
-        gap: 1rem;
+        gap: var(--space-3);
+      }
+
+      .content__header h1 {
+        margin: 0;
+      }
+
+      .content__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
       }
 
       .card {
@@ -798,6 +1262,25 @@ const writeEditorHeight = (key: string, height: number): void => {
       .template-heading {
         display: grid;
         gap: 0.5rem;
+      }
+
+      .statement {
+        display: grid;
+        gap: 0.75rem;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .statement__header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .statement__actions {
+        justify-self: end;
       }
 
       .tree {
@@ -817,6 +1300,11 @@ const writeEditorHeight = (key: string, height: number): void => {
         display: grid;
         gap: 0.75rem;
         justify-items: start;
+      }
+
+      /* A size container has no intrinsic width, so it takes the whole row instead of shrinking to 0. */
+      app-technology-selector {
+        justify-self: stretch;
       }
 
       input,
@@ -967,10 +1455,81 @@ const writeEditorHeight = (key: string, height: number): void => {
       .add__hint--warn {
         color: var(--tpi-warning, #b45309);
       }
+
+      @media (width <= 70rem), (height <= 44rem) {
+        :host([data-editor-viewport]),
+        .content--editor-viewport,
+        .content--editor-viewport > app-inline-key-editor {
+          flex: 0 0 auto;
+        }
+
+        .content--editor-viewport > .card:has(app-inline-key-editor) {
+          flex: 0 0 auto;
+          overflow: visible;
+        }
+
+        .content--editor-viewport app-inline-key-editor {
+          height: auto;
+        }
+
+        .content--editor-viewport:has(.bug-authoring-layout) {
+          flex: 0 0 auto;
+          overflow-y: visible;
+        }
+
+        .bug-authoring-layout {
+          flex: 0 0 auto;
+          max-height: none;
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto auto auto auto;
+          min-height: auto;
+        }
+
+        .bug-authoring-sidebar {
+          grid-column: 1;
+          grid-row: 1;
+          grid-template-rows: auto auto;
+          overflow: visible;
+          padding-inline-end: 0;
+        }
+
+        .bug-list {
+          min-height: auto;
+        }
+
+        .bug-list__items {
+          min-height: auto;
+        }
+
+        .bug-list__scroll {
+          flex: 0 0 auto;
+          max-height: 40dvh;
+          overflow-y: auto;
+        }
+
+        .bug-authoring-editor {
+          display: block;
+          grid-column: 1;
+          grid-row: 2;
+          min-height: 22rem;
+          overflow: hidden;
+        }
+
+        .configuration-status {
+          grid-column: 1;
+          grid-row: 3;
+        }
+
+        .bug-authoring-save {
+          grid-column: 1;
+          grid-row: 4;
+          flex-wrap: wrap;
+        }
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ChallengeAuthoringService, ChallengeProvisioningPoller],
+  providers: [ChallengeAuthoringService, ChallengeProvisioningPoller, TechnologySelectionStore],
 })
 export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmable {
   /**
@@ -979,6 +1538,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly service = inject(ChallengeAuthoringService);
   readonly teaching = inject(TeachingOptionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   private readonly toast = inject(ToastService);
   readonly destination = signal<TeachingDestination | undefined>(undefined);
   readonly destinationLabel = computed(() => {
@@ -1008,6 +1568,39 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly themeService = inject(ThemeService);
+  private readonly courses = inject(CoursesService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+
+  readonly effectiveCourseCohortId = computed(() => {
+    return this.cohortId() ?? this.authoringContext().courseCohortId ?? this.courseId() ?? null;
+  });
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.effectiveCourseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.effectiveCourseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const returnPath =
+        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: returnPath,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   /** Query parameters of the entry URL, so the authoring context stays current. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -1022,7 +1615,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Back destination: the safe course return URL, or the catalog standalone. */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
-    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+    if (returnUrl) {
+      return this.router.parseUrl(returnUrl);
+    }
+    const cohortId = this.effectiveCourseCohortId();
+    return cohortId ? this.router.createUrlTree(['/courses', cohortId, 'general']) : ['/courses'];
   });
 
   /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
@@ -1088,11 +1685,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /** Repository locations displayed in the project tree and used for new files. */
   readonly languageCatalog = inject(LanguageCatalogService);
-  readonly languageOptions = computed(() =>
-    this.languageCatalog
-      .languages()
-      .map(language => ({ value: language.code, label: language.name })),
-  );
   readonly language = computed(() =>
     this.languageCatalog.definition(this.challengeDetail()?.language ?? 'JAVA'),
   );
@@ -1100,17 +1692,37 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly testPlaceholder = computed(() => this.language().setupExamples['test-public']);
 
   /**
-   * Type options shown in the hand-off selector for the chosen language: bug fixing and the
-   * inline ones (bug hunting, code completion) need Java.
+   * Known modalities; the backend resolver decides availability for the selected technologies.
    */
-  readonly typeOptions = computed(() => creatablePracticalTypes(this.selectedLanguage()));
+  readonly typeOptions = computed(() => Object.values(ChallengeType));
+  readonly typeSelectOptions = computed(() => {
+    this.i18n.lang();
+    return this.typeOptions().map(value => ({
+      value,
+      label: this.i18n.t('contentPage.type.' + value),
+    }));
+  });
 
   /** Whether the challenge is solved in the browser (bug hunting or code completion). */
   readonly isInline = computed(() => isInlineType(this.challengeDetail()?.type));
+  /** Whether marked bug ranges are shown beside the statement. */
+  readonly isBugHunting = computed(() => this.inlineType() === ChallengeType.BugHunting);
+  readonly inlineProblems = computed(() =>
+    answerKeyProblems(this.inlineKey(), this.inlineSource()),
+  );
+  readonly configurationReady = computed(
+    () =>
+      this.statement().trim() !== '' &&
+      this.inlineSource().trim() !== '' &&
+      this.inlineProblems().length === 0,
+  );
+
+  /** Repository path of the code of an inline challenge: the main source of its language. */
+  readonly inlineSourcePath = computed(() => this.language().mainSource || INLINE_SOURCE_PATH);
 
   /** Code the student of an inline challenge reads. */
   readonly inlineSource = computed(
-    () => this.draft().find(file => file.path === INLINE_SOURCE_PATH)?.content ?? '',
+    () => this.draft().find(file => file.path === this.inlineSourcePath())?.content ?? '',
   );
 
   /** Content of the answer key file of an inline challenge, if any. */
@@ -1119,9 +1731,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   );
 
   /** Type of the inline challenge being authored. */
-  private readonly inlineType = computed(
-    () => this.challengeDetail()?.type ?? ChallengeType.BugHunting,
-  );
+  readonly inlineType = computed(() => this.challengeDetail()?.type ?? ChallengeType.BugHunting);
 
   /** Whether the answer key can be edited in the form (it is absent or JSON). */
   readonly inlineKeyEditable = computed(() => {
@@ -1258,9 +1868,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param content the code
    */
   onInlineSource(content: string): void {
-    this.upsertDraftFile(INLINE_SOURCE_PATH, content);
+    this.upsertDraftFile(this.inlineSourcePath(), content);
     if (this.inlineType() === ChallengeType.CodeCompletion && this.inlineKeyEditable()) {
-      this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(this.inlineKey()));
+      this.upsertDraftFile(
+        ANSWER_KEY_PATH,
+        toAnswerKeyFile(this.inlineKey(), this.inlineSourcePath()),
+      );
     }
   }
 
@@ -1270,7 +1883,24 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   onInlineKey(key: AnswerKeyDraft): void {
     this.editedInlineKey.set(key);
-    this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(key));
+    this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(key, this.inlineSourcePath()));
+  }
+
+  /** Removes a marked bug from the sidebar and renumbers the remaining ranges. */
+  removeInlineBug(index: number): void {
+    const key = this.inlineKey();
+    if (!key.bugs[index]) return;
+    this.onInlineKey({
+      ...key,
+      bugs: key.bugs
+        .filter((_, position) => position !== index)
+        .map((bug, position) => ({ ...bug, id: `bug-${position + 1}` })),
+    });
+  }
+
+  /** Readable label for one bug's line range. */
+  bugRangeLabel(range: { from: number; to: number }): string {
+    return rangeLabel(range);
   }
 
   /**
@@ -1377,44 +2007,36 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /**
    * Form the professor uses to choose the course, the optional course cohort
-   * and the challenge type when the entry did not carry a course. The language
-   * stays Java.
+   * and the challenge type when the entry did not carry a course.
    */
   readonly courseForm = this.fb.group({
     course: ['', [Validators.required]],
     cohort: [''],
-    language: [ProgrammingLanguage.Java as string, [Validators.required]],
-    frontendKind: ['none'],
     type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
   });
 
-  /** Language picked in the hand-off form; it decides which types are offered. */
-  private readonly selectedLanguage = toSignal(this.courseForm.controls.language.valueChanges, {
-    initialValue: this.courseForm.controls.language.value,
+  readonly selection = inject(TechnologySelectionStore);
+  private readonly selectedType = toSignal(this.courseForm.controls.type.valueChanges, {
+    initialValue: this.courseForm.controls.type.value,
   });
-
-  /** Frontend choices the selected language exposes through the backend catalog. */
-  readonly frontendKinds = computed(
+  readonly compositionValid = computed(
     () =>
-      this.languageCatalog.descriptor(this.selectedLanguage())?.availableFrontendKinds ?? ['none'],
+      this.languageCatalog.ready() &&
+      this.selection.resolved() &&
+      this.selection.challengeType() === this.selectedType(),
+  );
+  readonly technologyReasons = computed(() =>
+    Object.fromEntries(
+      this.selection.options().map(option => [option.id, this.selection.disabledReason(option)]),
+    ),
+  );
+  readonly availableTechnologyCount = computed(
+    () => this.selection.options().filter(option => option.available).length,
   );
 
-  /** Whether the selected language can be paired with a frontend. */
-  readonly offersFrontendChoices = computed(() =>
-    this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
-  );
-
-  /** Frontend choices with their translated labels, preserving unknown catalog values as text. */
-  readonly frontendOptions = computed(() => {
-    this.i18n.lang();
-    return this.frontendKinds().map(frontendKind => {
-      const key = `practicalFrontend.options.${frontendKind}`;
-      return {
-        value: frontendKind,
-        label: this.i18n.has(key) ? this.i18n.t(key) : frontendKind,
-      };
-    });
-  });
+  chooseType(value: string): void {
+    if (isChallengeType(value)) this.courseForm.controls.type.setValue(value);
+  }
 
   /**
    * Challenge detail resource, exposed for the template.
@@ -1662,6 +2284,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Statement draft the professor edits, seeded from the loaded challenge.
    */
   readonly statement = signal('');
+  readonly editingStatement = signal(true);
+  private readonly savedStatement = signal('');
+  private readonly editStatementButton = viewChild<GenericButton>('editStatementButton');
+  private manualStatementHeight = 0;
+  private lastAutoStatementHeight = 0;
 
   /**
    * Debounced copy of the statement draft that feeds the live preview, so a
@@ -1681,7 +2308,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Whether the edited statement differs from the loaded one.
    */
   readonly statementDirty = computed(
-    () => this.statement().trim() !== (this.challengeDetail()?.statement ?? '').trim(),
+    () => this.statement().trim() !== this.savedStatement().trim(),
   );
 
   /**
@@ -1704,9 +2331,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /** Challenge whose creation language was already applied to the form. */
   private languageAppliedFor: string | undefined;
-
-  /** Language that last determined the selected frontend. */
-  private frontendLanguage: string | undefined;
 
   /**
    * Resizable panes that host the embedded Monaco editors.
@@ -1766,6 +2390,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly leaveScope = signal<'statement' | 'saving'>('statement');
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.teaching.load();
 
     // The browser asks before the tab is closed or reloaded with work that is only in memory.
@@ -1788,6 +2413,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       if (this.preparedChallengeId === id) {
         return;
       }
+      if (this.preparedChallengeId !== undefined) this.selection.replace([]);
       this.preparedChallengeId = id;
       this.ensureGeneration++;
       this.ensureSubscription?.unsubscribe();
@@ -1801,8 +2427,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.courseForm.reset({
         course: '',
         cohort: '',
-        language: ProgrammingLanguage.Java,
-        frontendKind: 'none',
         type: ChallengeType.AlgorithmsWithAutomaticTests,
       });
       this.addForm.reset({ kind: 'readme' as TemplateFileKind, name: '', content: '' });
@@ -1813,6 +2437,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.savingContent.set(false);
       this.sqlTitleTyped.set(false);
       this.statement.set('');
+      this.savedStatement.set('');
+      this.editingStatement.set(true);
       this.editedInlineKey.set(undefined);
       this.editedSqlKey.set(undefined);
       this.previewSource.set('');
@@ -1884,64 +2510,45 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       });
     });
 
-    // The language chosen at creation travels in the authoring context. It fills the form once per
-    // challenge, ahead of the hand-off below, so the challenge is materialized in that language and
-    // never in the Java the form starts with.
+    // A route language may prefill a catalog id, never manufacture a composition or default Java.
     effect(() => {
       const id = this.challengeId();
       const language = this.authoringContext().language;
-      if (!language || this.languageAppliedFor === id) {
-        return;
-      }
+      if (!language || !this.languageCatalog.ready() || this.languageAppliedFor === id) return;
       this.languageAppliedFor = id;
-      this.courseForm.controls.language.setValue(language);
+      const matches = this.selection.options().filter(option => option.language === language);
+      if (matches.length === 1) this.selection.replace([matches[0].id]);
     });
 
-    // A frontend belongs to the language that exposed it. Changing language clears the choice;
-    // a catalog refresh that removes the choice also falls back to the safe `none` value.
     effect(() => {
-      const language = this.selectedLanguage();
-      const frontend = this.courseForm.controls.frontendKind;
-      if (this.frontendLanguage !== undefined && this.frontendLanguage !== language) {
-        frontend.setValue('none');
-      }
-      this.frontendLanguage = language;
-      if (!this.frontendKinds().includes(frontend.value)) {
-        frontend.setValue('none');
-      }
+      this.selection.challengeType.set(this.selectedType());
+    });
+    // Picking a technology the chosen type does not accept moves the type to one it accepts.
+    effect(() => {
+      const type = this.selection.challengeType();
+      if (!type || !isChallengeType(type)) return;
+      untracked(() => {
+        if (this.courseForm.controls.type.value !== type) {
+          this.courseForm.controls.type.setValue(type);
+        }
+      });
     });
 
-    // A language that no longer offers the chosen type (bug fixing, refactoring or an inline one
-    // outside Java) falls back to algorithms, so the hand-off never submits a combination the
-    // selector does not show.
+    // Prefill route context without submitting: authors confirm the complete multi-pick.
     effect(() => {
-      const offered = this.typeOptions();
-      const type = this.courseForm.controls.type;
-      if (!offered.includes(type.value)) {
-        type.setValue(offered[0] ?? ChallengeType.AlgorithmsWithAutomaticTests);
-      }
-    });
-
-    // Uses the course, the course cohort and the challenge type carried by the
-    // route, when the hand-off knows them.
-    effect(() => {
+      this.challengeId();
       const courseId = this.courseId();
-      if (!this.teaching.enabled() && courseId?.trim() && !this.courseChosen()) {
-        this.courseChosen.set(courseId.trim());
+      if (!this.teaching.enabled() && courseId?.trim() && !untracked(this.courseChosen)) {
+        this.courseForm.controls.course.setValue(courseId.trim());
       }
       const cohortId = this.cohortId();
-      if (!this.teaching.enabled() && cohortId?.trim() && !this.cohortChosen()) {
-        this.cohortChosen.set(cohortId.trim());
+      if (!this.teaching.enabled() && cohortId?.trim() && !untracked(this.cohortChosen)) {
+        this.courseForm.controls.cohort.setValue(cohortId.trim());
       }
       const typeFromRoute = this.type();
       if (isChallengeType(typeFromRoute)) {
-        const javaOnly =
-          typeFromRoute === ChallengeType.BugFixing || typeFromRoute === ChallengeType.Refactoring;
-        this.typeChosen.set(
-          javaOnly && !this.typeOptions().includes(typeFromRoute)
-            ? ChallengeType.AlgorithmsWithAutomaticTests
-            : typeFromRoute,
-        );
+        this.typeChosen.set(typeFromRoute);
+        this.courseForm.controls.type.setValue(typeFromRoute);
       }
     });
 
@@ -1956,18 +2563,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           courseId: options.cohorts[0].courseId,
           cohortId: options.cohorts[0].value,
         });
-      }
-    });
-
-    // Materializes the challenge Motor hands over, then selects it: the entry
-    // point of this page is a challenge Motor already owns, so it is imported
-    // here first (an existing challenge is answered as it is). The course, the
-    // optional course cohort and the chosen type travel with the request.
-    effect(() => {
-      const id = this.challengeId();
-      const course = this.courseChosen();
-      if (isWellFormedIdentifier(id) && course) {
-        this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
       }
     });
 
@@ -1988,6 +2583,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       this.seededStatementId = id;
       this.statement.set(detail.statement ?? '');
+      this.savedStatement.set(detail.statement ?? '');
       // The first preview must not wait for the debounce.
       this.previewSource.set(detail.statement ?? '');
     });
@@ -2262,6 +2858,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Commits the template content of the working copy.
    */
   saveContent(): void {
+    if (this.savingContent()) return;
     this.savingContent.set(true);
     this.commitContent();
   }
@@ -2271,6 +2868,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * course the flow came from, or to the challenge catalog when standalone.
    */
   saveAndReturnToCatalog(): void {
+    if (this.savingContent()) return;
     this.savingContent.set(true);
     this.commitContent(() => this.returnToOrigin());
   }
@@ -2287,7 +2885,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         this.router.navigateByUrl(returnUrl, { state: this.backState() }),
       );
     } else {
-      void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
+      void this.leave.runUnguarded(() => this.router.navigate(['/courses']));
     }
   }
 
@@ -2331,7 +2929,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       const message = this.i18n.t('contentPage.statementRequired');
       this.statementError.set(message);
       this.failContent(message);
-      this.statementField()?.nativeElement.querySelector('textarea')?.focus();
+      this.setStatementEditing(true);
       return;
     }
     this.statementError.set(undefined);
@@ -2364,16 +2962,30 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         ? this.titleEditor.rename(this.sqlTitle().trim())
         : of(undefined);
     const statementSaved: Observable<unknown> = this.statementDirty()
-      ? this.service.updateStatement(statement).pipe(tap(() => this.challenge.reload()))
+      ? this.service.updateStatement(statement).pipe(
+          tap(() => {
+            this.savedStatement.set(statement);
+            this.challenge.reload();
+          }),
+        )
       : of(undefined);
+    // An isolated statement/title edit stays a PATCH: it must not create an artificial file save.
+    const original = this.originalFiles().filter(file => !isStatementFile(file.path));
+    const contentChanged =
+      files.length !== original.length ||
+      files.some(
+        file =>
+          original.find(originalFile => originalFile.path === file.path)?.content !== file.content,
+      );
     const saved = titleSaved.pipe(
       switchMap(() => {
         step = 'saveStatement';
         return statementSaved;
       }),
       switchMap(() => {
+        if (!contentChanged && deletedPaths.length === 0) return of(undefined);
         step = 'saveContent';
-        return this.service.syncTemplate(files, deletedPaths);
+        return this.service.syncTemplate(files, deletedPaths, SETUP_COMMIT_MESSAGE);
       }),
     );
     saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -2475,7 +3087,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.ensureError.set(undefined);
     this.ensureSubscription?.unsubscribe();
     this.ensureSubscription = this.service
-      .ensureFromMotor(id, course, type, cohort, ...this.creationArguments(type))
+      .ensureFromMotor(id, course, type, cohort, ...this.creationArguments())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: created => {
@@ -2512,17 +3124,21 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       });
   }
 
-  /**
-   * Language and frontend that travel with the hand-off. Java without a frontend preserves the
-   * legacy request shape; a Java frontend keeps the optional language position empty.
-   * @param type challenge type of the hand-off
-   * @returns optional language and frontend arguments of the request
-   */
-  private creationArguments(type: ChallengeType): [] | [string] | [undefined, string] {
-    const language = fixedLanguageOf(type) ?? this.courseForm.controls.language.value;
-    if (language !== String(ProgrammingLanguage.Java)) return [language];
-    const frontendKind = this.courseForm.controls.frontendKind.value;
-    return frontendKind === 'none' ? [] : [undefined, frontendKind];
+  /** The resolver owns every creation field; an unresolved pick can never reach this request. */
+  private creationArguments(): [string, string | undefined, ChallengeComposition] {
+    const answer = this.selection.result();
+    if (!this.compositionValid() || !answer?.language)
+      throw new Error('Unresolved technology selection');
+    return [
+      answer.language,
+      answer.frontendKind ?? undefined,
+      {
+        technologies: answer.selection,
+        compositionVersion: answer.compositionVersion,
+        executionFunction: answer.executionFunction,
+        persistenceKind: answer.persistenceKind,
+      },
+    ];
   }
 
   /**
@@ -2530,6 +3146,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * by the professor and starts the Motor hand-off with them.
    */
   chooseCourse(): void {
+    const id = this.challengeId();
+    if (
+      !isWellFormedIdentifier(id) ||
+      !this.compositionValid() ||
+      this.alreadyPrepared() ||
+      this.challenge.isLoading() ||
+      this.ensuring() ||
+      (this.challenge.error() && httpStatus(this.challenge.error()) !== 404)
+    )
+      return;
     const choice = this.destination();
     if (
       this.teaching.enabled() &&
@@ -2552,6 +3178,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.cohortChosen.set(cohort || undefined);
     this.typeChosen.set(this.courseForm.controls.type.value);
     this.rememberCourseInUrl(course, this.cohortChosen());
+    this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
   }
 
   changeDestination(): void {
@@ -2565,8 +3192,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /**
    * Persists the chosen course (and the optional cohort) as query parameters of
-   * the current URL, keeping the authoring context, so a reload of the
-   * authoring page does not ask for them again.
+   * the current URL, keeping the authoring context. A reload prefills the destination
+   * but still requires confirmation of a newly resolved composition.
    * @param course the chosen course id
    * @param cohort the chosen cohort id, or undefined
    */
@@ -2587,7 +3214,14 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   retryEnsure(): void {
     const id = this.challengeId();
     const course = this.courseChosen();
-    if (isWellFormedIdentifier(id) && course) {
+    if (
+      isWellFormedIdentifier(id) &&
+      course &&
+      this.compositionValid() &&
+      !this.alreadyPrepared() &&
+      !this.ensuring() &&
+      !this.challenge.isLoading()
+    ) {
       this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
     }
   }
@@ -2612,14 +3246,75 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.selectedFilePath.set(path);
   }
 
-  /**
-   * Replaces the statement draft the professor is editing. It is saved with the
-   * rest of the content, so a pending success message no longer applies.
-   * @param statement the text of the statement field
-   */
+  setStatementEditing(editing: boolean): void {
+    if (editing) {
+      this.manualStatementHeight = 0;
+      this.lastAutoStatementHeight = 0;
+    }
+    this.editingStatement.set(editing);
+    afterNextRender(
+      () => {
+        if (editing) {
+          this.statementField()?.nativeElement.querySelector('textarea')?.focus();
+        } else {
+          this.editStatementButton()?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  saveStatement(): void {
+    if (this.savingContent()) return;
+    const statement = this.statement().trim();
+    if (!statement) {
+      this.statementError.set(this.i18n.t('contentPage.statementRequired'));
+      this.setStatementEditing(true);
+      return;
+    }
+    this.statementError.set(undefined);
+    this.savingContent.set(true);
+    const saved: Observable<unknown> = this.statementDirty()
+      ? this.service.updateStatement(statement)
+      : of(undefined);
+    saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.savingContent.set(false);
+        this.savedStatement.set(statement);
+        this.setStatementEditing(false);
+      },
+      error: (error: unknown) => {
+        this.savingContent.set(false);
+        this.statementError.set(this.describeWriteError(error, 'saveStatement'));
+      },
+    });
+  }
+
+  /** Updates the draft; either statement save or content save persists it. */
   onStatementChange(statement: string): void {
     this.statement.set(statement);
     this.contentSaved.set(false);
+    const textarea = this.statementField()?.nativeElement.querySelector('textarea');
+    if (textarea) {
+      const currentHeight = textarea.getBoundingClientRect().height;
+      if (
+        this.lastAutoStatementHeight > 0 &&
+        Math.abs(currentHeight - this.lastAutoStatementHeight) > 2
+      ) {
+        this.manualStatementHeight = currentHeight;
+      }
+      textarea.style.height = 'auto';
+      const styles = getComputedStyle(textarea);
+      const borderHeight = parseFloat(styles.borderTopWidth) + parseFloat(styles.borderBottomWidth);
+      this.lastAutoStatementHeight = Math.max(
+        textarea.scrollHeight + borderHeight,
+        parseFloat(styles.minHeight),
+      );
+      textarea.style.height = `${Math.max(
+        this.lastAutoStatementHeight,
+        this.manualStatementHeight,
+      )}px`;
+    }
     if (statement.trim()) {
       this.statementError.set(undefined);
     }
@@ -2650,7 +3345,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       if (error.status === 503) {
         return this.i18n.t('contentPage.error.ensureUnavailable');
       }
-      return details ?? this.i18n.t('contentPage.error.http', { action, status: error.status });
+      return details ?? this.i18n.t('contentPage.error.http', { action });
     }
     return (
       describeWriteHttpResponseError(this.i18n, error, action) ??
@@ -2684,7 +3379,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       if (error.status === 400) {
         return this.i18n.t('contentPage.error.wouldBeIncomplete', { action });
       }
-      return details ?? this.i18n.t('contentPage.error.http', { action, status: error.status });
+      return details ?? this.i18n.t('contentPage.error.http', { action });
     }
     return (
       describeWriteHttpResponseError(this.i18n, error, action) ??

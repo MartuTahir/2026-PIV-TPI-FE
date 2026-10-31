@@ -984,6 +984,28 @@ export function registerCommunityMock(app, { requireSession } = {}) {
   });
 
   app.get('/api/course/course-cohorts/me', (req, res) => {
+    const hasSession = !!req.cookies?.tpi_session && !!requireSession;
+    const user = hasSession ? requireSession(req, res) : null;
+    if (hasSession && !user) return;
+    if (['PROFESSOR', 'GESTOR'].includes(user?.role)) {
+      return res.json({
+        content: [
+          {
+            id: 'mock-course-cohort',
+            course_base_id: 'mock-course-base',
+            course_base_name: 'Programación IV',
+            professor_role: user.role,
+            status: 'ACTIVE',
+            start_date: '2026-03-01',
+            end_date: '2026-12-15',
+          },
+        ],
+        page: Number(req.query.page ?? 0),
+        size: Number(req.query.size ?? 100),
+        total_elements: 1,
+        total_pages: 1,
+      });
+    }
     res.json({
       content: [
         {

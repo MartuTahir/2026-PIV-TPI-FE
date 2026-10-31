@@ -55,6 +55,9 @@ export class ReportResultsComponent {
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
+  /** Resolved challenge titles by id, when the caller has them. */
+  readonly challengeNames = input<ReadonlyMap<string, string>>(new Map());
+
   /** Emitted with the zero-based page the user asks for. */
   readonly pageRequested = output<number>();
 
@@ -77,16 +80,14 @@ export class ReportResultsComponent {
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const { groupBy, metrics, rows } = this.response();
-    const courseNames = this.courseNames();
+    const names: DimensionNames = {
+      courses: this.courseNames(),
+      challenges: this.challengeNames(),
+    };
     return rows.map(row => {
       const cells: GenericTableRow = {};
       for (const dimension of groupBy) {
-        cells[dimension] = dimensionCell(
-          dimension,
-          row.dimensions[dimension],
-          courseNames,
-          this.i18n,
-        );
+        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension], names, this.i18n);
       }
       for (const metric of metrics) {
         cells[metric] = row.values[metric] ?? MISSING_VALUE;
@@ -129,15 +130,22 @@ export class ReportResultsComponent {
   }
 }
 
+/** Names resolved by the caller for the dimensions that only carry an id. */
+interface DimensionNames {
+  readonly courses: ReadonlyMap<string, string>;
+  readonly challenges: ReadonlyMap<string, string>;
+}
+
 /**
  * Text of a dimension cell: a risk level shows the same words as the teacher
- * panel, a course shows its resolved name or a translated placeholder, and any
- * other dimension its raw value (week, challenge).
+ * panel, a course or a challenge shows its resolved name or a translated
+ * placeholder (never its id), and the week its raw value. A challenge without
+ * a resolved title, the backend's `UNKNOWN` included, reads as unidentified.
  */
 function dimensionCell(
   dimension: ReportDimension,
   value: string | null | undefined,
-  courseNames: ReadonlyMap<string, string>,
+  names: DimensionNames,
   i18n: I18nPort,
 ): string {
   if (value == null || value.trim() === '') {
@@ -151,7 +159,11 @@ function dimensionCell(
     if (trimmed.toUpperCase() === 'ALL') {
       return i18n.t('admin.reportBuilder.results.allCourses');
     }
-    return courseNames.get(trimmed) ?? i18n.t('admin.reportBuilder.results.unnamedCourse');
+    return names.courses.get(trimmed) ?? i18n.t('admin.reportBuilder.results.unnamedCourse');
+  }
+  if (dimension === 'CHALLENGE') {
+    // `UNKNOWN` is never a key of the map, so it falls into the same placeholder.
+    return names.challenges.get(trimmed) ?? i18n.t('admin.reportBuilder.results.unknownChallenge');
   }
   return trimmed;
 }

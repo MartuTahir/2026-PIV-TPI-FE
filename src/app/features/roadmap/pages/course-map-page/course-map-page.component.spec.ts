@@ -17,7 +17,11 @@ import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Roadmap } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
+import {
+  ITEM_EFFECTS,
+  isEditableActivity,
+  withSubsections,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
@@ -368,8 +372,48 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.onSave({
       title: activity.name,
       description: activity.description ?? '',
+      // A node without an override allows every item, so the full list is no change.
+      allowedItemEffects: [...(activity.allowedItemEffects ?? ITEM_EFFECTS)],
+    });
+
+    expect(updateItemEffects).not.toHaveBeenCalled();
+  });
+
+  it('PATCHes an empty list on a node without an override, so it allows no item', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities.find(a => a.allowedItemEffects === undefined);
+    if (!section || !activity) throw new Error('seed section without a node lacking an override');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
       allowedItemEffects: [],
     });
+
+    expect(updateItemEffects).toHaveBeenCalledWith(
+      activity.id,
+      [],
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('does not PATCH item effects when the dialog sends no list', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({ title: activity.name, description: activity.description ?? '' });
 
     expect(updateItemEffects).not.toHaveBeenCalled();
   });
@@ -460,127 +504,152 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.sections().map(s => s.id)).toEqual(orderBefore);
   });
 
-  describe('confirmation before removing a node (T-11530)', () => {
+  describe('removing a node: at once, or through its dependents', () => {
     interface Picked {
       fixture: ComponentFixture<CourseMapPageComponent>;
       component: CourseMapPageComponent;
       sectionId: string;
       before: number;
-      label: string;
+      targetId: string;
+      dependentNames: string[];
     }
 
-    async function withSelectedNode(): Promise<Picked> {
+    /** Selects a node: one nothing depends on, or one other nodes require (made so if needed). */
+    async function withSelectedNode(withDependents: boolean): Promise<Picked> {
       const fixture = await create();
       const component = fixture.componentInstance;
-      const sectionId = component.sections()[0]?.id ?? '';
-      const activity = component.store.sectionById(sectionId)?.activities[0];
-      if (!activity) throw new Error('seed section without activities');
-      component.select(activity.id);
+      const section = component.sections().find(s => s.activities.length >= 3);
+      if (!section) throw new Error('seed without a section of three nodes');
+      const [first, second, third] = section.activities;
+      if (withDependents) {
+        component.onRulesSave(second.id, { mode: 'AND', prerequisiteIds: [first.id] });
+        component.onRulesSave(third.id, { mode: 'AND', prerequisiteIds: [first.id] });
+      }
+      const origins = new Set(component.store.connections().map(c => c.nodeOriginId));
+      const target = withDependents
+        ? first
+        : section.activities.find(activity => !origins.has(activity.id));
+      if (!target) throw new Error('no node without dependents in the section');
+      component.select(target.id);
       fixture.detectChanges();
       return {
         fixture,
         component,
-        sectionId,
-        before: component.countsFor(sectionId).nodes,
-        label: component.selected()?.label ?? '',
+        sectionId: section.id,
+        before: component.countsFor(section.id).nodes,
+        targetId: target.id,
+        dependentNames: withDependents ? [second.name, third.name] : [],
       };
     }
 
-    const dialogOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-        'generic-confirm-modal [role="alertdialog"]',
+    const actionsOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          'generic-modal .modal-actions button',
+        ),
       );
 
-    const buttonsOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement[] =>
-      Array.from(dialogOf(fixture)?.querySelectorAll<HTMLButtonElement>('button') ?? []);
-
-    const menuTrigger = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
-      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        '.side-primary generic-dropdown button',
-      );
-      if (!trigger) throw new Error('actions menu not rendered');
-      return trigger;
+    const button = (
+      fixture: ComponentFixture<CourseMapPageComponent>,
+      label: string,
+    ): HTMLButtonElement => {
+      const found = actionsOf(fixture).find(b => b.textContent?.trim() === label);
+      if (!found) throw new Error(`no «${label}» button in the dialog`);
+      return found;
     };
 
-    /** Opens the "more actions" menu of the selected node and returns its delete entry. */
-    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLElement => {
-      menuTrigger(fixture).click();
-      fixture.detectChanges();
-      const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-        entry => entry.textContent?.trim() === 'Borrar',
-      );
-      if (!item) throw new Error('delete entry not rendered in the menu');
-      return item;
-    };
-
-    it('asks first, names the node and removes nothing yet', async () => {
-      const { fixture, component, sectionId, before, label } = await withSelectedNode();
-
-      component.requestRemoveSelected();
-      fixture.detectChanges();
-
-      expect(dialogOf(fixture)).not.toBeNull();
-      expect(dialogOf(fixture)?.textContent).toContain(label);
-      expect(buttonsOf(fixture).map(b => b.textContent?.trim())).toEqual(['Cancelar', 'Borrar']);
-      expect(component.countsFor(sectionId).nodes).toBe(before);
-    });
-
-    it('keeps the roadmap and the selection when it is cancelled', async () => {
-      const { fixture, component, sectionId, before } = await withSelectedNode();
-      const selected = component.selId();
-      component.requestRemoveSelected();
-      fixture.detectChanges();
-
-      buttonsOf(fixture)[0].click();
-      fixture.detectChanges();
-
-      expect(dialogOf(fixture)).toBeNull();
-      expect(component.countsFor(sectionId).nodes).toBe(before);
-      expect(component.selId()).toBe(selected);
-    });
-
-    it('keeps the roadmap when Escape closes the dialog', async () => {
-      const { fixture, component, sectionId, before } = await withSelectedNode();
-      component.requestRemoveSelected();
-      fixture.detectChanges();
-
-      dialogOf(fixture)?.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      );
-      fixture.detectChanges();
-
-      expect(dialogOf(fixture)).toBeNull();
-      expect(component.countsFor(sectionId).nodes).toBe(before);
-    });
-
-    it('removes the node once when confirmed', async () => {
-      const { fixture, component, sectionId, before } = await withSelectedNode();
+    it('removes a node nothing depends on at once, without asking', async () => {
+      const { fixture, component, sectionId, before } = await withSelectedNode(false);
       const remove = vi.spyOn(TestBed.inject(RoadmapDataPort), 'removeActivity');
-      component.requestRemoveSelected();
-      fixture.detectChanges();
-
-      buttonsOf(fixture).at(-1)?.click();
-      fixture.detectChanges();
-
-      expect(remove).toHaveBeenCalledTimes(1);
-      expect(component.countsFor(sectionId).nodes).toBe(before - 1);
-      expect(component.selId()).toBe('');
-      expect(dialogOf(fixture)).toBeNull();
-    });
-
-    it('asks instead of removing when Supr is pressed', async () => {
-      const { fixture, component, sectionId, before } = await withSelectedNode();
 
       component.handleCanvasKey(new KeyboardEvent('keydown', { key: 'Delete' }));
       fixture.detectChanges();
 
-      expect(dialogOf(fixture)).not.toBeNull();
+      expect(actionsOf(fixture)).toHaveLength(0);
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(component.countsFor(sectionId).nodes).toBe(before - 1);
+      expect(component.selId()).toBe('');
+    });
+
+    it('asks about a node other nodes require, names them and removes nothing yet', async () => {
+      const { fixture, component, sectionId, before, dependentNames } =
+        await withSelectedNode(true);
+
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-modal',
+      )?.textContent;
+      for (const name of dependentNames) expect(text).toContain(name);
+      expect(actionsOf(fixture).map(b => b.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Borrar igual',
+        'Editar dependientes',
+      ]);
       expect(component.countsFor(sectionId).nodes).toBe(before);
     });
 
+    it('keeps the roadmap and the selection when it is cancelled', async () => {
+      const { fixture, component, sectionId, before, targetId } = await withSelectedNode(true);
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      button(fixture, 'Cancelar').click();
+      fixture.detectChanges();
+
+      expect(actionsOf(fixture)).toHaveLength(0);
+      expect(component.countsFor(sectionId).nodes).toBe(before);
+      expect(component.selId()).toBe(targetId);
+    });
+
+    it('removes it once with «Borrar igual»', async () => {
+      const { fixture, component, sectionId, before } = await withSelectedNode(true);
+      const remove = vi.spyOn(TestBed.inject(RoadmapDataPort), 'removeActivity');
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      button(fixture, 'Borrar igual').click();
+      fixture.detectChanges();
+
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(component.countsFor(sectionId).nodes).toBe(before - 1);
+      expect(actionsOf(fixture)).toHaveLength(0);
+    });
+
+    it('opens the rules of each dependent in turn and comes back to the map with the node', async () => {
+      const { fixture, component, targetId } = await withSelectedNode(true);
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const dependents = [
+        ...new Set(
+          component.store
+            .connections()
+            .filter(c => c.nodeOriginId === targetId)
+            .map(c => c.nodeDestinationId),
+        ),
+      ];
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      button(fixture, 'Editar dependientes').click();
+      fixture.detectChanges();
+
+      expect(actionsOf(fixture)).toHaveLength(0);
+      const target = navigate.mock.calls[0][0];
+      const first = router.parseUrl(
+        typeof target === 'string' ? target : router.serializeUrl(target),
+      );
+      expect(first.root.children['primary'].segments.at(-1)?.path).toBe('requirements');
+      expect(first.queryParams['id']).toBe(dependents[0]);
+      const second = router.parseUrl(first.queryParams['returnUrl'] as string);
+      expect(second.queryParams['id']).toBe(dependents[1]);
+      const back = router.parseUrl(second.queryParams['returnUrl'] as string);
+      expect(back.queryParams['select']).toBe(targetId);
+    });
+
     it('reports a backend error, keeps the node and keeps it selected', async () => {
-      const { fixture, component, sectionId, before } = await withSelectedNode();
-      const selected = component.selId();
+      const { fixture, component, sectionId, before, targetId } = await withSelectedNode(true);
       vi.spyOn(TestBed.inject(RoadmapDataPort), 'removeActivity').mockReturnValue(
         throwError(() => new Error('boom')),
       );
@@ -588,28 +657,25 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       component.requestRemoveSelected();
       fixture.detectChanges();
 
-      buttonsOf(fixture).at(-1)?.click();
+      button(fixture, 'Borrar igual').click();
       fixture.detectChanges();
 
       expect(reported).toHaveBeenCalledTimes(1);
-      expect(component.selId()).toBe(selected);
+      expect(component.selId()).toBe(targetId);
       expect(component.countsFor(sectionId).nodes).toBe(before);
-      expect(dialogOf(fixture)).toBeNull();
     });
 
-    it('gives the focus back to the actions menu when it is cancelled', async () => {
-      const { fixture } = await withSelectedNode();
-      const trigger = menuTrigger(fixture);
-      trigger.focus();
+    it('selects the node named by ?select= when the map comes back', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const node = component.nodes().find(n => n.kind === 'node' && !n.boundary);
+      if (!node) throw new Error('no node to select');
 
-      deleteButton(fixture).click();
+      await TestBed.inject(Router).navigateByUrl(`/?select=${node.id}`);
       fixture.detectChanges();
-      expect(dialogOf(fixture)).not.toBeNull();
+      await fixture.whenStable();
 
-      buttonsOf(fixture)[0].click();
-      fixture.detectChanges();
-
-      expect(document.activeElement).toBe(trigger);
+      expect(component.selId()).toBe(node.id);
     });
   });
 

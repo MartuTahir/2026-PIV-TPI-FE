@@ -4,6 +4,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { PARAMETERS_EDITED_IN_SETTINGS } from '../../01-parameters-catalog/data-access/global-parameter.model';
 import {
@@ -43,7 +44,10 @@ describe('TrustedDevicesSettingsService', () => {
     TestBed.tick();
 
     // WHEN
-    http.expectOne('/api/backoffice/parameters/PAR-27').flush({
+    const request = http.expectOne('/api/backoffice/parameters/PAR-27');
+    // The settings screen shows a failed read beside the field, with a retry.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
       key: 'PAR-27',
       name: 'Trusted devices',
       value: 5,
@@ -57,6 +61,17 @@ describe('TrustedDevicesSettingsService', () => {
     // THEN
     expect(resource.hasValue()).toBe(true);
     expect(resource.value()).toEqual({ devices: 5 });
+  });
+
+  it('settingResource_disabled_makesNoRequest', () => {
+    // GIVEN / WHEN
+    const resource = TestBed.runInInjectionContext(() => service.settingResource(() => false));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone('/api/backoffice/parameters/PAR-27');
+    expect(resource.value()).toBeUndefined();
+    resource.destroy();
   });
 
   it('settingResource_valueOutOfRange_endsInErrorInsteadOfShowingIt', async () => {

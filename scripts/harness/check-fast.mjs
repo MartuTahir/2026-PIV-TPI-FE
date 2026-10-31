@@ -45,12 +45,12 @@ const styleFiles = files.filter(file => /\.(css|scss)$/.test(file));
 const formatFiles = files.filter(file => /\.(ts|html|css|scss|json|md)$/.test(file));
 
 // The caches live in node_modules/.cache: `ng serve` and `ng build` delete every folder in
-// .angular/cache except their own. Stylelint and Prettier share their cache files with
-// `lint:all`, so a commit warms the cache the pre-push run reads. Keep these paths in sync with
-// the `lint:all` script in package.json.
-// ESLint shares its cache with `lint:all` too. Typed rules depend on other files, which the cache
-// does not track, so a type change elsewhere can leave a stale pass locally. CI starts without
-// the cache folder, runs `lint:all` cold and catches it.
+// .angular/cache except their own. Stylelint and Prettier share cache files with `lint:all`.
+// Angular's lint builder appends the project name to its cache location, so its cache lives under
+// node_modules/.cache/eslint/app while the direct ESLint CLI cache below is a file. Keep the
+// remaining cache paths in sync with `lint:all` in package.json.
+// Typed rules depend on other files, which the ESLint cache does not track, so a type change
+// elsewhere can leave a stale pass locally. CI starts without the cache folder and runs lint cold.
 const ESLINT_CACHE = [
   '--cache',
   '--cache-strategy=content',
@@ -72,6 +72,12 @@ const steps = [
   scriptFiles.length > 0 && [
     'ui-kit',
     'node:scripts/harness/check-ui-kit-usage.mjs',
+    [],
+    scriptFiles,
+  ],
+  scriptFiles.length > 0 && [
+    'i18n',
+    'node:scripts/harness/check-i18n-literals.mjs',
     [],
     scriptFiles,
   ],

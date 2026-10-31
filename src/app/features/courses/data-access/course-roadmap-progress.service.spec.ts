@@ -1,7 +1,9 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
@@ -96,7 +98,10 @@ describe('CourseRoadmapProgressService', () => {
         result = res;
       });
 
-      expect(httpMock.get).toHaveBeenCalledWith('/roadmap/courses/cohort-1/students/me/level');
+      const [endpoint, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
+      expect(endpoint).toBe('/roadmap/courses/cohort-1/students/me/level');
+      // Read once per cohort: a failure leaves the XP blank and must not toast once per course.
+      expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(result).toEqual({
         totalXp: 1350,
         level: 3,

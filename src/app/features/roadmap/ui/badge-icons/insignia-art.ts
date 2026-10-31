@@ -1,6 +1,8 @@
 import type { InsigniaKind } from '@2026-p4-fe/ui';
 
+import type { BadgeIconTier } from '../../data-access/badges/badges.models';
 import { BADGE_ICONS } from './badge-icons';
+import { TIER_COLORS } from './badge-icon-tier';
 import { GENERIC_ICONS } from './generic-icons';
 
 // Closest `GenericInsigniaIcon` art for each badge icon code (badge-icons.ts + generic-icons.ts).
@@ -63,10 +65,15 @@ const GLOBAL_TOKEN: Record<string, string> = {
  * badges that share one (bronze, silver and gold milestones are all a trophy) are told apart by
  * this color, as in the catalog.
  * @param code badge icon code, in either case
+ * @param tier metal the teacher painted the badge with; it replaces the icon's own color
  * @returns the color as a global kit token, or undefined for the kit's default accent
  */
-export function insigniaColorOf(code: string | undefined): string | undefined {
+export function insigniaColorOf(
+  code: string | undefined,
+  tier?: BadgeIconTier | null,
+): string | undefined {
   const key = code?.toLowerCase() ?? '';
+  if (tier) return TIER_COLORS[tier].main;
   const fill = (BADGE_ICONS[key] ?? GENERIC_ICONS[key])?.colors[MAIN_FILL];
   return fill ? (GLOBAL_TOKEN[fill] ?? fill) : undefined;
 }

@@ -1,4 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { HttpResourceRef } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { inlineErrors } from '../../data-access/challenge-error-message';
@@ -8,7 +9,10 @@ import {
   ComposeContentRequest,
   ComposeQuestionRequest,
   ComposedContent,
-  ContentPage,
+  ChallengeHistoryEntry,
+  ContentPointsImpact,
+  DeactivationCheck,
+  RecalculationConflict,
   EditContentRequest,
   EditableContent,
   LevelKind,
@@ -30,39 +34,14 @@ export const CONTENTS_PATH = '/theoretical-challenge/contents';
 export const contentByChallengeEndpoint = (challengeId: string): string =>
   `${CONTENTS_PATH}/by-challenge/${challengeId}`;
 
-/** Page size used while there is no pager control in "Mis cuestionarios". */
-const DEFAULT_PAGE_SIZE = 20;
-
-/**
- * Builds the endpoint that lists the professor's own contents.
- * @param page the page to fetch, from 0
- * @param size how many contents per page
- * @returns the paginated listing endpoint
- */
-export const contentsEndpoint = (page: number, size: number): string =>
-  `${CONTENTS_PATH}?page=${page}&size=${size}`;
-
 /**
  * Access to "Mis cuestionarios": the professor's own composed contents.
  *
- * The listing is a declarative `httpResource`, reactive to the page signal.
  * Composing a content is an imperative mutation, so it stays an Observable.
  */
 @Injectable({ providedIn: 'root' })
 export class ContentCatalogService {
   private readonly httpService = inject(HttpGenericService);
-  private readonly pageIndex = signal(0);
-
-  /** The current page of the professor's own contents. */
-  readonly page = this.httpService.resource<ContentPage>(() =>
-    contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE),
-  );
-
-  /** Refetches the current page, e.g. right after composing a new content. */
-  reload(): void {
-    this.page.reload();
-  }
-
   /**
    * Composes a new content from the professor's own bank (HU60 CA2/CA3).
    * @param challengeId the engine challenge this content belongs to (HU64)
@@ -127,5 +106,68 @@ export class ContentCatalogService {
       request,
       { context: inlineErrors() },
     );
+  }
+
+  historyResource(
+    challengeId: () => string | undefined,
+  ): HttpResourceRef<ChallengeHistoryEntry[] | undefined> {
+    return this.httpService.resource<ChallengeHistoryEntry[]>(() => {
+      const id = challengeId();
+      return id
+        ? { url: `${contentByChallengeEndpoint(id)}/history`, context: inlineErrors() }
+        : undefined;
+    });
+  }
+
+  restore(challengeId: string, contentId: string): Observable<ComposedContent> {
+    return this.httpService.post<ComposedContent>(
+      `${contentByChallengeEndpoint(challengeId)}/restore`,
+      { contentId },
+      { context: inlineErrors() },
+    );
+  }
+
+  pointsImpact(
+    contentId: string,
+    items: readonly ComposeQuestionRequest[],
+  ): Observable<ContentPointsImpact> {
+    return this.httpService.post<ContentPointsImpact>(
+      `${CONTENTS_PATH}/${contentId}/points/impact`,
+      { items: items.map(({ itemVersionId, points }) => ({ itemVersionId, points })) },
+      { context: inlineErrors() },
+    );
+  }
+
+  updatePoints(
+    contentId: string,
+    items: readonly ComposeQuestionRequest[],
+  ): Observable<ComposedContent> {
+    return this.httpService.put<ComposedContent>(
+      `${CONTENTS_PATH}/${contentId}/points`,
+      { items: items.map(({ itemVersionId, points }) => ({ itemVersionId, points })) },
+      { context: inlineErrors() },
+    );
+  }
+
+  deactivationCheck(challengeId: string): Observable<DeactivationCheck> {
+    return this.httpService.get<DeactivationCheck>(
+      `${contentByChallengeEndpoint(challengeId)}/deactivation-check`,
+      { context: inlineErrors() },
+    );
+  }
+
+  conflictsResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<RecalculationConflict[] | undefined> {
+    return this.httpService.resource<RecalculationConflict[]>(() => {
+      const id = cohortId();
+      return id
+        ? {
+            url: '/theoretical-challenge/corrections/recalculation-conflicts',
+            params: { cohortId: id },
+            context: inlineErrors(),
+          }
+        : undefined;
+    });
   }
 }

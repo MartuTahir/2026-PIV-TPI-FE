@@ -60,6 +60,11 @@ export interface BackendInventoryItem {
   remainingUses?: number;
   /** Row the instance is equipped in; `null` when it is not equipped (tpi-accounting#395). */
   equippedRow?: BackendEquipmentRow | null;
+  // Sent by Accounting since tpi-accounting#390; null on items bought before it or without a choice.
+  /** Icon shape the professor chose in Mercado (1 to 4 on a shield, 1 to 3 on a boost). */
+  iconShape?: number | null;
+  /** Icon colour the professor chose in Mercado, one of the `GenericItemIcon` variants. */
+  iconVariant?: string | null;
 }
 
 /** Inventory of one student in one course (`InventoryResponse`). */

@@ -34,6 +34,7 @@ import { AccountingApiService } from '../../data-access/accounting-http/accounti
 import {
   CUSTOM_PERIOD,
   customWindow,
+  hasChallengeMovements,
   isMovementResourceFilter,
   isMovementScope,
   periodMonths,
@@ -63,6 +64,7 @@ import type {
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { courseSwitcherNames } from './course-switcher-names';
+import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
   MovementItemService,
   matchPurchaseOrders,
@@ -78,6 +80,7 @@ import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movem
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import {
   CourseSwitcherComponent,
   SwitchableCourse,
@@ -91,6 +94,10 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
  * `truncatedAt` tell the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
+
+/** Session storage entry of the last course seen on the page (see `selected`). */
+const COURSE_STORAGE_FEATURE = 'accounting';
+const COURSE_STORAGE_KEY = 'course';
 
 /** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
 const RECENT_COUNT = 5;
@@ -170,11 +177,13 @@ export class AccountingPageComponent {
   private readonly data = inject(CourseAccountingService);
   private readonly api = inject(AccountingApiService);
   private readonly movementItems = inject(MovementItemService);
+  private readonly movementChallenges = inject(MovementChallengeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
+  private readonly storage = inject(OrganizationScopedStorageService);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -238,6 +247,13 @@ export class AccountingPageComponent {
     // The effects run after construction, once the errors below are defined.
     effect(() => this.logLoadError('courses', this.coursesError()));
     effect(() => this.logLoadError('course', this.courseError()));
+    // Coming back without `?course=` (the menu, a reload of the bare page) reopens this course.
+    effect(() => {
+      const courseId = this.courseId();
+      if (!courseId) return;
+      this.rememberedCourse.set(courseId);
+      this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
+    });
 
     // One page draws the three views, so the window keeps the scroll of the view left behind
     // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
@@ -330,10 +346,25 @@ export class AccountingPageComponent {
     { initialValue: null },
   );
 
-  /** The course named by the URL, or the first one while none is named (or it disappeared). */
+  /**
+   * Course last seen on this page in the tab, kept per organization and account. A signal, not a
+   * one-time read: the menu link to the bare page reuses this component.
+   */
+  private readonly rememberedCourse = signal(
+    this.storage.getSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY),
+  );
+
+  /**
+   * The course named by the URL; without one (or if it disappeared), the one last seen in the tab,
+   * and only then the first one.
+   */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
-    return courses.find(c => c.courseId === this.courseParam()) ?? courses[0];
+    return (
+      courses.find(c => c.courseId === this.courseParam()) ??
+      courses.find(c => c.courseId === this.rememberedCourse()) ??
+      courses[0]
+    );
   });
 
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
@@ -361,7 +392,8 @@ export class AccountingPageComponent {
   });
   /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
   protected readonly courseError = computed(() => {
-    const error = this.accounting.error();
+    // Enrollment failures are already logged through `coursesError`; do not log them twice.
+    const error = this.accounting.accountingError();
     return error ? toAccountingLoadError(error) : undefined;
   });
 
@@ -419,11 +451,27 @@ export class AccountingPageComponent {
   private readonly coinsResource = this.api.myCoinsMovementsResource(() => this.movementsQuery());
   private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
 
+  /**
+   * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
+   * keep the attempt id and no name. Its failure answers an empty page, so the movements keep
+   * the name of their kind.
+   */
+  private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
+    hasChallengeMovements(
+      this.coinsResource.value()?.content ?? [],
+      this.livesResource.value()?.content ?? [],
+    ),
+  );
+  private readonly challengeTitles = computed(() =>
+    toChallengeTitles(this.attemptsResource.value()?.content ?? []),
+  );
+
   protected readonly movements = computed(() =>
     toWalletMovements(
       this.coinsResource.value()?.content ?? [],
       this.livesResource.value()?.content ?? [],
-      key => this.label(key),
+      (key, params) => this.label(key, params),
+      this.challengeTitles(),
     ),
   );
   /** Movements of the full list: every one, or only the auctions won. */
@@ -503,9 +551,9 @@ export class AccountingPageComponent {
   }
 
   /** Translation that follows the active language. */
-  private label(key: string): string {
+  private label(key: string, params?: Record<string, string>): string {
     this.i18n.lang();
-    return this.i18n.t(key);
+    return this.i18n.t(key, params);
   }
 
   /** Query params of the full list of movements, keeping the course. */
@@ -539,7 +587,7 @@ export class AccountingPageComponent {
   protected goToMarket(): void {
     const courseId = this.courseId();
     if (courseId) {
-      void this.router.navigate(['/marketplace/course', courseId]);
+      void this.router.navigate(['/courses', courseId, 'market']);
     }
   }
 

@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import {
@@ -25,6 +27,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { userErrorMessage } from '../../data-access/http-error.utils';
 import { RosterFacade } from '../../data-access/roster.facade';
+import { RosterUploadFacade } from '../../data-access/roster-upload.facade';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
@@ -51,6 +54,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
     RosterUploadModalComponent,
     TPipe,
   ],
+  providers: [RosterUploadFacade],
   template: `
     <section class="roster-page">
       <header class="page-header">
@@ -71,14 +75,6 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
       </div>
 
       <main class="roster-section" aria-live="polite">
-        @if (uploadNotice(); as notice) {
-          <div class="upload-notice">
-            <generic-callout tone="success" [title]="'courses.roster.updatedTitle' | t">
-              <p>{{ notice }}</p>
-            </generic-callout>
-          </div>
-        }
-
         @if (isLoading()) {
           <div
             class="state-container"
@@ -149,12 +145,6 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
             </div>
           </div>
 
-          @if (exportError()) {
-            <generic-callout tone="danger" [title]="'courses.roster.exportErrorTitle' | t">
-              <p>{{ exportError() }}</p>
-            </generic-callout>
-          }
-
           <app-roster-table [students]="students()" />
 
           @if (totalPages() > 1) {
@@ -181,8 +171,19 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 
       @if (isUploadModalOpen()) {
         <app-roster-upload-modal
-          [cohortId]="facade.cohortId()"
-          (completed)="onUploadCompleted($event)"
+          [readOnly]="!canWrite()"
+          [manualSubmitting]="upload.isManualSubmitting()"
+          [manualError]="upload.manualError()"
+          [manualSuccess]="upload.manualSuccess()"
+          [manualResult]="upload.manualResult()"
+          [csvSubmitting]="upload.isCsvSubmitting()"
+          [csvError]="upload.csvError()"
+          [csvSuccess]="upload.csvSuccess()"
+          [csvSummary]="upload.csvSummary()"
+          (manualSubmitted)="submitManual($event)"
+          (csvSubmitted)="submitCsv($event)"
+          (summaryDismissed)="upload.clearCsvSummary()"
+          (fileChanged)="upload.clearCsvMessages()"
           (cancelled)="closeUploadModal()"
         />
       }
@@ -236,10 +237,6 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 
     .roster-section {
       min-height: 16rem;
-    }
-
-    .upload-notice {
-      margin-bottom: 1rem;
     }
 
     .state-container {
@@ -296,12 +293,15 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 })
 export class CohortRosterPageComponent {
   readonly facade = inject(RosterFacade);
+  /** State and mutations of the shared manual/CSV upload modal. */
+  readonly upload = inject(RosterUploadFacade);
   private readonly coursesService = inject(CoursesService);
   /** Saves the generated files: the shared download of core (audit #1314, B-02). */
   private readonly exportService = inject(ExportService);
   private readonly cohortFacade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Cohort identifier taken from the route parameter. The cohort layout nests
@@ -318,19 +318,13 @@ export class CohortRosterPageComponent {
   /** True while the CSV export request is in flight. */
   readonly isExporting = signal(false);
 
-  /** Error message shown when the CSV export fails. */
-  readonly exportError = signal('');
-
   /** Whether the shared manual/CSV upload modal is visible. */
   readonly isUploadModalOpen = signal(false);
 
-  /** How many times the roster was refetched after an upload; asserted by the specs. */
-  readonly rosterReloadCount = signal(0);
-
   /**
-   * Confirmation shown after a successful upload, so the refresh is not silent.
+   * How many times the roster was refetched after an upload; asserted by the specs.
    */
-  readonly uploadNotice = signal('');
+  readonly rosterReloadCount = signal(0);
 
   constructor() {
     effect(() =>
@@ -378,14 +372,16 @@ export class CohortRosterPageComponent {
     this.facade.reload();
   }
 
-  /** Downloads the full official roster as a CSV file. */
+  /**
+   * Downloads the full official roster as a CSV file. A one-off action: a failure is one toast
+   * with this screen's text, and the request skips the global one.
+   */
   exportRoster(): void {
     const cohortId = this.facade.cohortId();
     if (!cohortId || this.isExporting()) {
       return;
     }
     this.isExporting.set(true);
-    this.exportError.set('');
 
     this.coursesService
       .exportCohortRosterCsv(cohortId)
@@ -395,7 +391,8 @@ export class CohortRosterPageComponent {
           this.exportService.saveBlob(blob, `padron-${cohortId}.csv`);
         },
         error: (err: unknown) => {
-          this.exportError.set(
+          this.toast.error(
+            this.i18n.t('courses.roster.exportErrorTitle'),
             userErrorMessage(err, this.i18n, this.i18n.t('courses.roster.exportError')),
           );
         },
@@ -405,8 +402,30 @@ export class CohortRosterPageComponent {
   /** Opens the shared upload modal so the professor can import students. */
   openUploadModal(): void {
     if (this.canWrite()) {
+      // A previous attempt must not colour a fresh one.
+      this.upload.reset();
       this.isUploadModalOpen.set(true);
     }
+  }
+
+  /** Enrolls one student through the manual channel of the upload modal. */
+  submitManual(email: string): void {
+    this.upload
+      .enrollManually(this.facade.cohortId(), email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
+  }
+
+  /** Imports a roster file through the CSV channel of the upload modal. */
+  submitCsv(file: File): void {
+    this.upload
+      .importCsv(this.facade.cohortId(), file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(outcome => {
+        if (outcome) this.onUploadCompleted(outcome);
+      });
   }
 
   /**
@@ -425,7 +444,6 @@ export class CohortRosterPageComponent {
         outcome.channel === 'CSV'
           ? this.i18n.t('courses.roster.addedCsv', { count: addedCount })
           : this.i18n.t('courses.roster.addedManual', { email: outcome.email });
-      this.uploadNotice.set(msg);
       this.toast.success(msg);
       this.facade.reload();
       return;
@@ -437,12 +455,12 @@ export class CohortRosterPageComponent {
       outcome.channel === 'CSV'
         ? this.i18n.t('courses.roster.noneAddedCsv')
         : this.i18n.t('courses.roster.noneAddedManual', { email: outcome.email });
-    this.uploadNotice.set(noneMsg);
     this.toast.info(noneMsg);
   }
 
-  /** Closes the upload modal. */
+  /** Closes the upload modal, resetting the upload state first. */
   closeUploadModal(): void {
+    this.upload.reset();
     this.isUploadModalOpen.set(false);
   }
 }

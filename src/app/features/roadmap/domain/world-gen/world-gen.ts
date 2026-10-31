@@ -61,9 +61,11 @@ import {
   ZOMBIE_WASTELAND,
   zombieThin,
 } from './zombie-assets';
-import { CYBER, cyberDeckY } from './cyberpunk-kit';
+import { CYBER } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
 import { DESERT_KIT } from './desert-kit';
+import { LAVA_KIT } from './lava-kit';
+import { SNOW_KIT } from './snow-kit';
 import { desertExtraDecor } from './desert-decor';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
@@ -153,6 +155,18 @@ export interface BiomeBuildings {
 }
 
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
+  snow: {
+    tower: { model: SNOW_KIT.tower },
+    annexes: [SNOW_KIT.annex],
+    castle: SNOW_KIT.castle,
+    castleScale: 1,
+  },
+  lava: {
+    tower: { model: LAVA_KIT.tower },
+    annexes: [LAVA_KIT.annex],
+    castle: LAVA_KIT.castle,
+    castleScale: 1,
+  },
   desert: {
     tower: { model: DESERT_KIT.tower },
     annexes: [DESERT_KIT.annex],
@@ -174,10 +188,11 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
     castle: `${SPACE_DIR}/rocket_ship.glb`,
     castleScale: 1.5,
   },
-  // Floating platform in the section's colour (the engine scales it, cyberFitOf) and kit machinery
+  // Commercial skyscrapers for challenges and smaller city buildings for annexes.
   cyberpunk: {
     tower: { model: CYBER.towers.blue, byColor: CYBER.towers },
     annexes: [...CYBER.homes],
+    castleScale: 1.5,
   },
   japan: {
     tower: {
@@ -450,7 +465,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
             : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
-    rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r),
+    rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r) + (cyber ? Math.PI : 0),
     sectionId: u.id,
     moduleId: `__market_${u.id}`,
     title: 'Mercado',
@@ -1262,7 +1277,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
   // Props only next to the market: barrels and crates (desert, snow, lava and zombie), supply
-  // crates (space), a coffin and urns (cemetery), loot and cables (cyberpunk)
+  // crates (space), a coffin and urns (cemetery), supplies and street security (cyberpunk)
   if (desert || snow || lava || space || zombie || cemetery || cyber) {
     const marketProps = zombie
       ? [ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trafficCone, ZOMBIE_MODELS.trashBags]
@@ -1465,8 +1480,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     if (reserved.has(key(decor[i].q, decor[i].r))) decor.splice(i, 1);
   }
 
-  // Cyberpunk: each challenge tower is a platform guarded by robots (around it, one hovering and
-  // one standing on its deck).
+  // Cyberpunk: guard each skyscraper from nearby tiles; do not place a robot on its roof/spire.
   if (cyber) {
     const pick = <T>(a: readonly T[]): T => a[Math.floor(rand() * a.length)];
     const used = new Set(decor.map(d => key(d.q, d.r)));
@@ -1482,16 +1496,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       near.slice(0, guards.length).forEach((t, i) => {
         used.add(key(t.q, t.r));
         decor.push({ ...t, model: guards[i], ox: 0, oz: 0, rotY: faceDoor(t.q, t.r, m.q, m.r) });
-      });
-      decor.push({
-        q: m.q,
-        r: m.r,
-        model: pick(CYBER.robots.ground),
-        ox: 0.12,
-        oz: 0,
-        rotY: rand() * Math.PI * 2,
-        s: 0.4,
-        y: cyberDeckY(m.model),
       });
     }
   }

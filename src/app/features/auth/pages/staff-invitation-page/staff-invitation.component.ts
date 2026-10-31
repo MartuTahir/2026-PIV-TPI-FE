@@ -1,23 +1,41 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
+  GenericAvatar,
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericImportButton,
   GenericInput,
-  GenericPageLoading,
+  GenericOtpInput,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
+import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
+import { AuthSteps, InvitationStep } from '../../ui/auth-steps/auth-steps';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
   StaffInvitationPeek,
@@ -26,6 +44,19 @@ import {
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
 type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
+
+/** The registration form is two screens: the details first, then the optional photo. */
+type RegisterPhase = 'data' | 'photo';
+
+/** How long the mascot stays startled after a mistake. */
+const OOPS_MS = 600;
+/** How long the mascot celebrates an activated account. */
+const HAPPY_MS = 1600;
+
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+/** Error types of a photo the server refused at registration: the image, or its missing upload. */
+const PHOTO_REJECTIONS = ['invalid-avatar', 'avatar-not-uploaded'];
 
 function passwordsMatch(group: {
   value: { password: string; passwordConfirmation: string };
@@ -49,13 +80,18 @@ function isTransientFailure(error: unknown): boolean {
   standalone: true,
   imports: [
     AuthCardHead,
+    AuthSteps,
     ReactiveFormsModule,
     RouterLink,
+    GenericAvatar,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericImportButton,
     GenericInput,
-    GenericPageLoading,
+    GenericOtpInput,
+    GenericSpinner,
     TPipe,
     PasswordStrength,
     TermsAcceptanceComponent,
@@ -67,24 +103,40 @@ function isTransientFailure(error: unknown): boolean {
 export class StaffInvitationComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly organizationContext = inject(OrganizationContextService);
+  protected readonly loginUrl = computed(() => {
+    const organizationSlug = this.organizationContext.slug();
+    return organizationSlug
+      ? `/o/${encodeURIComponent(organizationSlug)}/login`
+      : authScopedPath(this.router, 'login');
+  });
   private readonly location = inject(Location);
   private readonly fb = inject(FormBuilder);
   private readonly invitationService = inject(StaffInvitationService);
   private readonly authService = inject(AuthService);
   private readonly i18n = inject(I18nPort);
   private readonly title = inject(Title);
+  private readonly destroyRef = inject(DestroyRef);
+  /** Present when the page renders inside the auth stage; without it every change is immediate. */
+  private readonly stage = inject(AuthStageController, { optional: true });
   /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
   protected readonly termsVersion = signal<string | null>(null);
 
   protected readonly token = consumeInvitationToken(this.route.snapshot.fragment, () =>
-    this.location.replaceState('/staff-invitation'),
+    this.location.replaceState(this.location.path()),
   );
   protected readonly state = signal<InvitationState>(this.token ? 'confirm' : 'error');
   protected readonly message = signal('');
   protected readonly invitation = signal<StaffInvitationPeek | null>(null);
   protected readonly busy = signal(false);
+  protected readonly registerPhase = signal<RegisterPhase>('data');
+  /** The account exists and its code was sent: going back only reviews, it never registers again. */
+  protected readonly registered = signal(false);
+  protected readonly codeLength = VERIFICATION_CODE_LENGTH;
   /** A lost verification response may arrive after the account was already activated. */
   protected readonly verificationUncertain = signal(false);
+  /** The new code could not be asked for (no connection, server failure): not the generic answer. */
+  protected readonly resendFailed = signal(false);
   protected readonly form = this.fb.nonNullable.group(
     {
       firstNames: ['', Validators.required],
@@ -106,6 +158,74 @@ export class StaffInvitationComponent {
     code: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(8)]],
   });
   protected readonly acceptedTerms = this.form.controls.acceptedTerms;
+
+  protected readonly uploadingPhoto = signal(false);
+  protected readonly photoError = signal<string | null>(null);
+  protected readonly photoPreview = signal<string | null>(null);
+  protected readonly avatarKey = signal<string | null>(null);
+
+  /** The invited address, shown read-only: the invitation fixes it. */
+  protected readonly email = computed(() => this.invitation()?.email ?? '');
+
+  /** Step of the progress strip for the screen on screen; none for the error screen. */
+  protected readonly stepperStep = computed<InvitationStep | null>(() => {
+    switch (this.state()) {
+      case 'confirm':
+      case 'loading':
+        return 'invitation';
+      case 'register':
+        return this.registerPhase() === 'data' ? 'data' : 'photo';
+      case 'otp':
+        return 'verification';
+      case 'login':
+        return 'done';
+      case 'signIn':
+        // An invitation for an account that already exists never went through the earlier steps.
+        return this.registered() ? 'done' : null;
+      default:
+        return null;
+    }
+  });
+
+  /** Heading of the shared auth card for the step on screen. */
+  protected readonly shellTitle = computed(() => {
+    this.i18n.lang();
+    switch (this.state()) {
+      case 'otp':
+        return this.i18n.t('auth.staffInvitation.otp.title');
+      case 'signIn':
+        return this.i18n.t('auth.staffInvitation.existing.title');
+      case 'login':
+        return this.i18n.t('auth.staffInvitation.login.title');
+      case 'error':
+        return this.i18n.t('auth.staffInvitation.errors.title');
+      case 'register':
+        return this.i18n.t(
+          this.registerPhase() === 'photo'
+            ? 'auth.invitationFlow.photoTitle'
+            : 'auth.staffInvitation.title',
+        );
+      default:
+        return this.i18n.t('auth.staffInvitation.title');
+    }
+  });
+
+  /** Lead line under the heading for the step on screen. */
+  protected readonly shellSubtitle = computed(() => {
+    this.i18n.lang();
+    switch (this.state()) {
+      case 'confirm':
+        return this.i18n.t('auth.staffInvitation.confirm');
+      case 'signIn':
+        return this.i18n.t('auth.staffInvitation.existing.description');
+      case 'login':
+        return this.i18n.t('auth.staffInvitation.login.description');
+      case 'error':
+        return this.message();
+      default:
+        return undefined;
+    }
+  });
 
   protected fieldError(control: 'firstNames' | 'lastNames' | 'password'): string {
     const field = this.form.controls[control];
@@ -130,7 +250,104 @@ export class StaffInvitationComponent {
       this.i18n.lang();
       this.title.setTitle(this.i18n.t('auth.staffInvitation.title'));
     });
+    this.destroyRef.onDestroy(() => {
+      const preview = this.photoPreview();
+      if (preview) URL.revokeObjectURL(preview);
+    });
     if (!this.token) this.showInvalid();
+  }
+
+  /** Runs a visible change of screen: the stage spins the card and swaps while it is edge-on. */
+  private go(change: () => void): void {
+    if (this.stage) this.stage.turn(change);
+    else change();
+  }
+
+  private startled(): void {
+    this.stage?.react('oops', OOPS_MS);
+  }
+
+  /** Details done: the photo is the second screen. Nothing is sent yet. */
+  protected continueToPhoto(): void {
+    const { firstNames, lastNames, password, passwordConfirmation, acceptedTerms } =
+      this.form.controls;
+    password.setValue(password.value.trim());
+    passwordConfirmation.setValue(passwordConfirmation.value.trim());
+    const incomplete = [firstNames, lastNames, password, passwordConfirmation, acceptedTerms].some(
+      control => control.invalid,
+    );
+    if (incomplete || this.form.hasError('mismatch')) {
+      this.form.markAllAsTouched();
+      this.startled();
+      return;
+    }
+    this.message.set('');
+    this.go(() => this.registerPhase.set('photo'));
+  }
+
+  protected backToData(): void {
+    this.go(() => this.registerPhase.set('data'));
+  }
+
+  /** From the code screen: review the photo screen; nothing is sent again. */
+  protected backToPhoto(): void {
+    if (this.busy()) return;
+    this.message.set('');
+    this.go(() => {
+      this.registerPhase.set('photo');
+      this.state.set('register');
+    });
+  }
+
+  /** Registers without a photo. */
+  protected skipPhoto(): void {
+    this.removePhoto();
+    this.submitRegistration();
+  }
+
+  /** Client-side checks are UX only; users-service is the authority. */
+  protected onPhotoSelected(files: File[]): void {
+    const file = files[0];
+    if (!file || this.uploadingPhoto()) return;
+
+    if (!AVATAR_TYPES.includes(file.type)) {
+      this.photoError.set(this.i18n.t('auth.staffInvitation.invalidPhotoType'));
+      this.startled();
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      this.photoError.set(this.i18n.t('auth.staffInvitation.photoTooLarge'));
+      this.startled();
+      return;
+    }
+
+    this.photoError.set(null);
+    this.uploadingPhoto.set(true);
+    this.invitationService
+      .uploadAvatar(this.token, file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: key => {
+          const previous = this.photoPreview();
+          if (previous) URL.revokeObjectURL(previous);
+          this.avatarKey.set(key);
+          this.photoPreview.set(URL.createObjectURL(file));
+          this.uploadingPhoto.set(false);
+          this.stage?.react('happy', OOPS_MS * 2);
+        },
+        error: () => {
+          this.uploadingPhoto.set(false);
+          this.photoError.set(this.i18n.t('auth.staffInvitation.photoUploadFailed'));
+        },
+      });
+  }
+
+  protected removePhoto(): void {
+    const preview = this.photoPreview();
+    if (preview) URL.revokeObjectURL(preview);
+    this.photoPreview.set(null);
+    this.avatarKey.set(null);
+    this.photoError.set(null);
   }
 
   /** Peek only after a click, so a mail scanner cannot spend the rate limit. */
@@ -143,8 +360,8 @@ export class StaffInvitationComponent {
       next: response => {
         this.busy.set(false);
         this.invitation.set(response);
-        if (response.nextStep === 'register') this.state.set('register');
-        else if (response.nextStep === 'sign_in') this.state.set('signIn');
+        if (response.nextStep === 'register') this.go(() => this.state.set('register'));
+        else if (response.nextStep === 'sign_in') this.go(() => this.state.set('signIn'));
         else this.showInvalid();
       },
       error: (error: unknown) => {
@@ -155,12 +372,19 @@ export class StaffInvitationComponent {
   }
 
   protected submitRegistration(): void {
+    if (this.registered()) {
+      this.go(() => this.state.set('otp'));
+      return;
+    }
     this.form.controls.password.setValue(this.form.controls.password.value.trim());
     this.form.controls.passwordConfirmation.setValue(
       this.form.controls.passwordConfirmation.value.trim(),
     );
-    if (this.form.invalid || this.busy()) {
+    if (this.form.invalid || this.busy() || this.uploadingPhoto()) {
       this.form.markAllAsTouched();
+      // The mistakes are shown on the details screen.
+      this.registerPhase.set('data');
+      this.startled();
       return;
     }
     const termsVersion = this.termsVersion();
@@ -171,6 +395,7 @@ export class StaffInvitationComponent {
     this.busy.set(true);
     this.message.set('');
     const { firstNames, lastNames, password, passwordConfirmation } = this.form.getRawValue();
+    const avatarKey = this.avatarKey();
     this.invitationService
       .register({
         token: this.token,
@@ -179,16 +404,33 @@ export class StaffInvitationComponent {
         password,
         passwordConfirmation,
         termsVersion,
+        ...(avatarKey ? { avatarKey } : {}),
       })
       .subscribe({
         next: () => {
           this.busy.set(false);
-          this.state.set('otp');
+          this.registered.set(true);
+          this.form.disable();
+          this.go(() => this.state.set('otp'));
         },
         error: (error: unknown) => {
           this.busy.set(false);
+          if (error instanceof ApiError && PHOTO_REJECTIONS.includes(error.slug ?? '')) {
+            // The photo is checked on this step, so the person fixes it here, not at the code.
+            this.removePhoto();
+            this.startled();
+            this.photoError.set(
+              this.i18n.t(
+                error.slug === 'invalid-avatar'
+                  ? 'auth.staffInvitation.invalidPhoto'
+                  : 'auth.staffInvitation.photoUploadFailed',
+              ),
+            );
+            return;
+          }
           if (error instanceof ApiError && error.slug === 'validation') {
             this.message.set(this.i18n.t('auth.staffInvitation.errors.validation'));
+            this.startled();
             return;
           }
           this.showFailure(error, 'register');
@@ -203,13 +445,15 @@ export class StaffInvitationComponent {
     }
     this.busy.set(true);
     this.message.set('');
+    this.resendFailed.set(false);
     this.invitationService.verifyOtp(this.token, this.otpForm.controls.code.value).subscribe({
       next: step => {
         if (step.nextStep === 'portal' && step.expiresIn != null) {
           this.authService.adoptSession({ expiresIn: step.expiresIn }).subscribe({
             next: () => {
               this.busy.set(false);
-              this.state.set('login');
+              this.go(() => this.state.set('login'));
+              this.stage?.react('happy', HAPPY_MS);
             },
             error: () => {
               this.busy.set(false);
@@ -229,6 +473,7 @@ export class StaffInvitationComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
+        this.startled();
         this.showFailure(error, 'otp');
       },
     });
@@ -241,14 +486,25 @@ export class StaffInvitationComponent {
   protected resendOtp(): void {
     if (this.busy()) return;
     this.busy.set(true);
+    this.resendFailed.set(false);
     this.invitationService.resendOtp(this.token).subscribe({
       next: () => {
         this.busy.set(false);
         this.message.set(this.i18n.t('auth.staffInvitation.otp.resendGeneric'));
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy.set(false);
-        this.message.set(this.i18n.t('auth.staffInvitation.otp.resendGeneric'));
+        // A rejected token gets the same answer as a success, so the link's state is not revealed;
+        // a failure that never reached a decision says so instead of promising a code.
+        const transient = isTransientFailure(error);
+        this.resendFailed.set(transient);
+        this.message.set(
+          this.i18n.t(
+            transient
+              ? 'auth.staffInvitation.errors.unavailable'
+              : 'auth.staffInvitation.otp.resendGeneric',
+          ),
+        );
       },
     });
   }
