@@ -655,5 +655,10 @@ describe('CohortContextFacade', () => {
       facade.setInvitationCode('OTRO');
       expect(coursesService.setCodeCalls.length).toBe(1);
     });
+    it('notifies participant changes by incrementing participantsRefreshTrigger', () => {
+      expect(facade.participantsRefreshTrigger()).toBe(0);
+      facade.notifyParticipantsChanged();
+      expect(facade.participantsRefreshTrigger()).toBe(1);
+    });
   });
 });

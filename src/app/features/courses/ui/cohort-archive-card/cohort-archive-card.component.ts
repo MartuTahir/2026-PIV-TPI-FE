@@ -62,6 +62,16 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
         <li>{{ 'courses.archive.requirements.evaluations' | t }}</li>
       </ul>
 
+      @if (archiveError() && !confirmationOpen()) {
+        <generic-callout
+          class="card-callout"
+          tone="danger"
+          [title]="'courses.settings.archiveErrorTitle' | t"
+        >
+          <p>{{ archiveError() }}</p>
+        </generic-callout>
+      }
+
       <div class="card-footer-action">
         <generic-button
           variant="danger"
@@ -92,6 +102,16 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
       [dismissable]="!archiving()"
       [closeLabel]="'courses.archive.closeConfirmation' | t"
     >
+      @if (archiveError()) {
+        <generic-callout
+          class="modal-callout"
+          tone="danger"
+          [title]="'courses.settings.archiveErrorTitle' | t"
+        >
+          <p>{{ archiveError() }}</p>
+        </generic-callout>
+      }
+
       @if (endsInFuture()) {
         <generic-callout tone="warning" [title]="'courses.archive.earlyTitle' | t">
           <p>{{ earlyArchiveWarning() }}</p>
@@ -190,6 +210,16 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
       color: var(--tpi-text-secondary);
     }
 
+    .card-callout {
+      display: block;
+      margin: 0.25rem 0;
+    }
+
+    .modal-callout {
+      display: block;
+      margin-bottom: 1rem;
+    }
+
     .early-ack {
       display: block;
       margin: 0.75rem 0 1rem;
@@ -226,6 +256,8 @@ export class CohortArchiveCardComponent {
   readonly endsInFuture = input(false);
   /** Whether the user can archive (GESTOR or professor with write access). */
   readonly canWrite = input(false);
+  /** Reason why the cohort cannot be archived, displayed in a danger callout. */
+  readonly archiveError = input('');
   /** Help of the archive, beside the card title. */
   protected readonly help = COURSES_HELP_TOPICS;
   /** Whether the archive request is in flight. */

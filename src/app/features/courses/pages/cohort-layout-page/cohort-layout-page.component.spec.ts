@@ -1,9 +1,9 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -11,10 +11,47 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CourseCohortProfessorPageResponse } from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
+
+class CoursesServiceStub {
+  readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
+  readonly rosterLoading = signal(false);
+  readonly rosterError = signal<unknown>(undefined);
+
+  readonly rosterResource = {
+    value: this.rosterValue,
+    // Reads `value` through the resource so a test that spies on it is honored.
+    hasValue: () => this.rosterResource.value() !== undefined,
+    isLoading: this.rosterLoading,
+    error: this.rosterError,
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<CourseCohortProfessorPageResponse | undefined>;
+
+  listCourseCohortProfessors = vi.fn<
+    (
+      courseCohortIdSignal: () => string | undefined,
+    ) => HttpResourceRef<CourseCohortProfessorPageResponse | undefined>
+  >(() => this.rosterResource);
+
+  inviteProfessor = vi.fn<
+    (courseCohortId: string, payload: { professorId: string; rol?: string }) => Observable<unknown>
+  >(() => of({}));
+
+  getProfessors = vi.fn<
+    () => Observable<{ id: string; name: string; email?: string; role?: string }[]>
+  >(() => of([]));
+}
+
+class CohortParticipantsServiceStub {
+  updateProfessorStatus = vi.fn<
+    (cohortId: string, professorId: string, body: { active: boolean }) => Observable<unknown>
+  >(() => of({}));
+}
 
 describe('CohortLayoutPageComponent', () => {
   let fixture: ComponentFixture<CohortLayoutPageComponent>;
@@ -62,6 +99,8 @@ describe('CohortLayoutPageComponent', () => {
         { provide: AuthService, useValue: authStub },
         { provide: AccountingService, useValue: accountingStub },
         { provide: PermissionsService, useValue: { can } },
+        { provide: CoursesService, useClass: CoursesServiceStub },
+        { provide: CohortParticipantsService, useClass: CohortParticipantsServiceStub },
       ],
     }).compileComponents();
 
@@ -286,12 +325,17 @@ describe('CohortLayoutPageComponent', () => {
 
       expect(inviteSpy).toHaveBeenCalledTimes(2);
       expect(reloadSpy).toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBeGreaterThan(0);
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(false);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual([]);
       expect(fixture.componentInstance.assignmentError()).toBe('');
     });
 
     it('handles partial failures safely: reloads roster for successful ones, keeps failed selected for retry and details error', () => {
+      // A 409 on invite falls back to reactivating the professor: make that fail too.
+      vi.spyOn(TestBed.inject(CohortParticipantsService), 'updateProfessorStatus').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'CONFLICT' } })),
+      );
       vi.spyOn(coursesService, 'inviteProfessor').mockImplementation((_cohortId, req) => {
         if (req.professorId === 'prof-1') {
           return of({
@@ -303,22 +347,23 @@ describe('CohortLayoutPageComponent', () => {
             createdAt: '2026-10-15T00:00:00Z',
           });
         }
+        // A 409 now means "already assigned, reactivate" and succeeds, so fail with a server error.
         return throwError(
           () =>
             new HttpErrorResponse({
-              status: 409,
-              error: { code: 'CONFLICT' },
+              status: 500,
+              error: { code: 'INTERNAL_ERROR' },
             }),
         );
       });
 
       const reloadSpy = vi.spyOn(fixture.componentInstance.rosterResource, 'reload');
 
+      fixture.componentInstance.openAssignModal();
       fixture.componentInstance.candidates.set([
         { id: 'prof-1', fullName: 'Profesor Uno', role: 'teacher' },
         { id: 'prof-2', fullName: 'Profesor Dos', role: 'teacher' },
       ]);
-      fixture.componentInstance.openAssignModal();
 
       fixture.componentInstance.assignProfessor({
         professorIds: ['prof-1', 'prof-2'],
@@ -327,6 +372,7 @@ describe('CohortLayoutPageComponent', () => {
 
       // Partial success must still reload roster to update assignedIds
       expect(reloadSpy).toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBeGreaterThan(0);
       // Modal remains open so user can see and retry
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       // Only the failed ID remains selected for retry
@@ -356,9 +402,90 @@ describe('CohortLayoutPageComponent', () => {
       });
 
       expect(reloadSpy).not.toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBe(0);
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual(['prof-1']);
       expect(fixture.componentInstance.assignmentError()).toContain('No tenés permisos');
+    });
+
+    it('reactivates an inactive professor if previously assigned with activo=false', () => {
+      const participantsService = TestBed.inject(CohortParticipantsService);
+      const reactivateSpy = vi.spyOn(participantsService, 'updateProfessorStatus').mockReturnValue(
+        of({
+          id: 'part-inactive',
+          userId: 'prof-inactive',
+          email: 'inactive@utn.edu.ar',
+          role: 'PROFESSOR',
+          status: 'ACTIVE',
+        }),
+      );
+      const inviteSpy = vi.spyOn(coursesService, 'inviteProfessor');
+
+      vi.spyOn(fixture.componentInstance.rosterResource, 'value').mockReturnValue({
+        content: [
+          {
+            id: 'assign-inactive',
+            courseCohortId: mockCohort.id,
+            professorId: 'prof-inactive',
+            rol: 'PROFESSOR',
+            activo: false,
+            createdAt: '2026-10-15T00:00:00Z',
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1,
+      });
+
+      expect(fixture.componentInstance.assignedIds()).toEqual([]);
+
+      fixture.componentInstance.openAssignModal();
+      fixture.componentInstance.assignProfessor({
+        professorIds: ['prof-inactive'],
+        rol: 'PROFESSOR',
+      });
+
+      expect(reactivateSpy).toHaveBeenCalledWith(mockCohort.id, 'assign-inactive', {
+        active: true,
+      });
+      expect(inviteSpy).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.isAssignModalOpen()).toBe(false);
+    });
+
+    it('reactivates an inactive professor if invite returns 409 conflict', () => {
+      const participantsService = TestBed.inject(CohortParticipantsService);
+      const reactivateSpy = vi.spyOn(participantsService, 'updateProfessorStatus').mockReturnValue(
+        of({
+          id: 'part-conflict',
+          userId: 'prof-conflict',
+          email: 'conflict@utn.edu.ar',
+          role: 'PROFESSOR',
+          status: 'ACTIVE',
+        }),
+      );
+      vi.spyOn(coursesService, 'inviteProfessor').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, statusText: 'Conflict' })),
+      );
+
+      vi.spyOn(fixture.componentInstance.rosterResource, 'value').mockReturnValue({
+        content: [],
+        page: 0,
+        size: 20,
+        totalElements: 0,
+        totalPages: 0,
+      });
+
+      fixture.componentInstance.openAssignModal();
+      fixture.componentInstance.assignProfessor({
+        professorIds: ['prof-conflict'],
+        rol: 'PROFESSOR',
+      });
+
+      expect(reactivateSpy).toHaveBeenCalledWith(mockCohort.id, 'prof-conflict', {
+        active: true,
+      });
+      expect(fixture.componentInstance.isAssignModalOpen()).toBe(false);
     });
   });
 });

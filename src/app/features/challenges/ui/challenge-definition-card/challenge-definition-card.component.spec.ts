@@ -177,6 +177,65 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(elementOf(fixture).textContent).toContain('No disponible: No toolchain');
     });
 
+    describe('under a type that shows one file', () => {
+      const LANGUAGES = [
+        option('java', { name: 'Java', language: 'JAVA' }),
+        option('angular', {
+          name: 'Angular',
+          language: 'TYPESCRIPT',
+          framework: 'angular',
+          kind: 'frontend',
+        }),
+      ];
+      const radios = (): HTMLInputElement[] =>
+        Array.from(
+          elementOf(fixture).querySelectorAll<HTMLInputElement>(
+            'app-technology-selector input[type="radio"]',
+          ),
+        );
+
+      it('picks one language with radios, blocks a framework and says the challenge is solved in the browser', () => {
+        const store = TestBed.inject(TechnologySelectionStore);
+        fakeLanguageCatalog().options.set(LANGUAGES);
+        store.challengeType.set('BUG_HUNTING');
+        fixture.detectChanges();
+
+        expect(boxes().length).toBe(0);
+        expect(radios().length).toBe(2);
+        expect(radios()[1]?.disabled).toBe(true);
+        expect(
+          elementOf(fixture)
+            .querySelectorAll('app-technology-selector li')[1]
+            ?.querySelector('.tpi-check-desc')
+            ?.textContent?.trim(),
+        ).toBe('No disponible');
+        const summary = fixture.debugElement.query(
+          debug => debug.name === 'app-technology-composition-summary',
+        ).componentInstance as { inline: () => boolean };
+        expect(summary.inline()).toBe(true);
+      });
+
+      it('says which technologies it removed when the type takes a single language', () => {
+        const store = TestBed.inject(TechnologySelectionStore);
+        fakeLanguageCatalog().options.set(LANGUAGES);
+        store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+        store.toggle('java', true);
+        store.toggle('angular', true);
+        fixture.detectChanges();
+        expect(elementOf(fixture).querySelector('generic-callout')).toBeNull();
+
+        store.challengeType.set('CODE_COMPLETION');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(store.selection()).toEqual(['java']);
+        expect(elementOf(fixture).querySelector('generic-callout')?.textContent).toContain(
+          'Se quitó Angular',
+        );
+      });
+    });
+
     it('does not fall back to a language of its own when the catalog is empty', () => {
       fakeLanguageCatalog().options.set([]);
       fixture.detectChanges();
