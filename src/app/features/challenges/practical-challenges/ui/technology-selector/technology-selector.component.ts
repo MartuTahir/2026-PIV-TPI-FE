@@ -70,10 +70,11 @@ export interface TechnologyToggle {
         type="button"
         class="technology-card"
         [attr.data-kind]="option.kind"
-        [class.selected]="selection().includes(option.id)"
+        [class.selected]="isSelected(option)"
         [class.unavailable]="isBlocked(option)"
-        [attr.aria-pressed]="selection().includes(option.id)"
-        [attr.aria-disabled]="isBlocked(option)"
+        [class.excluded]="isExcluded(option)"
+        [attr.aria-pressed]="isSelected(option)"
+        [attr.aria-disabled]="isBlocked(option) || isExcluded(option)"
         [attr.aria-describedby]="feedbackId"
         (focus)="focusedId.set(option.id)"
         (click)="pick(option)"
@@ -189,7 +190,15 @@ export interface TechnologyToggle {
       opacity: 1;
       cursor: help;
     }
-    .technology-card.unavailable app-technology-icon {
+    .technology-card.excluded {
+      color: var(--tpi-text-secondary);
+      cursor: not-allowed;
+    }
+    .technology-card.excluded .card-name {
+      color: var(--tpi-text-secondary);
+    }
+    .technology-card.unavailable app-technology-icon,
+    .technology-card.excluded app-technology-icon {
       filter: grayscale(1);
     }
     .card-copy {
@@ -245,23 +254,44 @@ export class TechnologySelectorComponent {
   protected readonly applicationOptions = computed(() =>
     this.options().filter(option => !isDatabaseKind(option.kind)),
   );
+  private readonly sqlOption = computed(() =>
+    this.options().find(option => option.kind === 'neutral'),
+  );
+  private readonly h2Option = computed(() =>
+    this.options().find(option => option.kind === 'persistence'),
+  );
+  /** H2 has no card of its own while SQL exists: SQL next to Java is the project's database. */
   protected readonly databaseOptions = computed(() =>
-    this.options().filter(option => isDatabaseKind(option.kind)),
+    this.options().filter(
+      option => isDatabaseKind(option.kind) && !(option.kind === 'persistence' && this.sqlOption()),
+    ),
   );
   protected readonly feedback = computed(() => {
     const option = this.options().find(entry => entry.id === this.focusedId());
     if (!option) return '';
-    if (this.isBlocked(option)) return this.reasonText(option);
+    if (this.isBlocked(option)) return this.reasonText(this.targetOf(option));
+    if (this.isExcluded(option)) return this.i18n.t('technologySelector.sqlExclusive');
     if (option.kind === 'persistence' && !this.hasJava())
       return this.i18n.t('technologySelector.h2NeedsJava');
-    if (option.kind === 'persistence') return this.i18n.t('technologySelector.h2Description');
+    if (option.kind === 'persistence' || this.withJavaProject(option))
+      return this.i18n.t('technologySelector.h2Description');
     if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlDescription');
     return '';
   });
   protected pick(option: TechnologyOption): void {
     this.focusedId.set(option.id);
-    if (this.isBlocked(option)) return;
-    this.toggled.emit({ id: option.id, checked: !this.selection().includes(option.id) });
+    if (this.isBlocked(option) || this.isExcluded(option)) return;
+    const checked = !this.isSelected(option);
+    const id = checked ? this.targetOf(option).id : this.selectedIdOf(option);
+    this.toggled.emit({ id, checked });
+  }
+  protected isSelected(option: TechnologyOption): boolean {
+    return this.selection().includes(this.selectedIdOf(option));
+  }
+  /** Standalone SQL is chosen alone: every application technology stays off while it is on. */
+  protected isExcluded(option: TechnologyOption): boolean {
+    const sql = this.sqlOption();
+    return !!sql && !isDatabaseKind(option.kind) && this.selection().includes(sql.id);
   }
   protected displayName(option: TechnologyOption): string {
     if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlName');
@@ -269,14 +299,37 @@ export class TechnologySelectorComponent {
     return option.name;
   }
   protected roleName(option: TechnologyOption): string {
-    if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlRole');
+    if (option.kind === 'neutral')
+      return this.i18n.t(
+        this.withJavaProject(option)
+          ? 'technologySelector.sqlRoleWithJava'
+          : 'technologySelector.sqlRole',
+      );
     if (option.kind === 'persistence') return this.i18n.t('technologySelector.h2Role');
     return this.i18n.t(`technologySelector.kind.${option.kind}`);
   }
   protected isBlocked(option: TechnologyOption): boolean {
+    const id = this.targetOf(option).id;
     return (
-      (this.reasons()[option.id] != null || this.unavailable().includes(option.id)) &&
-      !this.selection().includes(option.id)
+      (this.reasons()[id] != null || this.unavailable().includes(id)) && !this.isSelected(option)
+    );
+  }
+  /** The catalog entry a click on the card toggles: next to Java, SQL is the H2 persistence. */
+  private targetOf(option: TechnologyOption): TechnologyOption {
+    const h2 = this.h2Option();
+    return option.kind === 'neutral' && h2 && this.hasJava() ? h2 : option;
+  }
+  /** The entry of the card that is currently ticked, or the one a click would tick. */
+  private selectedIdOf(option: TechnologyOption): string {
+    const h2 = this.h2Option();
+    if (option.kind === 'neutral' && h2 && this.selection().includes(h2.id)) return h2.id;
+    return option.id;
+  }
+  /** Whether the SQL card currently stands for the database of a Java project. */
+  private withJavaProject(option: TechnologyOption): boolean {
+    return (
+      option.kind === 'neutral' &&
+      (this.hasJava() || (this.isSelected(option) && this.selectedIdOf(option) !== option.id))
     );
   }
   private hasJava(): boolean {

@@ -38,14 +38,12 @@ describe('TechnologySelectorComponent', () => {
       'java',
       'angular',
       'Consultas SQL',
-      'Base H2 en la app',
     ]);
     expect(cards().every(card => card.getAttribute('aria-pressed') === 'false')).toBe(true);
     expect(cards().map(card => card.getAttribute('data-kind'))).toEqual([
       'backend',
       'frontend',
       'neutral',
-      'persistence',
     ]);
     expect(
       cards().every(
@@ -84,17 +82,56 @@ describe('TechnologySelectorComponent', () => {
     expect(toggles).toEqual([]);
   });
 
-  it('explains H2 without Java and shows the SQL description in the fixed feedback line', () => {
-    cards()[3].focus();
-    fixture.detectChanges();
-    expect(host().querySelector('.feedback')?.textContent).toContain('marcá Java primero');
+  it('describes SQL on its own and as the project database next to Java', () => {
     cards()[2].focus();
     fixture.detectChanges();
-    expect(host().querySelector('.feedback')?.textContent).toContain('El alumno escribe consultas');
+    expect(cards()[2].querySelector('.card-role')?.textContent?.trim()).toBe(
+      'Ejercicio de solo SQL',
+    );
+    expect(host().querySelector('.feedback')?.textContent).toContain('Sola, es un ejercicio');
     fixture.componentRef.setInput('selection', ['java']);
-    cards()[3].focus();
+    fixture.detectChanges();
+    expect(cards()[2].querySelector('.card-role')?.textContent?.trim()).toBe(
+      'Base de datos del proyecto',
+    );
+    cards()[2].focus();
+    cards()[2].dispatchEvent(new Event('focus'));
     fixture.detectChanges();
     expect(host().querySelector('.feedback')?.textContent).toContain('schema.sql y data.sql');
+  });
+
+  it('toggles SQL on its own without Java and the H2 persistence with Java', () => {
+    const toggles: TechnologyToggle[] = [];
+    fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+    cards()[2].click();
+    fixture.componentRef.setInput('selection', ['java']);
+    fixture.detectChanges();
+    cards()[2].click();
+    fixture.componentRef.setInput('selection', ['java', 'h2']);
+    fixture.detectChanges();
+    expect(cards()[2].getAttribute('aria-pressed')).toBe('true');
+    cards()[2].click();
+    expect(toggles).toEqual([
+      { id: 'sql-query', checked: true },
+      { id: 'h2', checked: true },
+      { id: 'h2', checked: false },
+    ]);
+  });
+
+  it('switches the other technologies off and ignores them while SQL is chosen alone', () => {
+    const toggles: TechnologyToggle[] = [];
+    fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+    fixture.componentRef.setInput('selection', ['sql-query']);
+    fixture.detectChanges();
+    expect(cards()[2].getAttribute('aria-pressed')).toBe('true');
+    expect(cards()[0].getAttribute('aria-disabled')).toBe('true');
+    expect(cards()[1].getAttribute('aria-disabled')).toBe('true');
+    cards()[0].click();
+    fixture.detectChanges();
+    expect(toggles).toEqual([]);
+    expect(host().querySelector('.feedback')?.textContent).toContain('se elige solo');
+    cards()[2].click();
+    expect(toggles).toEqual([{ id: 'sql-query', checked: false }]);
   });
 
   it('lets an already selected technology be removed if the catalog later marks it unavailable', () => {

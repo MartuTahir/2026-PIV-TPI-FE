@@ -129,24 +129,44 @@ export class ChallengeDefinitionCardComponent {
 
   onTechnologyToggled(id: string, checked: boolean): void {
     const option = this.selection.options().find(entry => entry.id === id);
-    if (
-      checked &&
-      option?.kind === 'neutral' &&
-      !this.selection.singleTechnology() &&
-      this.practicalType() !== String(PracticalChallengeType.SqlQuery)
-    ) {
-      this.pendingSql.set(id);
+    if (checked && option?.kind === 'neutral' && this.opensStandaloneSql()) {
+      if (this.selection.selection().length > 0) this.pendingSql.set(id);
+      else this.applyStandaloneSql(id);
       return;
     }
     this.pendingSql.set(null);
     this.selection.toggle(id, checked);
+    if (!checked) this.dropPersistenceWithoutJava();
   }
 
   confirmSql(): void {
     const id = this.pendingSql();
     if (!id) return;
     this.pendingSql.set(null);
+    this.applyStandaloneSql(id);
+  }
+
+  /** Whether ticking SQL starts a SQL-only exercise instead of the database of a Java project. */
+  private opensStandaloneSql(): boolean {
+    return (
+      !this.selection.singleTechnology() &&
+      this.practicalType() !== String(PracticalChallengeType.SqlQuery)
+    );
+  }
+
+  /** SQL on its own replaces whatever was ticked. */
+  private applyStandaloneSql(id: string): void {
+    this.selection.replace([]);
     this.selection.toggle(id, true);
+  }
+
+  /** H2 only lives inside a Java app: unticking the last Java takes it out too. */
+  private dropPersistenceWithoutJava(): void {
+    const options = this.selection.options();
+    const picked = this.selection.selection();
+    const hasJava = options.some(o => o.language === 'JAVA' && picked.includes(o.id));
+    const h2 = options.find(o => o.kind === 'persistence' && picked.includes(o.id));
+    if (!hasJava && h2) this.selection.toggle(h2.id, false);
   }
 
   cancelSql(): void {

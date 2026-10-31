@@ -8836,13 +8836,15 @@
   "technologySelector": {
     "sqlConfirm": {
       "title": "Switch to SQL only",
-      "body": "Switching to SQL only changes the challenge modality. Nothing already entered is lost.",
+      "body": "Switching to SQL only unticks the other technologies. Nothing already entered is lost.",
       "confirm": "Switch to SQL only",
       "cancel": "Cancel"
     },
     "sqlName": "SQL queries",
     "sqlRole": "SQL-only exercise",
-    "sqlDescription": "The student writes queries against tables you define, graded by comparing results. Choose this on its own, without other languages.",
+    "sqlRoleWithJava": "Project database",
+    "sqlExclusive": "SQL is chosen on its own. Untick it to use other technologies.",
+    "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
     "h2Name": "H2 database in the app",
     "h2Role": "With Java",
     "h2Description": "The student's Java app uses an in-memory H2 database loaded from your schema.sql and data.sql.",
@@ -8854,7 +8856,7 @@
       "application": "Application",
       "applicationHint": "Languages and frameworks the student works with.",
       "database": "Database",
-      "databaseHint": "Standalone queries or persistence inside the app.",
+      "databaseHint": "A SQL-only exercise, or the database of the Java app.",
       "languages": "Languages and frameworks",
       "query": "SQL query and persistence",
       "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost.",

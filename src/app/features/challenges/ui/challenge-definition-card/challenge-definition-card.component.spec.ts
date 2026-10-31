@@ -174,31 +174,63 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(group?.querySelector('button.technology-card')).not.toBeNull();
     });
 
-    it('asks inline before choosing standalone SQL and applies the existing toggle only on confirmation', () => {
+    it('picks SQL on its own right away when nothing is ticked', () => {
       const store = TestBed.inject(TechnologySelectionStore);
       fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
       fixture.detectChanges();
       boxes()[1]?.click();
       fixture.detectChanges();
-      expect(store.selection()).toEqual([]);
+      expect(store.selection()).toEqual(['sql-query']);
+      expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
+    });
+
+    it('asks inline before SQL alone replaces the pick and keeps only SQL once confirmed', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
+      store.toggle('java', true);
+      fixture.detectChanges();
+      boxes()[1]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual(['java']);
       const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
       expect(alert?.textContent).toContain('Pasar a solo SQL');
       alert?.querySelectorAll('button')[0]?.click();
       fixture.detectChanges();
       expect(store.selection()).toEqual(['sql-query']);
+      expect(boxes()[0]?.getAttribute('aria-disabled')).toBe('true');
     });
 
     it('cancels the SQL switch without changing selection', () => {
       const store = TestBed.inject(TechnologySelectionStore);
-      fakeLanguageCatalog().options.set([option('sql-query', { kind: 'neutral' })]);
+      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
+      store.toggle('java', true);
       fixture.detectChanges();
-      boxes()[0]?.click();
+      boxes()[1]?.click();
       fixture.detectChanges();
       const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
       alert?.querySelectorAll('button')[1]?.click();
       fixture.detectChanges();
-      expect(store.selection()).toEqual([]);
+      expect(store.selection()).toEqual(['java']);
       expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
+    });
+
+    it('uses SQL as the H2 database of a Java project and drops it when Java is unticked', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA' }),
+        option('sql-query', { kind: 'neutral' }),
+        option('h2', { kind: 'persistence' }),
+      ]);
+      store.toggle('java', true);
+      fixture.detectChanges();
+      expect(boxes().length).toBe(2);
+      boxes()[1]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual(['java', 'h2']);
+      expect(boxes()[1]?.getAttribute('aria-pressed')).toBe('true');
+      boxes()[0]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual([]);
     });
 
     it('shows an unavailable technology disabled with the reason the catalog published', () => {
