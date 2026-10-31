@@ -188,13 +188,12 @@ export class MarketDashboardPageComponent {
 
   private readonly i18n = inject(I18nPort);
   protected readonly auctions = inject(CourseAuctionsStudentService).openAuctions(this.ownCourse);
-  // The service returns goals newest first and ignores `sort`, so the closest to its target is
-  // picked here: ask for the largest page the endpoint allows (100) to see every open goal.
-  // ponytail: a course with over 100 open goals can miss the leader; add a server-side sort then.
+  // tpi-market sorts server-side: PROGRESS puts the goal closest to its target first, so one is enough.
   protected readonly goals = inject(CourseGoalsStudentService).list(this.ownCourse, () => ({
     page: 0,
-    size: 100,
+    size: 1,
     statuses: ['OPEN'],
+    sort: 'PROGRESS',
   }));
   protected readonly chests = inject(ChestStudentService).chests(this.ownCourse);
 
@@ -230,9 +229,8 @@ export class MarketDashboardPageComponent {
   /** The open goal that is closest to its target. */
   protected readonly featuredGoal = computed<MarketFeaturedItem | null>(() => {
     if (this.goals.error()) return null;
-    const open = (this.goals.value()?.content ?? []).filter(goal => goal.status === 'OPEN');
-    const goal = open.sort((a, b) => b.progressPercent - a.progressPercent)[0];
-    if (!goal) return null;
+    const goal = this.goals.value()?.content?.[0];
+    if (goal?.status !== 'OPEN') return null;
     const reward = goal.rewardItem;
     const icon = itemIconOf(reward?.itemType, reward, reward?.configuration);
     const progress = this.i18n.t('marketplace.dashboard.goalProgress', {

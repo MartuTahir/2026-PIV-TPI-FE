@@ -46,15 +46,38 @@ describe('MarketDashboardPageComponent', () => {
   const auctionsValue = signal<StudentAuctionItem[] | undefined>(undefined);
   const goalsValue = signal<GoalPageResponse | undefined>(undefined);
   const chestsValue = signal<readonly ChestStudentView[] | undefined>(undefined);
-  const featuredError = signal<unknown>(undefined);
-  const featuredLoading = signal(false);
+  /** Per-service state of the three featured reads, so one card can fail while the others load. */
+  const auctionsError = signal<unknown>(undefined);
+  const goalsError = signal<unknown>(undefined);
+  const chestsError = signal<unknown>(undefined);
+  const auctionsLoading = signal(false);
+  const goalsLoading = signal(false);
+  const chestsLoading = signal(false);
+  const reloadAuctions = vi.fn();
+  const reloadGoals = vi.fn();
+  const reloadChests = vi.fn();
+  const goalsQuery = vi.fn();
   const feed = <T>(
     value: () => T,
-  ): { value: () => T; error: () => unknown; isLoading: () => boolean } => ({
+    error: () => unknown,
+    isLoading: () => boolean,
+    reload: () => void,
+  ): { value: () => T; error: () => unknown; isLoading: () => boolean; reload: () => void } => ({
     value,
-    error: featuredError,
-    isLoading: featuredLoading,
+    error,
+    isLoading,
+    reload,
   });
+  const setFeaturedError = (value: unknown): void => {
+    auctionsError.set(value);
+    goalsError.set(value);
+    chestsError.set(value);
+  };
+  const setFeaturedLoading = (value: boolean): void => {
+    auctionsLoading.set(value);
+    goalsLoading.set(value);
+    chestsLoading.set(value);
+  };
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -71,8 +94,8 @@ describe('MarketDashboardPageComponent', () => {
     auctionsValue.set(undefined);
     goalsValue.set(undefined);
     chestsValue.set(undefined);
-    featuredError.set(undefined);
-    featuredLoading.set(false);
+    setFeaturedError(undefined);
+    setFeaturedLoading(false);
     myItemsResource.mockReturnValue({
       value: inventoryValue,
       isLoading: loading,
@@ -99,15 +122,26 @@ describe('MarketDashboardPageComponent', () => {
         },
         {
           provide: CourseAuctionsStudentService,
-          useValue: { openAuctions: (): ReturnType<typeof feed> => feed(auctionsValue) },
+          useValue: {
+            openAuctions: (): ReturnType<typeof feed> =>
+              feed(auctionsValue, auctionsError, auctionsLoading, reloadAuctions),
+          },
         },
         {
           provide: CourseGoalsStudentService,
-          useValue: { list: (): ReturnType<typeof feed> => feed(goalsValue) },
+          useValue: {
+            list: (_course: unknown, query: () => unknown): ReturnType<typeof feed> => {
+              goalsQuery.mockImplementation(query);
+              return feed(goalsValue, goalsError, goalsLoading, reloadGoals);
+            },
+          },
         },
         {
           provide: ChestStudentService,
-          useValue: { chests: (): ReturnType<typeof feed> => feed(chestsValue) },
+          useValue: {
+            chests: (): ReturnType<typeof feed> =>
+              feed(chestsValue, chestsError, chestsLoading, reloadChests),
+          },
         },
         {
           provide: CourseMarketContextService,
@@ -256,16 +290,6 @@ describe('MarketDashboardPageComponent', () => {
     goalsValue.set({
       content: [
         {
-          goalId: 1,
-          title: 'Meta lejana',
-          status: 'OPEN',
-          benefitType: 'ITEM',
-          progressPercent: 10,
-          confirmedAmount: 50,
-          targetAmount: 500,
-          closesAt: '2099-03-01T12:00:00',
-        },
-        {
           goalId: 2,
           title: 'Meta cercana',
           status: 'OPEN',
@@ -303,8 +327,12 @@ describe('MarketDashboardPageComponent', () => {
     expect(facts(chest)).toEqual(['50']);
   });
 
+  it('asks for the single open goal closest to its target, sorted by the server', () => {
+    expect(goalsQuery()).toEqual({ page: 0, size: 1, statuses: ['OPEN'], sort: 'PROGRESS' });
+  });
+
   it('draws a skeleton in each section card while its data loads, then the real content', () => {
-    featuredLoading.set(true);
+    setFeaturedLoading(true);
     fixture.detectChanges();
 
     const cards = Array.from(element().querySelectorAll('app-market-section-card'));
@@ -313,7 +341,7 @@ describe('MarketDashboardPageComponent', () => {
       expect(card.querySelector('a')).toBeNull();
     }
 
-    featuredLoading.set(false);
+    setFeaturedLoading(false);
     fixture.detectChanges();
     for (const card of cards) {
       expect(card.querySelector('generic-skeleton')).toBeNull();
@@ -329,7 +357,7 @@ describe('MarketDashboardPageComponent', () => {
 
   it('says a section failed to load instead of showing its description', () => {
     chestsValue.set([{ chestId: 2, name: 'Cofre barato', coinPrice: 50 }] as ChestStudentView[]);
-    featuredError.set(new Error('offline'));
+    setFeaturedError(new Error('offline'));
     fixture.detectChanges();
 
     expect(element().querySelector('.featured-name')).toBeNull();
@@ -340,7 +368,7 @@ describe('MarketDashboardPageComponent', () => {
   });
 
   it('announces the loading once for the three cards', () => {
-    featuredLoading.set(true);
+    setFeaturedLoading(true);
     fixture.detectChanges();
 
     expect(element().querySelectorAll('[role="status"]').length).toBe(1);
