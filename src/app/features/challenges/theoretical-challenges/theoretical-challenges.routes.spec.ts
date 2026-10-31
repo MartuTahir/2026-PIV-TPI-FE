@@ -8,12 +8,18 @@ import {
   Router,
   UrlTree,
 } from '@angular/router';
+import { Observable, of } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { BreadcrumbPath } from '../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import {
+  CapabilityLoadState,
+  UserCapabilitiesService,
+} from '../../../core/services/user-capabilities.service';
+import { fakeTokenStore, runCanMatchGuard } from '../../../testing/route-guard.testing';
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
@@ -57,6 +63,68 @@ const crumbOf = (group: Route, route: ActivatedRouteSnapshot): string => {
   const path = group.data?.['breadcrumbPath'] as BreadcrumbPath;
   return typeof path === 'function' ? path(route) : path;
 };
+
+/**
+ * The screens gated by the catalogue code of their action: the role is the fallback while the
+ * snapshot is unknown, the code decides once it is ready.
+ */
+const EXPECTED_GATES: Record<string, { role: Role; permission: string }> = {
+  generator: { role: 'PROFESSOR', permission: 'llm.generation.write' },
+  [DRAFT_REVIEW_PATH]: { role: 'PROFESSOR', permission: 'llm.generation.write' },
+  'attempts/:attemptId': { role: 'STUDENT', permission: 'theoretical-challenge.attempt.write' },
+  'attempts/:attemptId/review': {
+    role: 'STUDENT',
+    permission: 'theoretical-challenge.attempt.read',
+  },
+};
+
+describe('theoretical screens gated by a catalogue code', () => {
+  const tokenStore = fakeTokenStore();
+  const snapshotState = signal<CapabilityLoadState>('ready');
+  const grants = new Set<string>();
+
+  beforeEach(() => {
+    tokenStore.authenticated.set(true);
+    snapshotState.set('ready');
+    grants.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: TokenStoreService, useValue: tokenStore },
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: snapshotState,
+            has: (permission: string): boolean => grants.has(permission),
+            ensureLoaded: (): Observable<CapabilityLoadState> => of(snapshotState()),
+          },
+        },
+      ],
+    });
+  });
+
+  for (const [path, { role, permission }] of Object.entries(EXPECTED_GATES)) {
+    const guard = (): unknown =>
+      runCanMatchGuard(ROUTES.find(route => route.path === path)?.canMatch?.[0]);
+
+    it(`opens ${path} with ${permission} once the snapshot is ready`, () => {
+      tokenStore.role.set(role);
+      expect(guard() instanceof UrlTree).toBe(true);
+
+      grants.add(permission);
+      expect(guard()).toBe(true);
+    });
+
+    it(`falls back to the ${role} role for ${path} while the snapshot is unknown`, () => {
+      snapshotState.set('error');
+      tokenStore.role.set(role);
+      expect(guard()).toBe(true);
+
+      tokenStore.role.set(role === 'STUDENT' ? 'PROFESSOR' : 'STUDENT');
+      expect(guard() instanceof UrlTree).toBe(true);
+    });
+  }
+});
 
 describe('theoretical challenge authorization', () => {
   const role = signal<Role | undefined>(undefined);
@@ -113,18 +181,18 @@ describe('theoretical challenge authorization', () => {
   for (const route of ROUTES.filter(route => route.loadComponent)) {
     it(`protects the mounted ${route.path} route`, () => {
       if (route.canMatch) {
-        // Course staff routes: the `readTheoreticalChallenges` capability decides, see permissions.service.spec.ts.
+        // A capability decides, see permissions.service.spec.ts.
         expect(route.canMatch.length).toBe(1);
-        expect(route.canActivate).toBeUndefined();
+        // HU123: the review of a request also checks the course, after the capability.
+        expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 1 : undefined);
         return;
       }
-      const required = route.path?.startsWith('attempts/') ? 'STUDENT' : 'PROFESSOR';
-      // HU123: the review of a request also checks the course, after the role.
-      expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 2 : 1);
+      const required = 'PROFESSOR';
+      expect(route.canActivate?.length).toBe(1);
       const guard = route.canActivate![0] as () => true | UrlTree;
       role.set(required);
       expect(TestBed.runInInjectionContext(guard)).toBe(true);
-      role.set(required === 'STUDENT' ? 'PROFESSOR' : 'STUDENT');
+      role.set('STUDENT');
       expect(TestBed.runInInjectionContext(guard) instanceof UrlTree).toBe(true);
     });
 
@@ -156,7 +224,7 @@ describe('theoretical challenge authorization', () => {
   it('lets into the review of a request only a professor of its course (HU123)', () => {
     const review = ROUTES.find(route => route.path === DRAFT_REVIEW_PATH);
 
-    expect(review?.canActivate?.[1]).toBe(cohortProfessorGuard);
+    expect(review?.canActivate?.[0]).toBe(cohortProfessorGuard);
   });
 
   it('mounts the AI generator routes now that it is offered (HU85, HU86/HU87, HU120)', () => {

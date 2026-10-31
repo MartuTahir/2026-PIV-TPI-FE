@@ -37,11 +37,16 @@ describe('AppealQueuePageComponent (HU122)', () => {
   const pending = signal<PendingAppeal[] | undefined>(undefined);
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
-  const service = {
-    pending: { value: pending, hasValue: () => pending() !== undefined, isLoading, error },
-    count: { value: signal(undefined) },
-    resolve: vi.fn(),
+  const list = {
+    value: pending,
+    hasValue: () => pending() !== undefined,
+    isLoading,
+    error,
     reload: vi.fn(),
+  };
+  const service = {
+    pending: vi.fn((_challengeId: () => string | undefined) => list),
+    resolve: vi.fn(),
   };
   let fixture: ComponentFixture<AppealQueuePageComponent>;
 
@@ -51,8 +56,6 @@ describe('AppealQueuePageComponent (HU122)', () => {
     pending.set(items);
     fixture = TestBed.createComponent(AppealQueuePageComponent);
     fixture.detectChanges();
-    // Leaves out the reload of the visit, so each test sees only the ones of its resolutions.
-    service.reload.mockClear();
   };
   const choose = (value: string): void => {
     (
@@ -82,7 +85,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
 
   beforeEach(() => {
     service.resolve.mockReset();
-    service.reload.mockReset();
+    list.reload.mockReset();
     isLoading.set(false);
     error.set(undefined);
     TestBed.configureTestingModule({
@@ -116,28 +119,15 @@ describe('AppealQueuePageComponent (HU122)', () => {
     expect(text()).toContain('1 apelación pendiente');
   });
 
-  it('narrows the inbox to the contents of every version when it is embedded with contentIds', () => {
-    pending.set([
-      pendingAppeal({ appealId: 'ap-here', contentId: 'content-1' }),
-      pendingAppeal({ appealId: 'ap-old-version', contentId: 'content-0' }),
-      pendingAppeal({ appealId: 'ap-elsewhere', contentId: 'content-9' }),
-    ]);
+  it('asks the back for every version of the challenge it is embedded with', () => {
+    service.pending.mockClear();
+    pending.set([pendingAppeal()]);
     fixture = TestBed.createComponent(AppealQueuePageComponent);
-    fixture.componentRef.setInput('contentIds', ['content-0', 'content-1']);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
 
-    expect(host().querySelector('[data-appeal="ap-here"]')).not.toBeNull();
-    expect(host().querySelector('[data-appeal="ap-old-version"]')).not.toBeNull();
-    expect(host().querySelector('[data-appeal="ap-elsewhere"]')).toBeNull();
-    expect(text()).toContain('2 apelaciones pendientes');
-  });
-
-  it('reads the list again on every visit, since it outlives the page', () => {
-    service.reload.mockClear();
-    pending.set([]);
-    TestBed.createComponent(AppealQueuePageComponent);
-
-    expect(service.reload).toHaveBeenCalledTimes(1);
+    expect(service.pending.mock.calls[0]?.[0]()).toBe('challenge-1');
+    expect(text()).toContain('1 apelación pendiente');
   });
 
   it('never shows who appealed, even if the response carried it', () => {
@@ -168,7 +158,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
       .find(element => element.textContent?.includes('Reintentar'))
       ?.dispatchEvent(new Event('click'));
 
-    expect(service.reload).toHaveBeenCalled();
+    expect(list.reload).toHaveBeenCalled();
   });
 
   it('asks for a decision and an answer before resolving', () => {
@@ -195,7 +185,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
       decision: 'UPHELD',
       teacherResponse: 'La nota se mantiene',
     });
-    expect(service.reload).toHaveBeenCalled();
+    expect(list.reload).toHaveBeenCalled();
     expect(text()).toContain('Se mantuvo la nota');
   });
 
@@ -275,7 +265,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
     typeResponse('La nota se mantiene');
     resolve();
 
-    expect(service.reload).toHaveBeenCalled();
+    expect(list.reload).toHaveBeenCalled();
     expect(text()).toContain('Esa apelación ya no está pendiente');
   });
 
@@ -287,7 +277,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
     typeResponse('La nota se mantiene');
     resolve();
 
-    expect(service.reload).not.toHaveBeenCalled();
+    expect(list.reload).not.toHaveBeenCalled();
     expect(text()).toContain('No se pudo resolver la apelación');
     expect(text()).toContain('Resolver apelación');
   });

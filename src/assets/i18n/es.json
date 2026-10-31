@@ -428,6 +428,7 @@
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "Este archivo del repositorio privado no está disponible. Pedile a tu docente que actualice el repositorio.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "Alguna de las carpetas o archivos elegidos no es una ruta válida del repositorio. Volvé a leer el repositorio y elegí de nuevo.",
       "COURSE_REPOSITORY_SELECTION_EMPTY": "Lo que elegiste no deja ningún archivo para publicar. Elegí al menos uno.",
+      "COURSE_BASE_HAS_COHORTS": "Esta materia tiene cursos, incluso archivados, y no se puede dar de baja. Solo se puede dar de baja una materia sin cursos.",
       "THEORY_CORRECTION_DEADLINE_PASSED": "Venció el plazo de corrección. Esta respuesta ya no admite cambios de nota.",
       "THEORY_CORRECTION_BULK_TOO_LARGE": "El pedido supera el máximo de {{ max }} respuestas por lote.",
       "THEORY_INTEGRITY_FLAG_RESOLVED": "Esta alerta ya fue descartada o confirmada y no admite esta acción.",
@@ -12315,7 +12316,8 @@
           "retry": "Reintentar"
         },
         "manager": {
-          "lead": "Desde acá gestionás las cuentas de la plataforma.",
+          "lead": "Desde acá gestionás las cuentas, los accesos y los cursos de la institución.",
+          "leadRestricted": "Desde acá accedés a la gestión de la institución.",
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
         },
@@ -14943,7 +14945,7 @@
       "auctionsEmpty": "Todavía no ganaste ninguna subasta en los últimos 3 meses.",
       "seeMore": "Ver más",
       "seeMoreMovements": "Ver todos los movimientos",
-      "moreBelow": "Más abajo: movimientos y XP",
+      "moreBelow": "Más abajo: tus últimos movimientos",
       "seeMoreAuctions": "Ver todas las subastas",
       "seeActiveAuctions": "Ver subastas activas"
     },
@@ -15025,9 +15027,6 @@
       "clearFilter": "Quitar filtro",
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
-      "xpRecentTitle": "Últimos movimientos",
-      "xpRecentEmptyTitle": "Sin detalle de XP",
-      "xpRecentUnavailable": "Por ahora Roadmap solo informa tu XP total del curso, no cada movimiento que la sumó.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
       "levelMax": "Nivel {{ level }} · nivel máximo"
     },
@@ -15142,7 +15141,8 @@
       "resources": {
         "all": "Todos",
         "coins": "Monedas",
-        "lives": "Vidas"
+        "lives": "Vidas",
+        "xp": "XP"
       },
       "searchLabel": "Tipo de movimiento",
       "searchPlaceholder": "Compra, desafío, vida…",
@@ -15184,12 +15184,19 @@
         "coinOne": "moneda",
         "coinOther": "monedas",
         "lifeOne": "vida",
-        "lifeOther": "vidas"
+        "lifeOther": "vidas",
+        "xp": "XP"
       },
       "withChallenge": {
         "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
-        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}"
+        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Desafío aprobado - {{ challenge }}",
+          "DISAPPROVED": "Desafío desaprobado - {{ challenge }}",
+          "RECTIFICATION": "Corrección de nota - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repetición, sin XP - {{ challenge }}"
+        }
       },
       "kinds": {
         "otherCoins": "Otro movimiento de monedas",
@@ -15208,7 +15215,14 @@
           "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
           "LIFE_PURCHASE_CREDIT": "Vida comprada en Mercado",
           "LIFE_REVERSAL": "Reversión de un movimiento"
-        }
+        },
+        "xp": {
+          "APPROVED": "Desafío aprobado",
+          "DISAPPROVED": "Desafío desaprobado",
+          "RECTIFICATION": "Corrección de nota",
+          "POST_PASS_REPEAT": "Repetición, sin XP"
+        },
+        "otherXp": "Otro movimiento de XP"
       }
     },
     "help": {
@@ -15231,8 +15245,8 @@
       },
       "movements": {
         "title": "Movimientos",
-        "step1": "Los movimientos son el historial de tus monedas y vidas. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
-        "step2": "“Desafío” es lo que movió un desafío: las monedas que ganaste al aprobar o la vida que perdiste. “Mercado” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
+        "step1": "Los movimientos son el historial de tus monedas, vidas, XP e ítems. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
+        "step2": "“Desafío” es lo que movió un desafío: las monedas y la XP que ganaste al aprobar, o la vida que perdiste. Si un profesor corrige una nota, la diferencia de XP aparece como una corrección y puede restar. “Mercado” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
         "step3": "Si un movimiento tiene un error, se corrige con una reversión. Solo la puede pedir un administrador."
       },
       "items": {
@@ -15855,6 +15869,7 @@
         "deactivateDraftForbidden": "No tenés permisos para dar de baja este borrador."
       },
       "loadingAria": "Cargando cursos",
+      "manageSubjects": "Materias",
       "courseCreatedBody": "Quedó en estado {{ status }}. Ya podés armar su contenido."
     },
     "card": {
@@ -15974,11 +15989,11 @@
     },
     "baseForm": {
       "title": "Crear materia",
-      "subtitle": "Definí la información común para los futuros cursos.",
+      "subtitle": "Definí la información común a todos los cursos de esta materia.",
       "errorTitle": "No se pudo crear la materia",
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej.: PIV",
-      "name": "Nombre completo *",
+      "name": "Nombre completo",
       "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
       "shortDescriptionPlaceholder": "Resumen para tarjetas y listados",
@@ -15987,12 +16002,17 @@
       "creating": "Creando...",
       "submit": "Crear materia",
       "errors": {
-        "shortNameLength": "El nombre corto puede tener hasta 20 caracteres.",
+        "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
         "nameLength": "El nombre puede tener hasta 100 caracteres.",
         "shortDescriptionLength": "La descripción corta puede tener hasta 255 caracteres.",
         "longDescriptionLength": "La descripción larga puede tener hasta 4000 caracteres."
-      }
+      },
+      "editTitle": "Editar materia",
+      "editSubtitle": "Los cambios se ven en todos los cursos de «{{ name }}».",
+      "editErrorTitle": "No se pudo guardar la materia",
+      "save": "Guardar cambios",
+      "saving": "Guardando..."
     },
     "options": {
       "color": {
@@ -16728,7 +16748,7 @@
       "aria": "Sección General del Curso",
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
-      "contentSummary": "{{ units }} unidades · {{ activities }} actividades",
+      "contentSummary": "{{ units }} secciones · {{ activities }} actividades",
       "expandAll": "Expandir todo",
       "collapseAll": "Cerrar todo",
       "moreActions": "Más acciones",
@@ -16770,12 +16790,12 @@
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No pudimos cargar el orden de las secciones. Recargá la página para ver el listado actualizado.",
-      "saveOrderSuccess": "Se actualizó el orden de las unidades.",
+      "saveOrderSuccess": "Se actualizó el orden de las secciones.",
       "roadmapMap": "Ver mapa del roadmap",
       "roadmapBadges": "Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina",
-      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
+      "dragHint": "Arrastrá una sección para cambiar su orden en el curso.",
       "roadmap": "Roadmap"
     },
     "sectionCard": {
@@ -16814,7 +16834,7 @@
       "subsectionsAria": "Subsecciones de {{ title }}",
       "subsections": "Subsecciones",
       "subsectionActions": "Acciones de la subsección {{ title }}",
-      "subsectionsCount": "{{ count }} subunidades",
+      "subsectionsCount": "{{ count }} subsecciones",
       "statsAria": "Resumen de {{ title }}",
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
@@ -20045,6 +20065,77 @@
     "repositoryTree": {
       "aria": "Carpetas y archivos de {{ title }}"
     },
+    "subjects": {
+      "title": "Materias",
+      "subtitle": "Las materias de la institución: de cada una salen sus cursos. Una materia dada de baja deja de ofrecerse al crear un curso.",
+      "create": "Crear materia",
+      "searchLabel": "Buscar materia",
+      "searchPlaceholder": "Nombre, sigla o descripción",
+      "clearSearch": "Borrar búsqueda",
+      "filters": {
+        "label": "Estado de la materia",
+        "ACTIVE": "Activas",
+        "INACTIVE": "Dadas de baja",
+        "ALL": "Todas"
+      },
+      "count": "{{ shown }} materias en pantalla, {{ active }} activas en total.",
+      "loading": "Cargando materias…",
+      "loadErrorTitle": "No se pudieron cargar las materias",
+      "loadError": "Revisá la conexión e intentá de nuevo.",
+      "retry": "Reintentar",
+      "filteredOutTitle": "Ninguna materia coincide",
+      "filteredOut": "Probá con otra búsqueda o mostrá las materias activas.",
+      "clearFilters": "Ver materias activas",
+      "emptyTitle": "Todavía no hay materias",
+      "empty": "Creá la primera materia para poder abrir cursos de ella.",
+      "noDescription": "Sin descripción",
+      "actionsLabel": "Acciones de {{ name }}",
+      "status": {
+        "active": "Activa",
+        "inactive": "Dada de baja"
+      },
+      "noun": "materias",
+      "actions": {
+        "edit": "Editar",
+        "deactivate": "Dar de baja",
+        "activate": "Reactivar"
+      },
+      "deactivate": {
+        "title": "¿Dar de baja esta materia?",
+        "message": "«{{ name }}» dejará de ofrecerse al crear un curso. Solo se puede dar de baja una materia que no tenga cursos, ni siquiera archivados. La podés reactivar cuando quieras.",
+        "confirm": "Dar de baja",
+        "confirming": "Dando de baja...",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "createdTitle": "Materia creada",
+        "created": "La materia «{{ name }}» ya se puede usar para crear cursos.",
+        "updatedTitle": "Materia actualizada",
+        "updated": "Los cambios de «{{ name }}» quedaron guardados.",
+        "deactivatedTitle": "Materia dada de baja",
+        "deactivated": "«{{ name }}» ya no se ofrece al crear un curso.",
+        "activatedTitle": "Materia reactivada",
+        "activated": "«{{ name }}» se vuelve a ofrecer al crear un curso."
+      },
+      "errors": {
+        "create": "No se pudo crear la materia. Intentá de nuevo en unos minutos.",
+        "update": "No se pudieron guardar los cambios. Intentá de nuevo en unos minutos.",
+        "deactivateTitle": "No se pudo dar de baja la materia",
+        "deactivate": "No se pudo dar de baja la materia. Intentá de nuevo en unos minutos.",
+        "activateTitle": "No se pudo reactivar la materia",
+        "activate": "No se pudo reactivar la materia. Intentá de nuevo en unos minutos."
+      },
+      "courses": {
+        "countOne": "1 curso",
+        "countMany": "{{ count }} cursos",
+        "empty": "Esta materia todavía no tiene cursos.",
+        "label": "Cursos de {{ name }}",
+        "loading": "Cargando los cursos de las materias.",
+        "loadErrorTitle": "No pudimos cargar los cursos",
+        "loadError": "Algunas materias se ven sin sus cursos. Probá de nuevo.",
+        "failed": "No pudimos cargar los cursos de esta materia."
+      }
+    },
     "integrity": {
       "title": "Integridad de las entregas",
       "notice": "Ordena los intentos por cuántas señales para revisar tienen. No es un puntaje ni un veredicto: una señal es un motivo para mirar, y que no haya ninguna no prueba que el trabajo sea propio.",
@@ -22048,6 +22139,8 @@
     "edgeType": "Tipo de relación",
     "edgeLabel": "Etiqueta",
     "connectTypeSelected": "Tipo de relación: {{ type }}",
+    "hideTypeFromStudent": "Ocultar al alumno",
+    "requiresHiddenNote": "Ocultar «requiere» solo cambia el dibujo, no el desbloqueo.",
     "legendRelationTypes": "Tipos de relación",
     "shortcuts": "Atajos de teclado",
     "shortcutOpenPanel": "Abrir el panel del nodo (o sumarlo a la regla)",
@@ -22330,7 +22423,16 @@
       "identity": "Información",
       "availability": "Configuración",
       "rules": "Reglas",
-      "appearance": "Apariencia"
+      "appearance": "Apariencia",
+      "history": "Historial"
+    },
+    "history": {
+      "failed": "No se pudo leer el historial.",
+      "empty": "Todavía no hay ediciones.",
+      "loading": "Cargando historial…",
+      "author": "Autor",
+      "fields": "Campos cambiados",
+      "affected": "Alumnos afectados"
     },
     "availableFrom": "Disponible desde",
     "availableUntil": "Disponible hasta",
@@ -22878,6 +22980,7 @@
     "relationAdded": "Relación creada",
     "relationAddFailed": "No se pudo crear la relación",
     "relationRemoved": "Relación eliminada",
+    "hiddenTypesFailed": "No se pudo cambiar los tipos de relación ocultos.",
     "relationRemoveFailed": "No se pudo eliminar la relación",
     "relationUpdated": "Relación actualizada",
     "relationUpdateFailed": "No se pudo actualizar la relación",
@@ -24903,6 +25006,216 @@
         "fixPlanFirst": "Corregí los problemas del plan antes de iniciar la simulación.",
         "scorePrecision": "El puntaje admite hasta 12 decimales.",
         "scoreHint": "Hasta 12 decimales; los criterios de IA requieren un entero."
+      }
+    }
+  },
+  "challengeVariants": {
+    "tab": "Variantes",
+    "title": "Variantes de la bolsa",
+    "intro": "La bolsa reúne el desafío base y sus variantes. Cada variante es una copia de la base con su propio repositorio.",
+    "caption": "Variantes del desafío",
+    "columns": {
+      "label": "Variante",
+      "status": "Estado",
+      "created": "Creada",
+      "actions": "Acciones"
+    },
+    "base": "Base",
+    "variantNumber": "Variante {{ number }}",
+    "poolBadgeOne": "1 variante",
+    "poolBadgeMany": "{{ count }} variantes",
+    "poolFact": "Bolsa de variantes",
+    "status": {
+      "PROVISIONING": "Creándose",
+      "READY": "Lista",
+      "FAILED": "Falló"
+    },
+    "add": "Agregar variante",
+    "adding": "Agregando variante…",
+    "nameDialog": {
+      "title": "Nueva variante",
+      "subtitle": "Ponele un nombre para reconocerla enseguida.",
+      "label": "Nombre de la variante",
+      "hint": "Opcional. Si lo dejás vacío, se llama «Variante N».",
+      "placeholder": "Ej.: Con recursión",
+      "confirm": "Crear variante"
+    },
+    "addBlocked": {
+      "readOnly": "Solo lectura: tu rol en esta cohorte no permite agregar variantes.",
+      "baseNotReady": "La base todavía se está creando. Vas a poder agregar variantes cuando esté lista.",
+      "unsupported": "Este tipo de desafío no admite variantes."
+    },
+    "provisioningTitle": "Creando variante",
+    "provisioningBody": "La variante se está creando en segundo plano; podés seguir trabajando.",
+    "copyNotice": "Una variante empieza con una copia de la base y solo cambia su contenido: la forma de evaluar y los límites se configuran una vez, en la base, y valen para todas.",
+    "inherited": {
+      "title": "Esta es una variante",
+      "body": "Acá solo cambia el contenido. La forma de evaluar y los límites se heredan de la base y se configuran allá.",
+      "openBase": "Ir a la base"
+    },
+    "unreadable": {
+      "title": "No pudimos comprobar si es una variante",
+      "body": "Mientras tanto no se muestran la forma de evaluar ni los límites, para no cambiarlos en una variante por error.",
+      "retry": "Reintentar"
+    },
+    "edit": "Editar contenido",
+    "editAria": "Editar el contenido de {{ label }}",
+    "retry": "Reintentar",
+    "retryAria": "Reintentar la creación de {{ label }}",
+    "loading": "Cargando variantes…",
+    "empty": "Todavía no hay variantes.",
+    "loadError": {
+      "title": "No pudimos cargar las variantes",
+      "description": "Revisá tu conexión e intentá de nuevo.",
+      "retry": "Reintentar"
+    },
+    "review": {
+      "header": "Desafío {{ challenge }} · {{ variant }}",
+      "variantFallback": "Variante {{ id }}"
+    },
+    "notFound": {
+      "title": "Variantes no disponibles",
+      "description": "El desafío no existe o no lo podés ver."
+    },
+    "actionError": {
+      "forbidden": "No tenés permiso para cambiar las variantes de este desafío.",
+      "notFound": "El desafío ya no existe o no lo podés ver.",
+      "notAllowed": "No se pudo completar la acción. Revisá que la base esté lista, que el desafío no sea una variante y que su tipo admita variantes (Sokoban no admite).",
+      "server": "Ocurrió un error en el servidor. Probá de nuevo en unos minutos.",
+      "unknown": "No pudimos completar la acción. Probá de nuevo."
+    },
+    "recalculation": {
+      "open": "Recalcular notas",
+      "openAria": "Recalcular las notas de {{ label }}",
+      "routeTitle": "Recalcular notas",
+      "title": "Recalcular notas",
+      "subtitle": "Desafío {{ title }}",
+      "back": "Volver al desafío",
+      "loading": "Cargando la recalculación…",
+      "notAvailable": {
+        "title": "Recalculación no disponible",
+        "description": "El desafío no existe o no lo podés ver."
+      },
+      "loadError": {
+        "title": "No pudimos cargar la página",
+        "description": "Revisá tu conexión e intentá de nuevo.",
+        "retry": "Reintentar"
+      },
+      "intro": {
+        "title": "Cómo funciona",
+        "body": "Cuando cambia el plan de corrección, las entregas ya corregidas pueden necesitar una nota nueva. Acá ves qué cambiaría antes de confirmar. Nada cambia hasta que confirmes."
+      },
+      "steps": {
+        "version": "Revisás la versión activa del plan.",
+        "preview": "Ves qué entregas cambiarían.",
+        "confirm": "Escribís el motivo y confirmás una sola vez.",
+        "result": "Revisás el resultado y decidís los casos en conflicto."
+      },
+      "activePlan": {
+        "heading": "1. Versión activa del plan",
+        "loading": "Leyendo el plan…",
+        "readError": "No pudimos leer el plan de corrección. Probá recargar la página.",
+        "none": "Este desafío no tiene una versión activa del plan de corrección. Publicá y activá una versión antes de recalcular.",
+        "body": "Se recalcula con la versión {{ version }}, guardada el {{ date }}. Si publicás otra, volvé a esta página para verla."
+      },
+      "preview": {
+        "heading": "2. Qué cambiaría",
+        "refresh": "Actualizar",
+        "needsPlan": "Primero necesitás una versión activa del plan.",
+        "loading": "Calculando qué cambiaría…",
+        "loadError": "No pudimos calcular la vista previa. Probá de nuevo.",
+        "explain": "Solo se recalculan las entregas corregidas automáticamente. Las notas manuales no se pisan.",
+        "affected": {
+          "none": "Ninguna entrega cambiaría con esta versión.",
+          "one": "1 entrega afectada.",
+          "many": "{{ count }} entregas afectadas."
+        },
+        "compatible": "Todas las entregas afectadas pueden recalcularse con esta versión.",
+        "incompatible": "No se puede recalcular: la versión cambia algo que obliga a volver a evaluar las entregas. Ninguna nota cambiaría.",
+        "pinnedCount": "{{ count }} entregas calificadas con una versión anterior:"
+      },
+      "item": "Ítem {{ item }}",
+      "problems": {
+        "NEW_ITEM": "Agregaste un ítem nuevo. Las entregas tendrían que volver a evaluarse, y eso no se puede hacer desde acá.",
+        "REFERENCE_CHANGED": "Cambió la referencia de un ítem (su fuente, tipo o identidad). Hace falta volver a evaluar.",
+        "CONFIGURATION_CHANGED": "Cambió la configuración de un ítem. Hace falta volver a evaluar.",
+        "ADAPTER_POLICY_CHANGED": "Cambió la versión del evaluador automático. Hace falta volver a evaluar.",
+        "LLM_VERSION_CHANGED": "Cambió la versión de la rúbrica con IA. Hace falta volver a evaluar.",
+        "MINIMUM_OR_THRESHOLD_CHANGED": "Cambió un mínimo o la nota de aprobación. Motor no podría reflejar ese cambio.",
+        "unknown": "El plan tiene un cambio que el recálculo no puede aplicar."
+      },
+      "confirm": {
+        "heading": "3. Motivo y confirmación",
+        "reasonLabel": "Motivo del recálculo",
+        "reasonHelp": "Queda guardado con el recálculo. Por ejemplo: «Cambié el peso de la corrección de estilo».",
+        "reasonRequired": "Escribí el motivo para poder recalcular.",
+        "action": {
+          "none": "Recalcular",
+          "one": "Recalcular 1 entrega",
+          "many": "Recalcular {{ count }} entregas"
+        },
+        "nothingToDo": "No hay entregas para recalcular con esta versión.",
+        "blockedByPlan": "No se puede confirmar mientras la versión tenga cambios que obligan a volver a evaluar.",
+        "forbidden": "Tu rol en esta cohorte es de solo lectura: no podés recalcular notas.",
+        "modalTitle": "¿Recalcular las notas?",
+        "modalMessage": "Las notas que cambien con la versión activa se guardan como una revisión nueva, y Motor recibe la nota nueva. Las notas manuales no se pisan: quedan para que decidas.",
+        "submit": "Sí, recalcular",
+        "cancel": "Cancelar"
+      },
+      "reject": {
+        "problems": "La versión no se puede usar para recalcular. Ninguna nota cambió. Estos son los motivos:",
+        "notActive": "La versión activa del plan cambió mientras mirabas la página. Actualizá la página y revisá la vista previa.",
+        "unknown": "No pudimos recalcular. Ninguna nota cambió. Probá de nuevo."
+      },
+      "result": {
+        "heading": "4. Resultado",
+        "running": {
+          "title": "Recalculación en curso",
+          "body": "Todavía no terminó. Recargá el resultado en unos segundos.",
+          "reload": "Recargar resultado"
+        },
+        "summary": "Actualizadas: {{ applied }} · Sin cambios: {{ unchanged }} · Omitidas: {{ skipped }} · Para decidir: {{ conflict }} · Resueltas: {{ resolved }}",
+        "empty": "Esta recalculación no tiene entregas.",
+        "caption": "Resultado por entrega",
+        "columns": {
+          "attempt": "Entrega",
+          "status": "Estado",
+          "details": "Detalle",
+          "decision": "Decisión"
+        }
+      },
+      "status": {
+        "APPLIED": "Actualizada",
+        "UNCHANGED": "Sin cambios",
+        "CONFLICT": "Para decidir",
+        "SKIPPED": "Omitida",
+        "RESOLVED": "Resuelta"
+      },
+      "detail": {
+        "applied": "La nota pasó de {{ previous }} a {{ next }}.",
+        "unchanged": "La nota nueva es la misma: {{ next }}.",
+        "conflict": "Hay una nota manual posterior a la corrección. Elegí cuál queda.",
+        "resolved": "Decisión registrada."
+      },
+      "skip": {
+        "NO_ORIGINAL_RUN": "No hay una corrida original de esta entrega, así que no se puede recalcular.",
+        "NOT_CALCULABLE": "Con la versión nueva, sus resultados no alcanzan para calcular una nota.",
+        "BASE_NOT_ANNOUNCED": "Su nota nunca se publicó a Motor, así que no hay una base para recalcular.",
+        "unknown": "Esta entrega no se pudo recalcular."
+      },
+      "resolution": {
+        "KEEP_MANUAL": "Se conservó la nota manual.",
+        "TAKE_RECALCULATED": "Se tomó la nota recalculada."
+      },
+      "resolve": {
+        "keepManual": "Conservar la manual",
+        "takeRecalculated": "Tomar la recalculada",
+        "keepManualAria": "Conservar la nota manual del intento {{ attempt }}",
+        "takeRecalculatedAria": "Tomar la nota recalculada del intento {{ attempt }}",
+        "help": "Conservar la manual no cambia la nota. Tomar la recalculada agrega una nota nueva al historial.",
+        "stale": "La nota cambió después del recálculo, o este conflicto ya se resolvió. Volvé a recalcular para ver el estado actual.",
+        "failed": "No pudimos guardar tu decisión. Probá de nuevo.",
+        "recalculateAgain": "Recalcular de nuevo"
       }
     }
   },
@@ -28070,8 +28383,10 @@
           "description": "Revisá la descripción: tiene caracteres que no se pueden guardar.",
           "displayOrder": "Revisá el orden: tiene que ser un número entero igual o mayor a 0."
         },
-        "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear ni editar foros.",
-        "forbidden": "No tenés permisos para crear o editar foros en esta cohorte.",
+        "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear, editar ni eliminar foros.",
+        "forbidden": "No tenés permisos para crear, editar o eliminar foros en esta cohorte.",
+        "hasPosts": "Este foro tiene publicaciones, así que no se puede eliminar. Archivalo para que quede solo de lectura.",
+        "deleteUnknown": "No pudimos eliminar el foro. Intentá de nuevo.",
         "notFound": "No encontramos el foro o la comunidad. Recargá la página e intentá de nuevo.",
         "unavailable": "El servicio de comunidad no está disponible en este momento. Probá de nuevo en unos minutos.",
         "unknown": "No pudimos guardar el foro. Intentá de nuevo."
@@ -28134,6 +28449,7 @@
         "edit": "Editar",
         "archive": "Archivar",
         "restore": "Restaurar",
+        "delete": "Eliminar",
         "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
         "createShort": "+ Nuevo foro",
         "editShort": "Editar foro",
@@ -28149,7 +28465,8 @@
         "created": "Foro «{{ title }}» creado.",
         "updated": "Foro «{{ title }}» actualizado.",
         "archived": "Foro «{{ title }}» archivado.",
-        "restored": "Foro «{{ title }}» restaurado."
+        "restored": "Foro «{{ title }}» restaurado.",
+        "deleted": "Foro «{{ title }}» eliminado."
       },
       "drawer": {
         "createTitle": "Nuevo foro",
@@ -28157,6 +28474,12 @@
         "editTitle": "Editar foro",
         "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en la lista de foros.",
         "close": "Cerrar sin guardar"
+      },
+      "deleteConfirm": {
+        "title": "¿Eliminar este foro?",
+        "message": "Se va a eliminar «{{ title }}». Solo se puede eliminar un foro sin publicaciones; si tiene alguna, archivalo. Esta acción no se puede deshacer.",
+        "confirm": "Eliminar foro",
+        "cancel": "Cancelar"
       },
       "archiveConfirm": {
         "title": "¿Archivar este foro?",
@@ -28223,7 +28546,7 @@
           "loading": "Cargando vista previa",
           "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
           "thumbnailError": "Sin vista previa",
-          "viewPdf": "Ver PDF",
+          "viewPdf": "Previsualizar",
           "viewPdfAria": "Abrir vista previa de {{ filename }}",
           "openInNewTab": "Abrir en pestaña nueva",
           "pdfError": "No se pudo mostrar el PDF «{{ filename }}». Probá descargarlo."
@@ -28628,7 +28951,7 @@
     "manager": {
       "pendingAccess": "Solicitudes de acceso",
       "pendingAccounts": "Cuentas pendientes",
-      "activeCourses": "Mis cursos activos",
+      "activeCourses": "Cursos activos gestionados",
       "accessTitle": "Solicitudes de whitelist",
       "viewWhitelist": "Abrir whitelist",
       "noRequests": "No hay solicitudes pendientes.",
@@ -28638,8 +28961,8 @@
       "viewUsers": "Ver usuarios",
       "pendingEmail": "Pendiente de email",
       "pendingCourse": "Pendiente de curso",
-      "coursesTitle": "Mis cursos activos",
-      "noCourses": "No tenés cursos activos en tu listado."
+      "coursesTitle": "Cursos que gestionás",
+      "noCourses": "No tenés cursos activos para gestionar."
     }
   },
   "iaGovernance": {
@@ -30700,6 +31023,34 @@
         "clearSearch": "Limpiar búsqueda",
         "noResultsTitle": "Ningún resultado",
         "noResultsDescription": "Probá con otra búsqueda o quitá los filtros."
+      },
+      "summary": {
+        "organizationsOne": "1 organización",
+        "organizations": "{{ count }} organizaciones",
+        "pending": "{{ organizations }} · {{ count }} para revisar",
+        "clear": "{{ organizations }} · Todo en orden"
+      },
+      "attention": {
+        "title": "Para revisar",
+        "viewFor": "Ver detalles de {{ name }}",
+        "incompleteBranding": {
+          "title": "Marca incompleta",
+          "hint": "Les falta el logo o el nombre que se muestra en el login.",
+          "action": "Completar marca",
+          "actionFor": "Completar marca de {{ name }}"
+        },
+        "noDomains": {
+          "title": "Sin dominios de email",
+          "hint": "Aceptan cuentas e invitaciones de cualquier dominio de email.",
+          "action": "Revisar dominios",
+          "actionFor": "Revisar dominios de {{ name }}"
+        },
+        "suspended": {
+          "title": "Suspendidas",
+          "hint": "Sus integrantes no pueden ingresar hasta que las reactives.",
+          "action": "Reactivar",
+          "actionFor": "Reactivar {{ name }}"
+        }
       }
     },
     "permissions": {
