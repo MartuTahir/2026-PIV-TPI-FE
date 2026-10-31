@@ -38,8 +38,6 @@ import { prerequisiteOptionsForNewNode } from '../../domain/prerequisite-options
 import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import {
   countIsInvalid,
   countOf,
@@ -474,6 +472,7 @@ const NODE_NAME_MIN = 2;
         [initialDescription]="initialDraft()?.description ?? ''"
         [initialChallengeId]="initialDraft()?.challengeId ?? ''"
         [initialChallengeTitle]="initialDraft()?.challengeTitle ?? ''"
+        [initialChallengeCreatedNotice]="initialDraft()?.challengeCreatedNotice ?? false"
         [initialContentId]="initialDraft()?.contentId || undefined"
         [initialDifficulty]="initialDraft()?.difficulty"
         [initialIconKey]="initialDraft()?.iconKey"
@@ -512,7 +511,6 @@ const NODE_NAME_MIN = 2;
   styleUrl: './node-creation-wizard.component.css',
 })
 export class NodeCreationWizardComponent implements OnInit {
-  protected readonly help = ROADMAP_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
@@ -560,7 +558,6 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeAuthoring = input(false);
   readonly createChallenge = output<NodeWizardDraft>();
   readonly challengeTab = signal<'existing' | 'new'>('existing');
-  readonly challengeCreatedNotice = signal(false);
   readonly available = signal(true);
   readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -571,15 +568,7 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') {
-      this.challengeTab.set(value);
-      if (value === 'new') this.challengeCreatedNotice.set(false);
-    }
-  }
-
-  onChallengeSelect(id: string): void {
-    this.challengeId.set(id);
-    this.challengeCreatedNotice.set(false);
+    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
   }
 
   private lastHandledChallengeId = '';
@@ -687,7 +676,6 @@ export class NodeCreationWizardComponent implements OnInit {
       });
     }
     this.challengeTab.set('existing');
-    this.challengeCreatedNotice.set(draft.challengeCreatedNotice ?? false);
     this.activeStep.set('detail');
   }
 
@@ -1125,10 +1113,7 @@ export class NodeCreationWizardComponent implements OnInit {
   set nodeTypeValue(value: string | undefined) {
     if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
-      if (value !== this.nodeType()) {
-        this.challengeId.set('');
-        this.challengeCreatedNotice.set(false);
-      }
+      if (value !== this.nodeType()) this.challengeId.set('');
       this.nodeType.set(value);
     }
   }
@@ -1281,9 +1266,6 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly poolNotice = computed(() => {
     this.i18n.lang();
     if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
-    if (this.challengeCreatedNotice()) {
-      return `${this.i18n.t('entityEditor.challengeCreatedTitle')} ${this.i18n.t('entityEditor.challengeCreatedBody')}`;
-    }
     switch (this.challengePoolChoices().status) {
       case 'error':
         return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;

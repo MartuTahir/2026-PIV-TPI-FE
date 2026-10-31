@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
+import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import { EntityEditorDialogComponent } from '../entity-editor-dialog/entity-editor-dialog.component';
 import {
   NodeCreationWizardComponent,
@@ -128,13 +129,11 @@ describe('NodeCreationWizardComponent shared editor', () => {
     expect(completed).not.toHaveBeenCalled();
   });
 
-  it('shows challenge created notice when restored draft has challengeCreatedNotice flag', async () => {
-    const fixture = await create(UNITS, 'u1');
-    const component = fixture.componentInstance;
-    component.nodeType.set('theoretical-challenge');
+  it('hands the created-challenge notice of a restored draft to the shared editor', async () => {
+    const fixture = await create('practical-challenge');
     fixture.componentRef.setInput('initialDraft', {
-      sectionId: 'u1',
-      nodeType: 'theoretical-challenge',
+      sectionId: 'unit',
+      nodeType: 'practical-challenge',
       position: '',
       name: 'Desafío Nuevo',
       description: '',
@@ -154,12 +153,6 @@ describe('NodeCreationWizardComponent shared editor', () => {
       ruleMode: 'AND',
     } satisfies NodeWizardDraft);
     fixture.detectChanges();
-
-    expect(component.challengeCreatedNotice()).toBe(true);
-    expect(text(fixture)).toContain('Desafío creado correctamente');
-    expect(component.poolNotice()).toContain('Desafío creado correctamente');
-
-    component.onChallengeSelect('another-challenge');
-    expect(component.challengeCreatedNotice()).toBe(false);
+    expect(editor(fixture).initialChallengeCreatedNotice()).toBe(true);
   });
 });

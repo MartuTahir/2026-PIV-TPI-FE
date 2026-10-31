@@ -1,5 +1,13 @@
 {
   "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Nombre del nodo",
+        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del roadmap de este curso.",
+        "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
+        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
+      }
+    },
     "sectionNodes": {
       "requirements": {
         "label": "Requiere",
@@ -26907,16 +26915,6 @@
       "triggerSuccess": "Se generó el alerta en tu campana de notificaciones.",
       "triggerError": "No se pudo generar el alerta de prueba.",
       "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
-    }
-  },
-  "roadmap": {
-    "help": {
-      "nodeName": {
-        "title": "Nombre del nodo",
-        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del roadmap de este curso.",
-        "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
-        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
-      }
     }
   },
   "challenges": {

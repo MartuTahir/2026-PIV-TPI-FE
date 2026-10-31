@@ -319,10 +319,12 @@ interface PublishedResource {
   templateUrl: './entity-editor-dialog.component.html',
   styleUrls: [
     './entity-editor-dialog.component.css',
+    './entity-editor-dialog.fields.css',
     './entity-editor-dialog-content.component.css',
   ],
 })
 export class EntityEditorDialogComponent implements OnInit {
+  protected readonly help = ROADMAP_HELP_TOPICS;
   readonly presentation = input<'drawer' | 'inline'>('drawer');
   readonly saving = input(false);
   readonly kind = input<EditorKind>('section');
@@ -831,6 +833,7 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.challengeCatalog()
       .challenges.filter(
         c =>
+          c.challengeId !== lost &&
           (!this.lockChallengeType() || c.type === this.challengePoolType()) &&
           (this.lockChallengeType() || type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty === difficulty) &&

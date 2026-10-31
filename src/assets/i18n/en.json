@@ -1,5 +1,13 @@
 {
   "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Node name",
+        "step1": "The node name is what your students see on this course’s roadmap map.",
+        "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
+        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
+      }
+    },
     "sectionNodes": {
       "requirements": {
         "label": "Requires",
@@ -26907,16 +26915,6 @@
       "triggerSuccess": "The alert was generated in your notification bell.",
       "triggerError": "The test alert could not be generated.",
       "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
-    }
-  },
-  "roadmap": {
-    "help": {
-      "nodeName": {
-        "title": "Node name",
-        "step1": "The node name is what your students see on this course’s roadmap map.",
-        "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
-        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
-      }
     }
   },
   "challenges": {
