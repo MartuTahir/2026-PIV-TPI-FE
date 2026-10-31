@@ -23,10 +23,24 @@
       <div class="loading-state">
         <generic-skeleton variant="card" />
       </div>
+    } @else if (offersErrorMessage(); as message) {
+      <app-error-state
+        [title]="'marketplace.chests.prizeOffers.loadFailedTitle' | t"
+        [description]="message"
+        [retryLabel]="'marketplace.manage.retry' | t"
+        (retry)="offersResource.reload()"
+      />
+    } @else if (useWizard()) {
+      <app-chest-editor
+        [courseId]="courseId()"
+        [serverErrors]="serverErrors()"
+        (cancelled)="goBack()"
+      />
     } @else {
       <app-chest-form
         [courseId]="courseId()"
         [availableOffers]="availableOffers()"
+        [createOfferLink]="createOfferLink()"
         [serverErrors]="serverErrors()"
         [serverWarnings]="serverWarnings()"
         [submitting]="isSubmitting()"

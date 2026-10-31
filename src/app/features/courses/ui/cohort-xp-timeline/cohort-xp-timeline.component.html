@@ -16,7 +16,7 @@
   <app-cohort-summary-section
     [attr.aria-busy]="state() === 'loading'"
     icon="star"
-    [title]="'dashboards.course.summary.xp.title' | t"
+    [title]="title()"
     [summary]="summary()"
     [(open)]="open"
   >

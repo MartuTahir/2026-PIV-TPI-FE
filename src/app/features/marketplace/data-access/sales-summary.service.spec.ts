@@ -7,6 +7,7 @@ import {
   SKIP_CASE_CONVERSION,
   caseConverterInterceptor,
 } from '../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { SalesPeriod } from './sales-summary.models';
 import { SalesSummaryService } from './sales-summary.service';
 
@@ -107,6 +108,52 @@ describe('SalesSummaryService', () => {
 
     const req = http.expectOne(SUMMARY_URL);
     expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(false);
+    req.flush({});
+  });
+
+  it('asks the purchase history with the period, the person, a chest and the order', () => {
+    TestBed.runInInjectionContext(() =>
+      service.salesHistoryResource(
+        () => 'c-1',
+        () => ({
+          from: '2026-03-01',
+          studentId: 'u-1',
+          item: 'chest:3',
+          sort: 'coins_spent,desc',
+          page: 2,
+          size: 10,
+        }),
+      ),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(r => r.url === '/api/market/courses/c-1/sales/history');
+    expect(req.request.params.get('student_id')).toBe('u-1');
+    expect(req.request.params.get('chest_id')).toBe('3');
+    expect(req.request.params.get('offer_id')).toBeNull();
+    expect(req.request.params.get('from')).toBe('2026-03-01');
+    expect(req.request.params.get('to')).toBeNull();
+    expect(req.request.params.get('sort')).toBe('coins_spent,desc');
+    expect(req.request.params.get('page')).toBe('2');
+    req.flush({});
+  });
+
+  it('asks the whole history, newest first, without filters', () => {
+    TestBed.runInInjectionContext(() =>
+      service.salesHistoryResource(
+        () => 'c-1',
+        () => ({ item: 'offer:5' }),
+      ),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(r => r.url === '/api/market/courses/c-1/sales/history');
+    expect(req.request.params.get('offer_id')).toBe('5');
+    expect(req.request.params.get('student_id')).toBeNull();
+    expect(req.request.params.get('sort')).toBe('purchased_at,desc');
+    // The panel shows its own error with a retry: no second one from the interceptor.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(req.request.params.get('page')).toBe('0');
     req.flush({});
   });
 });

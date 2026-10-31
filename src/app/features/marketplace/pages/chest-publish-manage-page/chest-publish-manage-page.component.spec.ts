@@ -10,6 +10,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
+import { CHEST_STEP_EDITOR_ENABLED } from '../../data-access/chest-step-editor.flag';
 import { ChestResponse } from '../../data-access/chest.models';
 import { ChestPublishManagePageComponent } from './chest-publish-manage-page.component';
 
@@ -32,20 +33,28 @@ describe('ChestPublishManagePageComponent', () => {
   let fixture: ComponentFixture<ChestPublishManagePageComponent>;
   let chestService: { create: ReturnType<typeof vi.fn> };
   let router: Router;
+  let offersError: ReturnType<typeof signal<unknown>>;
+  let reloadOffers: ReturnType<typeof vi.fn>;
+  let offersLoading: ReturnType<typeof signal<boolean>>;
 
-  beforeEach(async () => {
+  /** Builds the page; `stepEditorEnabled` stands for `environment.chestStepEditorEnabled`. */
+  async function setup(stepEditorEnabled = true): Promise<void> {
     chestService = {
       create: vi.fn(() => of(MOCK_CREATED)),
     };
 
+    offersError = signal<unknown>(null);
+    reloadOffers = vi.fn();
+    offersLoading = signal(false);
     const catalogManage = {
       catalogResource: vi.fn(() => ({
         value: signal([
           { id: 1, name: 'Escudo', coinPrice: 50, itemType: 'SHIELD' },
           { id: 2, name: 'Vida', coinPrice: 150, itemType: 'LIFE' },
         ]),
-        isLoading: signal(false),
-        error: signal(null),
+        isLoading: offersLoading,
+        error: offersError,
+        reload: reloadOffers,
       })),
     };
 
@@ -69,6 +78,7 @@ describe('ChestPublishManagePageComponent', () => {
         }),
         { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toast },
+        { provide: CHEST_STEP_EDITOR_ENABLED, useValue: stepEditorEnabled },
       ],
     }).compileComponents();
 
@@ -78,7 +88,9 @@ describe('ChestPublishManagePageComponent', () => {
     fixture = TestBed.createComponent(ChestPublishManagePageComponent);
     fixture.componentRef.setInput('courseId', 'C1');
     fixture.detectChanges();
-  });
+  }
+
+  beforeEach(() => setup());
 
   afterEach(() => TestBed.resetTestingModule());
 
@@ -102,5 +114,57 @@ describe('ChestPublishManagePageComponent', () => {
     fixture.componentInstance.onSubmit(payload);
 
     expect(chestService.create).toHaveBeenCalledWith('C1', payload);
+  });
+
+  it('shows a load error with a retry instead of an empty prize picker when the offers fail', () => {
+    offersError.set(new Error('502'));
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-chest-form')).toBeNull();
+    const errorState = host().querySelector('app-error-state')!;
+    expect(errorState.textContent).toContain('No se pudieron cargar las ofertas del curso');
+
+    const retry = Array.from(errorState.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Reintentar'),
+    )!;
+    retry.click();
+    expect(reloadOffers).toHaveBeenCalled();
+  });
+
+  it('waits with a skeleton while the offers load, without an empty prize picker', () => {
+    offersLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-skeleton')).not.toBeNull();
+    expect(host().querySelector('app-chest-form')).toBeNull();
+    expect(host().textContent).not.toContain('No hay ofertas');
+  });
+
+  it('renders app-chest-editor when the query param is wizard=true', () => {
+    fixture.componentRef.setInput('wizard', 'true');
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
+    expect(host().querySelector('app-chest-form')).toBeNull();
+  });
+
+  it('keeps the chest form for wizard=false or a bare wizard param', () => {
+    for (const value of ['false', '']) {
+      fixture.componentRef.setInput('wizard', value);
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-chest-form')).not.toBeNull();
+      expect(host().querySelector('app-chest-editor')).toBeNull();
+    }
+  });
+
+  it('keeps the chest form when the environment turns the step editor off', async () => {
+    TestBed.resetTestingModule();
+    await setup(false);
+    fixture.componentRef.setInput('wizard', 'true');
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-chest-form')).not.toBeNull();
+    expect(host().querySelector('app-chest-editor')).toBeNull();
   });
 });

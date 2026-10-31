@@ -37,19 +37,14 @@ describe('RubricCriterionRowComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
-  it('shows the name and only the first sentence of the description', () => {
+  it('shows the name and the whole description as text, with no hint hiding it', () => {
     render();
 
     expect(host().textContent).toContain('Funciones cortas y simples');
     expect(host().querySelector('.criterion-brief')?.textContent).toBe(
-      'Cada función tiene que ser corta.',
+      'Cada función tiene que ser corta. Se mide la cantidad de sentencias.',
     );
-  });
-
-  it('uses the platform help popover for the full criterion description', () => {
-    render();
-
-    expect(host().querySelector('app-help-hint')).not.toBeNull();
+    expect(host().querySelector('app-help-hint')).toBeNull();
     expect(host().querySelector('generic-tooltip')).toBeNull();
   });
 

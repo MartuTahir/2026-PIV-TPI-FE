@@ -36,14 +36,6 @@ export interface SourceIngestionStats {
 }
 
 /**
- * Processing status of an ingested event (HU08, Taiga #11108):
- * - `PROCESSED`: successfully consumed, validated and applied to the read models.
- * - `DUPLICATE`: redundant event discarded by idempotency key.
- * - `DEAD_LETTER`: ingestion failure or schema violation routed to Dead Letter Topic.
- */
-export type IngestedEventStatus = 'PROCESSED' | 'DUPLICATE' | 'DEAD_LETTER';
-
-/**
  * Reach of an ingested event (HU21): `COURSE` when it belongs to a course (cohort), `PLATFORM`
  * when it carries none and so concerns the whole platform.
  */
@@ -51,12 +43,14 @@ export type IngestedEventScope = 'COURSE' | 'PLATFORM';
 
 /**
  * A single event persisted in the append-only `reporting.ingested_event`
- * table, as returned by `GET /backoffice/reports/ingestion/events`.
+ * table, as returned by `GET /backoffice/reports/ingestion/events` and `/ingestion/history`.
  *
- * Extended with tracing, status and diagnostic fields (Taiga #11108), and with its course and
- * scope (S3-19). Every extension is optional: an older backend does not send it.
+ * Only accepted events are stored, so it has no status: the failures are their own list. The
+ * course and scope (S3-19) and the row `id` (V57) are optional: an older backend does not send them.
  */
 export interface IngestedEvent {
+  /** Row of the event in `ingested_event`: what its detail is asked by. */
+  id?: string;
   eventId: string;
   sourceTeam: string;
   topic: string;
@@ -66,16 +60,6 @@ export interface IngestedEvent {
   occurredAt: string;
   /** ISO-8601 timestamp set by the Backoffice consumer. */
   receivedAt: string;
-  /** Processing outcome of the event, when provided by an authoritative backend source. */
-  status?: IngestedEventStatus;
-  /** Diagnostic error details when status is DEAD_LETTER; `null` for successful events. */
-  errorMessage?: string | null;
-  /** Domain entity reference (e.g. challengeId, studentId, courseId). */
-  entityId?: string | null;
-  /** Distributed correlation identifier for end-to-end event tracing. */
-  correlationId?: string | null;
-  /** Truncated JSON payload snippet for operator inspection. */
-  payloadSnippet?: string | null;
   /** Course (cohort) the event belongs to; `null` when it carries none. */
   courseId?: string | null;
   /** `COURSE` when the event has a course, `PLATFORM` when it has none. */

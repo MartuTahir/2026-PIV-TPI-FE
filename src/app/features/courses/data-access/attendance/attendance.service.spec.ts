@@ -1,45 +1,61 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { DEFAULT_ALERT_RULES } from './attendance.models';
 import { AttendanceService } from './attendance.service';
 
+type StubRequest = string | { url: string; context?: HttpContext } | undefined;
+type StubOptions = { context?: HttpContext } | undefined;
+
 class HttpStub {
   resourceUrls: (string | undefined)[] = [];
+  /** Whether each request skipped the global toast, in the order they were made. */
+  quiet: boolean[] = [];
   captured: { method: string; endpoint: string; body?: unknown }[] = [];
 
-  resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
-    this.resourceUrls.push(urlFn());
+  resource<T>(urlFn: () => StubRequest): HttpResourceRef<T | undefined> {
+    const request = urlFn();
+    this.resourceUrls.push(typeof request === 'object' ? request.url : request);
+    if (typeof request === 'object') this.track(request);
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: StubOptions): Observable<T> {
     this.captured.push({ method: 'GET', endpoint });
+    this.track(options);
     return of([] as T);
   }
 
-  post<T>(endpoint: string, body: unknown): Observable<T> {
+  post<T>(endpoint: string, body: unknown, options?: StubOptions): Observable<T> {
     this.captured.push({ method: 'POST', endpoint, body });
+    this.track(options);
     return of({} as T);
   }
 
-  put<T>(endpoint: string, body: unknown): Observable<T> {
+  put<T>(endpoint: string, body: unknown, options?: StubOptions): Observable<T> {
     this.captured.push({ method: 'PUT', endpoint, body });
+    this.track(options);
     return of({} as T);
   }
 
-  patch<T>(endpoint: string, body: unknown): Observable<T> {
+  patch<T>(endpoint: string, body: unknown, options?: StubOptions): Observable<T> {
     this.captured.push({ method: 'PATCH', endpoint, body });
+    this.track(options);
     return of({} as T);
   }
 
-  delete<T>(endpoint: string): Observable<T> {
+  delete<T>(endpoint: string, options?: StubOptions): Observable<T> {
     this.captured.push({ method: 'DELETE', endpoint });
+    this.track(options);
     return of(undefined as T);
+  }
+
+  private track(options: StubOptions): void {
+    this.quiet.push(options?.context?.get(SKIP_ERROR_TOAST) === true);
   }
 }
 
@@ -187,5 +203,33 @@ describe('AttendanceService', () => {
     });
     expect(http.captured[1]).toEqual({ method: 'GET', endpoint: '/course/attendance/claim' });
     expect(http.captured[2].endpoint).toBe('/course/attendance/confirm');
+  });
+
+  it('never shows the global toast: every screen explains the failure itself', () => {
+    service.settings(() => 'cohort-1');
+    service.classDetail(() => 'class-1');
+    service.history(() => 'cohort-1');
+    service.myHistory(() => 'cohort-1');
+    service.ranking(() => 'cohort-1');
+    service.updateSettings('cohort-1', {} as never);
+    service.createStatus('cohort-1', {} as never);
+    service.updateStatus('cohort-1', 'status-1', {});
+    service.deleteStatus('cohort-1', 'status-1');
+    service.deleteStatus('cohort-1', 'status-1', true);
+    service.classesOfDay('cohort-1', '2026-10-28');
+    service.createClass('cohort-1', {} as never);
+    service.saveRecords('class-1', []);
+    service.saveStudentObservation('cohort-1', 'st-1', 'nota');
+    service.closeClass('class-1');
+    service.reopenClass('class-1');
+    service.qrToken('class-1');
+    service.live('class-1');
+    service.resolveAlert('class-1', 'alert-1', 'CONFIRM_PRESENT');
+    service.claim('class-1', 'token');
+    service.currentClaim();
+    service.confirm();
+
+    expect(http.quiet.length).toBe(22);
+    expect(http.quiet.every(Boolean)).toBe(true);
   });
 });

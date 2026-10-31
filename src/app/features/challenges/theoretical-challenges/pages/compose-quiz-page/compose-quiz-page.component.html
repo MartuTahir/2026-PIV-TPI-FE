@@ -31,11 +31,26 @@
       @case ('ready') {
         @if (editAttempts(); as attempts) {
           <generic-callout tone="info" [title]="'myQuiz.edit.attemptsTitle' | t">
-            <p>
-              {{
-                'myQuiz.edit.attempts' | t: { open: attempts.open, submitted: attempts.submitted }
-              }}
-            </p>
+            @if (attempts.submitted > 0) {
+              <p>
+                {{
+                  (attempts.submitted === 1
+                    ? 'myQuiz.edit.submittedCountOne'
+                    : 'myQuiz.edit.submittedCount'
+                  ) | t: { count: attempts.submitted }
+                }}
+              </p>
+            }
+            @if (attempts.open > 0) {
+              <p>
+                {{
+                  (attempts.open === 1 ? 'myQuiz.edit.openCountOne' : 'myQuiz.edit.openCount')
+                    | t: { count: attempts.open }
+                }}
+              </p>
+            }
+            <p>{{ 'myQuiz.edit.addingQuestions' | t }}</p>
+            <p>{{ 'myQuiz.edit.correctingKey' | t }}</p>
           </generic-callout>
         }
       }
@@ -46,7 +61,7 @@
             {{ 'myQuiz.edit.retry' | t }}
           </generic-button>
           <generic-button variant="ghost" size="sm" (click)="leaveEdit()">
-            {{ 'myQuiz.edit.backToCatalog' | t }}
+            {{ 'myQuiz.edit.backToChallenge' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -80,6 +95,11 @@
               >
                 {{ 'myQuiz.composer.bankToggle' | t }}
               </generic-button>
+              @if (canCreateAiQuiz()) {
+                <generic-button variant="secondary" (click)="aiQuizOpen.set(true)">
+                  {{ 'myQuiz.composer.aiQuiz' | t }}
+                </generic-button>
+              }
               <generic-button variant="primary" (click)="openNewQuestion()">
                 {{ 'myQuiz.composer.newQuestion' | t }}
               </generic-button>
@@ -151,6 +171,7 @@
       <app-quiz-score-footer
         [totalCents]="totalCents()"
         [fullScore]="fullScore()"
+        [withinTolerance]="sumWithinTolerance()"
         [totalLabel]="totalLabel()"
         [fullScoreLabel]="fullScoreLabel()"
         [canSplit]="selected().length > 0"
@@ -171,6 +192,18 @@
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
+      @if (aiNotice(); as notice) {
+        <generic-callout tone="info" [title]="'theoretical.aiQuiz.done.title' | t">
+          <p>
+            {{
+              (notice.missing > 0
+                ? 'theoretical.aiQuiz.done.partial'
+                : 'theoretical.aiQuiz.done.added'
+              ) | t: { count: notice.count, missing: notice.missing }
+            }}
+          </p>
+        </generic-callout>
+      }
       <app-quiz-review-step
         [rows]="questionRows()"
         [navigationLabel]="navigationLabel()"
@@ -283,7 +316,6 @@
               [item]="state.key === null ? null : editorItem()"
               [fieldErrors]="type === state.type ? state.fieldErrors : {}"
               [key]="'editor-' + session + '-' + type"
-              [columns]="true"
               [courseHasAi]="courseHasAi()"
             />
           </div>
@@ -347,8 +379,21 @@
   <app-recalculation-confirm
     [(open)]="isConfirmOpen"
     [impact]="summary"
+    [studentImpact]="studentImpact()"
+    [gradeScale]="gradeScale()"
+    [confirmKey]="'theoryBankUi.impact.confirmQuiz'"
     [(reason)]="reason"
     (confirmed)="confirmRecalculation()"
     (cancelled)="cancelRecalculation()"
+  />
+}
+
+<!-- "Crear con IA": asks for a whole quiz and brings its questions here, ready to review. It lives only while open. -->
+@if (aiQuizOpen() && aiQuizCohortId(); as aiCohortId) {
+  <app-ai-quiz-dialog
+    [cohortId]="aiCohortId"
+    [(open)]="aiQuizOpen"
+    (completed)="onAiQuizCompleted($event)"
+    (reviewDraft)="onAiQuizReviewDraft($event)"
   />
 }

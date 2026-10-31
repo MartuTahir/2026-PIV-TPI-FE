@@ -1,0 +1,115 @@
+/** The function a component executes as inside the challenge composition. */
+export type ComponentFunction = 'BACKEND' | 'FRONTEND';
+
+/** A technology the author may add as a component, exactly as the capability model publishes it. */
+export interface ComponentAddTechnology {
+  /** Stable catalog id; the only technology value the dialog ever sends. */
+  readonly id: string;
+  readonly name: string;
+  /** Functions the capability model allows this technology to execute as. */
+  readonly functions: readonly ComponentFunction[];
+  readonly available: boolean;
+  /** Text already prepared for the author while the technology is unavailable. */
+  readonly reason: string | null;
+}
+
+/** A component already in the composition: ids and roots a new one must not collide with. */
+export interface ExistingComponentRef {
+  readonly id: string;
+  readonly rootPath: string;
+}
+
+/** What the author asked for. The owner of the draft decides what files and refs follow from it. */
+export interface ComponentAddIntent {
+  readonly technologyId: string;
+  readonly function: ComponentFunction;
+  readonly name: string;
+  readonly rootPath: string;
+}
+
+export type ComponentAddField = 'technology' | 'function' | 'name' | 'rootPath';
+
+/** A rejection of the intent, reported by whoever owns the composition. */
+export interface ComponentAddDiagnostic {
+  readonly code: string;
+  readonly field: ComponentAddField | null;
+}
+
+const ROOT_BASE: Readonly<Record<ComponentFunction, string>> = {
+  BACKEND: 'api',
+  FRONTEND: 'web',
+};
+
+const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ROOT_SEGMENT = /^[a-z0-9._-]+$/i;
+
+/** Lowercase kebab-case, the shape a component id takes. */
+export function toComponentSlug(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function firstFree(base: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(base)) return base;
+  let suffix = 2;
+  while (taken.has(`${base}-${suffix}`)) suffix += 1;
+  return `${base}-${suffix}`;
+}
+
+/** An id for a new component that no existing component uses; repeating a pair gets `-2`, `-3`... */
+export function suggestComponentName(
+  technologyId: string,
+  fn: ComponentFunction,
+  existing: readonly ExistingComponentRef[],
+): string {
+  const base = toComponentSlug(`${technologyId}-${fn}`);
+  return firstFree(base, new Set(existing.map(component => component.id)));
+}
+
+/** A root folder that no existing component occupies or contains. */
+export function suggestRootPath(
+  fn: ComponentFunction,
+  existing: readonly ExistingComponentRef[],
+): string {
+  const taken = new Set<string>();
+  for (const component of existing) {
+    const top = normalizeRootPath(component.rootPath).split('/')[0];
+    if (top) taken.add(top);
+  }
+  return firstFree(ROOT_BASE[fn], taken);
+}
+
+/** Trims, unifies separators and drops leading and trailing slashes. */
+export function normalizeRootPath(value: string): string {
+  return value
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/\/{2,}/g, '/')
+    .replace(/^\/+|\/+$/g, '');
+}
+
+export function isValidComponentName(value: string): boolean {
+  return NAME_PATTERN.test(value);
+}
+
+/** A relative path of plain segments: no absolute path, no `.` or `..`. */
+export function isValidRootPath(value: string): boolean {
+  const path = normalizeRootPath(value);
+  return (
+    !/^[/\\]/.test(value.trim()) &&
+    path.length > 0 &&
+    path
+      .split('/')
+      .every(segment => segment !== '.' && segment !== '..' && ROOT_SEGMENT.test(segment))
+  );
+}
+
+/** Two roots collide when they are equal or one contains the other. */
+export function rootsOverlap(a: string, b: string): boolean {
+  const left = normalizeRootPath(a);
+  const right = normalizeRootPath(b);
+  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
+}

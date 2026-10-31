@@ -23,7 +23,8 @@ import { RepositoryEntry } from '../../data-access/repository-browser.models';
   template: `
     @if (folder.error()) {
       <p class="state">
-        {{ 'courses.repository.folderErrorTitle' | t }}
+        {{ 'courses.repository.folderErrorTitle' | t }}.
+        {{ 'courses.repository.folderErrorBody' | t }}
         <generic-button variant="link" size="sm" (click)="folder.reload()">
           {{ 'courses.repository.retry' | t }}
         </generic-button>

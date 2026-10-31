@@ -19,8 +19,9 @@ import {
 } from './section.models';
 
 /**
- * The general page shows its own error for the completion calls, so the global toast stays
- * quiet. A new context per request, because the interceptor writes to it.
+ * Every call of this service is shown by the screen that made it, in one place: a load error next
+ * to what failed, a form error in its modal, a one-off action in one toast with the screen's text.
+ * So the global toast stays quiet. A new context per request, because the interceptor writes to it.
  */
 function screenHandledErrors(): HttpContext {
   return skipErrorToast();
@@ -95,7 +96,10 @@ export class SectionsService {
         const params = new URLSearchParams();
         params.set('page', page().toString());
         params.set('size', size().toString());
-        return `/course/course-cohorts/${id}/sections?${params.toString()}`;
+        return {
+          url: `/course/course-cohorts/${id}/sections?${params.toString()}`,
+          context: screenHandledErrors(),
+        };
       },
       { parse: normalizeSectionPage },
     );
@@ -115,7 +119,7 @@ export class SectionsService {
       if (!id) {
         return undefined;
       }
-      return `/course/course-sections/${id}`;
+      return { url: `/course/course-sections/${id}`, context: screenHandledErrors() };
     });
   }
 
@@ -125,7 +129,9 @@ export class SectionsService {
   ): HttpResourceRef<SectionSettingsResponse | undefined> {
     return this.httpService.resource<SectionSettingsResponse>(() => {
       const id = courseSectionId();
-      return id ? `/course/course-sections/${id}/settings` : undefined;
+      return id
+        ? { url: `/course/course-sections/${id}/settings`, context: screenHandledErrors() }
+        : undefined;
     });
   }
 
@@ -143,6 +149,7 @@ export class SectionsService {
     return this.httpService.post<SectionResponse, CreateSectionRequest>(
       `/course/course-cohorts/${courseCohortId}/sections`,
       payload,
+      { context: screenHandledErrors() },
     );
   }
 
@@ -159,6 +166,7 @@ export class SectionsService {
     return this.httpService.put<SectionResponse, UpdateSectionRequest>(
       `/course/course-sections/${courseSectionId}`,
       payload,
+      { context: screenHandledErrors() },
     );
   }
 
@@ -173,6 +181,7 @@ export class SectionsService {
       payload,
       {
         headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+        context: screenHandledErrors(),
       },
     );
   }
@@ -188,6 +197,7 @@ export class SectionsService {
       payload,
       {
         headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+        context: screenHandledErrors(),
       },
     );
   }
@@ -200,23 +210,25 @@ export class SectionsService {
    * @param courseSectionId Identifier of the section to remove.
    */
   deleteSection(courseSectionId: string): Observable<void> {
-    return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}`);
+    return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}`, {
+      context: screenHandledErrors(),
+    });
   }
 
-  /** Marks one available section or subsection as completed for the enrolled student. */
+  /**
+   * Marks one available section or subsection as completed for the enrolled student. A one-off
+   * action: its failure is the global toast.
+   */
   completeSection(courseSectionId: string): Observable<SectionResponse> {
     return this.httpService.put<SectionResponse, null>(
       `/course/course-sections/${courseSectionId}/completion`,
       null,
-      { context: screenHandledErrors() },
     );
   }
 
-  /** Removes the current student's completion mark from one section or subsection. */
+  /** Removes the current student's completion mark; a failure is the global toast. */
   uncompleteSection(courseSectionId: string): Observable<void> {
-    return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}/completion`, {
-      context: screenHandledErrors(),
-    });
+    return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}/completion`);
   }
 
   /**
@@ -230,6 +242,7 @@ export class SectionsService {
     const fetchPage = (page: number): Observable<SectionPageResponse> =>
       this.httpService.get<SectionPageResponse>(
         `/course/course-cohorts/${courseCohortId}/sections?page=${page}&size=${SECTIONS_PAGE_SIZE}`,
+        { context: screenHandledErrors() },
       );
 
     return fetchPage(0).pipe(
@@ -254,6 +267,7 @@ export class SectionsService {
     return this.httpService.put<SectionPageResponse, ReorderSectionsRequest>(
       `/course/course-cohorts/${courseCohortId}/sections/order`,
       payload,
+      { context: screenHandledErrors() },
     );
   }
 }

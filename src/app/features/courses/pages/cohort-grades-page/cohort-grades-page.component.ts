@@ -25,7 +25,6 @@ import {
   GenericSkeleton,
   GenericStatusIcon,
   GenericTooltip,
-  ToastService,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
@@ -33,6 +32,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -161,7 +161,8 @@ export class CohortGradesPageComponent {
     const cohortId = this.cohortId();
     return cohortId ? { cohortId } : undefined;
   });
-  private readonly groups = this.groupsService.listGroups(() => this.cohortId());
+  /** Only feeds the group filter, which stays empty when the load fails: no global toast. */
+  private readonly groups = this.groupsService.listGroups(() => this.cohortId(), { quiet: true });
 
   readonly search = signal('');
   readonly groupId = signal('');
@@ -211,6 +212,8 @@ export class CohortGradesPageComponent {
   });
 
   /** A chosen challenge narrows the grade detail while student/group filters narrow the roster. */
+  readonly isChallengeFiltered = computed(() => Boolean(this.challengeFilter()));
+
   readonly shownColumns = computed(() => {
     const challengeId = this.challengeFilter();
     return challengeId
@@ -466,9 +469,7 @@ export class CohortGradesPageComponent {
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       this.i18n.t('courses.grades.export.fileName', { id }),
     );
-    this.toast.show(this.i18n.t('courses.grades.export.done', { count: rows.length }), {
-      tone: 'green',
-    });
+    this.toast.success(this.i18n.t('courses.grades.export.done', { count: rows.length }));
   }
 
   /** Opens the submission tracking of a challenge for this cohort. */

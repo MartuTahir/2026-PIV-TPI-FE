@@ -60,13 +60,13 @@ describe('TheoryQuestionViewComponent', () => {
     /** The kit host of a blank: selects name their own `<select>`, inputs still name the host. */
     const control = (el: HTMLElement, number: number): HTMLElement | null =>
       el
-        .querySelector<HTMLElement>(`[aria-label="Hueco ${number}"]`)
+        .querySelector<HTMLElement>(`[aria-label="Espacio ${number}"]`)
         ?.closest<HTMLElement>('generic-select, generic-input') ?? null;
 
     it('names the select of a blank itself, not its kit host', () => {
       const el = render(CONTRACT_PAYLOAD);
 
-      expect(el.querySelector('select[aria-label="Hueco 1"]')).not.toBeNull();
+      expect(el.querySelector('select[aria-label="Espacio 1"]')).not.toBeNull();
       expect(el.querySelector('generic-select[aria-label]')).toBeNull();
     });
 
@@ -94,7 +94,8 @@ describe('TheoryQuestionViewComponent', () => {
         ],
       });
 
-      expect(el.textContent).toContain('Hueco no disponible en este front');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
       expect(control(el, 1)).toBeNull();
       expect(control(el, 2)?.querySelector('input')).not.toBeNull();
     });
@@ -102,7 +103,8 @@ describe('TheoryQuestionViewComponent', () => {
     it('shows the blank as unavailable when the payload has no type at all (old items)', () => {
       const el = render({ text: 'Uno ___', blanks: [{ payload: {} }] });
 
-      expect(el.textContent).toContain('Hueco no disponible en este front');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
     });
   });
 
@@ -196,7 +198,7 @@ describe('TheoryQuestionViewComponent', () => {
         gaps: [{ options: ['a', 'b'] }, { options: ['c', 'd'] }],
       });
 
-      expect(el.querySelector('select[aria-label="Hueco 1"]')).not.toBeNull();
+      expect(el.querySelector('select[aria-label="Espacio 1"]')).not.toBeNull();
     });
   });
 });
