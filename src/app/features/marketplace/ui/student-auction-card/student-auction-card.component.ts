@@ -373,7 +373,8 @@ export class StudentAuctionCardComponent {
 
   readonly auction = input.required<StudentAuctionItem>();
   readonly myBid = input<number | undefined>(undefined);
-  readonly balance = input.required<number>();
+  /** Coins the student has available, or `null` while unknown (loading or unavailable). */
+  readonly balance = input.required<number | null>();
   readonly isSubmitting = input(false);
   readonly canWithdraw = input(true);
   readonly layout = input<'card' | 'row'>('card');
@@ -395,7 +396,7 @@ export class StudentAuctionCardComponent {
   }
 
   protected readonly amount = linkedSignal(() =>
-    this.locked() || this.maxBid() < this.minBid() ? '' : String(this.minBid()),
+    this.locked() || this.notEnough() ? '' : String(this.minBid()),
   );
 
   protected readonly lotName = computed(
@@ -487,22 +488,36 @@ export class StudentAuctionCardComponent {
     return Math.max(own, base);
   });
 
-  protected readonly maxBid = computed(() => this.balance() + (this.myBid() ?? 0));
+  /**
+   * The highest total the balance covers, or `null` while the balance is unknown: then the card
+   * does not judge the amount (a 0 it does not know would read as "not enough"), and the server
+   * still refuses a bid the balance cannot hold.
+   */
+  protected readonly maxBid = computed(() => {
+    const balance = this.balance();
+    return balance === null ? null : balance + (this.myBid() ?? 0);
+  });
+
+  private readonly notEnough = computed(() => {
+    const max = this.maxBid();
+    return max !== null && max < this.minBid();
+  });
 
   protected readonly locked = computed(() => this.isFinalPhase() && !this.myBid());
 
   protected readonly hint = computed(() => {
     this.i18n.lang();
     if (this.locked()) return '';
-    if (this.maxBid() < this.minBid()) {
-      return this.i18n.t('marketplace.studentAuctions.notEnough', { n: this.balance() });
+    if (this.notEnough()) {
+      return this.i18n.t('marketplace.studentAuctions.notEnough', { n: this.balance() ?? 0 });
     }
     const held = this.myBid();
     const min = this.minBid();
+    const max = this.maxBid();
     const raw = this.amount().trim();
     const val = Number(raw);
     const hasValidAmount =
-      raw !== '' && Number.isInteger(val) && val >= min && val <= this.maxBid();
+      raw !== '' && Number.isInteger(val) && val >= min && (max === null || val <= max);
 
     if (held) {
       if (hasValidAmount) {
@@ -526,8 +541,9 @@ export class StudentAuctionCardComponent {
     if (!Number.isInteger(value) || value < this.minBid()) {
       return this.i18n.t('marketplace.studentAuctions.errorMin', { n: this.minBid() });
     }
-    if (value > this.maxBid()) {
-      return this.i18n.t('marketplace.studentAuctions.errorMax', { n: this.maxBid() });
+    const max = this.maxBid();
+    if (max !== null && value > max) {
+      return this.i18n.t('marketplace.studentAuctions.errorMax', { n: max });
     }
     return '';
   });

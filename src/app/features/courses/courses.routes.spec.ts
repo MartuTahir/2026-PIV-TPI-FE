@@ -28,6 +28,8 @@ import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
+import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
+import { SubjectsPageComponent } from './pages/subjects-page/subjects-page.component';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
@@ -281,6 +283,16 @@ describe('COURSES_ROUTES', () => {
     expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
+  it('mounts the subjects screen for a GESTOR before the cohort routes take the segment', async () => {
+    const subjects = routeAt('subjects');
+    const index = COURSES_ROUTES.indexOf(subjects);
+
+    expect(index).toBeLessThan(COURSES_ROUTES.indexOf(routeAt(':cohortId')));
+    expect(subjects.canMatch).toEqual([subjectsManagerGuard]);
+    expect(es.t(String(subjects.data?.['title']))).toBe('Materias');
+    expect((await subjects.loadComponent?.()) as Type<unknown>).toBe(SubjectsPageComponent);
+  });
+
   it('keeps the correction queue off a GESTOR token', () => {
     const children = routeAt(':cohortId').children ?? [];
     const corrections = children.find(child => child.path === 'grades/corrections');
@@ -410,20 +422,23 @@ describe('COURSES_ROUTES', () => {
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
-  it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
-    // The cohort also has a student market (matched first); the professor one has no canMatch.
+  it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
+    // Two routes share the path: the managing one (professor) and the embedded student one, which
+    // the `canMatch` on the catalog capability keeps apart.
     const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
-    const market = markets.find(child => child.canActivate?.[0] === cohortProfessorGuard);
-    const resolveCourseId = market?.resolve?.['courseId'] as (
-      route: ActivatedRouteSnapshot,
-    ) => string;
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
     } as unknown as ActivatedRouteSnapshot;
+    const resolveOf = (market: Route | undefined): ((snapshot: ActivatedRouteSnapshot) => string) =>
+      market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
-    expect(market?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(market?.canMatch).toBeUndefined();
-    expect(resolveCourseId(route)).toBe('c-7');
+    const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
+    const embedded = markets.find(market => market.data?.['embedded'] === true);
+
+    expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(resolveOf(managing)(route)).toBe('c-7');
+    expect(resolveOf(embedded)(route)).toBe('c-7');
   });
 
   it('embeds the course market for students under the student guard, except for catalog managers', () => {

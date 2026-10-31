@@ -183,6 +183,7 @@ describe('AdminUsersService (wire contract)', () => {
     expect(req.request.params.get('status')).toBe('PENDING');
     expect(req.request.params.get('page')).toBe('0');
     expect(req.request.params.get('size')).toBe('3');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     req.flush({
       content: [{ id: 'r-1', email: 'p@utn.edu.ar', status: 'PENDING' }],
       page: 0,
@@ -202,6 +203,17 @@ describe('AdminUsersService (wire contract)', () => {
       r => r.method === 'GET' && r.url === API.whitelistRequestsPaged,
     );
     expect(req.request.params.keys().sort()).toEqual(['page', 'size']);
+    req.flush({ content: [], page: 0, size: 10, total_elements: 0, total_pages: 0 });
+  });
+
+  it('skips the error toast of the whitelist page only when asked to be quiet', () => {
+    service.listWhitelistRequestsPage({ status: 'PENDING', quiet: true }).subscribe();
+
+    const req = controller.expectOne(
+      r => r.method === 'GET' && r.url === API.whitelistRequestsPaged,
+    );
+    expect(req.request.params.keys().sort()).toEqual(['page', 'size', 'status']);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ content: [], page: 0, size: 10, total_elements: 0, total_pages: 0 });
   });
 

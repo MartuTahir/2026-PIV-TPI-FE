@@ -15,7 +15,6 @@ import {
   EditImpactPreview,
   ImpactSummary,
 } from '../../data-access/theory-bank.models';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** HU48: the longest reason the backend accepts. */

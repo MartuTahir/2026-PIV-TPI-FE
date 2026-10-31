@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 
 import { Observable, concatMap, finalize, map, of } from 'rxjs';
 
@@ -32,12 +32,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import {
-  ApiError,
-  problemSlug,
-  resolveErrorMessage,
-  toProblemDetails,
-} from '../../../../core/models/problem-details.model';
+import { courseErrorMessage } from '../../data-access/http-error.utils';
 import { SectionResponse } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
@@ -630,24 +625,9 @@ export class SectionEditorDrawerComponent implements OnInit {
   }
 
   private errorText(error: unknown): string {
-    if (error instanceof ApiError) {
-      return (
-        resolveErrorMessage(this.i18n, error.problem, error.slug) ??
-        this.i18n.t('courses.sectionSettings.errors.generic')
-      );
-    }
-    if (error instanceof HttpErrorResponse) {
-      const problem = toProblemDetails(error.error);
-      if (problem) {
-        return (
-          resolveErrorMessage(this.i18n, problem, problemSlug(problem)) ??
-          this.i18n.t('courses.sectionSettings.errors.generic')
-        );
-      }
-      if (error.status === 409) {
-        return this.i18n.t('courses.sectionSettings.errors.conflict');
-      }
-    }
-    return this.i18n.t('courses.sectionSettings.errors.generic');
+    return courseErrorMessage(error, this.i18n, {
+      fallbackKey: 'courses.sectionSettings.errors.generic',
+      byStatus: { 409: 'courses.sectionSettings.errors.conflict' },
+    });
   }
 }

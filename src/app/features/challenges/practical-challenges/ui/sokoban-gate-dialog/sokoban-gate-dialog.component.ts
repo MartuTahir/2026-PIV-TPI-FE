@@ -58,10 +58,21 @@ export class SokobanGateDialogComponent {
   readonly cancelled = output<void>();
 
   readonly language = SOKOBAN_SNIPPET_LANGUAGE;
-  /** Snippet being typed. Every gate starts with an empty editor; a failed attempt keeps what was typed. */
+  /**
+   * What was typed for each gate, kept while the page is open: closing the panel (Cancel, Escape
+   * or the overlay) must not throw the snippet away.
+   */
+  private readonly drafts = new Map<string, string>();
+  /**
+   * Snippet being typed. A new gate starts with an empty editor; a failed attempt keeps what was
+   * typed, and a gate opened again gives back its draft.
+   */
   readonly code = linkedSignal<string | undefined, string>({
     source: () => this.gate()?.id,
-    computation: () => '',
+    computation: (id, previous) => {
+      if (previous?.source !== undefined) this.drafts.set(previous.source, previous.value);
+      return id === undefined ? '' : (this.drafts.get(id) ?? '');
+    },
   });
   readonly isOpen = computed(() => this.gate() !== null);
   readonly canSubmit = computed(() => !this.submitting() && this.code().trim().length > 0);

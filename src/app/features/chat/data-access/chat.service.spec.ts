@@ -69,16 +69,22 @@ class HttpGenericServiceStub {
     return of(this.postResult as unknown as T);
   }
 
-  put<T>(endpoint: string, body: unknown): Observable<T> {
+  putOptions: RequestOptions | undefined;
+
+  put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.putEndpoint = endpoint;
     this.putBody = body;
+    this.putOptions = options;
     return of(this.putResult as unknown as T);
   }
 
   deleteEndpoint = '';
 
-  delete<T>(endpoint: string): Observable<T> {
+  deleteOptions: RequestOptions | undefined;
+
+  delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.deleteEndpoint = endpoint;
+    this.deleteOptions = options;
     return of(undefined as T);
   }
 }
@@ -95,21 +101,21 @@ describe('ChatService', () => {
     service = injector.get(ChatService);
   });
 
-  it('queries GET /chat/channels and leaves casing to the interceptor', () => {
+  it('queries GET /chat/channels quietly and leaves casing to the interceptor', () => {
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/chat/channels');
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.headers).toBeUndefined();
   });
 
-  it('lists 1:1 conversations without a user header', () => {
+  it('lists 1:1 conversations quietly, without a user header', () => {
     const request = httpStub.capturedRequestFns[1]() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/chat/conversations');
     expect(request.params).toBeUndefined();
     expect(request.headers).toBeUndefined();
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries history for the open channel', () => {
@@ -118,7 +124,7 @@ describe('ChatService', () => {
 
     expect(history).toBeTruthy();
     expect(request.url).toBe('/notifications/chat/channels/room-1/messages');
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries access for the open conversation', () => {
@@ -127,7 +133,7 @@ describe('ChatService', () => {
 
     expect(request.url).toBe('/notifications/chat/conversations/room-1/access');
     expect(request.headers).toBeUndefined();
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries the course group channel by courseId', () => {
@@ -135,7 +141,7 @@ describe('ChatService', () => {
     const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/chat/courses/course-1/channel');
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('leaves the course channel idle without a courseId', () => {
@@ -179,6 +185,8 @@ describe('ChatService', () => {
 
     expect(httpStub.putEndpoint).toBe('/notifications/chat/channels/channel-7/mute');
     expect(httpStub.putBody).toEqual({ muted: true });
+    // The room reports a failed change itself: no global toast on top.
+    expect(httpStub.putOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual({ channelId: 'channel-7', muted: true });
   });
 
@@ -198,20 +206,32 @@ describe('ChatService', () => {
     expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('accepts and declines a message request with POST and an empty body', () => {
+  it('accepts and declines a message request quietly with POST and an empty body', () => {
     service.acceptMessageRequest('req-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/accept');
     expect(httpStub.postBody).toEqual({});
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.declineMessageRequest('req-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/decline');
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('creates a friend group with its name and the people to invite', () => {
+  it('asks someone new for a conversation quietly', () => {
+    service
+      .createMessageRequest({ peerId: 'ana', courseId: 'course-1', preview: null })
+      .subscribe();
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/requests');
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('creates a friend group quietly with its name and the people to invite', () => {
     service.createFriendGroup({ title: 'Estudio', memberIds: ['ana', 'bruno'] }).subscribe();
 
     expect(httpStub.postEndpoint).toBe('/notifications/chat/groups');
     expect(httpStub.postBody).toEqual({ title: 'Estudio', memberIds: ['ana', 'bruno'] });
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('invites more people to a friend group and leaves it', () => {
@@ -219,8 +239,11 @@ describe('ChatService', () => {
     expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/group-1/members');
     expect(httpStub.postBody).toEqual({ memberIds: ['carla'] });
 
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
     service.leaveFriendGroup('group-1').subscribe();
     expect(httpStub.deleteEndpoint).toBe('/notifications/chat/groups/group-1/members/me');
+    expect(httpStub.deleteOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads the pending group invitations quietly with GET /chat/groups/invitations', () => {
@@ -230,14 +253,16 @@ describe('ChatService', () => {
     expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('accepts and declines a group invitation with POST and an empty body', () => {
+  it('accepts and declines a group invitation quietly with POST and an empty body', () => {
     service.acceptGroupInvitation('inv-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/invitations/inv-1/accept');
     expect(httpStub.postBody).toEqual({});
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.declineGroupInvitation('inv-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/invitations/inv-1/decline');
     expect(httpStub.postBody).toEqual({});
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('clears a room for the caller with POST /chat/rooms/{roomId}/clear and an empty body', () => {
@@ -245,6 +270,7 @@ describe('ChatService', () => {
 
     expect(httpStub.postEndpoint).toBe('/notifications/chat/rooms/room-7/clear');
     expect(httpStub.postBody).toEqual({});
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries GET /chat/courses/{courseId}/channel for the group room', () => {
@@ -311,7 +337,7 @@ describe('ChatService', () => {
     service.openConversation(openRequest).subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/conversations');
     expect(httpStub.postBody).toEqual(openRequest);
-    expect(httpStub.postOptions).toBeUndefined();
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads one page of the read state with page and size', () => {
