@@ -2946,6 +2946,9 @@ export class World3dService {
       texture => {
         texture.mapping = THREE.EquirectangularReflectionMapping;
         texture.colorSpace = THREE.SRGBColorSpace;
+        texture.generateMipmaps = false;
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
         if (theme === 'arcade') this.arcadeBg = texture;
         else this.tabletopBg = texture;
         if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
