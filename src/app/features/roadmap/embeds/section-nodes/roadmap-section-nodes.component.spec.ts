@@ -76,6 +76,21 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     return fixture;
   }
 
+  /** Opens the challenge picker of the node dialog: the list lives behind «Cambiar desafío». */
+  function openChallengePicker(): void {
+    const i18n = spanishI18n();
+    const labels = [
+      i18n.t('entityEditor.challengePicker.change'),
+      i18n.t('entityEditor.challengePicker.pickChallenge'),
+    ];
+    const hosts = document.querySelectorAll('.roadmap-node-dialogs');
+    const host = hosts[hosts.length - 1];
+    const trigger = Array.from(host?.querySelectorAll<HTMLElement>('generic-button') ?? []).find(
+      button => labels.some(label => (button.textContent ?? '').includes(label)),
+    );
+    trigger?.click();
+  }
+
   function buttonLabels(): string[] {
     const hosts = document.querySelectorAll('.roadmap-node-dialogs');
     const host = hosts[hosts.length - 1];
@@ -181,6 +196,24 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       expect(type?.previousElementSibling?.textContent).toContain(node.name);
       expect(type?.textContent).not.toContain(node.name);
+    });
+
+    it('adds the recovery profile to the type of a recovery node', () => {
+      const { fixture, section, node } = firstNodeWhere(
+        activity => activity.type === 'practical-challenge',
+      );
+      const component = fixture.componentInstance;
+      component.editNode(section.id, node);
+
+      component.onSave({
+        title: node.name,
+        description: node.description ?? '',
+        nodeType: node.type,
+        livesPolicy: 'RECOVERY',
+      });
+      fixture.detectChanges();
+
+      expect(typeTexts(fixture)).toContain('Desafío práctico - Recuperación de vida');
     });
 
     it('names a challenge node by its kind of challenge', () => {
@@ -2027,7 +2060,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       title: 'Parcial',
       description: 'Primer parcial',
       nodeType: 'theoretical-challenge',
-      difficulty: 'MEDIUM',
+      difficulty: 'medium',
     });
 
     const saved = saveDraft.mock.calls[0]?.[0];
@@ -2037,7 +2070,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       title: 'Parcial',
       description: 'Primer parcial',
       nodeType: 'theoretical-challenge',
-      difficulty: 'MEDIUM',
+      difficulty: 'medium',
     });
     expect(component.editing()).not.toBeNull();
     expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'new']);
@@ -2198,6 +2231,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     fixture.componentInstance.addChallenge();
     await fixture.whenStable();
+    fixture.detectChanges();
+    openChallengePicker();
     fixture.detectChanges();
 
     expect(buttonLabels().some(label => label.includes('Crear desafío nuevo'))).toBe(true);
@@ -2699,6 +2734,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.componentInstance.addChallenge();
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
+    openChallengePicker();
     fixture.detectChanges();
 
     expect(document.body.textContent).toContain('Desafío de otra cátedra');

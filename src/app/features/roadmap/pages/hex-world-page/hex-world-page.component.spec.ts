@@ -29,6 +29,8 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -194,6 +196,54 @@ describe('PlayComponent', () => {
     comp.openChallenge(tower);
 
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('opens an exam with the modality the Motor reports, never a guessed one', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: tower.moduleId,
+      type: 'boss',
+      challengeId: 'challenge-exam',
+    } as never);
+    const read = vi
+      .spyOn(TestBed.inject(ChallengesService), 'getChallenge')
+      .mockReturnValue(of({ type: 'PRACTICAL' } as unknown as ChallengeCatalog));
+    const open = vi
+      .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+      .mockImplementation(() => undefined);
+
+    comp.openChallenge(tower);
+
+    expect(read).toHaveBeenCalledWith('challenge-exam', expect.anything());
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ nodeType: 'practical-challenge', isExam: true }),
+    );
+  });
+
+  it('refuses to open an exam when its modality cannot be read', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: tower.moduleId,
+      type: 'boss',
+      challengeId: 'challenge-exam',
+    } as never);
+    vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
+      throwError(() => new Error('403')),
+    );
+    const open = vi
+      .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+      .mockImplementation(() => undefined);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    comp.openChallenge(tower);
+
+    // Guessing would send a practical exam to the theoretical screen.
+    expect(open).not.toHaveBeenCalled();
+    expect(toast.mock.calls[0][0]).toContain('modalidad');
   });
 
   it('marks an unread content objective as reachable', async () => {
@@ -407,6 +457,8 @@ describe('PlayComponent', () => {
   });
 
   describe('tower action while an attempt is being created', () => {
+    let routeRoadmapId: string | null = null;
+    let routeGroupId: string | null = null;
     const intentos = (req: { url: string }): boolean => req.url.endsWith('/intentos');
     const eligibility = {
       data: { eligible: true, reason: null, challengeId: null, attemptType: 'NORMAL' },
@@ -437,7 +489,10 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
-                queryParamMap: { get: (): string | null => null },
+                queryParamMap: {
+                  get: (key: string): string | null =>
+                    key === 'roadmap' ? routeRoadmapId : key === 'group' ? routeGroupId : null,
+                },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
@@ -458,6 +513,26 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       return { fixture, navigate, http: TestBed.inject(HttpTestingController) };
     }
+
+    it('leaves the notice back to the same unit, roadmap and commission', async () => {
+      routeRoadmapId = 'r-practice';
+      routeGroupId = 'g-2';
+      const { fixture, navigate } = await renderWithRealAttempts();
+      const comp = fixture.componentInstance as unknown as {
+        outOfLives: { set(value: { sectionId: string } | null): void };
+        backToRoadmapFromNotice(): void;
+      };
+      fixture.componentRef.setInput('roadmap', 'r-1');
+      await fixture.whenStable();
+
+      comp.outOfLives.set({ sectionId: 'u1-fundamentals' });
+      comp.backToRoadmapFromNotice();
+
+      // Without both params the return opens the primary roadmap and another commission.
+      expect(navigate).toHaveBeenCalledWith([`/roadmap/play/${COURSE_SEED_ID}/u1-fundamentals`], {
+        queryParams: { roadmap: 'r-1', group: 'g-2' },
+      });
+    });
 
     /** The native button of the tower action, the one a student actually clicks. */
     function towerButton(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {

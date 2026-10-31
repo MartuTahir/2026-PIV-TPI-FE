@@ -458,6 +458,7 @@
       "THEORY_ITEM_COURSE_ARCHIVED": "This course is archived and its questions cannot be changed.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "You do not have permission to complete this action in the course.",
       "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "The quiz and challenge do not belong to the same course. Open the editor from the challenge again.",
+      "ROADMAP_PROPERTY_UNKNOWN": "The roadmap service does not recognise one of this node's fields, so it was not saved. The platform is behind this screen: save the node without AI assistants and tell whoever runs it.",
       "COURSE_COHORT_ARCHIVED": "This course is archived: you can still view it, but it no longer accepts changes.",
       "COURSE_COHORT_NOT_FOUND": "We couldn't find this course. It may have been deleted; go back to the course list.",
       "COURSE_COHORT_NOT_ACTIVE": "This can only be done while the course is active.",
@@ -5990,10 +5991,10 @@
       "coinsMultiplierTerm": "Coin multiplier",
       "modeTerm": "Mode and duration",
       "livesTerm": "Lives it restores",
-      "chargesHint": "Each covered failure does not cost a life.",
+      "chargesHint": "Each covered failure does not take a life. Up to 99.",
       "wherePlaceholder": "Choose where it applies",
-      "livesHint": "It never exceeds the course's maximum lives.",
-      "multiplierHint": "For example 1.5 gives 50% more XP.",
+      "livesHint": "It never goes over the course life limit. Up to 10.",
+      "multiplierHint": "For example, 1.5 gives 50% more XP. Up to x10.",
       "boostModeLabel": "Booster mode",
       "boostModePlaceholder": "Choose the mode",
       "durationLabel": "Duration in minutes",
@@ -6040,19 +6041,20 @@
         "publicationInvalid": "The duration must be a whole, positive number of days.",
         "publicationMax": "The duration can be up to {{ max }} days.",
         "chargesRequired": "The charges are required.",
-        "chargesInvalid": "The charges must be a whole number of at least {{ min }}.",
+        "chargesInvalid": "The charges must be a whole number from {{ min }} to {{ max }}.",
         "whereRequired": "Choose where it applies.",
         "multiplierRequired": "The multiplier is required.",
         "multiplierPositive": "The multiplier must be greater than 0.",
         "multiplierMin": "The multiplier must be at least {{ min }}.",
         "modeRequired": "Choose the booster mode.",
         "durationRequired": "The duration is required.",
-        "durationInvalid": "The duration must be a positive whole number.",
+        "durationInvalid": "The duration must be a whole number from 1 to {{ max }}.",
         "attemptsRequired": "The attempts are required.",
-        "attemptsInvalid": "The attempts must be a positive whole number.",
+        "attemptsInvalid": "The attempts must be a whole number from 1 to {{ max }}.",
         "ruleRequired": "Choose the usage rule.",
         "livesRequired": "The lives are required.",
-        "livesInvalid": "The lives must be a positive whole number."
+        "livesInvalid": "The lives must be a whole number from 1 to {{ max }}.",
+        "multiplierMax": "The multiplier can be up to x{{ max }}, with up to 2 decimals."
       },
       "perExamAttemptsOne": "By exam ({{ n }} attempt)",
       "perExamAttemptsMany": "By exam ({{ n }} attempts)",
@@ -6108,7 +6110,10 @@
           "emerald": "Emerald",
           "crimson": "Crimson"
         }
-      }
+      },
+      "durationHint": "Up to 20,160 minutes (14 days).",
+      "attemptsHint": "Up to 99 attempts.",
+      "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10."
     },
     "errors": {
       "cancel": {
@@ -6892,7 +6897,11 @@
             "closesAtRequired": "Closing date must be in the future.",
             "minContributionInvalid": "Minimum contribution cannot exceed target amount.",
             "maxPerStudentInvalid": "Maximum contribution must be greater than or equal to minimum contribution."
-          }
+          },
+          "chargesHint": "From 1 to 99.",
+          "attemptsHint": "From 1 to 99.",
+          "multiplierHint": "From x1.10 to x10.",
+          "amountMaxHint": "Up to 9,999,999,999 coins."
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",
@@ -6965,7 +6974,10 @@
         "minContributionOnlyDownward": "Minimum contribution can only be reduced when the goal has contributions.",
         "cannotAddMaxPerStudent": "Cannot add a maximum cap when the goal already has contributions.",
         "maxPerStudentOnlyUpward": "Maximum cap per student can only be increased when the goal has contributions.",
-        "rewardCustomDescriptionRequired": "The template item description is missing."
+        "rewardCustomDescriptionRequired": "The template item description is missing.",
+        "chargesMax": "The charges cannot go over 99.",
+        "multiplierMax": "The multiplier can be up to x10, with up to 2 decimals.",
+        "attemptsMax": "The attempts cannot go over 99."
       },
       "student": {
         "title": "Course goals",
@@ -7450,7 +7462,7 @@
           "charges": "Charges",
           "applies": "Challenges it protects",
           "multiplier": "Multiplier",
-          "multiplierHint": "From x1.10.",
+          "multiplierHint": "From x1.10 to x10.",
           "boostMode": "How it is delivered",
           "boostTtl": "By time",
           "boostPerExam": "Per exam attempt",
@@ -7469,9 +7481,9 @@
           "hours": "Hours",
           "durationHint": "From 1 hour to 14 days.",
           "base": "Base (optional)",
-          "baseHint": "Starting amount in coins. It is unrelated to the store price.",
+          "baseHint": "Starting amount in coins, up to 999,999. It has nothing to do with the shop price.",
           "increment": "Minimum raise per bid (optional)",
-          "incrementHint": "In coins. Visible bidding only.",
+          "incrementHint": "In coins, up to 999,999. Only in the visible bidding.",
           "finalPhase": "Final blind phase (minutes)",
           "finalPhaseHint": "Required for visible bidding and shorter than the duration.",
           "reservedTitle": "Reserved coins",
@@ -7507,13 +7519,13 @@
             "template": "Choose a base template.",
             "name": "Use up to 150 characters.",
             "description": "Use up to 500 characters.",
-            "charges": "Enter at least 1 charge.",
-            "multiplier": "Enter a multiplier from x1.10.",
-            "boostDuration": "Enter at least 1 minute.",
-            "attempts": "Enter at least 1 attempt.",
+            "charges": "Enter from 1 to 99 charges.",
+            "multiplier": "Enter a multiplier from x1.10 to x10, with up to 2 decimals.",
+            "boostDuration": "Enter from 1 to 20,160 minutes.",
+            "attempts": "Enter from 1 to 99 attempts.",
             "duration": "The duration must be between 1 hour and 14 days.",
-            "base": "Enter an amount of 0 or more.",
-            "increment": "Enter at least 1 coin.",
+            "base": "Enter a whole amount from 0 to 999,999 coins.",
+            "increment": "Enter from 1 to 999,999 coins.",
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future."
           },
@@ -7523,7 +7535,10 @@
           "startDate": "Date",
           "startTime": "Time (24 h)",
           "hourLabel": "Hour",
-          "minuteLabel": "Minutes"
+          "minuteLabel": "Minutes",
+          "chargesHint": "From 1 to 99.",
+          "attemptsHint": "From 1 to 99.",
+          "boostDurationHint": "Up to 20,160 minutes (14 days)."
         },
         "viewLabel": "Auctions view",
         "bids": {
@@ -7685,7 +7700,7 @@
           "limitSectionTitle": "Purchase limit",
           "limitEnable": "Set purchase limit per student",
           "limitMaxLabel": "Maximum amount",
-          "limitMaxError": "Enter a whole number greater than zero.",
+          "limitMaxError": "Enter a whole number from 1 to 999.",
           "limitPeriodLabel": "Period",
           "prizesSectionTitle": "Available prizes",
           "prizesSectionDescription": "Select course offers of equipment or life type to include as prizes.",
@@ -7707,7 +7722,10 @@
           "reload": "Reload",
           "cancel": "Cancel",
           "saveSuccess": "Chest saved successfully.",
-          "noPrizesError": "The chest needs at least one prize."
+          "noPrizesError": "The chest needs at least one prize.",
+          "weightRangeError": "Enter a number from 0 to 1000.",
+          "priceHint": "From 1 to 999,999 coins.",
+          "limitMaxHint": "From 1 to 999."
         },
         "list": {
           "countOne": "1 chest",
@@ -15335,22 +15353,23 @@
   "challengePool": {
     "label": "Challenge",
     "placeholder": "Pick the challenge…",
-    "loading": "Loading the challenges",
+    "loading": "Loading the available challenges",
     "errorTitle": "The challenges could not be loaded",
-    "errorKeep": "We could not connect to the challenges service. The linked challenge will not change until the connection is back.",
-    "errorRetry": "The challenges service did not answer. Try again to pick a challenge.",
+    "errorKeep": "We could not load the challenges. The linked challenge will not change until the connection is back.",
+    "errorRetry": "We could not load the challenges. Try again to pick one.",
     "retry": "Retry",
     "emptyTitle": "No challenges available",
-    "emptyBody": "The catalog has no challenges of this type. Create one and search again.",
+    "emptyBody": "There are no challenges of this type yet. Create one and search again.",
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived in the catalog",
     "untitled": "Untitled challenge",
-    "required": "The challenge is required.",
+    "required": "You have to pick a challenge.",
     "blocked": "Pick a challenge to continue.",
     "toggle": "Toggle challenges list",
     "emptyFilter": "No challenges found matching the search",
-    "clear": "Clear the search"
+    "clear": "Clear the search",
+    "modalityUnknown": "We could not open the challenge: its modality could not be determined. Try again in a few seconds."
   },
   "dashboard": {
     "greeting": "Welcome!",
@@ -16852,7 +16871,9 @@
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
       "dragHint": "Drag a section to change its order in the course.",
-      "roadmap": "Roadmap"
+      "roadmap": "Roadmap",
+      "prerequisitesPendingTitle": "The rule is still pending",
+      "prerequisitesPendingBody": "The section was created, but the roadmap has not synced it yet: the prerequisites can be applied once it shows up on the map."
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",
@@ -17089,7 +17110,13 @@
         "titleRequired": "The title is required.",
         "titleLength": "The title can have up to {{ max }} characters.",
         "descriptionLength": "The description can have up to {{ max }} characters."
-      }
+      },
+      "tabs": {
+        "information": "Information",
+        "prerequisites": "Prerequisites"
+      },
+      "prerequisitesHint": "Units the student has to complete before this one.",
+      "prerequisitesLabel": "Units that can be a prerequisite"
     },
     "sectionEditor": {
       "aria": "Edit section",
@@ -21836,6 +21863,11 @@
       "boss": "Final exam",
       "milestone": "Milestone"
     },
+    "difficulty": {
+      "easy": "Basic",
+      "medium": "Medium",
+      "hard": "Advanced"
+    },
     "livesPolicy": {
       "STANDARD": "Standard (requires lives)",
       "RECOVERY": "Life recovery",
@@ -21864,7 +21896,8 @@
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
       "challenge_unavailable": "This node's challenge is no longer available",
       "date_restricted": "Available on {{ date }}",
-      "exam_date_restricted": "Available on {{ date }} at {{ time }}"
+      "exam_date_restricted": "Available on {{ date }} at {{ time }}",
+      "lives_available": "You still have lives: this challenge opens when you run out of them."
     },
     "material": {
       "FILE": "File",
@@ -21987,7 +22020,7 @@
     },
     "kindDesc": {
       "node": "A content or challenge inside a unit.",
-      "section": "A new roadmap unit, with its biome."
+      "section": "A new unit of the map, with its biome."
     },
     "next": "Next →",
     "sectionFormTitle": "Unit data",
@@ -22015,15 +22048,18 @@
     },
     "typeDesc": {
       "theory": "Reading material with an external link, with no assessment or XP.",
-      "theoretical-challenge": "Theoretical questions; it needs a challenge from the catalog.",
-      "practical-challenge": "Practical exercise; it needs a challenge from the catalog.",
-      "boss": "Closing challenge (not selectable in the assistant).",
+      "theoretical-challenge": "Theoretical questions; it needs a theoretical challenge from the catalog.",
+      "practical-challenge": "Practical exercise; it needs a practical challenge from the catalog.",
+      "boss": "Exam: runs a catalog challenge and withholds results until it closes.",
       "milestone": "Progress mark (not selectable in the assistant)."
     },
     "difficulty": {
       "BASIC": "Basic",
       "MEDIUM": "Intermediate",
-      "ADVANCED": "Advanced"
+      "ADVANCED": "Advanced",
+      "easy": "Basic",
+      "medium": "Intermediate",
+      "hard": "Advanced"
     },
     "difficultyOption": "{{ label }} · {{ xp }} XP",
     "sectionQuestion": "Where does the node go?",
@@ -22092,7 +22128,8 @@
       "candidatesTitle": "Nodes it can require",
       "invalidTitle": "Some prerequisites cannot be required",
       "blockedTitle": "The rule needs a fix"
-    }
+    },
+    "positionEndEmpty": "Last in the unit"
   },
   "courseMap": {
     "zoneRules": "Rules",
@@ -22321,12 +22358,131 @@
       "existing": "Existing challenge",
       "new": "New challenge"
     },
-    "newChallengeTitle": "A new challenge is authored in the Motor",
-    "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
+    "newChallengeTitle": "A new challenge is created from the catalog",
+    "newChallengeBody": "We take you to create it with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
     "challengeOpening": "Opening the challenge editor…",
     "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
     "scopeTitle": "Scope of these changes",
     "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
+    "xp": "{{ xp }} XP",
+    "minutesPerAttempt": "Minutes per attempt.",
+    "header": {
+      "breadcrumbRoot": "Course map editor",
+      "breadcrumbNode": "Challenge node",
+      "nodeBadge": "Challenge node",
+      "unsavedBadge": "Unsaved changes"
+    },
+    "overrides": {
+      "originLabel": "Where the value comes from",
+      "own": "This node only",
+      "inherit": "Inherit again",
+      "ownChip": "This node only",
+      "inheritChip": "Inherited",
+      "ownCountOne": "{{ count }} group uses this node's own values.",
+      "ownCountMany": "{{ count }} groups use this node's own values.",
+      "ownCountNone": "The challenge defines every value.",
+      "inheritAll": "Inherit everything again",
+      "inheritedValue": "Value inherited from the challenge",
+      "inheritedNone": "No value on the challenge",
+      "noTimeLimit": "No time limit",
+      "inheritedMinutes": "{{ minutes }} min · set by the challenge",
+      "ownMinutes": "{{ minutes }} min · this node only",
+      "unlimitedRetries": "Unlimited attempts",
+      "inheritedRetries": "{{ retries }} attempts · set by the challenge",
+      "ownRetries": "{{ retries }} attempts · this node only",
+      "inheritedDifficulty": "{{ value }} · {{ xp }} XP · set by the challenge",
+      "ownDifficulty": "{{ value }} · {{ xp }} XP · this node only",
+      "livesSummary": "Consumes a life: {{ consume }} · Recovery: {{ recovery }}",
+      "aiInherited": "Inherited from the challenge",
+      "aiOwn": "This node only · {{ roles }}",
+      "aiOwnEmpty": "This node only · no assistant chosen",
+      "itemsInherited": "No restriction · every item",
+      "itemsOwn": "{{ count }} of {{ total }} allowed",
+      "groups": {
+        "timeLimit": "Time to solve",
+        "retries": "Availability and attempts",
+        "difficulty": "Difficulty and experience",
+        "lives": "Lives",
+        "ai": "Artificial intelligence",
+        "items": "Items allowed in the challenge",
+        "window": "Availability"
+      },
+      "replacesHere": "Replaced on this node only",
+      "reset": "Reset",
+      "resetAll": "Reset everything",
+      "windowAlways": "Always available",
+      "windowBetween": "{{ from }} → {{ until }}",
+      "windowFrom": "From {{ from }}",
+      "windowUntil": "Until {{ until }}"
+    },
+    "ai": {
+      "rolesLabel": "Assistants this node may use",
+      "roles": {
+        "TUTOR": {
+          "label": "Tutor",
+          "description": "Guides the student during the attempt and answers their questions."
+        },
+        "CORRECTOR": {
+          "label": "Corrector",
+          "description": "Grades the submission and drafts feedback when the student finishes."
+        }
+      },
+      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it."
+    },
+    "prerequisites": {
+      "heading": "Prerequisites to unlock",
+      "selectedCount": "{{ count }} selected",
+      "chooseHeading": "Choose prerequisites",
+      "search": "Search a node, unit or subsection",
+      "searchPlaceholder": "Node, unit or subsection name…",
+      "unitFilter": "Source unit",
+      "kindFilter": "Element type",
+      "allUnits": "Every unit",
+      "allKinds": "Every type",
+      "kinds": {
+        "unit": "Unit",
+        "subsection": "Subsection",
+        "node": "Node"
+      },
+      "noMatches": "No element matches the search or the filters.",
+      "clearFilters": "Clear filters",
+      "summaryHeading": "The student has to complete",
+      "summaryNone": "No prerequisites · 0 selected",
+      "summaryOne": "{{ count }} element selected",
+      "summaryMany": "{{ count }} elements selected",
+      "appliesNotice": "The prerequisite unlocks this node; the rest of the unit does not change."
+    },
+    "challengePicker": {
+      "confirmed": "Challenge confirmed on this node",
+      "keptUntilConfirm": "Kept until you confirm",
+      "createNew": "Create new challenge",
+      "fullList": "Full list",
+      "fullListCountOne": "{{ count }} challenge",
+      "fullListCountMany": "{{ count }} challenges",
+      "currentTag": "Current",
+      "pendingTag": "Pending",
+      "searchPlaceholder": "Search by challenge name",
+      "cancelSelection": "Cancel selection",
+      "confirmSelection": "Confirm selection",
+      "selectionNotice": "The selection does not change until you confirm it.",
+      "change": "Change challenge",
+      "editOriginal": "Edit original challenge",
+      "confirmedShort": "Confirmed",
+      "typeLabel": "Practical",
+      "noChallengeYet": "This node has no challenge yet.",
+      "pickChallenge": "Choose challenge"
+    },
+    "nodeOptions": {
+      "heading": "Node options",
+      "summaryAvailable": "Available",
+      "summaryUnavailable": "Unavailable",
+      "summaryMandatory": "Mandatory",
+      "summaryOptional": "Optional",
+      "summaryExam": "Exam",
+      "examLabel": "This is an exam",
+      "examHint": "An exam is taken once per attempt and needs a time limit. It keeps the chosen challenge."
+    },
+    "appliesNotice": "Changes apply to this node only.",
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
@@ -22384,7 +22540,7 @@
     "defaultHeading": "Edit",
     "title": "Title",
     "nodeName": "Node name",
-    "nodeNameHint": "Students see this name on the roadmap map.",
+    "nodeNameHint": "Students see this name on the course map.",
     "linkedChallengeNameHint": "Takes the challenge title when linked; you can change it.",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
@@ -22408,10 +22564,9 @@
     },
     "type": "Type",
     "resourceUrl": "Resource URL",
-    "nodeType": "Node type",
     "materialsLoading": "Loading the materials of the unit",
     "materialsErrorTitle": "The materials could not be loaded",
-    "materialsErrorBody": "The files service did not answer. The linked material stays unchanged until the connection is back.",
+    "materialsErrorBody": "We could not read the course files. The linked material stays unchanged until the connection is back.",
     "wizardMaterialsErrorBody": "We could not load the available materials. Try again to link a resource.",
     "retry": "Retry",
     "unmatchedTitle": "Unit without a section in Subjects",
@@ -22422,12 +22577,14 @@
     "livesPolicy": "Lives policy",
     "lives": {
       "consume": "Consume a life",
-      "recovery": "Life recovery"
+      "recovery": "Life recovery",
+      "yes": "Yes",
+      "no": "No"
     },
     "livesHint": "Consume a life: every attempt spends one of the student's lives. Life recovery: the challenge gives lives back instead of spending them.",
     "usesAi": "Uses AI",
     "usesAiHint": "The course AI assists the student in this node. It is saved per node, not per challenge.",
-    "usesAiDisabledHint": "The course has AI disabled: enable it in the cohort settings to use it on the node.",
+    "usesAiDisabledHint": "AI is disabled for this course. Ask whoever manages the course to enable it to use it on the node.",
     "available": "Available",
     "challengeArchivedTitle": "This challenge was archived and is no longer available",
     "challengeArchivedBody": "Students can no longer take it. Pick another challenge and tick “Available” so the node is enabled again.",
@@ -22482,8 +22639,9 @@
     "tabs": {
       "identity": "Information",
       "availability": "Settings",
-      "rules": "Rules",
+      "rules": "Prerequisites",
       "appearance": "Appearance",
+      "availabilityResource": "Availability",
       "history": "History"
     },
     "history": {
@@ -22504,10 +22662,15 @@
     "timeLimit": "Time limit (minutes)",
     "timeLimitHint": "Empty = no time limit.",
     "countInvalid": "Enter a whole number of 0 or more.",
+    "retriesMax": "The course retry ceiling is {{ max }}.",
+    "examTimeRequired": "An exam needs a time limit greater than 0.",
     "difficulties": {
       "BASIC": "Basic",
       "MEDIUM": "Medium",
-      "ADVANCED": "Advanced"
+      "ADVANCED": "Advanced",
+      "easy": "Basic",
+      "medium": "Medium",
+      "hard": "Advanced"
     },
     "materialSourceHtml": "HTML code",
     "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading.",
@@ -22563,6 +22726,31 @@
       "difficulty": "Difficulty: {{ value }}",
       "edit": "Edit challenge",
       "change": "Change"
+    },
+    "titleNode": "Node title",
+    "descriptionNodeOptional": "Node description (optional)",
+    "changeIcon": "Change icon",
+    "groupHelp": {
+      "timeLimit": "How long the student has for each attempt. Empty = no limit.",
+      "retries": "The window the node is open and how many attempts it allows. Empty = no limit.",
+      "difficulty": "Difficulty of the challenge and the XP it grants.",
+      "lives": "Consumes a life per attempt, or recovers them.",
+      "ai": "Whether the node uses the course AI, and which assistants it may ask for.",
+      "items": "Market items the student may use in this challenge.",
+      "window": "The window when the node is open. Outside it the student sees the node but cannot open it."
+    },
+    "editResourceAria": "Edit {{ name }}",
+    "replaceResourceAria": "Replace {{ name }}",
+    "wizard": {
+      "previous": "Back",
+      "next": "Next"
+    },
+    "profiles": {
+      "heading": "Challenge profiles",
+      "consume": "Consumes a life",
+      "recovery": "Life recovery",
+      "exam": "Exam",
+      "examHint": "Leaves the node ready to be taken: 90 minutes, a 3-hour window from now, no attempts, highest difficulty, no AI and no items. You can change every value afterwards."
     }
   },
   "courseEditor": {
@@ -22639,8 +22827,8 @@
     "caption": "Course roadmaps",
     "primary": "Primary",
     "readOnly": {
-      "title": "Archived course: read-only",
-      "body": "The course is archived in Courses, so its roadmaps cannot be changed. You can still open the map of each one."
+      "title": "Course archived",
+      "body": "The course is archived in Courses, so the content of its roadmaps cannot be changed from the map. The roadmaps themselves are still managed from here."
     },
     "multiple": {
       "label": "Allow several roadmaps",
@@ -22839,8 +23027,8 @@
     "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
-    "challengeCreatedOk": "Challenge “{{ name }}” successfully created in the Motor",
-    "challengeUpdatedOk": "Challenge “{{ name }}” successfully updated in the Motor",
+    "challengeCreatedOk": "Challenge “{{ name }}” created successfully",
+    "challengeUpdatedOk": "Challenge “{{ name }}” updated successfully",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
     "removeResourceConfirmAria": "Confirm deleting the material {{ name }}",
@@ -22972,7 +23160,8 @@
         "nodeUnavailable": "Your teacher has not enabled the nodes of this unit yet.",
         "groupRestricted": "Ask your teacher to enable the unit for your group.",
         "notEnrolled": "Ask your teacher to enroll you in the course.",
-        "generic": "Open the previous units and complete their mandatory nodes, then come back."
+        "generic": "Open the previous units and complete their mandatory nodes, then come back.",
+        "livesAvailable": "You still have lives: the recovery challenge opens when you run out of them."
       }
     },
     "unitOrder": {
@@ -23081,6 +23270,7 @@
     "levelFailed": "Your level and XP could not be updated.",
     "networkFailed": "A connection could not be established. Check your connection and try the action again.",
     "courseManagement": "Courses are managed from My courses. Return to that screen to create or manage a course.",
+    "lastRecoveryNode": "The course needs at least one recovery node: you cannot remove it or change its profile.",
     "templateOk": "Roadmap created from the template",
     "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again."
   },
@@ -23580,7 +23770,8 @@
     "unit_prerequisite_pending": "You still have to complete an earlier unit",
     "date_restricted": "This challenge is not open on this date yet",
     "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
-    "challenge_unavailable": "This node's challenge is no longer available"
+    "challenge_unavailable": "This node's challenge is no longer available",
+    "lives_available": "It can only be taken when you have no lives left"
   },
   "avatarEditor": {
     "toCourses": "My courses",
@@ -26989,7 +27180,7 @@
     "help": {
       "nodeName": {
         "title": "Node name",
-        "step1": "The node name is what your students see on this course’s roadmap map.",
+        "step1": "The node name is what your students see on the course map.",
         "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
         "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
       }
@@ -32439,6 +32630,25 @@
       "next": "Next recommendation",
       "page": "Recommendation {{page}}"
     }
+  },
+  "outOfLives": {
+    "title": "You ran out of lives",
+    "body": "Challenges spend one life per attempt and you have none left.",
+    "recoveryHint": "You can get one back at the course recovery node, or go back to the roadmap and keep reading.",
+    "noRecovery": "This course has no recovery node yet: tell your teacher.",
+    "goToRecovery": "Go to the recovery node",
+    "backToRoadmap": "Back to the roadmap"
+  },
+  "recoveryRequired": {
+    "title": "Recovery nodes are missing",
+    "body": "Every unit needs at least one node with the “Recovery” profile: it is the only way a student without lives can get one back.",
+    "action": "Create recovery nodes",
+    "createHeading": "New recovery node",
+    "manualHeading": "New recovery node in “{{ unit }}”",
+    "created": "{{ count }} recovery nodes created",
+    "createFailed": "{{ count }} recovery nodes could not be created. Try again.",
+    "challengesLoading": "We are still loading the challenges. Wait a moment and try again.",
+    "defaultName": "Life recovery"
   },
   "recalculationConflicts": {
     "title": "Recalculation conflicts",

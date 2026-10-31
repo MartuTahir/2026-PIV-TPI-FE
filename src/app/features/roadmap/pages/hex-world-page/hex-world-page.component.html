@@ -538,7 +538,7 @@
                 {{ NODE_TYPE_LABEL[a.type] | t }}
               }
               @if (a.difficulty) {
-                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+                · {{ difficultyLabel(a.difficulty) }}
               }
             </p>
           }
@@ -879,6 +879,16 @@
       />
     }
   </div>
+}
+
+<!-- Running out of lives after an attempt: said once, with the two ways out. -->
+@if (outOfLives()) {
+  <app-out-of-lives-modal
+    [hasRecovery]="!!recoveryNode()"
+    (goToRecovery)="goToRecoveryNode()"
+    (backToRoadmap)="backToRoadmapFromNotice()"
+    (dismissed)="dismissOutOfLives()"
+  />
 }
 
 @if (settingsOpen()) {

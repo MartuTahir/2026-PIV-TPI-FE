@@ -15,8 +15,12 @@ import {
   GenericInput,
   GenericDrawer,
   GenericSwitch,
+  GenericTabs,
   GenericTextarea,
+  type GenericTabItem,
 } from '@2026-p4-fe/ui';
+import { PrerequisitePickerComponent } from '../../../roadmap/ui/prerequisite-picker/prerequisite-picker.component';
+import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
 
 import { SectionResponse } from '../../data-access/section.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -31,7 +35,11 @@ export interface SectionFormValue {
   title: string;
   description: string;
   isVisible: boolean;
+  /** Units the student has to complete before this one; empty when none was picked. */
+  prerequisiteIds?: string[];
 }
+
+type SectionFormTab = 'information' | 'prerequisites';
 
 const TITLE_MAX_LENGTH = 200;
 const DESCRIPTION_MAX_LENGTH = 1000;
@@ -55,7 +63,9 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     GenericInput,
     GenericDrawer,
     GenericSwitch,
+    GenericTabs,
     GenericTextarea,
+    PrerequisitePickerComponent,
     TPipe,
   ],
   template: `
@@ -68,6 +78,10 @@ const DESCRIPTION_MAX_LENGTH = 1000;
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
+      @if (showPrerequisites()) {
+        <generic-tabs idPrefix="section-form" [tabs]="tabs()" [(activeId)]="activeTab" />
+      }
+
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
           <generic-callout tone="danger" [title]="errorTitle()">
@@ -75,50 +89,77 @@ const DESCRIPTION_MAX_LENGTH = 1000;
           </generic-callout>
         }
 
-        <!-- The title is what the form asks for first: focus starts there, not on the description. -->
-        <generic-input
-          cdkFocusInitial
-          [label]="'courses.sectionForm.title' | t"
-          [placeholder]="'courses.sectionForm.titlePlaceholder' | t"
-          [error]="titleError()"
-          [disabled]="submitting()"
-          [(value)]="title"
-        />
-
-        <generic-textarea
-          [label]="'courses.sectionForm.description' | t"
-          [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
-          [rows]="5"
-          [showCount]="true"
-          [maxLength]="descriptionMaxLength"
-          [error]="descriptionError()"
-          [disabled]="submitting()"
-          [(value)]="description"
-        />
-
-        <generic-switch
-          [label]="'courses.sectionForm.visible' | t"
-          [disabled]="submitting()"
-          [(checked)]="isVisible"
-        />
-
-        <div class="actions">
-          <generic-button
-            type="button"
-            variant="ghost"
-            [disabled]="submitting()"
-            (click)="cancelled.emit()"
+        @if (activeTab() === 'prerequisites') {
+          <section
+            class="prerequisites"
+            role="tabpanel"
+            id="section-form-panel-prerequisites"
+            aria-labelledby="section-form-tab-prerequisites"
           >
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button type="submit" variant="primary" [disabled]="submitting()">
-            {{ submitLabel() }}
-          </generic-button>
-        </div>
+            <p class="hint">{{ 'courses.sectionForm.prerequisitesHint' | t }}</p>
+            <app-prerequisite-picker
+              [label]="'courses.sectionForm.prerequisitesLabel' | t"
+              [sections]="prerequisiteOptions()"
+              [selected]="prerequisiteIds()"
+              [selecting]="true"
+              [startCollapsed]="true"
+              (toggled)="togglePrerequisite($event)"
+            />
+          </section>
+        } @else {
+          <!-- The title is what the form asks for first: focus starts there. -->
+          <generic-input
+            cdkFocusInitial
+            [label]="'courses.sectionForm.title' | t"
+            [placeholder]="'courses.sectionForm.titlePlaceholder' | t"
+            [error]="titleError()"
+            [disabled]="submitting()"
+            [(value)]="title"
+          />
+
+          <generic-textarea
+            [label]="'courses.sectionForm.description' | t"
+            [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
+            [rows]="5"
+            [showCount]="true"
+            [maxLength]="descriptionMaxLength"
+            [error]="descriptionError()"
+            [disabled]="submitting()"
+            [(value)]="description"
+          />
+
+          <generic-switch
+            [label]="'courses.sectionForm.visible' | t"
+            [disabled]="submitting()"
+            [(checked)]="isVisible"
+          />
+
+          <div class="actions">
+            <generic-button
+              type="button"
+              variant="ghost"
+              [disabled]="submitting()"
+              (click)="cancelled.emit()"
+            >
+              {{ 'courses.common.cancel' | t }}
+            </generic-button>
+            <generic-button type="submit" variant="primary" [disabled]="submitting()">
+              {{ submitLabel() }}
+            </generic-button>
+          </div>
+        }
       </form>
     </generic-drawer>
   `,
   styles: `
+    /*
+     * Text fields keep their height: dragging the corner made the drawer grow and hid the buttons.
+     * TODO(ui-kit#303): expose a \`resize\` input on \`GenericTextarea\` instead of reaching into it.
+     */
+    generic-textarea ::ng-deep textarea {
+      resize: none;
+    }
+
     .form {
       display: grid;
       gap: 1rem;
@@ -149,6 +190,37 @@ export class SectionFormModalComponent {
   /** Existing section to prefill the form when editing. */
   readonly section = input<SectionResponse | null>(null);
   readonly submitting = input(false);
+  /** Offers the prerequisites tab: units the student completes before this one. */
+  readonly showPrerequisites = input(false);
+  /** Units that can be required, as the picker lists them. */
+  readonly prerequisiteOptions = input<readonly PrerequisiteSection[]>([]);
+
+  readonly activeTab = signal<SectionFormTab>('information');
+  /** Units picked as prerequisites, in course order. */
+  readonly prerequisiteIds = signal<readonly string[]>([]);
+
+  /** Tabs of the form; the rule only exists where the roadmap owns the section. */
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const tabs: GenericTabItem[] = [
+      { id: 'information', label: this.i18n.t('courses.sectionForm.tabs.information') },
+    ];
+    if (this.showPrerequisites()) {
+      tabs.push({
+        id: 'prerequisites',
+        label: this.i18n.t('courses.sectionForm.tabs.prerequisites'),
+        count: this.prerequisiteIds().length,
+      });
+    }
+    return tabs;
+  });
+
+  /** Adds or drops one unit of the rule. */
+  togglePrerequisite(id: string): void {
+    this.prerequisiteIds.update(ids =>
+      ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id],
+    );
+  }
   readonly requestError = input('');
 
   readonly submitted = output<SectionFormValue>();
@@ -240,6 +312,9 @@ export class SectionFormModalComponent {
       title: this.title().trim(),
       description: this.description().trim(),
       isVisible: this.isVisible(),
+      ...(this.prerequisiteIds().length > 0
+        ? { prerequisiteIds: [...this.prerequisiteIds()] }
+        : {}),
     });
   }
 }

@@ -67,6 +67,15 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return fixture;
   }
 
+  it('keeps the generic assistant when no preset is asked for', async () => {
+    const fixture = await create(UNITS);
+    const component = fixture.componentInstance;
+
+    expect(component.nodeType()).toBe('theory');
+    expect(component.livesPolicy()).toBe('STANDARD');
+    expect(component.activeStepId()).toBe('kind');
+  });
+
   function text(fixture: ComponentFixture<NodeCreationWizardComponent>): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
@@ -244,7 +253,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('detail');
     fixture.detectChanges();
 
-    expect(text(fixture)).toContain('Desafío');
+    expect(text(fixture)).toContain(es.challengePool.label);
     expect(text(fixture)).not.toMatch(/Motor/i);
     expect(text(fixture)).toContain('250 XP');
   });
@@ -526,7 +535,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     });
     fixture.detectChanges();
     expect(text(fixture)).toContain('No se pudieron cargar los desafíos');
-    expect(text(fixture)).toContain('El servicio de desafíos no respondió');
+    expect(text(fixture)).toContain('No pudimos cargar los desafíos');
     expect(text(fixture)).not.toMatch(/Motor|backend/i);
     expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
   });
@@ -704,12 +713,12 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('detail');
     component.name.set('Quiz de punteros');
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
-    component.difficultyValue = 'ADVANCED';
+    component.difficultyValue = 'hard';
     component.create();
 
     expect(result?.node.type).toBe('theoretical-challenge');
     expect(result?.node.challengeId).toBe('11111111-1111-1111-1111-111111111111');
-    expect(result?.node.difficulty).toBe('ADVANCED');
+    expect(result?.node.difficulty).toBe('hard');
     expect(result?.node.resourceUrl).toBeUndefined();
     expect(result?.node.isMandatory).toBe(true);
   });
@@ -1053,6 +1062,40 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
 
       expect(emitted).toEqual({ draft, courseSectionId: 'section-1' });
     });
+  });
+
+  it('requires a positive time limit for an exam node', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.nodeType.set('boss');
+
+    component.timeLimitField.set('');
+    expect(component.timeLimitError()).toBe(es.entityEditor.examTimeRequired);
+
+    component.timeLimitField.set('0');
+    expect(component.timeLimitError()).toBe(es.entityEditor.examTimeRequired);
+
+    component.timeLimitField.set('1');
+    expect(component.timeLimitError()).toBe('');
+  });
+
+  it('keeps zero allowed for a non-exam challenge node', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.nodeType.set('practical-challenge');
+
+    component.timeLimitField.set('0');
+
+    expect(component.timeLimitError()).toBe('');
+  });
+
+  it('starts on a difficulty that exists when the cohort has no medium', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('difficultyOptionsInput', [{ key: 'very_hard', xp: 900 }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.difficulty()).toBe('very_hard');
   });
 
   it('shows challenge created notice when restored draft has challengeCreatedNotice flag', async () => {
