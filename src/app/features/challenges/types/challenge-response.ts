@@ -4,6 +4,10 @@ export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
 export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
 
+/**
+ * Attempt type the Motor accepts. The server decides it from the Roadmap gate, so this only
+ * types the payload and the values read back.
+ */
 export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
 
 export interface StartAttemptRequest {

@@ -38,6 +38,7 @@ import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-p
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import type {
   Activity,
+  AiRole,
   Difficulty,
   IconKey,
   NodeType,
@@ -358,8 +359,10 @@ interface Dlg extends Pick<
   allowedRetries?: number;
   timeLimitMinutes?: number | null;
   itemEffects?: ItemEffect[];
-  /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
-  usesAi?: boolean;
+  /** Whether the node uses the platform AI (backend `uses_ai`); null means it inherits. */
+  usesAi?: boolean | null;
+  /** Assistants the node asks for (backend `ai_roles`); absent means it inherits. */
+  aiRoles?: AiRole[];
   /** Creating the recovery node: the profile stays fixed on recovery. */
   recoveryOnly?: boolean;
 }
@@ -3577,7 +3580,8 @@ export class CourseMapPageComponent {
       itemEffects: a.allowedItemEffects,
       available: a.available,
       challengeUnavailable: a.challengeUnavailable,
-      usesAi: a.usesAi ?? false,
+      usesAi: a.usesAi ?? null,
+      aiRoles: a.aiRoles,
     });
   }
 
@@ -3626,13 +3630,16 @@ export class CourseMapPageComponent {
     const effectsChanged =
       r.allowedItemEffects !== undefined &&
       !sameEffects(r.allowedItemEffects, current.allowedItemEffects ?? ITEM_EFFECTS);
-    const usesAiChanged = (r.usesAi ?? false) !== (current.usesAi ?? false);
+    // The AI flag is a tri-state: null inherits the challenge's decision, false is the node
+    // turning it off, and absent means the dialog did not change it (the course forbids the AI).
+    const nextUsesAi = r.usesAi === undefined ? (current.usesAi ?? null) : r.usesAi;
+    const usesAiChanged = nextUsesAi !== (current.usesAi ?? null);
     this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
       // The AI flag travels on its own endpoint, last: a backend without it yet says so without
       // undoing the node that is already stored.
       const afterAi = (): void => {
         if (usesAiChanged) {
-          this.store.updateAiUsage(nodeId, r.usesAi ?? false, close, close);
+          this.store.updateAiUsage(nodeId, nextUsesAi, close, close);
         } else {
           close();
         }

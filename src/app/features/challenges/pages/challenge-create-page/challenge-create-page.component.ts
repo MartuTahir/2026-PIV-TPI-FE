@@ -1109,13 +1109,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.isEditing()) return;
       const permission = this.aiPermission();
-      const llmAllowed = this.settings().llmAllowed;
       const aiEvaluator = this.aiEvaluator();
       if (permission !== 'allowed' || this.nodeUsesAi() === false) {
         untracked(() => {
-          if (llmAllowed) {
-            this.settings.update(s => ({ ...s, llmAllowed: false }));
-          }
+          // Only the evaluator is cleared here: the tutor follows the challenge's own setting and
+          // each node decides its AI at runtime, so hiding the block never rewrites that default.
           if (aiEvaluator) {
             this.aiEvaluator.set(false);
           }
@@ -1171,12 +1169,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** The chosen settings; with one attempt, no retry-only options. */
   private settingsToSend(): ChallengeSettings {
     const raw = this.settings();
-    const llmAllowed = this.isEditing()
-      ? Boolean(raw.llmAllowed)
-      : Boolean(raw.llmAllowed && this.aiPermission() === 'allowed');
+    // The tutor setting belongs to the challenge; the node decides its own AI at runtime, so the
+    // form never rewrites `llmAllowed` because of the node or the course (that used to pin it off
+    // for good and leave later attempts without the assistant).
     const settings: ChallengeSettings = {
       ...raw,
-      llmAllowed,
+      llmAllowed: Boolean(raw.llmAllowed),
     };
     return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(settings) : settings;
   }

@@ -1110,6 +1110,47 @@
                         />
                       }
                     </div>
+                    @if (correctorRubricMissing()) {
+                      <generic-popover
+                        [triggerLabel]="'entityEditor.ai.correctorRubric.trigger' | t"
+                        [panelLabel]="'entityEditor.ai.correctorRubric.title' | t"
+                        [(open)]="correctorPopoverOpen"
+                      >
+                        <span popoverTrigger class="ai-corrector-warning">
+                          <generic-status-icon tone="warning" [size]="16" />
+                          <span>{{ 'entityEditor.ai.correctorRubric.missingShort' | t }}</span>
+                        </span>
+                        <div class="ai-corrector-rubric">
+                          <p class="ai-corrector-rubric-title">
+                            {{ 'entityEditor.ai.correctorRubric.title' | t }}
+                          </p>
+                          <p>{{ 'entityEditor.ai.correctorRubric.body' | t }}</p>
+                          <div class="ai-corrector-rubric-actions">
+                            <generic-button
+                              size="sm"
+                              variant="primary"
+                              (click)="openCorrectorRubric()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.openRubric' | t }}
+                            </generic-button>
+                            <generic-button
+                              size="sm"
+                              variant="secondary"
+                              (click)="keepEditingCorrector()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.keepEditing' | t }}
+                            </generic-button>
+                            <generic-button
+                              size="sm"
+                              variant="ghost"
+                              (click)="recheckCorrectorRubric()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.recheck' | t }}
+                            </generic-button>
+                          </div>
+                        </div>
+                      </generic-popover>
+                    }
                   }
                   @if (isGroupOwn('ai')) {
                     <div class="group-reset">

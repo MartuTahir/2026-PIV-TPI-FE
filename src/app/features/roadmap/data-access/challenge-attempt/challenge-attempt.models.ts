@@ -51,6 +51,12 @@ export interface ChallengeEligibility {
   /** Challenge of the Motor linked to the node; null when the node has none. */
   challengeId: string | null;
   attemptType: AttemptKind;
+  /**
+   * Effective AI permission of the node (gate `ai_allowed`): the course cohort allows the AI and
+   * the node does not forbid it. False means the attempt opens without the assistant; the Motor
+   * is still the one that decides the workspace, so this only explains the screen.
+   */
+  aiAllowed: boolean;
 }
 
 /** Node types that open a Motor attempt through the roadmap. */

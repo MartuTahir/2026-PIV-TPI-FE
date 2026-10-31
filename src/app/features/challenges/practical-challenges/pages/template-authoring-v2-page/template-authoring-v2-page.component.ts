@@ -2604,6 +2604,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    // `?tab=rubric` opens the rubric directly: the roadmap node editor links here when the AI
+    // corrector it asks for still has no rubric to grade with.
+    if (this.route.snapshot.queryParamMap.get('tab') === 'rubric') {
+      this.selectTab('rubric');
+    }
     // The way back is the course the challenge belongs to, not the catalog: the entry link's own
     // return URL when it carried one, else the course home. Until the course answers (or when the
     // challenge has none) the route's "Desafíos" crumb stays.

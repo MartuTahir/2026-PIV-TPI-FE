@@ -1772,8 +1772,9 @@ export class NodeCreationWizardComponent implements OnInit {
         : this.nodeType() === 'boss'
           ? 'STANDARD'
           : this.livesPolicy(),
-      // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
-      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      // The AI flag is saved on its own endpoint by the store; a course with the AI off leaves the
+      // decision to the challenge (`null`) instead of pinning the node off for good.
+      usesAi: this.aiAllowed() ? this.usesAi() : null,
       availableFrom: localDateTimeToIso(this.availableFromField()),
       availableUntil: localDateTimeToIso(this.availableUntilField()),
       // Retries and the time limit only make sense for a challenge: absent lets the Motor decide,

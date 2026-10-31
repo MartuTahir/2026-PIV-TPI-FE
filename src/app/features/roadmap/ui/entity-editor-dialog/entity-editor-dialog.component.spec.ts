@@ -12,6 +12,10 @@ import type {
   ChallengePoolCatalog,
   MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
+import {
+  AiCorrectorRubricService,
+  type CorrectorRubricStatus,
+} from '../../data-access/ai-corrector/ai-corrector-rubric.service';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { dateTimeFieldValue } from './editor-mappers';
 import {
@@ -27,6 +31,16 @@ const READY: MaterialChoices = {
     { contentId: 'mat-2', title: 'Apunte teórico' },
   ],
 };
+
+/** Rubric status the dialog reads; each test sets what its linked challenge answers. */
+let rubricStatus: CorrectorRubricStatus = 'ready';
+const rubricService = { hasRubric: vi.fn(() => of(rubricStatus)) };
+const RUBRIC_PROVIDER = { provide: AiCorrectorRubricService, useValue: rubricService };
+
+beforeEach(() => {
+  rubricStatus = 'ready';
+  rubricService.hasRubric.mockClear();
+});
 
 const CHALLENGE_POOL: ChallengePoolCatalog = {
   PRACTICAL: {
@@ -95,6 +109,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       imports: [EntityEditorDialogComponent],
       providers: [
         provideSpanishI18n(),
+        RUBRIC_PROVIDER,
         { provide: CourseContentService, useValue: { publish: publishContent } },
         { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
       ],
@@ -759,7 +774,7 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -936,7 +951,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1595,7 +1610,7 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1690,7 +1705,7 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1748,7 +1763,7 @@ describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1802,7 +1817,7 @@ describe('EntityEditorDialogComponent — pirate biome of a section', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1838,7 +1853,7 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1926,7 +1941,7 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2106,7 +2121,7 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2147,7 +2162,7 @@ describe('EntityEditorDialogComponent — node type hidden when the challenge se
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2190,7 +2205,7 @@ describe('EntityEditorDialogComponent — configuration of a resource node', () 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2216,7 +2231,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   async function openChallenge(
     options: {
       aiEnabled?: boolean;
-      initialUsesAi?: boolean;
+      initialUsesAi?: boolean | null;
+      initialAiRoles?: readonly ('TUTOR' | 'CORRECTOR')[];
       retriesFromMotor?: number | null;
     } = {},
   ): Promise<void> {
@@ -2230,7 +2246,10 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
-    fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? false);
+    fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? null);
+    if (options.initialAiRoles) {
+      fixture.componentRef.setInput('initialAiRoles', options.initialAiRoles);
+    }
     fixture.componentRef.setInput('retriesFromMotor', options.retriesFromMotor ?? null);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -2251,7 +2270,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2366,7 +2385,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     expect(component.aiAllowed()).toBe(false);
     expect(component.usesAi()).toBe(false);
-    expect(saved().usesAi).toBe(false);
+    // Nothing is sent: a course that turns the AI off must not pin the node off for good.
+    expect(saved().usesAi).toBeUndefined();
     // The explanation lives in the group tooltip now, not as a hint under the switch.
     expect(component.usesAiHint()).toBe(es.entityEditor.usesAiDisabledHint);
   });
@@ -2389,19 +2409,17 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     // `null` is «no override», not «off»: the challenge and the cohort decide again.
     expect(saved().usesAi).toBeNull();
-    // `ai_roles` is sent only when the node asks for assistants: «absent» is already «inherit»,
-    // and a backend without the field rejects the whole node if it travels empty.
-    expect(saved().aiRoles).toBeUndefined();
+    // The assistants go back with it: `null` is what the backend reads as «the challenge's own».
+    expect(saved().aiRoles).toBeNull();
   });
 
-  it('does not send the assistants of the node when it asks for none', async () => {
+  it('sends an empty list when the node asks for no assistant', async () => {
     await openChallenge({ aiEnabled: true });
     component.setAiOrigin('own');
     component.usesAi.set(true);
 
-    // A node with no assistant picks: the body must not carry `ai_roles`, which a deployed
-    // roadmap-service does not know and rejects as `ROADMAP_PROPERTY_UNKNOWN`.
-    expect(saved().aiRoles).toBeUndefined();
+    // An explicit «none» is not the same as inheriting: the backend reads an empty list as none.
+    expect(saved().aiRoles).toEqual([]);
   });
 
   it('saves the assistants the node asks for', async () => {
@@ -2417,6 +2435,67 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.toggleAiRole('TUTOR');
 
     expect(saved().aiRoles).toEqual(['CORRECTOR']);
+  });
+
+  it('reads the assistants the saved node already asks for', async () => {
+    await openChallenge({ aiEnabled: true, initialUsesAi: true, initialAiRoles: ['CORRECTOR'] });
+
+    expect(component.aiOrigin()).toBe('own');
+    expect(component.hasAiRole('CORRECTOR')).toBe(true);
+    expect(saved().aiRoles).toEqual(['CORRECTOR']);
+  });
+
+  it('explains a corrector without a rubric and keeps the role when the teacher keeps editing', async () => {
+    rubricStatus = 'missing';
+    await openChallenge({ aiEnabled: true });
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+
+    component.toggleAiRole('CORRECTOR');
+    fixture.detectChanges();
+
+    expect(component.correctorRubric()).toBe('missing');
+    expect(component.correctorPopoverOpen()).toBe(true);
+    expect(text()).toContain(es.entityEditor.ai.correctorRubric.missingShort);
+
+    component.keepEditingCorrector();
+    fixture.detectChanges();
+
+    expect(component.correctorPopoverOpen()).toBe(false);
+    expect(component.correctorRubricMissing()).toBe(true);
+    // The teacher is not blocked: the role stays and the attempt opens with the internal grader.
+    expect(saved().aiRoles).toEqual(['CORRECTOR']);
+  });
+
+  it('does not warn when the challenge already has a rubric', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+
+    component.toggleAiRole('CORRECTOR');
+    fixture.detectChanges();
+
+    expect(component.correctorRubric()).toBe('ready');
+    expect(component.correctorPopoverOpen()).toBe(false);
+  });
+
+  it('opens the rubric of the linked challenge in a new tab', async () => {
+    rubricStatus = 'missing';
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    await openChallenge({ aiEnabled: true });
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+    component.toggleAiRole('CORRECTOR');
+
+    component.openCorrectorRubric();
+
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining('/challenges/practical/edit/11111111-1111-1111-1111-111111111111'),
+      '_blank',
+      'noopener',
+    );
+    expect(open.mock.calls[0][0]).toContain('tab=rubric');
+    open.mockRestore();
   });
 
   it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
@@ -2533,7 +2612,7 @@ describe('EntityEditorDialogComponent — quiz questions of the chosen theoretic
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2624,7 +2703,7 @@ describe('EntityEditorDialogComponent — exam time limit', () => {
   ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     fixture.componentRef.setInput('kind', 'node');
@@ -2683,7 +2762,7 @@ describe('EntityEditorDialogComponent — settings the node inherits from its ch
   ): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -2809,7 +2888,7 @@ describe('EntityEditorDialogComponent — unsaved changes badge', () => {
   it('is clean until a field moves away from what the node had', async () => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     const component = fixture.componentInstance;
@@ -2837,7 +2916,7 @@ describe('EntityEditorDialogComponent — the challenge pick is staged', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -2912,7 +2991,7 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
   it('turns the node into an exam without dropping its challenge', async () => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     const component = fixture.componentInstance;
@@ -2947,7 +3026,7 @@ describe('EntityEditorDialogComponent — icon of the node', () => {
   async function open(initialIconKey?: string): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -3041,7 +3120,7 @@ describe('EntityEditorDialogComponent — resources already published for a read
   async function open(initialContentId: string): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;

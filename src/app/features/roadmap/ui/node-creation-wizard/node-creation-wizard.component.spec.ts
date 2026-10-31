@@ -986,7 +986,8 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.contentId.set('m1');
     component.create();
 
-    expect(result?.node.usesAi).toBe(false);
+    // A course without AI leaves the decision to the challenge instead of pinning the node off.
+    expect(result?.node.usesAi).toBeNull();
   });
   describe('uploading material directly from the wizard (HU-69, #582)', () => {
     it('offers the segmented toggle between existing and upload when cohort and section are set', async () => {

@@ -1779,7 +1779,8 @@ export class RoadmapSectionNodesComponent {
       allowedRetries: node.allowedRetries,
       timeLimitMinutes: node.timeLimitMinutes ?? undefined,
       allowedItemEffects: node.allowedItemEffects,
-      usesAi: node.usesAi ?? false,
+      usesAi: node.usesAi ?? null,
+      aiRoles: node.aiRoles,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }
