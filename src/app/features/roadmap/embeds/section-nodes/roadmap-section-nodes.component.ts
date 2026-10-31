@@ -1,4 +1,4 @@
-﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -27,6 +27,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
@@ -244,6 +245,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
     GenericModal,
@@ -1194,7 +1196,7 @@ export class RoadmapSectionNodesComponent {
     if (row.kind === 'node') {
       const unit = this.unit();
       if (!unit) return;
-      if (this.dependentsOf(row.node.id).length === 0) {
+      if (this.dependentsOf(row.node.id).length === 0 && !this.shouldDeleteAttachedResource(row)) {
         this.store.removeActivity(unit.id, row.node.id);
         return;
       }
@@ -1246,9 +1248,15 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node'
       ? {
           title: 'roadmapNodes.removeConfirmTitle',
-          lead: 'roadmapNodes.removeConfirmLead',
-          aria: 'roadmapNodes.removeConfirmAria',
-          confirm: 'roadmapNodes.removeConfirm',
+          lead: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirmLead'
+            : 'roadmapNodes.removeConfirmLead',
+          aria: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirmAria'
+            : 'roadmapNodes.removeConfirmAria',
+          confirm: this.shouldDeleteAttachedResource(row)
+            ? 'roadmapNodes.removeNodeWithResourceConfirm'
+            : 'roadmapNodes.removeConfirm',
         }
       : {
           title: 'roadmapNodes.removeResourceConfirmTitle',
@@ -1273,7 +1281,23 @@ export class RoadmapSectionNodesComponent {
       return;
     }
     const unit = this.unit();
-    if (unit) this.store.removeActivity(unit.id, row.node.id);
+    if (!unit) return;
+    const resourceId = this.shouldDeleteAttachedResource(row) ? row.resource?.id : undefined;
+    this.store.removeActivity(unit.id, row.node.id, () => {
+      if (resourceId) this.removeResource.emit(resourceId);
+    });
+  }
+
+  /** Deletes the material with its node only when no other roadmap node uses it. */
+  private shouldDeleteAttachedResource(row: Extract<NodeRow, { kind: 'node' }>): boolean {
+    const resourceId = row.resource?.id;
+    if (!resourceId) return false;
+    return !this.rows().some(
+      candidate =>
+        candidate.kind === 'node' &&
+        candidate.node.id !== row.node.id &&
+        candidate.resource?.id === resourceId,
+    );
   }
 
   edit(row: NodeRow): void {
@@ -1399,6 +1423,7 @@ export class RoadmapSectionNodesComponent {
     r: EditorResult,
     challengeTitle?: string,
   ): NodeDraft {
+    const resolvedTitle = challengeTitle ?? e.challengeTitle;
     return {
       unitId: sectionId,
       nodeId: e.nodeId,
@@ -1414,7 +1439,7 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: r.nodeType ?? e.nodeType,
         challengeId: r.challengeId,
-        ...(challengeTitle ? { challengeTitle } : {}),
+        ...(resolvedTitle ? { challengeTitle: resolvedTitle } : {}),
         difficulty: r.difficulty,
         livesPolicy: r.livesPolicy,
         available: r.available,
@@ -1489,7 +1514,10 @@ export class RoadmapSectionNodesComponent {
       ? {
           commands: ['/challenges', 'new'],
           queryParams: {
-            // E-13: the node name never becomes the challenge title.
+            // E-13: a non-empty node name becomes the new challenge title, unless it matches an existing challenge.
+            ...(this.shouldForwardTitleToAuthoring(draft)
+              ? { title: draft.form.title.trim().slice(0, 100) }
+              : {}),
             description: draft.form.description || null,
             difficulty: draft.form.difficulty ?? null,
             // The node's own "uses AI" switch decides which AI options the next screens offer.
@@ -1522,6 +1550,25 @@ export class RoadmapSectionNodesComponent {
       })
       .catch(failed)
       .finally(() => this.challengeAuthoring.set(false));
+  }
+
+  /**
+   * Challenge authoring starts with an empty title when the node name mirrors an existing challenge
+   * from the catalog or the one selected on the node, to prevent duplicate challenge creation.
+   */
+  private shouldForwardTitleToAuthoring(draft: NodeDraft): boolean {
+    const raw = draft.form.title.trim();
+    if (!raw) return false;
+    const lower = raw.toLowerCase();
+    const catalog = this.challengePoolStore.catalog();
+    const catalogChallenges = [...catalog.PRACTICAL.challenges, ...catalog.THEORETICAL.challenges];
+    if (catalogChallenges.some(c => c.title.trim().toLowerCase() === lower)) {
+      return false;
+    }
+    if (draft.form.challengeTitle?.trim().toLowerCase() === lower) {
+      return false;
+    }
+    return this.editing()?.challengeTitle?.trim().toLowerCase() !== lower;
   }
 
   /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
@@ -1759,6 +1806,7 @@ export class RoadmapSectionNodesComponent {
               ...waiting.form,
               challengeId: challenge.id,
               challengeTitle: challenge.title,
+              title: edited ? waiting.form.title : challenge.title.trim().slice(0, 80),
               nodeType: type,
               difficulty: challenge.difficulty,
               available:
@@ -1769,6 +1817,7 @@ export class RoadmapSectionNodesComponent {
                   wizard: {
                     ...waiting.wizard,
                     challengeId: challenge.id,
+                    name: edited ? waiting.wizard.name : challenge.title.trim().slice(0, 80),
                     nodeType: type,
                     difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
                     available: challenge.status === 'PUBLISHED' ? waiting.wizard.available : false,
@@ -1779,10 +1828,12 @@ export class RoadmapSectionNodesComponent {
         }
         const wizard = this.wizardDraft();
         if (wizard && this.wizardSectionId() === unitId) {
+          const wizardEdited = waiting ? edited : wizard.challengeId === challenge.id;
           this.wizardDraft.set({
             ...wizard,
             nodeType: type,
             challengeId: challenge.id,
+            name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,
           });
@@ -1793,6 +1844,7 @@ export class RoadmapSectionNodesComponent {
         const current = this.editing();
         if (!current) return;
         this.challengePoolStore.reload();
+        const currentEdited = waiting ? edited : current.challengeId === challenge.id;
         this.editing.set({
           ...current,
           nodeType: type,
@@ -1800,6 +1852,7 @@ export class RoadmapSectionNodesComponent {
           challengeTitle: challenge.title,
           // Checked above: the created challenge is not archived, whatever the node had before.
           challengeUnavailable: false,
+          title: currentEdited ? current.title : challenge.title.trim().slice(0, 80),
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });

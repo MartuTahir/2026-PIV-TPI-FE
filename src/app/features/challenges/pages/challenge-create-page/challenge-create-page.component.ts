@@ -65,6 +65,7 @@ import {
 } from '../../practical-challenges/data-access/practical-challenges.models';
 import { isKeyAuthoredType } from '../../practical-challenges/data-access/inline-attempt.models';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { inlineErrors } from '../../data-access/challenge-error-message';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import {
@@ -276,6 +277,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly openingResource = this.challengesService.getChallengeOpeningResource(() =>
     this.activeChallengeId(),
   );
+  readonly ownChallengesResource = this.challengesService.getCatalogResource(
+    () =>
+      this.isEditing() || this.createdChallenge() || this.readOnly() ? undefined : { size: 100 },
+    () => !this.isEditing() && !this.createdChallenge() && !this.readOnly(),
+    inlineErrors(),
+  );
   private readonly resourceRetries = watchChallengeResourceRetries({
     catalog: {
       error: () => this.catalogResource.error(),
@@ -294,6 +301,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       isLoading: () => this.openingResource.isLoading(),
       hasValue: () => this.openingResource.hasValue?.() ?? false,
       reload: () => this.openingResource.reload(),
+    },
+    ownChallenges: {
+      error: () => this.ownChallengesResource.error(),
+      isLoading: () => this.ownChallengesResource.isLoading(),
+      hasValue: () => this.ownChallengesResource.hasValue(),
+      reload: () => this.ownChallengesResource.reload(),
     },
   });
   readonly isFormInitialized = signal(false);
@@ -603,9 +616,50 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }));
   });
 
+  /** Normalize the catalog only when its contents or the edited challenge change. */
+  private readonly otherChallengeTitles = computed(() => {
+    const currentId = this.activeChallengeId() ?? this.createdChallenge()?.id;
+    return new Set(
+      (this.ownChallengesResource.value()?.content ?? [])
+        .filter(challenge => challenge.id !== currentId)
+        .map(challenge => challenge.title.trim().toLowerCase()),
+    );
+  });
+
+  /** Whether the typed title collides with another challenge of the teacher. */
+  readonly isTitleDuplicate = computed(() => {
+    if (this.isEditing() || this.createdChallenge()) return false;
+    const title = this.title().trim().toLowerCase();
+    return !!title && this.otherChallengeTitles().has(title);
+  });
+
+  /**
+   * A new challenge waits for the whole catalog of the teacher: a list still loading or failed
+   * proves nothing about duplicates. Editing, or continuing one already created, does not wait.
+   */
+  readonly titleCheckPending = computed(
+    () =>
+      !this.isEditing() &&
+      !this.createdChallenge() &&
+      (!this.ownChallengesResource.hasValue() ||
+        this.ownChallengesResource.isLoading() ||
+        !!this.ownChallengesResource.error()),
+  );
+
+  /** Whether the title keeps a new challenge from being created. */
+  readonly titleBlocksCreate = computed(
+    () =>
+      !this.createdChallenge() &&
+      !this.isEditing() &&
+      (this.isTitleDuplicate() || this.titleCheckPending()),
+  );
+
   /** Validation: Title */
   readonly titleError = computed(() => {
     this.i18n.lang();
+    if (this.isTitleDuplicate()) {
+      return this.i18n.t('challengeForm.validation.titleDuplicate');
+    }
     if (!this.hasSubmitted()) {
       return '';
     }
@@ -743,7 +797,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Whether the basic information panel holds values the engine accepts. */
   readonly basicFieldsValid = computed(() => {
     const t = this.title().trim();
-    if (!t || t.length > 100) {
+    if (!t || t.length > 100 || this.titleBlocksCreate()) {
       return false;
     }
     if (this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH) {
@@ -874,6 +928,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.pendingType.set(null);
   }
 
+  cancelTypeReplacement(): void {
+    this.pendingType.set(null);
+  }
+
   /** Name of a modality, as the selector shows it. */
   typeLabel(type: string): string {
     return this.i18n.t('contentPage.type.' + type);
@@ -885,6 +943,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   retryOpeningDate(): void {
     this.resourceRetries.retry('opening');
+  }
+
+  retryTitleCheck(): void {
+    this.resourceRetries.retry('ownChallenges');
   }
 
   constructor() {
@@ -1076,6 +1138,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   onSubmit(): void {
     if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
     const created = this.createdChallenge();
+    if (!created && this.titleBlocksCreate()) return;
     if (created) {
       this.continueCreatedChallenge(created);
       return;
@@ -1174,7 +1237,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Fills the basic fields a course node editor already chose (title, description, difficulty),
+   * Fills the basic fields a course node editor already chose (an optional inherited challenge
+   * title, description, difficulty),
    * so the author does not type them twice. Only a new challenge reads them.
    */
   private prefillFromEntryUrl(): void {
@@ -1182,7 +1246,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (!params || this.activeChallengeId()) return;
     const difficulty = params.get('difficulty');
     this.entryValues = {
-      title: params.get('title')?.trim() ?? '',
+      title: this.authoringContext().title ?? '',
       description: normalizeDescription((params.get('description') ?? '').trim()).slice(
         0,
         DESCRIPTION_HTML_MAX_LENGTH,
