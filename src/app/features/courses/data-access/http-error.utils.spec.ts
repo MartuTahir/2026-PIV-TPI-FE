@@ -3,7 +3,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { nameConflict } from './http-error.testing';
-import { errorDetail, errorStatus, nameConflictOf, userErrorMessage } from './http-error.utils';
+import {
+  courseErrorMessage,
+  errorDetail,
+  errorStatus,
+  invalidFieldsOf,
+  nameConflictOf,
+  userErrorMessage,
+} from './http-error.utils';
 
 describe('http error utils', () => {
   it('reads the taken name from the type slug of the problem', () => {
@@ -93,6 +100,88 @@ describe('http error utils', () => {
       expect(userErrorMessage(new Error('GET /api/x/7aa28d82 failed'), i18n, 'fallback')).toBe(
         'fallback',
       );
+    });
+  });
+
+  describe('courseErrorMessage', () => {
+    const keys = {
+      t: (key: string) => key,
+      has: (key: string) => key === 'errors.byCode.KNOWN' || key.startsWith('errors.byStatus.'),
+    } as unknown as Parameters<typeof courseErrorMessage>[1];
+    const texts = { fallbackKey: 'screen.fallback', byStatus: { 403: 'screen.forbidden' } };
+    const problem = (status: number, extra: Record<string, unknown> = {}): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Error',
+          status,
+          detail: 'Internal wording',
+          instance: '/api/course',
+          requestId: 'r-1',
+          ...extra,
+        },
+        null,
+      );
+
+    it('prefers the text of the backend code over the status of the screen', () => {
+      expect(courseErrorMessage(problem(403, { code: 'KNOWN' }), keys, texts)).toBe(
+        'errors.byCode.KNOWN',
+      );
+    });
+
+    it('says the connection dropped before reading any status', () => {
+      expect(courseErrorMessage(new HttpErrorResponse({ status: 0 }), keys, texts)).toBe(
+        'errors.connection',
+      );
+    });
+
+    it('uses the screen text of the status for an ApiError and a raw response alike', () => {
+      expect(courseErrorMessage(problem(403), keys, texts)).toBe('screen.forbidden');
+      expect(
+        courseErrorMessage(new HttpErrorResponse({ status: 403, error: 'Forbidden' }), keys, texts),
+      ).toBe('screen.forbidden');
+    });
+
+    it('keeps the screen fallback when the problem has neither code nor agreed type', () => {
+      expect(courseErrorMessage(problem(500), keys, texts)).toBe('screen.fallback');
+    });
+
+    it('gives the shared status text to an answer that is not Problem Details', () => {
+      expect(
+        courseErrorMessage(new HttpErrorResponse({ status: 502, error: '<html>' }), keys, texts),
+      ).toBe('errors.byStatus.5xx');
+    });
+
+    it('falls back to the screen text for anything else', () => {
+      expect(courseErrorMessage(new Error('boom'), keys, texts)).toBe('screen.fallback');
+    });
+  });
+
+  describe('invalidFieldsOf', () => {
+    it('camelCases the field names of an ApiError and a raw body', () => {
+      const api = new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: 400,
+          detail: '',
+          instance: '',
+          requestId: '',
+          errors: [
+            { field: 'student_ids', code: 'INVALID', params: {} },
+            { field: 'reason', code: 'INVALID', params: {} },
+          ],
+        },
+        null,
+      );
+      const raw = new HttpErrorResponse({
+        status: 400,
+        error: { errors: [{ field: 'credit_amount' }, { other: 1 }] },
+      });
+
+      expect([...invalidFieldsOf(api)]).toEqual(['studentIds', 'reason']);
+      expect([...invalidFieldsOf(raw)]).toEqual(['creditAmount']);
+      expect(invalidFieldsOf(new Error('boom')).size).toBe(0);
     });
   });
 });
