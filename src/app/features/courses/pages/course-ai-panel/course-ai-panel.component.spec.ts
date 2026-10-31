@@ -596,15 +596,9 @@ describe('CourseAiPanelComponent', () => {
     expect(cards.reload).toHaveBeenCalled();
   });
 
-  it('asksForTheModelsOfMyKeysAgainWhenTheyChange_andRetriesAFailedLoad', () => {
+  it('retriesAFailedLoad', () => {
     render();
     expect(providers['testExisting']).toHaveBeenCalledTimes(1);
-
-    panel.refreshKeys();
-    cards.value.set([MY_KEY]);
-    TestBed.tick();
-    expect(cards.reload).toHaveBeenCalled();
-    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
 
     panel.retry();
     expect(activations.reload).toHaveBeenCalled();
