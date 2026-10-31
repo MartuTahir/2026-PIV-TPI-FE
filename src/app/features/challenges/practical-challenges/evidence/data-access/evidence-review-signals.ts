@@ -24,6 +24,11 @@ const SIGNAL_KEYS: Readonly<Record<string, string>> = {
   RETURN_THEN_BURST: 'returnThenBurst',
 };
 
+/** The translation key suffix of a signal code; an unknown code has the human fallback `unknown`. */
+export function evidenceSignalLabelKey(code: string): string {
+  return Object.hasOwn(SIGNAL_KEYS, code) ? SIGNAL_KEYS[code] : 'unknown';
+}
+
 /**
  * What a signal tells the professor: behavior worth a look, how far the evidence can be
  * trusted, or technical context that explains a hole in the timeline.
