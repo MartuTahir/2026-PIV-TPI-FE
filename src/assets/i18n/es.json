@@ -17612,6 +17612,9 @@
             "clear": "Borrar la búsqueda"
           }
         },
+        "tokenUnavailableTitle": "El QR no está disponible",
+        "tokenUnavailableBody": "No pudimos obtener un código vigente. Volvé a intentarlo o registrá la asistencia manualmente desde el panel.",
+        "tokenLoading": "Obteniendo un QR vigente…",
         "wifiNotice": "Para registrar tu asistencia, usá el wifi de la facultad.",
         "loadErrorRetryBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
         "renewFailedTitle": "El código QR no se está renovando",
@@ -17620,8 +17623,11 @@
         "reopenedToast": "Clase reabierta. El código vuelve a funcionar."
       },
       "scan": {
+        "invalidCode": "El enlace del QR está incompleto o no es válido. Volvé a escanear el QR del proyector.",
+        "missingOrganization": "No pudimos identificar la institución de este enlace. Escaneá el QR actual del proyector.",
+        "manualFallback": "Si no podés completar el escaneo, pedile al docente que registre tu asistencia manualmente.",
         "title": "Asistencia",
-        "claiming": "Confirmando tu asistencia…",
+        "claiming": "Validando el código escaneado…",
         "loginBody": "Iniciá sesión para confirmar tu asistencia a esta clase.",
         "login": "Iniciar sesión",
         "account": "Vas a registrar la asistencia de {{ name }}.",
@@ -17630,7 +17636,7 @@
         "notYou": "¿No sos {{ name }}? Cerrar sesión",
         "loggingOut": "Cerrando sesión…",
         "registered": "Asistencia registrada",
-        "expired": "El código venció",
+        "expired": "Volvé a escanear el QR",
         "expiredBody": "Volvé a escanear el QR del proyector.",
         "errorTitle": "No pudimos registrar tu asistencia"
       },

@@ -17617,7 +17617,10 @@
         "renewFailedTitle": "O código QR não está sendo renovado",
         "renewFailedBody": "Continuamos tentando. Enquanto isso, o código na tela pode estar vencido: se os alunos não conseguirem se registrar, recarregue a página.",
         "closedToast": "Aula encerrada. Os alunos não podem mais se registrar com o código.",
-        "reopenedToast": "Aula reaberta. O código volta a funcionar."
+        "reopenedToast": "Aula reaberta. O código volta a funcionar.",
+        "tokenUnavailableTitle": "O QR não está disponível",
+        "tokenUnavailableBody": "Não foi possível obter um código válido. Tente novamente ou registre a presença manualmente pelo painel.",
+        "tokenLoading": "Obtendo um QR válido…"
       },
       "scan": {
         "title": "Assistência",
@@ -17632,7 +17635,10 @@
         "registered": "Presença registrada",
         "expired": "O código expirou",
         "expiredBody": "Escaneie de novo o QR do projetor.",
-        "errorTitle": "Não foi possível registrar sua presença"
+        "errorTitle": "Não foi possível registrar sua presença",
+        "invalidCode": "O link do QR está incompleto ou é inválido. Leia novamente o QR do projetor.",
+        "missingOrganization": "Não foi possível identificar a instituição deste link. Leia o QR atual do projetor.",
+        "manualFallback": "Se não conseguir concluir a leitura, peça ao professor para registrar sua presença manualmente."
       },
       "description": "Registre e consulte a presença do curso."
     },
