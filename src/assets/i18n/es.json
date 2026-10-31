@@ -22540,6 +22540,8 @@
         "create": "No pudimos confirmar la creación del roadmap",
         "update": "No pudimos confirmar los cambios del roadmap",
         "primary": "No pudimos confirmar el cambio de roadmap principal",
+        "archive": "No pudimos confirmar el archivado del roadmap",
+        "visibility": "No pudimos confirmar el cambio de visibilidad del roadmap",
         "clone": "No pudimos confirmar la copia del roadmap en el curso destino",
         "courses": "No pudimos cargar los cursos destino"
       },
@@ -22585,7 +22587,17 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Hacer principal",
-      "makePrimaryOf": "Hacer principal {{ name }}"
+      "makePrimaryOf": "Hacer principal {{ name }}",
+      "archive": "Archivar",
+      "archiveOf": "Archivar {{ name }}",
+      "archiveTitle": "¿Archivar «{{ name }}»?",
+      "archiveLead": "El roadmap, sus unidades y nodos desaparecen del curso. No se puede deshacer. El progreso y la XP de los alumnos se conservan.",
+      "archiveConfirm": "Archivar roadmap",
+      "hide": "Ocultar a alumnos",
+      "hideOf": "Ocultar {{ name }} a alumnos",
+      "show": "Mostrar a alumnos",
+      "showOf": "Mostrar {{ name }} a alumnos",
+      "hiddenBadge": "Oculto a alumnos"
     },
     "view": {
       "group": "Vista de los roadmaps",
@@ -22637,7 +22649,10 @@
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
-      "primary": "«{{ name }}» es ahora el roadmap principal."
+      "primary": "«{{ name }}» es ahora el roadmap principal.",
+      "archived": "«{{ name }}» fue archivado.",
+      "hidden": "«{{ name }}» ahora está oculto para los alumnos.",
+      "shown": "«{{ name }}» ahora lo ven los alumnos."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -22673,6 +22688,8 @@
       "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
       "primaryOwn": "El roadmap principal debe seguir el contenido del curso. Elegí otro roadmap para hacerlo independiente.",
       "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
+      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro roadmap como principal.",
+      "primaryHidden": "El roadmap principal no se puede ocultar a los alumnos. Primero elegí otro roadmap como principal.",
       "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",

@@ -22433,6 +22433,8 @@
         "create": "Não foi possível confirmar a criação do roteiro",
         "update": "Não foi possível confirmar as alterações no roteiro",
         "primary": "Não foi possível confirmar a alteração no roteiro principal",
+        "archive": "Não foi possível confirmar o arquivamento do roteiro",
+        "visibility": "Não foi possível confirmar a alteração de visibilidade do roteiro",
         "clone": "Não foi possível confirmar a cópia do roteiro no curso de destino",
         "courses": "Não foi possível carregar os cursos de destino"
       },
@@ -22478,7 +22480,17 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Tornar principal",
-      "makePrimaryOf": "Tornar {{ name }} principal"
+      "makePrimaryOf": "Tornar {{ name }} principal",
+      "archive": "Arquivar",
+      "archiveOf": "Arquivar {{ name }}",
+      "archiveTitle": "Arquivar «{{ name }}»?",
+      "archiveLead": "O roteiro, suas unidades e nós desaparecem do curso. Não pode ser desfeito. O progresso e o XP dos alunos são mantidos.",
+      "archiveConfirm": "Arquivar roteiro",
+      "hide": "Ocultar dos alunos",
+      "hideOf": "Ocultar {{ name }} dos alunos",
+      "show": "Mostrar aos alunos",
+      "showOf": "Mostrar {{ name }} aos alunos",
+      "hiddenBadge": "Oculto para os alunos"
     },
     "view": {
       "group": "Visualização dos roteiros",
@@ -22530,7 +22542,10 @@
       "multipleOff": "O curso não suporta mais a criação de mais roteiros. Os que existem permanecem os mesmos.",
       "created": "«{{ name }}» foi criado.",
       "saved": "«{{ name }}» foi salvo.",
-      "primary": "«{{ name }}» agora é o roteiro principal."
+      "primary": "«{{ name }}» agora é o roteiro principal.",
+      "archived": "«{{ name }}» foi arquivado.",
+      "hidden": "«{{ name }}» agora está oculto para os alunos.",
+      "shown": "«{{ name }}» agora é visível para os alunos."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -22566,6 +22581,8 @@
       "nameTooLong": "O nome pode ter até {{ max }} caracteres.",
       "primaryOwn": "O roteiro principal deve seguir o conteúdo do curso. Escolha outro roteiro para torná-lo independente.",
       "primaryUnset": "O principal é alterado escolhendo outro roteiro como principal.",
+      "primaryArchive": "O roteiro principal não pode ser arquivado. Primeiro escolha outro roteiro como principal.",
+      "primaryHidden": "O roteiro principal não pode ser ocultado dos alunos. Primeiro escolha outro roteiro como principal.",
       "courseArchived": "O curso está arquivado: seus roteiros são somente leitura.",
       "notOwner": "Somente o professor responsável pelo curso pode gerenciar seus roteiros.",
       "notFound": "Esse roteiro não existe mais ou foi arquivado. Atualizamos a lista.",
