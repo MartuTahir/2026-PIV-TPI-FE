@@ -1459,6 +1459,9 @@
     "viewSubtitle": "Consultá los datos de este desafío sin modificarlos.",
     "viewNoticeTitle": "Solo lectura",
     "viewNotice": "Los datos de este desafío no se pueden modificar desde esta vista.",
+    "archivedTitle": "Este desafío fue dado de baja",
+    "archivedDescription": "Ya no está disponible, así que sus datos no se muestran. Las entregas que tuvo se conservan.",
+    "archivedBack": "Volver",
     "editError": "No pudimos guardar los cambios del desafío",
     "definition": "Información del desafío",
     "settings": "Configuración",
@@ -5276,7 +5279,111 @@
     "missing": "Faltan {{ xp }} XP para el nivel {{ next }}",
     "missingOne": "Falta 1 XP para el nivel {{ next }}"
   },
+  "quizHistory": {
+    "title": "Historial del cuestionario",
+    "action": "Historial",
+    "loading": "Cargando historial",
+    "loadFailed": "No pudimos cargar el historial",
+    "retry": "Reintentar",
+    "empty": "Todavía no hay cambios registrados",
+    "version": "Versión {{ number }}",
+    "actor": "Cambió: {{ actor }} · rol: {{ role }}",
+    "actorNoRole": "Cambió: {{ actor }}",
+    "actorUnknown": "Un docente del curso",
+    "roles": {
+      "PROFESSOR": "Profesor",
+      "GESTOR": "Gestor"
+    },
+    "pointChange": "Pregunta {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "y {{ count }} preguntas más",
+    "createDetail": "Se creó el cuestionario con {{ count }} preguntas.",
+    "createDetailOne": "Se creó el cuestionario con 1 pregunta.",
+    "questionsAdded": "Se agregaron {{ count }} preguntas; ahora hay {{ total }}.",
+    "questionsAddedOne": "Se agregó 1 pregunta; ahora hay {{ total }}.",
+    "questionsRemoved": "Se quitaron {{ count }} preguntas; ahora hay {{ total }}.",
+    "questionsRemovedOne": "Se quitó 1 pregunta; ahora hay {{ total }}.",
+    "questionsSameCount": "Cambió el orden o se reemplazó alguna pregunta; hay {{ count }}.",
+    "textDetail": "Se editó el texto de {{ count }} preguntas.",
+    "textDetailOne": "Se editó el texto de 1 pregunta.",
+    "configDetail": "Configuración: {{ changes }}.",
+    "restoreDetail": "Se restauró la versión {{ number }}.",
+    "restoreDetailUnknown": "Se restauró una versión anterior.",
+    "config": {
+      "yes": "sí",
+      "no": "no",
+      "fields": {
+        "gradeScale": "Escala de nota",
+        "quizMode": "Modo",
+        "presentationMode": "Vista",
+        "navigation": "Navegación",
+        "levelKind": "Forma del nivel",
+        "shuffleQuestions": "Orden aleatorio"
+      },
+      "values": {
+        "STANDARD": "Clásico",
+        "WIZARD": "Mago",
+        "CLASSIC": "Clásica",
+        "ARCADE": "Arcade",
+        "FREE": "Libre",
+        "FORWARD_ONLY": "Secuencial",
+        "WALKWAY": "Pasarela",
+        "TOWER": "Torre"
+      }
+    },
+    "viewVersion": "Ver esta versión",
+    "restore": "Restaurar esta versión",
+    "confirmTitle": "Restaurar versión",
+    "confirmMessage": "Se creará una versión nueva a partir de la versión {{ number }}. Las entregas anteriores conservarán su versión.",
+    "cancel": "Cancelar",
+    "actionFailed": "No se pudo completar la acción",
+    "restoreFailed": "No se pudo restaurar la versión. Recargá el historial e intentá de nuevo.",
+    "deactivated": "El desafío fue dado de baja definitivamente.",
+    "pointsDetail": "Se modificaron los puntajes; {{ count }} entregas se enviaron a recalcular.",
+    "questionDetail": "El cuestionario quedó con {{ count }} preguntas.",
+    "changeDetail": "Se modificó el cuestionario.",
+    "operations": {
+      "CREATE": "Creación",
+      "EDIT_QUESTIONS": "Cambio de preguntas",
+      "EDIT_QUESTION_TEXT": "Edición de una pregunta",
+      "EDIT_POINTS": "Cambio de puntajes",
+      "EDIT_CONFIG": "Cambio de configuración",
+      "RESTORE": "Restauración",
+      "DEACTIVATE": "Baja definitiva"
+    }
+  },
   "myQuiz": {
+    "readOnly": {
+      "title": "Cuestionario de solo lectura",
+      "description": "Podés consultar esta versión y el historial, pero no modificar el desafío."
+    },
+    "deactivation": {
+      "action": "Dar de baja",
+      "blockedTitle": "No se puede dar de baja",
+      "blocked": "Quedan {{ open }} intentos en curso, {{ corrections }} correcciones y {{ appeals }} apelaciones pendientes. Resolvelos antes de continuar.",
+      "reasons": {
+        "OPEN_ATTEMPTS": "Hay {{ count }} intentos en curso.",
+        "PENDING_CORRECTIONS": "Hay {{ count }} correcciones pendientes.",
+        "PENDING_APPEALS": "Hay {{ count }} apelaciones pendientes.",
+        "DEACTIVATED": "El desafío ya fue dado de baja.",
+        "UNKNOWN": "El desafío no puede darse de baja ahora. Reintentá más tarde."
+      },
+      "checkFailed": "No pudimos verificar si se puede dar de baja. Reintentá.",
+      "confirmTitle": "Dar de baja el desafío",
+      "confirmMessage": "La baja es definitiva. Las entregas hechas se conservarán, pero nadie podrá abrir nuevos intentos.",
+      "confirm": "Dar de baja definitivamente",
+      "cancel": "Cancelar",
+      "failed": "No se pudo dar de baja el desafío. Reintentá."
+    },
+    "conflicts": {
+      "title": "Puntajes para rectificar",
+      "points": "Puntaje conservado: {{ obtained }}. Nuevo máximo: {{ max }}.",
+      "rectify": "Rectificar",
+      "newPoints": "Nuevo puntaje (máximo {{ max }})",
+      "reason": "Motivo de la rectificación",
+      "save": "Guardar rectificación",
+      "invalid": "Ingresá un puntaje válido dentro del máximo y explicá el motivo.",
+      "failed": "No se pudo rectificar esta respuesta. Reintentá."
+    },
     "composer": {
       "lockShort": "Fijar",
       "unlockShort": "Liberar",
@@ -23788,14 +23895,7 @@
       "incompatible": "{{ count }} entregas no se pueden recalcular.",
       "incompatibleOne": "1 entrega no se puede recalcular.",
       "manualTotal": "{{ count }} entregas tienen la nota total fijada a mano: se conserva y queda para que decidas.",
-      "manualTotalOne": "1 entrega tiene la nota total fijada a mano: se conserva y queda para que decidas.",
-      "studentsCaption": "Notas por entrega",
-      "studentsDelivery": "Entrega",
-      "studentsPrevious": "Nota anterior",
-      "studentsNext": "Nota nueva",
-      "studentsNoGrade": "Sin nota",
-      "studentsManualTotal": "Se conserva la nota manual",
-      "studentsMore": "Y {{ count }} más, que no se listan."
+      "manualTotalOne": "1 entrega tiene la nota total fijada a mano: se conserva y queda para que decidas."
     },
     "categories": {
       "manage": "Categorías",
@@ -28773,6 +28873,7 @@
   },
   "integrity": {
     "title": "Revisión de integridad",
+    "backToList": "Volver a la revisión de integridad",
     "subtitle": "Revisá los intentos con alertas abiertas. El nombre del alumno se muestra solo en esta revisión.",
     "detailTitle": "{{ attempt }} · revisión de integridad",
     "detailTitleShort": "Detalle de integridad",

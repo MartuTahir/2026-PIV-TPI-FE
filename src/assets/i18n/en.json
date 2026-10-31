@@ -1459,6 +1459,9 @@
     "viewSubtitle": "Review this challenge without changing it.",
     "viewNoticeTitle": "Read only",
     "viewNotice": "The challenge details cannot be changed from this view.",
+    "archivedTitle": "This challenge was retired",
+    "archivedDescription": "It is no longer available, so its data is not shown. The submissions it had are kept.",
+    "archivedBack": "Back",
     "editError": "We couldn't save the challenge changes",
     "definition": "Challenge information",
     "settings": "Settings",
@@ -5276,7 +5279,111 @@
     "missing": "{{ xp }} XP left to level {{ next }}",
     "missingOne": "1 XP left to level {{ next }}"
   },
+  "quizHistory": {
+    "title": "Quiz history",
+    "action": "History",
+    "loading": "Loading history",
+    "loadFailed": "Could not load the history",
+    "retry": "Retry",
+    "empty": "No changes have been recorded yet",
+    "version": "Version {{ number }}",
+    "actor": "Changed by: {{ actor }} · role: {{ role }}",
+    "actorNoRole": "Changed by: {{ actor }}",
+    "actorUnknown": "A course teacher",
+    "roles": {
+      "PROFESSOR": "Professor",
+      "GESTOR": "Manager"
+    },
+    "pointChange": "Question {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "and {{ count }} more questions",
+    "createDetail": "The quiz was created with {{ count }} questions.",
+    "createDetailOne": "The quiz was created with 1 question.",
+    "questionsAdded": "{{ count }} questions were added; there are now {{ total }}.",
+    "questionsAddedOne": "1 question was added; there are now {{ total }}.",
+    "questionsRemoved": "{{ count }} questions were removed; there are now {{ total }}.",
+    "questionsRemovedOne": "1 question was removed; there are now {{ total }}.",
+    "questionsSameCount": "The order changed or a question was replaced; there are {{ count }}.",
+    "textDetail": "The text of {{ count }} questions was edited.",
+    "textDetailOne": "The text of 1 question was edited.",
+    "configDetail": "Settings: {{ changes }}.",
+    "restoreDetail": "Version {{ number }} was restored.",
+    "restoreDetailUnknown": "An earlier version was restored.",
+    "config": {
+      "yes": "yes",
+      "no": "no",
+      "fields": {
+        "gradeScale": "Grade scale",
+        "quizMode": "Mode",
+        "presentationMode": "View",
+        "navigation": "Navigation",
+        "levelKind": "Level shape",
+        "shuffleQuestions": "Random order"
+      },
+      "values": {
+        "STANDARD": "Classic",
+        "WIZARD": "Wizard",
+        "CLASSIC": "Classic",
+        "ARCADE": "Arcade",
+        "FREE": "Free",
+        "FORWARD_ONLY": "Sequential",
+        "WALKWAY": "Walkway",
+        "TOWER": "Tower"
+      }
+    },
+    "viewVersion": "View this version",
+    "restore": "Restore this version",
+    "confirmTitle": "Restore version",
+    "confirmMessage": "A new version will be created from version {{ number }}. Earlier submissions will keep their version.",
+    "cancel": "Cancel",
+    "actionFailed": "The action could not be completed",
+    "restoreFailed": "Could not restore this version. Reload the history and try again.",
+    "deactivated": "The challenge was permanently deactivated.",
+    "pointsDetail": "Scores changed; {{ count }} submissions were queued for recalculation.",
+    "questionDetail": "The quiz now has {{ count }} questions.",
+    "changeDetail": "The quiz was changed.",
+    "operations": {
+      "CREATE": "Created",
+      "EDIT_QUESTIONS": "Questions changed",
+      "EDIT_QUESTION_TEXT": "Question edited",
+      "EDIT_POINTS": "Scores changed",
+      "EDIT_CONFIG": "Settings changed",
+      "RESTORE": "Restored",
+      "DEACTIVATE": "Permanently deactivated"
+    }
+  },
   "myQuiz": {
+    "readOnly": {
+      "title": "Read-only quiz",
+      "description": "You can view this version and its history, but cannot change the challenge."
+    },
+    "deactivation": {
+      "action": "Deactivate",
+      "blockedTitle": "Cannot deactivate",
+      "blocked": "There are {{ open }} active attempts, {{ corrections }} pending corrections and {{ appeals }} pending appeals. Resolve them before continuing.",
+      "reasons": {
+        "OPEN_ATTEMPTS": "There are {{ count }} active attempts.",
+        "PENDING_CORRECTIONS": "There are {{ count }} pending corrections.",
+        "PENDING_APPEALS": "There are {{ count }} pending appeals.",
+        "DEACTIVATED": "This challenge was already deactivated.",
+        "UNKNOWN": "This challenge cannot be deactivated now. Try again later."
+      },
+      "checkFailed": "Could not check whether this challenge can be deactivated. Retry.",
+      "confirmTitle": "Deactivate challenge",
+      "confirmMessage": "Deactivation is permanent. Existing submissions remain, but no new attempts can start.",
+      "confirm": "Deactivate permanently",
+      "cancel": "Cancel",
+      "failed": "Could not deactivate the challenge. Retry."
+    },
+    "conflicts": {
+      "title": "Scores to rectify",
+      "points": "Current score: {{ obtained }}. New maximum: {{ max }}.",
+      "rectify": "Rectify",
+      "newPoints": "New score (maximum {{ max }})",
+      "reason": "Reason for rectification",
+      "save": "Save rectification",
+      "invalid": "Enter a valid score within the maximum and explain the reason.",
+      "failed": "Could not rectify this answer. Retry."
+    },
     "composer": {
       "lockShort": "Fix",
       "unlockShort": "Release",
@@ -23788,14 +23895,7 @@
       "incompatible": "{{ count }} submissions cannot be recalculated.",
       "incompatibleOne": "1 submission cannot be recalculated.",
       "manualTotal": "{{ count }} submissions have a total grade set by hand: it is kept and left for you to decide.",
-      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide.",
-      "studentsCaption": "Grades per submission",
-      "studentsDelivery": "Submission",
-      "studentsPrevious": "Previous grade",
-      "studentsNext": "New grade",
-      "studentsNoGrade": "No grade",
-      "studentsManualTotal": "Manual grade kept",
-      "studentsMore": "{{ count }} more, not listed."
+      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide."
     },
     "categories": {
       "manage": "Categories",
@@ -28773,6 +28873,7 @@
   },
   "integrity": {
     "title": "Integrity review",
+    "backToList": "Back to the integrity review",
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",

@@ -4,7 +4,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -18,11 +18,20 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
-import { EditableContent, TeacherContent } from '../../data-access/content-catalog.models';
+import {
+  EditableContent,
+  EditContentRequest,
+  TeacherContent,
+} from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { ChallengesService } from '../../../data-access/challenges.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
   EditImpactPreview,
@@ -181,7 +190,48 @@ describe('ComposeQuizPageComponent', () => {
           },
         },
         ...provideOpenAnswerRubricStub(),
-        { provide: ContentCatalogService, useValue: { compose, reload, loadForEdit, update } },
+        {
+          provide: ContentCatalogService,
+          useValue: {
+            compose,
+            reload,
+            loadForEdit,
+            update,
+            pointsImpact: vi.fn(() => of({ affectedCount: 0 })),
+            updatePoints: vi.fn(() => of({ contentId: 'content-1' })),
+            conflictsResource: () => ({ value: () => [], hasValue: () => true, reload: vi.fn() }),
+            deactivationCheck: vi.fn(() => of({ allowed: true })),
+          },
+        },
+        { provide: ManualCorrectionService, useValue: { settle: vi.fn(() => of({})) } },
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal({ id: 'teacher-1', role: 'PROFESSOR' }) },
+        },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: signal({ id: courseCohortId }),
+            canWrite: signal(true),
+            membership: signal(null),
+            isLoading: signal(false),
+            error: signal(null),
+            loadCohort: vi.fn(),
+          },
+        },
+        {
+          provide: ChallengesService,
+          useValue: {
+            getChallengeResource: () => ({
+              value: () => ({ status: 'PUBLISHED' }),
+              hasValue: () => true,
+              reload: vi.fn(),
+            }),
+            getCatalogResource: () => ({ value: () => ({ content: [] }), hasValue: () => true }),
+            updateChallengeStatus: vi.fn(() => of({})),
+          },
+        },
         {
           provide: TheoryBankService,
           useValue: {
@@ -1253,13 +1303,12 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.studentImpact()).toEqual(students);
       expect(page.isConfirmOpen()).toBe(true);
       expect(updateItem).not.toHaveBeenCalled();
-      const dialog = element.querySelector('[role="alertdialog"]');
+      const dialog = element.querySelector('app-recalculation-confirm [role="dialog"]');
       expect(dialog?.textContent).toContain('Entregas que cambian de nota');
       expect(dialog?.textContent).toContain('Confirmar y recalcular');
-      // Only the short delivery id and the grades: never the full id.
-      expect(dialog?.textContent).toContain('delivery');
-      expect(dialog?.textContent).not.toContain('delivery-aaaa-1111');
-      expect(dialog?.textContent).toContain('70,00');
+      // Only the totals: no delivery is listed, not even by a short id.
+      expect(dialog?.querySelector('table')).toBeNull();
+      expect(dialog?.textContent).not.toContain('delivery');
     });
 
     it('asks for the deliveries only when the edit recalculates', async () => {
@@ -1340,9 +1389,9 @@ describe('ComposeQuizPageComponent', () => {
         item.textContent?.replace(/\s+/g, ' ').trim(),
       );
       expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
-      expect(element.querySelector('[role="alertdialog"]')?.textContent).toContain(
-        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
-      );
+      expect(
+        element.querySelector('app-recalculation-confirm [role="dialog"]')?.textContent,
+      ).toContain('Esto recalcula 3 entregas; algunas notas pueden bajar.');
     });
 
     it('a late impact after the professor opened the bank opens no dialog over it (FE-07)', async () => {
@@ -1412,7 +1461,8 @@ describe('ComposeQuizPageComponent', () => {
     };
 
     /** The open confirmation dialog, or null. */
-    const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+    const dialog = (): HTMLElement | null =>
+      element.querySelector('app-recalculation-confirm [role="dialog"]');
 
     /** Adds a bank question and changes its statement in the drawer, so saving updates it. */
     function editBankQuestion(question: TheoryItemSummary, statement: string): void {
@@ -1742,7 +1792,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
       );
-      expect(reload).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
       expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
     });
@@ -1904,7 +1953,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.submitting()).toBe(false);
       expect(page.selected()).toEqual([]);
       pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
-      expect(reload).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     });
 
@@ -2201,6 +2249,163 @@ describe('ComposeQuizPageComponent', () => {
         questionEdits: [],
       });
       expect(navigateByUrl).toHaveBeenCalledWith('/courses');
+    });
+
+    it('sends back the question pool of the quiz, so replacing it keeps the draw', async () => {
+      const [first, second] = savedQuiz.questions;
+      loadForEdit.mockReturnValue(
+        of({
+          challengeId,
+          openAttempts: 0,
+          submittedAttempts: 0,
+          content: {
+            ...savedQuiz,
+            questions: [
+              { ...first, drawRule: 1 },
+              { ...second, drawRule: 1 },
+            ],
+            drawRules: [{ rule: 1, drawCount: 1 }],
+          },
+        }),
+      );
+      await startEditing();
+
+      page.save();
+
+      const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
+      expect(sent?.content.items.map(item => item.drawRule)).toEqual([1, 1]);
+      expect(sent?.content.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
+    });
+
+    it('guarda solo los puntajes por /points después de consultar el impacto', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      const catalog = TestBed.inject(ContentCatalogService);
+      const impact = vi.spyOn(catalog, 'pointsImpact');
+      const updatePoints = vi.spyOn(catalog, 'updatePoints');
+      page.selected.update(selections =>
+        selections.map((selection, index) => ({
+          ...selection,
+          pointsInput: index === 0 ? '7,00' : '3,00',
+        })),
+      );
+
+      page.save();
+
+      expect(impact).toHaveBeenCalledWith('content-1', [
+        { itemVersionId: 71, order: 1, points: 70 },
+        { itemVersionId: 82, order: 2, points: 30 },
+      ]);
+      expect(updatePoints).toHaveBeenCalledTimes(1);
+      expect(update).not.toHaveBeenCalled();
+      expect(page.pointsImpactCount()).toBeNull();
+    });
+
+    it('pide confirmación cuando el cambio de puntajes recalcula entregas', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      const catalog = TestBed.inject(ContentCatalogService);
+      vi.spyOn(catalog, 'pointsImpact').mockReturnValue(of({ affectedCount: 3 }));
+      const updatePoints = vi.spyOn(catalog, 'updatePoints');
+      page.selected.update(selections =>
+        selections.map((selection, index) => ({
+          ...selection,
+          pointsInput: index === 0 ? '7,00' : '3,00',
+        })),
+      );
+
+      page.save();
+      expect(page.pointsImpactCount()).toBe(3);
+      expect(updatePoints).not.toHaveBeenCalled();
+      page.confirmPoints();
+      expect(updatePoints).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a weighting change in the side panel, also when the backend counts none but the quiz has deliveries', async () => {
+      loadForEdit.mockReturnValue(loaded(0, 2));
+      await startEditing();
+      const catalog = TestBed.inject(ContentCatalogService);
+      vi.spyOn(catalog, 'pointsImpact').mockReturnValue(of({ affectedCount: 0 }));
+      const updatePoints = vi.spyOn(catalog, 'updatePoints');
+      page.selected.update(selections =>
+        selections.map((selection, index) => ({
+          ...selection,
+          pointsInput: index === 0 ? '7,00' : '3,00',
+        })),
+      );
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(updatePoints).not.toHaveBeenCalled();
+      expect(page.pointsImpactCount()).toBe(2);
+      const panel = element.querySelector('app-recalculation-confirm [role="dialog"]');
+      expect(panel?.textContent).toContain('Esto recalcula 2 entregas');
+      expect(panel?.querySelector('textarea')).toBeNull();
+    });
+
+    it('drops the confirmation of a weighting change when the page moves to another challenge', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      const catalog = TestBed.inject(ContentCatalogService);
+      vi.spyOn(catalog, 'pointsImpact').mockReturnValue(of({ affectedCount: 3 }));
+      const updatePoints = vi.spyOn(catalog, 'updatePoints');
+      page.selected.update(selections =>
+        selections.map((selection, index) => ({
+          ...selection,
+          pointsInput: index === 0 ? '7,00' : '3,00',
+        })),
+      );
+      page.save();
+      expect(page.pointsImpactCount()).toBe(3);
+
+      fixture.componentRef.setInput('challengeId', 'another-challenge');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.pointsImpactCount()).toBeNull();
+      page.confirmPoints();
+      expect(updatePoints).not.toHaveBeenCalled();
+    });
+
+    it('says read only only once the course of the link has answered', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      const context = TestBed.inject(CohortContextFacade) as unknown as {
+        cohort: WritableSignal<{ id: string } | null>;
+        canWrite: WritableSignal<boolean>;
+        isLoading: WritableSignal<boolean>;
+      };
+      context.canWrite.set(false);
+      context.cohort.set(null);
+      context.isLoading.set(true);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Cuestionario de solo lectura',
+      );
+
+      context.isLoading.set(false);
+      context.cohort.set({ id: courseCohortId });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Cuestionario de solo lectura',
+      );
+    });
+
+    it('opens each conflict form empty and closes it on cancel', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      page.selectConflict('corr-a');
+      page.conflictPoints.set('50');
+      page.conflictReason.set('motivo de A');
+
+      page.selectConflict('corr-b');
+
+      expect(page.selectedConflict()).toBe('corr-b');
+      expect(page.conflictPoints()).toBe('');
+      expect(page.conflictReason()).toBe('');
+      page.cancelConflict();
+      expect(page.selectedConflict()).toBeNull();
     });
 
     it('sends the edit of a saved question with the replacement instead of writing it to the bank first', async () => {
