@@ -42,6 +42,8 @@ import { ScaffoldPreviewWire } from '../../data-access/component-add.wire';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { sha256Hex } from '../../data-access/sha256-hex';
+import { languageDefinition } from '../../data-access/language-registry';
+import { refactoringSourceHash } from '../../data-access/refactoring-source-hash';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -85,6 +87,7 @@ import { RubricDocument } from '../../data-access/rubric-document.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -610,6 +613,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
+        provideChallengeRetestStub(),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -1138,7 +1142,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
   });
 
-  it('exits a clean standalone editor to the challenges list without a back link', async () => {
+  it('exits a clean standalone editor to the basic data of the challenge without a back link', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
@@ -1150,13 +1154,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(host.querySelector('.challenge-heading a')).toBeNull();
     expect(exit.disabled).toBe(false);
-    expect(exit.textContent?.trim()).toBe('Volver a desafíos');
-    expect(fixture.componentInstance.exitHint()).toContain('listado de desafíos');
+    expect(exit.textContent?.trim()).toBe('Volver a la edición');
+    expect(fixture.componentInstance.exitHint()).toContain('datos básicos');
 
     exit.click();
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
   });
 
   it('exits a clean course editor through its return URL with the node hand-back state', async () => {
@@ -2677,6 +2683,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(previewButton()?.disabled).toBe(true);
     });
 
+    it('keeps a reused baseline current after a documentation-only save', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({
+        status: 'READY',
+        templateCommitSha: 'old-sha',
+        sourceHash,
+      });
+      api.templateResourceRefs.mockReturnValue([
+        { ref: 'refs/heads/main', sha: 'doc-only-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
+      fixture.destroy();
+    });
+
+    it('keeps the preview enabled after an unsaved source edit', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY', sourceHash });
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(previewButton()?.disabled).toBe(false);
+
+      fixture.componentInstance.editContent('class Main { int a; }');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false);
+      expect(previewButton()?.disabled).toBe(false);
+      fixture.destroy();
+    });
+
     it('tells about the refactoring policy when the save is refused as incomplete', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
@@ -2759,6 +2811,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('retries a failed starter validation', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'FAILED' });
+      renderRefactoring();
+
+      fixture.componentInstance.retryStoredRefactoringBaseline();
+
+      expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
+    });
+
+    it('retries an invalid starter validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'INVALID' });
       renderRefactoring();
 
       fixture.componentInstance.retryStoredRefactoringBaseline();
@@ -3252,7 +3314,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.cancelHeader();
     await fixture.whenStable();
     expect(page.discardTarget()).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
     navigate.mockClear();
 
     page.editContent('main edited');
@@ -3279,7 +3343,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
     expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
     expect(api.syncTemplate).not.toHaveBeenCalled();
   });
 
@@ -3560,7 +3626,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+        state: undefined,
+      });
     });
 
     it('keeps the content actions on the content tab', () => {
@@ -3897,7 +3965,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.rubricDirty()).toBe(false);
         expect(statusText(host)).toContain('Sin cambios');
         expect(navigate).toHaveBeenCalledTimes(1);
-        expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+          state: undefined,
+        });
       });
     });
 
@@ -5456,6 +5526,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           provideSpanishI18n(),
+          provideChallengeRetestStub(),
           {
             provide: ActivatedRoute,
             useValue: {

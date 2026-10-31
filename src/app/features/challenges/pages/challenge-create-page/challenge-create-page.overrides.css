@@ -104,10 +104,9 @@
   /* ui-review: exact viewport-fit padding (the page must never scroll); a space token would break the fit */
   padding: var(--space-3) var(--space-5) 76px;
 
-  /* Fits the shell content box: its top padding, this block's 8px top margin and the
-     shell's 32px bottom padding all sit inside the viewport, so the page never scrolls. */
-  height: calc(100dvh - var(--shell-header-height, 56px) - var(--shell-pad-top, 22px) - 40px);
-  overflow: hidden;
+  /* The shell owns page scrolling; the action bar stays fixed below this content. */
+  min-height: calc(100dvh - var(--shell-header-height, 56px) - var(--shell-pad-top, 22px) - 40px);
+  overflow: visible;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -128,12 +127,16 @@
   min-width: 0;
   min-height: 0;
   flex: 1;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .create-page .e {
-  flex: 1;
-  min-height: 0;
+  flex: none;
+  min-height: auto;
+}
+
+.create-page .main {
+  overflow: visible;
 }
 
 .create-page .cards-grid {
@@ -142,6 +145,10 @@
   align-items: stretch;
   gap: var(--space-3);
   min-width: 0;
+}
+
+.create-page .board {
+  align-items: start;
 }
 
 .create-page :is(button, input, select, textarea) {
@@ -267,11 +274,25 @@
 }
 
 /* the definition card heading follows the typed title; a long one is cut, never wrapped */
+.create-page .board .cardh > generic-tooltip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+}
+
 .create-page .board .cardh .card-title {
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.create-page .board .cardh > .ch-ic,
+.create-page .board .cardh > app-field-help,
+.create-page .board .cardh > .rt-plain,
+.create-page .board .cardh > .rt-mode {
+  flex: none;
 }
 
 /* The import/export drawer (kit size md: 520px) has no backdrop and covers the right of the board,

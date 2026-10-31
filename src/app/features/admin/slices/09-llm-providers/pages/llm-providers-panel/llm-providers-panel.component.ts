@@ -27,6 +27,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../../../core/http';
 import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -183,6 +184,13 @@ export class LlmProvidersPanelComponent {
   private readonly providerCards = viewChildren(LlmProviderCardComponent);
   readonly protocols = this.service.protocolsResource(() => this.scope());
   readonly status = this.service.statusResource(() => this.scope());
+  /**
+   * What the three reads hold, empty while a read failed: value() throws then, and the header and
+   * the count strip read these before the error branches.
+   */
+  private readonly cardList = computed(() => valueOr(this.cards, []));
+  private readonly protocolList = computed(() => valueOr(this.protocols, []));
+  readonly vaultStatus = computed(() => valueOr(this.status, undefined));
 
   readonly mode = signal<ViewMode>(savedView());
   readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
@@ -192,7 +200,7 @@ export class LlmProvidersPanelComponent {
    * leave it empty.
    */
   readonly page = linkedSignal<{ total: number; size: number }, number>({
-    source: () => ({ total: this.cards.value().length, size: this.pageSize() }),
+    source: () => ({ total: this.cardList().length, size: this.pageSize() }),
     computation: ({ total, size }, previous) => {
       const firstVisible = previous ? previous.value * previous.source.size : 0;
       return Math.min(Math.floor(firstVisible / size), Math.max(0, Math.ceil(total / size) - 1));
@@ -222,34 +230,29 @@ export class LlmProvidersPanelComponent {
   /** What this list is, behind the "i" beside the title (the scope picks the topic). */
   readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
   readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
-  readonly vaultDown = computed(() => this.status.value()?.reachable === false);
-  readonly total = computed(() => this.cards.value().length);
+  readonly vaultDown = computed(() => this.vaultStatus()?.reachable === false);
+  readonly total = computed(() => this.cardList().length);
   readonly visible = computed(() =>
-    this.cards.value().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
+    this.cardList().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
   );
-  readonly keyCount = computed(
-    () => this.cards.value().filter(card => this.needsKeyFor(card)).length,
-  );
+  readonly keyCount = computed(() => this.cardList().filter(card => this.needsKeyFor(card)).length);
   /**
    * llm-service's test protocol ("Fake (modo de prueba)") is not offered as a real provider, and
    * personal keys do not offer the local embeddings one.
    */
   readonly addableProtocols = computed(() =>
-    this.protocols
-      .value()
-      .filter(
-        protocol =>
-          protocol.key !== FAKE_PROTOCOL &&
-          (this.scope().kind !== 'mine' || protocol.key !== ONNX_PROTOCOL),
-      ),
+    this.protocolList().filter(
+      protocol =>
+        protocol.key !== FAKE_PROTOCOL &&
+        (this.scope().kind !== 'mine' || protocol.key !== ONNX_PROTOCOL),
+    ),
   );
   /** Built-in protocols already present cannot be added again. */
   readonly present = computed(() =>
-    this.protocols
-      .value()
+    this.protocolList()
       .filter(protocol => !needsKey(protocol))
       .map(protocol => protocol.key)
-      .filter(key => this.cards.value().some(card => card.providerKey === key)),
+      .filter(key => this.cardList().some(card => card.providerKey === key)),
   );
 
   /** Id of the provider whose detail is open. */
@@ -260,7 +263,7 @@ export class LlmProvidersPanelComponent {
   /** The provider of the open detail as the list has it now, or null once it is gone. */
   readonly detailCard = computed(() => {
     const id = this.detailId();
-    return id === null ? null : (this.cards.value().find(card => card.id === id) ?? null);
+    return id === null ? null : (this.cardList().find(card => card.id === id) ?? null);
   });
   /** A provider removed while its detail is open (a reload, another tab) closes the detail. */
   private readonly closeGoneDetail = effect(() => {
@@ -320,7 +323,7 @@ export class LlmProvidersPanelComponent {
    * @returns the installed protocol, if known
    */
   protocolOf(key: string): ProviderProtocol | undefined {
-    return this.protocols.value().find(protocol => protocol.key === key);
+    return this.protocolList().find(protocol => protocol.key === key);
   }
 
   /** @param card a provider */

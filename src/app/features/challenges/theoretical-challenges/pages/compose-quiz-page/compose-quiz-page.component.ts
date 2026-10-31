@@ -23,9 +23,16 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import {
   catchError,
   concatMap,
@@ -83,7 +90,13 @@ import {
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
-import { POINTS_PATTERN, rebalancePoints, toCents } from '../../data-access/quiz-points';
+import {
+  isWithinSumTolerance,
+  POINTS_PATTERN,
+  rebalancePoints,
+  toCents,
+} from '../../data-access/quiz-points';
+import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { statementText } from '../../data-access/statement-code';
 import {
   BANK_PAGE_SIZE,
@@ -101,6 +114,7 @@ import {
   WIZARD_ARCADE_KEY,
   backendProblemValue,
   hasBackendProblem,
+  EditImpactPreview,
   needsConfirmation,
   parseBackendError,
   summarizeImpacts,
@@ -162,6 +176,14 @@ function savedCopyEdits(writes: readonly BankWrite[], edit: QuizEditSeed): BankU
   return writes.filter(
     (write): write is BankUpdate => write.kind === 'update' && copies.has(write.itemId),
   );
+}
+
+/** HU51: the impact of one bank edit, with the edit it was asked for (its item and its body, fase 5.3.6). */
+interface EditPreview {
+  key: string;
+  itemId: number;
+  request: TheoryItemRequest;
+  impact: TheoryItemImpact;
 }
 
 /** HU51: a composition save held until the professor confirms the recalculation of its bank edits. */
@@ -316,6 +338,47 @@ export class ComposeQuizPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  private readonly queryParamSignal = this.route?.queryParamMap
+    ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
+    : null;
+
+  readonly authoringContext = computed(() => {
+    this.challengeId();
+    const map = this.queryParamSignal?.() ?? this.route?.snapshot.queryParamMap ?? null;
+    return readChallengeAuthoringContext(map);
+  });
+
+  readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const returnPath =
+        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: returnPath,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
   private previousChallengeId: string | undefined;
   private draftSequence = 0;
   private editorSession = 0;
@@ -407,6 +470,11 @@ export class ComposeQuizPageComponent {
   readonly submitError = signal<string | null>(null);
   /** HU51: the added-up impact of the bank edits waiting for the professor's confirmation. */
   readonly impact = signal<ImpactSummary | null>(null);
+  /**
+   * HU51 (fase 5.3.6): the deliveries the pending recalculation changes, from the impact preview of each
+   * recalculating edit. Shown by the confirmation next to the estimate; null when no save is waiting.
+   */
+  readonly studentImpact = signal<EditImpactPreview | null>(null);
   readonly isConfirmOpen = signal(false);
   /** HU48/HU51: optional reason typed in the confirmation, sent with every recalculating edit. */
   readonly reason = signal('');
@@ -718,6 +786,15 @@ export class ComposeQuizPageComponent {
     this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
   readonly totalLabel = computed(() => formatCents(this.totalCents(), this.i18n.locale()));
+  /** Whether the points add up to the full score within the tolerance the backend accepts. */
+  readonly sumWithinTolerance = computed(() =>
+    isWithinSumTolerance(
+      this.totalCents(),
+      this.fullScore(),
+      this.selected().length,
+      this.gradeScale(),
+    ),
+  );
 
   /** The quiz as the list shows it. */
   readonly questionRows = computed<QuizQuestionRow[]>(() => {
@@ -731,6 +808,7 @@ export class ComposeQuizPageComponent {
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
       pendingBankWrite: selection.kind === 'draft' || !!selection.request,
+      classicOnly: this.isClassicOnly(selection),
     }));
   });
 
@@ -767,6 +845,7 @@ export class ComposeQuizPageComponent {
         };
       }
     }
+    if (this.sumWithinTolerance()) return null;
     if (this.totalCents() < this.fullScore()) {
       return {
         text: this.i18n.t('myQuiz.validation.pointsMissing', {
@@ -776,8 +855,7 @@ export class ComposeQuizPageComponent {
         position: firstFixed,
       };
     }
-    if (this.totalCents() > this.fullScore()) return this.pointsOverProblem(firstFixed);
-    return null;
+    return this.pointsOverProblem(firstFixed);
   });
 
   /** The problem of the points passing the full score, pointing at the first fixed question. */
@@ -861,6 +939,7 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       // The real title when the hand-over carried one; the screen name otherwise.
       this.title.setTitle(this.headingTitle());
@@ -940,10 +1019,23 @@ export class ComposeQuizPageComponent {
     this.openForEdit(this.challengeId()?.trim());
   }
 
-  /** Goes back to where the professor came from: the catalog, or the link that opened the composer. */
+  /**
+   * Goes back to the previous step of the flow: the basic data of the challenge, keeping the course
+   * context. Without a challenge it returns to the course that opened the composer.
+   */
   leaveEdit(): void {
-    const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
-    void this.router.navigateByUrl(context.returnUrl ?? '/challenges');
+    const context = this.authoringContext();
+    const challengeId = this.challengeId()?.trim();
+    if (challengeId) {
+      void this.router.navigate(['/challenges', challengeId, 'edit'], { queryParams: context });
+      return;
+    }
+    void this.router.navigateByUrl(
+      context.returnUrl ??
+        (context.courseCohortId
+          ? `/courses/${encodeURIComponent(context.courseCohortId)}/general`
+          : '/courses'),
+    );
   }
 
   /** Opens the read-only page of the challenge whose quiz the composer was refused. */
@@ -1107,10 +1199,14 @@ export class ComposeQuizPageComponent {
 
   /** The professor typed the points of a question: they stay fixed while the rest adjusts. */
   setSelectionPoints(key: string, value: string): void {
-    this.updateSelections(list =>
-      list.map(selection =>
-        selection.key === key ? { ...selection, pointsInput: value, locked: true } : selection,
-      ),
+    // A text that is not a value yet ("40,", "") fixes nothing: the others keep the split of the
+    // last value instead of jumping on every keystroke.
+    this.updateSelections(
+      list =>
+        list.map(selection =>
+          selection.key === key ? { ...selection, pointsInput: value, locked: true } : selection,
+        ),
+      pointsProblem(value) === null,
     );
   }
 
@@ -1338,6 +1434,7 @@ export class ComposeQuizPageComponent {
     this.previewSubscription?.unsubscribe();
     this.previewSubscription = undefined;
     this.pendingSave = null;
+    this.studentImpact.set(null);
     this.isConfirmOpen.set(false);
     this.submitting.set(false);
   }
@@ -1417,11 +1514,16 @@ export class ComposeQuizPageComponent {
     // HU51 (CI-66): before writing anything, see what each bank edit would recalculate. With no edit
     // there is nothing to preview: of([]) emits once, forkJoin([]) would complete without emitting.
     const updates = writes.filter((write): write is BankUpdate => write.kind === 'update');
-    const previews$: Observable<{ key: string; impact: TheoryItemImpact }[]> = updates.length
+    const previews$: Observable<EditPreview[]> = updates.length
       ? forkJoin(
           updates.map(write =>
             this.bankService.previewImpact(write.itemId, write.request).pipe(
-              map(impact => ({ key: write.key, impact })),
+              map(impact => ({
+                key: write.key,
+                itemId: write.itemId,
+                request: write.request,
+                impact,
+              })),
               catchError((error: unknown) =>
                 throwError((): DraftSaveError => ({ draftKey: write.key, error })),
               ),
@@ -1429,52 +1531,72 @@ export class ComposeQuizPageComponent {
           ),
         )
       : of([]);
-    this.previewSubscription = previews$.subscribe({
-      next: previews => {
-        if (moved()) {
-          this.submitting.set(false);
-          return;
-        }
-        const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
-        const save: PendingSave = {
-          id,
-          context,
-          selections,
-          gradeScale,
-          navigation,
-          levelKind,
-          randomOrder,
-          writes,
-          confirmedKeys: new Set(recalculating.map(preview => preview.key)),
-        };
-        if (recalculating.length === 0) {
-          this.persist(save, '');
-          return;
-        }
-        this.pendingSave = save;
-        this.impact.set(
-          summarizeImpacts(
-            previews.map(preview => preview.impact),
-            previews.map(preview => this.impactLabel(selections, preview.key)),
-          ),
-        );
-        this.reason.set('');
-        this.isConfirmOpen.set(true);
-      },
-      error: (error: unknown) => {
-        if (moved()) {
-          this.submitting.set(false);
-          return;
-        }
-        this.showSaveError(error);
-      },
-    });
+    this.previewSubscription = previews$
+      .pipe(
+        // HU51 (fase 5.3.6): a recalculating edit also says which deliveries it changes, before the
+        // confirmation shows them. A failure stops the save here, as a failed impact does.
+        switchMap(previews => {
+          const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
+          if (recalculating.length === 0) return of({ previews, students: null });
+          // One simulation for all the edits of the save: asking one by one would count a delivery twice.
+          return this.bankService
+            .previewEditsImpact({
+              questionEdits: recalculating.map(preview => ({
+                itemId: preview.itemId,
+                question: preview.request,
+              })),
+            })
+            .pipe(map(students => ({ previews, students })));
+        }),
+      )
+      .subscribe({
+        next: ({ previews, students }) => {
+          if (moved()) {
+            this.submitting.set(false);
+            return;
+          }
+          const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
+          const save: PendingSave = {
+            id,
+            context,
+            selections,
+            gradeScale,
+            navigation,
+            levelKind,
+            randomOrder,
+            writes,
+            confirmedKeys: new Set(recalculating.map(preview => preview.key)),
+          };
+          if (recalculating.length === 0) {
+            this.persist(save, '');
+            return;
+          }
+          this.pendingSave = save;
+          this.impact.set(
+            summarizeImpacts(
+              previews.map(preview => preview.impact),
+              previews.map(preview => this.impactLabel(selections, preview.key)),
+            ),
+          );
+          this.studentImpact.set(students);
+          this.reason.set('');
+          this.isConfirmOpen.set(true);
+        },
+        error: (error: unknown) => {
+          if (moved()) {
+            this.submitting.set(false);
+            return;
+          }
+          this.showSaveError(error);
+        },
+      });
   }
 
   /** HU51: the professor confirmed the recalculation; the composition is saved with it. */
   confirmRecalculation(): void {
     const save = this.pendingSave;
     this.pendingSave = null;
+    this.studentImpact.set(null);
     if (!save) return;
     this.persist(save, this.reason().trim());
   }
@@ -1482,6 +1604,7 @@ export class ComposeQuizPageComponent {
   /** HU51: the professor cancelled (button or Esc): nothing is written, neither the edits nor the composition. */
   cancelRecalculation(): void {
     this.pendingSave = null;
+    this.studentImpact.set(null);
     this.submitting.set(false);
   }
 
@@ -1638,11 +1761,15 @@ export class ComposeQuizPageComponent {
     ]);
   }
 
-  /** Changes the quiz and splits the points again, so they keep adding up to the full score. */
-  private updateSelections(change: (list: QuizSelection[]) => QuizSelection[]): void {
-    this.selected.update(list =>
-      rebalancePoints(change(list), this.fullScore(), this.i18n.locale()),
-    );
+  /**
+   * Changes the quiz and splits the points again, so the automatic ones keep adding up to the
+   * full score. `split` is false when the change leaves the points as they are.
+   */
+  private updateSelections(change: (list: QuizSelection[]) => QuizSelection[], split = true): void {
+    this.selected.update(list => {
+      const next = change(list);
+      return split ? rebalancePoints(next, this.fullScore(), this.i18n.locale()) : next;
+    });
   }
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
@@ -1689,6 +1816,23 @@ export class ComposeQuizPageComponent {
 
   private typeOf(selection: QuizSelection): TheoryItemType {
     return selection.kind === 'draft' ? selection.type : selection.item.type;
+  }
+
+  /**
+   * D-D (6.3): whether the arcade could not show the question whole. The bank listing carries no
+   * options, so a bank question is judged by its statement until its detail has been opened.
+   * @param selection a question of the quiz
+   * @returns true when the student can only answer it in the classic view
+   */
+  private isClassicOnly(selection: QuizSelection): boolean {
+    const statement =
+      selection.request?.statement ?? (selection.kind === 'bank' ? selection.item.statement : '');
+    const payload =
+      selection.request?.payload ??
+      (selection.kind === 'bank'
+        ? this.previewItems().get(selection.item.itemVersionId)?.payload
+        : undefined);
+    return !isArcadeCompatible({ statement, payload });
   }
 
   private selectionStatement(selection: QuizSelection): string {

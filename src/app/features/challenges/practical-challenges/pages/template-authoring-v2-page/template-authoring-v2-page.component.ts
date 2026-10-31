@@ -150,6 +150,7 @@ import {
   bugFixPreviewStatus,
   bugFixRunStatus,
   bugFixSaveRequestProblem,
+  bugFixAuthoringReadProblem,
   bugFixAuthoringRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
@@ -197,6 +198,7 @@ import {
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
@@ -265,6 +267,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     '[attr.data-shell-fullbleed]': "''",
   },
   imports: [
+    RetestNoticeComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -636,6 +639,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (tabChange)="selectTab($event.id)"
           />
         </header>
+        <tpi-retest-notice [challengeId]="challengeId()" />
         @if (saveError(); as error) {
           <generic-callout
             role="alert"
@@ -1185,6 +1189,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [challengeId]="challengeId()"
               [aiEnabled]="rubricAiEnabled()"
               [language]="language().code"
+              [challengeType]="challengeType()"
               [evaluatorIntention]="evaluatorIntention()"
             />
           </section>
@@ -1293,6 +1298,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
   readonly templatePaths = computed(() => authoringTemplatePaths(this.language()));
+  readonly challengeType = computed(() => {
+    const challenge = this.service.challenge.hasValue() ? this.service.challenge.value() : null;
+    return challenge?.type ? String(challenge.type) : undefined;
+  });
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -1346,15 +1355,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     nodeHandBackState(this.authoringContext(), this.challengeId()),
   );
 
-  /** Back destination: the safe course return URL, or the catalog standalone. */
+  /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
-    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+    if (returnUrl) return this.router.parseUrl(returnUrl);
+    const id = this.challengeId();
+    return id ? ['/challenges', id, 'edit'] : ['/courses'];
   });
 
   /**
    * What the exit button says and promises, from where it leaves to: the course that opened the
-   * editor (the safe return URL) or, opened on its own, the list of challenges. The button closes
+   * editor (the safe return URL) or, opened on its own, the basic data of the challenge. The button closes
    * the editor, and with unsaved changes the confirmation is asked first.
    */
   readonly exitLabel = computed(() => {
@@ -2134,7 +2145,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly refactoringBaselineForbidden = computed(
     () => httpStatus(this.service.refactoringBaseline.error()) === 403,
   );
-  /** Whether the saved run was computed for other commits than the editor is showing. */
+  /** Whether the saved run was computed for another saved starter than the one on screen. */
   readonly refactoringBaselineStale = computed(() => {
     if (this.awaitingRefactoringBaseline()) return false;
     const baseline = this.service.refactoringBaseline.hasValue()
@@ -2147,6 +2158,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       baseline.templateCommitSha === this.expectedRefactoringTemplateCommit()
     ) {
       return false;
+    }
+    const savedHash = this.savedRefactoringSourceHash();
+    if (baseline.sourceHash && savedHash) {
+      const testsCommit = this.templateTestsSha();
+      return (
+        baseline.sourceHash !== savedHash ||
+        (!!testsCommit && baseline.testsCommitSha !== testsCommit)
+      );
     }
     return !refactoringBaselineMatchesCommits(
       baseline,
@@ -2219,6 +2238,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly expectedRefactoringTemplateCommit = signal<string | undefined>(undefined);
   /** Source hash of the saved template, computed from the same files the backend identities. */
   private readonly expectedRefactoringSourceHash = signal<string | null>(null);
+  /** Identity hash of the saved template, kept current so a reused baseline is not marked stale. */
+  private readonly savedRefactoringSourceHash = signal<string | null>(null);
+  private savedRefactoringHashToken = 0;
 
   /** The heading never shows the challenge id: a localized text stands in until there is a title. */
   readonly challengeTitle = computed(() => {
@@ -2433,10 +2455,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const courseId = this.calibrationCourseId();
       const course = this.course.hasValue() ? this.course.value() : undefined;
       if (!courseId || course?.id !== courseId) return null;
-      return {
-        label: cohortDisplayName(course),
-        path: this.authoringContext().returnUrl ?? `/courses/${courseId}/general`,
-      };
+      const returnPath = this.authoringContext().returnUrl ?? `/courses/${courseId}/general`;
+      return [
+        {
+          label: this.i18n.t('navbar.items.courses'),
+          path: '/courses',
+        },
+        {
+          label: cohortDisplayName(course),
+          path: returnPath,
+        },
+      ];
     });
 
     effect(onCleanup => {
@@ -2625,6 +2654,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (first) this.selectFile(first.path);
     });
     effect(() => {
+      const files = this.filesResource.hasValue() ? this.filesResource.value() : [];
+      const language = this.language();
+      const refactoring = this.isRefactoring();
+      const token = ++this.savedRefactoringHashToken;
+      if (!refactoring || !files || files.length === 0) {
+        this.savedRefactoringSourceHash.set(null);
+        return;
+      }
+      void refactoringSourceHash(files, language).then(hash => {
+        if (token === this.savedRefactoringHashToken) this.savedRefactoringSourceHash.set(hash);
+      });
+    });
+    effect(() => {
       const id = this.challengeId();
       if (httpStatus(this.service.challenge.error()) !== 404 || this.redirectedChallengeId === id) {
         return;
@@ -2658,7 +2700,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.reportedFilesError = error;
       untracked(() =>
         this.toast.error(
-          this.i18n.t(bugFixAuthoringRequestProblem(error, 'practicalAuthoringV2.loadError')),
+          this.i18n.t(bugFixAuthoringReadProblem(error, 'practicalAuthoringV2.loadError')),
         ),
       );
     });
@@ -4254,9 +4296,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   retryStoredRefactoringBaseline(): void {
     if (!this.canPreviewRefactoring()) return;
+    const status = this.refactoringBaseline()?.status;
     if (
       this.rerunningRefactoringBaseline() ||
-      (this.refactoringBaseline()?.status !== 'FAILED' && !this.refactoringBaselineSlow())
+      (status !== 'FAILED' && status !== 'INVALID' && !this.refactoringBaselineSlow())
     ) {
       return;
     }

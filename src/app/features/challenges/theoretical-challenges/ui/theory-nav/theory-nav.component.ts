@@ -45,6 +45,11 @@ export class TheoryNavComponent {
         href: '/challenges/theoretical/corrections',
       },
       {
+        id: 'recalculation',
+        label: this.i18n.t('theoryNav.recalculation'),
+        href: '/challenges/theoretical/recalculation-conflicts',
+      },
+      {
         id: 'integrity',
         label: this.i18n.t('theoryNav.integrity'),
         href: '/challenges/theoretical/integrity',

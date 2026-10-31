@@ -98,7 +98,7 @@
   white-space: nowrap;
 }
 
-/* "Repartir parejo" with its small "?" that says what it does. */
+/* "Repartir equitativamente" with its small "?" that says what it does. */
 .split-tool {
   display: inline-flex;
   gap: 0.25rem;

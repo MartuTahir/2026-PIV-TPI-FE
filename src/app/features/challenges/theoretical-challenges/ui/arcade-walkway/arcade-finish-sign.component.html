@@ -17,6 +17,29 @@
 @if (grade(); as gradeLabel) {
   <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade: gradeLabel } }}</p>
 }
+@if (calculating()) {
+  <p class="finish-reward" aria-live="polite">{{ 'arcadeWalkway.rewardCalculating' | t }}</p>
+} @else if (coinsWon() > 0 || livesChange() !== 0) {
+  <p class="finish-reward">
+    <span class="reward-heading">{{ 'arcadeWalkway.rewardHeading' | t }}:</span>
+    @if (coinsWon() > 0) {
+      <span class="reward-chip">
+        <generic-icon name="coin" [size]="22" />
+        <!-- The count changes every 50 ms: the screen reader gets only the final amount. -->
+        <strong aria-hidden="true">{{ signed(shownCoins()) }}</strong>
+        <span class="visually-hidden" aria-live="polite">{{ signed(coinsWon()) }}</span>
+        {{ 'arcadeWalkway.rewardCoins' | t }}
+      </span>
+    }
+    @if (livesChange() !== 0) {
+      <span class="reward-chip">
+        <generic-icon name="heart" [size]="22" />
+        <strong>{{ signed(livesChange()) }}</strong>
+        {{ 'arcadeWalkway.rewardLives' | t }}
+      </span>
+    }
+  </p>
+}
 <div class="finish-actions">
   <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
   <button

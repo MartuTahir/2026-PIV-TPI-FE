@@ -48,7 +48,7 @@ type FieldErrors = Readonly<Record<string, string>>;
 
 /**
  * Editor of the own rubric of a challenge
- * (`/courses/:cohortId/settings/calibration/challenges/:challengeId/rubric-overlay/:versionId`).
+ * (`/courses/:cohortId/ai-consumption/calibration/challenges/:challengeId/rubric-overlay/:versionId`).
  *
  * The teacher names the overlay, writes an optional guiding message for the correction and lists
  * its dimensions (one or more, each with criterion, weight and three anchors). A draft needs every
@@ -130,7 +130,7 @@ export class ChallengeRubricOverlayEditorPageComponent implements LeaveConfirmab
 
   readonly backTree = computed(() =>
     this.router.parseUrl(
-      `/courses/${this.courseId() ?? ''}/settings/calibration/challenges/${this.challengeId()}/rubric-overlay`,
+      `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/challenges/${this.challengeId()}/rubric-overlay`,
     ),
   );
 
@@ -289,7 +289,7 @@ export class ChallengeRubricOverlayEditorPageComponent implements LeaveConfirmab
           void this.router.navigate([
             '/courses',
             address.courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'challenges',
             address.challengeId,

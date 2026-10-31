@@ -29,6 +29,15 @@
           </generic-button>
         </div>
       </generic-callout>
+    } @else if (editedLoadFailed()) {
+      <generic-callout tone="danger" [title]="'courses.repositorySelection.loadErrorTitle' | t">
+        <p>{{ 'courses.repositorySelection.loadErrorBody' | t }}</p>
+        <div class="callout-actions">
+          <generic-button variant="secondary" size="sm" (click)="reloadEdited()">
+            {{ 'courses.common.retry' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
     } @else if (editedMissing()) {
       <generic-callout tone="danger" [title]="'courses.repositorySelection.missingTitle' | t">
         <p>{{ 'courses.repositorySelection.missingBody' | t }}</p>
@@ -256,7 +265,15 @@
         </div>
 
         @if (saveError()) {
-          <generic-callout tone="danger" [title]="'courses.repositorySelection.saveErrorTitle' | t">
+          <generic-callout
+            tone="danger"
+            [title]="
+              (editing()
+                ? 'courses.repositorySelection.updateErrorTitle'
+                : 'courses.repositorySelection.saveErrorTitle'
+              ) | t
+            "
+          >
             <p>{{ saveError() }}</p>
           </generic-callout>
         }

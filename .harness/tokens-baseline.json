@@ -139,8 +139,8 @@
     "font-family": 1
   },
   "src/app/features/courses/ui/cohort-general-links/cohort-general-links.component.css": {
-    "font-size": 8,
-    "color": 18
+    "font-size": 7,
+    "color": 17
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.css": {
     "color": 11

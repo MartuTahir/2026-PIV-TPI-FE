@@ -6,7 +6,8 @@
   [subtitle]="'admin.backoffice.parameters.create.subtitle' | t"
   [closeLabel]="'admin.backoffice.parameters.create.cancel' | t"
   [dismissable]="!submitting()"
-  (closed)="onCancel()"
+  [confirmClose]="true"
+  (closeRequested)="onCancel()"
 >
   <generic-stepper
     class="drawer-stepper"
@@ -496,3 +497,15 @@
     }
   </div>
 </generic-drawer>
+
+<!-- Closing with something typed asks first: the three steps would be lost. -->
+<generic-confirm-modal
+  destructive
+  [title]="'admin.backoffice.parameters.edit.discard.title' | t"
+  [message]="'admin.backoffice.parameters.create.discardMessage' | t"
+  [confirmLabel]="'admin.backoffice.parameters.edit.discard.confirm' | t"
+  [cancelLabel]="'admin.backoffice.parameters.edit.discard.cancel' | t"
+  [(open)]="confirmingDiscard"
+  (confirmed)="discard()"
+  (cancelled)="keepEditing()"
+/>

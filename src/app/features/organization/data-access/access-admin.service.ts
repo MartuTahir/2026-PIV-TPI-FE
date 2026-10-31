@@ -146,10 +146,14 @@ export class AccessAdminService {
     return this.http.delete<void>(endpoint);
   }
 
-  setPackDefault(scope: AccessScope, packId: string, role: PermissionRole): Observable<void> {
+  setPackDefault(
+    scope: AccessScope,
+    packId: string,
+    role: PermissionRole | null,
+  ): Observable<void> {
     const endpoint =
       scope === 'platform' ? API.platformPackDefault(packId) : API.organizationPackDefault(packId);
-    return this.http.put<void, { default_for_role: PermissionRole }>(endpoint, {
+    return this.http.put<void, { default_for_role: PermissionRole | null }>(endpoint, {
       default_for_role: role,
     });
   }

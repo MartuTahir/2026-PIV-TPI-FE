@@ -6,7 +6,27 @@
   >
     <app-help-hint titleExtra [topic]="help.dashboardSummary" />
   </app-course-tab-header>
+  <app-cohort-dashboard-filters
+    [filters]="filters.draft()"
+    [today]="filters.today"
+    [applied]="filters.period()"
+    [appliedStudentName]="filters.student()?.name ?? null"
+    [students]="filters.students()"
+    [studentsState]="filters.roster.state()"
+    [studentsForbidden]="filters.roster.forbidden()"
+    [progressLink]="filters.progressLink()"
+    [studentNotFound]="filters.studentNotFound()"
+    (filtersChange)="filters.change($event)"
+    (retryStudents)="filters.roster.reload()"
+  />
   <div class="sections">
+    <p class="scope-note">
+      @if (filters.student(); as student) {
+        {{ 'dashboards.course.summary.filters.cohortOnlyStudent' | t: { name: student.name } }}
+      } @else {
+        {{ 'dashboards.course.summary.filters.cohortOnly' | t }}
+      }
+    </p>
     <app-cohort-courses-summary
       [state]="courses.state()"
       [summary]="courses.data()"
@@ -19,11 +39,59 @@
       [forbidden]="progress.forbidden()"
       (retry)="progress.reload()"
     />
+    @if (filters.student(); as student) {
+      @if (filters.canReadAttendance()) {
+        <app-cohort-student-attendance
+          [state]="filters.attendance.state()"
+          [studentName]="student.name"
+          [attendance]="filters.attendance.data()"
+          [forbidden]="filters.attendance.forbidden()"
+          (retry)="filters.attendance.reload()"
+        />
+      }
+    }
     <app-cohort-xp-timeline
       [state]="xpTimeline.state()"
       [timeline]="xpTimeline.data()"
       [forbidden]="xpTimeline.forbidden()"
+      [student]="filters.student()?.name ?? null"
       (retry)="xpTimeline.reload()"
     />
+    <!-- These four belong to other backends: each one is offered only to who holds its permission. -->
+    @if (canReadRisk()) {
+      <app-cohort-risk-summary
+        [state]="risk.state()"
+        [risk]="risk.data()"
+        [forbidden]="risk.forbidden()"
+        (retry)="risk.reload()"
+      />
+    }
+    @if (canReadAi()) {
+      <app-cohort-ai-summary
+        [state]="aiSummary.state()"
+        [aiSummary]="aiSummary.data()"
+        [forbidden]="aiSummary.forbidden()"
+        (retry)="aiSummary.reload()"
+      />
+    }
+    @if (canReadSurvey()) {
+      <app-cohort-survey-summary
+        [state]="survey.state()"
+        [survey]="survey.data()"
+        [cohortId]="cohortId()"
+        [forbidden]="survey.forbidden()"
+        (retry)="survey.reload()"
+      />
+    }
+    @if (canReadCommunity()) {
+      <app-cohort-community-summary
+        [state]="community.state()"
+        [stats]="community.data()"
+        [forbidden]="community.forbidden()"
+        [notProvisioned]="communityNotProvisioned()"
+        [cohortId]="cohortId()"
+        (retry)="community.reload()"
+      />
+    }
   </div>
 </section>

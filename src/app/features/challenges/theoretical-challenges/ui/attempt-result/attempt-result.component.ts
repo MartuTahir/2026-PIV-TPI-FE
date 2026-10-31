@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericCallout, GenericCard, GenericStatusTone } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericCard, GenericStatusTone } from '@2026-p4-fe/ui';
 
 import {
   DEFAULT_GRADE_SCALE,
@@ -17,6 +17,8 @@ import {
   engineClosesAtTimeUp,
 } from '../../data-access/student-attempt.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.component';
 import { StatementViewComponent } from '../statement-view/statement-view.component';
 
 /** How a graded question went, told with text and an icon, never by color alone. */
@@ -114,7 +116,14 @@ export const toResultRows = (
  */
 @Component({
   selector: 'app-attempt-result',
-  imports: [StatementViewComponent, GenericCallout, GenericCard, TPipe],
+  imports: [
+    AttemptRewardComponent,
+    StatementViewComponent,
+    GenericBadge,
+    GenericCallout,
+    GenericCard,
+    TPipe,
+  ],
   template: `
     @if (notice(); as current) {
       <generic-callout [tone]="current.tone" [title]="current.title">
@@ -135,11 +144,21 @@ export const toResultRows = (
           }}
         </h3>
         @if (result().status === 'GRADED') {
-          <p class="grade">
-            {{ 'attemptResult.yourGrade' | t }}
-            <strong>{{ gradeLabel() }}</strong>
-            / {{ scale() }}
-          </p>
+          <div class="grade-row">
+            <p class="grade">
+              {{ 'attemptResult.yourGrade' | t }}
+              <strong>{{ gradeLabel() }}</strong>
+              / {{ scale() }}
+            </p>
+            <app-attempt-reward [step]="reward()" [inline]="true" />
+          </div>
+          @if (manuallyAdjusted()) {
+            <p>
+              <generic-badge tone="gold" appearance="soft" size="sm">
+                {{ 'attemptResult.manuallyAdjusted' | t }}
+              </generic-badge>
+            </p>
+          }
         }
         @if (detail() && rows().length > 0) {
           @if (result().status === 'GRADED') {
@@ -190,6 +209,9 @@ export class AttemptResultComponent {
    */
   readonly detail = input(true);
 
+  /** What the delivery changed in the account, shown next to the grade; null shows nothing. */
+  readonly reward = input<AttemptSettlementStep | null>(null);
+
   /**
    * HU102: what the engine does when the time is up. With SUBMIT or CLOSE a passed deadline does
    * not wait for the student: the notice says the engine hands in or closes the attempt.
@@ -212,6 +234,9 @@ export class AttemptResultComponent {
         }
       : null;
   });
+
+  /** The professor set the grade by hand; the detail per question still shows. */
+  readonly manuallyAdjusted = computed(() => this.result().manuallyAdjusted);
 
   /** The scale of the content: the grade and the points arrive on 100 (HU71). */
   readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));

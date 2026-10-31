@@ -623,14 +623,14 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Navigates back to the challenges catalog.
+   * Navigates back to the courses.
    */
   goBack(): void {
-    void this.router.navigate(['/challenges']);
+    void this.router.navigate(['/courses']);
   }
 
   /**
-   * Leaves for the catalog, asking first when the draft differs from the
+   * Leaves for the courses, asking first when the draft differs from the
    * loaded version. Wired to the back actions; section changes stay in-page.
    */
   requestGoBack(): void {
@@ -675,7 +675,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     this.leaveConfirmed = true;
     const navigation =
       'cancel' in pending
-        ? this.router.navigate(['/challenges'])
+        ? this.router.navigate(['/courses'])
         : this.router.navigateByUrl(pending.url);
     void navigation.finally(() => {
       this.leaveConfirmed = false;

@@ -112,6 +112,7 @@
         <app-community-side-blocks
           [cohortId]="cohortId()"
           [tags]="side.tagItems()"
+          [tagsFailed]="side.tagsFailed()"
           [showActivity]="false"
           (tagSelected)="feed.setTag($event)"
         />
@@ -312,7 +313,9 @@
           [tags]="side.tagItems()"
           [showTags]="false"
           [unanswered]="side.unanswered()"
+          [unansweredFailed]="side.unansweredFailed()"
           [featured]="side.featured()"
+          [featuredFailed]="side.featuredFailed()"
           (tagSelected)="feed.setTag($event)"
         />
       </aside>

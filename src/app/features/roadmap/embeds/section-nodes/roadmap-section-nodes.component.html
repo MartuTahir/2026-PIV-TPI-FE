@@ -45,7 +45,7 @@
             <generic-icon [name]="iconOf(row)" [size]="20" />
           </span>
           <div class="node-copy">
-            @if (resource?.kind === 'FILE' && resource) {
+            @if (resource && (resource.kind === 'FILE' || resource.richContentFormat)) {
               <button
                 genericButton
                 type="button"
@@ -193,6 +193,7 @@
       [initialUrl]="e.url"
       [initialChallengeId]="e.challengeId ?? ''"
       [initialChallengeTitle]="e.challengeTitle ?? ''"
+      [initialChallengeCreatedNotice]="e.challengeCreatedNotice ?? false"
       [initialIsMandatory]="e.isMandatory ?? true"
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
@@ -328,19 +329,17 @@
         </div>
       </generic-modal>
     } @else {
-      <!-- A material without node is deleted from Courses: it always asks first. -->
+      <!-- A simple destructive action gets the kit's two-choice confirmation. -->
       @let removal = removalTexts(row);
-      <!-- closeOnConfirm off: the kit closes before emitting `confirmed`, and that close cleared the
-           pending row before confirmRemoval could read it. The @if above closes it instead. -->
+      <!-- The kit asks for the two choices: develop's shape (no openChange handler, so the
+           close before `confirmed` cannot clear the pending row) with the name in the title. -->
       <generic-confirm-modal
-        destructive
         [open]="true"
-        [closeOnConfirm]="false"
         [title]="removal.title | t: { name: titleOf(row) }"
         [message]="removal.lead | t"
         [confirmLabel]="removal.confirm | t"
         [cancelLabel]="'courses.common.cancel' | t"
-        (openChange)="onRemovalDismissed()"
+        [destructive]="true"
         (confirmed)="confirmRemoval()"
         (cancelled)="cancelRemoval()"
       />

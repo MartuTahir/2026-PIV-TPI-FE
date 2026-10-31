@@ -65,6 +65,15 @@
       }
     </li>
   </ul>
+  <!-- Without the versions, "pending" above is not known: say so instead of guessing. -->
+  @if (rubrics.error() || goldenSets.error()) {
+    <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
+      {{ 'courses.calibration.errors.load' | t }}
+      <generic-button action variant="ghost" size="sm" (click)="retryReadiness()">
+        {{ 'courses.calibration.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
 </section>
 
 @if (canWrite()) {
@@ -120,7 +129,7 @@
           genericButton
           variant="link"
           size="sm"
-          [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'new']"
+          [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration', 'new']"
           [queryParams]="{ rubricVersionId: rubricId(), goldenSetVersionId: goldenSetId() }"
         >
           {{ 'courses.calibration.wizard.entry' | t }}
@@ -144,7 +153,7 @@
         genericButton
         variant="ghost"
         size="sm"
-        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'history']"
+        [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration', 'history']"
       >
         {{ 'courses.calibration.history.link' | t }}
       </a>
@@ -152,7 +161,7 @@
         genericButton
         variant="ghost"
         size="sm"
-        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'assignments']"
+        [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration', 'assignments']"
       >
         {{ 'courses.calibration.assignments.link' | t }}
       </a>
@@ -160,7 +169,7 @@
         genericButton
         variant="ghost"
         size="sm"
-        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'shadow-runs']"
+        [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration', 'shadow-runs']"
       >
         {{ 'courses.calibration.shadow.link' | t }}
       </a>
@@ -168,7 +177,7 @@
         genericButton
         variant="ghost"
         size="sm"
-        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'skills']"
+        [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration', 'skills']"
       >
         {{ 'courses.calibration.skillCatalog.link' | t }}
       </a>
@@ -282,7 +291,14 @@
                   genericButton
                   variant="link"
                   size="sm"
-                  [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'runs', run.id]"
+                  [routerLink]="[
+                    '/courses',
+                    courseId(),
+                    'ai-consumption',
+                    'calibration',
+                    'runs',
+                    run.id,
+                  ]"
                 >
                   {{ 'courses.calibration.runDetail.open' | t }}
                 </a>

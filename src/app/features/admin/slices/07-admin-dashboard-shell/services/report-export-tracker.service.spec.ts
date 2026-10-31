@@ -8,6 +8,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { CourseLookupService } from '../../../data-access/course-lookup.service';
+import { ReportConfig } from '../../../data-access/reports.models';
 
 import { ExportService } from '../../../../../core/services/export.service';
 import { ReportExportJob } from './report-export.models';
@@ -26,6 +27,32 @@ function apiError(status: number, detail = 'Backend technical detail'): ApiError
   };
   return new ApiError(problem, null);
 }
+
+/** An answer of the Backoffice with the `code` of its contract, as the interceptor hands it on. */
+function backofficeError(status: number, code: string): ApiError {
+  const problem: ProblemDetails = {
+    type: 'about:blank',
+    title: 'Backend title',
+    status,
+    detail: 'Backend technical detail',
+    instance: '/backoffice/reports/exports',
+    requestId: 'req-1',
+    code,
+    params: {},
+    errors: [],
+  };
+  return new ApiError(problem, null);
+}
+
+/** Report of the builder that the dynamic metrics export runs. */
+const REPORT: ReportConfig = {
+  courseId: 'CURS-2W2',
+  metrics: ['APPROVAL_RATE'],
+  groupBy: ['WEEK'],
+  riskLevels: [],
+  from: '2026-10-01',
+  to: '2026-10-28',
+};
 
 function job(overrides: Partial<ReportExportJob> = {}): ReportExportJob {
   return {
@@ -164,6 +191,66 @@ describe('ReportExportTracker', () => {
       );
       expect(tracker.error()).not.toContain('mandatory');
       expect(tracker.error()).not.toContain('409');
+    });
+
+    it('says why the backend refused a report to run, in the words of its error code', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.error(backofficeError(422, 'BACKOFFICE_REPORT_PERIOD_TOO_LONG'));
+
+      expect(tracker.error()).toBe(
+        'El período del reporte es demasiado largo. Elegí un rango de fechas más corto.',
+      );
+      expect(tracker.error()).not.toContain('Backend technical detail');
+      expect(tracker.submitting()).toBe(false);
+      expect(tracker.jobs()).toEqual([]);
+    });
+
+    it('words a 400 of a report to run by its code too', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.error(backofficeError(400, 'BACKOFFICE_REPORT_METRIC_REQUIRED'));
+
+      expect(tracker.error()).toBe('Elegí al menos una métrica para el reporte.');
+    });
+
+    it('words the refusal of a course that does not match the report by its code', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.error(backofficeError(400, 'BACKOFFICE_EXPORT_COURSE_MISMATCH'));
+
+      expect(tracker.error()).toBe(
+        'El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.',
+      );
+      expect(tracker.error()).not.toContain('Backend technical detail');
+    });
+
+    it('keeps the text of the status for a report to run refused with no code of its own', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.error(apiError(422));
+
+      expect(tracker.error()).toBe('Hay datos que no son válidos. Revisalos e intentá de nuevo.');
+      expect(tracker.error()).not.toContain('Backend technical detail');
+    });
+
+    it('does not read the code of a refusal of the other reports', () => {
+      tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
+      requestSubject.error(backofficeError(422, 'BACKOFFICE_REPORT_PERIOD_TOO_LONG'));
+
+      expect(tracker.error()).toBe(
+        'No pudimos completar la solicitud. Probá de nuevo en unos segundos.',
+      );
+    });
+
+    it('explains a 403 on the dynamic metrics of a course as a course out of scope', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.error(apiError(403));
+
+      expect(tracker.error()).toBe('No tenés acceso a los reportes de ese curso.');
+    });
+
+    it('explains a 403 on the dynamic metrics of the platform as lacking permissions', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: { ...REPORT, courseId: null } });
+      requestSubject.error(apiError(403));
+
+      expect(tracker.error()).toBe('No tenés permisos para exportar este reporte.');
     });
 
     it('does not echo the body or the status of a raw HTTP error either', () => {
@@ -338,6 +425,20 @@ describe('ReportExportTracker', () => {
         'La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.',
       );
       expect(tracker.readyJob()).toBeNull();
+    });
+
+    it('tells what to narrow when a dynamic metrics export fails', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.next(job({ exportType: 'DYNAMIC_METRICS' }));
+
+      trackSubject.next(
+        job({ status: 'FAILED', exportType: 'DYNAMIC_METRICS', errorMessage: 'too many facts' }),
+      );
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo generar el CSV',
+        'La exportación del reporte no pudo completarse. Si abarca muchos datos, probá con un período más corto o con un solo curso y pedila de nuevo.',
+      );
     });
 
     it('clears the notice once its file is downloaded', () => {

@@ -30,6 +30,11 @@
   } @else if (pageFailed()) {
     <generic-callout tone="danger" [title]="'courses.htmlPage.loadPageErrorTitle' | t">
       <p>{{ 'courses.htmlPage.loadPageErrorBody' | t }}</p>
+      <div class="callout-actions">
+        <generic-button variant="secondary" size="sm" (click)="reloadPage()">
+          {{ 'courses.common.retry' | t }}
+        </generic-button>
+      </div>
     </generic-callout>
   } @else if (!canWrite()) {
     <generic-callout tone="info" [title]="'courses.htmlPage.readOnlyTitle' | t">

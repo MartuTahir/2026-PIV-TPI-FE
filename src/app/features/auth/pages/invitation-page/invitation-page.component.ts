@@ -11,7 +11,9 @@ import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationKind, invitationRouteForNextStep } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
 import { consumeInvitationToken } from '../../data-access/student-invitation-token';
-import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
+import { AuthSteps } from '../../ui/auth-steps/auth-steps';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -45,7 +47,7 @@ function normalizeEmail(email: string): string {
 @Component({
   selector: 'app-invitation-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, GenericConfirmModal, TPipe],
+  imports: [AuthCardHead, AuthSteps, GenericButton, GenericConfirmModal, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invitation-page.component.html',
   styleUrl: './invitation-page.component.css',
@@ -55,6 +57,8 @@ export class InvitationPageComponent {
   private readonly invitationService = inject(InvitationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  /** Present when the page renders inside the auth stage; without it every change is immediate. */
+  private readonly stage = inject(AuthStageController, { optional: true });
   protected readonly i18n = inject(I18nPort);
 
   protected readonly status = signal<Status>('idle');
@@ -82,6 +86,9 @@ export class InvitationPageComponent {
       normalizeEmail(session) !== normalizeEmail(invitation)
     );
   });
+
+  /** An existing account skips most steps, so the strip would show steps it never sees. */
+  protected readonly showSteps = computed(() => this.peek()?.kind !== 'EXISTING');
 
   protected readonly kindCopy = computed(() => {
     const kind = this.peek()?.kind;
@@ -138,9 +145,9 @@ export class InvitationPageComponent {
   continueToNextStep(): void {
     const nextStep = this.peek()?.nextStep;
     if (!nextStep) return;
-    void this.router.navigateByUrl(
-      authScopedPath(this.router, invitationRouteForNextStep(nextStep)),
-    );
+    const target = authScopedPath(this.router, invitationRouteForNextStep(nextStep));
+    if (this.stage) this.stage.turn(() => void this.router.navigateByUrl(target));
+    else void this.router.navigateByUrl(target);
   }
 
   /**

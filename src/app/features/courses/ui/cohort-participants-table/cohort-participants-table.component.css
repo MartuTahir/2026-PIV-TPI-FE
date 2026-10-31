@@ -16,13 +16,30 @@
   min-height: 25rem;
 }
 
+/* Below this width (e.g. at 200% zoom) the wrapper scrolls sideways instead of cutting the cells. */
 .participants-table {
   width: 100%;
+  min-width: 62rem;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--fs-small);
   color: var(--tpi-text);
   text-align: left;
+}
+
+col.select-col,
+th.select-col,
+td.select-cell {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  text-align: center;
+  padding: 0 var(--space-2);
+}
+
+td.select-cell generic-checkbox {
+  display: inline-flex;
+  vertical-align: middle;
 }
 
 col.name-col,
@@ -32,11 +49,11 @@ td.name-cell {
   max-width: 32%;
 }
 
+/* Fixed width: the longest role ("Profesor de solo lectura") plus the edit chevron fits whole. */
 col.role-col,
 th.role-col,
 td.role-cell {
-  width: 15%;
-  max-width: 15%;
+  width: 15rem;
 }
 
 col.group-col,
@@ -155,6 +172,10 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 
 .participant-row:hover {
   background-color: rgb(255 255 255 / 3%);
+}
+
+.participant-row.selected-row {
+  background-color: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
 }
 
 .name-cell {

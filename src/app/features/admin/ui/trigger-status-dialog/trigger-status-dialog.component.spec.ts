@@ -179,6 +179,25 @@ describe('TriggerStatusDialogComponent', () => {
       );
     });
 
+    it('shows a failed change inside, keeping the reason typed, and blocks closing while sending', () => {
+      component.onReasonChange('Pausa temporal');
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+      let cancelledEmitted = false;
+      component.cancelled.subscribe(() => (cancelledEmitted = true));
+      component.onCancel();
+      expect(cancelledEmitted).toBe(false);
+
+      fixture.componentRef.setInput('submitting', false);
+      fixture.componentRef.setInput('error', 'No pudimos cambiar el estado del disparador.');
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('generic-callout')?.textContent).toContain(
+        'No pudimos cambiar el estado del disparador.',
+      );
+      expect(component.form.controls.modificationReason.value).toBe('Pausa temporal');
+    });
+
     it('cancels dialog when the modal closes (Escape, close button or backdrop)', () => {
       let cancelledEmitted = false;
       component.cancelled.subscribe(() => (cancelledEmitted = true));

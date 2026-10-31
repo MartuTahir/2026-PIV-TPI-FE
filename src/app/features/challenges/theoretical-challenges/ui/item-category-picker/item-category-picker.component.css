@@ -34,6 +34,11 @@
   max-width: 100%;
 }
 
+.picker-pager {
+  display: inline-flex;
+  align-items: center;
+}
+
 /* Looks like one more chip: the trigger of a panel with more categories. */
 .more-chip {
   display: inline-flex;

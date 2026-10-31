@@ -166,15 +166,21 @@
         <fieldset class="editor-section">
           <legend>{{ 'entityEditor.sections.general' | t }}</legend>
           <!-- ui-kit#161: GenericInput has no minlength; the minimum is checked in titleError(). -->
-          <generic-input
-            [label]="'entityEditor.title' | t"
-            [placeholder]="'entityEditor.titlePlaceholder' | t"
-            [required]="true"
-            [maxlength]="nameMaxLength()"
-            [error]="titleFieldError()"
-            [value]="title()"
-            (valueChange)="onTitleEdited($event)"
-          />
+          <div class="name-help-row">
+            <generic-input
+              [label]="(kind() === 'node' ? 'entityEditor.nodeName' : 'entityEditor.title') | t"
+              [placeholder]="'entityEditor.titlePlaceholder' | t"
+              [hint]="titleHint()"
+              [required]="true"
+              [maxlength]="nameMaxLength()"
+              [error]="titleFieldError()"
+              [value]="title()"
+              (valueChange)="onTitleInput($event)"
+            />
+            @if (kind() === 'node') {
+              <app-help-hint [topic]="help.nodeName" />
+            }
+          </div>
 
           <generic-textarea
             [label]="'entityEditor.descriptionOptional' | t"
@@ -460,6 +466,16 @@
         @if (kind() === 'node' && isChallengeType()) {
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.sections.challengeSelection' | t }}</legend>
+            @if (challengeCreatedNotice()) {
+              <generic-callout
+                class="created-notice"
+                tone="success"
+                [live]="false"
+                [title]="'entityEditor.challengeCreatedTitle' | t"
+              >
+                {{ 'entityEditor.challengeCreatedBody' | t }}
+              </generic-callout>
+            }
             @if (archivedChallengeChosen()) {
               <generic-callout
                 class="archived-notice"

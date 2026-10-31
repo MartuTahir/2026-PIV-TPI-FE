@@ -5,7 +5,6 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -38,11 +37,13 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { countReadyResourcesBySection } from '../../data-access/section-resource-counts';
 import {
+  actionErrorMessage,
   courseCodeMessage,
   errorStatus,
   userErrorMessage,
@@ -56,6 +57,7 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SECTIONS_PAGE_SIZE,
   SectionBlockedBy,
+  SectionPageResponse,
   SectionResponse,
   UpdateSectionRequest,
 } from '../../data-access/section.models';
@@ -143,12 +145,6 @@ function errorCode(error: unknown): string | undefined {
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
-      @if (sectionSuccess()) {
-        <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
-          <p>{{ sectionSuccess() }}</p>
-        </generic-callout>
-      }
-
       @if (cardSections().length > 0 || canWrite()) {
         <app-course-tab-header
           [heading]="'courses.general.contentTitle' | t"
@@ -218,21 +214,6 @@ function errorCode(error: unknown): string | undefined {
         <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" [quiet]="true" />
       }
 
-      @if (reorderError()) {
-        <div class="workspace-message">
-          <generic-callout tone="danger" [title]="'courses.general.reorderErrorTitle' | t">
-            <p>{{ reorderError() }}</p>
-          </generic-callout>
-        </div>
-      }
-
-      @if (sectionActionError()) {
-        <div class="workspace-message">
-          <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
-            <p>{{ sectionActionError() }}</p>
-          </generic-callout>
-        </div>
-      }
       <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
       @if (hasNoVisibleRoadmaps()) {
@@ -246,7 +227,7 @@ function errorCode(error: unknown): string | undefined {
         </div>
       } @else if (contentError()) {
         <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
             <p>{{ 'courses.general.loadErrorBody' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="reloadContent()">
               {{ 'courses.common.retry' | t }}
@@ -492,6 +473,7 @@ export class CohortGeneralPageComponent {
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
 
@@ -801,8 +783,9 @@ export class CohortGeneralPageComponent {
     return grouped;
   });
   readonly hasSubsections = computed(() => this.subsectionsByParent().size > 0);
-  readonly groupsResource = this.cohortGroupsService.listGroups(() =>
-    this.canListGroups() ? this.cohortId() : undefined,
+  readonly groupsResource = this.cohortGroupsService.listGroups(
+    () => (this.canListGroups() ? this.cohortId() : undefined),
+    { quiet: true },
   );
   private readonly selectedGroupFallback = effect(() => {
     const groups = this.groupsResource.error() ? undefined : this.groupsResource.value();
@@ -820,10 +803,14 @@ export class CohortGeneralPageComponent {
   });
   readonly restrictionConfigurations = signal<Record<string, SectionRestrictionConfiguration>>({});
   private readonly groupNames = computed(
-    () => new Map((this.groupsResource.value() ?? []).map(group => [group.id, group.name])),
+    () =>
+      new Map(
+        (this.groupsResource.hasValue() ? (this.groupsResource.value() ?? []) : []).map(group => [
+          group.id,
+          group.name,
+        ]),
+      ),
   );
-  readonly sectionSuccess = signal('');
-  readonly sectionActionError = signal('');
   readonly sectionStatus = signal('');
   readonly isCreateSectionOpen = signal(false);
   readonly isCreatingSection = signal(false);
@@ -845,7 +832,6 @@ export class CohortGeneralPageComponent {
   readonly isDraggingSection = signal(false);
   /** Expand or collapse every section card at once; null leaves each card as it is. */
   readonly bulkExpanded = signal<boolean | null>(null);
-  readonly reorderError = signal('');
   private pendingSectionOrder: {
     cohortId: string;
     rootIds: readonly string[];
@@ -864,6 +850,9 @@ export class CohortGeneralPageComponent {
     }
     if (targetAction === 'add-resource' || targetAction === 'add-challenge') {
       this.assistantOpen.set(true);
+      // The action is a one-shot intent. Left in the URL, it reopens the assistant on the next
+      // visit to the same address: a reload, the history, or the redirect back from sign-in.
+      this.clearIntentParams();
     }
 
     effect(() => {
@@ -884,7 +873,8 @@ export class CohortGeneralPageComponent {
     });
 
     effect(() => {
-      const page = this.sectionsResource.value();
+      // `value()` throws while the resource is in error.
+      const page = this.sectionsResource.hasValue() ? this.sectionsResource.value() : undefined;
       if (page) this.lastLoadedSections.set(page.content);
       if (
         page &&
@@ -1073,7 +1063,6 @@ export class CohortGeneralPageComponent {
     }
 
     this.completingSectionId.set(section.id);
-    this.sectionActionError.set('');
     const request: Observable<unknown> = section.isCompleted
       ? this.sectionsService.uncompleteSection(section.id)
       : this.sectionsService.completeSection(section.id);
@@ -1091,22 +1080,10 @@ export class CohortGeneralPageComponent {
         this.refreshSectionsAfterCompletion();
       },
       error: (error: unknown) => {
-        // The interceptor turns a problem into an ApiError, so the status is read from either shape.
+        // A one-off action: the global toast already told why. A section that was locked or
+        // removed meanwhile means the list on screen is stale, so it is read again.
         const status = errorStatus(error);
-        if (status === 401) {
-          return;
-        }
-        const changed = status === 403 || status === 404;
-        this.sectionActionError.set(
-          changed
-            ? this.i18n.t('courses.general.completionChangedError')
-            : userErrorMessage(
-                error,
-                this.i18n,
-                this.i18n.t('courses.general.completionUpdateError'),
-              ),
-        );
-        if (changed) {
+        if (status === 403 || status === 404) {
           this.refreshSectionsAfterCompletion();
         }
       },
@@ -1183,6 +1160,19 @@ export class CohortGeneralPageComponent {
     this.assistantSaving.set(false);
   }
 
+  /**
+   * Consumes the one-shot intent of the address (`?sectionId=…&action=…`) once it was applied, so
+   * the assistant and the expanded units do not come back on the next visit to the same URL.
+   */
+  private clearIntentParams(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { action: null, sectionId: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
   /** Saves the assistant node once, in the unit chosen in the stepper; a second click is ignored. */
   onAssistantSave(result: NodeWizardResult): void {
     if (this.assistantSaving()) return;
@@ -1232,17 +1222,12 @@ export class CohortGeneralPageComponent {
             parentSection ? 'courses.general.entity.subsection' : 'courses.general.entity.section',
           );
           this.subsectionParent.set(null);
-          this.sectionSuccess.set(
-            this.i18n.t('courses.general.created', { entity, title: value.title }),
-          );
+          // The roadmap store already shows the success and the failure in a toast.
           this.sectionStatus.set(
             this.i18n.t('courses.general.createdStatus', { entity, title: value.title }),
           );
         },
-        () => {
-          this.isCreatingSection.set(false);
-          this.sectionCreateError.set(this.i18n.t('courses.general.createError'));
-        },
+        () => this.isCreatingSection.set(false),
       );
       return;
     }
@@ -1268,7 +1253,7 @@ export class CohortGeneralPageComponent {
               : 'courses.general.entity.section',
           );
           this.subsectionParent.set(null);
-          this.sectionSuccess.set(
+          this.toast.success(
             this.i18n.t('courses.general.created', { entity, title: section.title }),
           );
           this.sectionStatus.set(
@@ -1276,7 +1261,7 @@ export class CohortGeneralPageComponent {
           );
           this.reloadSections();
         },
-        error: (error: HttpErrorResponse) =>
+        error: (error: unknown) =>
           this.sectionCreateError.set(
             requestErrorMessage(error, 'courses.general.createError', this.i18n),
           ),
@@ -1302,13 +1287,10 @@ export class CohortGeneralPageComponent {
         () => {
           this.isEditingSection.set(false);
           this.editingSection.set(null);
-          this.sectionSuccess.set(this.i18n.t('courses.general.saved', { title: value.title }));
+          // The roadmap store already shows the success and the failure in a toast.
           this.sectionStatus.set(this.i18n.t('courses.general.saved', { title: value.title }));
         },
-        () => {
-          this.isEditingSection.set(false);
-          this.sectionEditError.set(this.i18n.t('courses.general.createError'));
-        },
+        () => this.isEditingSection.set(false),
       );
     }
   }
@@ -1388,7 +1370,6 @@ export class CohortGeneralPageComponent {
     const isVisible = !section.isVisible;
     if (this.isNonPrimaryRoadmap()) {
       this.mutatingSectionId.set(section.id);
-      this.sectionActionError.set('');
       this.roadmapStore.updateSectionVisibility(
         section.id,
         isVisible,
@@ -1403,11 +1384,10 @@ export class CohortGeneralPageComponent {
         },
         error => {
           this.mutatingSectionId.set(null);
-          this.sectionActionError.set(
-            errorCode(error) === 'section.visibility-from-courses'
-              ? this.i18n.t('courses.general.visibilityFromCoursesError')
-              : this.i18n.t('courses.general.visibilityError'),
-          );
+          // The store already toasts the failure; only this case has a more useful text.
+          if (errorCode(error) === 'section.visibility-from-courses') {
+            this.toast.error(this.i18n.t('courses.general.visibilityFromCoursesError'));
+          }
         },
       );
       return;
@@ -1418,7 +1398,6 @@ export class CohortGeneralPageComponent {
       isVisible,
     };
     this.mutatingSectionId.set(section.id);
-    this.sectionActionError.set('');
     this.sectionsService
       .updateSection(section.id, payload)
       .pipe(finalize(() => this.mutatingSectionId.set(null)))
@@ -1432,10 +1411,8 @@ export class CohortGeneralPageComponent {
           );
           this.reloadSections();
         },
-        error: (error: HttpErrorResponse) =>
-          this.sectionActionError.set(
-            requestErrorMessage(error, 'courses.general.visibilityError', this.i18n),
-          ),
+        // A one-off action: one toast of the page.
+        error: (error: unknown) => this.toast.error(actionErrorMessage(error, this.i18n)),
       });
   }
 
@@ -1462,15 +1439,12 @@ export class CohortGeneralPageComponent {
         () => {
           this.isDeletingSection.set(false);
           this.deleteSectionTarget.set(null);
-          this.sectionSuccess.set(this.i18n.t('courses.general.deleted', { title: section.title }));
+          // The roadmap store already shows the success and the failure in a toast.
           this.sectionStatus.set(
             this.i18n.t('courses.general.deletedStatus', { title: section.title }),
           );
         },
-        () => {
-          this.isDeletingSection.set(false);
-          this.sectionDeleteError.set(this.i18n.t('courses.general.deleteError'));
-        },
+        () => this.isDeletingSection.set(false),
       );
       return;
     }
@@ -1481,13 +1455,13 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: () => {
           this.deleteSectionTarget.set(null);
-          this.sectionSuccess.set(this.i18n.t('courses.general.deleted', { title: section.title }));
+          this.toast.success(this.i18n.t('courses.general.deleted', { title: section.title }));
           this.sectionStatus.set(
             this.i18n.t('courses.general.deletedStatus', { title: section.title }),
           );
           this.reloadSections();
         },
-        error: (error: HttpErrorResponse) =>
+        error: (error: unknown) =>
           this.sectionDeleteError.set(
             requestErrorMessage(error, 'courses.general.deleteError', this.i18n),
           ),
@@ -1546,18 +1520,15 @@ export class CohortGeneralPageComponent {
       const orderedIds = currentSections.map(s => s.id);
 
       this.isReordering.set(true);
-      this.reorderError.set('');
 
+      // The roadmap store already toasts the failure.
       this.roadmapStore.reorderSections(
         orderedIds,
         () => {
           this.isReordering.set(false);
           this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
         },
-        () => {
-          this.isReordering.set(false);
-          this.reorderError.set(this.i18n.t('courses.general.saveOrderError'));
-        },
+        () => this.isReordering.set(false),
       );
       return;
     }
@@ -1570,7 +1541,6 @@ export class CohortGeneralPageComponent {
     }
 
     this.optimisticSectionIds.set(currentSections.map(section => section.id));
-    this.reorderError.set('');
     // Full-order requests can coalesce rapid keyboard moves while one write is in flight.
     this.pendingSectionOrder = {
       cohortId,
@@ -1597,21 +1567,25 @@ export class CohortGeneralPageComponent {
         }
         this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
         // Release the overlay only when the read after the final write supplies fresh data.
-        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
+        this.sectionOrderSnapshot = this.loadedSectionsPage()?.content ?? [];
         this.reloadSections();
       },
-      error: (error: HttpErrorResponse) => {
+      error: (error: unknown) => {
         if (epoch !== this.sectionReorderEpoch) return;
         this.pendingSectionOrder = null;
         this.isReordering.set(false);
         this.optimisticSectionIds.set(this.confirmedSectionIds);
-        this.reorderError.set(
-          requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
-        );
-        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
+        // A one-off action: one toast of the page.
+        this.toast.error(actionErrorMessage(error, this.i18n));
+        this.sectionOrderSnapshot = this.loadedSectionsPage()?.content ?? [];
         this.sectionsResource.reload();
       },
     });
+  }
+
+  /** The loaded page of sections; `value()` throws while the resource is in error. */
+  private loadedSectionsPage(): SectionPageResponse | undefined {
+    return this.sectionsResource.hasValue() ? this.sectionsResource.value() : undefined;
   }
 
   private reloadSections(): void {

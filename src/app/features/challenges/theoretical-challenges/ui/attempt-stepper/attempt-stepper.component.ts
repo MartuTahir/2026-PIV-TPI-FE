@@ -77,7 +77,12 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
           {{ 'theoretical.attempt.stepper.next' | t }}
           <span class="arrow" aria-hidden="true">→</span>
         </generic-button>
-        <generic-button class="slot-submit" variant="success" (click)="deliver.emit()">
+        <generic-button
+          class="slot-submit"
+          variant="success"
+          [disabled]="!canDeliver()"
+          (click)="goDeliver()"
+        >
           {{ 'theoretical.attempt.stepper.submit' | t }}
         </generic-button>
       </div>
@@ -104,6 +109,9 @@ export class AttemptStepperComponent {
 
   /** Whether "Anterior" is enabled: only in the free navigation, after the first question. */
   readonly canGoBack = input(false);
+
+  /** Whether "Entregar" is enabled: a sequential attempt only once the student reached the last question. */
+  readonly canDeliver = input(true);
 
   /** The scale the points show in (HU71). */
   readonly gradeScale = input<GradeScale>(100);
@@ -157,6 +165,11 @@ export class AttemptStepperComponent {
   /** "Anterior": a disabled button never asks, even if the click reaches the host. */
   protected goBack(): void {
     if (this.canGoBack()) this.back.emit();
+  }
+
+  /** "Entregar": a disabled button never delivers, even if the click reaches the host. */
+  protected goDeliver(): void {
+    if (this.canDeliver()) this.deliver.emit();
   }
 
   /** "Siguiente": the last question has no next one. */
