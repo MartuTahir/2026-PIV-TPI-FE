@@ -1,0 +1,40 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+import { GenericStatusIcon, GenericTooltip } from '@2026-p4-fe/ui';
+
+/** Side of the "i" where the tooltip opens. */
+export type StaffHintPosition = 'top' | 'right' | 'bottom' | 'left';
+
+/**
+ * Quiet version of the help button, for staff (professor, manager and admin).
+ *
+ * The student gets the step-by-step pop with the mascot (`HelpHintComponent`); someone who works
+ * on the platform every day only needs the definition. This shows one sentence in a tooltip, with
+ * the mouse over the "i" or with the keyboard focus on it (`Esc` closes it).
+ *
+ * It is presentational: `HelpHintComponent` decides by role when to use it and passes the text
+ * already translated, so it does not know about topics, roles or i18n.
+ *
+ * Built only from the library: `GenericTooltip` and `GenericStatusIcon`.
+ */
+@Component({
+  selector: 'app-staff-hint',
+  standalone: true,
+  imports: [GenericStatusIcon, GenericTooltip],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './staff-hint.component.html',
+  styleUrl: './staff-hint.component.css',
+})
+export class StaffHintComponent {
+  /** The definition shown in the tooltip, already translated. Nothing shows when it is empty. */
+  readonly text = input.required<string>();
+
+  /** Accessible name of the button, already translated (e.g. "Ayuda: Monedas"). */
+  readonly label = input.required<string>();
+
+  /** Size of the "i" in px; 12 by default, like the student's. Its target stays at least 24 x 24 px. */
+  readonly iconSize = input(12);
+
+  /** Side of the "i" where the tooltip opens; below by default. It flips by itself when it does not fit. */
+  readonly position = input<StaffHintPosition>('bottom');
+}
