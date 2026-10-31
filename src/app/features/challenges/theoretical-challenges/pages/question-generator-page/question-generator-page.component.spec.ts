@@ -726,7 +726,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     it.each([
       ['PENDING', '1', 'En cola'],
       ['GENERATING', '2', 'Generando'],
-      ['READY', '3', 'Listo para revisar'],
     ] as const)(
       '%s fills %s of the three steps and is named like the history',
       (status, value, label) => {
@@ -740,6 +739,14 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         expect(bar(fixture)?.getAttribute('aria-label')).toBe('Avance del pedido');
       },
     );
+
+    it('has no bar once the request is ready, when the notice already says so', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'READY');
+
+      expect(bar(fixture)).toBeNull();
+    });
 
     it('has no bar once the request failed', () => {
       const fixture = render();

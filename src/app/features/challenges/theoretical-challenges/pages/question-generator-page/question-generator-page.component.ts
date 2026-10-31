@@ -259,8 +259,8 @@ export const followedStatusMessage = (
                   </div>
                 </generic-callout>
               </div>
-              @if (followedStepIndex() >= 0) {
-                <!-- Read-only run (queued, generating, ready); #followed-status announces the changes. -->
+              @if (followedStepIndex() >= 0 && request.status !== 'READY') {
+                <!-- Read-only run (queued, generating); #followed-status announces the changes. -->
                 <generic-progress
                   [value]="followedStepIndex() + 1"
                   [max]="followedStepCount"
