@@ -32248,6 +32248,7 @@
         "saved": "Nodo movido.",
         "failed": "No se pudo mover el nodo. Revisá la sección y volvé a intentar.",
         "moveRejected": "No se puede mover el nodo: {{ reason }}.",
+        "blockedByDependency": "Estás intentando mover un nodo con dependencias fuera de su sección. Acción no permitida.",
         "dragOnUnit": "Soltá para mover el nodo a «{{ name }}»"
       }
     },

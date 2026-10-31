@@ -32248,6 +32248,7 @@
         "saved": "Node moved.",
         "failed": "The node could not be moved. Check the section and try again.",
         "moveRejected": "The node cannot be moved: {{ reason }}.",
+        "blockedByDependency": "You are trying to move a node with dependencies out of its section. Action not allowed.",
         "dragOnUnit": "Drop to move the node to “{{ name }}”"
       }
     },

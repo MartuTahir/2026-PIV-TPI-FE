@@ -951,6 +951,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${activityId}/section`,
         { sectionId },
+        // The store explains the failure itself, so the global toast is not shown twice.
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
       )
       .pipe(
         map((): void => undefined),

@@ -1458,9 +1458,12 @@ export class RoadmapStore {
       },
       error: (err: unknown) => {
         const status = statusOf(err);
-        const unsupported = status === 404 || status === 405 || status === 501;
+        // Only a missing route means "not supported"; any other failure carries its own reason.
+        const unsupported = status === 405 || status === 501;
         this.feedback.error(
-          this.i18n.t(unsupported ? 'courseMap.moveUnsupported' : 'courseMap.moveFailed'),
+          unsupported
+            ? this.i18n.t('courseMap.moveUnsupported')
+            : this.message(err, this.i18n.t('courseMap.moveFailed')),
         );
         onError(err);
       },
