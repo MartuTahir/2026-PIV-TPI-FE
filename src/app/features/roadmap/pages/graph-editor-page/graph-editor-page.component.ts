@@ -14,9 +14,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/router';
-import { map } from 'rxjs';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 import {
   GenericButton,
@@ -29,6 +29,7 @@ import {
   GenericDropdown,
   GenericEmptyState,
   GenericIconButton,
+  GenericSwitch,
   GenericInput,
   GenericModal,
   GenericPageLoading,
@@ -97,6 +98,7 @@ import {
   withSubsections,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-view.service';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import type { NodeShape } from '../../domain/map-layout/map-layout';
 import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
@@ -329,6 +331,7 @@ interface PendingConnection {
     GenericEmptyState,
     GenericIconButton,
     GenericInput,
+    GenericSwitch,
     GenericModal,
     GenericPageLoading,
     GenericSearchField,
@@ -1504,6 +1507,52 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     () =>
       this.cohortContext.cohort()?.id === this.courseCohortId() && this.cohortContext.canWrite(),
   );
+  private readonly graphViewService = inject(RoadmapGraphViewService);
+  /** Bumped after the student-visibility list is saved so the graph answer is read again. */
+  private readonly hiddenTypesTick = signal(0);
+  /** Relation types the student does not see (HU-65); empty while loading or if the read fails. */
+  private readonly hiddenTypes = toSignal(
+    toObservable(
+      computed(() => ({
+        courseCohortId: this.courseCohortId(),
+        roadmapId: this.activeRoadmapId() || this.store.roadmapId(),
+        groupId: this.selectedGroupId() || null,
+        tick: this.hiddenTypesTick(),
+      })),
+    ).pipe(
+      switchMap(({ courseCohortId, roadmapId, groupId }) => {
+        if (!courseCohortId) return of<CatalogRelationType[]>([]);
+        const read = roadmapId
+          ? this.graphViewService.readRoadmapGraph(roadmapId, groupId)
+          : this.graphViewService.readCourseGraph(courseCohortId, groupId);
+        return read.pipe(
+          map(view => view.hiddenTypes),
+          catchError(() => of<CatalogRelationType[]>([])),
+        );
+      }),
+    ),
+    { initialValue: [] as CatalogRelationType[] },
+  );
+  /** One switch per relation type: on means the student does not see it. */
+  readonly relationVisibility = computed(() => {
+    const hidden = new Set(this.hiddenTypes());
+    return CREATEABLE_RELATION_TYPES.map(type => ({
+      type,
+      label: this.i18n.t(CATALOG_RELATION_LABEL_KEY[type]),
+      hidden: hidden.has(type),
+    }));
+  });
+  /** `REQUIRES` hidden changes only the drawing: the unlock keeps working. */
+  readonly requiresHidden = computed(() => this.hiddenTypes().includes('REQUIRES'));
+
+  /** Replaces the whole hidden list, then re-reads it so two fast clicks cannot overwrite each other. */
+  toggleHiddenType(type: CatalogRelationType, hide: boolean): void {
+    const hidden = new Set(this.hiddenTypes());
+    if (hide) hidden.add(type);
+    else hidden.delete(type);
+    this.store.setHiddenRelationTypes([...hidden], () => this.hiddenTypesTick.update(n => n + 1));
+  }
+
   readonly manualLayoutKey = computed(() => {
     const user = this.tokenStore.userId();
     const organization = this.tokenStore.organizationId();

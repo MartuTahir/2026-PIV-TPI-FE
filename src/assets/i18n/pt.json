@@ -31149,6 +31149,11 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "visibility": {
+      "title": "Relações para o aluno",
+      "hide": "Ocultar",
+      "requiresNote": "Ocultar «requer» só muda o desenho, não o desbloqueio."
+    },
     "batch": {
       "start": "Conectar várias fontes",
       "close": "Fechar conexão de requisitos",

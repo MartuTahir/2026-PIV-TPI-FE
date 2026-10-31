@@ -245,6 +245,26 @@
           (expandAll)="collapsedTreeIds.set([])"
           (collapseAll)="collapseAllTree()"
         />
+        @if (canCreateSections()) {
+          <section
+            class="relation-visibility"
+            [attr.aria-label]="'graphEditor.visibility.title' | t"
+          >
+            <h3 class="relation-visibility-title">{{ 'graphEditor.visibility.title' | t }}</h3>
+            @for (item of relationVisibility(); track item.type) {
+              <generic-switch
+                [checked]="item.hidden"
+                [label]="item.label + ' · ' + ('graphEditor.visibility.hide' | t)"
+                (checkedChange)="toggleHiddenType(item.type, $event)"
+              />
+            }
+            @if (requiresHidden()) {
+              <p class="relation-visibility-note" role="status">
+                {{ 'graphEditor.visibility.requiresNote' | t }}
+              </p>
+            }
+          </section>
+        }
       </ng-template>
       @if (isMobile()) {
         <generic-drawer

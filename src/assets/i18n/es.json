@@ -31975,6 +31975,11 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "visibility": {
+      "title": "Relaciones para el alumno",
+      "hide": "Ocultar",
+      "requiresNote": "Ocultar «requiere» solo cambia el dibujo, no el desbloqueo."
+    },
     "batch": {
       "start": "Conectar varias fuentes",
       "close": "Cerrar conectar requisitos",
