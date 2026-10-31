@@ -1399,4 +1399,17 @@ describe('draft model', () => {
       expect(groupMarkedOperands(draft, refs, 'AND', 1)).toBe(draft);
     });
   });
+
+  // Rule: a unit required by a node keeps its type through the draft; otherwise the backend reads
+  // it as a node and the editor flags a valid requirement as invalid.
+  describe('mixed rules', () => {
+    it('keeps the type of a unit leaf from the saved rule to the rule that is sent', () => {
+      const saved: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'n1' }, { elementId: 'u1', elementType: 'SECTION' }],
+      };
+      const { draft } = draftFromRule(saved, new Set());
+      expect(draftToRule(draft)).toEqual(saved);
+    });
+  });
 });
