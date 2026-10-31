@@ -269,14 +269,14 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(getParticipantLastConnection(p)).toBe('2026-10-10T15:00:00Z');
     });
 
-    it('returns candidate from snake_case or user nested object', () => {
+    it('returns the candidate of the nested user object', () => {
       const raw = {
         id: 'p-1',
         userId: 'u-1',
         email: 'a@utn.edu.ar',
         role: 'STUDENT',
         status: 'ACTIVE',
-        last_connection_datetime: '2026-10-11T09:30:00Z',
+        user: { lastLoginAt: '2026-10-11T09:30:00Z' },
       } as unknown as CohortParticipant;
       expect(getParticipantLastConnection(raw)).toBe('2026-10-11T09:30:00Z');
     });
@@ -301,7 +301,7 @@ describe('Cohort Participant Models & Helpers', () => {
         email: 'c@utn.edu.ar',
         role: 'PROFESSOR',
         status: 'ACTIVE',
-        created_datetime: '2026-09-20T08:00:00Z',
+        createdDatetime: '2026-09-20T08:00:00Z',
       } as unknown as CohortParticipant;
       expect(getParticipantLastConnection(raw)).toBe('2026-09-20T08:00:00Z');
     });
