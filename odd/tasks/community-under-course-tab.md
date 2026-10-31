@@ -1,0 +1,73 @@
+# community-under-course-tab
+
+Branch: `feature/community-under-course-tab` (stacked on `fix/community-breadcrumb-pdf-preview`, PR #1931 open against `develop`). Not pushed. No PR yet.
+
+## Objective
+
+Make the whole community feature render under the course header and tabs (like `general` or `participants`), instead of as a separate full-page route. All community behavior is preserved.
+
+## Problem / why
+
+`:cohortId/community` is declared as a sibling of the layout route `:cohortId` (`CohortLayoutPageComponent`) in `courses.routes.ts`, so opening the "Comunidad" tab leaves the course layout. Product asked for the community to live under the tab, without navigating to another screen.
+
+## Scope (authorized)
+
+All community routes move under the layout `<router-outlet />`: feed, `posts/:postId`, `new`, `posts/:postId/edit`, `moderation`, the `moderators` redirect and access-denied. Decision (user): everything, not only the feed.
+
+Out of scope: backend, community features/behavior, the roadmap feature.
+
+## Constraints
+
+- Follow `AGENTS.md`, `docs/design/SKILL.md`, `docs/skills/accessibility/SKILL.md`; only `@2026-p4-fe/ui` components and `--tpi-*` tokens; texts via i18n (es/en/pt).
+- One `h1` per page: the layout header already has it.
+- Strict TDD: observe RED before each change; where no runnable deterministic test exists (CSS sticky offsets), say so and use a proportionate structural check. Never invent RED/GREEN evidence.
+- About 400 authored changed lines per task is a planning heuristic only.
+- Routing: one delegated writer (2+ non-trivial files); parent verifies. Evidence of the mapping explorer is below.
+
+## Findings (explorer, parent spot-checked routes + guard)
+
+- Layout route `courses.routes.ts:117-123` already has `canActivate: [cohortMembershipGuard, pendingSurveyGuard]` and `canActivateChild: [pendingSurveyGuard]`: the nested entry needs no guards of its own. Current sibling entry: `courses.routes.ts:84-89`.
+- Nav tab `community` matches by prefix (only `general` is `exact`), so nested URLs keep it active.
+- `can-create-post.guard.ts` and `can-moderate.guard.ts` read the cohort id from `route.paramMap` or only ONE `route.parent`; under the layout the param sits further up (the layout has a component, so `emptyOnly` inheritance does not carry it to a non-empty `community` child). `community-access.guard` already walks all parents.
+- Pages read the id from the store first, then `route.parent`.
+- `community-page` sticky columns use `--sticky-top` (about 1rem), ignoring the layout nav that sticks at `--shell-header-height`.
+- `bindCohortCrumb()` (PR #1931) would duplicate the course crumb the layout already binds.
+- Specs that pin the old shape: `courses.routes.spec.ts:115-125`, `cohort-professor-nav.component.spec.ts` (community cases), `moderation-page` and `post-editor-page` breadcrumb stubs.
+
+## Tasks
+
+- [x] T1 Routes: nest `community` (with `loadChildren: COMMUNITY_ROUTES`) in the `:cohortId` layout children and delete the sibling entry. Test first: rewrite the `courses.routes.spec.ts` community test (RED), then move the route (GREEN). Route: delegated writer.
+- [ ] T2 Guards resolve the cohort id at any nesting depth: `can-create-post`, `can-moderate` (and the editor/moderation chain) use one shared walk-up helper. Test first with nested route snapshots (RED), then fix. Route: delegated writer.
+- [ ] T3 Remove `bindCohortCrumb` (file, calls in community, thread, moderation, editor pages) and fix the specs that stub or spy on breadcrumbs. Test first: assert the pages no longer add a course crumb. Route: delegated writer.
+- [ ] T4 Community feed heading: stop repeating the course name as `h1` (the layout header owns it); render the section heading as `h2` with the "Comunidad" label, forum suffix and help hint kept. Test first on the rendered heading. Route: delegated writer.
+- [ ] T5 Sticky offsets: the community columns' `--sticky-top` accounts for the layout nav (shell header + nav height). Pure computation extracted and unit-tested if feasible; otherwise structural check with the exception stated. Route: delegated writer.
+- [ ] T6 Nav and regression specs: Comunidad stays the only active tab on nested community URLs (feed, thread, editor, moderation). Test only (should already be GREEN; report honestly). Route: delegated writer.
+- [ ] T7 Visual check in the browser (QA proxy) for feed, thread, editor, moderation under the tabs: sticky overlap, double scrollbars, spacing. Pending unless a QA environment is available.
+
+## Authorized scope (edit surfaces)
+
+`src/app/features/courses/courses.routes.ts`, `src/app/features/courses/courses.routes.spec.ts`, `src/app/features/courses/ui/cohort-professor-nav/cohort-professor-nav.component.spec.ts`, `src/app/features/community/**` (data-access guards and specs, pages, `ui` only where needed), `src/assets/i18n/{es,en,pt}.json` only if a key is needed.
+
+## Acceptance criteria
+
+- `/courses/:id/community`, `/posts/:id`, `/new`, `/posts/:id/edit` and `/moderation` render inside the course header and tabs; Comunidad is the active tab; trail is Inicio › Cursos › Course › Comunidad (› post / Moderación).
+- Guards still redirect correctly (no access, cannot post, cannot moderate) at the new depth.
+- No duplicated course crumb and no duplicated course `h1`.
+- Community suite and `courses` specs green; ESLint, Stylelint and Prettier clean on touched files.
+
+## Progress
+
+Mapping done (explorer). T1 done.
+
+## Verification evidence
+
+- Environment: the test bundle did not build at the start (installed `@2026-p4-fe/ui` was 0.13.0 while the lockfile pins 0.14.0, and a duplicate `OverlayFocusDirective` import in `recalculation-confirm.component.ts` on the branch). The kit was aligned with `npm install --no-save @2026-p4-fe/ui@0.14.0` (node_modules only). The duplicate import line is outside the edit surfaces: it was removed in the working tree only to run tests, never staged or committed.
+- T1 RED: `courses.routes.spec.ts` 1 failed / 39 passed (`mounts the community as a tab under the guarded cohort layout`: `expected [...] to not include ':cohortId/community'`). GREEN: `courses/**` 232 files, 3187 tests passed (a first run had 6 timing failures in unrelated specs that passed on re-run).
+
+## Next step
+
+Delegate one writer for T1-T6, one work-unit commit per task.
+
+## Route declaration
+
+Mapping: delegated (one read-only explorer, trigger: more than 5 sequential lookups). Implementation: delegated direct, one writer (trigger: 2+ non-trivial files).
