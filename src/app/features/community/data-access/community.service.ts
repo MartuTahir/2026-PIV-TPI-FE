@@ -119,6 +119,16 @@ export class CommunityService {
   }
 
   /**
+   * Deletes a forum that has no posts. The backend answers 409 `conflict` if it still has any, and
+   * the forum then can only be archived.
+   */
+  deleteForum(forumId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/forums/${forumId}`, {
+      context: skipErrorToast(),
+    });
+  }
+
+  /**
    * Loads full cohort community context (me, community info, forums) in a single unified call.
    */
   loadCohortData(cohortId: string): Observable<{

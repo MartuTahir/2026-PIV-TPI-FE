@@ -9,6 +9,8 @@ import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/aut
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
+import { ChallengeVariant } from '../practical-challenges/data-access/challenge-variants.models';
+import { variantsEndpoint } from '../practical-challenges/data-access/challenge-variants.service';
 import { paginateAll } from './paginate-all';
 import { ChallengeCatalog, ChallengeVersion } from '../types/challenge-response';
 import {
@@ -16,6 +18,7 @@ import {
   TrackingChallenge,
   TrackingContext,
   TrackingSnapshot,
+  isVariantAttempt,
   trackingStudentIds,
 } from './submission-tracking.models';
 
@@ -33,6 +36,7 @@ type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' | 'stat
       | 'verdict'
       | 'closureReason'
       | 'late'
+      | 'variantId'
     >
   >;
 
@@ -68,7 +72,11 @@ export class SubmissionTrackingService {
       students: paginateAll<EnrollmentResponse>(this.http, cohortPath + '/enrollments').pipe(
         switchMap(enrollments =>
           this.attempts(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
-            map(attempts => ({ enrollments, attempts })),
+            switchMap(attempts =>
+              this.variantPool(context, attempts).pipe(
+                map(variantPool => ({ enrollments, attempts, variantPool })),
+              ),
+            ),
           ),
         ),
       ),
@@ -143,6 +151,7 @@ export class SubmissionTrackingService {
             verdict: item.verdict ?? null,
             closureReason: item.closureReason ?? null,
             late: item.late ?? false,
+            variantId: item.variantId,
           }))
           .sort(
             (a, b) =>
@@ -151,6 +160,24 @@ export class SubmissionTrackingService {
           ),
       ),
     );
+  }
+
+  /**
+   * Pool rows of the tracked base, read only when an attempt ran on one of its variants, so the
+   * table can number it. A refused or failed read is null: the variant is then named by its id.
+   */
+  private variantPool(
+    context: TrackingContext,
+    attempts: TrackingAttempt[],
+  ): Observable<ChallengeVariant[] | null> {
+    if (!attempts.some(attempt => isVariantAttempt(attempt))) {
+      return of(null);
+    }
+    return this.http
+      .get<ChallengeVariant[]>(variantsEndpoint(context.challengeId), {
+        context: skipErrorToast(),
+      })
+      .pipe(catchError(() => of(null)));
   }
 
   /** The tracking page explains every failure next to the reason, so no global toast repeats it. */

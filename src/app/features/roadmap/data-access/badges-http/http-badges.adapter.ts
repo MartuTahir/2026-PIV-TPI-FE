@@ -3,6 +3,7 @@ import { Injectable, inject, type ResourceRef } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
+import { skipErrorToast } from '../../../../core/http';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -132,10 +133,12 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
+  /** Quiet on failure: its readers (the ranking drawer, the badges page) show their own error. */
   override getStudentBadges(courseCohortId: string, studentId: string): Observable<StudentBadges> {
     return this.http
       .get<ApiResponse<BackendStudentBadges>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/badges`,
+        { context: skipErrorToast() },
       )
       .pipe(
         map((response: ApiResponse<BackendStudentBadges>) => {

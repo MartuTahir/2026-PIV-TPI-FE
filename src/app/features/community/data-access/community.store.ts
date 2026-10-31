@@ -79,6 +79,12 @@ export class CommunityStore {
     return forums.find(f => f.id === selectedId) ?? null;
   });
 
+  /**
+   * Id of the selected forum. It is a string, so replacing the forum object (after an archive, for
+   * instance) does not notify what only needs the id, like the feed requests.
+   */
+  readonly selectedForumKey = computed(() => this.selectedForum()?.id ?? null);
+
   setCohortId(cohortId: string): void {
     this.currentCohortId.set(cohortId);
   }
@@ -106,6 +112,20 @@ export class CommunityStore {
   replaceForums(forums: Forum[]): void {
     this.forums.set(forums);
     this.selectedForumId.set(this.resolveSelectedId(forums, this.selectedForumId()));
+  }
+
+  /**
+   * Replaces one forum by id and keeps the list order and the selection. For changes that do not
+   * move the forum in the server order, like archiving and restoring.
+   */
+  upsertForum(saved: Forum): void {
+    this.forums.update(forums => forums.map(f => (f.id === saved.id ? saved : f)));
+  }
+
+  /** Drops a deleted forum. The selection goes to «all forums» only if it was that forum. */
+  removeForum(forumId: string): void {
+    this.forums.update(forums => forums.filter(f => f.id !== forumId));
+    if (this.selectedForumId() === forumId) this.selectedForumId.set(null);
   }
 
   /**

@@ -136,6 +136,14 @@ describe('AttendanceService', () => {
     });
   });
 
+  it('reads the histories without the global toast: their screens show the failure', () => {
+    service.history(() => 'cohort-1');
+    service.myHistory(() => 'cohort-1');
+
+    expect(http.resourceUrls).toEqual([`${base}/history`, `${base}/me`]);
+    expect(http.quiet).toEqual([true, true]);
+  });
+
   it('reads the history of the student and the ranking of the cohort', () => {
     service.myHistory(() => 'cohort-1');
     service.ranking(() => 'cohort-1');

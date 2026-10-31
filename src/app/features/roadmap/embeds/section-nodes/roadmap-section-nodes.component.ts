@@ -1626,6 +1626,15 @@ export class RoadmapSectionNodesComponent {
     this.addResource.emit(target);
   }
 
+  /**
+   * Back from adding the resource of a new reading in a side sheet, without leaving the page: the
+   * dialog opens again with its draft, as it does when the page is entered again.
+   */
+  resumeAfterResource(): void {
+    const unit = this.unit();
+    if (unit) this.resumeDraft(unit.id);
+  }
+
   /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */
   confirmMaterialLinked(): void {
     this.toast.show('success', this.i18n.t('entityEditor.linkedResourceToast'), undefined, 3000);

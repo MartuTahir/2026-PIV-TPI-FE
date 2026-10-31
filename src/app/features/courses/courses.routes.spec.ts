@@ -28,6 +28,8 @@ import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
+import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
+import { SubjectsPageComponent } from './pages/subjects-page/subjects-page.component';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
@@ -279,6 +281,16 @@ describe('COURSES_ROUTES', () => {
     );
     expect(es.t(String(corrections.data?.['title']))).toBe('Corrección de preguntas abiertas');
     expect(corrections.data?.['showTheoryNav']).toBe(false);
+  });
+
+  it('mounts the subjects screen for a GESTOR before the cohort routes take the segment', async () => {
+    const subjects = routeAt('subjects');
+    const index = COURSES_ROUTES.indexOf(subjects);
+
+    expect(index).toBeLessThan(COURSES_ROUTES.indexOf(routeAt(':cohortId')));
+    expect(subjects.canMatch).toEqual([subjectsManagerGuard]);
+    expect(es.t(String(subjects.data?.['title']))).toBe('Materias');
+    expect((await subjects.loadComponent?.()) as Type<unknown>).toBe(SubjectsPageComponent);
   });
 
   it('keeps the correction queue off a GESTOR token', () => {
