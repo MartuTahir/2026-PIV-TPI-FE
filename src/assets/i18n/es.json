@@ -8787,7 +8787,7 @@
       "save": "Guardar cambios",
       "saving": "Guardando…",
       "working": "Trabajando…",
-      "regenerate": "Regenerar ({{ count }} restantes)",
+      "regenerate": "Regenerar",
       "optionFallback": "Opción {{ number }}",
       "highlight": "Revisá esta pregunta",
       "pairsLabel": "Pares correctos:",

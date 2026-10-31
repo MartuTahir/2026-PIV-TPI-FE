@@ -1,4 +1,4 @@
-import { LowerCasePipe } from '@angular/common';
+import { LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -86,6 +86,7 @@ export type DraftQuestionAction =
 @Component({
   selector: 'app-draft-question-card',
   imports: [
+    NgTemplateOutlet,
     LowerCasePipe,
     TPipe,
     DraftAnswerEditorComponent,
@@ -107,6 +108,7 @@ export type DraftQuestionAction =
     @let q = question();
     <article
       class="question"
+      [class.contained]="contained()"
       [class.highlighted]="highlighted()"
       [attr.data-status]="q.reviewStatus"
       [attr.aria-labelledby]="'question-' + q.id"
@@ -145,177 +147,208 @@ export type DraftQuestionAction =
             (checkedChange)="selected.set($event)"
           />
         }
-        @if (compact()) {
-          <generic-button
-            class="undo"
-            variant="ghost"
-            size="sm"
-            [ariaLabel]="'theoretical.draftQuestion.undoApproval' | t: { number: q.position }"
-            [disabled]="busy()"
-            (click)="action.emit({ kind: 'review', status: 'PENDING' })"
-          >
-            {{ 'theoretical.draftQuestion.undo' | t }}
-          </generic-button>
-        }
       </header>
 
-      @if (q.generationFailed) {
-        <generic-callout tone="warning" [title]="'theoretical.draftQuestion.generationError' | t">
-          <p>{{ 'theoretical.draftQuestion.generationHint' | t }}</p>
-          @if (q.failureReasons?.length) {
-            <ul>
-              @for (reason of q.failureReasons; track reason) {
-                <li>{{ reason }}</li>
-              }
-            </ul>
-          }
-        </generic-callout>
-      }
+      <div
+        class="body"
+        [class.contained]="contained()"
+        [attr.tabindex]="contained() ? 0 : null"
+        [attr.role]="contained() ? 'group' : null"
+        [attr.aria-label]="
+          contained() ? ('theoretical.draftQuestion.question' | t: { number: q.position }) : null
+        "
+      >
+        @if (q.generationFailed) {
+          <generic-callout tone="warning" [title]="'theoretical.draftQuestion.generationError' | t">
+            <p>{{ 'theoretical.draftQuestion.generationHint' | t }}</p>
+            @if (q.failureReasons?.length) {
+              <ul>
+                @for (reason of q.failureReasons; track reason) {
+                  <li>{{ reason }}</li>
+                }
+              </ul>
+            }
+          </generic-callout>
+        }
 
-      @if (editing()) {
-        <div class="edit">
-          <generic-textarea
-            [label]="'theoretical.draftQuestion.statement' | t"
-            [rows]="3"
-            [value]="draft().statement"
-            (valueChange)="patch({ statement: $event })"
-          />
-          @switch (q.type) {
-            @case ('MULTIPLE_CHOICE') {
-              @for (index of optionIndexes; track index) {
-                <generic-input
-                  [label]="'theoretical.draftQuestion.option' | t: { number: index + 1 }"
-                  [value]="draft().options?.[index] ?? ''"
-                  (valueChange)="setOption(index, $event)"
+        @if (editing()) {
+          <div class="edit">
+            <generic-textarea
+              [label]="'theoretical.draftQuestion.statement' | t"
+              [rows]="3"
+              [value]="draft().statement"
+              (valueChange)="patch({ statement: $event })"
+            />
+            @switch (q.type) {
+              @case ('MULTIPLE_CHOICE') {
+                @for (index of optionIndexes; track index) {
+                  <generic-input
+                    [label]="'theoretical.draftQuestion.option' | t: { number: index + 1 }"
+                    [value]="draft().options?.[index] ?? ''"
+                    (valueChange)="setOption(index, $event)"
+                  />
+                }
+                <generic-radio-group
+                  [label]="'theoretical.draftQuestion.correctOption' | t"
+                  [name]="'correct-' + q.id"
+                  [options]="optionChoices()"
+                  [value]="draft().correctOptionIndex?.toString()"
+                  (valueChange)="patch({ correctOptionIndex: toIndex($event) })"
                 />
               }
-              <generic-radio-group
-                [label]="'theoretical.draftQuestion.correctOption' | t"
-                [name]="'correct-' + q.id"
-                [options]="optionChoices()"
-                [value]="draft().correctOptionIndex?.toString()"
-                (valueChange)="patch({ correctOptionIndex: toIndex($event) })"
-              />
-            }
-            @case ('TRUE_FALSE') {
-              <generic-radio-group
-                [label]="'theoretical.draftQuestion.trueFalse' | t"
-                [name]="'answer-' + q.id"
-                [options]="trueFalseOptions()"
-                [value]="draft().correctAnswer?.toString()"
-                (valueChange)="patch({ correctAnswer: $event === 'true' })"
-              />
-            }
-            @case ('SHORT_ANSWER') {
-              <generic-input
-                [label]="'theoretical.draftQuestion.expectedWord' | t"
-                [value]="draft().expectedAnswer ?? ''"
-                (valueChange)="patch({ expectedAnswer: $event })"
-              />
-            }
-            @case ('OPEN_ANSWER') {
-              <generic-textarea
-                [label]="'theoretical.draftQuestion.guide' | t"
-                [rows]="4"
-                [value]="draft().expectedAnswer ?? ''"
-                (valueChange)="patch({ expectedAnswer: $event })"
-              />
-            }
-            @default {
-              <app-draft-answer-editor
-                [type]="q.type"
-                [form]="draft()"
-                [questionId]="q.id"
-                (formChange)="patch($event)"
-              />
-            }
-          }
-          @if (editErrors().length > 0) {
-            <ul class="errors" role="alert">
-              @for (error of editErrors(); track error) {
-                <li>{{ error }}</li>
+              @case ('TRUE_FALSE') {
+                <generic-radio-group
+                  [label]="'theoretical.draftQuestion.trueFalse' | t"
+                  [name]="'answer-' + q.id"
+                  [options]="trueFalseOptions()"
+                  [value]="draft().correctAnswer?.toString()"
+                  (valueChange)="patch({ correctAnswer: $event === 'true' })"
+                />
               }
-            </ul>
+              @case ('SHORT_ANSWER') {
+                <generic-input
+                  [label]="'theoretical.draftQuestion.expectedWord' | t"
+                  [value]="draft().expectedAnswer ?? ''"
+                  (valueChange)="patch({ expectedAnswer: $event })"
+                />
+              }
+              @case ('OPEN_ANSWER') {
+                <generic-textarea
+                  [label]="'theoretical.draftQuestion.guide' | t"
+                  [rows]="4"
+                  [value]="draft().expectedAnswer ?? ''"
+                  (valueChange)="patch({ expectedAnswer: $event })"
+                />
+              }
+              @default {
+                <app-draft-answer-editor
+                  [type]="q.type"
+                  [form]="draft()"
+                  [questionId]="q.id"
+                  (formChange)="patch($event)"
+                />
+              }
+            }
+            @if (editErrors().length > 0) {
+              <ul class="errors" role="alert">
+                @for (error of editErrors(); track error) {
+                  <li>{{ error }}</li>
+                }
+              </ul>
+            }
+            <div class="actions">
+              <generic-button variant="ghost" size="sm" (click)="cancelEdit()">
+                {{ 'theoretical.draftQuestion.cancel' | t }}
+              </generic-button>
+              <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="saveEdit()">
+                {{
+                  (busy() ? 'theoretical.draftQuestion.saving' : 'theoretical.draftQuestion.save')
+                    | t
+                }}
+              </generic-button>
+            </div>
+          </div>
+        } @else {
+          <p class="statement">{{ q.statement }}</p>
+        }
+
+        @if (!editing() && !compact()) {
+          <div class="answer">
+            @switch (q.type) {
+              @case ('MULTIPLE_CHOICE') {
+                <ol class="options">
+                  @for (option of q.options ?? []; track $index) {
+                    <li class="option" [class.correct]="$index === q.correctOptionIndex">
+                      <span class="letter" aria-hidden="true">{{ letter($index) }}</span>
+                      <span class="option-text">{{ option }}</span>
+                      @if ($index === q.correctOptionIndex) {
+                        <generic-badge tone="success" appearance="soft" size="sm">
+                          {{ 'theoretical.draftQuestion.correctBadge' | t }}
+                        </generic-badge>
+                      }
+                    </li>
+                  }
+                </ol>
+              }
+              @case ('TRUE_FALSE') {
+                <p class="true-false">
+                  <span class="visually-hidden">
+                    {{ 'theoretical.draftQuestion.answerLabel' | t }}
+                  </span>
+                  <generic-badge tone="success" appearance="soft" size="sm">
+                    {{
+                      (q.correctAnswer
+                        ? 'theoretical.draftQuestion.answer.true'
+                        : 'theoretical.draftQuestion.answer.false'
+                      ) | t
+                    }}
+                  </generic-badge>
+                </p>
+              }
+              @case ('SHORT_ANSWER') {
+                <div class="guide">
+                  <strong class="guide-title">
+                    {{ 'theoretical.draftQuestion.expected' | t }}
+                  </strong>
+                  <p>{{ q.expectedAnswer }}</p>
+                </div>
+              }
+              @case ('OPEN_ANSWER') {
+                <div class="guide">
+                  <strong class="guide-title">
+                    {{ 'theoretical.draftQuestion.guideLabel' | t }}
+                  </strong>
+                  <p>{{ q.expectedAnswer }}</p>
+                </div>
+              }
+              @default {
+                <app-draft-answer-view [question]="q" />
+              }
+            }
+          </div>
+        }
+
+        <ng-template #aiCorrectionSwitch>
+          @if (asksAiCorrection()) {
+            <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
+            <generic-switch
+              [label]="'theoryForm.aiCorrectionLabel' | t"
+              [disabled]="busy()"
+              [checked]="aiCorrection()"
+              (checkedChange)="aiCorrectionChange.emit($event)"
+            />
           }
+        </ng-template>
+
+        @if (!editing() && !compact()) {
+          <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
+        }
+
+        @if (!compact()) {
+          @if (q.source && sourceOpen()) {
+            <blockquote class="source" [id]="'source-' + q.id">{{ q.source.text }}</blockquote>
+          }
+          @if (editable() && !editing() && !regenerable()) {
+            <p class="hint">{{ 'theoretical.draftQuestion.limit' | t }}</p>
+          }
+        }
+      </div>
+
+      @if (compact()) {
+        <footer class="footer">
+          <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
           <div class="actions">
-            <generic-button variant="ghost" size="sm" (click)="cancelEdit()">
-              {{ 'theoretical.draftQuestion.cancel' | t }}
-            </generic-button>
-            <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="saveEdit()">
-              {{
-                (busy() ? 'theoretical.draftQuestion.saving' : 'theoretical.draftQuestion.save') | t
-              }}
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [ariaLabel]="'theoretical.draftQuestion.undoApproval' | t: { number: q.position }"
+              [disabled]="busy()"
+              (click)="action.emit({ kind: 'review', status: 'PENDING' })"
+            >
+              {{ 'theoretical.draftQuestion.undo' | t }}
             </generic-button>
           </div>
-        </div>
-      } @else {
-        <p class="statement">{{ q.statement }}</p>
-      }
-
-      @if (!editing() && !compact()) {
-        <div class="answer">
-          @switch (q.type) {
-            @case ('MULTIPLE_CHOICE') {
-              <ol class="options">
-                @for (option of q.options ?? []; track $index) {
-                  <li class="option" [class.correct]="$index === q.correctOptionIndex">
-                    <span class="letter" aria-hidden="true">{{ letter($index) }}</span>
-                    <span class="option-text">{{ option }}</span>
-                    @if ($index === q.correctOptionIndex) {
-                      <generic-badge tone="success" appearance="soft" size="sm">
-                        {{ 'theoretical.draftQuestion.correctBadge' | t }}
-                      </generic-badge>
-                    }
-                  </li>
-                }
-              </ol>
-            }
-            @case ('TRUE_FALSE') {
-              <p class="true-false">
-                <span class="visually-hidden">
-                  {{ 'theoretical.draftQuestion.answerLabel' | t }}
-                </span>
-                <generic-badge tone="success" appearance="soft" size="sm">
-                  {{
-                    (q.correctAnswer
-                      ? 'theoretical.draftQuestion.answer.true'
-                      : 'theoretical.draftQuestion.answer.false'
-                    ) | t
-                  }}
-                </generic-badge>
-              </p>
-            }
-            @case ('SHORT_ANSWER') {
-              <div class="guide">
-                <strong class="guide-title">{{ 'theoretical.draftQuestion.expected' | t }}</strong>
-                <p>{{ q.expectedAnswer }}</p>
-              </div>
-            }
-            @case ('OPEN_ANSWER') {
-              <div class="guide">
-                <strong class="guide-title">
-                  {{ 'theoretical.draftQuestion.guideLabel' | t }}
-                </strong>
-                <p>{{ q.expectedAnswer }}</p>
-              </div>
-            }
-            @default {
-              <app-draft-answer-view [question]="q" />
-            }
-          }
-        </div>
-      }
-
-      @if (!editing()) {
-        @if (asksAiCorrection()) {
-          <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
-          <generic-switch
-            [label]="'theoryForm.aiCorrectionLabel' | t"
-            [disabled]="busy()"
-            [checked]="aiCorrection()"
-            (checkedChange)="aiCorrectionChange.emit($event)"
-          />
-        }
+        </footer>
       }
 
       @if (!compact() && (q.source || (editable() && !editing()))) {
@@ -334,22 +367,33 @@ export type DraftQuestionAction =
               }
               <generic-icon name="pdf" [size]="14" />
               <!-- A small link, not a disclosure: the kit draws a disclosure title too loud for a footnote. -->
-              <generic-button
+              <button
+                genericButton
+                type="button"
+                class="source-toggle"
                 variant="link"
                 size="sm"
-                [ariaExpanded]="sourceOpen()"
-                [ariaControls]="'source-' + q.id"
+                [attr.aria-expanded]="sourceOpen()"
+                [attr.aria-controls]="'source-' + q.id"
                 (click)="sourceOpen.set(!sourceOpen())"
               >
                 {{
                   'theoretical.draftQuestion.sourceLine'
                     | t: { name: source.documentName, page: source.pageNumber }
                 }}
-              </generic-button>
+              </button>
             </div>
           }
           @if (editable() && !editing()) {
             <div class="actions">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="busy() || !regenerable()"
+                (click)="action.emit({ kind: 'regenerate' })"
+              >
+                {{ regenerateLabel() }}
+              </generic-button>
               @if (q.reviewStatus !== 'DISCARDED') {
                 <generic-button
                   variant="ghost"
@@ -362,13 +406,20 @@ export type DraftQuestionAction =
                 </generic-button>
               }
               @if (q.reviewStatus !== 'PENDING') {
+                <!-- In a narrow card the short text keeps the actions in one line; its name stays whole. -->
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  [ariaLabel]="contained() ? ('theoretical.draftQuestion.pending' | t) : ''"
                   [disabled]="busy()"
                   (click)="action.emit({ kind: 'review', status: 'PENDING' })"
                 >
-                  {{ 'theoretical.draftQuestion.pending' | t }}
+                  {{
+                    (contained()
+                      ? 'theoretical.draftQuestion.undo'
+                      : 'theoretical.draftQuestion.pending'
+                    ) | t
+                  }}
                 </generic-button>
               }
               @if (q.reviewStatus !== 'APPROVED') {
@@ -386,23 +437,19 @@ export type DraftQuestionAction =
                   {{ 'theoretical.draftQuestion.approve' | t }}
                 </button>
               }
-              <generic-dropdown
-                iconOnly
-                align="right"
-                [label]="'theoretical.draftQuestion.moreActions' | t: { number: q.position }"
-                [items]="menuItems()"
-                [disabled]="busy()"
-                (itemSelect)="onMenu($event)"
-              />
+              @if (!q.generationFailed) {
+                <generic-dropdown
+                  iconOnly
+                  align="right"
+                  [label]="'theoretical.draftQuestion.moreActions' | t: { number: q.position }"
+                  [items]="menuItems()"
+                  [disabled]="busy()"
+                  (itemSelect)="startEdit()"
+                />
+              }
             </div>
           }
         </footer>
-        @if (q.source && sourceOpen()) {
-          <blockquote class="source" [id]="'source-' + q.id">{{ q.source.text }}</blockquote>
-        }
-        @if (editable() && !editing() && !regenerable()) {
-          <p class="hint">{{ 'theoretical.draftQuestion.limit' | t }}</p>
-        }
       }
     </article>
 
@@ -418,8 +465,16 @@ export type DraftQuestionAction =
   `,
   styles: [
     `
+      :host {
+        display: block;
+        height: 100%;
+      }
+
       .question {
-        display: grid;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        height: 100%;
         gap: var(--space-3);
         padding: var(--space-4);
         border: 1px solid var(--tpi-border);
@@ -439,9 +494,17 @@ export type DraftQuestionAction =
         gap: 0.5rem 0.75rem;
       }
 
-      .select,
-      .undo {
+      /*
+       * Only the box: the kit has no hidden label, and the text stays as the name of the control.
+       * Clipped with room for the focus ring, which the gap of the kit keeps clear of the text.
+       */
+      .select {
+        flex: none;
+        width: 20px;
+        height: 22px;
         margin-inline-start: auto;
+        overflow: clip;
+        overflow-clip-margin: 6px;
       }
 
       .title {
@@ -529,7 +592,28 @@ export type DraftQuestionAction =
       }
 
       /* The source at the left and the review at the right, on one line while they fit. */
+      .body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+      }
+
+      .body.contained {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding-inline-end: var(--space-1);
+      }
+
+      /* The card clips what goes past it, so the focus is drawn inside (WCAG 2.4.7). */
+      .body.contained:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: -2px;
+      }
+
+      /* Pinned to the bottom, so the actions of a row of the grid line up. */
       .footer {
+        margin-block-start: auto;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -544,6 +628,46 @@ export type DraftQuestionAction =
         min-width: 0;
         gap: var(--space-1);
         color: var(--tpi-text-secondary);
+      }
+
+      /*
+       * The same order in every card of the grid: number, status and check on top, what it is
+       * under them, the source in one line and the actions in another.
+       */
+      .question.contained .header {
+        flex-wrap: wrap;
+      }
+
+      .question.contained .meta {
+        order: 1;
+        flex-basis: 100%;
+      }
+
+      .question.contained .footer {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .question.contained .footer:has(generic-switch) {
+        flex-direction: row;
+        align-items: center;
+      }
+
+      .question.contained .source-line {
+        flex: none;
+        flex-wrap: nowrap;
+      }
+
+      .question.contained .source-toggle {
+        display: block;
+        overflow: hidden;
+        max-width: 100%;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .question.contained .actions {
+        flex-wrap: nowrap;
       }
 
       .question .approve {
@@ -607,6 +731,8 @@ export class DraftQuestionCardComponent {
   readonly busy = input(false);
   /** Whether the page asks the professor to look at it (pending or from retired material). */
   readonly highlighted = input(false);
+  /** In a card of a fixed size: the content scrolls, between the title and the actions. */
+  readonly contained = input(false);
   /** Whether the fragment of the material is shown; folded by default, so it stays a footnote. */
   protected readonly sourceOpen = signal(false);
 
@@ -686,25 +812,13 @@ export class DraftQuestionCardComponent {
     if (this.busy()) {
       return this.t('theoretical.draftQuestion.working');
     }
-    const left = this.question().regenerationsLeft;
-    return this.t('theoretical.draftQuestion.regenerate', { count: left });
+    return this.t('theoretical.draftQuestion.regenerate');
   });
 
-  /** What does not need to be at hand on every card: editing and regenerating. */
+  /** What does not need to be at hand on every card: editing. */
   protected readonly menuItems = computed<GenericMenuItem[]>(() => [
-    ...(this.question().generationFailed
-      ? []
-      : [{ id: 'edit', label: this.t('theoretical.draftQuestion.edit') }]),
-    { id: 'regenerate', label: this.regenerateLabel(), disabled: !this.regenerable() },
+    { id: 'edit', label: this.t('theoretical.draftQuestion.edit') },
   ]);
-
-  protected onMenu(item: GenericMenuItem): void {
-    if (item.id === 'edit') {
-      this.startEdit();
-    } else {
-      this.action.emit({ kind: 'regenerate' });
-    }
-  }
 
   /** The letter of an option, as the student sees it. */
   protected letter(index: number): string {

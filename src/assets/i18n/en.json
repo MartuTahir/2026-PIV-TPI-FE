@@ -8787,7 +8787,7 @@
       "save": "Save changes",
       "saving": "Saving…",
       "working": "Working…",
-      "regenerate": "Regenerate ({{ count }} remaining)",
+      "regenerate": "Regenerate",
       "optionFallback": "Option {{ number }}",
       "highlight": "Review this question",
       "pairsLabel": "Correct pairs:",

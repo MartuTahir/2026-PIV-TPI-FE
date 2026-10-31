@@ -127,7 +127,40 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     expect(host.querySelector('.option.correct')?.textContent).toContain('Correcta');
     const menu = fixture.debugElement.query(By.directive(GenericDropdown))
       .componentInstance as GenericDropdown;
-    expect(menu.items().map(item => item.id)).toEqual(['edit', 'regenerate']);
+    expect(menu.items().map(item => item.id)).toEqual(['edit']);
+  });
+
+  describe('regenerating next to approving and discarding', () => {
+    const regenerateButton = (): HTMLButtonElement | undefined =>
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.actions button',
+        ),
+      ].find(candidate => candidate.textContent?.includes('Regenerar'));
+
+    it('shows it in the actions, without the regenerations left, and asks for it', () => {
+      render(question());
+      const emitted: unknown[] = [];
+      fixture.componentInstance.action.subscribe(action => emitted.push(action));
+
+      expect(regenerateButton()?.textContent?.trim()).toBe('Regenerar');
+      regenerateButton()?.click();
+
+      expect(emitted).toEqual([{ kind: 'regenerate' }]);
+    });
+
+    it('stays visible but closed without regenerations left', () => {
+      render(question({ regenerationsUsed: 3, regenerationsLeft: 0 }));
+
+      expect(regenerateButton()?.disabled).toBe(true);
+    });
+
+    it('leaves no empty menu on a question that failed to generate, which cannot be edited', () => {
+      render(question({ generationFailed: true }));
+
+      expect(fixture.debugElement.query(By.directive(GenericDropdown))).toBeNull();
+      expect(regenerateButton()).toBeDefined();
+    });
   });
 
   it('CA1 - shows the statement, the marked answer, the difficulty and the source page', () => {
@@ -246,6 +279,70 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     expect(button('Editar')).toBeUndefined();
   });
 
+  describe('inside a card of a fixed size', () => {
+    const body = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.body')!;
+
+    it('scrolls the content by keyboard too, leaving the title and the actions in sight', () => {
+      render(question());
+      fixture.componentRef.setInput('contained', true);
+      fixture.detectChanges();
+
+      expect(body().classList.contains('contained')).toBe(true);
+      expect(body().getAttribute('tabindex')).toBe('0');
+      expect(body().getAttribute('aria-label')).toBe('Pregunta 2');
+      expect(body().textContent).toContain('LIFO');
+      expect(body().querySelector('.header, .footer')).toBeNull();
+    });
+
+    it('keeps the opened fragment in the content that scrolls', () => {
+      render(question());
+      fixture.componentRef.setInput('contained', true);
+      fixture.detectChanges();
+      const open = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+        candidate => candidate.textContent?.includes('pág.'),
+      );
+
+      open?.click();
+      fixture.detectChanges();
+
+      expect(body().querySelector('.source')).not.toBeNull();
+    });
+
+    const backToPending = (): GenericButton | undefined =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericButton))
+        .map(element => element.componentInstance as GenericButton)
+        .find(candidate => candidate.ariaLabel() === 'Volver a pendiente');
+
+    it('fits the actions in one line: going back to pending says it short, and names it whole', () => {
+      render(question({ reviewStatus: 'DISCARDED' }));
+      fixture.componentRef.setInput('contained', true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('article')?.classList.contains('contained')).toBe(true);
+      expect(host.querySelector('.actions')?.textContent).toContain('Deshacer');
+      expect(host.querySelector('.actions')?.textContent).not.toContain('Volver a pendiente');
+      expect(backToPending()).toBeDefined();
+    });
+
+    it('keeps the whole text in the list, where it fits', () => {
+      render(question({ reviewStatus: 'DISCARDED' }));
+
+      const actions = (fixture.nativeElement as HTMLElement).querySelector('.actions');
+      expect(actions?.textContent).toContain('Volver a pendiente');
+      expect(actions?.textContent).not.toContain('Deshacer');
+    });
+
+    it('adds no stop for the keyboard in the list, where nothing scrolls', () => {
+      render(question());
+
+      expect(body().classList.contains('contained')).toBe(false);
+      expect(body().hasAttribute('tabindex')).toBe(false);
+    });
+  });
+
   it('CA3 - without regenerations left, "Regenerar" is disabled and says why', () => {
     render(question({ regenerationsUsed: 3, regenerationsLeft: 0 }));
 
@@ -350,6 +447,39 @@ describe('DraftQuestionCardComponent (HU86)', () => {
       click('Deshacer');
 
       expect(actions).toEqual([{ kind: 'review', status: 'PENDING' }]);
+    });
+
+    it('undoes from the actions at the bottom, and picks the question from the top', () => {
+      render(approved());
+      fixture.componentRef.setInput('selectable', true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.header')?.textContent).not.toContain('Deshacer');
+      expect(host.querySelector('.footer .actions')?.textContent).toContain('Deshacer');
+      expect(host.querySelector('.header generic-checkbox')).not.toBeNull();
+    });
+
+    it('undoes on the line of the AI correction of an open question', () => {
+      render(question({ type: 'OPEN_ANSWER', options: undefined, reviewStatus: 'APPROVED' }));
+      fixture.componentRef.setInput('courseHasAi', true);
+      fixture.detectChanges();
+      const footer = (fixture.nativeElement as HTMLElement).querySelector('.footer');
+
+      expect(footer?.querySelector('generic-switch')).not.toBeNull();
+      expect(footer?.querySelector('.actions')?.textContent).toContain('Deshacer');
+    });
+
+    it('keeps the name of the check for assistive technology, with its text out of sight', () => {
+      render(approved());
+      fixture.componentRef.setInput('selectable', true);
+      fixture.detectChanges();
+      const check = (fixture.nativeElement as HTMLElement).querySelector(
+        '.header generic-checkbox',
+      );
+
+      expect(check?.classList.contains('select')).toBe(true);
+      expect(check?.querySelector('label')?.textContent).toContain('Seleccionar la pregunta 2');
     });
 
     it('stays whole while the page asks to look at it', () => {
