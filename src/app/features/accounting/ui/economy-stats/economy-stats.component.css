@@ -142,10 +142,14 @@
   font-size: var(--fs-micro);
 }
 
-/* A grow factor under 1 takes that share of the free room: the bar takes three quarters of it. */
+/*
+ * A grow factor under 1 takes that share of the free room: the bar takes three quarters of it,
+ * up to a cap, so on a wide cell it stays a short gauge next to the amounts.
+ */
 .xp-bar {
   flex: 0.75 1 0;
   min-width: 5rem;
+  max-width: 10rem;
 }
 
 /*
