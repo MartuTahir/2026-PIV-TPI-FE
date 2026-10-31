@@ -8,32 +8,28 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
 
 import {
   type GenericAchievementBadge,
   GenericButton,
-  GenericIcon,
   GenericInsigniaIcon,
   GenericModal,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
+import { BadgeNeonPanelComponent } from './badge-neon-panel.component';
 
 /**
  * Accessible badge-award celebration shared by the live event and the badges page fallback.
  * One badge gets the stage; several that piled up unseen are shown one at a time in a carousel.
- * In the 3D roadmap it is a game-style "achievement unlocked" panel: its own dialog (the kit's
- * modal cannot be framed like that), so it keeps focus inside and closes with Escape and on the
- * backdrop. Elsewhere it is the plain kit modal.
+ * In the 3D roadmap it is the game-style neon panel; elsewhere it is the plain kit modal.
  */
 @Component({
   selector: 'app-badge-celebration',
   imports: [
-    CdkTrapFocus,
+    BadgeNeonPanelComponent,
     GenericButton,
-    GenericIcon,
     GenericInsigniaIcon,
     GenericModal,
     OverlayFocusDirective,
@@ -51,8 +47,7 @@ export class BadgeCelebrationComponent {
   readonly openChange = output<boolean>();
   readonly viewBadges = output<void>();
 
-  /** Decorative sparks are hidden from assistive technology and reduced-motion users. */
-  protected readonly sparks = Array.from({ length: 14 }, (_, index) => index);
+  /** Decorative pieces are hidden from assistive technology and reduced-motion users. */
   protected readonly confetti = Array.from({ length: 18 }, (_, index) => index);
 
   protected readonly position = signal(0);
@@ -73,11 +68,6 @@ export class BadgeCelebrationComponent {
 
   protected close(): void {
     this.openChange.emit(false);
-  }
-
-  /** A click on the dim area closes it; a click inside the panel does not. */
-  protected onBackdrop(event: MouseEvent): void {
-    if (event.target === event.currentTarget) this.close();
   }
 
   protected go(step: number): void {
