@@ -11,6 +11,7 @@ export const challengeVariantsStub = () => ({
   rows: signal<ChallengeVariantRow[]>([]),
   baseRow: signal<ChallengeVariantRow | undefined>(undefined),
   isBaseSelected: signal(false),
+  isVariantSelected: signal(false),
   loadState: signal<VariantsLoadState>('idle'),
   creating: signal(false),
   retryingId: signal<string | null>(null),
@@ -18,6 +19,6 @@ export const challengeVariantsStub = () => ({
   focusRowId: signal<string | null>(null),
   select: (): void => undefined,
   reload: (): void => undefined,
-  createVariant: (): void => undefined,
+  createVariant: (_name?: string): void => undefined,
   retryVariant: (): void => undefined,
 });

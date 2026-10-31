@@ -123,6 +123,16 @@ describe('ChallengeVariantsService', () => {
       variants.select('variant-a');
 
       expect(variants.isBaseSelected()).toBe(false);
+      expect(variants.isVariantSelected()).toBe(true);
+    });
+
+    it('reports the base and an unselected editor as not being a variant', () => {
+      const variants = service();
+      expect(variants.isVariantSelected()).toBe(false);
+
+      variants.select(BASE_ID);
+
+      expect(variants.isVariantSelected()).toBe(false);
     });
 
     it('is idle until a challenge is selected, and sends no request', () => {
@@ -156,6 +166,32 @@ describe('ChallengeVariantsService', () => {
       expect(created?.provisioningStatus).toBe('PROVISIONING');
       expect(variants.focusRowId()).toBe('variant-new');
       expect(variants.creating()).toBe(false);
+    });
+
+    it('sends the trimmed name in the body and keeps it on the new row', () => {
+      const variants = service();
+      variants.select(BASE_ID);
+      getReply = () => of(statusBody('variant-new', 'PROVISIONING'));
+
+      variants.createVariant('  Con recursión ');
+
+      expect(calls[0]).toEqual({
+        method: 'POST',
+        path: variantsEndpoint(BASE_ID),
+        body: { name: 'Con recursión' },
+      });
+      expect(variants.rows().find(item => item.id === 'variant-new')?.name).toBe('Con recursión');
+    });
+
+    it('sends no body for a blank name', () => {
+      const variants = service();
+      variants.select(BASE_ID);
+      getReply = () => of(statusBody('variant-new', 'PROVISIONING'));
+
+      variants.createVariant('   ');
+
+      expect(calls[0].body).toBeNull();
+      expect(variants.rows().find(item => item.id === 'variant-new')?.name).toBeNull();
     });
 
     it('maps a refused add to its kind and adds no row', () => {

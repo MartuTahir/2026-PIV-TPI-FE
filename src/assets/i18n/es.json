@@ -24376,6 +24376,14 @@
     },
     "add": "Agregar variante",
     "adding": "Agregando variante…",
+    "nameDialog": {
+      "title": "Nueva variante",
+      "subtitle": "Ponele un nombre para reconocerla enseguida.",
+      "label": "Nombre de la variante",
+      "hint": "Opcional. Si lo dejás vacío, se llama «Variante N».",
+      "placeholder": "Ej.: Con recursión",
+      "confirm": "Crear variante"
+    },
     "addBlocked": {
       "readOnly": "Solo lectura: tu rol en esta cohorte no permite agregar variantes.",
       "baseNotReady": "La base todavía se está creando. Vas a poder agregar variantes cuando esté lista.",
@@ -24383,7 +24391,12 @@
     },
     "provisioningTitle": "Creando variante",
     "provisioningBody": "La variante se está creando en segundo plano; podés seguir trabajando.",
-    "copyNotice": "Al editar una variante, el editor carga su repositorio real, que empieza con una copia de la base.",
+    "copyNotice": "Una variante empieza con una copia de la base y solo cambia su contenido: la forma de evaluar y los límites se configuran una vez, en la base, y valen para todas.",
+    "inherited": {
+      "title": "Esta es una variante",
+      "body": "Acá solo cambia el contenido. La forma de evaluar y los límites se heredan de la base y se configuran allá.",
+      "openBase": "Ir a la base"
+    },
     "edit": "Editar contenido",
     "editAria": "Editar el contenido de {{ label }}",
     "retry": "Reintentar",

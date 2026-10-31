@@ -10,6 +10,8 @@ export interface ChallengeVariant {
   readonly challengeId: string;
   /** Null only on a legacy row: the contract reads a missing status as READY. */
   readonly provisioningStatus: ChallengeProvisioningStatus | null;
+  /** Name the teacher gave the variant when adding it; absent on a variant added without one. */
+  readonly name?: string | null;
   /** ISO-8601 instant of the creation of the row. */
   readonly creationDatetime: string;
 }
@@ -23,12 +25,17 @@ export interface ChallengeVariantRow {
   readonly id: string;
   readonly isBase: boolean;
   readonly label: VariantLabel;
+  /** Name the teacher gave the variant, or null: the panel then falls back to its number. */
+  readonly name: string | null;
   /** Effective status: the polled one when there is one, otherwise the one the list reported. */
   readonly provisioningStatus: ChallengeProvisioningStatus;
   readonly creationDatetime: string;
   /** Whether a FAILED row may be retried, as the provisioning status endpoint says. */
   readonly retryable: boolean;
 }
+
+/** Longest name the panel accepts for a variant. */
+export const VARIANT_NAME_MAX_LENGTH = 60;
 
 /** Answer of `GET /challenges/{variant}/provisioning-status`, reduced to what the pool needs. */
 export interface VariantProvisioningDetail {

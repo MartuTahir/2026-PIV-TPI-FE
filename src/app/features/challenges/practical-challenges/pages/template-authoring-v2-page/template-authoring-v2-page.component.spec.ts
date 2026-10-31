@@ -97,6 +97,7 @@ import { CohortMembershipService } from '../../../../courses/data-access/cohort-
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
+import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
 import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
@@ -4370,6 +4371,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     canConfigureAutoGrading.set(true);
     const tabIdsWith = fixture.componentInstance.tabItems().map(tab => tab.id);
     expect(tabIdsWith).toEqual(['content', 'execution', 'rubric']);
+  });
+
+  it('hides the execution and rubric tabs in a variant, which inherits them from its base', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.baseRow.set({ id: 'base-1' } as ChallengeVariantRow);
+    variants.isVariantSelected.set(true);
+
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+    page.selectTab('rubric');
+    page.selectTab('execution');
+    expect(page.activeTab()).toBe('content');
+    expect(page.baseEditorLink()).toEqual(['/challenges/practical/edit', 'base-1']);
   });
 
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {

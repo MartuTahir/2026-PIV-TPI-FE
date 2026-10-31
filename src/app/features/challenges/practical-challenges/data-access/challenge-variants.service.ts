@@ -25,6 +25,7 @@ import {
 import {
   buildVariantRows,
   effectiveStatus,
+  normalizeVariantName,
   provisioningPollDelayMs,
   toProvisioningDetail,
   variantErrorKind,
@@ -94,6 +95,15 @@ export class ChallengeVariantsService {
     return base !== undefined && base.id === this.challengeId();
   });
 
+  /**
+   * Whether the selected challenge is a variant of another one: the pool is loaded and its base row
+   * is a different challenge. False while the pool loads, so nothing is hidden before it is known.
+   */
+  readonly isVariantSelected = computed(() => {
+    const base = this.baseRow();
+    return base !== undefined && base.id !== this.challengeId();
+  });
+
   /** Load state of the pool list for the panel. */
   readonly loadState = computed<VariantsLoadState>(() => {
     if (!this.challengeId()) return 'idle';
@@ -134,16 +144,20 @@ export class ChallengeVariantsService {
   /**
    * Adds a variant to the selected base. The backend answers 201 with the new variant still
    * PROVISIONING; the row appears at once and its status is polled until it settles.
+   * @param name optional name to identify the variant; no body is sent without one
    */
-  createVariant(): void {
+  createVariant(name?: string): void {
     const baseId = this.challengeId();
     if (!baseId || this.creating()) return;
     this.creating.set(true);
     this.actionError.set(null);
+    const variantName = normalizeVariantName(name);
     this.httpService
-      .post<PracticalChallengeResponse, null>(variantsEndpoint(baseId), null, {
-        context: quietContext(),
-      })
+      .post<PracticalChallengeResponse, { name: string } | null>(
+        variantsEndpoint(baseId),
+        variantName ? { name: variantName } : null,
+        { context: quietContext() },
+      )
       .subscribe({
         next: created => {
           if (baseId !== this.challengeId()) return;
@@ -154,6 +168,7 @@ export class ChallengeVariantsService {
               id: created.id,
               challengeId: baseId,
               provisioningStatus: 'PROVISIONING',
+              name: variantName,
               creationDatetime: new Date().toISOString(),
             },
           ]);

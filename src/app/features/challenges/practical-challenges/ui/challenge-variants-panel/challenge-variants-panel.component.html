@@ -32,7 +32,7 @@
           type="button"
           [disabled]="addBlock() !== null || creating()"
           [ariaDescribedBy]="addBlock() ? 'variants-add-reason' : null"
-          (click)="addRequested.emit()"
+          (click)="openNameDialog()"
         >
           {{ addLabel() }}
         </generic-button>
@@ -40,6 +40,33 @@
           <p id="variants-add-reason" class="variants-reason">{{ addBlockText() }}</p>
         }
       </div>
+
+      <generic-modal
+        size="sm"
+        [open]="nameDialogOpen()"
+        [title]="'challengeVariants.nameDialog.title' | t"
+        [subtitle]="'challengeVariants.nameDialog.subtitle' | t"
+        (closed)="closeNameDialog()"
+      >
+        <!-- Enter in the field confirms; the visible action lives in the modal footer. -->
+        <generic-input
+          [label]="'challengeVariants.nameDialog.label' | t"
+          [hint]="'challengeVariants.nameDialog.hint' | t"
+          [placeholder]="'challengeVariants.nameDialog.placeholder' | t"
+          [maxlength]="nameMaxLength"
+          [value]="draftName()"
+          (valueChange)="draftName.set($event)"
+          (keydown.enter)="$event.preventDefault(); confirmAdd()"
+        />
+        <div footer class="variants-dialog-actions">
+          <generic-button variant="ghost" type="button" (click)="closeNameDialog()">
+            {{ 'common.actions.cancel' | t }}
+          </generic-button>
+          <generic-button variant="primary" type="button" (click)="confirmAdd()">
+            {{ 'challengeVariants.nameDialog.confirm' | t }}
+          </generic-button>
+        </div>
+      </generic-modal>
 
       @if (hasProvisioning()) {
         <div class="variants-status" role="status" aria-live="polite">

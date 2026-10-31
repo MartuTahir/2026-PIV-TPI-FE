@@ -174,6 +174,18 @@ describe('challenge variants rules', () => {
       expect(rows[2].label).toEqual({ kind: 'variant', number: 2 });
     });
 
+    it('carries the name of a named variant and trims it, null when missing or blank', () => {
+      const named: ChallengeVariant[] = [
+        POOL[0],
+        { ...POOL[1], name: '  Con recursión ' },
+        { ...POOL[2], name: '   ' },
+      ];
+
+      const rows = buildVariantRows(named, new Map());
+
+      expect(rows.map(item => item.name)).toEqual([null, 'Con recursión', null]);
+    });
+
     it('is retryable only when the status read says so', () => {
       const details = new Map<string, VariantProvisioningDetail>([
         ['variant-b', { status: 'FAILED', retryable: true, errorCode: 'x' }],

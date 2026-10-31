@@ -53,6 +53,16 @@ export function variantLabel(
 }
 
 /**
+ * A variant name as it is stored and shown: trimmed, with an empty or missing one meaning "no name".
+ * @param name the name typed by the teacher or read from the backend
+ * @returns the trimmed name, or null when there is none
+ */
+export const normalizeVariantName = (name: string | null | undefined): string | null => {
+  const trimmed = name?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
+};
+
+/**
  * Why a variant cannot be added right now, checked in this order: the permission, then the kind of
  * challenge, then the base. A missing base status is READY.
  * @param input what the page knows about the base and the caller
@@ -144,6 +154,7 @@ export function buildVariantRows(
       id: row.id,
       isBase: isBaseRow(row),
       label: variantLabel(row, rows),
+      name: normalizeVariantName(row.name),
       provisioningStatus: detail?.status ?? effectiveStatus(row.provisioningStatus),
       creationDatetime: row.creationDatetime,
       retryable: detail?.retryable ?? false,

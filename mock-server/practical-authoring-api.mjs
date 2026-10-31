@@ -212,6 +212,7 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       id: row.id,
       challenge_id: base.id,
       provisioning_status: statusOf(row),
+      name: row.name ?? null,
       creation_datetime: new Date(row.createdAt).toISOString(),
     }));
   };
@@ -370,7 +371,8 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       );
       return;
     }
-    res.status(201).json(detail(addVariant(state)));
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    res.status(201).json(detail(addVariant(state, name ? { name } : {})));
   });
 
   app.get(`${BASE}/challenges/:id/provisioning-status`, (req, res) => {

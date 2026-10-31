@@ -7,6 +7,7 @@ import {
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -15,6 +16,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericInput,
+  GenericModal,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -31,6 +34,7 @@ import { ChallengeProvisioningStatus } from '../../data-access/challenge-authori
 import {
   AddVariantBlock,
   ChallengeVariantRow,
+  VARIANT_NAME_MAX_LENGTH,
   VariantErrorKind,
   VariantsLoadState,
 } from '../../data-access/challenge-variants.models';
@@ -79,6 +83,8 @@ interface VariantTableRow extends GenericTableRow {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericInput,
+    GenericModal,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -109,13 +115,19 @@ export class ChallengeVariantsPanelComponent {
   /** Whether the page lets this teacher recalculate grades: the READY rows then offer the action. */
   readonly canRecalculate = input(false);
 
-  readonly addRequested = output<void>();
+  /** The teacher confirmed the add dialog; the name is trimmed and empty when none was typed. */
+  readonly addRequested = output<string>();
   readonly retryRequested = output<string>();
   readonly reloadRequested = output<void>();
   /** A READY row asked to recalculate its grades; the page opens the recalculation screen for its id. */
   readonly recalculateRequested = output<string>();
 
   readonly pageSize = TABLE_PAGE_SIZE;
+  readonly nameMaxLength = VARIANT_NAME_MAX_LENGTH;
+
+  /** Whether the dialog that asks for the new variant's name is open. */
+  readonly nameDialogOpen = signal(false);
+  readonly draftName = signal('');
 
   readonly hasProvisioning = computed(() =>
     this.rows().some(row => row.provisioningStatus === 'PROVISIONING'),
@@ -153,7 +165,8 @@ export class ChallengeVariantsPanelComponent {
       const label =
         row.label.kind === 'base'
           ? this.i18n.t('challengeVariants.base')
-          : this.i18n.t('challengeVariants.variantNumber', { number: row.label.number });
+          : (row.name ??
+            this.i18n.t('challengeVariants.variantNumber', { number: row.label.number }));
       return {
         id: row.id,
         label,
@@ -178,6 +191,22 @@ export class ChallengeVariantsPanelComponent {
     if (!id) return;
     this.host.nativeElement.querySelector<HTMLElement>(`[data-variant-focus="${id}"]`)?.focus();
   });
+
+  /** Opens the dialog with an empty name. */
+  openNameDialog(): void {
+    this.draftName.set('');
+    this.nameDialogOpen.set(true);
+  }
+
+  closeNameDialog(): void {
+    this.nameDialogOpen.set(false);
+  }
+
+  /** Emits the add request with the typed name and closes the dialog. */
+  confirmAdd(): void {
+    this.addRequested.emit(this.draftName().trim());
+    this.nameDialogOpen.set(false);
+  }
 
   /** Tone of the status badge: the state is also in the text, so colour only reinforces it. */
   badgeTone(status: unknown): Tone {

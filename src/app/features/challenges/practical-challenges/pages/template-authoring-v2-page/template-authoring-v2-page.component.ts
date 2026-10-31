@@ -17,7 +17,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import {
   catchError,
@@ -275,6 +275,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    RouterLink,
     GenericBadge,
     GenericDisclosure,
     GenericPageLoading,
@@ -647,6 +648,16 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           />
         </header>
         <tpi-retest-notice [challengeId]="challengeId()" />
+        @if (inheritsEvaluation()) {
+          <generic-callout tone="info" [title]="'challengeVariants.inherited.title' | t">
+            <p>{{ 'challengeVariants.inherited.body' | t }}</p>
+            @if (baseEditorLink(); as link) {
+              <a genericButton variant="link" size="sm" [routerLink]="link">
+                {{ 'challengeVariants.inherited.openBase' | t }}
+              </a>
+            }
+          </generic-callout>
+        }
         @if (saveError(); as error) {
           <generic-callout
             role="alert"
@@ -1158,7 +1169,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             </generic-disclosure>
           }
         </div>
-        @if (permissions.can('configureAutoGrading')) {
+        @if (executionTabVisible()) {
           <section
             class="tab-panel execution-panel"
             role="tabpanel"
@@ -1201,14 +1212,14 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [actionError]="variants.actionError()"
               [focusRowId]="variants.focusRowId()"
               [canRecalculate]="variantsRecalculateAllowed()"
-              (addRequested)="variants.createVariant()"
+              (addRequested)="variants.createVariant($event)"
               (retryRequested)="variants.retryVariant($event)"
               (reloadRequested)="variants.reload()"
               (recalculateRequested)="openGradeRecalculation($event)"
             />
           </section>
         }
-        @if (rubricVisited()) {
+        @if (rubricVisited() && !inheritsEvaluation()) {
           <section
             class="tab-panel rubric-panel"
             role="tabpanel"
@@ -1487,12 +1498,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.previewTabEnabled()) {
       tabs.push({ id: 'preview', label: this.i18n.t('practicalAuthoringV2.statementPreviewTab') });
     }
-    if (this.permissions.can('configureAutoGrading')) {
+    if (this.executionTabVisible()) {
       tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
     }
-    tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    if (!this.inheritsEvaluation()) {
+      tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    }
     return tabs;
   });
+
+  /**
+   * A variant only changes the content: its evaluation (rubric) and its limits are the base's, so
+   * the editor of a variant hides those tabs.
+   */
+  readonly inheritsEvaluation = computed(() => this.variants.isVariantSelected());
+  /** Where the evaluation of a variant is configured: the editor of its base. */
+  readonly baseEditorLink = computed(() => {
+    const base = this.variants.baseRow();
+    return base ? ['/challenges/practical/edit', base.id] : null;
+  });
+  readonly executionTabVisible = computed(
+    () => this.permissions.can('configureAutoGrading') && !this.inheritsEvaluation(),
+  );
 
   /** Variant pool flag: the variants tab exists only when it is on. */
   private readonly variantsFlag = inject(CHALLENGE_VARIANTS_ENABLED);
@@ -3731,11 +3758,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric') {
+    if (id === 'content' || (id === 'rubric' && !this.inheritsEvaluation())) {
       this.activeTab.set(id);
     } else if (id === 'preview' && this.previewTabEnabled()) {
       this.activeTab.set(id);
-    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+    } else if (id === 'execution' && this.executionTabVisible()) {
       this.activeTab.set(id);
     } else if (id === 'variants' && this.variantsTabVisible()) {
       this.activeTab.set(id);

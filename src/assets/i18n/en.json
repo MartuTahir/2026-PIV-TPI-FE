@@ -24376,6 +24376,14 @@
     },
     "add": "Add variant",
     "adding": "Adding variant…",
+    "nameDialog": {
+      "title": "New variant",
+      "subtitle": "Give it a name so you can tell it apart right away.",
+      "label": "Variant name",
+      "hint": "Optional. If you leave it empty, it is called “Variant N”.",
+      "placeholder": "E.g. With recursion",
+      "confirm": "Create variant"
+    },
     "addBlocked": {
       "readOnly": "Read only: your role in this cohort does not allow adding variants.",
       "baseNotReady": "The base is still being created. You can add variants once it is ready.",
@@ -24383,7 +24391,12 @@
     },
     "provisioningTitle": "Creating variant",
     "provisioningBody": "The variant is being created in the background; you can keep working.",
-    "copyNotice": "When you edit a variant, the editor loads its real repository, which starts as a copy of the base.",
+    "copyNotice": "A variant starts as a copy of the base and only changes its content: the grading and the limits are set once, in the base, and apply to all of them.",
+    "inherited": {
+      "title": "This is a variant",
+      "body": "Only the content changes here. The grading and the limits are inherited from the base and set there.",
+      "openBase": "Go to the base"
+    },
     "edit": "Edit content",
     "editAria": "Edit the content of {{ label }}",
     "retry": "Retry",

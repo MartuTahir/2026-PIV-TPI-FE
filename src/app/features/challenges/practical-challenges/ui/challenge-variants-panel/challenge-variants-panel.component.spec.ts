@@ -43,6 +43,7 @@ const BASE: ChallengeVariantRow = {
   id: 'challenge-1',
   isBase: true,
   label: { kind: 'base' },
+  name: null,
   provisioningStatus: 'READY',
   creationDatetime: '2026-10-30T12:00:00Z',
   retryable: false,
@@ -52,6 +53,7 @@ const READY_VARIANT: ChallengeVariantRow = {
   id: 'variant-a',
   isBase: false,
   label: { kind: 'variant', number: 1 },
+  name: null,
   provisioningStatus: 'READY',
   creationDatetime: '2026-10-30T12:05:00Z',
   retryable: false,
@@ -61,6 +63,7 @@ const FAILED_VARIANT: ChallengeVariantRow = {
   id: 'variant-b',
   isBase: false,
   label: { kind: 'variant', number: 2 },
+  name: null,
   provisioningStatus: 'FAILED',
   creationDatetime: '2026-10-30T12:10:00Z',
   retryable: true,
@@ -160,18 +163,62 @@ describe('ChallengeVariantsPanelComponent', () => {
     expect(host().textContent).toContain('Solo lectura.');
   });
 
-  it('emits an add request when adding is allowed, and shows the adding state while it runs', () => {
+  it('opens the name dialog instead of adding at once, and emits the typed name once confirmed', () => {
     mount({ addBlock: null });
     const requested = vi.fn();
     fixture.componentInstance.addRequested.subscribe(requested);
 
     button('Agregar variante')?.click();
-    expect(requested).toHaveBeenCalledTimes(1);
+    expect(requested).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.nameDialogOpen()).toBe(true);
+
+    fixture.componentInstance.draftName.set('  Con recursión ');
+    fixture.componentInstance.confirmAdd();
+
+    expect(requested).toHaveBeenCalledExactlyOnceWith('Con recursión');
+    expect(fixture.componentInstance.nameDialogOpen()).toBe(false);
+  });
+
+  it('emits an empty name when the dialog is confirmed without typing one', () => {
+    mount({ addBlock: null });
+    const requested = vi.fn();
+    fixture.componentInstance.addRequested.subscribe(requested);
+
+    fixture.componentInstance.openNameDialog();
+    fixture.componentInstance.confirmAdd();
+
+    expect(requested).toHaveBeenCalledExactlyOnceWith('');
+  });
+
+  it('starts every dialog with an empty name and cancelling emits nothing', () => {
+    mount({ addBlock: null });
+    const requested = vi.fn();
+    fixture.componentInstance.addRequested.subscribe(requested);
+
+    fixture.componentInstance.openNameDialog();
+    fixture.componentInstance.draftName.set('Borrador');
+    fixture.componentInstance.closeNameDialog();
+    fixture.componentInstance.openNameDialog();
+
+    expect(fixture.componentInstance.draftName()).toBe('');
+    expect(requested).not.toHaveBeenCalled();
+  });
+
+  it('shows the adding state while the request runs', () => {
+    mount({ addBlock: null });
 
     fixture.componentRef.setInput('creating', true);
     fixture.detectChanges();
     expect(button('Agregando variante')?.disabled).toBe(true);
     expect(host().querySelector('#variants-add-reason')).toBeNull();
+  });
+
+  it('shows the name of a named variant instead of its number', () => {
+    mount({ rows: [BASE, { ...READY_VARIANT, name: 'Con recursión' }] });
+
+    const text = host().textContent ?? '';
+    expect(text).toContain('Con recursión');
+    expect(text).not.toContain('Variante 1');
   });
 
   it('shows a provisioning notice in a polite status region while a row is being created', () => {
