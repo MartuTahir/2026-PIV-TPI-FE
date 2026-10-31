@@ -5,16 +5,20 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
@@ -791,6 +795,131 @@ describe('SectionResourcesContainerComponent', () => {
       fixture.componentInstance.onRepositoryFinished();
 
       expect(fixture.componentInstance.repositoryDrawerOpen()).toBe(false);
+    });
+  });
+  describe('exam modality of a boss node', () => {
+    const bossNode = {
+      id: 'node-boss',
+      name: 'Examen final',
+      type: 'boss',
+      challengeId: 'challenge-boss',
+    } as Activity;
+
+    /** The unit the boss belongs to, before the component reads it. */
+    function prepareBoss(): ChallengeAttemptService {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [bossNode],
+      });
+      fixture.destroy();
+      fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+      return TestBed.inject(ChallengeAttemptService);
+    }
+
+    function catalogOf(type: ChallengeCatalog['type']): ChallengeCatalog {
+      return { id: 'challenge-boss', status: 'PUBLISHED', currentVersion: 1, type };
+    }
+
+    /** The student left this exam's attempt while it was being created, so it opens directly. */
+    function pendingBoss(): ChallengeAttemptService {
+      const attempts = prepareBoss();
+      vi.spyOn(attempts, 'canReattach').mockReturnValue(true);
+      return attempts;
+    }
+
+    it('sends an exam without a pending attempt to its introduction, as an exam node', () => {
+      const attempts = prepareBoss();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const read = vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge');
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'challenges', 'challenge-boss', 'intro'],
+        {
+          queryParams: {
+            nodeId: 'node-boss',
+            nodeType: 'boss',
+            sectionId: 'unit-1',
+            livesPolicy: null,
+          },
+        },
+      );
+      // The introduction reads the modality the student is allowed to see: no staff read here.
+      expect(read).not.toHaveBeenCalled();
+      expect(attempts.open).not.toHaveBeenCalled();
+    });
+
+    it('does not mark the lives before the student decides to start from the introduction', () => {
+      prepareBoss();
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const mark = vi.spyOn(TestBed.inject(LivesNoticeService), 'markAttemptOpened');
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(mark).not.toHaveBeenCalled();
+    });
+
+    it('marks the lives when a pending exam attempt is re-entered directly', () => {
+      pendingBoss();
+      vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
+        of(catalogOf('THEORETICAL')),
+      );
+      const mark = vi.spyOn(TestBed.inject(LivesNoticeService), 'markAttemptOpened');
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(mark).toHaveBeenCalledTimes(1);
+      expect(mark.mock.calls[0].slice(0, 2)).toEqual(['cohort-1', 'unit-1']);
+    });
+
+    it('opens a pending theoretical exam with the theoretical screen', () => {
+      const attempts = pendingBoss();
+      vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
+        of(catalogOf('THEORETICAL')),
+      );
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(attempts.open).toHaveBeenCalledWith(
+        expect.objectContaining({ nodeType: 'theoretical-challenge', isExam: true }),
+      );
+    });
+
+    it('opens a pending practical exam with the practical screen, not the theoretical one', () => {
+      const attempts = pendingBoss();
+      const read = vi
+        .spyOn(TestBed.inject(ChallengesService), 'getChallenge')
+        .mockReturnValue(of(catalogOf('PRACTICAL')));
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(read).toHaveBeenCalledWith('challenge-boss', expect.anything());
+      expect(attempts.open).toHaveBeenCalledWith(
+        expect.objectContaining({ nodeType: 'practical-challenge', isExam: true }),
+      );
+    });
+
+    it('refuses to re-enter a pending exam when the modality cannot be read instead of guessing', () => {
+      const attempts = pendingBoss();
+      const toast = TestBed.inject(ToastService);
+      const warn = vi.spyOn(toast, 'error');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
+        throwError(() => new Error('403')),
+      );
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(attempts.open).not.toHaveBeenCalled();
+      expect(warn.mock.calls[0][0]).toContain('modalidad');
     });
   });
 });

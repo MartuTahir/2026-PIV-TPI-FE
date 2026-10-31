@@ -31,7 +31,6 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -145,53 +144,37 @@ export class ParameterCatalogPageComponent {
   ];
 
   /** Actions of every table row, in the three-dots menu. */
-  readonly rowActions = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'edit', label: 'Editar' },
-      { id: 'history', label: 'Historial' },
-      {
-        id: 'restore',
-        label: this.i18n.t('admin.backoffice.parameters.restore.actionLabel'),
-        danger: true,
-      },
-    ];
-  });
+  readonly rowActions: GenericMenuItem[] = [
+    { id: 'edit', label: 'Editar' },
+    { id: 'history', label: 'Historial' },
+    { id: 'delete', label: 'Eliminar', danger: true },
+  ];
 
   /**
    * Row menu entries computed per row:
    * - read-only sessions see all items disabled.
-   * - deprecated parameters disable edit and restore actions while keeping history accessible
-   *   (unreachable today: `GET /parameters` never returns DEPRECATED).
+   * - deprecated parameters disable edit and delete actions while keeping history accessible.
    */
   rowMenuFor(row: GenericTableRow): GenericMenuItem[] {
     const isReadOnly = this.isReadOnly();
     const isDeprecated = Boolean(row['isDeprecated']);
-    return this.rowActions().map(item => {
+    return this.rowActions.map(item => {
       if (isReadOnly) {
         return { ...item, disabled: true };
       }
-      if (isDeprecated && (item.id === 'edit' || item.id === 'restore')) {
+      if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
         return { ...item, disabled: true };
       }
       return item;
     });
   }
 
-  /** Menu of a parameter the registry does not hold yet: there is no stored value to edit. */
-  readonly missingRowMenuItems = computed<GenericMenuItem[]>(() =>
-    this.rowActions().map(item =>
-      item.id === 'edit' || this.isReadOnly() ? { ...item, disabled: true } : item,
-    ),
-  );
-
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
-   * (PAR-26 and PAR-27): they are shown there, not listed twice. None while the read failed:
-   * value() throws then, and the header reads this before the error branch.
+   * (PAR-26 and PAR-27): they are shown there, not listed twice.
    */
   private readonly registryParameters = computed(() =>
-    (valueOr(this.parametersResource, undefined) ?? []).filter(
+    (this.parametersResource.value() ?? []).filter(
       param => !PARAMETERS_EDITED_IN_SETTINGS.includes(param.key),
     ),
   );
@@ -252,20 +235,20 @@ export class ParameterCatalogPageComponent {
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
 
-  /** Parameter whose shared value is pending restore confirmation; null keeps the modal closed. */
-  readonly paramToRestore = signal<GlobalParameter | null>(null);
-  readonly isRestoring = signal(false);
-  readonly restoreError = signal<string | null>(null);
+  /** Parameter pending deletion confirmation; null keeps confirm modal closed. */
+  readonly paramToDelete = signal<GlobalParameter | null>(null);
+  readonly isDeleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
 
-  readonly restoreModalTitle = computed(() => {
-    const param = this.paramToRestore();
+  readonly deleteModalTitle = computed(() => {
+    const param = this.paramToDelete();
     return param
-      ? this.i18n.t('admin.backoffice.parameters.restore.modalTitle', { key: param.key })
+      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', { key: param.key })
       : '';
   });
 
-  readonly affectedMicroservicesForRestore = computed<string[]>(() => {
-    const param = this.paramToRestore();
+  readonly affectedMicroservicesForDelete = computed<string[]>(() => {
+    const param = this.paramToDelete();
     if (!param) return [];
     const rawServices: string[] = [];
     if (param.ownerMicroservice) {
@@ -348,16 +331,6 @@ export class ParameterCatalogPageComponent {
     return error ? parameterErrorMessage(error, this.i18n) : null;
   });
 
-  /**
-   * Keys of the reference parameters (`EXTERNAL_PARAMETERS`) the registry does not hold yet. They
-   * are listed so the admin knows they exist, but their front-end defaults are not real values:
-   * the table says there is no value in the registry and they cannot be edited.
-   */
-  readonly missingKeys = computed<ReadonlySet<string>>(() => {
-    const inRegistry = new Set(this.registryParameters().map(param => param.key));
-    return new Set(EXTERNAL_PARAMETERS.map(param => param.key).filter(key => !inRegistry.has(key)));
-  });
-
   readonly allParameters = computed<GlobalParameter[]>(() => {
     const combined = [...this.registryParameters()];
     // The backend holds the confirmed and candidate parameters; the static ones fill the gaps.
@@ -387,7 +360,6 @@ export class ParameterCatalogPageComponent {
       drift: param.drift ?? false,
       ownerMicroservice: param.ownerMicroservice ?? null,
       plannedLabel: this.plannedLabel(param.ownerMicroservice),
-      missing: this.missingKeys().has(param.key),
       status: param.status,
       isDeprecated: param.status === 'DEPRECATED',
     })),
@@ -416,8 +388,8 @@ export class ParameterCatalogPageComponent {
       opened = this.openEditByKey(key);
     } else if (action === 'history') {
       opened = this.viewHistory(key);
-    } else if (action === 'restore') {
-      opened = this.openRestoreConfirm(key);
+    } else if (action === 'delete') {
+      opened = this.openDeleteConfirm(key);
     }
     // An action that opened nothing must not leave a stale opener behind.
     if (opened) {
@@ -526,11 +498,10 @@ export class ParameterCatalogPageComponent {
    * Opens a parameter in the edit drawer. The drawers are modal, so no other one is open when
    * a row action runs.
    *
-   * @returns whether the drawer opened; a read-only role cannot open it, and a reference
-   *   parameter the registry does not hold yet has no stored value to edit.
+   * @returns whether the drawer opened; a read-only role cannot open it.
    */
   openEditModal(param: GlobalParameter): boolean {
-    if (this.isReadOnly() || this.missingKeys().has(param.key) || param.status === 'DEPRECATED') {
+    if (this.isReadOnly() || param.status === 'DEPRECATED') {
       return false;
     }
     this.historyKey.set(null);
@@ -557,7 +528,7 @@ export class ParameterCatalogPageComponent {
     this.selectedParamForEdit.set(null);
   }
 
-  openRestoreConfirm(key: string): boolean {
+  openDeleteConfirm(key: string): boolean {
     if (this.isReadOnly()) {
       return false;
     }
@@ -565,47 +536,46 @@ export class ParameterCatalogPageComponent {
     if (!param || param.status === 'DEPRECATED') {
       return false;
     }
-    this.restoreError.set(null);
-    this.paramToRestore.set(param);
+    this.deleteError.set(null);
+    this.paramToDelete.set(param);
     return true;
   }
 
-  cancelRestore(): void {
-    if (this.isRestoring()) {
+  cancelDelete(): void {
+    if (this.isDeleting()) {
       return;
     }
-    this.paramToRestore.set(null);
-    this.restoreError.set(null);
+    this.paramToDelete.set(null);
+    this.deleteError.set(null);
   }
 
-  confirmRestore(): void {
-    const param = this.paramToRestore();
-    if (!param || this.isReadOnly() || this.isRestoring()) {
+  confirmDelete(): void {
+    const param = this.paramToDelete();
+    if (!param || this.isReadOnly() || this.isDeleting()) {
       return;
     }
-    this.isRestoring.set(true);
-    this.restoreError.set(null);
+    this.isDeleting.set(true);
+    this.deleteError.set(null);
 
     this.mutationService
-      .restoreSharedValue(param.key)
+      .deleteParameter(param.key)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.isRestoring.set(false);
-          this.paramToRestore.set(null);
+          this.isDeleting.set(false);
+          this.paramToDelete.set(null);
           this.toast.success(
-            this.i18n.t('admin.backoffice.parameters.restore.successToast', {
+            this.i18n.t('admin.backoffice.parameters.delete.successToast', {
               key: param.key,
             }),
           );
           this.parametersResource.reload();
         },
         error: (error: unknown) => {
-          this.isRestoring.set(false);
-          this.restoreError.set(
+          this.isDeleting.set(false);
+          this.deleteError.set(
             parameterErrorMessage(error, this.i18n, {
-              403: 'admin.backoffice.parameters.restore.forbidden',
-              409: 'admin.backoffice.parameters.restore.noOverride',
+              403: 'admin.backoffice.parameters.delete.forbidden',
             }),
           );
         },
