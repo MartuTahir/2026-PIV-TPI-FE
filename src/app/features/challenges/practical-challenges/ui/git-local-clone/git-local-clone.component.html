@@ -1,19 +1,130 @@
-<generic-drawer [open]="open()" side="right" size="full" [title]="'gitLocalClone.title' | t" (openChange)="onOpenChange($event)">
+<generic-drawer
+  [open]="open()"
+  (openChange)="onOpenChange($event)"
+  side="right"
+  size="xl"
+  [dismissable]="!loading()"
+  [title]="'gitLocalClone.title' | t"
+  [subtitle]="'gitLocalClone.subtitle' | t"
+  [closeLabel]="'common.actions.close' | t"
+>
   <div class="content">
     @if (!authorization()) {
-      <generic-input [label]="'gitLocalClone.deviceLabel' | t" [value]="deviceLabel()" (valueChange)="deviceLabel.set($event)" />
-      <generic-button variant="primary" [disabled]="!available() || !deviceLabel().trim() || loading()" (click)="submit()">{{ (loading() ? 'gitLocalClone.generating' : 'gitLocalClone.generate') | t }}</generic-button>
+      <form class="generate" data-testid="generate-form" (submit)="onSubmit($event)">
+        <generic-input
+          [label]="'gitLocalClone.deviceLabel' | t"
+          [hint]="'gitLocalClone.deviceHint' | t"
+          [value]="deviceLabel()"
+          (valueChange)="setDeviceLabel($event)"
+          [required]="true"
+          [disabled]="loading()"
+          autocomplete="off"
+        />
+        <generic-button type="submit" variant="primary" [disabled]="!canGenerate()">
+          {{ (loading() ? 'gitLocalClone.generating' : 'gitLocalClone.generate') | t }}
+        </generic-button>
+      </form>
+      @if (!ready()) {
+        <generic-callout tone="info" [title]="'gitLocalClone.notReadyTitle' | t">
+          <p class="hint">{{ 'gitLocalClone.notReadyBody' | t }}</p>
+        </generic-callout>
+      } @else if (!canWrite()) {
+        <generic-callout tone="warning" [title]="'gitLocalClone.noPermissionTitle' | t">
+          <p class="hint">{{ 'gitLocalClone.noPermissionBody' | t }}</p>
+        </generic-callout>
+      }
     } @else {
-      <generic-select [label]="'gitLocalClone.platform' | t" [options]="options" [value]="platform()" (valueChange)="platform.set($event === 'bash' ? 'bash' : 'windows')" />
-      <generic-tabs [items]="tabs" [activeId]="tab()" (activeIdChange)="tab.set($event === 'long' ? 'long' : 'short')" />
-      @if (command(); as value) { <pre class="command" tabindex="0" [attr.aria-label]="'gitLocalClone.commandLabel' | t">{{ tab() === 'short' ? value : (platform() === 'windows' ? (authorization()?.command || value) : (authorization()?.bash_command || value)) }}</pre> }
-      @else { <generic-callout tone="warning" [title]="'gitLocalClone.noCommand' | t" /> }
-      <p class="explanation">{{ 'gitLocalClone.explanation' | t }}</p>
-      <generic-button variant="secondary" [disabled]="!command()" (click)="copy()">{{ 'gitLocalClone.copy' | t }}</generic-button>
-      @if (feedback() === 'success') { <p role="status" aria-live="polite">{{ 'gitLocalClone.copied' | t }}</p> }
-      @if (feedback() === 'error') { <generic-callout tone="danger" [title]="'gitLocalClone.copyError' | t" /> }
-      @if (authorization()?.expires_at) { <p>{{ 'gitLocalClone.expires' | t: { expiresAt: authorization()?.expires_at } }}</p> }
+      <div class="status-row">
+        @if (deviceLabel().trim()) {
+          <p class="meta">{{ 'gitLocalClone.device' | t: { device: deviceLabel().trim() } }}</p>
+        }
+        <generic-badge [tone]="statusTone()">{{ statusLabel() }}</generic-badge>
+        @if (authorization()?.expires_at; as expiresAt) {
+          <p class="meta">
+            {{ 'gitLocalClone.expires' | t: { expiresAt: (expiresAt | localDateTime) } }}
+          </p>
+        }
+      </div>
+
+      <div class="controls">
+        <generic-select
+          [label]="'gitLocalClone.platform' | t"
+          [options]="options()"
+          [value]="platform()"
+          (valueChange)="setPlatform($event)"
+        />
+        <generic-tabs
+          #formatTabs
+          [tabs]="tabs()"
+          [activeId]="tab()"
+          (activeIdChange)="setTab($event)"
+        />
+        <section
+          class="panel"
+          role="tabpanel"
+          tabindex="0"
+          [id]="formatTabs.panelId(tab())"
+          [attr.aria-labelledby]="formatTabs.tabId(tab())"
+        >
+          @if (command(); as value) {
+            <pre class="command" data-testid="command">{{ value }}</pre>
+            <div class="actions">
+              <generic-button
+                data-testid="copy"
+                variant="secondary"
+                [disabled]="loading()"
+                (click)="copy()"
+              >
+                {{ 'gitLocalClone.copy' | t }}
+              </generic-button>
+            </div>
+            <p class="hint">{{ 'gitLocalClone.securityHint' | t }}</p>
+          } @else {
+            <generic-callout tone="warning" [title]="'gitLocalClone.noCommand' | t">
+              <p class="hint">{{ 'gitLocalClone.noCommandBody' | t }}</p>
+            </generic-callout>
+          }
+          @if (feedback() === 'success') {
+            <p class="hint" role="status" aria-live="polite" data-testid="copy-status">
+              {{ 'gitLocalClone.copied' | t }}
+            </p>
+          }
+          @if (feedback() === 'error') {
+            <generic-callout tone="danger" [title]="'gitLocalClone.copyError' | t">
+              <p class="hint">{{ 'gitLocalClone.copyErrorBody' | t }}</p>
+            </generic-callout>
+          }
+        </section>
+      </div>
+
+      <generic-disclosure
+        class="explanation-block"
+        [title]="'gitLocalClone.explanationTitle' | t"
+        [open]="true"
+      >
+        <ul class="explanation-parts">
+          <li>{{ 'gitLocalClone.parts.url' | t }}</li>
+          <li>{{ 'gitLocalClone.parts.transport' | t }}</li>
+          <li>{{ 'gitLocalClone.parts.pipe' | t }}</li>
+          <li>{{ 'gitLocalClone.parts.execute' | t }}</li>
+          <li>{{ 'gitLocalClone.parts.bootstrap' | t }}</li>
+        </ul>
+      </generic-disclosure>
     }
-    @if (error(); as message) { <generic-callout tone="danger" [title]="'gitLocalClone.error' | t">{{ message }}</generic-callout> }
+
+    @if (error(); as message) {
+      <generic-callout tone="danger" [title]="'gitLocalClone.error' | t">
+        <p class="hint">{{ message }}</p>
+        <generic-button
+          action
+          data-testid="retry"
+          variant="secondary"
+          [disabled]="loading()"
+          (click)="retry.emit()"
+        >
+          {{ 'gitLocalClone.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
   </div>
 </generic-drawer>

@@ -32078,12 +32078,13 @@
   "gitLocalClone": {
     "title": "Clone on my PC",
     "deviceLabel": "Device name",
+    "deviceHint": "It helps you recognise this access in the device list.",
     "platform": "Operating system",
     "generate": "Generate command",
     "generating": "Generating…",
     "copy": "Copy command",
-    "commandLabel": "Command to copy",
     "noCommand": "No command is available yet.",
+    "noCommandBody": "Generate the command again or choose another operating system.",
     "expires": "Expires: {{ expiresAt }}",
     "error": "Could not generate the command",
     "tabs": {
@@ -32092,8 +32093,11 @@
     },
     "windows": "Windows PowerShell",
     "bash": "macOS / Linux (Bash)",
-    "explanation": "Use the full command only in your terminal. The ephemeral script configures access and expires with the authorization.",
     "copied": "Command copied.",
-    "copyError": "Could not copy the command."
+    "copyError": "Could not copy the command.",
+    "copyErrorBody": "Check your browser permissions or copy the text by hand.",
+    "securityHint": "Do not share this command: it grants repository access until it expires.",
+    "unavailableTitle": "You cannot generate the command yet",
+    "unavailableBody": "The environment must be ready and you need permission to write to the repository."
   }
 }
