@@ -297,8 +297,32 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('No encontramos esta meta');
   });
 
-  it('shows other errors with a retry button', () => {
+  it('keeps the goal on screen when a reload fails while a contribution is followed', () => {
     error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+
+    expect(text()).toContain(baseGoal.title);
+    expect(text()).not.toContain('No pudimos cargar la meta');
+    expect(fixture.componentInstance.goal()?.goalId).toBe(baseGoal.goalId);
+  });
+
+  it('goes back to showing the goal once the reload answers again', () => {
+    error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    error.set(undefined);
+    show({ confirmedAmount: 700 });
+
+    expect(fixture.componentInstance.goal()?.confirmedAmount).toBe(700);
+  });
+
+  it('shows other errors with a retry button when the first load fails', () => {
+    fixture.destroy();
+    hasValue.set(false);
+    value.set(undefined);
+    error.set(new HttpErrorResponse({ status: 500 }));
+    fixture = TestBed.createComponent(GoalDetailStudentPageComponent);
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+    fixture.componentRef.setInput('goalId', '10');
     fixture.detectChanges();
     expect(text()).toContain('No pudimos cargar la meta');
     native().querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
