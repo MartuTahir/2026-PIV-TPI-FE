@@ -1464,6 +1464,31 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
     });
   });
 
+  it('does not offer the challenge the node lost in the list to pick from', async () => {
+    await openArchived();
+    fixture.componentRef.setInput('challengePool', {
+      ...CHALLENGE_POOL,
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          ...CHALLENGE_POOL.PRACTICAL.challenges,
+          {
+            challengeId: 'challenge-archived',
+            type: 'PRACTICAL',
+            title: 'Desafío de Funciones',
+            difficulty: 'MEDIUM',
+            authorId: 'author-1',
+          },
+        ],
+      },
+    });
+    fixture.detectChanges();
+
+    const offered = component.filteredChallenges().map(challenge => challenge.challengeId);
+    expect(offered).not.toContain('challenge-archived');
+    expect(offered).toContain('11111111-1111-1111-1111-111111111111');
+  });
+
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
     component.activeTab.set('availability');
@@ -2280,5 +2305,51 @@ describe('EntityEditorDialogComponent — quiz questions of the chosen theoretic
 
     expect(component.chosenQuizEdit()).toBeNull();
     expect(actions()).toContain(es.entityEditor.challengeSummary.edit);
+  });
+});
+
+describe('EntityEditorDialogComponent — challenge created notice', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function openWithNotice(createdNotice = true): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Desafío de Bucles');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', '11111111-1111-1111-1111-111111111111');
+    fixture.componentRef.setInput('initialChallengeCreatedNotice', createdNotice);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('renders the created notice callout and announces it when opened with initialChallengeCreatedNotice', async () => {
+    await openWithNotice(true);
+    expect(text()).toContain('Desafío creado correctamente');
+    expect(text()).toContain(
+      'El desafío fue creado con éxito y quedó seleccionado para esta actividad.',
+    );
+    expect(component.liveNotice()).toContain('Desafío creado correctamente');
+  });
+
+  it('drops the notice when selecting a different challenge', async () => {
+    await openWithNotice(true);
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    expect(component.challengeCreatedNotice()).toBe(false);
+    expect(text()).not.toContain('Desafío creado correctamente');
   });
 });

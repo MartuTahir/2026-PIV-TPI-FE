@@ -695,6 +695,38 @@
     "authErrorBody": "You do not have permission to view these attempts or your session has expired. Please sign in again.",
     "relogin": "Sign in"
   },
+  "practicalEnvironment": {
+    "open": "IDE",
+    "tooltip": "Install the IDE to solve this course's practical challenges.",
+    "title": "Practical environment",
+    "subtitle": "The IDE for practical challenges is downloaded as a Docker image. It is the same image for every challenge in the course.",
+    "tabs": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    },
+    "prerequisitesTitle": "Before you start",
+    "prerequisites": {
+      "windowsDocker": "Docker Desktop installed with the WSL 2 backend, and running.",
+      "windowsTerminal": "A PowerShell terminal.",
+      "macDocker": "Docker Desktop installed and running.",
+      "macAppleSilicon": "On Apple Silicon, enable linux/amd64 image emulation in Docker Desktop.",
+      "linuxDocker": "Docker Engine installed and running.",
+      "linuxGroup": "Your user has to be in the docker group, or run the command with sudo."
+    },
+    "steps": "Paste it in the terminal and wait for it to finish: the first time may take a few minutes.",
+    "terminal": {
+      "powershell": "PowerShell",
+      "terminal": "Terminal"
+    },
+    "version": "Version pinned by digest: {{ image }} · {{ digest }}",
+    "copyFailed": "We could not copy the command. Select it and copy it by hand.",
+    "missingTitle": "The environment image is not published yet",
+    "missingBody": "The teaching team has not published the IDE image yet. Ask them before trying a practical challenge.",
+    "localImageBody": "The configured image is already on this computer: there is nothing to download.",
+    "errorTitle": "We could not read the environment",
+    "errorBody": "Something went wrong for a moment. Check your connection and try again."
+  },
   "practicalReview": {
     "sql": {
       "loading": "Loading the submitted query…",
@@ -1427,13 +1459,16 @@
     "viewSubtitle": "Review this challenge without changing it.",
     "viewNoticeTitle": "Read only",
     "viewNotice": "The challenge details cannot be changed from this view.",
+    "archivedTitle": "This challenge was retired",
+    "archivedDescription": "It is no longer available, so its data is not shown. The submissions it had are kept.",
+    "archivedBack": "Back",
     "editError": "We couldn't save the challenge changes",
     "definition": "Challenge information",
     "settings": "Settings",
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
-    "backToCatalog": "Back to catalog",
     "backToCourse": "Back to course",
+    "courseCrumb": "Course",
     "backToList": "Back to list",
     "close": "Close",
     "cancel": "Cancel",
@@ -5244,7 +5279,111 @@
     "missing": "{{ xp }} XP left to level {{ next }}",
     "missingOne": "1 XP left to level {{ next }}"
   },
+  "quizHistory": {
+    "title": "Quiz history",
+    "action": "History",
+    "loading": "Loading history",
+    "loadFailed": "Could not load the history",
+    "retry": "Retry",
+    "empty": "No changes have been recorded yet",
+    "version": "Version {{ number }}",
+    "actor": "Changed by: {{ actor }} · role: {{ role }}",
+    "actorNoRole": "Changed by: {{ actor }}",
+    "actorUnknown": "A course teacher",
+    "roles": {
+      "PROFESSOR": "Professor",
+      "GESTOR": "Manager"
+    },
+    "pointChange": "Question {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "and {{ count }} more questions",
+    "createDetail": "The quiz was created with {{ count }} questions.",
+    "createDetailOne": "The quiz was created with 1 question.",
+    "questionsAdded": "{{ count }} questions were added; there are now {{ total }}.",
+    "questionsAddedOne": "1 question was added; there are now {{ total }}.",
+    "questionsRemoved": "{{ count }} questions were removed; there are now {{ total }}.",
+    "questionsRemovedOne": "1 question was removed; there are now {{ total }}.",
+    "questionsSameCount": "The order changed or a question was replaced; there are {{ count }}.",
+    "textDetail": "The text of {{ count }} questions was edited.",
+    "textDetailOne": "The text of 1 question was edited.",
+    "configDetail": "Settings: {{ changes }}.",
+    "restoreDetail": "Version {{ number }} was restored.",
+    "restoreDetailUnknown": "An earlier version was restored.",
+    "config": {
+      "yes": "yes",
+      "no": "no",
+      "fields": {
+        "gradeScale": "Grade scale",
+        "quizMode": "Mode",
+        "presentationMode": "View",
+        "navigation": "Navigation",
+        "levelKind": "Level shape",
+        "shuffleQuestions": "Random order"
+      },
+      "values": {
+        "STANDARD": "Classic",
+        "WIZARD": "Wizard",
+        "CLASSIC": "Classic",
+        "ARCADE": "Arcade",
+        "FREE": "Free",
+        "FORWARD_ONLY": "Sequential",
+        "WALKWAY": "Walkway",
+        "TOWER": "Tower"
+      }
+    },
+    "viewVersion": "View this version",
+    "restore": "Restore this version",
+    "confirmTitle": "Restore version",
+    "confirmMessage": "A new version will be created from version {{ number }}. Earlier submissions will keep their version.",
+    "cancel": "Cancel",
+    "actionFailed": "The action could not be completed",
+    "restoreFailed": "Could not restore this version. Reload the history and try again.",
+    "deactivated": "The challenge was permanently deactivated.",
+    "pointsDetail": "Scores changed; {{ count }} submissions were queued for recalculation.",
+    "questionDetail": "The quiz now has {{ count }} questions.",
+    "changeDetail": "The quiz was changed.",
+    "operations": {
+      "CREATE": "Created",
+      "EDIT_QUESTIONS": "Questions changed",
+      "EDIT_QUESTION_TEXT": "Question edited",
+      "EDIT_POINTS": "Scores changed",
+      "EDIT_CONFIG": "Settings changed",
+      "RESTORE": "Restored",
+      "DEACTIVATE": "Permanently deactivated"
+    }
+  },
   "myQuiz": {
+    "readOnly": {
+      "title": "Read-only quiz",
+      "description": "You can view this version and its history, but cannot change the challenge."
+    },
+    "deactivation": {
+      "action": "Deactivate",
+      "blockedTitle": "Cannot deactivate",
+      "blocked": "There are {{ open }} active attempts, {{ corrections }} pending corrections and {{ appeals }} pending appeals. Resolve them before continuing.",
+      "reasons": {
+        "OPEN_ATTEMPTS": "There are {{ count }} active attempts.",
+        "PENDING_CORRECTIONS": "There are {{ count }} pending corrections.",
+        "PENDING_APPEALS": "There are {{ count }} pending appeals.",
+        "DEACTIVATED": "This challenge was already deactivated.",
+        "UNKNOWN": "This challenge cannot be deactivated now. Try again later."
+      },
+      "checkFailed": "Could not check whether this challenge can be deactivated. Retry.",
+      "confirmTitle": "Deactivate challenge",
+      "confirmMessage": "Deactivation is permanent. Existing submissions remain, but no new attempts can start.",
+      "confirm": "Deactivate permanently",
+      "cancel": "Cancel",
+      "failed": "Could not deactivate the challenge. Retry."
+    },
+    "conflicts": {
+      "title": "Scores to rectify",
+      "points": "Current score: {{ obtained }}. New maximum: {{ max }}.",
+      "rectify": "Rectify",
+      "newPoints": "New score (maximum {{ max }})",
+      "reason": "Reason for rectification",
+      "save": "Save rectification",
+      "invalid": "Enter a valid score within the maximum and explain the reason.",
+      "failed": "Could not rectify this answer. Retry."
+    },
     "composer": {
       "lockShort": "Fix",
       "unlockShort": "Release",
@@ -5393,7 +5532,7 @@
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
-      "backToCatalog": "Back to the challenges",
+      "backToChallenge": "Back to challenge editing",
       "submittedCount": "This quiz has {{ count }} submissions.",
       "submittedCountOne": "This quiz has 1 submission.",
       "openCount": "{{ count }} open attempts keep the questions and points they started with.",
@@ -6343,7 +6482,14 @@
       "chestsDescription": "Open chests with your coins and find out which items you get.",
       "comingSoon": "Coming soon",
       "viewGoals": "View goals",
-      "viewAuctions": "View auctions"
+      "viewAuctions": "View auctions",
+      "viewChests": "View chests",
+      "loading": "Loading…",
+      "closes": "Closes {{ date }}",
+      "auctionBid": "Current bid: {{ amount }}",
+      "auctionBase": "From {{ amount }}",
+      "goalProgress": "{{ confirmed }} of {{ target }} ({{ percent }}%)",
+      "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
       "title": "Course auctions",
@@ -15117,21 +15263,21 @@
     "carousel": {}
   },
   "challengePool": {
-    "label": "Engine challenge",
+    "label": "Challenge",
     "placeholder": "Pick the challenge…",
-    "loading": "Loading the Engine challenges",
+    "loading": "Loading the challenges",
     "errorTitle": "The challenges could not be loaded",
     "errorKeep": "We could not connect to the challenges service. The linked challenge will not change until the connection is back.",
     "errorRetry": "The challenges service did not answer. Try again to pick a challenge.",
     "retry": "Retry",
     "emptyTitle": "No challenges available",
-    "emptyBody": "The Engine catalog has no challenges of this type. Create one in the Engine and search again.",
+    "emptyBody": "The catalog has no challenges of this type. Create one and search again.",
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived in the catalog",
     "untitled": "Untitled challenge",
-    "required": "The Engine challenge is required.",
-    "blocked": "Pick an Engine challenge to continue.",
+    "required": "The challenge is required.",
+    "blocked": "Pick a challenge to continue.",
     "toggle": "Toggle challenges list",
     "emptyFilter": "No challenges found matching the search",
     "clear": "Clear the search"
@@ -16137,6 +16283,23 @@
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
       "count": "{{ count }} challenges with attempts",
+      "cards": {
+        "ariaLabel": "Attempts by challenge",
+        "bestScore": "Best score",
+        "viewAttempts": "Attempt history"
+      },
+      "table": {
+        "challenge": "Challenge",
+        "status": "Status",
+        "score": "Score",
+        "attempts": "Attempts",
+        "lastSubmission": "Last submission",
+        "actions": "Actions",
+        "caption": "Course challenges with their status, grade and attempts",
+        "ariaLabel": "Attempts by challenge table",
+        "noSubmission": "No submissions",
+        "viewAttempts": "View attempt history for {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "challenges",
       "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
@@ -16347,7 +16510,6 @@
         "conflict": "The course cannot be removed in its current status: only Draft courses can be removed.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
       },
-      "aiKeysLink": "Course AI keys and models",
       "saveBar": {
         "aria": "Save the settings",
         "none": "No changes",
@@ -16400,13 +16562,7 @@
           "many": "{{ count }} connected services"
         },
         "ai": {
-          "title": "Artificial intelligence",
-          "on": "AI: enabled",
-          "off": "AI: disabled",
-          "pending": "AI request pending",
-          "authoringOn": "Authoring: enabled",
-          "authoringOff": "Authoring: disabled",
-          "authoringNeedsAi": "Authoring: requires AI"
+          "title": "Artificial intelligence"
         },
         "advanced": {
           "title": "Advanced settings",
@@ -18296,10 +18452,6 @@
         "stopped": "Back to the platform AI",
         "modelsLoading": "Loading the models of your keys…"
       },
-      "tabs": {
-        "providers": "LLM providers",
-        "models": "LLM models"
-      },
       "functions": {
         "title": "Course models",
         "lede": "Which model each AI function uses in this course. Only the administration changes them. In Tutor and Theory generator you can use your own key, and what you spend with it does not count against the course budget.",
@@ -18911,11 +19063,6 @@
       "aiStatusLink": "AI calibration status",
       "aiAlertsLink": "AI alerts",
       "aiLinksAria": "AI governance of the course",
-      "tabs": {
-        "calibration": "Calibration",
-        "rubric": "Rubric",
-        "goldenSet": "Golden Set"
-      },
       "active": {
         "title": "Active calibration",
         "badge": "Active",
@@ -19771,6 +19918,11 @@
       }
     },
     "aiSections": {
+      "providers": "LLM providers",
+      "models": "LLM models",
+      "calibration": "Calibration",
+      "rubric": "Rubric",
+      "goldenSet": "Golden Set",
       "label": "Course AI sections",
       "consumption": "Consumption",
       "credits": "Credits"
@@ -21712,8 +21864,8 @@
     },
     "typeDesc": {
       "theory": "Reading material with an external link, with no assessment or XP.",
-      "theoretical-challenge": "Theoretical questions; it needs a challenge from the Engine catalog.",
-      "practical-challenge": "Practical exercise; it needs a challenge from the Engine catalog.",
+      "theoretical-challenge": "Theoretical questions; it needs a challenge from the catalog.",
+      "practical-challenge": "Practical exercise; it needs a challenge from the catalog.",
       "boss": "Closing challenge (not selectable in the assistant).",
       "milestone": "Progress mark (not selectable in the assistant)."
     },
@@ -21842,7 +21994,7 @@
     "mandatoryNode": "Mandatory",
     "optionalNode": "Optional",
     "challengeUnavailable": "Challenge archived",
-    "challengeUnavailableHint": "The Engine archived the challenge of this node and students can no longer take it. Edit it, pick another challenge and mark it as available again.",
+    "challengeUnavailableHint": "This challenge was archived and students can no longer take it. Edit it, pick another challenge and mark it as available again.",
     "nodesCount": "{{ n }} nodes",
     "visitedCount": "{{ n }} visited",
     "edit": "Edit",
@@ -22009,6 +22161,8 @@
     "moveRejected": "The node cannot be moved: {{ reason }}."
   },
   "entityEditor": {
+    "challengeCreatedTitle": "Challenge created successfully",
+    "challengeCreatedBody": "The challenge was created successfully and has been selected for this activity.",
     "challengeSource": "Challenge source",
     "challengeTabs": {
       "existing": "Existing challenge",
@@ -23748,14 +23902,7 @@
       "incompatible": "{{ count }} submissions cannot be recalculated.",
       "incompatibleOne": "1 submission cannot be recalculated.",
       "manualTotal": "{{ count }} submissions have a total grade set by hand: it is kept and left for you to decide.",
-      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide.",
-      "studentsCaption": "Grades per submission",
-      "studentsDelivery": "Submission",
-      "studentsPrevious": "Previous grade",
-      "studentsNext": "New grade",
-      "studentsNoGrade": "No grade",
-      "studentsManualTotal": "Manual grade kept",
-      "studentsMore": "{{ count }} more, not listed."
+      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide."
     },
     "categories": {
       "manage": "Categories",
@@ -24307,8 +24454,7 @@
       "label": "Starting point",
       "placeholder": "Choose a starting point",
       "option": "{{ name }}",
-      "custom": "Custom",
-      "hint": "Load a ready-made level and adjust it. If you change anything, it becomes Custom."
+      "custom": "Custom"
     },
     "dimensions": {
       "correctness": "Correctness",
@@ -24326,11 +24472,51 @@
     "saveError": "The rubric could not be saved. Check the values and try again.",
     "conflict": "The rubric changed while you were editing it. We loaded the current version: review it and save again.",
     "dimensionHints": {
-      "correctness": "How much it matters that the solution passes the tests.",
-      "performance": "How much efficiency (time and memory) matters.",
-      "complexity": "How much avoiding tangled or over-nested code matters.",
-      "style": "How much readability and good practices matter.",
-      "customCriteria": "How much the quality criteria you pick below matter."
+      "correctness": "Whether the solution meets the statement and passes the automated tests.",
+      "performance": "How long the solution takes and how much memory it uses.",
+      "complexity": "Whether the code is organised, without excess nesting or tangling.",
+      "style": "Whether the code reads well and follows the naming and structure conventions.",
+      "customCriteria": "The quality criteria you turn on below: its weight is divided among them by importance."
+    },
+    "dimensionDetails": {
+      "labels": {
+        "example": "Example"
+      },
+      "correctness": {
+        "lead": "Measures whether the solution solves the statement and passes the challenge's automated tests.",
+        "point1": "The system runs the tests against the submitted code and counts how many finish successfully.",
+        "point2": "The score of the area grows with the proportion of tests that pass.",
+        "point3": "It is the main dimension: when it does not reach the threshold, the other areas add nothing.",
+        "example": "With 60 % in Correctness, six out of every ten points depend on the tests passing; if it does not reach the threshold, the remaining 40 % is not added either."
+      },
+      "performance": {
+        "lead": "Measures the execution cost: how long the solution takes and how much memory it uses.",
+        "point1": "The system records the time and memory of every test case.",
+        "point2": "A case that goes over the maximum allowed time counts as not finished.",
+        "point3": "It does not judge the shape of the code, but the effect of its algorithmic decisions as data grows.",
+        "example": "Walking the collection inside another loop multiplies the operations and raises the time on the big cases: it may pass the tests and still lower the score."
+      },
+      "complexity": {
+        "lead": "Measures how much effort it takes to understand and change the code.",
+        "point1": "It counts the decisions of each method (cyclomatic complexity) and the nesting depth.",
+        "point2": "It also adds the complexity findings reported by the analysis tools.",
+        "point3": "A high value points to a structure that should be split into smaller units.",
+        "example": "A conditional inside a loop inside another loop is harder to read and maintain than three methods with a single loop each."
+      },
+      "style": {
+        "lead": "Measures compliance with the language's readability conventions.",
+        "point1": "It applies the rules enabled below: names, method length, repeated literals and the other criteria.",
+        "point2": "Every finding takes off the points its criterion defines.",
+        "point3": "It judges the form of the code, not what it does: a correct solution can lose points here.",
+        "example": "A variable named tmp or data is a finding of «Naming» and takes 10 points off the area."
+      },
+      "customCriteria": {
+        "lead": "Groups the optional quality criteria you pick from the institutional catalog.",
+        "point1": "Each criterion is evaluated with static analysis.",
+        "point2": "The area weight is shared according to the importance of each criterion.",
+        "point3": "The criterion parameters (for example, maximum statements) decide when it is met.",
+        "example": "With «Short functions» at 25 statements, a 40-statement method is reported as a finding; with 50 at most, it meets the criterion."
+      }
     },
     "split": {
       "title": "Split the system applies (adds up to 100%)",
@@ -25028,7 +25214,6 @@
     "pendingChange": "{{ count }} change pending save.",
     "pendingChanges": "{{ count }} changes pending save.",
     "unchanged": "No changes",
-    "backToChallenges": "Back",
     "cancel": "Cancel",
     "saving": "Saving…",
     "save": "Save changes",
@@ -25156,8 +25341,8 @@
     "exitCourse": "Back to course",
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
-    "exitChallenges": "Back to challenges",
-    "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first."
+    "exitChallenges": "Back to editing",
+    "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -28695,6 +28880,7 @@
   },
   "integrity": {
     "title": "Integrity review",
+    "backToList": "Back to the integrity review",
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",
@@ -31209,7 +31395,7 @@
   "challengePreview": {
     "title": "Challenge preview",
     "subtitle": "Read-only content. It does not start attempts or consume lives, coins or items.",
-    "back": "Back to Challenges",
+    "back": "Back to Courses",
     "loading": "Loading the preview…",
     "errorTitle": "We could not load the preview",
     "errorDescription": "Check your connection and try again.",

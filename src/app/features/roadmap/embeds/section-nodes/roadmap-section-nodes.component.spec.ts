@@ -1424,6 +1424,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(root.querySelectorAll('.node-flag')).toHaveLength(1);
     });
 
+    it('shows the name of a challenge dado de baja as text, not as a way into its data', () => {
+      const { fixture, node } = archiveFirstChallengeNode();
+
+      const row = (fixture.nativeElement as HTMLElement).querySelector('.node-flag')?.parentElement;
+      expect(row?.querySelector('.node-title')?.textContent).toContain(node.name);
+      expect(row?.querySelector('.node-title-link')).toBeNull();
+    });
+
     it('opens the editor knowing the challenge was archived', () => {
       const { fixture, section, node } = archiveFirstChallengeNode();
       const component = fixture.componentInstance;
@@ -2438,6 +2446,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       challengeId: 'motor-new-1',
       difficulty: 'BASIC',
       available: false,
+      challengeCreatedNotice: true,
     });
     expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.wizard?.name).toBe('Bucles');
     expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.form.title).toBe('Bucles');
@@ -2545,6 +2554,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       difficulty: 'BASIC',
       livesPolicy: 'RECOVERY',
       available: true,
+      challengeCreatedNotice: true,
     });
     expect(location.getState()).not.toHaveProperty('createdChallengeForNode');
   });

@@ -170,7 +170,9 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(askedOptions).toBe(QUIET_WIRE);
     expect(page.rows()).toHaveLength(3);
     expect(page.rows()[0]['rubric']).toBe('courses.calibration.start.versionOption');
-    expect(page.runLink(page.rows()[0])).toBe('/courses/c1/settings/calibration/runs/run-aaaa1111');
+    expect(page.runLink(page.rows()[0])).toBe(
+      '/courses/c1/ai-consumption/calibration/runs/run-aaaa1111',
+    );
     expect(element.textContent).toContain('courses.calibration.history.open');
   });
 

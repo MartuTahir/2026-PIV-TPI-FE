@@ -1,9 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+
+beforeEach(() =>
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: CohortContextFacade, useValue: { cohort: () => null, isLoading: () => false } },
+    ],
+  }),
+);
 
 import {
   APPEALS_COUNT_PATH,
@@ -38,11 +47,43 @@ describe('AppealQueueService (HU122)', () => {
   });
 
   it('reads the pending appeals', () => {
-    const { resource } = setup();
+    const { service, resource } = setup();
+    service.pending();
 
     const paths = resource.mock.calls.map(call => (call[0] as () => string)());
 
     expect(paths).toEqual([APPEALS_PATH]);
+  });
+
+  it('filtra la cola por cohorte', () => {
+    TestBed.overrideProvider(CohortContextFacade, {
+      useValue: { cohort: () => ({ id: 'cohort-1' }), isLoading: () => false },
+    });
+    const { service, resource } = setup();
+    service.pending();
+    expect((resource.mock.calls[0]?.[0] as () => string)()).toBe(
+      `${APPEALS_PATH}?cohortId=cohort-1`,
+    );
+  });
+
+  it('pide al back las apelaciones de todas las versiones de un desafío', () => {
+    TestBed.overrideProvider(CohortContextFacade, {
+      useValue: { cohort: () => ({ id: 'cohort-1' }), isLoading: () => false },
+    });
+    const { service, resource } = setup();
+    service.pending(() => 'challenge-1');
+    expect((resource.mock.calls[0]?.[0] as () => string)()).toBe(
+      `${APPEALS_PATH}?cohortId=cohort-1&challenge_id=challenge-1`,
+    );
+  });
+
+  it('no pide la cola mientras carga el curso', () => {
+    TestBed.overrideProvider(CohortContextFacade, {
+      useValue: { cohort: () => null, isLoading: () => true },
+    });
+    const { service, resource } = setup();
+    service.pending();
+    expect((resource.mock.calls[0]?.[0] as () => string | undefined)()).toBeUndefined();
   });
 
   it('resolves an appeal with the decision, the new grade and the answer, without a toast', () => {
@@ -59,13 +100,5 @@ describe('AppealQueueService (HU122)', () => {
     );
     const options = post.mock.calls[0][2] as { context: { get: (token: unknown) => unknown } };
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
-  it('reloads the list', () => {
-    const { service } = setup();
-
-    service.reload();
-
-    expect(service.pending.reload).toHaveBeenCalled();
   });
 });

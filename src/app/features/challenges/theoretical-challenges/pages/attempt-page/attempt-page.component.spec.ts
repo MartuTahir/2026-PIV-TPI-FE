@@ -24,6 +24,10 @@ import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -161,7 +165,7 @@ describe('AttemptPageComponent', () => {
             return pets;
           },
         },
-        provideFakeI18n(spanishSubset('attemptResult')),
+        provideFakeI18n(spanishSubset('attemptResult', 'myAttempts')),
         provideRouter([]),
       ],
     });
@@ -2939,6 +2943,24 @@ describe('AttemptPageComponent', () => {
         ATTEMPT,
         [{ itemVersionId: 7, response: { value: true } }],
       ]);
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds attempts breadcrumb without challenge catalog reference', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      const fixture = TestBed.createComponent(AttemptPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([{ label: 'Mis intentos', path: '/attempts' }]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });

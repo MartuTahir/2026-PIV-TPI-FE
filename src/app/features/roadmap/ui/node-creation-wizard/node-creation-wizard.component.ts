@@ -492,6 +492,16 @@ const NODE_NAME_MIN = 2;
               [(checked)]="isMandatory"
             />
           } @else {
+            @if (challengeCreatedNotice()) {
+              <generic-callout
+                class="created-notice"
+                tone="success"
+                [live]="false"
+                [title]="'entityEditor.challengeCreatedTitle' | t"
+              >
+                {{ 'entityEditor.challengeCreatedBody' | t }}
+              </generic-callout>
+            }
             <generic-segmented
               [label]="'entityEditor.challengeSource' | t"
               [options]="challengeTabOptions()"
@@ -569,7 +579,8 @@ const NODE_NAME_MIN = 2;
                     [label]="'challengePool.label' | t"
                     [placeholder]="'challengePool.placeholder' | t"
                     [options]="challengeOptions()"
-                    [(value)]="challengeId"
+                    [value]="challengeId()"
+                    (valueChange)="onChallengeSelect($event)"
                     [error]="challengeError()"
                   />
                 }
@@ -806,6 +817,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeAuthoring = input(false);
   readonly createChallenge = output<NodeWizardDraft>();
   readonly challengeTab = signal<'existing' | 'new'>('existing');
+  readonly challengeCreatedNotice = signal(false);
   readonly available = signal(true);
   readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -816,7 +828,15 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
+    if (value === 'existing' || value === 'new') {
+      this.challengeTab.set(value);
+      if (value === 'new') this.challengeCreatedNotice.set(false);
+    }
+  }
+
+  onChallengeSelect(id: string): void {
+    this.challengeId.set(id);
+    this.challengeCreatedNotice.set(false);
   }
 
   private lastHandledChallengeId = '';
@@ -910,6 +930,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.ruleIds.set([...draft.ruleIds]);
     this.ruleMode.set(draft.ruleMode);
     this.challengeTab.set('existing');
+    this.challengeCreatedNotice.set(draft.challengeCreatedNotice ?? false);
     this.activeStep.set('detail');
   }
 
@@ -1237,7 +1258,10 @@ export class NodeCreationWizardComponent implements OnInit {
   set nodeTypeValue(value: string | undefined) {
     if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
-      if (value !== this.nodeType()) this.challengeId.set('');
+      if (value !== this.nodeType()) {
+        this.challengeId.set('');
+        this.challengeCreatedNotice.set(false);
+      }
       this.nodeType.set(value);
     }
   }
@@ -1372,6 +1396,9 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly poolNotice = computed(() => {
     this.i18n.lang();
     if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
+    if (this.challengeCreatedNotice()) {
+      return `${this.i18n.t('entityEditor.challengeCreatedTitle')} ${this.i18n.t('entityEditor.challengeCreatedBody')}`;
+    }
     switch (this.challengePoolChoices().status) {
       case 'error':
         return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;

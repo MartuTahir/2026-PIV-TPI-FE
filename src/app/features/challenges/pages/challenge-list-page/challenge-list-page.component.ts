@@ -771,7 +771,13 @@ export class ChallengeListPageComponent {
    */
   openQuestionsEditor(challenge: Challenge): void {
     void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {
-      queryParams: { edit: 1, returnUrl: '/challenges' },
+      // The list is filtered by the course the quiz is written for; without it the composer
+      // would decide by the global role alone.
+      queryParams: {
+        edit: 1,
+        returnUrl: '/courses',
+        courseCohortId: this.queryParams().get('cohortId'),
+      },
     });
   }
 
