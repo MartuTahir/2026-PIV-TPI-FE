@@ -102,6 +102,8 @@ export class SokobanGameStore {
   readonly justSolved = signal(false);
   /** Translation key of the last unexpected failure of a move or reset. */
   readonly actionErrorKey = signal<string | null>(null);
+  /** Translation key of the notice that the game was synced with the server, or null. */
+  readonly syncNoticeKey = signal<string | null>(null);
   /** Event log, newest first. */
   readonly events = signal<readonly SokobanLogEntry[]>([]);
 
@@ -154,6 +156,7 @@ export class SokobanGameStore {
     this.resetConfirmOpen.set(false);
     this.justSolved.set(false);
     this.actionErrorKey.set(null);
+    this.syncNoticeKey.set(null);
     this.challengeId.set(challengeId);
   }
 
@@ -177,6 +180,7 @@ export class SokobanGameStore {
     if (!id || !before || this.inputLocked()) return;
     this.busy.set(true);
     this.actionErrorKey.set(null);
+    this.syncNoticeKey.set(null);
     this.api.move(id, direction).subscribe({
       next: after => {
         this.busy.set(false);
@@ -235,6 +239,7 @@ export class SokobanGameStore {
     if (!id || this.busy()) return;
     this.busy.set(true);
     this.actionErrorKey.set(null);
+    this.syncNoticeKey.set(null);
     this.api.reset(id).subscribe({
       next: state => {
         this.busy.set(false);
@@ -319,6 +324,8 @@ export class SokobanGameStore {
     // The server disagrees about where the player is: take its word for it.
     this.closeGate();
     this.log('error', 'sokoban.log.mismatch');
+    // The log only reaches screen readers: whoever looks at the board needs to see it too.
+    this.syncNoticeKey.set('sokoban.log.mismatch');
     this.busy.set(true);
     this.api.start(challengeId).subscribe({
       next: state => {
