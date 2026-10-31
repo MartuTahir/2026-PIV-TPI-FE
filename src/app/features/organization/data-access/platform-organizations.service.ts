@@ -1,5 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { Observable } from 'rxjs';
 
@@ -13,6 +14,10 @@ import {
   UpdatePlatformOrganizationBrandingRequest,
 } from './platform-organizations.models';
 import { UpdateOrganizationEmailDomainsRequest } from './organization-domains.models';
+import { readAllItems } from './read-all-items';
+
+/** Rows asked per request when the whole directory is read. */
+const READ_SIZE = 100;
 
 /** Users API for platform organization management. */
 @Injectable({ providedIn: 'root' })
@@ -27,6 +32,19 @@ export class PlatformOrganizationsService {
       const value = query();
       if (!value) return undefined;
       return `${API.platformOrganizations}?page=${value.page}&size=${value.size}`;
+    });
+  }
+
+  /** Every organization, read page by page: the API filters nothing, so the screen searches the set. */
+  all(enabled: () => boolean): ResourceRef<PlatformOrganizationPage | undefined> {
+    return rxResource({
+      params: () => (enabled() ? true : undefined),
+      stream: () =>
+        readAllItems<PlatformOrganization>(page =>
+          this.http.get<PlatformOrganizationPage>(
+            `${API.platformOrganizations}?page=${page}&size=${READ_SIZE}`,
+          ),
+        ),
     });
   }
 

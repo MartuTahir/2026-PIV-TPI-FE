@@ -22,7 +22,6 @@
   "src/app/features/challenges/practical-challenges/auto-grading/data-access/compile/form-canonical-v1.golden.ts": 1,
   "src/app/features/challenges/practical-challenges/auto-grading/data-access/import/parse-import.ts": 2,
   "src/app/features/challenges/practical-challenges/auto-grading/ui/by-class-dialog/by-class-dialog.component.ts": 2,
-  "src/app/features/challenges/practical-challenges/auto-grading/ui/import-drawer/import-drawer.component.ts": 1,
   "src/app/features/challenges/practical-challenges/auto-grading/ui/test-list-filter/test-list-filter.component.ts": 1,
   "src/app/features/challenges/practical-challenges/data-access/java-setup-templates.ts": 2,
   "src/app/features/challenges/practical-challenges/data-access/rubric-document-testing.ts": 3,
