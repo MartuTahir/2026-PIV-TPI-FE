@@ -298,6 +298,10 @@ export class RoadmapStore {
   // Gates `progress` so it does not fetch before a screen calls
   // `open()` with the real courseCohortId of its route.
   private readonly _hasOpened = signal(false);
+  // Whether the screen that opened the course explains the read failure itself (the course
+  // General tab renders the missing roadmap in place): the read then skips the global toast.
+  // The next `open()` sets it again, so no screen inherits another one's mode by accident.
+  private readonly _readQuiet = signal(false);
   private readonly _roadmap = signal<Roadmap | null>(null);
   readonly roadmap = this._roadmap.asReadonly();
   // True when the backend answered 404 for the open course: it has no roadmap yet, so the teacher
@@ -526,8 +530,17 @@ export class RoadmapStore {
    * `roadmapId` opens one of its non-primary roadmaps instead (T-57.3); without it, the primary.
    * The previous course's roadmap is cleared right away, so a screen never shows it under the
    * new course while loading, nor if the new course has no roadmap yet.
+   *
+   * @param options.quiet the opening screen explains the failure and the missing roadmap itself
+   *   (the course General tab), so its reads skip the global error toast; the flag stays for the
+   *   course until another screen opens it without it. Students are always quiet (T-33.1).
    */
-  open(courseCohortId: string, roadmapId: string | null = null): void {
+  open(
+    courseCohortId: string,
+    roadmapId: string | null = null,
+    options: { quiet?: boolean } = {},
+  ): void {
+    this._readQuiet.set(options.quiet === true);
     this._hasOpened.set(true);
     // Reopening the same course keeps previous data (stale-while-revalidate) to prevent blank flashes
     const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
@@ -557,11 +570,12 @@ export class RoadmapStore {
 
   /**
    * Opens the course only if it is not the one already open: lets several widgets of one page ask
-   * for the same course without each one clearing and refetching the roadmap.
+   * for the same course without each one clearing and refetching the roadmap. An already-open
+   * course keeps the read mode it was opened with.
    */
-  ensureOpen(courseCohortId: string): void {
+  ensureOpen(courseCohortId: string, options: { quiet?: boolean } = {}): void {
     if (this._hasOpened() && this._courseCohortId() === courseCohortId) return;
-    this.open(courseCohortId);
+    this.open(courseCohortId, null, options);
   }
 
   /**
@@ -696,7 +710,9 @@ export class RoadmapStore {
       this.courseCohortId() !== courseCohortId ||
       this._roadmapId() !== roadmapId;
     const groupId = this._chosenGroupId() ?? undefined;
-    const options = this.studentReading ? { quiet: true } : undefined;
+    // A student screen shows the group picker or the error itself, and so does a teacher screen
+    // that opened the course quiet (the course General tab): the toast would only repeat it.
+    const options = this.studentReading || this._readQuiet() ? { quiet: true } : undefined;
     this.reloadRequest = this.port
       .getRoadmap(courseCohortId, groupId, options)
       .pipe(takeUntilDestroyed(this.destroyRef))

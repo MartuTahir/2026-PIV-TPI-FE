@@ -212,9 +212,10 @@ function errorCode(error: unknown): string | undefined {
         </app-course-tab-header>
       }
 
-      <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+      <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once.
+           Quiet: this page renders the missing roadmap and the failure itself (sheet row 42). -->
       @if (canWrite() && cohortId(); as id) {
-        <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
+        <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" [quiet]="true" />
       }
 
       @if (reorderError()) {

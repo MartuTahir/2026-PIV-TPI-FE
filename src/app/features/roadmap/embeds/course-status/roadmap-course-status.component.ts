@@ -65,6 +65,12 @@ export class RoadmapCourseStatusComponent {
   readonly courseCohortId = input.required<string>();
 
   /**
+   * The page explains a missing roadmap itself (the course General tab renders it in place), so
+   * the read this widget triggers skips the global error toast. Other pages keep the toast.
+   */
+  readonly quiet = input(false);
+
+  /**
    * Non-primary roadmap of the cohort to open instead of the primary one (T-57.3). It is not
    * synced with Courses: the sync only mirrors the sections into the primary roadmap.
    */
@@ -85,7 +91,8 @@ export class RoadmapCourseStatusComponent {
     effect(() => {
       const id = this.courseCohortId();
       const roadmapId = this.roadmapId();
-      untracked(() => this.store.open(id, roadmapId));
+      const quiet = this.quiet();
+      untracked(() => this.store.open(id, roadmapId, { quiet }));
     });
     // The Courses files each unit can link depend only on the units, not on their nodes:
     // editing a node does not read them again.

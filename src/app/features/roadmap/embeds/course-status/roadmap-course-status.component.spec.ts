@@ -95,6 +95,20 @@ describe('RoadmapCourseStatusComponent (opens and syncs the roadmap of a page)',
     expect(store().courseCohortId()).toBe(NEW_COURSE);
   });
 
+  it('reads the roadmap quietly only when the page renders the failure itself', () => {
+    const getRoadmap = vi.spyOn(port(), 'getRoadmap');
+    // The sync re-reads the roadmap through itself with one argument; only the store's reads count.
+    const storeReads = (): unknown[][] => getRoadmap.mock.calls.filter(call => call.length === 3);
+
+    open(COURSE_SEED_ID);
+    expect(storeReads().at(-1)).toEqual([COURSE_SEED_ID, undefined, undefined]);
+
+    // The course General tab says "no roadmap" in place, so the toast would only repeat it.
+    fixture.componentRef.setInput('quiet', true);
+    fixture.detectChanges();
+    expect(storeReads().at(-1)).toEqual([COURSE_SEED_ID, undefined, { quiet: true }]);
+  });
+
   describe('sync with Courses on entering (HU-37, T-37.2)', () => {
     it('has no sync button: it syncs once, after reading the roadmap, without a toast', () => {
       const calls: string[] = [];

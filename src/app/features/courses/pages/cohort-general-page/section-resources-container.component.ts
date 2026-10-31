@@ -654,9 +654,11 @@ export class SectionResourcesContainerComponent {
   constructor() {
     // Read-only viewers have no course status widget opening the store: open it here so the
     // student sees the unit's challenges too. A no-op when the page already opened this course.
+    // Quiet both ways: every screen embedding this container (course General, section detail)
+    // renders its own loading/failure/missing state, so the global toast would only repeat it.
     effect(() => {
       const id = this.courseCohortId();
-      untracked(() => this.store?.ensureOpen(id));
+      untracked(() => this.store?.ensureOpen(id, { quiet: true }));
     });
 
     effect(() => {
