@@ -414,4 +414,13 @@ describe('StudentProgressPageComponent', () => {
     expect(fixture.componentInstance.xpState()).toBe('ready');
     expect(fixture.componentInstance.xpTimeline()?.status).toBe('NO_DATA');
   });
+
+  it('xpForbidden_whenRoadmapRefusesTheSeries_isTrueAndNotAnEmptySeries', () => {
+    xpResource.set(undefined);
+    xpResource.setError(new HttpErrorResponse({ status: 403 }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.xpForbidden()).toBe(true);
+    expect(fixture.componentInstance.xpState()).toBe('error');
+  });
 });

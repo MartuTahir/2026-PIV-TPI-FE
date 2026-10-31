@@ -1596,7 +1596,7 @@ describe('HttpRoadmapAdapter', () => {
           affectedStudents: 3,
         },
       ];
-      httpService.getHandler = () => of(wrap(entries));
+      httpService.getHandler = (): Observable<unknown> => of(wrap(entries));
       let read: unknown;
 
       adapter.getNodeEditLog('n-1').subscribe(value => (read = value));

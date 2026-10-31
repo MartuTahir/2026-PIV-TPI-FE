@@ -132,10 +132,11 @@ app-challenge-rich-text-field .rt-doc generic-textarea .foot {
   display: none;
 }
 
-/* Manual mode textarea using GenericTextarea */
+/* Manual mode textarea using GenericTextarea. A min-height (not a fixed height) lets the box grow
+   when the user drags the resize handle, so the fields below move down instead of being covered. */
 app-challenge-rich-text-field .rt-manual {
   display: block;
-  height: 66px;
+  min-height: 66px;
 }
 
 app-challenge-rich-text-field .rt-manual .tpi-field {

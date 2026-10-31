@@ -121,6 +121,9 @@
                 </span>
               }
             </ng-template>
+            <ng-template genericTableCell="variant" let-value>
+              <span class="student-detail">{{ variantText(rowFor(value)) }}</span>
+            </ng-template>
             <ng-template genericTableCell="state" let-value>
               <div class="attempt-state">
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->

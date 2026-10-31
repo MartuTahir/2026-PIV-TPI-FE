@@ -712,4 +712,13 @@ describe('StaffStudentProgressPageComponent', () => {
     expect(page.xpState()).toBe('ready');
     expect(page.xpTimeline()?.status).toBe('NO_DATA');
   });
+
+  it('tells the staff the series is forbidden instead of offering a retry', async () => {
+    xpResource.value.set(undefined);
+    xpResource.error.set(new HttpErrorResponse({ status: 403 }));
+    const page = await open();
+
+    expect(page.xpForbidden()).toBe(true);
+    expect(page.xpState()).toBe('error');
+  });
 });
