@@ -9,10 +9,10 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
-import { filter, fromEvent, map, skip } from 'rxjs';
+import { filter, fromEvent, skip } from 'rxjs';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
@@ -28,6 +28,7 @@ import { organizationBrandName } from '../../organization/organization.models';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
 } from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -347,20 +348,16 @@ export class MainLayoutComponent {
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly notifications = inject(NotificationsService);
   private readonly router = inject(Router);
-  /** Embedded market pages scroll with the course instead of locking the shell's height. */
-  protected readonly courseMarketRoute = toSignal(
-    this.router.events.pipe(
-      filter(event => event instanceof NavigationEnd),
-      map(event => /^\/courses\/[^/]+\/market(?:[/?#]|$)/.test(event.urlAfterRedirects)),
-    ),
-    { initialValue: /^\/courses\/[^/]+\/market(?:[/?#]|$)/.test(this.router.url) },
-  );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
   private readonly currentUrl = injectCurrentUrl();
+  /** Embedded market pages scroll with the course instead of locking the shell's height. */
+  protected readonly courseMarketRoute = computed(() =>
+    /^\/courses\/[^/]+\/market(?:\/|$)/.test(stripOrganizationRoutePrefix(this.currentUrl())),
+  );
   protected readonly isPlatform = computed(() => this.tokenStore.organizationId() === null);
   protected readonly organizationRoutePrefix = computed(() =>
     organizationPathPrefix(this.currentUrl()),

@@ -21,7 +21,12 @@
   </generic-button>
   <div class="popup-body">
     <span class="popup-art" aria-hidden="true">
-      <generic-item-icon [kind]="item().art.kind" [tier]="item().art.tier" [size]="40" />
+      <generic-item-icon
+        [kind]="item().art.kind"
+        [tier]="item().art.tier"
+        [variant]="item().art.variant ?? 'default'"
+        [size]="40"
+      />
     </span>
     <div class="info-text">
       <h2 id="inventory-popup-title" class="popup-title">

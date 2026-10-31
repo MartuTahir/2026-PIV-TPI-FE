@@ -14,12 +14,12 @@
         type="button"
         class="dropdown-menu-item checkbox-item"
         role="menuitemcheckbox"
-        [attr.aria-checked]="isMember(grp.id)"
+        [attr.aria-checked]="isMember(grp)"
         (click)="groupToggle.emit(grp)"
       >
         <span class="checkbox-label">
-          <span class="custom-checkbox-indicator" [class.checked]="isMember(grp.id)">
-            @if (isMember(grp.id)) {
+          <span class="custom-checkbox-indicator" [class.checked]="isMember(grp)">
+            @if (isMember(grp)) {
               ✓
             }
           </span>

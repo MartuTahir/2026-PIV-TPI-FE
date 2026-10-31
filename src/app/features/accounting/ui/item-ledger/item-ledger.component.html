@@ -1,0 +1,58 @@
+<generic-section-card
+  class="ledger"
+  icon="scroll"
+  [headingLevel]="2"
+  [title]="'accounting.itemLedger.title' | t"
+>
+  @if (loading()) {
+    <div
+      class="state"
+      role="status"
+      aria-busy="true"
+      [attr.aria-label]="'accounting.itemLedger.loading' | t"
+    >
+      <generic-skeleton variant="text" [lines]="5" />
+    </div>
+  } @else if (error()) {
+    <generic-empty-state
+      role="status"
+      [title]="'accounting.movements.loadErrorTitle' | t"
+      [description]="'accounting.movements.loadErrorDescription' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+        {{ 'accounting.errors.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (entries().length === 0) {
+    <p class="empty">{{ 'accounting.itemLedger.empty' | t }}</p>
+  } @else {
+    <!-- Scrolls inside the card, so it is focusable to scroll with the keyboard. -->
+    <ul class="list" tabindex="0" [attr.aria-label]="'accounting.itemLedger.title' | t">
+      @for (entry of entries(); track entry.id) {
+        <li class="row">
+          <span class="ico" [class.purchase]="entry.purchase" aria-hidden="true">
+            <generic-item-icon [kind]="entry.art.kind" [tier]="entry.art.tier" [size]="22" />
+          </span>
+          <div class="main">
+            <p class="name">{{ entry.itemName }}</p>
+            <p class="meta">{{ meta(entry) }}</p>
+          </div>
+          @if (entry.amount !== null) {
+            <generic-coin-delta class="amount" [amount]="entry.amount" [unit]="unitLabel(entry)" />
+          }
+        </li>
+      }
+    </ul>
+  }
+  <a
+    genericButton
+    variant="link"
+    size="sm"
+    class="see-more"
+    routerLink="/accounting/movements"
+    [queryParams]="moreParams()"
+    [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
+  >
+    {{ 'accounting.recent.seeMore' | t }}
+  </a>
+</generic-section-card>

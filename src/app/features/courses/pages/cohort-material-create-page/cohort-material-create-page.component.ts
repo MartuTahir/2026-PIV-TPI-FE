@@ -22,60 +22,8 @@ import {
   selector: 'app-cohort-material-create-page',
   standalone: true,
   imports: [GenericButton, GenericCallout, SectionResourcesEditorComponent, TPipe],
-  template: `
-    <main class="material-page">
-      <header>
-        <h1>{{ 'courses.resourcesEditor.addTitle' | t }}</h1>
-        <p>{{ 'courses.resourcesEditor.subtitle' | t }}</p>
-      </header>
-      @if (returnUrl()) {
-        <generic-callout tone="info" [title]="'courses.sectionSettings.nodeDraftTitle' | t">
-          <p>{{ 'courses.sectionSettings.nodeDraftBody' | t }}</p>
-        </generic-callout>
-      }
-      @if (requestError()) {
-        <generic-callout tone="danger" [title]="'courses.resourcesEditor.errorTitle' | t">
-          <p>{{ requestError() }}</p>
-        </generic-callout>
-      }
-      <app-section-resources-editor
-        [creationOnly]="true"
-        [allowHtmlPage]="false"
-        [uploading]="uploading()"
-        [requestError]="''"
-        (fileSelected)="publishFile($event)"
-        (externalSubmitted)="publishExternal($event)"
-      />
-      <footer>
-        <generic-button variant="secondary" (click)="goBack()">
-          {{ 'courses.sectionSettings.backShort' | t }}
-        </generic-button>
-      </footer>
-    </main>
-  `,
-  styles: `
-    .material-page {
-      display: grid;
-      gap: 1rem;
-      max-width: 56rem;
-      margin: 0 auto;
-    }
-    header h1,
-    header p {
-      margin: 0;
-    }
-    header {
-      display: grid;
-      gap: 0.5rem;
-    }
-    header p {
-      color: var(--tpi-text-secondary);
-    }
-    footer {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `,
+  templateUrl: './cohort-material-create-page.component.html',
+  styleUrl: './cohort-material-create-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortMaterialCreatePageComponent {

@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { ChallengeResponse } from '../../types/challenge-response';
 
@@ -81,16 +82,21 @@ export const CORRECTION_HISTORY_AVAILABLE = new InjectionToken<boolean>(
 @Injectable({ providedIn: 'root' })
 export class ManualCorrectionService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  private readonly cohortQuery = (): string => {
+    const id = this.cohortContext.cohort()?.id;
+    return id ? `&cohortId=${encodeURIComponent(id)}` : '';
+  };
 
   /** The pending open answers of the professor's contents, oldest first. */
   readonly pending = this.httpService.resource<PendingCorrection[]>(() => ({
-    url: QUEUE_WITH_GRADED_PATH,
+    url: `${QUEUE_WITH_GRADED_PATH}${this.cohortQuery()}`,
     context: skipErrorToast(),
   }));
 
   /** How many answers wait in each content. */
   readonly pendingByContent = this.httpService.resource<PendingByContent[]>(() => ({
-    url: PENDING_BY_CONTENT_PATH,
+    url: `${PENDING_BY_CONTENT_PATH}${this.cohortQuery().replace('&', '?')}`,
     context: skipErrorToast(),
   }));
 

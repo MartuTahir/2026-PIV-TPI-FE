@@ -229,7 +229,12 @@
                         {{ 'courses.grades.breakdown.delivery' | t }}
                       </a>
                     </div>
-                  } @else if (challenge.theoretical && attempt.pendingManual && cohortId()) {
+                  } @else if (
+                    challenge.theoretical &&
+                    attempt.pendingManual &&
+                    cohortId() &&
+                    canCorrectTheory()
+                  ) {
                     <a
                       class="attempt-action"
                       genericButton

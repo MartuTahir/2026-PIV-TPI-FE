@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import {
   DiscordBotCallbackRequest,
@@ -13,9 +13,15 @@ import {
   UpdateExternalGroupRequest,
 } from '../external-groups.model';
 
-const GROUPS_REQUEST_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
+/**
+ * Bodies keep the snake_case of the wire. Every caller shows its own failure (the groups panel,
+ * the Discord bot callback) or absorbs it (the course settings summary, where a professor who does
+ * not manage the course gets a 403), so the global toast is skipped. A new context per call,
+ * because the interceptor writes to it.
+ */
+function groupsRequestOptions(): { context: HttpContext } {
+  return { context: skipErrorToast(new HttpContext().set(SKIP_CASE_CONVERSION, true)) };
+}
 
 /**
  * Course external groups (Telegram / Discord), Telegram bind-code, Discord bot invite
@@ -35,7 +41,7 @@ export class ExternalGroupsService {
       }
       return {
         url: `/notifications/courses/${encodeURIComponent(id)}/external-groups`,
-        context: GROUPS_REQUEST_OPTIONS.context,
+        context: groupsRequestOptions().context,
       };
     });
   }
@@ -45,7 +51,7 @@ export class ExternalGroupsService {
     return this.http.put<ExternalGroupView, UpdateExternalGroupRequest>(
       `/notifications/courses/${encodeURIComponent(courseId)}/external-groups`,
       update,
-      GROUPS_REQUEST_OPTIONS,
+      groupsRequestOptions(),
     );
   }
 
@@ -54,7 +60,7 @@ export class ExternalGroupsService {
     return this.http.post<TelegramBindCodeResponse, Record<string, never>>(
       `/notifications/courses/${encodeURIComponent(courseId)}/external-groups/telegram/bind-code`,
       {},
-      GROUPS_REQUEST_OPTIONS,
+      groupsRequestOptions(),
     );
   }
 
@@ -63,7 +69,7 @@ export class ExternalGroupsService {
     return this.http.post<DiscordBotInviteResponse, Record<string, never>>(
       `/notifications/courses/${encodeURIComponent(courseId)}/external-groups/discord/invite`,
       {},
-      GROUPS_REQUEST_OPTIONS,
+      groupsRequestOptions(),
     );
   }
 
@@ -75,7 +81,7 @@ export class ExternalGroupsService {
     return this.http.put<ExternalGroupView, DiscordBotCallbackRequest>(
       `/notifications/courses/${encodeURIComponent(courseId)}/external-groups/discord/callback`,
       request,
-      GROUPS_REQUEST_OPTIONS,
+      groupsRequestOptions(),
     );
   }
 
@@ -83,7 +89,7 @@ export class ExternalGroupsService {
   listDiscordChannels(courseId: string): Observable<DiscordGuildChannelsResponse> {
     return this.http.get<DiscordGuildChannelsResponse>(
       `/notifications/courses/${encodeURIComponent(courseId)}/external-groups/discord/channels`,
-      GROUPS_REQUEST_OPTIONS,
+      groupsRequestOptions(),
     );
   }
 
@@ -92,7 +98,7 @@ export class ExternalGroupsService {
     return this.http.post<ExternalGroupView, Record<string, never>>(
       `/notifications/courses/${encodeURIComponent(courseId)}/external-groups/close`,
       {},
-      GROUPS_REQUEST_OPTIONS,
+      groupsRequestOptions(),
     );
   }
 
@@ -101,7 +107,7 @@ export class ExternalGroupsService {
     return this.http.post<ExternalGroupView, Record<string, never>>(
       `/notifications/courses/${encodeURIComponent(courseId)}/external-groups/reopen`,
       {},
-      GROUPS_REQUEST_OPTIONS,
+      groupsRequestOptions(),
     );
   }
 
@@ -109,7 +115,7 @@ export class ExternalGroupsService {
   purge(courseId: string): Observable<ExternalGroupView> {
     return this.http.delete<ExternalGroupView>(
       `/notifications/courses/${encodeURIComponent(courseId)}/external-groups`,
-      GROUPS_REQUEST_OPTIONS,
+      groupsRequestOptions(),
     );
   }
 }
