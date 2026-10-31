@@ -18,11 +18,21 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ChestStudentService } from '../../data-access/chest-student.service';
+import { auctionItemKind } from '../../data-access/auction-manage-view';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { formatGoalDate } from '../../data-access/goal-student-display';
+import { itemIconOf } from '../../data-access/item-icon';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
-import { MarketSectionCardComponent } from '../../ui/market-section-card/market-section-card.component';
+import {
+  MarketFeaturedItem,
+  MarketSectionCardComponent,
+} from '../../ui/market-section-card/market-section-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 
@@ -116,6 +126,8 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [description]="'marketplace.dashboard.auctionDescription' | t"
           [link]="marketLink(courseId(), 'auctions')"
           [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
+          [featured]="featuredAuction()"
+          [loading]="auctions.isLoading()"
         />
         <app-market-section-card
           icon="users"
@@ -123,11 +135,17 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [description]="'marketplace.dashboard.communityDescription' | t"
           [link]="marketLink(courseId(), 'goals')"
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
+          [featured]="featuredGoal()"
+          [loading]="goals.isLoading()"
         />
         <app-market-section-card
           icon="key"
           [heading]="'marketplace.dashboard.teasers.chest' | t"
           [description]="'marketplace.dashboard.chestsDescription' | t"
+          [link]="marketLink(courseId(), 'chests')"
+          [linkLabel]="'marketplace.dashboard.viewChests' | t"
+          [featured]="featuredChest()"
+          [loading]="chests.isLoading()"
         />
       </div>
     </section>
@@ -160,6 +178,87 @@ export class MarketDashboardPageComponent {
   readonly shields = computed(
     () => this.ownedItems().filter(item => item.itemType === 'SHIELD').length,
   );
+
+  private readonly i18n = inject(I18nPort);
+  protected readonly auctions = inject(CourseAuctionsStudentService).openAuctions(this.ownCourse);
+  protected readonly goals = inject(CourseGoalsStudentService).list(this.ownCourse, () => ({
+    page: 0,
+    size: 20,
+    statuses: ['OPEN'],
+  }));
+  protected readonly chests = inject(ChestStudentService).chests(this.ownCourse);
+
+  /** The open auction that closes first. Without one (or while loading or failed) the card teases. */
+  protected readonly featuredAuction = computed<MarketFeaturedItem | null>(() => {
+    if (this.auctions.error()) return null;
+    const now = Date.now();
+    const next = (this.auctions.value() ?? [])
+      .filter(a => a.status === 'OPEN' && a.endsAt && Date.parse(a.endsAt) > now)
+      .sort((a, b) => Date.parse(a.endsAt!) - Date.parse(b.endsAt!))[0];
+    const name = next?.lot?.name ?? next?.lot?.templateId;
+    if (!next || !name) return null;
+    const { lot } = next;
+    const icon = itemIconOf(lot?.itemType, lot, lot?.configuration);
+    // The best bid is hidden in a blind auction or phase: then the starting amount is shown.
+    const bid =
+      next.bestBid != null
+        ? this.i18n.t('marketplace.dashboard.auctionBid', { amount: this.coins(next.bestBid) })
+        : this.i18n.t('marketplace.dashboard.auctionBase', {
+            amount: this.coins(next.baseAmount ?? 0),
+          });
+    return {
+      name,
+      icon: { kind: auctionItemKind(lot?.itemType), tier: icon.shape, variant: icon.variant },
+      facts: [{ text: bid, coins: true }, { text: this.closes(next.endsAt!) }],
+    };
+  });
+
+  /** The open goal that is closest to its target. */
+  protected readonly featuredGoal = computed<MarketFeaturedItem | null>(() => {
+    if (this.goals.error()) return null;
+    const open = (this.goals.value()?.content ?? []).filter(goal => goal.status === 'OPEN');
+    const goal = open.sort((a, b) => b.progressPercent - a.progressPercent)[0];
+    if (!goal) return null;
+    const reward = goal.rewardItem;
+    const icon = itemIconOf(reward?.itemType, reward, reward?.configuration);
+    const progress = this.i18n.t('marketplace.dashboard.goalProgress', {
+      confirmed: this.coins(goal.confirmedAmount),
+      target: this.coins(goal.targetAmount),
+      percent: String(Math.round(goal.progressPercent)),
+    });
+    return {
+      name: goal.title,
+      icon: {
+        kind: goal.benefitType === 'EXTERNAL' ? 'trophy' : auctionItemKind(reward?.itemType),
+        tier: icon.shape,
+        variant: icon.variant,
+      },
+      facts: [{ text: progress, coins: true }, { text: this.closes(goal.closesAt) }],
+      progress: Math.min(100, goal.progressPercent),
+    };
+  });
+
+  /** The cheapest published chest, the easiest one to open. */
+  protected readonly featuredChest = computed<MarketFeaturedItem | null>(() => {
+    if (this.chests.error()) return null;
+    const chest = [...(this.chests.value() ?? [])].sort((a, b) => a.coinPrice - b.coinPrice)[0];
+    if (!chest) return null;
+    return {
+      name: chest.name,
+      icon: { kind: 'chest', tier: 1, variant: 'default' },
+      facts: [{ text: this.coins(chest.coinPrice), coins: true }],
+    };
+  });
+
+  private coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
+
+  private closes(value: string): string {
+    return this.i18n.t('marketplace.dashboard.closes', {
+      date: formatGoalDate(value, this.i18n.locale()),
+    });
+  }
 
   protected retryResources(): void {
     this.headerData.reloadAccount();

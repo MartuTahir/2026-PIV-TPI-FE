@@ -39,6 +39,13 @@ import { isFinalOrderStatus } from './order-status.models';
 import { ORDER_POLL_INTERVAL_MS, ORDER_POLL_LIMIT } from './order-tracking.service';
 import { PURCHASE_REQUEST_TIMEOUT_MS } from './orders.service';
 
+/**
+ * A chest draw is waited on by the student, so it is polled much faster than other orders. The
+ * attempts keep the same ~3 minute ceiling as `ORDER_POLL_INTERVAL_MS * ORDER_POLL_LIMIT`.
+ */
+export const CHEST_POLL_INTERVAL_MS = 500;
+export const CHEST_POLL_LIMIT = 360;
+
 export const CHEST_DETAIL_RETRY_LIMIT = 3;
 export const CHEST_DETAIL_RETRY_BACKOFF_MS = 500;
 
@@ -206,8 +213,8 @@ export class ChestStudentService {
     options: ChestOrderTrackingOptions = {},
   ): Observable<ChestOrderStatusEvent> {
     const id = String(orderId);
-    const pollIntervalMs = options.pollIntervalMs ?? ORDER_POLL_INTERVAL_MS;
-    const maxPollAttempts = options.maxPollAttempts ?? ORDER_POLL_LIMIT;
+    const pollIntervalMs = options.pollIntervalMs ?? CHEST_POLL_INTERVAL_MS;
+    const maxPollAttempts = options.maxPollAttempts ?? CHEST_POLL_LIMIT;
 
     const ensurePrizeIfConfirmed = (
       event: ChestOrderStatusEvent,

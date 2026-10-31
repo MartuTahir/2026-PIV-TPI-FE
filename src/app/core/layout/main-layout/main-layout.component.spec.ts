@@ -49,6 +49,8 @@ describe('MainLayoutComponent', () => {
           { path: 'two', component: PageStub },
           { path: 'platform', component: PageStub },
           { path: 'login', component: PageStub },
+          { path: 'courses/:cohortId/market', component: PageStub },
+          { path: 'o/:slug/courses/:cohortId/market', component: PageStub },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -128,6 +130,25 @@ describe('MainLayoutComponent', () => {
     expect(separator?.hasAttribute('title')).toBe(false);
     expect(host.querySelector(`#${helpId}`)?.textContent).toContain('flechas izquierda y derecha');
   });
+
+  it.each(['/courses/c1/market', '/o/tup/courses/c1/market'])(
+    'lets the course market at %s scroll instead of locking the shell',
+    async url => {
+      vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }));
+      create();
+      const shell = (): Element => host.querySelector('.shell')!;
+
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+      expect(shell().classList).toContain('market-fixed-viewport');
+
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      expect(shell().classList).not.toContain('market-fixed-viewport');
+
+      vi.unstubAllGlobals();
+    },
+  );
 
   it('makes the main content programmatically focusable only', () => {
     create();

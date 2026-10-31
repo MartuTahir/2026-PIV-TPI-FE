@@ -286,10 +286,14 @@
   gap: var(--space-2);
 }
 
-/* Full store shares the professor's natural-height grid and ten-offer pages. */
+/* Full store: ten offers per page, five columns while each stays 11rem wide, fewer when it would
+   not. The 0.1px keeps five tracks and their gaps from rounding past the width and dropping one. */
 .shop:not(.is-showcase) .offers {
   flex: none;
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(11rem, 100%), calc((100% - 4 * var(--space-3)) / 5 - 0.1px)), 1fr)
+  );
   grid-template-rows: none;
 }
 

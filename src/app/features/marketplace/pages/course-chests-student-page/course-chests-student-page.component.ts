@@ -16,7 +16,6 @@ import {
   GenericItemIcon,
   GenericPagination,
   GenericSkeleton,
-  GenericSpinner,
   ItemIconVariant,
   ItemKind,
   Tone,
@@ -80,7 +79,6 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
     GenericItemIcon,
     GenericPagination,
     GenericSkeleton,
-    GenericSpinner,
     MarketHeaderComponent,
     TPipe,
   ],
@@ -144,6 +142,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
             <app-chest-roulette
               [prizes]="chest.prizes"
               [round]="round()"
+              [waiting]="purchasing() || tracking()"
               (stopped)="onRouletteStopped($event)"
             />
 
@@ -183,11 +182,8 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                       {{ 'marketplace.chests.student.retryLoadPrize' | t }}
                     </generic-button>
                   </div>
-                } @else if (spinning() || tracking() || purchasing()) {
-                  <div class="spinning-state">
-                    <generic-spinner size="sm" />
-                    <span class="muted">{{ 'marketplace.chests.student.spinning' | t }}</span>
-                  </div>
+                } @else if (isBusy()) {
+                  <!-- The roulette itself is the feedback; the draw is announced via sr-only. -->
                 } @else if (!hasEnoughBalance()) {
                   <span class="muted error-text">
                     {{
@@ -390,6 +386,7 @@ export class CourseChestsStudentPageComponent {
     this.purchasing.set(true);
     this.wonPrize.set(null);
     this.confirmedPendingPrize.set(null);
+    this.announcement.set(this.i18n.t('marketplace.chests.student.spinning'));
     const account = this.headerData.accountOf(this.courseId());
     this.livesFullAtOpen.set(!!account && account.currentLives >= account.maxLives);
 

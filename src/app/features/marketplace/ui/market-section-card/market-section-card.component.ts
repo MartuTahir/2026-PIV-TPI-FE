@@ -19,11 +19,31 @@ import {
   GenericCard,
   GenericIcon,
   GenericIconName,
+  GenericItemIcon,
+  GenericProgress,
+  GenericSkeleton,
+  ItemIconVariant,
+  ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
 let nextId = 0;
+
+/** A real item of the section that the card highlights instead of its general description. */
+export interface MarketFeaturedItem {
+  readonly name: string;
+  /** Sprite of the item; it takes the place of the section icon. */
+  readonly icon: {
+    readonly kind: ItemKind;
+    readonly tier: number;
+    readonly variant: ItemIconVariant;
+  };
+  /** Short lines under the name; `coins` puts the coin icon before the text. */
+  readonly facts: readonly { readonly text: string; readonly coins?: boolean }[];
+  /** Completion from 0 to 100; draws a bar under the facts. */
+  readonly progress?: number;
+}
 
 /** Smallest zoom of the content: below it the text would no longer be readable. */
 const MIN_SCALE = 0.9;
@@ -37,7 +57,17 @@ const MIN_SCALE = 0.9;
  */
 @Component({
   selector: 'app-market-section-card',
-  imports: [RouterLink, GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, TPipe],
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButtonStyle,
+    GenericCard,
+    GenericIcon,
+    GenericItemIcon,
+    GenericProgress,
+    GenericSkeleton,
+    TPipe,
+  ],
   template: `
     <generic-card padding="sm" [style.zoom]="scale()">
       <section
@@ -51,10 +81,51 @@ const MIN_SCALE = 0.9;
           <h2 [id]="titleId">{{ heading() }}</h2>
         </header>
         <div #frame class="soon" [class.live]="link()">
-          <generic-icon [name]="icon()" [size]="36" />
+          @if (loading()) {
+            <generic-skeleton variant="avatar" aria-hidden="true" />
+          } @else if (featured(); as item) {
+            <generic-item-icon
+              [kind]="item.icon.kind"
+              [tier]="item.icon.tier"
+              [variant]="item.icon.variant"
+              [size]="44"
+              aria-hidden="true"
+            />
+          } @else {
+            <generic-icon [name]="icon()" [size]="36" />
+          }
           <div #text>
-            @if (link(); as route) {
-              <p>{{ description() }}</p>
+            @if (loading()) {
+              <div class="loading" aria-hidden="true">
+                <generic-skeleton variant="title" />
+                <generic-skeleton variant="text" [lines]="2" />
+              </div>
+              <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
+            } @else if (link(); as route) {
+              @if (featured(); as item) {
+                <p class="featured-name">{{ item.name }}</p>
+                <ul class="featured-facts">
+                  @for (fact of item.facts; track fact.text) {
+                    <li>
+                      @if (fact.coins) {
+                        <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                      }
+                      {{ fact.text }}
+                    </li>
+                  }
+                </ul>
+                @if (item.progress !== undefined) {
+                  <generic-progress
+                    class="featured-progress"
+                    tone="gold"
+                    [value]="item.progress"
+                    [max]="100"
+                    [ariaLabel]="item.name"
+                  />
+                }
+              } @else {
+                <p>{{ description() }}</p>
+              }
               <a
                 genericButton
                 variant="secondary"
@@ -86,6 +157,10 @@ export class MarketSectionCardComponent {
   readonly link = input<readonly (string | number)[] | null>(null);
   /** Text of the link, e.g. "Ver metas". */
   readonly linkLabel = input('');
+  /** The section's standout item; without it the card shows its general description. */
+  readonly featured = input<MarketFeaturedItem | null>(null);
+  /** The section's data is still on its way: the card draws a skeleton instead of its text. */
+  readonly loading = input(false);
 
   protected readonly titleId = `market-section-title-${nextId++}`;
 
@@ -97,12 +172,24 @@ export class MarketSectionCardComponent {
   private readonly size = signal({ width: 0, height: 0 });
   /** Zoom of the card (`zoom` scales lengths, not percentages: the card still fills its box). */
   protected readonly scale = linkedSignal<unknown, number>({
-    source: () => [this.size(), this.description(), this.heading()],
+    source: () => [
+      this.size(),
+      this.description(),
+      this.heading(),
+      this.featured(),
+      this.loading(),
+    ],
     computation: () => 1,
   });
   /** Whether the content still overflows at the smallest zoom, so the card scrolls (focusable). */
   protected readonly scrolls = linkedSignal<unknown, boolean>({
-    source: () => [this.size(), this.description(), this.heading()],
+    source: () => [
+      this.size(),
+      this.description(),
+      this.heading(),
+      this.featured(),
+      this.loading(),
+    ],
     computation: () => false,
   });
 

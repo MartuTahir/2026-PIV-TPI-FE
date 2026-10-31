@@ -6113,7 +6113,13 @@
       "chestsDescription": "Abrí cofres con tus monedas y descubrí qué objetos te tocan.",
       "comingSoon": "Próximamente",
       "viewGoals": "Ver metas",
-      "viewAuctions": "Ver subastas"
+      "viewAuctions": "Ver subastas",
+      "viewChests": "Ver cofres",
+      "loading": "Cargando…",
+      "closes": "Cierra el {{ date }}",
+      "auctionBid": "Oferta actual: {{ amount }}",
+      "auctionBase": "Desde {{ amount }}",
+      "goalProgress": "{{ confirmed }} de {{ target }} ({{ percent }}%)"
     },
     "studentAuctions": {
       "title": "Subastas del curso",
