@@ -14995,7 +14995,7 @@
     "scopes": {
       "ALL": {
         "label": "All challenges",
-        "description": "They work in any challenge, even in exams."
+        "description": "They work in practical or theoretical challenges, even in exams: they are used in the row where you equip them."
       },
       "PRACTICAL_ONLY": {
         "label": "Practical",
@@ -15039,7 +15039,7 @@
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
       "scopeHints": {
-        "ALL": "They work in any challenge, even in exams.",
+        "ALL": "They work in practical or theoretical challenges, even in exams: they are used in the row where you equip them.",
         "PRACTICAL_ONLY": "Even in exams.",
         "THEORETICAL_ONLY": "Even in exams.",
         "NO_EXAMS": "Practical and theoretical, but NOT in exams."
@@ -15058,7 +15058,8 @@
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
-        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed."
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row."
       },
       "filters": {
         "title": "Available items",
@@ -15276,8 +15277,8 @@
       "itemUse": {
         "title": "Which items does a challenge use?",
         "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
-        "step2": "Each challenge sets how many of your equipped items you can use: the professor decides the maximum per challenge.",
-        "step3": "One item of each effect is used, starting with the one you have had the longest."
+        "step2": "The row where you equip an item decides which challenges use it: a general one in Practical only goes into practical challenges.",
+        "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }
     },
     "carousel": {},
@@ -22579,6 +22580,8 @@
         "create": "We could not confirm roadmap creation",
         "update": "We could not confirm the roadmap changes",
         "primary": "We could not confirm the primary roadmap change",
+        "archive": "We could not confirm the roadmap archiving",
+        "visibility": "We could not confirm the roadmap visibility change",
         "clone": "We could not confirm the roadmap copy in the destination course",
         "courses": "We could not load destination courses"
       },
@@ -22624,7 +22627,17 @@
       "edit": "Edit",
       "editOf": "Edit {{ name }}",
       "makePrimary": "Make primary",
-      "makePrimaryOf": "Make primary {{ name }}"
+      "makePrimaryOf": "Make primary {{ name }}",
+      "archive": "Archive",
+      "archiveOf": "Archive {{ name }}",
+      "archiveTitle": "Archive “{{ name }}”?",
+      "archiveLead": "The roadmap, its units and nodes disappear from the course. This cannot be undone. The progress and XP of the students are kept.",
+      "archiveConfirm": "Archive roadmap",
+      "hide": "Hide from students",
+      "hideOf": "Hide {{ name }} from students",
+      "show": "Show to students",
+      "showOf": "Show {{ name }} to students",
+      "hiddenBadge": "Hidden from students"
     },
     "view": {
       "group": "Roadmaps view",
@@ -22676,7 +22689,10 @@
       "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
       "created": "“{{ name }}” was created.",
       "saved": "“{{ name }}” was saved.",
-      "primary": "“{{ name }}” is now the primary roadmap."
+      "primary": "“{{ name }}” is now the primary roadmap.",
+      "archived": "“{{ name }}” was archived.",
+      "hidden": "“{{ name }}” is now hidden from students.",
+      "shown": "“{{ name }}” is now visible to students."
     },
     "clone": {
       "title": "Clone \"{{ name }}\"",
@@ -22711,6 +22727,8 @@
       "nameRequired": "Type a name for the roadmap.",
       "nameTooLong": "The name can have up to {{ max }} characters.",
       "primaryOwn": "The primary roadmap must follow the course content. Choose another roadmap to make it independent.",
+      "primaryArchive": "The primary roadmap cannot be archived. Make another roadmap primary first.",
+      "primaryHidden": "The primary roadmap cannot be hidden from students. Make another roadmap primary first.",
       "primaryUnset": "The primary roadmap changes by making another one primary.",
       "courseArchived": "The course is archived: its roadmaps are read-only.",
       "notOwner": "Only the professor in charge of the course can manage its roadmaps.",

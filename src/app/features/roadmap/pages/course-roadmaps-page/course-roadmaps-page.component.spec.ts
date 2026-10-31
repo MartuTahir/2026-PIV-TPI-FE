@@ -352,6 +352,68 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(control('Hacer principal Roadmap principal')).toBeDefined();
   });
 
+  it('hides a roadmap from students with PATCH is_hidden, a toast and a reload', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    expect(control('Ocultar Roadmap principal a alumnos')).toBeUndefined();
+    expect(page().textContent).not.toContain('Oculto a alumnos');
+    click('Ocultar Práctico a alumnos');
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ isHidden: true });
+    request.flush(envelope({ ...PRACTICE, isHidden: true }));
+    await expectReload([PRIMARY, { ...PRACTICE, isHidden: true }]);
+
+    expect(page().textContent).toContain('Oculto a alumnos');
+    expect(control('Ocultar Práctico a alumnos')).toBeUndefined();
+    expect(control('Mostrar Práctico a alumnos')).toBeDefined();
+  });
+
+  it('shows a hidden roadmap again with is_hidden false', async () => {
+    await open([PRIMARY, { ...PRACTICE, isHidden: true }]);
+
+    click('Mostrar Práctico a alumnos');
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2');
+    expect(request.request.body).toEqual({ isHidden: false });
+    request.flush(envelope(PRACTICE));
+    await expectReload([PRIMARY, PRACTICE]);
+
+    expect(page().textContent).not.toContain('Oculto a alumnos');
+  });
+
+  it('offers no visibility action in read-only mode', async () => {
+    await open([
+      { ...PRIMARY, archived: true },
+      { ...PRACTICE, archived: true },
+    ]);
+
+    expect(control('Ocultar Práctico a alumnos')).toBeUndefined();
+  });
+
+  it('archives a non-primary roadmap after confirming, with POST archive and a reload', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    expect(control('Archivar Roadmap principal')).toBeUndefined();
+    click('Archivar Práctico');
+    expect(component().archiveTarget()).toEqual(PRACTICE);
+    component().confirmArchive();
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2/archive');
+    expect(request.request.method).toBe('POST');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await expectReload([PRIMARY]);
+
+    expect(component().archiveTarget()).toBeUndefined();
+  });
+
+  it('does not archive when the confirmation is cancelled', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    component().askArchive(PRACTICE);
+    component().archiveTarget.set(undefined);
+    component().confirmArchive();
+    http.expectNone('/api/roadmap/roadmaps/r-2/archive');
+  });
+
   it('renames and changes the XP mode in one PATCH, sending only what changed', async () => {
     await open([PRIMARY, PRACTICE]);
 

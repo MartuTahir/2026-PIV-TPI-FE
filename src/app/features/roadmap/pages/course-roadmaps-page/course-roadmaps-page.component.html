@@ -128,6 +128,8 @@
           [groupsLoaded]="groups.hasValue()"
           (edit)="openEdit($event)"
           (makePrimary)="makePrimary($event)"
+          (archive)="askArchive($event)"
+          (toggleHidden)="toggleHidden($event)"
           (clone)="openClone($event)"
         />
       }
@@ -334,3 +336,17 @@
     }
   </div>
 </generic-drawer>
+
+@let archiving = archiveTarget();
+@if (archiving) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'courseRoadmaps.actions.archiveTitle' | t: { name: archiving.name }"
+    [message]="'courseRoadmaps.actions.archiveLead' | t"
+    [confirmLabel]="'courseRoadmaps.actions.archiveConfirm' | t"
+    [cancelLabel]="'courses.common.cancel' | t"
+    [destructive]="true"
+    (confirmed)="confirmArchive()"
+    (cancelled)="archiveTarget.set(undefined)"
+  />
+}

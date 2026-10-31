@@ -12,6 +12,7 @@ import {
   BackendAccountState,
   BackendCoinsMovement,
   BackendEquipSelection,
+  BackendEquipSelectionItem,
   BackendEquipSelectionRequest,
   BackendHistoryPage,
   BackendInventory,
@@ -88,17 +89,17 @@ export class AccountingApiService {
   }
 
   /**
-   * Replaces the own equipment selection in a course. `itemInstanceIds` is the complete
-   * selection: what is listed ends up EQUIPPED and what is equipped and not listed is
-   * unequipped, so repeating the same call changes nothing.
+   * Replaces the own equipment selection in a course. `items` is the complete selection, each
+   * instance with its row: what is listed ends up EQUIPPED in that row and what is equipped and
+   * not listed is unequipped, so repeating the same call changes nothing.
    */
   replaceMyEquipment(
     courseId: string,
-    itemInstanceIds: readonly string[],
+    items: readonly BackendEquipSelectionItem[],
   ): Observable<BackendEquipSelection> {
     return this.http.put<BackendEquipSelection, BackendEquipSelectionRequest>(
       ACCOUNTING_ENDPOINTS.myEquippedItems(courseId),
-      { itemInstanceIds: [...itemInstanceIds] },
+      { items: items.map(({ itemInstanceId, row }) => ({ itemInstanceId, row })) },
       { context: quietContext() },
     );
   }

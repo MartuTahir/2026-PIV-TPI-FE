@@ -36,7 +36,7 @@ export interface WalletMovement {
   reversed: boolean;
   /**
    * Order reference the ledger keeps for a purchase or a won auction; null for every other
-   * movement. The UUID Mercado sends as the `orderRef` of the order, so `matchPurchaseOrders`
+   * movement. The UUID Mercado sends as the `orderRef` of the order, so the detail
    * finds the item bought with it. Never shown.
    */
   orderId: string | null;

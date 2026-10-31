@@ -14995,7 +14995,7 @@
     "scopes": {
       "ALL": {
         "label": "Todos los desafíos",
-        "description": "Sirven en cualquier desafío, incluso en exámenes."
+        "description": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes."
       },
       "PRACTICAL_ONLY": {
         "label": "Prácticos",
@@ -15039,7 +15039,7 @@
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
       "scopeHints": {
-        "ALL": "Sirven en cualquier desafío, incluso en exámenes.",
+        "ALL": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes.",
         "PRACTICAL_ONLY": "Incluso en exámenes.",
         "THEORETICAL_ONLY": "Incluso en exámenes.",
         "NO_EXAMS": "Prácticos y teóricos, pero NO en exámenes."
@@ -15058,7 +15058,8 @@
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
-        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila."
       },
       "filters": {
         "title": "Ítems disponibles",
@@ -15276,8 +15277,8 @@
       "itemUse": {
         "title": "¿Qué ítems se usan en un desafío?",
         "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
-        "step2": "Cada desafío define cuántos de tus ítems equipados podés usar: el profesor decide el máximo por desafío.",
-        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
+        "step2": "La fila donde equipás un ítem decide en qué desafíos se usa: uno general en Prácticos solo entra en prácticos.",
+        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }
     },
     "carousel": {},
@@ -22579,6 +22580,8 @@
         "create": "No pudimos confirmar la creación del roadmap",
         "update": "No pudimos confirmar los cambios del roadmap",
         "primary": "No pudimos confirmar el cambio de roadmap principal",
+        "archive": "No pudimos confirmar el archivado del roadmap",
+        "visibility": "No pudimos confirmar el cambio de visibilidad del roadmap",
         "clone": "No pudimos confirmar la copia del roadmap en el curso destino",
         "courses": "No pudimos cargar los cursos destino"
       },
@@ -22624,7 +22627,17 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Hacer principal",
-      "makePrimaryOf": "Hacer principal {{ name }}"
+      "makePrimaryOf": "Hacer principal {{ name }}",
+      "archive": "Archivar",
+      "archiveOf": "Archivar {{ name }}",
+      "archiveTitle": "¿Archivar «{{ name }}»?",
+      "archiveLead": "El roadmap, sus unidades y nodos desaparecen del curso. No se puede deshacer. El progreso y la XP de los alumnos se conservan.",
+      "archiveConfirm": "Archivar roadmap",
+      "hide": "Ocultar a alumnos",
+      "hideOf": "Ocultar {{ name }} a alumnos",
+      "show": "Mostrar a alumnos",
+      "showOf": "Mostrar {{ name }} a alumnos",
+      "hiddenBadge": "Oculto a alumnos"
     },
     "view": {
       "group": "Vista de los roadmaps",
@@ -22676,7 +22689,10 @@
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
-      "primary": "«{{ name }}» es ahora el roadmap principal."
+      "primary": "«{{ name }}» es ahora el roadmap principal.",
+      "archived": "«{{ name }}» fue archivado.",
+      "hidden": "«{{ name }}» ahora está oculto para los alumnos.",
+      "shown": "«{{ name }}» ahora lo ven los alumnos."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -22712,6 +22728,8 @@
       "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
       "primaryOwn": "El roadmap principal debe seguir el contenido del curso. Elegí otro roadmap para hacerlo independiente.",
       "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
+      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro roadmap como principal.",
+      "primaryHidden": "El roadmap principal no se puede ocultar a los alumnos. Primero elegí otro roadmap como principal.",
       "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
