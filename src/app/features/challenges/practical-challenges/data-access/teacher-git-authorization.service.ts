@@ -1,0 +1,37 @@
+import { Injectable, inject } from '@angular/core';
+
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+
+import {
+  TeacherGitAuthorization,
+  TeacherGitAuthorizationRequest,
+  TeacherGitAuthorizationSummary,
+} from './teacher-git-authorization.models';
+import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
+
+export const teacherGitAuthorizationsEndpoint = (challengeId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/challenges/${encodeURIComponent(challengeId)}/git-local/authorizations`;
+
+export const teacherGitAuthorizationEndpoint = (challengeId: string, authorizationId: string): string =>
+  `${teacherGitAuthorizationsEndpoint(challengeId)}/${encodeURIComponent(authorizationId)}`;
+
+@Injectable({ providedIn: 'root' })
+export class TeacherGitAuthorizationService {
+  private readonly http = inject(HttpGenericService);
+
+  create(challengeId: string, request: TeacherGitAuthorizationRequest): Observable<TeacherGitAuthorization> {
+    return this.http.post<TeacherGitAuthorization>(teacherGitAuthorizationsEndpoint(challengeId), request);
+  }
+
+  list(challengeId: string): Observable<readonly TeacherGitAuthorizationSummary[]> {
+    return this.http.get<readonly TeacherGitAuthorizationSummary[]>(
+      teacherGitAuthorizationsEndpoint(challengeId),
+    );
+  }
+
+  revoke(challengeId: string, authorizationId: string): Observable<void> {
+    return this.http.delete<void>(teacherGitAuthorizationEndpoint(challengeId, authorizationId));
+  }
+}
