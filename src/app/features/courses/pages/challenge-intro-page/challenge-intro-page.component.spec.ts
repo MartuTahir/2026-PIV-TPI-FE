@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { ChallengeIntro, ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -79,6 +81,8 @@ describe('ChallengeIntroPageComponent', () => {
   const history = signal<CourseGradeBreakdown | undefined>(undefined);
   const opening = signal(false);
   const open = vi.fn<(command: OpenAttemptCommand) => void>();
+  const markAttemptOpened = vi.fn();
+  const roadmapProgress = signal<{ currentLives: number } | null>({ currentLives: 2 });
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const page = (): ChallengeIntroPageComponent => fixture.componentInstance;
@@ -111,6 +115,8 @@ describe('ChallengeIntroPageComponent', () => {
     opening.set(false);
     open.mockClear();
     reload.mockClear();
+    markAttemptOpened.mockClear();
+    roadmapProgress.set({ currentLives: 2 });
     await TestBed.configureTestingModule({
       imports: [ChallengeIntroPageComponent],
       providers: [
@@ -142,6 +148,8 @@ describe('ChallengeIntroPageComponent', () => {
           },
         },
         { provide: ChallengeAttemptService, useValue: { opening, open } },
+        { provide: LivesNoticeService, useValue: { markAttemptOpened } },
+        { provide: RoadmapStore, useValue: { progress: roadmapProgress } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeIntroPageComponent);
@@ -211,14 +219,53 @@ describe('ChallengeIntroPageComponent', () => {
 
   describe('rules', () => {
     it('lists the attempts, time, threshold and rewards', () => {
-      expect(fact('attempts')).toBe('0 de 3 usados');
+      expect(fact('attempts')).toBe('3 en total');
       expect(fact('time')).toBe('45 min');
       expect(fact('threshold')).toBe('Más de 60');
       expect(fact('xp')).toBe('+120 XP');
       expect(fact('coins')).toBe('+15 monedas');
     });
 
-    it('counts the attempts already used in this course', () => {
+    it('shows only the total while the history is not read, never a made-up zero', () => {
+      expect(page().historyReady()).toBe(false);
+      expect(fact('attempts')).toBe('3 en total');
+      expect(fact('attempts')).not.toContain('usados');
+    });
+
+    it('says zero used once the history confirms the challenge was never attempted', () => {
+      setHistory([]);
+      expect(page().historyReady()).toBe(true);
+      expect(fact('attempts')).toBe('0 de 3 usados');
+    });
+
+    it('counts the used attempts of this challenge only, not of the others', () => {
+      setHistory([
+        own({ challengeId: 'other-challenge' }, ['FAILED', 'FAILED']),
+        own({}, ['COMPLETED']),
+      ]);
+      expect(fact('attempts')).toBe('1 de 3 usados');
+    });
+
+    it('never blocks the start while the history is not read', () => {
+      setIntro({ retries: 0 });
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('blocks a challenge with no attempts at all once the history is read', () => {
+      setIntro({ retries: 0 });
+      setHistory([]);
+      expect(page().exhausted()).toBe(true);
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('updates the count when the history arrives after the challenge', () => {
+      expect(fact('attempts')).toBe('3 en total');
+      setHistory([own({}, ['FAILED'])]);
+      expect(fact('attempts')).toBe('1 de 3 usados');
+    });
+
+    it('counts the used attempts in this course', () => {
       setHistory([own({}, ['COMPLETED', 'FAILED'])]);
       expect(fact('attempts')).toBe('2 de 3 usados');
     });
@@ -331,6 +378,100 @@ describe('ChallengeIntroPageComponent', () => {
       expect(page().canStart()).toBe(false);
     });
 
+    it('never adds the exam flag to a regular challenge node', () => {
+      startButton().click();
+      expect(open.mock.calls[0][0]).not.toHaveProperty('isExam');
+    });
+
+    it.each([
+      ['PRACTICAL', 'practical-challenge'],
+      ['THEORETICAL', 'theoretical-challenge'],
+    ] as const)(
+      'opens an exam node of a %s challenge as an exam of that modality',
+      (type, nodeType) => {
+        setIntro({ type });
+        fixture.componentRef.setInput('nodeType', 'boss');
+        fixture.detectChanges();
+
+        expect(page().isExam()).toBe(true);
+        expect(page().canStart()).toBe(true);
+        startButton().click();
+
+        expect(open).toHaveBeenCalledWith(
+          expect.objectContaining({ nodeType, isExam: true, nodeId: 'node-1' }),
+        );
+      },
+    );
+
+    it('never guesses the modality of an exam whose type the Motor did not send', () => {
+      setIntro({ type: undefined });
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+
+      expect(page().attemptNodeType()).toBeNull();
+      expect(page().canStart()).toBe(false);
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('keeps an exam node closed while its introduction is still loading', () => {
+      intro.set(undefined);
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+      expect(page().canStart()).toBe(false);
+      page().start();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it.each(['practical-challenge', 'theoretical-challenge'])(
+      'keeps the type a %s node carries, whatever the introduction says',
+      nodeType => {
+        setIntro({ type: 'PRACTICAL' });
+        fixture.componentRef.setInput('nodeType', nodeType);
+        fixture.detectChanges();
+        expect(page().attemptNodeType()).toBe(nodeType);
+      },
+    );
+
+    it.each(['reading', 'video', '', 'BOSS'])('refuses a %s node', nodeType => {
+      fixture.componentRef.setInput('nodeType', nodeType);
+      fixture.detectChanges();
+      expect(page().canStart()).toBe(false);
+    });
+
+    it('remembers the lives the student had before opening, so running out can be explained', () => {
+      startButton().click();
+
+      expect(markAttemptOpened).toHaveBeenCalledWith('course-1', 'unit-1', 2);
+      expect(markAttemptOpened.mock.invocationCallOrder[0]).toBeLessThan(
+        open.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('marks the attempt with unknown lives when the roadmap has not read them', () => {
+      roadmapProgress.set(null);
+      startButton().click();
+
+      expect(markAttemptOpened).toHaveBeenCalledWith('course-1', 'unit-1', null);
+    });
+
+    it('marks an exam attempt too', () => {
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+      startButton().click();
+      expect(markAttemptOpened).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks nothing when the attempt cannot be opened', () => {
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.detectChanges();
+      page().start();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+      page().start();
+
+      expect(markAttemptOpened).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+    });
+
     it('disables the button while the attempt is opening', () => {
       opening.set(true);
       fixture.detectChanges();
@@ -364,6 +505,33 @@ describe('ChallengeIntroPageComponent', () => {
       expect(root().textContent).toContain('Este desafío no está disponible');
       expect(root().querySelector('app-error-state button')).toBeNull();
     });
+    it('says the challenge is not available on a 403, without a useless retry', () => {
+      introError.set({ status: 403 });
+      fixture.detectChanges();
+      expect(page().missing()).toBe(true);
+      expect(root().textContent).toContain('Este desafío no está disponible');
+      expect(root().textContent).toContain('no esté disponible para vos');
+      expect(root().querySelector('app-error-state button')).toBeNull();
+    });
+
+    it.each([0, 401, 500, 502, 503, 504])(
+      'offers a retry on a %s, which may pass later',
+      status => {
+        introError.set({ status });
+        fixture.detectChanges();
+        expect(page().missing()).toBe(false);
+        expect(root().textContent).toContain('No pudimos cargar el desafío');
+        expect(root().querySelector('app-error-state button')).not.toBeNull();
+      },
+    );
+
+    it('offers a retry on an error without status', () => {
+      introError.set(new Error('network'));
+      fixture.detectChanges();
+      expect(page().missing()).toBe(false);
+      expect(root().querySelector('app-error-state button')).not.toBeNull();
+    });
+
     it('titles the page with the generic name until the challenge is read', () => {
       intro.set(undefined);
       fixture.detectChanges();

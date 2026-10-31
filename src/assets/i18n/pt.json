@@ -20180,6 +20180,42 @@
     "repositoryTree": {
       "aria": "Pastas e arquivos de {{ title }}"
     },
+    "challengeIntro": {
+      "routeTitle": "Antes de começar",
+      "back": "Voltar ao curso",
+      "loading": "Carregando o desafio...",
+      "statement": "Enunciado",
+      "noStatement": "O professor não escreveu um enunciado para este desafio.",
+      "rules": "Como funciona a tentativa",
+      "itemsAllowed": "Você pode usar itens da sua mochila.",
+      "llmAllowed": "Você pode usar o assistente de IA.",
+      "start": "Começar desafio",
+      "resume": "Continuar tentativa",
+      "exhausted": "Você já usou todas as tentativas deste desafio.",
+      "openFromMap": "Abra o desafio pelo mapa do curso para começá-lo.",
+      "errorTitle": "Não conseguimos carregar o desafio",
+      "errorDescription": "Tente novamente em alguns segundos.",
+      "retry": "Tentar novamente",
+      "missingTitle": "Este desafio não está disponível",
+      "missingDescription": "Ele pode ainda não estar publicado, ter sido arquivado ou não estar disponível para você.",
+      "facts": {
+        "attempts": "Tentativas",
+        "attemptsOf": "{{ used }} de {{ total }} usadas",
+        "attemptsTotal": "{{ total }} no total",
+        "unlimited": "Sem limite",
+        "time": "Tempo",
+        "minutes": "{{ minutes }} min",
+        "noTimeLimit": "Sem limite de tempo",
+        "threshold": "Para aprovar",
+        "thresholdFrom": "{{ score }} ou mais",
+        "thresholdAbove": "Mais de {{ score }}",
+        "due": "Prazo",
+        "xp": "XP",
+        "xpValue": "+{{ amount }} XP",
+        "coins": "Moedas",
+        "coinsValue": "+{{ amount }} moedas"
+      }
+    },
     "subjects": {
       "title": "Disciplinas",
       "subtitle": "As disciplinas da instituição: cada uma é a base dos seus cursos. Uma disciplina desativada deixa de ser oferecida ao criar um curso.",

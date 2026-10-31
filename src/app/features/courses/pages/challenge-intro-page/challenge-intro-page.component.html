@@ -43,7 +43,7 @@
           </header>
 
           <div class="layout">
-            <generic-card padding="md" class="statement">
+            <generic-card padding="md">
               <h2 class="section-title">{{ 'courses.challengeIntro.statement' | t }}</h2>
               @if (challenge.description?.trim()) {
                 <app-challenge-description [description]="challenge.description" />

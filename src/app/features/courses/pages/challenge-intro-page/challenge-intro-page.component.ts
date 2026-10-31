@@ -14,13 +14,18 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import { AttemptNodeType } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 
 /** Attempt statuses that are still running, so the student resumes instead of starting over. */
 const RUNNING_STATUSES = new Set(['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING']);
+
+/** Read error statuses that a retry cannot fix: the challenge is not there for this student. */
+const UNAVAILABLE_STATUSES = new Set([403, 404]);
 
 /** One fact of the rules card, already in words. */
 interface IntroFact {
@@ -55,6 +60,9 @@ export class ChallengeIntroPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly attempts = inject(ChallengeAttemptService);
+  private readonly livesNotice = inject(LivesNoticeService);
+  /** Roadmap store of the course, when loaded: it knows the lives the student has right now. */
+  private readonly store = inject(RoadmapStore, { optional: true });
 
   /** Route parameter. */
   readonly challengeId = input<string>();
@@ -76,10 +84,13 @@ export class ChallengeIntroPageComponent {
     return this.data() ? 'ready' : 'loading';
   });
 
-  /** 404: the challenge is not published (or no longer exists), unlike a failed read. */
+  /**
+   * 404 or 403: the challenge is not published, no longer exists or is not open to this student.
+   * Unlike a failed read, retrying cannot fix it, so the error offers no retry.
+   */
   readonly missing = computed(() => {
     const error = this.intro.error() as { status?: number } | undefined;
-    return error?.status === 404;
+    return error?.status !== undefined && UNAVAILABLE_STATUSES.has(error.status);
   });
 
   /** Way back to the course page the student came from. */
@@ -94,6 +105,9 @@ export class ChallengeIntroPageComponent {
     return history?.challenges.find(item => item.challengeId === this.challengeId()) ?? null;
   });
 
+  /** Whether the student's history was read: until then the attempts used are unknown, not zero. */
+  readonly historyReady = computed(() => this.history.hasValue());
+
   readonly attemptsUsed = computed(
     () => this.ownChallenge()?.attemptsUsed ?? this.ownChallenge()?.attempts.length ?? 0,
   );
@@ -107,18 +121,34 @@ export class ChallengeIntroPageComponent {
   /** No attempt left: the Motor would refuse it, so the screen says it before trying. */
   readonly exhausted = computed(() => {
     const retries = this.data()?.retries;
-    if (this.running() || retries === null || retries === undefined) return false;
+    // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
+    if (!this.historyReady() || this.running() || retries === null || retries === undefined) {
+      return false;
+    }
     const left = this.ownChallenge()?.attemptsLeft;
     if (left !== null && left !== undefined) return left <= 0;
     return this.attemptsUsed() >= retries;
   });
 
+  /** Whether the node is an exam (boss): the attempt opens as an exam, without lives at stake. */
+  readonly isExam = computed(() => this.nodeType() === 'boss');
+
+  /**
+   * Content type the attempt opens with. A challenge node carries it; an exam node does not, so it
+   * comes from the introduction the Motor returned, never from a guess.
+   */
+  readonly attemptNodeType = computed<AttemptNodeType | null>(() => {
+    const nodeType = this.nodeType();
+    if (nodeType === 'practical-challenge' || nodeType === 'theoretical-challenge') return nodeType;
+    if (!this.isExam()) return null;
+    const type = this.data()?.type;
+    if (type === 'PRACTICAL') return 'practical-challenge';
+    if (type === 'THEORETICAL') return 'theoretical-challenge';
+    return null;
+  });
+
   /** Whether the route carries what the node needs to open the attempt. */
-  readonly canStart = computed(
-    () =>
-      !!this.nodeId() &&
-      (this.nodeType() === 'practical-challenge' || this.nodeType() === 'theoretical-challenge'),
-  );
+  readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
 
   readonly opening = this.attempts.opening;
 
@@ -143,10 +173,7 @@ export class ChallengeIntroPageComponent {
     facts.push({
       key: 'attempts',
       label: t('facts.attempts'),
-      value:
-        intro.retries === null
-          ? t('facts.unlimited')
-          : t('facts.attemptsOf', { used: this.attemptsUsed(), total: intro.retries }),
+      value: this.attemptsValue(intro.retries, t),
     });
     facts.push({
       key: 'time',
@@ -190,19 +217,42 @@ export class ChallengeIntroPageComponent {
     const cohortId = this.cohortId();
     const challengeId = this.challengeId();
     const nodeId = this.nodeId();
-    const nodeType = this.nodeType();
-    if (!cohortId || !challengeId || !nodeId || !this.canStart() || this.exhausted()) return;
+    const nodeType = this.attemptNodeType();
+    if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
     const policy = this.livesPolicy();
+    // If this attempt spends the last life, the world explains it when the student comes back.
+    this.livesNotice.markAttemptOpened(
+      cohortId,
+      this.sectionId(),
+      this.store?.progress()?.currentLives ?? null,
+    );
     this.attempts.open({
       courseId: cohortId,
       nodeId,
       challengeId,
-      nodeType: nodeType as AttemptNodeType,
+      nodeType,
       sectionId: this.sectionId(),
       livesPolicy: (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
         ? (policy as LivesPolicy)
         : undefined,
+      ...(this.isExam() ? { isExam: true } : {}),
     });
+  }
+
+  /**
+   * Attempts in words: unlimited, used of total once the history is read, or only the total while
+   * it is not, so the screen never claims «0 used» it does not know.
+   * @param retries attempts the challenge allows, or null when unlimited
+   * @param t translator of the introduction keys
+   * @returns the attempts fact value
+   */
+  private attemptsValue(
+    retries: number | null,
+    t: (key: string, params?: I18nParams) => string,
+  ): string {
+    if (retries === null) return t('facts.unlimited');
+    if (!this.historyReady()) return t('facts.attemptsTotal', { total: retries });
+    return t('facts.attemptsOf', { used: this.attemptsUsed(), total: retries });
   }
 
   retry(): void {

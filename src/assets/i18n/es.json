@@ -20161,10 +20161,11 @@
       "errorDescription": "Volvé a intentarlo en unos segundos.",
       "retry": "Reintentar",
       "missingTitle": "Este desafío no está disponible",
-      "missingDescription": "Puede que todavía no esté publicado o que lo hayan archivado.",
+      "missingDescription": "Puede que todavía no esté publicado, que lo hayan archivado o que no esté disponible para vos.",
       "facts": {
         "attempts": "Intentos",
         "attemptsOf": "{{ used }} de {{ total }} usados",
+        "attemptsTotal": "{{ total }} en total",
         "unlimited": "Sin límite",
         "time": "Tiempo",
         "minutes": "{{ minutes }} min",
