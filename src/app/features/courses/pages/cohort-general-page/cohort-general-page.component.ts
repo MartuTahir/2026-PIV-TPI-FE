@@ -160,10 +160,10 @@ function errorCode(error: unknown): string | undefined {
           <div class="content-toolbar">
             @if (
               (canWrite() || isStudent()) &&
-              (commissionOptions().length > 1 || hasMultipleRoadmaps() || selectedGroupId())
+              (commissionOptions().length > 1 || hasMultipleRoadmaps())
             ) {
               <div class="content-toolbar-filters">
-                @if (canWrite() && (commissionOptions().length > 1 || selectedGroupId())) {
+                @if (canWrite() && commissionOptions().length > 1) {
                   <generic-select
                     class="commission-select"
                     [ariaLabel]="'courseEditor.commissionSelect.label' | t"
@@ -481,10 +481,16 @@ export class CohortGeneralPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('roadmap'))),
     { initialValue: this.route.snapshot.queryParamMap.get('roadmap') },
   );
-  readonly selectedGroupId = toSignal(
+  private readonly routeGroupId = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('group'))),
     { initialValue: this.route.snapshot.queryParamMap.get('group') },
   );
+  /** With a single group there is no "all groups" choice: that group is the selection. */
+  readonly selectedGroupId = computed(() => this.routeGroupId() ?? this.onlyGroupId());
+  private readonly onlyGroupId = computed(() => {
+    const groups = this.groupsResource.error() ? [] : (this.groupsResource.value() ?? []);
+    return groups.length === 1 ? groups[0].id : null;
+  });
 
   private readonly roadmapCourseIdSignal = computed(() =>
     this.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
@@ -541,13 +547,14 @@ export class CohortGeneralPageComponent {
     }));
   });
 
-  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
-    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
-    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
-      value: group.id,
-      label: group.name,
-    })),
-  ]);
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => {
+    const groups = (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+      group => ({ value: group.id, label: group.name }),
+    );
+    return groups.length === 1
+      ? groups
+      : [{ value: '', label: this.i18n.t('courseEditor.commissionSelect.all') }, ...groups];
+  });
 
   readonly isNonPrimaryRoadmap = computed(() => {
     if (!this.canWrite() && !this.isStudent()) return false;
