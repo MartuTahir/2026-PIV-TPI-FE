@@ -176,6 +176,14 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       display: none;
     }
 
+    /* Creating a rubric takes the whole window (focused mode): the course header and its tabs
+       step aside, and the page keeps its own way back. */
+    :host:has([data-focus-task]) app-cohort-professor-header,
+    :host:has([data-focus-task]) app-cohort-professor-nav,
+    :host:has([data-focus-task]) .sticky-nav-sentinel {
+      display: none;
+    }
+
     .sticky-nav-sentinel {
       height: 1px;
       width: 100%;

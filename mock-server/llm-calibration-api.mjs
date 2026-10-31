@@ -16,6 +16,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { registerLlmCalibrationCatalogMock } from './llm-calibration-catalog-api.mjs';
+import { registerRubricAuthoringMock } from './llm-rubric-authoring-api.mjs';
 
 const DIMENSIONS = ['AUTONOMY', 'CLARITY', 'PROGRESSION', 'COMPLIANCE', 'EFFICIENCY'];
 const LABELS = {
@@ -494,6 +495,9 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       review_state: item.review_state,
     })),
     created_at: version.created_at,
+    // Test cases made for a rubric pack (rubric authoring) say which one, as in the contract.
+    prepared_for_rubric_version_id: version.prepared_for_rubric_version_id ?? null,
+    prepared_dimension_keys: version.prepared_dimension_keys ?? null,
   });
   const detail = version => ({
     ...summary(version),
@@ -1019,7 +1023,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         );
       const { rubric_version_id: rubricId, golden_set_version_id: goldenSetId } = req.body ?? {};
       const goldenSet = published(state.goldenSets, goldenSetId);
-      if (!published(state.rubrics, rubricId) || !goldenSet)
+      const rubric = published(state.rubrics, rubricId) ?? published(state.packs ?? [], rubricId);
+      if (!rubric || !goldenSet)
         return problem(
           res,
           409,
@@ -1065,8 +1070,9 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       if (!run) return problem(res, 404, 'not_found', 'La corrida no existe.');
       const goldenSet = findSet(state, run.goldenSetId);
       const view = runView(run);
+      const keys = goldenSet?.prepared_dimension_keys ?? DIMENSIONS;
       const metrics = (goldenSet?.cases ?? []).flatMap((item, caseIndex) =>
-        DIMENSIONS.map((dimension, i) => {
+        keys.map((dimension, i) => {
           const human = item.reference_scores[dimension] ?? 0;
           const error = run.outOfTolerance
             ? caseIndex === 0 && i === 0
@@ -1861,6 +1867,32 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       return send(res, 200, limits);
     }),
   );
+
+  /** The confirmation of rubric authoring starts a group of 3 runs, like POST /calibrations. */
+  function startCalibration(state, rubricId, goldenSetId) {
+    const group = { id: randomUUID(), createdAt: now(), runIds: [] };
+    for (let seed = 0; seed < 3; seed++) {
+      const run = newRun(state, {
+        rubricId,
+        goldenSetId,
+        seed,
+        outOfTolerance: scenario === 'fail' && seed === 2,
+      });
+      group.runIds.push(run.id);
+    }
+    state.groups.unshift(group);
+    return runView(findRun(state, group.runIds[0]));
+  }
+
+  registerRubricAuthoringMock(app, {
+    route,
+    send,
+    problem,
+    replay,
+    remember,
+    scenario,
+    startCalibration,
+  });
 
   registerLlmCalibrationCatalogMock(app, {
     route,

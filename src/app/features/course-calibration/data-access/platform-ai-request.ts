@@ -1,0 +1,284 @@
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { catchError, EMPTY, forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+
+import { Criterion, toDimensionInputs } from './authoring-criteria';
+import { failureAnswer } from './calibration.models';
+import { isFinishedJob, pollJob } from './job-polling';
+import {
+  clearPendingJob,
+  PendingAuthoringJob,
+  readPendingJob,
+  savePendingJob,
+} from './pending-job';
+import { authoringErrorCode, blockedUntilOf, RubricAuthoringService } from './rubric-authoring-api';
+import {
+  AssistFailureCode,
+  PreflightResult,
+  RubricAssistInput,
+  RubricAssistJob,
+  RubricBundle,
+} from './rubric-authoring.models';
+
+/**
+ * Where the prompt dialog is: loading the suggested prompt, editing it, waiting for the AI (it
+ * cannot be closed then), told what is missing, blocked for a while, finished or failed.
+ */
+export type RequestPhase =
+  | 'closed'
+  | 'loading'
+  | 'edit'
+  | 'checking'
+  | 'proposing'
+  | 'missing'
+  | 'blocked'
+  | 'ready'
+  | 'failed';
+
+/** Why the request stopped, as a key of `calibrationFlow.prompt.failure`. */
+export type RequestFailure =
+  AssistFailureCode | 'JOB_ACTIVE' | 'PREFLIGHT_REQUIRED' | 'FORBIDDEN' | 'NOT_ENABLED' | 'UNKNOWN';
+
+/** What the request needs from the flow. */
+export interface RequestInput {
+  courseId: string;
+  rubricName: string;
+  criteria: Criterion[];
+  caseCount: number;
+  templateId: string;
+}
+
+/**
+ * The platform AI request of the "Con IA de la plataforma" mode, behind the prompt dialog: the
+ * suggested prompt, the cheap check of each criterion (preflight) and, when it is enough, the
+ * proposal of levels and cases. The running job is kept in this browser so the teacher can leave
+ * and resume it from the hub.
+ */
+@Injectable()
+export class PlatformAiRequest {
+  private readonly api = inject(RubricAuthoringService);
+  private running: Subscription | null = null;
+  private input: RequestInput | null = null;
+
+  readonly phase = signal<RequestPhase>('closed');
+  readonly prompt = signal('');
+  readonly attemptsUsed = signal(0);
+  readonly missing = signal<{ key: string; reason: string }[]>([]);
+  readonly blockedUntil = signal<number | null>(null);
+  readonly failure = signal<RequestFailure | null>(null);
+  readonly sentAt = signal<number | null>(null);
+  /** The bundle the AI proposed, once `ready`. */
+  readonly proposal = signal<RubricBundle | null>(null);
+
+  /** The dialog can be closed except while the AI works. */
+  readonly closable = computed(() => !['checking', 'proposing'].includes(this.phase()));
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+  }
+
+  /** Opens the dialog with the suggested prompt and the attempts already used. */
+  open(input: RequestInput): void {
+    this.input = input;
+    this.failure.set(null);
+    this.missing.set([]);
+    this.phase.set('loading');
+    const dimensions = toDimensionInputs(input.criteria);
+    this.run(
+      forkJoin({
+        preview: this.api.previewPrompt(input.courseId, dimensions, input.caseCount),
+        lock: this.api.lock(input.courseId).pipe(catchError(() => of(null))),
+      }).pipe(
+        tap(({ preview, lock }) => {
+          this.prompt.set(preview.user_prompt);
+          this.attemptsUsed.set(lock?.attempts_used ?? 0);
+          const until = lock?.blocked && lock.blocked_until ? Date.parse(lock.blocked_until) : null;
+          this.blockedUntil.set(until);
+          this.phase.set(until && until > Date.now() ? 'blocked' : 'edit');
+        }),
+        catchError((failure: unknown) => this.fail(failure)),
+      ),
+    );
+  }
+
+  setPrompt(text: string): void {
+    this.prompt.set(text);
+  }
+
+  /** Back to the editable prompt after "missing", or once the block is over. */
+  backToEdit(): void {
+    this.failure.set(null);
+    this.phase.set('edit');
+  }
+
+  close(): void {
+    if (!this.closable()) return;
+    this.running?.unsubscribe();
+    this.phase.set('closed');
+  }
+
+  /** Sends the prompt: first the check of each criterion, then, if it is enough, the proposal. */
+  send(): void {
+    const input = this.input;
+    if (!input || !this.prompt().trim()) return;
+    const body: RubricAssistInput = {
+      user_prompt: this.prompt().trim(),
+      dimensions: toDimensionInputs(input.criteria),
+      case_count: input.caseCount,
+    };
+    this.failure.set(null);
+    this.phase.set('checking');
+    this.sentAt.set(Date.now());
+    this.run(
+      this.api.requestPreflight(input.courseId, body, crypto.randomUUID()).pipe(
+        tap(job => this.remember(input, 'preflight', job.id)),
+        switchMap(job => this.followPreflight(input, body, job.id)),
+        catchError((failure: unknown) => this.fail(failure)),
+      ),
+    );
+  }
+
+  /** Picks up a request left running in this browser (after leaving or reloading). */
+  resume(courseId: string): PendingAuthoringJob | null {
+    const pending = readPendingJob(courseId);
+    if (!pending) return null;
+    this.input = {
+      courseId,
+      rubricName: pending.rubricName,
+      criteria: pending.criteria,
+      caseCount: pending.caseCount,
+      templateId: pending.templateId,
+    };
+    this.prompt.set(pending.userPrompt);
+    this.sentAt.set(pending.startedAt);
+    const body: RubricAssistInput = {
+      user_prompt: pending.userPrompt,
+      dimensions: toDimensionInputs(pending.criteria),
+      case_count: pending.caseCount,
+    };
+    if (pending.kind === 'preflight') {
+      this.phase.set('checking');
+      this.run(
+        this.followPreflight(this.input, body, pending.id).pipe(
+          catchError((failure: unknown) => this.fail(failure)),
+        ),
+      );
+    } else {
+      this.phase.set('proposing');
+      this.run(
+        this.followProposal(courseId, pending.id).pipe(
+          catchError((failure: unknown) => this.fail(failure)),
+        ),
+      );
+    }
+    return pending;
+  }
+
+  private followPreflight(input: RequestInput, body: RubricAssistInput, id: string) {
+    return pollJob(() => this.api.preflight(input.courseId, id)).pipe(
+      switchMap(job => {
+        if (!isFinishedJob(job.status)) return EMPTY;
+        if (job.status === 'FAILED') return this.jobFailed(input.courseId, job);
+        if (job.result?.sufficient) return this.propose(input, body, job.id);
+        return this.insufficient(input.courseId, job);
+      }),
+    );
+  }
+
+  private propose(input: RequestInput, body: RubricAssistInput, preflightId: string) {
+    this.phase.set('proposing');
+    return this.api
+      .requestProposal(input.courseId, { ...body, preflight_id: preflightId }, crypto.randomUUID())
+      .pipe(
+        tap(job => this.remember(input, 'proposal', job.id, preflightId)),
+        switchMap(job => this.followProposal(input.courseId, job.id)),
+      );
+  }
+
+  private followProposal(courseId: string, id: string) {
+    return pollJob(() => this.api.proposal(courseId, id)).pipe(
+      switchMap(job => {
+        if (!isFinishedJob(job.status)) return EMPTY;
+        if (job.status === 'FAILED' || !job.result) return this.jobFailed(courseId, job);
+        clearPendingJob(courseId);
+        this.proposal.set(job.result);
+        this.attemptsUsed.set(0);
+        this.phase.set('ready');
+        return EMPTY;
+      }),
+    );
+  }
+
+  private insufficient(courseId: string, job: RubricAssistJob<PreflightResult>) {
+    clearPendingJob(courseId);
+    this.missing.set(
+      (job.result?.missing ?? []).map(item => ({ key: item.dimension_key, reason: item.reason })),
+    );
+    return this.api.lock(courseId).pipe(
+      catchError(() => of(null)),
+      tap(lock => {
+        this.attemptsUsed.set(lock?.attempts_used ?? this.attemptsUsed() + 1);
+        const until = lock?.blocked && lock.blocked_until ? Date.parse(lock.blocked_until) : null;
+        this.blockedUntil.set(until);
+        this.phase.set(until && until > Date.now() ? 'blocked' : 'missing');
+      }),
+      switchMap(() => EMPTY),
+    );
+  }
+
+  private jobFailed(courseId: string, job: RubricAssistJob<unknown>) {
+    clearPendingJob(courseId);
+    this.failure.set(job.failure_code ?? 'UNKNOWN');
+    this.phase.set('failed');
+    return EMPTY;
+  }
+
+  private fail(failure: unknown) {
+    const code = authoringErrorCode(failure);
+    if (code === 'EVALUATION_AUTHORING_BLOCKED') {
+      this.blockedUntil.set(blockedUntilOf(failure, Date.now()));
+      this.phase.set('blocked');
+      return EMPTY;
+    }
+    if (this.input) clearPendingJob(this.input.courseId);
+    this.failure.set(
+      code === 'AUTHORING_JOB_ACTIVE'
+        ? 'JOB_ACTIVE'
+        : code === 'AUTHORING_PREFLIGHT_REQUIRED'
+          ? 'PREFLIGHT_REQUIRED'
+          : failureStatus(failure),
+    );
+    this.phase.set('failed');
+    return EMPTY;
+  }
+
+  private remember(
+    input: RequestInput,
+    kind: PendingAuthoringJob['kind'],
+    id: string,
+    preflightId?: string,
+  ): void {
+    savePendingJob(input.courseId, {
+      kind,
+      id,
+      preflightId,
+      rubricName: input.rubricName,
+      caseCount: input.caseCount,
+      userPrompt: this.prompt().trim(),
+      criteria: input.criteria,
+      templateId: input.templateId,
+      startedAt: this.sentAt() ?? Date.now(),
+    });
+  }
+
+  private run(work: Observable<unknown>): void {
+    this.running?.unsubscribe();
+    this.running = work.subscribe();
+  }
+}
+
+function failureStatus(failure: unknown): RequestFailure {
+  const status = failureAnswer(failure)?.status;
+  if (status === 403) return 'FORBIDDEN';
+  if (status === 404) return 'NOT_ENABLED';
+  return 'UNKNOWN';
+}

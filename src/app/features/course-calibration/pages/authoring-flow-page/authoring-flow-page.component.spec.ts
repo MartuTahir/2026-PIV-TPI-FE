@@ -1,0 +1,253 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CourseRubricPacksService } from '../../data-access/catalogs-api';
+import { CourseRubricsService } from '../../data-access/course-calibration-api';
+import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
+import {
+  RubricBundle,
+  RubricBundleConfirmationInput,
+} from '../../data-access/rubric-authoring.models';
+import { AuthoringFlowPageComponent } from './authoring-flow-page.component';
+
+const resource = <T>(value: T) => ({
+  value: signal(value),
+  error: signal(undefined),
+  isLoading: signal(false),
+  reload: vi.fn(),
+});
+
+const level = (score: number) => ({
+  behavior: 'Hace algo',
+  example: 'Un ejemplo',
+  reference_score: score,
+});
+const bundle: RubricBundle = {
+  schema_version: 1,
+  dimensions: [
+    {
+      key: 'claridad',
+      name: 'Claridad',
+      weight: 100,
+      description: 'Explica con sus palabras qué hace.',
+      levels: { low: level(20), medium: level(55), high: level(90) },
+    },
+  ],
+  golden_cases: [0, 1, 2].map(() => ({
+    level_hint: 'LOW' as const,
+    transcript: [
+      { role: 'STUDENT' as const, content: 'No me anda.' },
+      { role: 'TUTOR' as const, content: '¿Qué probaste?' },
+    ],
+    reference_scores: { claridad: 30 },
+    score_justifications: { claridad: '' },
+  })),
+};
+
+describe('AuthoringFlowPageComponent (with another AI)', () => {
+  let fixture: ComponentFixture<AuthoringFlowPageComponent>;
+  let page: AuthoringFlowPageComponent;
+  let api: Record<string, ReturnType<typeof vi.fn>>;
+  let toast: { success: ReturnType<typeof vi.fn> };
+  const query = new BehaviorSubject(convertToParamMap({ mode: 'external' }));
+
+  beforeEach(() => {
+    api = {
+      previewPrompt: vi.fn(() =>
+        of({ user_prompt: 'Armá una rúbrica', template_version: 'v1', case_count: 3 }),
+      ),
+      externalTemplate: vi.fn(() =>
+        of({ schema_version: 1, instructions_text: 'Instrucciones', json_template: bundle }),
+      ),
+      validateExternal: vi.fn(() => of({ valid: true, errors: [], bundle })),
+      confirm: vi.fn(() =>
+        of({
+          rubric_version_id: 'p9',
+          golden_set_version_id: 'g9',
+          calibration_run_id: 'r9',
+          state: 'QUEUED',
+        }),
+      ),
+    };
+    toast = { success: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [AuthoringFlowPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: query } },
+        { provide: ToastService, useValue: toast },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
+        },
+        {
+          provide: CourseRubricPacksService,
+          useValue: {
+            packsResource: () =>
+              resource({
+                items: [
+                  {
+                    id: 'p1',
+                    name: 'Entrega TP1',
+                    version: 1,
+                    state: 'PUBLISHED',
+                    revision: 1,
+                    dimensions: [
+                      {
+                        key: 'a',
+                        label: 'Autonomía',
+                        criterion: 'Avanza solo con pistas.',
+                        weight: 100,
+                        anchors: null,
+                      },
+                    ],
+                  },
+                ],
+              }),
+          },
+        },
+        {
+          provide: CourseRubricsService,
+          useValue: { templatesResource: () => resource({ items: [] }) },
+        },
+        { provide: RubricAuthoringService, useValue: api },
+      ],
+    });
+    fixture = TestBed.createComponent(AuthoringFlowPageComponent);
+    page = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  const fillCriteria = (): void => {
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    page.store.editCriterion(0, 'name', 'Claridad');
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace.');
+    fixture.detectChanges();
+  };
+
+  it('starts in focused mode on the criteria, with the four steps', () => {
+    expect((fixture.nativeElement as HTMLElement).hasAttribute('data-focus-task')).toBe(true);
+    expect(page.steps().map(step => step.label)).toEqual([
+      'Criterios',
+      'Copiar y pegar',
+      'Niveles',
+      'Casos de prueba',
+    ]);
+    expect(page.steps().map(step => !!step.locked)).toEqual([false, true, true, true]);
+    expect(page.store.block()).toBe('name');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Escribí y confirmá el nombre de la rúbrica.',
+    );
+  });
+
+  it('goes from criteria to copy and paste, validates and starts the calibration', () => {
+    fillCriteria();
+    expect(page.store.block()).toBeNull();
+    page.next();
+    expect(page.store.step()).toBe('request');
+    expect(page.copyText()).toContain('Instrucciones');
+    expect(page.copyText()).toContain('Plantilla JSON:');
+
+    page.setPasted('{"lo que devolvió": true}');
+    page.validatePasted();
+    expect(api['validateExternal']).toHaveBeenCalledWith(
+      'c1',
+      [
+        {
+          key: 'claridad',
+          name: 'Claridad',
+          weight: 100,
+          description: 'Explica con sus palabras qué hace.',
+        },
+      ],
+      '{"lo que devolvió": true}',
+    );
+    expect(page.pasteCheck()).toEqual({ valid: true });
+    expect(page.store.draftReady()).toBe(true);
+    expect(page.problemTexts()).toEqual([]);
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.start();
+    const [courseId, body, key] = api['confirm'].mock.calls[0] as [
+      string,
+      RubricBundleConfirmationInput,
+      string,
+    ];
+    expect(courseId).toBe('c1');
+    expect(body.origin).toBe('EXTERNAL_AI');
+    expect(body.rubric_name).toBe('Entrega TP2');
+    expect(body.user_prompt).toBe('Armá una rúbrica');
+    expect(key).toBe(page.store.confirmKey());
+    expect(toast.success).toHaveBeenCalledWith('Calibración iniciada. Tarda unos minutos.');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'c1', 'ai-consumption', 'calibration', 'launch'],
+      { queryParams: { run: 'r9' } },
+    );
+    expect(page.canLeave()).toBe(true);
+  });
+
+  it('lists the problems of what was pasted in words', () => {
+    fillCriteria();
+    page.next();
+    api['validateExternal'].mockReturnValueOnce(
+      of({
+        valid: false,
+        errors: [
+          { path: 'golden_cases[1].reference_scores.claridad', code: 'REQUIRED', message: 'x' },
+        ],
+      }),
+    );
+    page.setPasted('{}');
+    page.validatePasted();
+    expect(page.pasteCheck()).toEqual({
+      valid: false,
+      problems: ['Caso 2 · Claridad: falta el puntaje'],
+    });
+  });
+
+  it('keeps the teacher on the cases when the server finds problems, nothing saved', () => {
+    fillCriteria();
+    page.next();
+    page.setPasted('{}');
+    page.validatePasted();
+    api['confirm'].mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: {
+              code: 'RUBRIC_BUNDLE_INVALID',
+              errors: [
+                { path: 'dimensions[0].levels.high.example', code: 'TOO_LONG', message: 'x' },
+              ],
+            },
+          }),
+      ),
+    );
+    page.start();
+    expect(page.confirmError()).toContain('El servidor encontró cosas para corregir');
+    expect(page.problemTexts().map(item => item.text)).toEqual([
+      'Claridad · nivel alto: es demasiado largo',
+    ]);
+    page.goToProblem(page.problemTexts()[0].problem);
+    expect(page.store.step()).toBe('levels');
+  });
+
+  it('asks before leaving with work in progress', async () => {
+    expect(page.canLeave()).toBe(true);
+    fillCriteria();
+    const leaving = page.canLeave() as Promise<boolean>;
+    expect(page.leaveOpen()).toBe(true);
+    page.finishLeave(false);
+    expect(await leaving).toBe(false);
+  });
+});

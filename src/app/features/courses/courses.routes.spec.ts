@@ -409,6 +409,8 @@ describe('COURSES_ROUTES', () => {
 
     expect(calibration?.canActivate).toEqual([cohortProfessorGuard]);
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
+      'create',
+      'launch',
       'history',
       'assignments',
       'skills',
@@ -429,7 +431,9 @@ describe('COURSES_ROUTES', () => {
     )!;
     const routes = calibration.children![0].children!;
     const cases: [string[], string][] = [
-      [[''], 'CourseCalibrationPageComponent'],
+      [[''], 'CalibrationHubPageComponent'],
+      [['create'], 'AuthoringFlowPageComponent'],
+      [['launch'], 'LaunchCalibrationPageComponent'],
       [['history'], 'CalibrationHistoryPageComponent'],
       [['assignments'], 'CalibrationAssignmentsPageComponent'],
       [['skills'], 'SkillCatalogPageComponent'],
@@ -476,6 +480,10 @@ describe('COURSES_ROUTES', () => {
     ]);
     expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
     expect(at('rubrics/:versionId')?.canDeactivate).toEqual([leaveConfirmationGuard]);
+    // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
+    expect(at('create')?.canDeactivate).toEqual([leaveConfirmationGuard]);
+    expect(at('create')?.canActivate?.length).toBe(1);
+    expect(at('launch')?.canDeactivate).toBeUndefined();
     expect(at('runs/:runId')?.canDeactivate).toEqual([pendingCorrectionsGuard]);
     const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
     expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([

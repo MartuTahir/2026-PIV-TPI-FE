@@ -1,0 +1,189 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { readPendingJob, savePendingJob } from './pending-job';
+import { PlatformAiRequest } from './platform-ai-request';
+import { RubricAuthoringService } from './rubric-authoring-api';
+import { RubricAssistInput, RubricAssistJob, RubricAuthoringLock } from './rubric-authoring.models';
+
+const criteria = [{ name: 'Claridad', weight: 100, description: 'Explica con sus palabras.' }];
+const input = { courseId: 'c1', rubricName: 'TP2', criteria, caseCount: 3, templateId: '' };
+const job = <R>(status: RubricAssistJob['status'], result?: R): RubricAssistJob<R> => ({
+  id: 'j1',
+  status,
+  attempts: 0,
+  ...(result ? { result } : {}),
+});
+
+describe('PlatformAiRequest', () => {
+  let request: PlatformAiRequest;
+  let api: Record<string, ReturnType<typeof vi.fn>>;
+  let lock: RubricAuthoringLock;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    lock = { blocked: false, attempts_used: 0 };
+    api = {
+      previewPrompt: vi.fn(() =>
+        of({ user_prompt: 'Armá una rúbrica', template_version: 'v1', case_count: 3 }),
+      ),
+      lock: vi.fn(() => of(lock)),
+      requestPreflight: vi.fn(() => of(job('QUEUED'))),
+      preflight: vi.fn(() => of(job('COMPLETED', { sufficient: true }))),
+      requestProposal: vi.fn(() => of({ ...job('QUEUED'), id: 'p1' })),
+      proposal: vi.fn(() =>
+        of(job('COMPLETED', { schema_version: 1, dimensions: [], golden_cases: [] })),
+      ),
+    };
+    TestBed.configureTestingModule({
+      providers: [PlatformAiRequest, { provide: RubricAuthoringService, useValue: api }],
+    });
+    request = TestBed.inject(PlatformAiRequest);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('opens with the suggested prompt and the attempts already used', () => {
+    lock = { blocked: false, attempts_used: 2 };
+    request.open(input);
+    expect(request.phase()).toBe('edit');
+    expect(request.prompt()).toBe('Armá una rúbrica');
+    expect(request.attemptsUsed()).toBe(2);
+  });
+
+  it('opens straight on the block while it lasts', () => {
+    lock = {
+      blocked: true,
+      attempts_used: 3,
+      blocked_until: new Date(Date.now() + 60_000).toISOString(),
+    };
+    request.open(input);
+    expect(request.phase()).toBe('blocked');
+    expect(request.closable()).toBe(true);
+  });
+
+  it('checks the prompt, asks for the proposal and keeps it, leaving nothing to resume', async () => {
+    request.open(input);
+    request.setPrompt('  Armá una rúbrica de listas  ');
+    request.send();
+    await vi.runAllTimersAsync();
+    expect(api['requestPreflight'].mock.calls[0][1]).toEqual({
+      user_prompt: 'Armá una rúbrica de listas',
+      dimensions: [{ key: 'claridad', ...criteria[0] }],
+      case_count: 3,
+    });
+    expect(
+      (api['requestProposal'].mock.calls[0] as [string, RubricAssistInput])[1].preflight_id,
+    ).toBe('j1');
+    expect(request.phase()).toBe('ready');
+    expect(request.proposal()?.schema_version).toBe(1);
+    expect(readPendingJob('c1')).toBeNull();
+  });
+
+  it('cannot be closed while the AI works and keeps the job to resume it', () => {
+    api['preflight'].mockReturnValue(of(job('RUNNING')));
+    request.open(input);
+    request.send();
+    expect(request.phase()).toBe('checking');
+    expect(request.closable()).toBe(false);
+    request.close();
+    expect(request.phase()).toBe('checking');
+    expect(readPendingJob('c1')).toMatchObject({ kind: 'preflight', id: 'j1', rubricName: 'TP2' });
+  });
+
+  it('says what is missing, and blocks after the third insufficient try', async () => {
+    api['preflight'].mockReturnValue(
+      of(
+        job('COMPLETED', {
+          sufficient: false,
+          missing: [{ dimension_key: 'claridad', reason: 'Falta' }],
+        }),
+      ),
+    );
+    lock = { blocked: false, attempts_used: 1 };
+    request.open(input);
+    request.send();
+    await vi.runAllTimersAsync();
+    expect(request.phase()).toBe('missing');
+    expect(request.missing()).toEqual([{ key: 'claridad', reason: 'Falta' }]);
+
+    lock = {
+      blocked: true,
+      attempts_used: 3,
+      blocked_until: new Date(Date.now() + 600_000).toISOString(),
+    };
+    request.backToEdit();
+    request.send();
+    await vi.runAllTimersAsync();
+    expect(request.phase()).toBe('blocked');
+    expect(request.blockedUntil()).toBeGreaterThan(Date.now());
+  });
+
+  it('turns a 429, a busy person and a failed job into words', async () => {
+    api['requestPreflight'].mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 429,
+            error: { code: 'EVALUATION_AUTHORING_BLOCKED', retry_after: 30 },
+          }),
+      ),
+    );
+    request.open(input);
+    request.send();
+    expect(request.phase()).toBe('blocked');
+
+    api['requestPreflight'].mockReturnValueOnce(
+      throwError(
+        () => new HttpErrorResponse({ status: 409, error: { code: 'AUTHORING_JOB_ACTIVE' } }),
+      ),
+    );
+    request.backToEdit();
+    request.send();
+    expect(request.failure()).toBe('JOB_ACTIVE');
+
+    api['proposal'].mockReturnValue(of({ ...job('FAILED'), failure_code: 'BUDGET_EXHAUSTED' }));
+    request.backToEdit();
+    request.send();
+    await vi.runAllTimersAsync();
+    expect(request.phase()).toBe('failed');
+    expect(request.failure()).toBe('BUDGET_EXHAUSTED');
+  });
+
+  it('resumes a request left running in this browser', async () => {
+    savePendingJob('c1', {
+      kind: 'proposal',
+      id: 'p9',
+      rubricName: 'TP2',
+      caseCount: 3,
+      userPrompt: 'Armá',
+      criteria,
+      templateId: '',
+      startedAt: 1,
+    });
+    api['proposal'].mockReturnValueOnce(of(job('RUNNING')));
+    const pending = request.resume('c1');
+    expect(pending?.rubricName).toBe('TP2');
+    expect(request.phase()).toBe('proposing');
+    await vi.runAllTimersAsync();
+    expect(api['proposal']).toHaveBeenCalledWith('c1', 'p9');
+    expect(request.phase()).toBe('ready');
+    expect(request.resume('c1')).toBeNull();
+  });
+
+  it('reads 403 and 404 as no permission and not enabled', () => {
+    api['previewPrompt'].mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 404, error: {} })),
+    );
+    request.open(input);
+    expect(request.failure()).toBe('NOT_ENABLED');
+    api['previewPrompt'].mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 403, error: {} })),
+    );
+    request.open(input);
+    expect(request.failure()).toBe('FORBIDDEN');
+  });
+});

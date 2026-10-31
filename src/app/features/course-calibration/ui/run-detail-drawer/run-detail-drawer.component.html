@@ -1,0 +1,113 @@
+<generic-drawer
+  side="right"
+  size="lg"
+  [(open)]="open"
+  [title]="detail()?.rubric ?? ''"
+  [subtitle]="detail()?.date ?? ''"
+  [closeLabel]="'calibrationFlow.history.closeDetail' | t"
+>
+  @if (detail(); as run) {
+    <div class="body">
+      <generic-badge size="sm" [tone]="tone[run.status]">
+        {{ 'calibrationFlow.history.status.' + run.status | t }}
+      </generic-badge>
+
+      <generic-callout
+        density="compact"
+        [tone]="run.status === 'notPassed' || run.status === 'serverFailed' ? 'warning' : 'info'"
+      >
+        {{ 'calibrationFlow.history.explain.' + run.status | t }}
+      </generic-callout>
+
+      <generic-data-list [items]="facts()" [columns]="1" dense />
+
+      @if (run.status === 'running') {
+        <div class="running" role="status">
+          <generic-spinner [label]="'calibrationFlow.history.running' | t" />
+          <span>
+            {{ 'calibrationFlow.history.progress' | t: { n: run.progress ?? 0 } }}
+          </span>
+        </div>
+      }
+
+      @if (run.byCriterion.length) {
+        <section class="section" aria-labelledby="run-criteria-title">
+          <h3 id="run-criteria-title">{{ 'calibrationFlow.history.byCriterion' | t }}</h3>
+          <ul class="bars">
+            @for (item of run.byCriterion; track item.key) {
+              <li class="bar-row" [attr.data-tone]="criterionTone(item.points)">
+                <span class="bar-head">
+                  <span>{{ item.name }}</span>
+                  <strong>{{ 'calibrationFlow.history.points' | t: { n: item.points } }}</strong>
+                </span>
+                <span class="track" aria-hidden="true">
+                  <span class="fill" [style.width.%]="barWidth(item.points)"></span>
+                </span>
+              </li>
+            }
+          </ul>
+          @if (worst(); as least) {
+            <p class="hint">
+              {{ 'calibrationFlow.history.worst' | t: { name: least.name, n: least.points } }}
+            </p>
+          }
+        </section>
+      }
+
+      @if (caseRows().length) {
+        <section class="section" aria-labelledby="run-cases-title">
+          <h3 id="run-cases-title">{{ 'calibrationFlow.history.byCase' | t }}</h3>
+          <generic-table
+            compact
+            rowKey="id"
+            [columns]="caseColumns()"
+            [rows]="caseRows()"
+            [searchable]="false"
+            [caption]="'calibrationFlow.history.byCase' | t"
+          >
+            <ng-template genericTableCell="difference" let-row>
+              <generic-badge size="sm" [tone]="badgeTone(row['tone'])">
+                {{ row['difference'] }}
+              </generic-badge>
+            </ng-template>
+          </generic-table>
+        </section>
+      }
+
+      <generic-disclosure [title]="'calibrationFlow.history.legendTitle' | t" flush>
+        <ul class="legend">
+          @for (status of statuses; track status) {
+            <li>
+              <strong>{{ 'calibrationFlow.history.status.' + status | t }}:</strong>
+              {{ 'calibrationFlow.history.legend.' + status | t }}
+            </li>
+          }
+        </ul>
+      </generic-disclosure>
+    </div>
+
+    <div class="footer">
+      <generic-button variant="ghost" (click)="open.set(false)">
+        {{ 'calibrationFlow.common.close' | t }}
+      </generic-button>
+      @if (run.status === 'passed' || run.status === 'active') {
+        <a genericButton variant="secondary" [routerLink]="run.runLink">
+          {{ 'calibrationFlow.history.openRun' | t }}
+        </a>
+      }
+      @if (run.status === 'notPassed') {
+        <generic-button variant="primary" [disabled]="!canChange()" (click)="changeRubric.emit()">
+          {{ 'calibrationFlow.history.change' | t }}
+        </generic-button>
+      }
+      @if ((run.status === 'serverFailed' || run.status === 'cancelled') && canRelaunch()) {
+        <generic-button variant="primary" [disabled]="relaunching()" (click)="relaunch.emit()">
+          {{ 'calibrationFlow.history.relaunch' | t }}
+        </generic-button>
+      }
+    </div>
+    @if (run.status === 'notPassed' && !canChange()) {
+      <p class="hint not-yet">{{ 'calibrationFlow.history.changeNotYet' | t }}</p>
+    }
+  }
+</generic-drawer>

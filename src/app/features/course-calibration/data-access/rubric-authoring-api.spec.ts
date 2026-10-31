@@ -1,0 +1,90 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { RubricAuthoringService } from './rubric-authoring-api';
+import { RubricBundle } from './rubric-authoring.models';
+
+const dimensions = [{ key: 'claridad', name: 'Claridad', weight: 100, description: 'Explica.' }];
+const bundle: RubricBundle = { schema_version: 1, dimensions: [], golden_cases: [] };
+
+describe('rubric authoring (wire contract)', () => {
+  let http: HttpTestingController;
+  let service: RubricAuthoringService;
+  const base = '/api/llm/courses/c%201/rubric-authoring';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(RubricAuthoringService);
+  });
+
+  afterEach(() => http.verify());
+
+  it('asks for the suggested prompt and the template for another AI in snake_case', () => {
+    service.previewPrompt('c 1', dimensions, 4).subscribe();
+    const preview = http.expectOne(`${base}/prompt-previews`);
+    expect(preview.request.method).toBe('POST');
+    expect(preview.request.body).toEqual({ dimensions, case_count: 4 });
+    preview.flush({ user_prompt: 'p', template_version: 'v1', case_count: 4 });
+
+    service.externalTemplate('c 1', { dimensions, userPrompt: 'p', caseCount: 3 }).subscribe();
+    expect(http.expectOne(`${base}/external-templates`).request.body).toEqual({
+      dimensions,
+      user_prompt: 'p',
+      case_count: 3,
+    });
+  });
+
+  it('validates what was pasted without saving', () => {
+    service.validateExternal('c 1', dimensions, '```json {}```').subscribe();
+    const request = http.expectOne(`${base}/external-validations`);
+    expect(request.request.body).toEqual({ dimensions, pasted_text: '```json {}```' });
+    request.flush({ valid: false, errors: [] });
+  });
+
+  it('sends the jobs with their Idempotency-Key and reads them back', () => {
+    const input = { user_prompt: 'p', dimensions, case_count: 3 };
+    service.requestPreflight('c 1', input, 'k1').subscribe();
+    const preflight = http.expectOne(`${base}/preflights`);
+    expect(preflight.request.headers.get('Idempotency-Key')).toBe('k1');
+    expect(preflight.request.body).toEqual(input);
+    preflight.flush({ id: 'p1', status: 'QUEUED', attempts: 0 });
+
+    service.preflight('c 1', 'p/1').subscribe();
+    expect(http.expectOne(`${base}/preflights/p%2F1`).request.method).toBe('GET');
+
+    service.requestProposal('c 1', { ...input, preflight_id: 'p1' }, 'k2').subscribe();
+    const proposal = http.expectOne(`${base}/proposals`);
+    expect((proposal.request.body as { preflight_id: string }).preflight_id).toBe('p1');
+    expect(proposal.request.headers.get('Idempotency-Key')).toBe('k2');
+
+    service.proposal('c 1', 'x1').subscribe();
+    http.expectOne(`${base}/proposals/x1`);
+    service.lock('c 1').subscribe();
+    http.expectOne(`${base}/lock`);
+  });
+
+  it('confirms everything in one request with the key of the review', () => {
+    service
+      .confirm('c 1', { origin: 'EXTERNAL_AI', rubric_name: 'TP2', user_prompt: 'p', bundle }, 'k3')
+      .subscribe();
+    const request = http.expectOne(`${base}/confirmations`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Idempotency-Key')).toBe('k3');
+    expect(request.request.body).toEqual({
+      origin: 'EXTERNAL_AI',
+      rubric_name: 'TP2',
+      user_prompt: 'p',
+      bundle,
+    });
+    request.flush({});
+  });
+});
