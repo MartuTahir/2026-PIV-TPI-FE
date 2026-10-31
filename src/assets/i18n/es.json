@@ -1618,6 +1618,11 @@
         "requested": "Lo solicitado",
         "currentStatement": "Consigna disponible actualmente",
         "statementScope": "Consigna actual; puede diferir de la que estaba disponible durante este intento.",
+        "statementScopeFrozen": "Consigna que tenía el alumno al empezar este intento.",
+        "statementNotRecorded": {
+          "title": "Consigna no registrada",
+          "body": "Este intento es anterior al registro de la consigna: lo que ves es la consigna actual, no necesariamente la que tuvo el alumno."
+        },
         "noStatement": "No hay una consigna disponible.",
         "contextError": "No se pudo consultar el desafío",
         "contextErrorBody": "La consigna no está disponible o no se pudo cargar. Podés reintentar sin perder el resto de la revisión.",

@@ -1618,6 +1618,11 @@
         "requested": "O que foi solicitado",
         "currentStatement": "Enunciado disponível atualmente",
         "statementScope": "Enunciado atual; pode ser diferente do que estava disponível durante esta tentativa.",
+        "statementScopeFrozen": "Enunciado que o aluno tinha ao começar esta tentativa.",
+        "statementNotRecorded": {
+          "title": "Enunciado não registrado",
+          "body": "Esta tentativa é anterior ao registro do enunciado: o que você vê é o enunciado atual, não necessariamente o que o aluno teve."
+        },
         "noStatement": "Não há um enunciado disponível.",
         "contextError": "Não foi possível consultar o desafio",
         "contextErrorBody": "O enunciado não está disponível ou não pôde ser carregado. Você pode tentar de novo sem perder o resto da revisão.",

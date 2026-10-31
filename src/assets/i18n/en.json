@@ -1618,6 +1618,11 @@
         "requested": "Requested work",
         "currentStatement": "Currently available instructions",
         "statementScope": "Current instructions; they may differ from those available during this attempt.",
+        "statementScopeFrozen": "Instructions the student had when this attempt started.",
+        "statementNotRecorded": {
+          "title": "Instructions not recorded",
+          "body": "This attempt predates the recording of the instructions: what you see is the current text, not necessarily the one the student had."
+        },
         "noStatement": "No instructions are available.",
         "contextError": "Challenge could not be read",
         "contextErrorBody": "Instructions are unavailable or could not be loaded. Retry without losing the rest of the review.",
