@@ -369,6 +369,18 @@
             }
           </div>
 
+          <generic-textarea
+            [label]="
+              (kind() === 'node'
+                ? 'entityEditor.descriptionNodeOptional'
+                : 'entityEditor.descriptionOptional'
+              ) | t
+            "
+            [placeholder]="'entityEditor.descriptionPlaceholder' | t"
+            [rows]="3"
+            [(value)]="description"
+          />
+
           @if (kind() === 'node' && supportsChallengeConfig()) {
             <div class="icon-field">
               <span class="icon-label">{{ 'entityEditor.icon' | t }}</span>
@@ -385,18 +397,6 @@
               </div>
             </div>
           }
-
-          <generic-textarea
-            [label]="
-              (kind() === 'node'
-                ? 'entityEditor.descriptionNodeOptional'
-                : 'entityEditor.descriptionOptional'
-              ) | t
-            "
-            [placeholder]="'entityEditor.descriptionPlaceholder' | t"
-            [rows]="3"
-            [(value)]="description"
-          />
         </fieldset>
 
         @if (kind() === 'node' && nodeType() === 'theory') {
