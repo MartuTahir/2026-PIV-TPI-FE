@@ -270,6 +270,9 @@ export class StaffStudentProgressPageComponent {
     return this.xpRead.hasValue() ? studentXpAsSeries(this.xpRead.value(), courseId) : undefined;
   });
 
+  /** Roadmap refused the series (403): there is nothing to retry. */
+  readonly xpForbidden = computed<boolean>(() => errorStatus(this.xpRead.error()) === 403);
+
   readonly xpState = computed<BlockState>(() =>
     this.xpEmpty() ? 'ready' : blockStateOf(this.xpRead, this.xpRead.hasValue()),
   );
