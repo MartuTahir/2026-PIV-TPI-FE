@@ -120,6 +120,8 @@ export interface CalculatedVariableDraft {
   /** Highest value the variable takes, as typed. */
   max: string;
   type: CalculatedVariableType;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
 }
 
 /**
@@ -131,6 +133,7 @@ export const newCalculatedVariable = (): CalculatedVariableDraft => ({
   min: '1',
   max: '10',
   type: 'INTEGER',
+  id: newDraftId(),
 });
 
 /**
@@ -145,6 +148,7 @@ const calculatedVariableDraftFrom = (
   min: String(variable.min ?? 0),
   max: String(variable.max ?? 0),
   type: variable.type ?? 'DECIMAL',
+  id: newDraftId(),
 });
 
 /**
@@ -504,7 +508,22 @@ interface FormSeed {
 export interface MissingWordGapDraft {
   options: string[];
   correctIndex: number;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
+  /** Client-only ids of `options`, same order and length. */
+  optionIds: string[];
 }
+
+/**
+ * A gap with no values yet: two empty options, the first one correct.
+ * @returns a new draft
+ */
+export const newMissingWordGap = (): MissingWordGapDraft => ({
+  options: ['', ''],
+  correctIndex: 0,
+  id: newDraftId(),
+  optionIds: [newDraftId(), newDraftId()],
+});
 
 const BLANK_SEED: FormSeed = {
   statement: '',
@@ -641,6 +660,8 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
         seed.mwGaps = payload.gaps.map((gap, i) => ({
           options: [...gap.options],
           correctIndex: criterion?.gaps?.[i]?.correct_index ?? 0,
+          id: newDraftId(),
+          optionIds: draftIdsFor(gap.options),
         }));
       }
       break;
@@ -1042,6 +1063,8 @@ export class TheoryItemFormComponent {
 
   // 6. SHORT_ANSWER
   readonly saAnswers = linkedSignal(() => this.seed().saAnswers);
+  /** Client-only row ids of `saAnswers`, same order; they track the rows and are never sent. */
+  readonly saAnswerIds = linkedSignal(() => draftIdsFor(this.seed().saAnswers));
 
   // 7. NUMERIC
   readonly numExpectedValue = linkedSignal(() => this.seed().numExpectedValue);
@@ -1684,10 +1707,12 @@ export class TheoryItemFormComponent {
   // --- Handlers for SHORT_ANSWER ---
   addSaAnswer(): void {
     this.saAnswers.update(answers => [...answers, '']);
+    this.saAnswerIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeSaAnswer(index: number): void {
     this.saAnswers.update(answers => answers.filter((_, i) => i !== index));
+    this.saAnswerIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateSaAnswer(index: number, value: string): void {
@@ -1704,9 +1729,7 @@ export class TheoryItemFormComponent {
   setMwText(text: string): void {
     const before = this.mwText();
     this.mwText.set(text);
-    this.mwGaps.update(gaps =>
-      alignRowsToTypedBlanks(before, text, gaps, () => ({ options: ['', ''], correctIndex: 0 })),
-    );
+    this.mwGaps.update(gaps => alignRowsToTypedBlanks(before, text, gaps, newMissingWordGap));
   }
 
   insertMwMarker(): void {
@@ -1717,7 +1740,11 @@ export class TheoryItemFormComponent {
 
   addMwGapOption(gapIdx: number): void {
     this.mwGaps.update(gaps =>
-      gaps.map((g, i) => (i === gapIdx ? { ...g, options: [...g.options, ''] } : g)),
+      gaps.map((g, i) =>
+        i === gapIdx
+          ? { ...g, options: [...g.options, ''], optionIds: [...g.optionIds, newDraftId()] }
+          : g,
+      ),
     );
   }
 
@@ -1728,7 +1755,12 @@ export class TheoryItemFormComponent {
         const newOptions = g.options.filter((_, oi) => oi !== optIdx);
         const newCorrect =
           g.correctIndex >= newOptions.length ? Math.max(0, newOptions.length - 1) : g.correctIndex;
-        return { options: newOptions, correctIndex: newCorrect };
+        return {
+          ...g,
+          options: newOptions,
+          optionIds: g.optionIds.filter((_, oi) => oi !== optIdx),
+          correctIndex: newCorrect,
+        };
       }),
     );
   }

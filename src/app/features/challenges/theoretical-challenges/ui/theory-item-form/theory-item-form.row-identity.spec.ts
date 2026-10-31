@@ -240,4 +240,117 @@ describe('TheoryItemFormComponent row identity (#1528)', () => {
       expect(leaksDraftIds()).toBe(false);
     });
   });
+
+  describe('short answer', () => {
+    const fill = (): void => {
+      render('SHORT_ANSWER');
+      form.addSaAnswer();
+      form.addSaAnswer();
+      ['A', 'B', 'C'].forEach((value, i) => form.updateSaAnswer(i, value));
+      flush();
+    };
+
+    it('keeps the second answer on its own row after deleting the first', () => {
+      fill();
+      const [, second] = rows('.row-list > .row');
+      form.removeSaAnswer(0);
+      flush();
+      const after = rows('.row-list > .row');
+      expect(after).toHaveLength(2);
+      expect(after[0]).toBe(second);
+      expect(inputValues(after[0])).toEqual(['B']);
+    });
+
+    it('keeps ids unique after add, delete, add and out of the request', () => {
+      fill();
+      form.removeSaAnswer(1);
+      form.addSaAnswer();
+      const ids = form.saAnswerIds();
+      expect(ids).toHaveLength(form.saAnswers().length);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(leaksDraftIds()).toBe(false);
+    });
+  });
+
+  describe('missing word', () => {
+    const fill = (): void => {
+      render('MISSING_WORD');
+      form.setMwText('One ___ two ___ three ___');
+      flush();
+    };
+
+    it('keeps the second gap on its own card after its marker neighbour is removed', () => {
+      fill();
+      form.updateMwGapOption(1, 0, 'kept');
+      flush();
+      const [, second] = rows('.row-list > .sub-card');
+      form.setMwText('One two ___ three ___');
+      flush();
+      const after = rows('.row-list > .sub-card');
+      expect(after).toHaveLength(2);
+      expect(after[0]).toBe(second);
+      expect(inputValues(after[0])).toContain('kept');
+    });
+
+    it('keeps the second option on its own row after deleting the first', () => {
+      fill();
+      form.addMwGapOption(0);
+      ['A', 'B', 'C'].forEach((value, i) => form.updateMwGapOption(0, i, value));
+      flush();
+      const optionRows = (): HTMLElement[] => rows('.sub-card:first-child div.row');
+      const [, second] = optionRows();
+      form.removeMwGapOption(0, 0);
+      flush();
+      const after = optionRows();
+      expect(after).toHaveLength(2);
+      expect(after[0]).toBe(second);
+      expect(inputValues(after[0])).toEqual(['B']);
+    });
+
+    it('keeps ids unique after add, delete, add and out of the request', () => {
+      fill();
+      form.addMwGapOption(0);
+      form.removeMwGapOption(0, 0);
+      form.addMwGapOption(0);
+      form.setMwText('One two ___ three ___ four ___');
+      const gaps = form.mwGaps();
+      const ids = gaps.flatMap(gap => [gap.id, ...gap.optionIds]);
+      for (const gap of gaps) {
+        expect(gap.optionIds).toHaveLength(gap.options.length);
+      }
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(leaksDraftIds()).toBe(false);
+    });
+  });
+
+  describe('calculated', () => {
+    const fill = (): void => {
+      render('CALCULATED');
+      form.addCalcVariable();
+      form.addCalcVariable();
+      ['a', 'b', 'c'].forEach((name, i) => form.updateCalcVariable(i, { name }));
+      flush();
+    };
+
+    it('keeps the second variable on its own row after deleting the first', () => {
+      fill();
+      const [, second] = rows('.calc-variable-row');
+      form.removeCalcVariable(0);
+      flush();
+      const after = rows('.calc-variable-row');
+      expect(after).toHaveLength(2);
+      expect(after[0]).toBe(second);
+      expect(inputValues(after[0])).toContain('b');
+    });
+
+    it('keeps ids unique after add, delete, add and out of the request', () => {
+      fill();
+      form.removeCalcVariable(1);
+      form.addCalcVariable();
+      const ids = form.calcVariables().map(variable => variable.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).toHaveLength(3);
+      expect(leaksDraftIds()).toBe(false);
+    });
+  });
 });
