@@ -26097,6 +26097,7 @@
       "saved": "Salvo",
       "save": "Salvar",
       "review": "Revisar",
+      "toEnd": "Ir para o final",
       "toTop": "Voltar ao topo",
       "cannotSaveBlocked": "Ainda não é possível salvar: {{ reason }}.",
       "profileResetLimits": "Você mudou o perfil para {{ profile }}: os limites passaram para {{ timeout }} s e {{ memory }} MB.",

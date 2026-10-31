@@ -30,6 +30,7 @@ describe('SaveBarComponent', () => {
           'autoGrading.saveBar.save': 'Guardar',
           'autoGrading.saveBar.review': 'Revisar',
           'autoGrading.saveBar.toTop': 'Volver arriba',
+          'autoGrading.saveBar.toEnd': 'Ir al final',
         }),
       ],
     });
@@ -44,6 +45,7 @@ describe('SaveBarComponent', () => {
     blockerKey?: string | null;
     blockerText?: string | null;
     showToTop?: boolean;
+    showToEnd?: boolean;
   }): void {
     fixture.componentRef.setInput('status', props.status);
     if (props.dirty !== undefined) fixture.componentRef.setInput('dirty', props.dirty);
@@ -51,6 +53,9 @@ describe('SaveBarComponent', () => {
       fixture.componentRef.setInput('blockerKey', props.blockerKey);
     if (props.blockerText !== undefined)
       fixture.componentRef.setInput('blockerText', props.blockerText);
+    if (props.showToEnd !== undefined) {
+      fixture.componentRef.setInput('showToEnd', props.showToEnd);
+    }
     if (props.showToTop !== undefined) fixture.componentRef.setInput('showToTop', props.showToTop);
     fixture.detectChanges();
   }
@@ -161,5 +166,17 @@ describe('SaveBarComponent', () => {
 
     btn?.click();
     expect(toTopSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the end from the start with the same button, and emits toEnd on click', () => {
+    const toEndSpy = vi.fn();
+    component.toEnd.subscribe(toEndSpy);
+
+    setInputs({ status: 'none', showToEnd: true });
+    const btn = host().querySelector<HTMLElement>('#to-top');
+    expect(btn?.getAttribute('aria-label')).toBe('Ir al final');
+
+    btn?.click();
+    expect(toEndSpy).toHaveBeenCalledTimes(1);
   });
 });

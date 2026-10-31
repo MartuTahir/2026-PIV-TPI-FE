@@ -1587,6 +1587,19 @@ suites: []
       expect(component.showToTop()).toBe(false);
     });
 
+    it('offers the end from the start of a container that scrolls, and the start from its end', () => {
+      component.updateToTop(0, 3000, 800);
+      expect(component.showToEnd()).toBe(true);
+      expect(component.showToTop()).toBe(false);
+
+      component.updateToTop(0, 800, 800);
+      expect(component.showToEnd()).toBe(false);
+
+      component.updateToTop(200, 1000, 800);
+      expect(component.showToEnd()).toBe(false);
+      expect(component.showToTop()).toBe(true);
+    });
+
     it('follows the scroll of the container the page lives in, not the window', () => {
       const scroller = (fixture.nativeElement as HTMLElement).parentElement!;
       scroller.style.overflowY = 'auto';

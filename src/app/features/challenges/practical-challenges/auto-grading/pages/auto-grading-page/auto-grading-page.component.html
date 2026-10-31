@@ -216,10 +216,12 @@
           [blockerKey]="saveBlocker()?.key ?? null"
           [blockerText]="saveBlocker()?.text ?? ''"
           [showToTop]="showToTop()"
+          [showToEnd]="showToEnd()"
           (save)="onSave()"
           (blockedSave)="onBlockedSave()"
           (review)="reviewFirstError()"
           (toTop)="scrollToTop()"
+          (toEnd)="scrollToEnd()"
         />
       }
     }

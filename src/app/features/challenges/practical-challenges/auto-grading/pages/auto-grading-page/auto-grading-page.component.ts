@@ -12,6 +12,7 @@ import {
   output,
   signal,
   untracked,
+  afterEveryRender,
 } from '@angular/core';
 
 import {
@@ -259,6 +260,9 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly isSaving = signal(false);
   readonly justSaved = signal(false);
   readonly showToTop = signal(false);
+  readonly showToEnd = signal(false);
+  /** The content loads and folds without a scroll: what the button offers is measured again. */
+  private readonly measureScroll = afterEveryRender(() => this.measureScroller());
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private scroller: HTMLElement | null = null;
   private stopListening: (() => void) | null = null;
@@ -547,9 +551,23 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     this.store.reset();
   }
 
-  /** Shows the "back to top" button once the container has scrolled past 500px. */
-  updateToTop(scrollTop: number): void {
-    this.showToTop.set(scrollTop >= 500);
+  /**
+   * Near the start of a container that scrolls the button goes to its end; past 500px, or at the
+   * end of a short one, it goes back to the top.
+   */
+  updateToTop(scrollTop: number, scrollHeight = 0, clientHeight = 0): void {
+    const scrollable = scrollHeight > clientHeight;
+    const atEnd = scrollable && scrollTop + clientHeight >= scrollHeight - 1;
+    const goesUp = scrollTop >= 500 || atEnd;
+    this.showToTop.set(goesUp);
+    this.showToEnd.set(scrollable && !goesUp);
+  }
+
+  private measureScroller(): void {
+    const scroller = this.scroller;
+    if (scroller) {
+      this.updateToTop(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight);
+    }
   }
 
   /**
@@ -562,7 +580,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     if (scroller === null) {
       return;
     }
-    const onScroll = (): void => this.updateToTop(scroller.scrollTop);
+    const onScroll = (): void => this.measureScroller();
     scroller.addEventListener('scroll', onScroll, { passive: true });
     this.scroller = scroller;
     this.stopListening = (): void => scroller.removeEventListener('scroll', onScroll);
@@ -590,6 +608,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   scrollToTop(): void {
     this.scroller?.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  scrollToEnd(): void {
+    this.scroller?.scrollTo({ top: this.scroller.scrollHeight, behavior: 'smooth' });
   }
 
   /** Opens the limits form below the summary, remembering the values Cancel puts back. */
