@@ -382,6 +382,13 @@ export class RoadmapSectionNodesComponent {
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
+
+  /** Type of the node under its name, with the recovery profile when it gives lives back. */
+  protected nodeTypeText(node: EditableActivity): string {
+    const type = this.i18n.t(NODE_TYPE_LABEL[node.type]);
+    if (node.livesPolicy !== 'RECOVERY') return type;
+    return `${type} - ${this.i18n.t('roadmapLabels.livesPolicy.RECOVERY')}`;
+  }
   private pendingNodeMoves = 0;
   private shortcutNodeId: string | null = null;
 

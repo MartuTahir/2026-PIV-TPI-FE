@@ -198,6 +198,24 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(type?.textContent).not.toContain(node.name);
     });
 
+    it('adds the recovery profile to the type of a recovery node', () => {
+      const { fixture, section, node } = firstNodeWhere(
+        activity => activity.type === 'practical-challenge',
+      );
+      const component = fixture.componentInstance;
+      component.editNode(section.id, node);
+
+      component.onSave({
+        title: node.name,
+        description: node.description ?? '',
+        nodeType: node.type,
+        livesPolicy: 'RECOVERY',
+      });
+      fixture.detectChanges();
+
+      expect(typeTexts(fixture)).toContain('Desafío práctico - Recuperación de vida');
+    });
+
     it('names a challenge node by its kind of challenge', () => {
       const { fixture } = firstNodeWhere(a => a.type === 'practical-challenge');
 

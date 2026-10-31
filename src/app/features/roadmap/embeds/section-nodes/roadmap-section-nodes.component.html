@@ -85,7 +85,7 @@
             }
             @if (node) {
               <span class="node-type">
-                {{ nodeTypeLabel[node.type] | t }}
+                {{ nodeTypeText(node) }}
                 @if (resource?.kindLabel; as kind) {
                   · {{ kind }}
                 }
