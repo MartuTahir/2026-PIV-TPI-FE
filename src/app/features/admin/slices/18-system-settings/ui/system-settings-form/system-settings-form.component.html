@@ -384,7 +384,7 @@
                   : ''
               "
               [value]="trustedDevicesField.value"
-              [disabled]="saving()"
+              [disabled]="saving() || !trustedDevicesField.editable"
               (valueChange)="trustedDevicesChange.emit($event)"
               (focusout)="trustedDevicesBlur.emit()"
             />

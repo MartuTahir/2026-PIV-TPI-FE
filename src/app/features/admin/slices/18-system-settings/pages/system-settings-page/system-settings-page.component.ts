@@ -512,6 +512,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     const draft = this.trustedDevicesDraft();
     return (
       this.trustedDevicesSetting.hasValue() &&
+      this.trustedDevicesSetting.value().scope === 'ORGANIZATION' &&
       draft !== null &&
       !sameTrustedDevices(draft, this.trustedDevicesSetting.value().devices)
     );
@@ -524,11 +525,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected readonly trustedDevices = computed<TrustedDevicesField>(() => {
     if (this.trustedDevicesSetting.hasValue()) {
+      const setting = this.trustedDevicesSetting.value();
       const problem = this.trustedDevicesTouched() ? this.trustedDevicesProblem() : null;
       return {
         status: 'ready',
         value: this.trustedDevicesDraft() ?? '',
         error: problem ?? this.trustedDevicesSaveError(),
+        editable: setting.scope === 'ORGANIZATION',
       };
     }
     return this.trustedDevicesSetting.isLoading() ? { status: 'loading' } : { status: 'failed' };
@@ -872,6 +875,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onTrustedDevicesChange(text: string): void {
+    if (
+      !this.trustedDevicesSetting.hasValue() ||
+      this.trustedDevicesSetting.value().scope !== 'ORGANIZATION'
+    ) {
+      return;
+    }
     this.trustedDevicesDraft.set(text);
     this.trustedDevicesSaveError.set(null);
   }
@@ -1043,9 +1052,16 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       );
     }
     const trustedDevices = parseTrustedDevices(this.trustedDevicesDraft() ?? '');
-    if (this.trustedDevicesDirty() && trustedDevices !== null) {
+    const trustedDevicesSetting = this.trustedDevicesSetting.hasValue()
+      ? this.trustedDevicesSetting.value()
+      : undefined;
+    if (
+      this.trustedDevicesDirty() &&
+      trustedDevices !== null &&
+      trustedDevicesSetting?.scope === 'ORGANIZATION'
+    ) {
       requests.push(
-        this.trustedDevicesService.update(trustedDevices).pipe(
+        this.trustedDevicesService.update(trustedDevices, trustedDevicesSetting.scope).pipe(
           // The saved value is the one sent, so it replaces the stored value as is.
           tap(saved => this.trustedDevicesSetting.set(saved)),
           map((): SaveResult => ({ change: null, target: 'trustedDevices', error: null })),

@@ -139,9 +139,12 @@ describe('SystemSettingsPageComponent', () => {
         updatedByName: 'Grace Hopper',
       }),
     );
-    trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
+    trustedStored = signal<TrustedDevicesSetting | undefined>({
+      devices: 5,
+      scope: 'ORGANIZATION',
+    });
     trustedReload = vi.fn();
-    trustedUpdate = vi.fn((devices: number) => of({ devices }));
+    trustedUpdate = vi.fn((devices: number) => of({ devices, scope: 'ORGANIZATION' as const }));
     canManageSystemSettings = signal(true);
     canManageOrganizationGit = signal(true);
     canManageParameters = signal(true);
@@ -299,7 +302,10 @@ describe('SystemSettingsPageComponent', () => {
   };
   // Number inputs in page order: the domain, the trusted devices maximum, then the three limits.
   const domainInput = (): HTMLInputElement => inputs()[0];
-  const trustedDevicesInput = (): HTMLInputElement => inputs()[1];
+  const trustedDevicesInput = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>(
+      'fieldset[aria-labelledby="h-settings-trusted-devices"] input',
+    )!;
   const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
   const logoInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
@@ -1368,6 +1374,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(button('Guardar cambios').disabled).toBe(true);
     });
 
+    it('disables the field and excludes it from edits when its scope is platform-only', () => {
+      trustedStored.set({ devices: 5, scope: 'PLATFORM' });
+      fixture.detectChanges();
+
+      expect(trustedDevicesInput().disabled).toBe(true);
+      expect(button('Guardar cambios').disabled).toBe(true);
+      expect(trustedUpdate).not.toHaveBeenCalled();
+    });
+
     it('names it as pending as soon as the maximum changes', () => {
       type(trustedDevicesInput(), '3');
 
@@ -1387,8 +1402,8 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[3]]);
-      expect(trustedStored()).toEqual({ devices: 3 });
+      expect(trustedUpdate.mock.calls).toEqual([[3, 'ORGANIZATION']]);
+      expect(trustedStored()).toEqual({ devices: 3, scope: 'ORGANIZATION' });
       expect(trustedDevicesInput().value).toBe('3');
       expect(toast.success).toHaveBeenCalled();
       expect(element.textContent).toContain('Guardado a las');
@@ -1401,7 +1416,7 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[0]]);
+      expect(trustedUpdate.mock.calls).toEqual([[0, 'ORGANIZATION']]);
     });
 
     it('saves it together with the system settings that changed, each with its own PUT', async () => {
@@ -1412,7 +1427,7 @@ describe('SystemSettingsPageComponent', () => {
       await submit();
 
       expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
-      expect(trustedUpdate.mock.calls).toEqual([[2]]);
+      expect(trustedUpdate.mock.calls).toEqual([[2, 'ORGANIZATION']]);
     });
 
     it('does not send the maximum when only another setting changed', async () => {
@@ -1529,7 +1544,7 @@ describe('SystemSettingsPageComponent', () => {
       button('Aplicar a toda la plataforma').click();
       await settle();
 
-      expect(trustedUpdate.mock.calls).toEqual([[4]]);
+      expect(trustedUpdate.mock.calls).toEqual([[4, 'ORGANIZATION']]);
       expect(trustedDevicesInput().value).toBe('4');
       expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
       expect(toast.warning).toHaveBeenCalled();
