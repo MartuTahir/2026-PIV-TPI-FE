@@ -21995,17 +21995,6 @@
       "recovery": "Recuperação de vida",
       "exam": "Tipo exame",
       "examHint": "Deixa o nó pronto para ser realizado: 90 minutos, janela de 3 horas a partir de agora, sem tentativas, dificuldade alta, sem IA e sem itens. Depois você pode alterar cada valor."
-    },
-    "destination": {
-      "title": "Localização",
-      "section": "Unidade",
-      "sectionPlaceholder": "Escolha a unidade",
-      "subsection": "Subseção",
-      "none": "Diretamente na unidade",
-      "required": "Escolha a unidade onde o nó vai ficar.",
-      "position": "Posição",
-      "positionHint": "Onde o nó vai dentro da unidade escolhida.",
-      "noSections": "Este curso ainda não tem unidades: crie uma antes de adicionar o nó."
     }
   },
   "courseEditor": {
@@ -31383,10 +31372,15 @@
     "backToRoadmap": "Voltar ao roadmap"
   },
   "recoveryRequired": {
-    "title": "Falta o nó de recuperação",
-    "body": "O curso precisa de pelo menos um nó com o perfil «Recuperação de vida»: é a única forma de um aluno sem vidas recuperar uma.",
-    "action": "Criar nó de recuperação",
-    "createHeading": "Novo nó de recuperação"
+    "title": "Faltam nós de recuperação",
+    "body": "Cada unidade precisa de pelo menos um nó com o perfil “Recuperação”: é a única forma de um estudante sem vidas recuperar uma.",
+    "action": "Criar nós de recuperação",
+    "createHeading": "Novo nó de recuperação",
+    "manualHeading": "Novo nó de recuperação em “{{ unit }}”",
+    "created": "{{ count }} nós de recuperação criados",
+    "createFailed": "Não foi possível criar {{ count }} nós de recuperação. Tente de novo.",
+    "challengesLoading": "Ainda estamos carregando os desafios. Aguarde um instante e tente de novo.",
+    "defaultName": "Recuperação de vida"
   },
   "recalculationConflicts": {
     "title": "Conflitos de recálculo",

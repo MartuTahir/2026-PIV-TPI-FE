@@ -31,6 +31,7 @@ import type {
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryNodeService } from '../../data-access/recovery/recovery-node.service';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
 import { sectionPath, unitWithZoneNodes } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
@@ -130,7 +131,6 @@ import { planNodeDrop, type DropNode, type DropPlan, type DropUnit } from './map
 import { readMapViewMode, storeMapViewMode } from './map-view-mode';
 import {
   EntityEditorDialogComponent,
-  type DestinationUnit,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import {
@@ -362,8 +362,6 @@ interface Dlg extends Pick<
   usesAi?: boolean;
   /** Creating the recovery node: the profile stays fixed on recovery. */
   recoveryOnly?: boolean;
-  /** The editor asks the unit, its subsection and the position before creating. */
-  asksDestination?: boolean;
 }
 
 /**
@@ -570,6 +568,7 @@ export class CourseMapPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly courseContentService = inject(CourseContentService);
   readonly store = inject(RoadmapStore);
+  private readonly recoveryNodes = inject(RecoveryNodeService);
 
   readonly materialsOf = (sectionId: string): MaterialChoices =>
     this.store.materialChoicesOf(sectionId);
@@ -851,9 +850,10 @@ export class CourseMapPageComponent {
     return id ? this.visits.passed(id) : [];
   });
   readonly dlg = signal<Dlg | null>(null);
-  /** Destination of the recovery node being created, chosen in the editor. */
-  readonly recoveryDestination = signal('');
-  readonly recoveryPosition = signal('__end');
+  /** Units the manual recovery flow still has to cover, in order. */
+  private readonly recoveryQueue = signal<readonly string[]>([]);
+  /** Unit the recovery editor is creating the node in. */
+  readonly recoveryUnitId = signal('');
   readonly shortcutsModalOpen = signal(false);
 
   lines = (s: string): string[] => linesFor(s, this.i18n.t('courseMap.untitled'));
@@ -3401,15 +3401,44 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Opens the node editor with the recovery profile and the destination still to be chosen. */
+  /**
+   * Creates the recovery node every unit owes, at random. Without challenges to assign, it opens
+   * the node editor of each unit in turn so the teacher adds one.
+   */
   openRecoveryNode(): void {
-    const sectionId = this.store.sections()[0]?.id;
-    if (!sectionId) return;
-    this.recoveryDestination.set('');
-    this.recoveryPosition.set('__end');
+    const outcome = this.recoveryNodes.createForMissingSections();
+    if (outcome === 'loading') {
+      // The catalog is on its way: the same click runs once it arrives.
+      this.pendingRecovery.set(true);
+      return;
+    }
+    if (outcome !== 'manual') return;
+    this.recoveryQueue.set(this.store.sectionsMissingRecovery().map(unit => unit.id));
+    this.openNextRecoveryEditor();
+  }
+
+  private readonly pendingRecovery = signal(false);
+
+  private readonly retryRecoveryWhenReady = effect(() => {
+    if (!this.pendingRecovery()) return;
+    const catalog = this.challengePoolStore.catalog();
+    if (catalog.PRACTICAL.status === 'loading' || catalog.THEORETICAL.status === 'loading') return;
+    untracked(() => {
+      this.pendingRecovery.set(false);
+      this.openRecoveryNode();
+    });
+  });
+
+  private openNextRecoveryEditor(): void {
+    const next = this.recoveryQueue()[0];
+    if (!next) {
+      this.closeRecoveryEditor();
+      return;
+    }
+    this.recoveryUnitId.set(next);
     this.dlg.set({
       isNew: true,
-      sectionId,
+      sectionId: next,
       heading: 'recoveryRequired.createHeading',
       title: '',
       description: '',
@@ -3418,24 +3447,13 @@ export class CourseMapPageComponent {
       url: '',
       livesPolicy: 'RECOVERY',
       recoveryOnly: true,
-      asksDestination: true,
     });
   }
 
-  /** Units and subsections the recovery node can go in, with their nodes for the position. */
-  readonly recoveryDestinations = computed<readonly DestinationUnit[]>(() =>
-    this.store.sections().map(unit => this.destinationUnitOf(unit)),
-  );
-
-  private destinationUnitOf(section: Section): DestinationUnit {
-    return {
-      id: section.id,
-      name: section.name,
-      nodes: section.activities
-        .filter(isEditableActivity)
-        .map(activity => ({ id: activity.id, name: activity.name })),
-      subsections: (section.subsections ?? []).map(child => this.destinationUnitOf(child)),
-    };
+  private closeRecoveryEditor(): void {
+    this.dlg.set(null);
+    this.recoveryUnitId.set('');
+    this.recoveryQueue.set([]);
   }
 
   readonly assistantSaving = signal(false);
@@ -3544,22 +3562,21 @@ export class CourseMapPageComponent {
     if (!d) return;
     if (d.isNew) {
       if (!r.title.trim()) return;
-      // The recovery node goes where the editor asked, not necessarily in this unit.
-      if (d.asksDestination) {
-        const destination = this.recoveryDestination();
-        if (!destination) return;
+      // The manual recovery flow walks the units: the node goes in the one it is on.
+      if (d.recoveryOnly) {
+        const unitId = this.recoveryUnitId();
+        if (!unitId) return;
         const rule =
           r.ruleIds === undefined
             ? undefined
             : (r.rule ?? flatRule(r.ruleMode ?? 'AND', r.ruleIds));
         this.store.addActivityAt(
-          destination,
+          unitId,
           newNodeFromEditor(r),
-          this.recoveryPosition(),
+          '__end',
           () => {
-            this.dlg.set(null);
-            this.recoveryDestination.set('');
-            this.recoveryPosition.set('__end');
+            this.recoveryQueue.update(units => units.slice(1));
+            this.openNextRecoveryEditor();
           },
           undefined,
           rule,

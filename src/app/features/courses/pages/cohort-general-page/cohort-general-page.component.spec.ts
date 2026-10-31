@@ -45,6 +45,7 @@ import { InMemoryRoadmapAdapter } from '../../../roadmap/data-access/roadmap/in-
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
 import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import type { EditorResult } from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
@@ -1958,7 +1959,7 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  describe('recovery node from the sections list', () => {
+  describe('recovery nodes of the sections list', () => {
     const result = (overrides: Partial<EditorResult> = {}): EditorResult => ({
       title: 'Recuperación',
       description: '',
@@ -1967,81 +1968,78 @@ describe('CohortGeneralPageComponent', () => {
       ...overrides,
     });
 
-    it('opens the tabbed node editor instead of leaving for the map', () => {
+    beforeEach(() => {
+      // The banner needs the roadmap of the course: the page reads it from the store.
+      TestBed.inject(RoadmapStore).open(COURSE_SEED_ID);
+    });
+
+    it('falls back to the editor of the first unit without a recovery node', () => {
+      const store = TestBed.inject(RoadmapStore);
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const component = fixture.componentInstance;
+      const missing = store.sectionsMissingRecovery();
 
       component.openRecoveryNode();
 
+      expect(missing.length).toBeGreaterThan(0);
       expect(component.recoveryEditorOpen()).toBe(true);
+      expect(component.recoveryUnitId()).toBe(missing[0].id);
       expect(component.assistantOpen()).toBe(false);
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('forgets the destination as soon as the editor closes', () => {
+    it('creates the node in the unit it is on and walks to the next one', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const missing = store.sectionsMissingRecovery();
+      const add = vi
+        .spyOn(store, 'addActivityAt')
+        .mockImplementation((_id, _node, _position, onOk) => onOk?.());
       const component = fixture.componentInstance;
       component.openRecoveryNode();
-      component.recoveryDestination.set('unit-1');
+
+      component.onRecoveryNodeSave(result());
+
+      expect(add).toHaveBeenCalledWith(
+        missing[0].id,
+        expect.objectContaining({ name: 'Recuperación', type: 'practical-challenge' }),
+        '__end',
+        expect.any(Function),
+      );
+      if (missing.length > 1) {
+        expect(component.recoveryEditorOpen()).toBe(true);
+        expect(component.recoveryUnitId()).toBe(missing[1].id);
+      } else {
+        expect(component.recoveryEditorOpen()).toBe(false);
+      }
+    });
+
+    it('forgets the queue as soon as the editor closes', () => {
+      const component = fixture.componentInstance;
+      component.openRecoveryNode();
 
       component.closeRecoveryEditor();
 
       expect(component.recoveryEditorOpen()).toBe(false);
-      expect(component.recoveryDestination()).toBe('');
-      expect(component.recoveryPosition()).toBe('__end');
+      expect(component.recoveryUnitId()).toBe('');
     });
 
-    it('lets the teacher author the challenge and comes back with the draft', () => {
+    it('lets the teacher author the challenge for the unit it is on', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const missing = store.sectionsMissingRecovery();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const drafts = TestBed.inject(NodeDraftStorage);
       const component = fixture.componentInstance;
       component.openRecoveryNode();
-      component.recoveryDestination.set('unit-2');
 
       component.onRecoveryCreateChallenge(result({ title: 'Parcial de punteros' }));
 
       expect(navigate).toHaveBeenCalledWith(['/challenges', 'new'], expect.anything());
       const options = navigate.mock.calls[0]?.[1];
-      expect(options?.queryParams?.['nodeUnitId']).toBe('unit-2');
+      expect(options?.queryParams?.['nodeUnitId']).toBe(missing[0].id);
       expect(options?.queryParams?.['type']).toBe('PRACTICAL');
-      expect(drafts.peek('unit-2')?.intent).toBe('challenge');
-      expect(drafts.peek('unit-2')?.form.livesPolicy).toBe('RECOVERY');
+      expect(drafts.peek(missing[0].id)?.intent).toBe('challenge');
+      expect(drafts.peek(missing[0].id)?.form.livesPolicy).toBe('RECOVERY');
       drafts.clear();
-    });
-
-    it('creates the node in the unit chosen in the editor, where the position says', () => {
-      const store = TestBed.inject(RoadmapStore);
-      const add = vi.spyOn(store, 'addActivityAt');
-      const component = fixture.componentInstance;
-      component.openRecoveryNode();
-      component.recoveryDestination.set('unit-2');
-      component.recoveryPosition.set('__start');
-
-      component.onRecoveryNodeSave(result());
-
-      expect(add).toHaveBeenCalledWith(
-        'unit-2',
-        expect.objectContaining({ name: 'Recuperación', type: 'practical-challenge' }),
-        '__start',
-        expect.any(Function),
-      );
-      expect(component.recoveryEditorOpen()).toBe(true);
-    });
-
-    it('creates it in the chosen subsection when the unit has one', () => {
-      const store = TestBed.inject(RoadmapStore);
-      const add = vi.spyOn(store, 'addActivityAt');
-      const component = fixture.componentInstance;
-      component.openRecoveryNode();
-      component.recoveryDestination.set('zone-1');
-
-      component.onRecoveryNodeSave(result({ title: 'Recuperación en zona' }));
-
-      expect(add).toHaveBeenCalledWith(
-        'zone-1',
-        expect.objectContaining({ name: 'Recuperación en zona' }),
-        '__end',
-        expect.any(Function),
-      );
     });
   });
 });

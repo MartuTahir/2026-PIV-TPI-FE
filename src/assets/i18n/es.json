@@ -22054,17 +22054,6 @@
       "recovery": "Recuperación de vida",
       "exam": "Tipo examen",
       "examHint": "Deja el nodo listo para rendirse: 90 minutos, ventana de 3 horas desde ahora, sin reintentos, dificultad alta, sin IA y sin ítems. Después podés cambiar cada valor."
-    },
-    "destination": {
-      "title": "Ubicación",
-      "section": "Unidad",
-      "sectionPlaceholder": "Elegí la unidad",
-      "subsection": "Subsección",
-      "none": "Directamente en la unidad",
-      "required": "Elegí la unidad donde va el nodo.",
-      "position": "Posición",
-      "positionHint": "Dónde va el nodo dentro de la unidad elegida.",
-      "noSections": "Este curso todavía no tiene unidades: creá una antes de agregar el nodo."
     }
   },
   "courseEditor": {
@@ -31625,10 +31614,15 @@
     "backToRoadmap": "Volver al roadmap"
   },
   "recoveryRequired": {
-    "title": "Falta el nodo de recuperación",
-    "body": "El curso necesita al menos un nodo con el perfil «Recuperación de vida»: es la única forma de que un alumno sin vidas pueda recuperar una.",
-    "action": "Crear nodo de recuperación",
-    "createHeading": "Nuevo nodo de recuperación"
+    "title": "Faltan nodos de recuperación",
+    "body": "Cada unidad necesita al menos un nodo con el perfil «Recuperación de vida»: es la única forma de que un alumno sin vidas pueda recuperar una.",
+    "action": "Crear nodos de recuperación",
+    "createHeading": "Nuevo nodo de recuperación",
+    "manualHeading": "Nuevo nodo de recuperación en «{{ unit }}»",
+    "created": "Se crearon {{ count }} nodos de recuperación",
+    "createFailed": "No se pudieron crear {{ count }} nodos de recuperación. Probá de nuevo.",
+    "challengesLoading": "Todavía estamos cargando los desafíos. Esperá un instante y probá de nuevo.",
+    "defaultName": "Recuperación de vida"
   },
   "recalculationConflicts": {
     "title": "Conflictos de recálculo",

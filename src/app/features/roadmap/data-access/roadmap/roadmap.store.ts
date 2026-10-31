@@ -43,7 +43,6 @@ import {
 } from './roadmap.models';
 import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
-import { hasRecoveryNode } from '../../domain/lives-recovery';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { RoadmapSelection } from './roadmap-selection';
@@ -1189,15 +1188,23 @@ export class RoadmapStore {
   }
 
   /**
-   * Whether the open roadmap still owes the teacher a recovery node. A roadmap that is still
-   * loading, empty or archived has nothing to warn about: the banner would offer an action
-   * with no unit to create the node in.
+   * Top-level units without a recovery node that can be taken. The rule is per unit, so every
+   * unit gives a student without lives a way back; a roadmap still loading, empty or archived has
+   * nothing to warn about.
    */
-  readonly needsRecoveryNode = computed(() => {
+  readonly sectionsMissingRecovery = computed<readonly Section[]>(() => {
     const roadmap = this.roadmap();
-    if (!roadmap || roadmap.archived || roadmap.sections.length === 0) return false;
-    return !hasRecoveryNode(this.sections());
+    if (!roadmap || roadmap.archived || roadmap.sections.length === 0) return [];
+    return this.sections().filter(
+      section =>
+        !section.activities.some(
+          activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId,
+        ),
+    );
   });
+
+  /** Whether the open roadmap still owes the teacher a recovery node in some unit. */
+  readonly needsRecoveryNode = computed(() => this.sectionsMissingRecovery().length > 0);
 
   removeActivity(sectionId: string, activityId: string, onOk: () => void = noop): void {
     if (this.isLastRecoveryNode(activityId)) {

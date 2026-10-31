@@ -6,7 +6,6 @@ import {
   effect,
   inject,
   input,
-  model,
   output,
   signal,
   untracked,
@@ -237,17 +236,6 @@ type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
 /** One group of the prerequisites tree the panel can filter to. */
 export type PrerequisiteKindFilter = 'all' | 'unit' | 'subsection' | 'node';
 
-/**
- * Where a node being created can go: a unit of the roadmap and, below it, its subsections. Each
- * one carries its nodes so the dialog can offer «after this one» as the insertion point.
- */
-export interface DestinationUnit {
-  id: string;
-  name: string;
-  nodes: readonly { id: string; name: string }[];
-  subsections: readonly DestinationUnit[];
-}
-
 export interface EditorResult {
   /** Roadmap node name; challenge nodes use the Motor challenge title. */
   title: string;
@@ -404,14 +392,6 @@ export class EntityEditorDialogComponent implements OnInit {
    * point of creating it is to give a student their lives back.
    */
   readonly recoveryOnly = input(false);
-  /**
-   * The teacher picks where the node goes before creating it: the unit, one of its subsections
-   * when it has any, and the position inside it.
-   */
-  readonly asksDestination = input(false);
-  readonly destinationSections = input<readonly DestinationUnit[]>([]);
-  readonly destinationId = model<string>('');
-  readonly destinationPosition = model<string>('__end');
   readonly initialAvailable = input(true);
   /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
   readonly challengeUnavailable = input(false);
@@ -1872,7 +1852,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly canSave = computed(() => {
     if (this.challengeAuthoring() || this.uploadingResource()) return false;
     if (!this.title().trim() || this.titleError()) return false;
-    if (this.asksDestination() && !this.destinationId()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
     if (this.supportsChallengeConfig()) return !!this.challengeId();
@@ -2714,129 +2693,6 @@ export class EntityEditorDialogComponent implements OnInit {
     this.usesAi(),
     this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
   ]);
-
-  /** Root unit the destination selects point at, before the subsection is chosen. */
-  private readonly destinationRootId = signal('');
-  private readonly destinationSubsectionId = signal('');
-
-  get destinationRootValue(): string {
-    return this.destinationRootId();
-  }
-  set destinationRootValue(value: string | undefined) {
-    if (!value) return;
-    this.destinationRootId.set(value);
-    this.destinationSubsectionId.set('');
-    this.changeDestination(value);
-  }
-
-  get destinationSubsectionValue(): string {
-    return this.destinationSubsectionId();
-  }
-  set destinationSubsectionValue(value: string | undefined) {
-    this.destinationSubsectionId.set(value ?? '');
-    this.changeDestination(value === undefined || value === '' ? this.destinationRootId() : value);
-  }
-
-  get destinationPositionValue(): string {
-    return this.destinationPosition();
-  }
-  set destinationPositionValue(value: string | undefined) {
-    if (value) this.destinationPosition.set(value);
-  }
-
-  /** The destination changed: position and prerequisites belonged to the previous unit. */
-  private changeDestination(id: string): void {
-    this.destinationId.set(id);
-    this.destinationPosition.set('__end');
-    this.ruleIds.set([]);
-    this.ruleDraft.set(null);
-  }
-
-  readonly destinationRootOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return this.destinationSections().map(section => ({
-      value: section.id,
-      label: section.name,
-    }));
-  });
-
-  /** Root unit chosen right now, with everything below it. */
-  private readonly chosenDestination = computed(() => {
-    const id = this.destinationRootId();
-    const walk = (units: readonly DestinationUnit[]): DestinationUnit | undefined => {
-      for (const unit of units) {
-        if (unit.id === id) return unit;
-        const found = walk(unit.subsections);
-        if (found) return found;
-      }
-      return undefined;
-    };
-    return walk(this.destinationSections());
-  });
-
-  readonly hasDestinationSubsections = computed(
-    () => (this.chosenDestination()?.subsections.length ?? 0) > 0,
-  );
-
-  /** Every subsection below the chosen unit, at any depth, plus «directly in the unit». */
-  readonly destinationSubsectionOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    const root = this.chosenDestination();
-    if (!root?.subsections.length) return [];
-    const options: GenericSelectOption[] = [
-      { value: '', label: this.i18n.t('entityEditor.destination.none') },
-    ];
-    const walk = (units: readonly DestinationUnit[]): void => {
-      for (const unit of units) {
-        options.push({ value: unit.id, label: unit.name });
-        walk(unit.subsections);
-      }
-    };
-    walk(root.subsections);
-    return options;
-  });
-
-  /** Nodes of the effective destination, in the order the student walks them. */
-  readonly destinationNodes = computed<readonly { id: string; name: string }[]>(() => {
-    const id = this.destinationId();
-    const walk = (
-      units: readonly DestinationUnit[],
-    ): readonly { id: string; name: string }[] | undefined => {
-      for (const unit of units) {
-        if (unit.id === id) return unit.nodes;
-        const found = walk(unit.subsections);
-        if (found) return found;
-      }
-      return undefined;
-    };
-    return walk(this.destinationSections()) ?? [];
-  });
-
-  /** Start, after a node, or the end of the destination; the end is offered even when empty. */
-  readonly destinationPositionOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    const nodes = this.destinationNodes();
-    const last = nodes.at(-1);
-    return [
-      { value: '__start', label: this.i18n.t('nodeWizard.positionStart') },
-      ...nodes.slice(0, -1).map(node => ({
-        value: node.id,
-        label: this.i18n.t('nodeWizard.positionAfter', { name: node.name }),
-      })),
-      {
-        value: '__end',
-        label: last
-          ? this.i18n.t('nodeWizard.positionEnd', { name: last.name })
-          : this.i18n.t('nodeWizard.positionEndEmpty'),
-      },
-    ];
-  });
-
-  readonly destinationError = computed(() => {
-    this.i18n.lang();
-    if (!this.asksDestination() || this.destinationId() || !this.submitted()) return '';
-    return this.i18n.t('entityEditor.destination.required');
-  });
 
   /**
    * The profile of the node, chosen in one place: consuming a life, recovering one, or an exam.

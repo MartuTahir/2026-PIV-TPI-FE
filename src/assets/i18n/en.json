@@ -22054,17 +22054,6 @@
       "recovery": "Life recovery",
       "exam": "Exam",
       "examHint": "Leaves the node ready to be taken: 90 minutes, a 3-hour window from now, no attempts, highest difficulty, no AI and no items. You can change every value afterwards."
-    },
-    "destination": {
-      "title": "Location",
-      "section": "Unit",
-      "sectionPlaceholder": "Choose the unit",
-      "subsection": "Subsection",
-      "none": "Directly in the unit",
-      "required": "Choose the unit the node goes in.",
-      "position": "Position",
-      "positionHint": "Where the node goes inside the chosen unit.",
-      "noSections": "This course has no units yet: create one before adding the node."
     }
   },
   "courseEditor": {
@@ -31625,10 +31614,15 @@
     "backToRoadmap": "Back to the roadmap"
   },
   "recoveryRequired": {
-    "title": "The recovery node is missing",
-    "body": "The course needs at least one node with the «Life recovery» profile: it is the only way a student without lives can get one back.",
-    "action": "Create recovery node",
-    "createHeading": "New recovery node"
+    "title": "Recovery nodes are missing",
+    "body": "Every unit needs at least one node with the “Recovery” profile: it is the only way a student without lives can get one back.",
+    "action": "Create recovery nodes",
+    "createHeading": "New recovery node",
+    "manualHeading": "New recovery node in “{{ unit }}”",
+    "created": "{{ count }} recovery nodes created",
+    "createFailed": "{{ count }} recovery nodes could not be created. Try again.",
+    "challengesLoading": "We are still loading the challenges. Wait a moment and try again.",
+    "defaultName": "Life recovery"
   },
   "recalculationConflicts": {
     "title": "Recalculation conflicts",

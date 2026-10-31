@@ -2,7 +2,7 @@ import { type Provider, signal } from '@angular/core';
 import { of } from 'rxjs';
 
 import { ChallengesService } from '../../challenges/data-access/challenges.service';
-import { emptyChallengePoolCatalog } from '../data-access/challenge-pool/challenge-pool.models';
+import type { ChallengePoolChoices } from '../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../data-access/challenge-pool/challenge-pool.store';
 import { BASE_DIFFICULTY_OPTIONS } from '../data-access/course-parameters/course-parameters.models';
 import { CourseParametersStore } from '../data-access/course-parameters/course-parameters.store';
@@ -10,6 +10,10 @@ import { InMemoryRoadmapAdapter } from '../data-access/roadmap/in-memory-roadmap
 import { RoadmapDataPort } from '../data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from '../data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from '../data-access/roadmap/roadmap.store';
+import { RecoveryNodeService } from '../data-access/recovery/recovery-node.service';
+
+/** A pool that was read and has no challenges: the screens offer the editor instead. */
+const EMPTY_POOL: ChallengePoolChoices = { status: 'empty', challenges: [] };
 
 /**
  * `provideRoadmapEditor()` for specs: the in-memory roadmap (seed course included) instead of
@@ -21,10 +25,14 @@ export function provideRoadmapEditorTesting(): Provider[] {
     { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
     RoadmapSelection,
     RoadmapStore,
+    RecoveryNodeService,
     {
       provide: ChallengePoolStore,
       useValue: {
-        catalog: signal(emptyChallengePoolCatalog()),
+        catalog: signal({
+          PRACTICAL: EMPTY_POOL,
+          THEORETICAL: EMPTY_POOL,
+        }),
         reload: (): void => undefined,
         enable: (): void => undefined,
       },

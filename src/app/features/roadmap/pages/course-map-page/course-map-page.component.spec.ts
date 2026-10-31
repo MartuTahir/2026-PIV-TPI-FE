@@ -30,6 +30,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { RecoveryNodeService } from '../../data-access/recovery/recovery-node.service';
 import { BASE_DIFFICULTY_OPTIONS } from '../../data-access/course-parameters/course-parameters.models';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import type {
@@ -216,6 +217,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
             enable: enableChallengePool,
           },
         },
+        RecoveryNodeService,
         {
           provide: CourseParametersStore,
           useValue: {

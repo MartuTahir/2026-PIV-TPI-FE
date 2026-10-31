@@ -179,40 +179,6 @@
       </div>
     </header>
 
-    <!-- Where the node goes, asked before anything else: it stays visible on every tab. -->
-    @if (asksDestination()) {
-      <fieldset class="editor-section destination-section">
-        <legend>{{ 'entityEditor.destination.title' | t }}</legend>
-        <div class="grid-2">
-          <generic-select
-            [label]="'entityEditor.destination.section' | t"
-            [placeholder]="'entityEditor.destination.sectionPlaceholder' | t"
-            [options]="destinationRootOptions()"
-            [(value)]="destinationRootValue"
-            [error]="destinationError()"
-          />
-          @if (destinationRootOptions().length === 0) {
-            <p class="field-hint">{{ 'entityEditor.destination.noSections' | t }}</p>
-          }
-          @if (hasDestinationSubsections()) {
-            <generic-select
-              [label]="'entityEditor.destination.subsection' | t"
-              [options]="destinationSubsectionOptions()"
-              [(value)]="destinationSubsectionValue"
-            />
-          }
-          @if (destinationId()) {
-            <generic-select
-              [label]="'entityEditor.destination.position' | t"
-              [hint]="'entityEditor.destination.positionHint' | t"
-              [options]="destinationPositionOptions()"
-              [(value)]="destinationPositionValue"
-            />
-          }
-        </div>
-      </fieldset>
-    }
-
     <!-- Only the node is long enough to need tabs; a unit or an attachment fits in one panel -->
     @if (showTabs()) {
       <generic-tabs [idPrefix]="tabPrefix" [tabs]="tabs()" [(activeId)]="activeTab" />

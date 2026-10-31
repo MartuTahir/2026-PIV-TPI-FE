@@ -12,6 +12,7 @@ import { HttpRoadmapAdapter } from './data-access/roadmap-http/http-roadmap.adap
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from './data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from './data-access/roadmap/roadmap.store';
+import { RecoveryNodeService } from './data-access/recovery/recovery-node.service';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -64,4 +65,5 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   RoadmapStore,
   ChallengePoolStore,
   CourseParametersStore,
+  RecoveryNodeService,
 ];
