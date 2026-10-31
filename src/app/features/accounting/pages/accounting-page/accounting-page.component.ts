@@ -489,7 +489,7 @@ export class AccountingPageComponent {
    * in the full list. Auctions are coins only, so that list does not ask for it.
    */
   protected readonly itemMovements = this.api.myItemsMovementsResource(() => {
-    const courseId = this.courseId();
+    const courseId = this.activeCourseId();
     if (courseId && this.isInventory()) return { courseId, size: MOVEMENTS_PAGE_SIZE };
     return this.isMovements() && this.scope() !== 'auctions' ? this.movementsQuery() : undefined;
   });
@@ -503,7 +503,7 @@ export class AccountingPageComponent {
    * it: the two ledgers are Accounting's.
    */
   private readonly xpResource = this.roadmapXp.myXpHistoryResource(() => {
-    const courseId = this.courseId();
+    const courseId = this.activeCourseId();
     return courseId ? { courseId, size: XP_PAGE_SIZE } : undefined;
   });
 

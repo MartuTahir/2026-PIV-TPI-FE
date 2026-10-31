@@ -127,7 +127,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [disabled]="submitting()"
           (click)="subjectForm.requestSubmit()"
         >
-          {{ (submitting() ? 'courses.baseForm.creating' : 'courses.baseForm.submit') | t }}
+          {{ submitLabel() | t }}
         </generic-button>
       </div>
     </generic-drawer>

@@ -31,7 +31,7 @@ describe('BackpackSummaryComponent', () => {
     ]);
   });
 
-  it('puts each equipped unit in a slot of the row its scope fits', () => {
+  it('puts each equipped unit in the slot of the row Accounting keeps it in', () => {
     const slots = slotsOf([
       {
         id: 'shield',
@@ -39,8 +39,16 @@ describe('BackpackSummaryComponent', () => {
         scope: 'PRACTICAL_ONLY',
         quantity: 2,
         instanceIds: ['s1', 's2'],
+        instanceRows: { s1: 'PRACTICAL', s2: 'PRACTICAL' },
       },
-      { id: 'boost', name: 'Doble XP', scope: 'NO_EXAMS', quantity: 1, instanceIds: ['b1'] },
+      {
+        id: 'boost',
+        name: 'Doble XP',
+        scope: 'NO_EXAMS',
+        quantity: 1,
+        instanceIds: ['b1'],
+        instanceRows: { b1: 'EXERCISES_ONLY' },
+      },
     ]);
 
     expect(slots[0]).toEqual(['Escudo', 'Escudo', 'Libre']);
