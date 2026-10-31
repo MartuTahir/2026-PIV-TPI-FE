@@ -212,7 +212,11 @@ export class BreadcrumbService {
     if (path) void this.router.navigateByUrl(path);
   }
 
-  private routeCrumbs(node: ActivatedRouteSnapshot, parent = ''): PageCrumb[] {
+  private routeCrumbs(
+    node: ActivatedRouteSnapshot,
+    parent = '',
+    hiddenTitle?: string,
+  ): PageCrumb[] {
     const path = [parent, ...node.url.map(segment => segment.path)].filter(Boolean).join('/');
     // A grouping route (`path: ''`) has no URL of its own: `data.breadcrumbPath` says where its crumb goes.
     const breadcrumbPath = node.routeConfig?.data?.['breadcrumbPath'] as BreadcrumbPath | undefined;
@@ -221,8 +225,13 @@ export class BreadcrumbService {
     // A group can keep its title (the page title, the tests that every screen has one) and still
     // stay out of the trail, when the screens below it are reached from somewhere else.
     const hidden = node.routeConfig?.data?.['breadcrumbHidden'] === true;
-    const own = title && !hidden ? [{ label: title, path: target ?? `/${path}` }] : [];
-    return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;
+    // A route without a title of its own (a lazy group such as `practical`) inherits the one of the
+    // hidden group above it: that inherited title must stay out of the trail too.
+    const inherited = !node.routeConfig?.title && !!title && title === hiddenTitle;
+    const own =
+      title && !hidden && !inherited ? [{ label: title, path: target ?? `/${path}` }] : [];
+    const nextHidden = hidden ? title : hiddenTitle;
+    return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path, nextHidden)] : own;
   }
 
   /**

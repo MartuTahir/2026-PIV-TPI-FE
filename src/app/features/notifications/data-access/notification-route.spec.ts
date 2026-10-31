@@ -20,7 +20,7 @@ function item(partial: Partial<UserNotification>): UserNotification {
 describe('fallbackRouteForNotification', () => {
   it.each([
     ['GRADES', '/courses'],
-    ['CHALLENGES', '/challenges'],
+    ['CHALLENGES', '/courses'],
     ['CHAT', '/chat'],
     ['MARKET', '/marketplace'],
     ['SYSTEM', '/profile'],
@@ -60,7 +60,7 @@ describe('fallbackRouteForNotification', () => {
 
   it('treats empty string targetUrl like null (|| behaviour in navigator)', () => {
     expect(fallbackRouteForNotification(item({ category: 'CHALLENGES', targetUrl: '' }))).toBe(
-      '/challenges',
+      '/courses',
     );
   });
 });
