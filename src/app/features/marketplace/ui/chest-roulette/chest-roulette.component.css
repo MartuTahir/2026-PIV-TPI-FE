@@ -38,6 +38,18 @@
   will-change: transform;
 }
 
+/* The draw is pending: loop one full pass of the prizes (--cycle), which repeats seamlessly. */
+.looping .strip {
+  animation: roulette-wait var(--wait-duration) linear infinite;
+  will-change: transform;
+}
+
+@keyframes roulette-wait {
+  to {
+    transform: translateX(calc(var(--cycle) * -1));
+  }
+}
+
 .tile {
   --rarity: var(--text-muted);
 

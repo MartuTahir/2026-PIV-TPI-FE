@@ -70,6 +70,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readChallengePool',
     'previewChallenges',
     'correctAttempts',
+    'readTheoreticalChallenges',
+    'writeTheoreticalQuizzes',
+    'correctTheoreticalAnswers',
+    'resolveTheoreticalIntegrity',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
@@ -95,6 +99,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readUsers',
     'managePersonalAiKeys',
     'previewChallenges',
+    'readTheoreticalChallenges',
+    'writeTheoreticalQuizzes',
     'manageUsers',
     'openBackoffice',
     'createStaffInvitations',
@@ -123,6 +129,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'openBackoffice',
     'createStaffInvitations',
     'previewChallenges',
+    'readTheoreticalChallenges',
     'createUsers',
     'inviteUsers',
     'manageWhitelist',
@@ -678,6 +685,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
+    ['readTheoreticalChallenges', 'theoretical-challenge.content.read'],
+    ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
@@ -726,6 +735,20 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
       expect(permissionsFor('ADMIN', 'ready', []).can(capability)).toBe(false);
     });
   }
+
+  it('resolveTheoreticalIntegrity needs the PROFESSOR role as well as integrity.write', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'resolveTheoreticalIntegrity',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('GESTOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'resolveTheoreticalIntegrity',
+      ),
+    ).toBe(false);
+  });
 
   it('keeps own inventory role-bound when the ready snapshot omits its read code', () => {
     expect(permissionsFor('STUDENT', 'ready', []).can('viewOwnInventory')).toBe(true);

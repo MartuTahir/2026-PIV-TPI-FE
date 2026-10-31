@@ -46,26 +46,27 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     TPipe,
   ],
   template: `
-    @if (open() && success()) {
-      <div class="coin-rain" aria-hidden="true">
-        @for (coin of coins; track $index) {
-          <span
-            class="falling-coin"
-            [style.left.%]="coin.left"
-            [style.--coin-delay]="coin.delay + 'ms'"
-            [style.--coin-drift]="coin.drift + 'px'"
-          >
-            <generic-item-icon kind="coin" [size]="coin.size" />
-          </span>
-        }
-      </div>
-    }
     <generic-modal
       [closeLabel]="'common.actions.close' | t"
       [(open)]="open"
       [title]="title()"
       size="md"
     >
+      <!-- Inside the modal: it opens in the browser's top layer, which no outside z-index can beat. -->
+      @if (open() && success()) {
+        <div class="coin-rain" aria-hidden="true">
+          @for (coin of coins; track $index) {
+            <span
+              class="falling-coin"
+              [style.left.%]="coin.left"
+              [style.--coin-delay]="coin.delay + 'ms'"
+              [style.--coin-drift]="coin.drift + 'px'"
+            >
+              <generic-item-icon kind="coin" [size]="coin.size" />
+            </span>
+          }
+        </div>
+      }
       @if (open() && shop(); as current) {
         <div class="detail">
           <!-- The mascot is positioned relative to the dialog panel so it peeks over the modal's top edge. -->
@@ -165,7 +166,7 @@ export class PurchaseConfirmModalComponent {
   /** A bounded, repeatable shower that finishes before the success check closes the modal. */
   protected readonly coins = Array.from({ length: 28 }, (_, index) => ({
     left: 3 + ((index * 37) % 94),
-    delay: (index % 7) * 65,
+    delay: index * 45,
     drift: ((index * 29) % 120) - 60,
     size: [20, 28, 36][index % 3],
   }));

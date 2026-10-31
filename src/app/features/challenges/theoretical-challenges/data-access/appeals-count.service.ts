@@ -8,24 +8,28 @@ import { APPEALS_COUNT_PATH } from './appeal-queue.service';
 import { PendingAppealCount } from './appeal.models';
 
 /**
- * Counts the appealed questions waiting for review in a theoretical quiz.
+ * Counts the appealed questions waiting for review in a theoretical challenge, across all its
+ * versions: each published version is a new content, and attempts of an old one can be appealed too.
  */
 @Injectable({ providedIn: 'root' })
 export class AppealsCountService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Reactive count of the pending appeals of one content.
+   * Reactive count of the pending appeals of one challenge.
    * It uses HttpGenericService.resource() and keeps the global toast quiet on failure.
-   * Without a contentId() it sends no request.
+   * Without a challengeId() it sends no request.
    */
-  resource(contentId: () => string | undefined): HttpResourceRef<PendingAppealCount | undefined> {
+  resource(
+    challengeId: () => string | undefined,
+    cohortId?: () => string | undefined,
+  ): HttpResourceRef<PendingAppealCount | undefined> {
     return this.http.resource<PendingAppealCount>(() => {
-      const id = contentId()?.trim();
+      const id = challengeId()?.trim();
       return id
         ? {
             url: APPEALS_COUNT_PATH,
-            params: { content_id: id },
+            params: { challengeId: id, ...(cohortId?.() ? { cohortId: cohortId()! } : {}) },
             context: inlineErrors(),
           }
         : undefined;

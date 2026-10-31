@@ -1464,6 +1464,31 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
     });
   });
 
+  it('does not offer the challenge the node lost in the list to pick from', async () => {
+    await openArchived();
+    fixture.componentRef.setInput('challengePool', {
+      ...CHALLENGE_POOL,
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          ...CHALLENGE_POOL.PRACTICAL.challenges,
+          {
+            challengeId: 'challenge-archived',
+            type: 'PRACTICAL',
+            title: 'Desafío de Funciones',
+            difficulty: 'MEDIUM',
+            authorId: 'author-1',
+          },
+        ],
+      },
+    });
+    fixture.detectChanges();
+
+    const offered = component.filteredChallenges().map(challenge => challenge.challengeId);
+    expect(offered).not.toContain('challenge-archived');
+    expect(offered).toContain('11111111-1111-1111-1111-111111111111');
+  });
+
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
     component.activeTab.set('availability');

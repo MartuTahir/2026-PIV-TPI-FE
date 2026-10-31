@@ -1,11 +1,10 @@
-<generic-confirm-modal
+<generic-drawer
   [(open)]="open"
+  side="right"
+  size="md"
   [title]="'theoryBankUi.impact.title' | t"
-  [confirmLabel]="confirmKey() | t"
-  [cancelLabel]="'theoryBankUi.impact.cancel' | t"
-  destructive
-  (confirmed)="confirmed.emit()"
-  (cancelled)="cancelled.emit()"
+  [closeLabel]="'theoryBankUi.impact.cancel' | t"
+  (closed)="cancelled.emit()"
 >
   <generic-callout tone="warning" [live]="false" [title]="'theoryBankUi.impact.attention' | t">
     <p class="impact-warning">{{ warning() }}</p>
@@ -79,31 +78,25 @@
           <li>{{ impactCount('manualTotal', preview.manualTotalCount) }}</li>
         }
       </ul>
-      @if (preview.students.length > 0) {
-        <generic-table
-          class="impact-students-table"
-          [caption]="'theoryBankUi.impact.studentsCaption' | t"
-          [columns]="studentColumns()"
-          [rows]="studentRows()"
-          [searchable]="false"
-          [pageSize]="studentRows().length"
-        />
-        @if (studentsMore() > 0) {
-          <p class="impact-students-more">
-            {{ 'theoryBankUi.impact.studentsMore' | t: { count: studentsMore() } }}
-          </p>
-        }
-      }
     </section>
   }
 
-  <generic-textarea
-    class="impact-reason"
-    [label]="'theoryBankUi.impact.reasonLabel' | t"
-    [hint]="'theoryBankUi.impact.reasonHint' | t"
-    [maxLength]="maxReasonLength"
-    [showCount]="true"
-    [rows]="2"
-    [(value)]="reason"
-  />
-</generic-confirm-modal>
+  @if (withReason()) {
+    <generic-textarea
+      class="impact-reason"
+      [label]="'theoryBankUi.impact.reasonLabel' | t"
+      [hint]="'theoryBankUi.impact.reasonHint' | t"
+      [maxLength]="maxReasonLength"
+      [showCount]="true"
+      [rows]="2"
+      [(value)]="reason"
+    />
+  }
+
+  <div footer class="impact-actions">
+    <generic-button variant="ghost" (click)="cancel()">
+      {{ 'theoryBankUi.impact.cancel' | t }}
+    </generic-button>
+    <generic-button variant="danger" (click)="confirm()">{{ confirmKey() | t }}</generic-button>
+  </div>
+</generic-drawer>
