@@ -9077,10 +9077,29 @@
     "savedStyleChecks": "Style checks"
   },
   "technologySelector": {
+    "sqlConfirm": {
+      "title": "Switch to SQL only",
+      "body": "Switching to SQL only unticks the other technologies. Nothing already entered is lost.",
+      "confirm": "Switch to SQL only",
+      "cancel": "Cancel"
+    },
+    "sqlName": "SQL queries",
+    "sqlRole": "SQL-only exercise",
+    "sqlRoleWithJava": "Project database",
+    "sqlExclusive": "SQL is chosen on its own. Untick it to use other technologies.",
+    "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
+    "h2Name": "H2 database in the app",
+    "h2Role": "With Java",
+    "h2Description": "The student's Java app uses an in-memory H2 database loaded from your schema.sql and data.sql.",
+    "h2NeedsJava": "H2 runs inside a Java app: select Java first.",
     "legend": "Technologies",
-    "hint": "Tick every technology the challenge uses. The platform checks the combination for you.",
+    "hint": "Choose what the student works with. Dimmed options are unavailable in this environment.",
     "singleHint": "A challenge of this type shows one file: pick a single language.",
     "group": {
+      "application": "Application",
+      "applicationHint": "Languages and frameworks the student works with.",
+      "database": "Database",
+      "databaseHint": "A SQL-only exercise, or the database of the Java app.",
       "languages": "Languages and frameworks",
       "query": "SQL query and persistence",
       "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost.",
@@ -9125,9 +9144,9 @@
     },
     "summary": {
       "title": "Technology composition",
-      "idle": "Pick at least one technology to see how the challenge will run.",
+      "idle": "Choose at least one technology.",
       "loading": "Checking the combination…",
-      "resolved": "This is how the challenge will run:",
+      "resolved": "It will run like this",
       "needsTitle": "One more choice",
       "unsupportedTitle": "This combination cannot be created",
       "failed": "The combination could not be checked",
@@ -9136,6 +9155,7 @@
     },
     "notResolved": "Pick the technologies and wait for the combination to be confirmed before creating the challenge.",
     "typeReplace": {
+      "cancel": "Cancel",
       "title": "The modality has to change",
       "body": "The technologies you picked do not offer the current modality. Nothing was changed yet: switch to {{ type }} or change the technologies.",
       "confirm": "Switch to {{ type }}"

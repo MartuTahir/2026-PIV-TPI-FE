@@ -98,23 +98,38 @@
           [descriptionError]="descriptionError()"
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"
-        />
-        @if (pendingType(); as replacement) {
-          <generic-callout tone="warning" [title]="'technologySelector.typeReplace.title' | t">
-            <p>
-              {{ 'technologySelector.typeReplace.body' | t: { type: typeLabel(replacement) } }}
-            </p>
-            <generic-button
-              action
-              variant="secondary"
-              size="sm"
-              type="button"
-              (click)="confirmTypeReplacement()"
+        >
+          @if (pendingType(); as replacement) {
+            <generic-callout
+              technology-confirmation
+              role="alert"
+              tone="warning"
+              [title]="'technologySelector.typeReplace.title' | t"
             >
-              {{ 'technologySelector.typeReplace.confirm' | t: { type: typeLabel(replacement) } }}
-            </generic-button>
-          </generic-callout>
-        }
+              <p>
+                {{ 'technologySelector.typeReplace.body' | t: { type: typeLabel(replacement) } }}
+              </p>
+              <generic-button
+                action
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="confirmTypeReplacement()"
+              >
+                {{ 'technologySelector.typeReplace.confirm' | t: { type: typeLabel(replacement) } }}
+              </generic-button>
+              <generic-button
+                action
+                variant="ghost"
+                size="sm"
+                type="button"
+                (click)="cancelTypeReplacement()"
+              >
+                {{ 'technologySelector.typeReplace.cancel' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+        </app-challenge-definition-card>
         @if (needsPracticalPreparation() && !teaching.loading() && !practicalDestination()) {
           <p class="create-blocked" role="alert">
             @if (teaching.error() || !teaching.enabled()) {

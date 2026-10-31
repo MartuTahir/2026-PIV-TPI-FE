@@ -9084,7 +9084,11 @@
       "languages": "Linguagens e frameworks",
       "query": "Consulta SQL e persistência",
       "queryHint": "SQL é um desafio de consulta independente: é escolhido sozinho. A persistência H2 é outra coisa: o banco de dados de uma aplicação Java, e só aparece se a plataforma a oferecer. Se marcar uma opção mudar a modalidade, a confirmação é pedida antes e nada se perde.",
-      "queryHintSingle": "Em um desafio de caça a erros ou de completar código, SQL é a linguagem do arquivo que o aluno vê: escolhê-la não muda a modalidade."
+      "queryHintSingle": "Em um desafio de caça a erros ou de completar código, SQL é a linguagem do arquivo que o aluno vê: escolhê-la não muda a modalidade.",
+      "application": "Aplicação",
+      "applicationHint": "Linguagens e frameworks com os quais o aluno trabalha.",
+      "database": "Banco de dados",
+      "databaseHint": "Um exercício somente de SQL, ou o banco de dados do app Java."
     },
     "kind": {
       "frontend": "Frontend",
@@ -9138,7 +9142,8 @@
     "typeReplace": {
       "title": "A modalidade precisa mudar",
       "body": "As tecnologias escolhidas não oferecem a modalidade atual. Nada foi alterado ainda: passe para {{ type }} ou altere as tecnologias.",
-      "confirm": "Passar para {{ type }}"
+      "confirm": "Passar para {{ type }}",
+      "cancel": "Cancelar"
     },
     "failure": {
       "unresolved": "O backend não aceitou esta combinação de tecnologias. Verifique de novo.",
@@ -9150,7 +9155,22 @@
       "versionRequired": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "functionRequired": "Indique se o desafio de JavaScript executa como backend ou frontend.",
       "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho."
-    }
+    },
+    "sqlConfirm": {
+      "title": "Mudar para somente SQL",
+      "body": "Mudar para somente SQL desmarca as outras tecnologias. Nada do que já foi carregado se perde.",
+      "confirm": "Mudar para somente SQL",
+      "cancel": "Cancelar"
+    },
+    "sqlName": "Consultas SQL",
+    "sqlRole": "Exercício somente de SQL",
+    "sqlRoleWithJava": "Banco de dados do projeto",
+    "sqlExclusive": "Consultas SQL é escolhido sozinho. Desmarque para usar outras tecnologias.",
+    "sqlDescription": "Sozinho, é um exercício de consultas: o aluno escreve SQL sobre as tabelas que você define e a correção compara os resultados. Com Java, é o banco de dados do projeto.",
+    "h2Name": "Banco H2 no app",
+    "h2Role": "Com Java",
+    "h2Description": "O app Java do aluno usa um banco H2 em memória, carregado com o seu schema.sql e data.sql.",
+    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
   },
   "teachingDestination": {
     "title": "Destino do template",

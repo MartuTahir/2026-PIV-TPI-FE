@@ -9077,10 +9077,29 @@
     "savedStyleChecks": "Criterios de estilo"
   },
   "technologySelector": {
+    "sqlConfirm": {
+      "title": "Cambiar a solo SQL",
+      "body": "Pasar a solo SQL desmarca las otras tecnologías. No se pierde nada de lo ya cargado.",
+      "confirm": "Cambiar a solo SQL",
+      "cancel": "Cancelar"
+    },
+    "sqlName": "Consultas SQL",
+    "sqlRole": "Ejercicio de solo SQL",
+    "sqlRoleWithJava": "Base de datos del proyecto",
+    "sqlExclusive": "Consultas SQL se elige solo. Desmarcala para usar otras tecnologías.",
+    "sqlDescription": "Sola, es un ejercicio de consultas: el alumno escribe SQL sobre las tablas que vos definís y se corrige comparando resultados. Con Java, es la base de datos del proyecto.",
+    "h2Name": "Base H2 en la app",
+    "h2Role": "Con Java",
+    "h2Description": "La app Java del alumno usa una base H2 en memoria, cargada con tu schema.sql y data.sql.",
+    "h2NeedsJava": "H2 se usa dentro de una app Java: marcá Java primero.",
     "legend": "Tecnologías",
-    "hint": "Marcá todas las tecnologías que usa el desafío. La plataforma verifica la combinación por vos.",
+    "hint": "Elegí con qué trabaja el alumno. Las apagadas no están habilitadas en este entorno.",
     "singleHint": "Un desafío de este tipo muestra un solo archivo: elegí un único lenguaje.",
     "group": {
+      "application": "Aplicación",
+      "applicationHint": "Lenguajes y frameworks con los que trabaja el alumno.",
+      "database": "Base de datos",
+      "databaseHint": "Un ejercicio de solo SQL, o la base de datos de la app Java.",
       "languages": "Lenguajes y frameworks",
       "query": "Consulta SQL y persistencia",
       "queryHint": "SQL es un desafío de consulta independiente: se elige solo. La persistencia H2 es otra cosa: la base de datos de una aplicación Java, y aparece solo si la plataforma la ofrece. Si marcar una opción cambia la modalidad, se te pide confirmación antes y no se pierde nada.",
@@ -9125,9 +9144,9 @@
     },
     "summary": {
       "title": "Composición de tecnologías",
-      "idle": "Elegí al menos una tecnología para ver cómo se ejecutará el desafío.",
+      "idle": "Elegí al menos una tecnología.",
       "loading": "Verificando la combinación…",
-      "resolved": "Así se ejecutará el desafío:",
+      "resolved": "Se ejecutará así",
       "needsTitle": "Falta una elección",
       "unsupportedTitle": "Esta combinación no se puede crear",
       "failed": "No se pudo verificar la combinación",
@@ -9136,6 +9155,7 @@
     },
     "notResolved": "Elegí las tecnologías y esperá a que se confirme la combinación antes de crear el desafío.",
     "typeReplace": {
+      "cancel": "Cancelar",
       "title": "Hay que cambiar la modalidad",
       "body": "Las tecnologías elegidas no ofrecen la modalidad actual. Todavía no se cambió nada: pasá a {{ type }} o cambiá las tecnologías.",
       "confirm": "Pasar a {{ type }}"
