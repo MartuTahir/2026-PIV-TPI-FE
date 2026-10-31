@@ -21,6 +21,7 @@ import { GradingPlanItem } from '../../data-access/grading-plan.models';
 import {
   CatalogCriterion,
   CriterionParamValue,
+  RUBRIC_AREAS,
   RubricArea,
   paramKey,
 } from '../../data-access/rubric-document.models';
@@ -130,9 +131,9 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
         [open]="true"
       >
         <div class="disclosure-content">
-          @if (isDimension()) {
+          @if (isDimension() && dimensionArea(); as area) {
             <!-- What the system measures in this dimension, in the professor's words. -->
-            <app-dimension-explanation [area]="dimensionArea()" />
+            <app-dimension-explanation [area]="area" />
           }
           <div class="look">
             <generic-icon class="look-icon" [name]="isAi() ? 'bot' : 'sliders'" [size]="20" />
@@ -355,9 +356,10 @@ export class GradingPlanItemPanelComponent {
   /** The item is one of the system dimensions, whose explanation the panel shows in full. */
   protected readonly isDimension = computed(() => this.item().refType === 'DIMENSION');
   /** Area of the dimension, for the explanation: the stored ref is the uppercase enum. */
-  protected readonly dimensionArea = computed<RubricArea>(
-    () => this.item().refId.toLowerCase() as RubricArea,
-  );
+  protected readonly dimensionArea = computed<RubricArea | null>(() => {
+    const area = this.item().refId.toLowerCase();
+    return RUBRIC_AREAS.includes(area as RubricArea) ? (area as RubricArea) : null;
+  });
   readonly isStyle = computed(
     () => this.item().refType === 'DIMENSION' && this.item().refId === 'STYLE',
   );

@@ -73,6 +73,22 @@ describe('PracticalEnvironmentModalComponent', () => {
     expect(host().textContent).not.toContain('docker pull');
   });
 
+  it('shows a skeleton while the environment is being read', () => {
+    value.set(undefined);
+    render();
+
+    expect(host().querySelector('generic-skeleton')).not.toBeNull();
+    expect(host().textContent).not.toContain('docker pull');
+  });
+
+  it('does not offer a command for an image that is already on this computer', () => {
+    value.set({ imageRef: `sha256:${'0123456789abcdef'.repeat(4)}` });
+    render();
+
+    expect(host().textContent).toContain('ya está en esta computadora');
+    expect(host().textContent).not.toContain('docker pull');
+  });
+
   it('reads an environment the service does not expose yet as "not published"', () => {
     value.set(undefined);
     error.set(new HttpErrorResponse({ status: 404 }));

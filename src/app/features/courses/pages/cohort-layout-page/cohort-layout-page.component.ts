@@ -247,8 +247,10 @@ export class CohortLayoutPageComponent {
    * configuration yet (that endpoint answers 403 to them), so without this a student of a course
    * with practical work would never see the download. Drop it once that read is open to members.
    */
-  private readonly gitConfig = this.coursesService.getCohortGitConfigResource(
-    () => this.cohort()?.id,
+  private readonly gitConfig = this.coursesService.getCohortGitConfigResource(() =>
+    // A student's session is answered 403 by that endpoint: their visibility comes from the
+    // settings and the authoring flags, so there is no point in a request that always fails.
+    this.isStudent() ? undefined : this.cohort()?.id,
   );
   readonly hasGitOrganization = computed(
     () =>
