@@ -473,7 +473,7 @@ describe('ChallengeDetailPageComponent', () => {
 
   it('navigates back to /challenges when clicking goBack()', () => {
     component.goBack();
-    expect(routerStub.lastNavigatedCommands).toEqual(['/challenges']);
+    expect(routerStub.lastNavigatedCommands).toEqual(['/courses']);
   });
 
   it('focuses the first invalid field without updating the challenge', async () => {

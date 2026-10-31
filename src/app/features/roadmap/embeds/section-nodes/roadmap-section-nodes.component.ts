@@ -166,6 +166,8 @@ interface Editing extends Pick<
   usesAi?: boolean;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
+  /** Whether to show a success announcement in the drawer when a challenge was just created and selected. */
+  challengeCreatedNotice?: boolean;
 }
 
 /**
@@ -1624,6 +1626,15 @@ export class RoadmapSectionNodesComponent {
     this.addResource.emit(target);
   }
 
+  /**
+   * Back from adding the resource of a new reading in a side sheet, without leaving the page: the
+   * dialog opens again with its draft, as it does when the page is entered again.
+   */
+  resumeAfterResource(): void {
+    const unit = this.unit();
+    if (unit) this.resumeDraft(unit.id);
+  }
+
   /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */
   confirmMaterialLinked(): void {
     this.toast.show('success', this.i18n.t('entityEditor.linkedResourceToast'), undefined, 3000);
@@ -1836,6 +1847,7 @@ export class RoadmapSectionNodesComponent {
             name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,
+            challengeCreatedNotice: true,
           });
           this.challengePoolStore.reload();
           return;
@@ -1855,6 +1867,7 @@ export class RoadmapSectionNodesComponent {
           title: currentEdited ? current.title : challenge.title.trim().slice(0, 80),
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
+          challengeCreatedNotice: true,
         });
         // The new challenge decides the retries an empty field inherits.
         this.loadRetriesFromMotor(challenge.id);

@@ -16,9 +16,9 @@ try {
 import { GenericConfirmModal, GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
@@ -51,6 +51,7 @@ describe('CommunityPageComponent', () => {
     loadCohortData: ReturnType<typeof vi.fn>;
     createForum: ReturnType<typeof vi.fn>;
     updateForum: ReturnType<typeof vi.fn>;
+    deleteForum: ReturnType<typeof vi.fn>;
     createPost: ReturnType<typeof vi.fn>;
     moderate: ReturnType<typeof vi.fn>;
     deletePost: ReturnType<typeof vi.fn>;
@@ -191,6 +192,7 @@ describe('CommunityPageComponent', () => {
       ),
       createForum: vi.fn(),
       updateForum: vi.fn(),
+      deleteForum: vi.fn(),
       createPost: vi.fn(),
       moderate: vi.fn(),
       deletePost: vi.fn(),
@@ -990,6 +992,39 @@ describe('CommunityPageComponent', () => {
       expect(component.isSubmitting()).toBe(true);
     });
 
+    it('closes an untouched drawer right away', () => {
+      component.openCreateForm();
+      fixture.detectChanges();
+
+      component.closeForm();
+
+      expect(component.isFormOpen()).toBe(false);
+      expect(component.isForumDiscardConfirmOpen()).toBe(false);
+    });
+
+    it('asks before dropping a changed draft, and keeps it when the person goes back', () => {
+      component.openCreateForm();
+      fixture.detectChanges();
+      const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-community-forum-form input',
+      )!;
+      title.value = 'Dudas del parcial';
+      title.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      component.closeForm();
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.isForumDiscardConfirmOpen()).toBe(true);
+
+      component.cancelForumDiscard();
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.isForumDiscardConfirmOpen()).toBe(false);
+
+      component.closeForm();
+      component.confirmForumDiscard();
+      expect(component.isFormOpen()).toBe(false);
+    });
+
     it('does not close the drawer while submitting', () => {
       communityService.createForum.mockReturnValue(new Observable<Forum>());
       component.openCreateForm();
@@ -1101,15 +1136,18 @@ describe('CommunityPageComponent', () => {
       expect(communityService.updateForum).not.toHaveBeenCalled();
     });
 
-    it('archives after the confirmation and reloads the list', () => {
+    it('archives after the confirmation, updates the forum in place and stays on it', () => {
       communityService.updateForum.mockReturnValue(of(archived));
+      communityService.getForums.mockClear();
       component.requestArchive();
 
       component.confirmArchive();
-      answerForums([archived, mockForums[1], mockForums[2]]);
 
       expect(communityService.updateForum).toHaveBeenCalledWith('f-1', { isArchived: true });
+      expect(communityService.getForums).not.toHaveBeenCalled();
       expect(store.forums().find(f => f.id === 'f-1')?.isArchived).toBe(true);
+      expect(store.forums().map(f => f.id)).toEqual(mockForums.map(f => f.id));
+      expect(store.selectedForumId()).toBe('f-1');
       expect(component.isArchiveConfirmOpen()).toBe(false);
     });
 
@@ -1134,16 +1172,18 @@ describe('CommunityPageComponent', () => {
     it('restores an archived forum right away, without a confirmation', () => {
       const restored: Forum = { ...mockForums[2], isArchived: false };
       communityService.updateForum.mockReturnValue(of(restored));
+      communityService.getForums.mockClear();
       store.setSelectedForumId('f-archived');
 
       component.restoreForum();
-      answerForums([restored, mockForums[0], mockForums[1]]);
 
       expect(component.isArchiveConfirmOpen()).toBe(false);
       expect(communityService.updateForum).toHaveBeenCalledWith('f-archived', {
         isArchived: false,
       });
+      expect(communityService.getForums).not.toHaveBeenCalled();
       expect(store.forums().find(f => f.id === 'f-archived')?.isArchived).toBe(false);
+      expect(store.selectedForumId()).toBe('f-archived');
     });
 
     it('reports a failed archive with a danger toast and leaves the list untouched', () => {
@@ -1159,6 +1199,95 @@ describe('CommunityPageComponent', () => {
         tone: 'danger',
       });
       expect(store.forums().find(f => f.id === 'f-1')?.isArchived).toBe(false);
+    });
+  });
+
+  describe('delete forum', () => {
+    const conflict = (): HttpErrorResponse =>
+      new HttpErrorResponse({
+        status: 409,
+        error: { type: 'https://tpi.utn.edu.ar/problems/conflict', status: 409 },
+      });
+
+    it('asks for confirmation first and does not call the server yet', () => {
+      component.requestForumDelete();
+
+      expect(component.isForumDeleteConfirmOpen()).toBe(true);
+      expect(component.forumToDelete()?.id).toBe('f-1');
+      expect(communityService.deleteForum).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the confirmation is cancelled', () => {
+      component.requestForumDelete();
+
+      component.cancelForumDelete();
+
+      expect(communityService.deleteForum).not.toHaveBeenCalled();
+      expect(component.isForumDeleteConfirmOpen()).toBe(false);
+      expect(component.forumToDelete()).toBeNull();
+    });
+
+    it('asks nothing without a selected forum', () => {
+      store.setSelectedForumId(null);
+
+      component.requestForumDelete();
+
+      expect(component.isForumDeleteConfirmOpen()).toBe(false);
+    });
+
+    it('deletes the forum in place and sends the selection to all forums', async () => {
+      communityService.deleteForum.mockReturnValue(of(undefined));
+      communityService.getForums.mockClear();
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      component.requestForumDelete();
+
+      component.confirmForumDelete();
+      await fixture.whenStable();
+
+      expect(communityService.deleteForum).toHaveBeenCalledWith('f-1');
+      expect(communityService.getForums).not.toHaveBeenCalled();
+      expect(store.forums().map(f => f.id)).toEqual(['f-2', 'f-archived']);
+      expect(store.selectedForumId()).toBeNull();
+      expect(router.url).not.toContain('foro=');
+      expect(toast).toHaveBeenCalledWith('community.forums.toast.deleted', { tone: 'success' });
+      expect(component.isForumDeleteConfirmOpen()).toBe(false);
+    });
+
+    it('keeps the selection when the deleted forum was not the selected one', () => {
+      communityService.deleteForum.mockReturnValue(of(undefined));
+      component.requestForumDelete();
+      store.setSelectedForumId('f-2');
+
+      component.confirmForumDelete();
+
+      expect(store.forums().map(f => f.id)).toEqual(['f-2', 'f-archived']);
+      expect(store.selectedForumId()).toBe('f-2');
+    });
+
+    it('explains the refusal of a forum with posts and leaves the list untouched', () => {
+      communityService.deleteForum.mockReturnValue(throwError(conflict));
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      component.requestForumDelete();
+
+      component.confirmForumDelete();
+
+      expect(toast).toHaveBeenCalledWith('community.forums.errors.hasPosts', { tone: 'danger' });
+      expect(store.forums().map(f => f.id)).toEqual(mockForums.map(f => f.id));
+      expect(store.selectedForumId()).toBe('f-1');
+    });
+
+    it('uses its own text for an unexpected failure', () => {
+      communityService.deleteForum.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 418 })),
+      );
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      component.requestForumDelete();
+
+      component.confirmForumDelete();
+
+      expect(toast).toHaveBeenCalledWith('community.forums.errors.deleteUnknown', {
+        tone: 'danger',
+      });
     });
   });
 
@@ -1374,7 +1503,11 @@ describe('CommunityPageComponent', () => {
       fixture.debugElement
         .queryAll(By.directive(GenericConfirmModal))
         .map(debug => debug.componentInstance as GenericConfirmModal)
-        .find(modal => modal.destructive());
+        // The forum delete confirmation is destructive too, so the post one is told by its title.
+        .find(
+          modal =>
+            modal.destructive() && modal.title() === 'community.thread.deleteConfirm.postTitle',
+        );
 
     const failure = (status: number, type = 'about:blank'): ApiError =>
       new ApiError(

@@ -63,6 +63,7 @@ export interface NodeWizardDraft {
   readonly timeLimitField: string;
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
+  readonly challengeCreatedNotice?: boolean;
 }
 
 /**

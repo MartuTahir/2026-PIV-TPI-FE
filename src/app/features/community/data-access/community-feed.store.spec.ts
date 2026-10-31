@@ -12,7 +12,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { CommunityFeedStore } from './community-feed.store';
 import { ToastService } from '../../../core/services/toast.service';
-import { CohortMe } from './community.models';
+import { CohortMe, Forum } from './community.models';
 import { CommunityStore } from './community.store';
 import { FeedPage } from './feed.models';
 
@@ -314,6 +314,35 @@ describe('CommunityFeedStore', () => {
       request.flush(page());
       await settle();
       expect(store.cards()[0]?.forumTitle).toBe('General');
+    });
+  });
+
+  describe('forum list updates', () => {
+    it('does not ask again when the selected forum is replaced by an updated copy', async () => {
+      const store = await createStore();
+      feedRequest().flush(page());
+      await settle();
+      const community = TestBed.inject(CommunityStore);
+      const archived = { ...community.forums()[0], isArchived: true } as Forum;
+
+      community.upsertForum(archived);
+      await settle();
+      community.replaceForums([{ ...archived }]);
+      await settle();
+
+      http.expectNone(request => request.url === FEED_URL);
+      expect(store.cards()).toHaveLength(1);
+    });
+
+    it('asks once for all forums when the selected forum is removed', async () => {
+      await createStore();
+      feedRequest().flush(page());
+      await settle();
+
+      TestBed.inject(CommunityStore).removeForum(FORUM);
+      await settle();
+
+      expect(feedRequest().request.params.has('forum_id')).toBe(false);
     });
   });
 

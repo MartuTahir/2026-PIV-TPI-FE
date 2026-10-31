@@ -163,8 +163,11 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(router.url).toContain('foro=f-new');
   });
 
-  it('sends only the archived flag when archiving, after the confirmation', async () => {
+  it('sends only the archived flag when archiving, after the confirmation', () => {
     store.setSelectedForumId('f-2');
+    fixture.detectChanges();
+    // The posts of the selected forum, which must keep their results through the archive.
+    answerFeed();
     component.requestArchive();
     http.expectNone(r => r.method === 'PATCH');
 
@@ -175,18 +178,36 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(patch.request.body).toEqual({ is_archived: true });
     patch.flush(wireForum('f-2', 'Dudas TP', 1, true));
     fixture.detectChanges();
-    http
-      .expectOne(forumsUrl)
-      .flush([
-        wireForum('f-1', 'General', 0),
-        wireForum('f-2', 'Dudas TP', 1, true),
-        wireForum('f-old', 'Viejo', 2, true),
-      ]);
+
+    // The forum is swapped in place: neither the list nor the posts of the forum are asked again.
+    http.expectNone(forumsUrl);
+    http.expectNone(request => request.url.endsWith('/posts'));
+    expect(store.forums().find(f => f.id === 'f-2')?.isArchived).toBe(true);
+    expect(store.forums().map(f => f.id)).toEqual(['f-1', 'f-2', 'f-old']);
+    expect(store.selectedForumId()).toBe('f-2');
+  });
+
+  it('deletes a forum with DELETE and goes to all forums without asking for the list', async () => {
+    store.setSelectedForumId('f-2');
+    fixture.detectChanges();
+    answerFeed();
+    component.requestForumDelete();
+    http.expectNone(r => r.method === 'DELETE');
+
+    component.confirmForumDelete();
+
+    const remove = http.expectOne('/api/community/forums/f-2');
+    expect(remove.request.method).toBe('DELETE');
+    remove.flush(null, { status: 204, statusText: 'No Content' });
 
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(store.forums().find(f => f.id === 'f-2')?.isArchived).toBe(true);
+      answerFeed();
+      expect(store.selectedForumId()).toBeNull();
+      expect(router.url).not.toContain('foro=');
     });
+    http.expectNone(forumsUrl);
+    expect(store.forums().map(f => f.id)).toEqual(['f-1', 'f-old']);
   });
 
   it('shows the server validation of display_order on the right field and keeps the drawer', () => {

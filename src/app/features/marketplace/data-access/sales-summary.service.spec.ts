@@ -45,6 +45,8 @@ describe('SalesSummaryService', () => {
 
     const req = http.expectOne(SUMMARY_URL);
     expect(req.request.urlWithParams).toBe(SUMMARY_URL);
+    // The screen shows its own error state.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({});
   });
 

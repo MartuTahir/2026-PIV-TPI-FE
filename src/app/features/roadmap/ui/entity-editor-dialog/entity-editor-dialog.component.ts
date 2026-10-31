@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -84,11 +85,13 @@ import {
   ITEM_EFFECTS,
   type LivesPolicy,
   type MaterialChoices,
+  type NodeEditLogEntry,
   type NodeType,
   type PrerequisiteMode,
   type RuleGroup,
   type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   addDraftLeaf,
   draftFromRule,
@@ -179,7 +182,7 @@ function normalizeCourseSectionId(value: string | undefined): string | undefined
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
-export type NodeEditorTab = 'identity' | 'availability' | 'rules';
+export type NodeEditorTab = 'identity' | 'availability' | 'rules' | 'history';
 
 /**
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
@@ -274,6 +277,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    DatePipe,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
     OverlayFocusDirective,
@@ -328,6 +332,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialChallengeId = input('');
   /** Title the Motor answered for a challenge that may not be in the pool yet (hand-back). */
   readonly initialChallengeTitle = input('');
+  /** Whether the challenge was just created and returned to this drawer (announcement). */
+  readonly initialChallengeCreatedNotice = input(false);
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
@@ -395,6 +401,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly allowHtmlPage = input(true);
   /** Destination for an inline upload started from this drawer. */
   readonly courseCohortId = input<string | null>(null);
+  /** Saved node being edited; its edit history is read from here. Absent on a new node. */
+  readonly nodeId = input<string>();
   readonly courseSectionId = input<string>();
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
@@ -426,6 +434,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
 
@@ -480,6 +489,9 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
+  /** Edit log of the node, read the first time the history tab opens. */
+  readonly editLog = signal<readonly NodeEditLogEntry[] | null>(null);
+  readonly editLogFailed = signal(false);
   /** Prefix `GenericTabs` derives the tab and panel ids from; the panels below repeat them. */
   protected readonly tabPrefix = TAB_PREFIX;
 
@@ -487,6 +499,9 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeSearch = signal('');
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
   readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
+  readonly challengeCreatedNotice = signal(false);
+  /** The handed-back challenge whose "created" notice was already raised. */
+  private noticedChallengeId: string | null = null;
 
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
@@ -779,6 +794,9 @@ export class EntityEditorDialogComponent implements OnInit {
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
     if (!this.isChallengeType()) return '';
+    if (this.challengeCreatedNotice()) {
+      return read('entityEditor.challengeCreatedTitle', 'entityEditor.challengeCreatedBody');
+    }
     switch (this.challengeCatalog().status) {
       case 'error':
         return read('challengePool.errorTitle', 'challengePool.errorKeep');
@@ -800,9 +818,13 @@ export class EntityEditorDialogComponent implements OnInit {
     const query = this.challengeSearch().trim().toLowerCase();
     const type = this.challengeTypeFilter();
     const difficulty = this.challengeDifficultyFilter();
+    // The one the node lost is not offered again: the pool does not say which are dados de baja,
+    // but this one is known to be (the node arrives flagged), and picking it would change nothing.
+    const lost = this.challengeUnavailable() ? this.initialChallengeId() : '';
     return this.challengeCatalog()
       .challenges.filter(
         c =>
+          c.challengeId !== lost &&
           (type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty === difficulty) &&
           (!query || c.title.toLowerCase().includes(query)),
@@ -982,6 +1004,9 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
+  /** A node that was never saved has no history, so the tab does not exist for it. */
+  readonly showHistory = computed(() => this.kind() === 'node' && !this.isNew() && !!this.nodeId());
+
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the
    * icon, the lives policy and the difficulty live with the rest of the node configuration.
@@ -993,6 +1018,9 @@ export class EntityEditorDialogComponent implements OnInit {
       { id: 'availability', label: this.i18n.t('entityEditor.tabs.availability') },
     ];
     if (this.showRules()) tabs.push({ id: 'rules', label: this.i18n.t('entityEditor.tabs.rules') });
+    if (this.showHistory()) {
+      tabs.push({ id: 'history', label: this.i18n.t('entityEditor.tabs.history') });
+    }
     return tabs;
   });
 
@@ -1067,6 +1095,18 @@ export class EntityEditorDialogComponent implements OnInit {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
     });
     effect(() => {
+      const nodeId = this.nodeId();
+      if (this.activeTab() !== 'history' || !this.showHistory() || !nodeId) return;
+      untracked(() => {
+        if (this.editLog() !== null) return;
+        this.editLogFailed.set(false);
+        this.port?.getNodeEditLog(nodeId).subscribe({
+          next: entries => this.editLog.set(entries),
+          error: () => this.editLogFailed.set(true),
+        });
+      });
+    });
+    effect(() => {
       if (!this.initialized() || this.kind() !== 'node' || !this.isChallengeType()) return;
       const id = this.challengeId().trim();
       if (!id) {
@@ -1106,9 +1146,16 @@ export class EntityEditorDialogComponent implements OnInit {
       const difficulty = this.initialDifficulty();
       const aiEnabled = this.aiEnabled();
       const initialUsesAi = this.initialUsesAi();
-      const initialChallengeTitle = this.initialChallengeTitle()?.trim();
+      const challengeCreatedNotice = this.initialChallengeCreatedNotice();
+      const initialChallengeTitle = this.initialChallengeTitle().trim();
       if (!this.initialized()) return;
       untracked(() => {
+        // Once per challenge handed back: a later change of any other input must not bring the
+        // notice back after the user picked another challenge or dismissed it.
+        if (challengeCreatedNotice && challengeId !== this.noticedChallengeId) {
+          this.noticedChallengeId = challengeId;
+          this.challengeCreatedNotice.set(true);
+        }
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
         if (this.nodeType() !== nodeType) this.nodeType.set(nodeType);
         if (this.available() !== available) this.available.set(available);
@@ -1569,6 +1616,9 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Picks a challenge of the list; its modality becomes the node type. */
   selectChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
+    if (this.challengeId() !== challenge.challengeId) {
+      this.challengeCreatedNotice.set(false);
+    }
     this.nodeType.set(
       challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
     );

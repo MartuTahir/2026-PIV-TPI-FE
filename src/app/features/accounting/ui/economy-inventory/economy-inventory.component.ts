@@ -72,6 +72,7 @@ import {
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { tileScope } from '../../data-access/item-art';
+import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { InventoryFiltersComponent } from '../inventory-filters/inventory-filters.component';
 import type { FilterMenu } from '../inventory-filters/inventory-filters.component';
@@ -81,6 +82,7 @@ import type {
   SuitcaseDragData,
   SuitcaseRow,
 } from '../inventory-suitcase/inventory-suitcase.component';
+import { ItemLedgerComponent } from '../item-ledger/item-ledger.component';
 import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
@@ -155,6 +157,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     InventoryFiltersComponent,
     InventoryItemPopupComponent,
     InventorySuitcaseComponent,
+    ItemLedgerComponent,
     HelpHintComponent,
     HelpHintBesideTitleDirective,
   ],
@@ -171,8 +174,15 @@ export class EconomyInventoryComponent {
   /** Key of the message about the last save, when it did not go through. */
   readonly saveError = input<string | null>(null);
 
+  /** Item movements of the ledger beside the list; the map menu does not show it. */
+  readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
+  readonly ledgerLoading = input(false);
+  readonly ledgerError = input(false);
+
   /** Emitted with every instance that must stay EQUIPPED after a change of the backpack. */
   readonly selectionChange = output<string[]>();
+  /** Asks to read the item ledger again after a failure. */
+  readonly ledgerRetry = output<void>();
 
   /** Definition of the item statuses, in the help button beside the title. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
@@ -655,8 +665,12 @@ export class EconomyInventoryComponent {
     this.focusPopup();
   }
 
-  /** A free slot pressed while an item of the stock is picked receives one unit of it. */
+  /**
+   * A free slot pressed while an item of the stock is picked receives one unit of it. Not while
+   * the page saves: a second save in flight could answer out of order and show an old selection.
+   */
   protected placePicked(row: BagRow, index: number): void {
+    if (this.saving()) return;
     const picked = this.picked();
     if (picked?.from === 'pool') this.equipInto(picked.itemId, { row, index });
   }
