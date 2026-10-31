@@ -286,6 +286,7 @@ describe('ADMIN_ROUTES', () => {
       'ai-consumption/domains',
       'ai-consumption/timeseries',
       'ai-consumption/users',
+      'ai-consumption/users/course/:courseId',
       'ai-consumption/systems',
     ];
 
@@ -379,6 +380,22 @@ describe('ADMIN_ROUTES', () => {
         expect((result as UrlTree).toString()).toBe('/dashboard');
       });
     }
+
+    // The course usage detail reads the consumption of llm-service, not the organization reports.
+    it('opens the course usage detail with the consumption code', () => {
+      signInWithPermissions(['ADMIN'], ['llm.consumption.read']);
+
+      expect(runCanMatch('ai-consumption/users/course/:courseId')).toEqual([true]);
+    });
+
+    it('keeps the course usage detail closed to the organization report code alone', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.org-reports.read']);
+
+      const [result] = runCanMatch('ai-consumption/users/course/:courseId');
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
 
     // The audit history is read inside an organization (`backoffice.audit.read`, ADMIN pack).
     for (const path of ['audit']) {

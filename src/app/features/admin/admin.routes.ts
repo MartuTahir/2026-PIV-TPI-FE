@@ -210,7 +210,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'ai-consumption/users/course/:courseId',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,
