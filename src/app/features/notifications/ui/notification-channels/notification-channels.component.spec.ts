@@ -117,7 +117,7 @@ describe('NotificationChannelsComponent', () => {
 
   it('shows telegram channel and sound alerts with one row per category', () => {
     expect(host().querySelectorAll('.integration-card').length).toBe(2);
-    expect(host().textContent).toContain('123***789');
+    expect(host().textContent).toContain('Vinculado');
     expect(host().textContent).toContain('Alertas Sonoras');
     expect(host().textContent).toContain('Sonidos habilitados');
     expect(host().querySelectorAll('.prefs-row:not(.prefs-head)').length).toBe(
@@ -184,7 +184,7 @@ describe('NotificationChannelsComponent', () => {
       const alwaysActiveCells = host().querySelectorAll('.prefs-always');
       expect(alwaysActiveCells.length).toBe(ALL_NOTIFICATION_CATEGORIES.length);
       for (const cell of alwaysActiveCells) {
-        expect(cell.textContent).toContain('Siempre activo');
+        expect(cell.textContent).toContain('Siempre activa');
       }
     });
 
