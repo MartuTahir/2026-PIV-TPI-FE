@@ -148,6 +148,7 @@
       [completionDisabled]="completionDisabled()"
       [extraDetails]="resourceRequirements()"
       (openFileRequested)="openFile($event)"
+      (markDone)="onMarkDone($event)"
       (prerequisiteChosen)="goToPrerequisite($event)"
       (completionRequested)="completionRequested.emit()"
     />

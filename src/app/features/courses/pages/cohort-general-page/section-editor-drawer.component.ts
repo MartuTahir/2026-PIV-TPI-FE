@@ -543,13 +543,19 @@ export class SectionEditorDrawerComponent implements OnInit {
     section$
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        concatMap(() =>
-          this.sections.replaceSectionSettings(current.id, this.revision(), value.settings).pipe(
-            map(settings => {
-              this.revision.set(settings.revision);
-              return settings;
-            }),
-          ),
+        concatMap(updatedSection =>
+          this.sections
+            .replaceSectionSettings(
+              current.id,
+              updatedSection.settings?.revision ?? this.revision(),
+              value.settings,
+            )
+            .pipe(
+              map(settings => {
+                this.revision.set(settings.revision);
+                return settings;
+              }),
+            ),
         ),
         concatMap(() => this.saveBiome()),
         concatMap(() => this.saveRules()),

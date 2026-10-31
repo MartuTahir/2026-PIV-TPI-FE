@@ -28,6 +28,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { ToastService } from '../../../../core/services/toast.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -114,6 +115,7 @@ export class SubjectsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   /** Institution of the subjects, known once the first read answers. */
   readonly institutionId = signal<string | null>(null);
@@ -374,10 +376,9 @@ export class SubjectsPageComponent {
       failed: error => {
         this.confirmOpen.set(false);
         this.toDeactivate.set(null);
-        this.fail(
-          'courses.subjects.errors.deactivateTitle',
-          error,
-          'courses.subjects.errors.deactivate',
+        this.toast.error(
+          this.i18n.t('courses.subjects.errors.deactivateTitle'),
+          this.messageOf(error, 'courses.subjects.errors.deactivate'),
         );
       },
     });

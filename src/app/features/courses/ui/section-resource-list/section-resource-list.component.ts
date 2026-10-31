@@ -151,6 +151,14 @@ export interface ResourceEntry {
                     <generic-badge tone="neutral" size="sm" class="resource-status-badge">
                       {{ 'studentNodeStatus.pendingReading' | t }}
                     </generic-badge>
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      class="mark-done-btn"
+                      (click)="markDone.emit(row.key)"
+                    >
+                      {{ 'courses.resourceList.markDone' | t }}
+                    </generic-button>
                   }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
@@ -341,6 +349,7 @@ export class SectionResourceListComponent {
     () => this.entries() ?? this.contents().map(content => ({ key: content.id, content })),
   );
   /** Id of the prerequisite node the student chose to go to. */
+  readonly markDone = output<string>();
   readonly prerequisiteChosen = output<string>();
   /** Role of each row, by its key, while a node's prerequisites are marked; null at rest. */
   readonly resourceRoles = input<ReadonlyMap<string, DependencyRole>>(new Map());

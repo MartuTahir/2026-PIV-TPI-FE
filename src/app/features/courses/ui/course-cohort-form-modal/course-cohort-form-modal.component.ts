@@ -22,6 +22,7 @@ import {
   GenericDateField,
   GenericInput,
   GenericDrawer,
+  GenericTimeField,
   GenericSelect,
   GenericSelectOption,
   GenericStep,
@@ -45,6 +46,7 @@ import {
 } from '../../data-access/cohort-dates';
 import {
   COHORT_COLOR_OPTIONS,
+  COHORT_MODALITY_OPTIONS,
   cohortDisplayName,
   DISPLAY_NAME_MAX_LENGTH,
   LONG_DESCRIPTION_MAX_LENGTH,
@@ -83,6 +85,7 @@ function cohortYear(startDate: string): number {
     GenericDateField,
     GenericInput,
     GenericDrawer,
+    GenericTimeField,
     GenericSelect,
     GenericStepper,
     GenericSwitch,
@@ -722,57 +725,25 @@ function cohortYear(startDate: string): number {
                 />
               </div>
 
-              <div class="grid-gap">
-                <span class="field-label" id="cohort-modality-label">
-                  {{ 'courses.cohortForm.modalityLabel' | t }}
-                </span>
-                <div
-                  class="modality-pills"
-                  role="radiogroup"
-                  aria-labelledby="cohort-modality-label"
-                >
-                  <button
-                    type="button"
-                    class="pill-btn"
-                    [class.active]="modality() === 'PRESENTIAL'"
-                    (click)="modality.set('PRESENTIAL')"
-                  >
-                    {{ 'courses.cohortForm.modalityPills.PRESENTIAL' | t }}
-                  </button>
-                  <button
-                    type="button"
-                    class="pill-btn"
-                    [class.active]="modality() === 'VIRTUAL'"
-                    (click)="modality.set('VIRTUAL')"
-                  >
-                    {{ 'courses.cohortForm.modalityPills.VIRTUAL' | t }}
-                  </button>
-                  <button
-                    type="button"
-                    class="pill-btn"
-                    [class.active]="modality() === 'HYBRID'"
-                    (click)="modality.set('HYBRID')"
-                  >
-                    {{ 'courses.cohortForm.modalityPills.HYBRID' | t }}
-                  </button>
-                </div>
-              </div>
+              <generic-select
+                [label]="'courses.cohortForm.modalityLabel' | t"
+                [options]="modalityOptions()"
+                [disabled]="submitting()"
+                [value]="modality()"
+                (valueChange)="setModality($event)"
+              />
 
               <div class="grid-2">
-                <generic-input
-                  type="time"
+                <generic-time-field
                   [label]="'courses.cohortForm.startTime' | t"
                   [hint]="'courses.cohortForm.startTimeHint' | t"
-                  [placeholder]="'courses.cohortForm.startTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="startTime"
                 />
 
-                <generic-input
-                  type="time"
+                <generic-time-field
                   [label]="'courses.cohortForm.endTime' | t"
                   [hint]="'courses.cohortForm.endTimeHint' | t"
-                  [placeholder]="'courses.cohortForm.endTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="endTime"
                 />
@@ -860,31 +831,19 @@ function cohortYear(startDate: string): number {
         @if (currentStep() === 2 && creationMode() === 'NEW') {
           <div class="step-content">
             <div class="grid-2">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.cohortForm.enrollmentStart' | t"
-                type="date"
                 [disabled]="submitting()"
                 [(value)]="enrollmentStartDate"
               />
 
-              <div class="field-box">
-                <label class="field-label" for="deadline-input">
-                  {{ 'courses.cohortForm.enrollmentDeadline' | t }}
-                </label>
-                <input
-                  id="deadline-input"
-                  class="arcade-search-input"
-                  [class.has-error]="enrollmentDeadlineError()"
-                  type="date"
-                  [min]="enrollmentStartDate() || todayIso"
-                  [disabled]="submitting()"
-                  [value]="enrollmentDeadline()"
-                  (input)="onDeadlineInput($event)"
-                />
-                @if (enrollmentDeadlineError()) {
-                  <span class="error-msg">{{ enrollmentDeadlineError() }}</span>
-                }
-              </div>
+              <generic-date-field
+                [label]="'courses.cohortForm.enrollmentDeadline' | t"
+                [error]="enrollmentDeadlineError()"
+                [min]="enrollmentStartDate() || todayIso"
+                [disabled]="submitting()"
+                [(value)]="enrollmentDeadline"
+              />
             </div>
 
             <div class="field-box">
@@ -1581,6 +1540,20 @@ export class CourseCohortFormModalComponent {
   readonly aiEnabled = signal(true);
 
   readonly selectsReady = signal(false);
+
+  readonly modalityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return COHORT_MODALITY_OPTIONS.filter(opt => opt.value !== '').map(option => ({
+      ...option,
+      label: this.i18n.t(option.label),
+    }));
+  });
+
+  setModality(val: string): void {
+    if (val === 'PRESENTIAL' || val === 'VIRTUAL' || val === 'HYBRID') {
+      this.modality.set(val);
+    }
+  }
 
   readonly colorOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

@@ -16821,7 +16821,8 @@
       "repositoryPrivate": "Repositório privado do GitHub · {{ name }}",
       "openRepositoryAria": "Ver o repositório {{ title }}",
       "read": "Lido",
-      "blocked": "Bloqueado"
+      "blocked": "Bloqueado",
+      "markDone": "Marcar como feito"
     },
     "content": {
       "types": {
