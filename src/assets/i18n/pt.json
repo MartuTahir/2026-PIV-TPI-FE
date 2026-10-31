@@ -23313,10 +23313,7 @@
   "attemptItems": {
     "help": "O que acontece com os itens da tentativa",
     "enteredTitle": "Você entrou com estes itens",
-    "settledTitle": "Itens da tentativa",
     "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
-    "pendingNote": "A tentativa ainda está sendo liquidada: os itens continuam reservados.",
-    "settledNote": "Com o resultado, cada item diz se foi usado ou voltou para a sua mochila.",
     "notTakenNote": "Os itens marcados «Ainda não usado» continuam equipados e não são gastos.",
     "hide": "Ocultar os itens da tentativa",
     "hideConfirm": {
@@ -23326,11 +23323,7 @@
       "cancel": "Cancelar"
     },
     "outcome": {
-      "reserved": "Reservado",
-      "notTaken": "Ainda não usado",
-      "consumed": "Usado",
-      "returned": "Voltou para a sua mochila",
-      "pending": "Liquidando"
+      "notTaken": "Ainda não usado"
     }
   },
   "attemptRewards": {

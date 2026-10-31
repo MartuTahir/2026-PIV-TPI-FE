@@ -11,7 +11,6 @@ import { HttpGenericService } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { BackendInventoryItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import { readAttemptItems, saveAttemptItems } from '../../data-access/attempt-items';
-import { SETTLE_RETRY_MS } from '../../data-access/attempt-rewards';
 import { AttemptItemsComponent } from './attempt-items.component';
 
 const ITEMS_URL = '/api/accounting/courses/c-1/accounts/me/items';
@@ -168,77 +167,26 @@ describe('AttemptItemsComponent', () => {
     expect(readAttemptItems('att-1')).toBeNull();
   });
 
-  it('tells which items the result spent and which went back, once it is settled', async () => {
-    enteredWith(['a', 'Escudo'], ['b', 'Bomba']);
-    render();
-    await answer([unit('a', 'Escudo', 'RESERVED'), unit('b', 'Bomba', 'RESERVED')]);
-
-    fixture.componentRef.setInput('settled', true);
-    fixture.detectChanges();
-    await answer([unit('a', 'Escudo', 'CONSUMED'), unit('b', 'Bomba', 'EQUIPPED')]);
-
-    expect(text()).toContain('Ítems del intento');
-    // The detail floats over the page, so a result does not open it on its own.
-    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
-    expect(rowsText()).toEqual(['Escudo Usado', 'Bomba Volvió a tu mochila']);
-  });
-
-  it('reads again on its own while Accounting has not settled the attempt', async () => {
+  it('goes away, and stops reading the inventory, once the attempt has its result', async () => {
     enteredWith(['a', 'Escudo']);
     render();
     await answer([unit('a', 'Escudo', 'RESERVED')]);
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    expect(box()).not.toBeNull();
+
     fixture.componentRef.setInput('settled', true);
     fixture.detectChanges();
-    await answer([unit('a', 'Escudo', 'RESERVED')]);
 
-    expect(text()).toContain('Liquidando');
-    expect(helpText()).toBe('Todavía se está liquidando el intento: los ítems siguen reservados.');
-    expect(text()).not.toContain('Actualizar');
+    // The summary of the result tells what became of the items.
+    expect(box()).toBeNull();
     http.expectNone(ITEMS_URL);
-
-    vi.advanceTimersByTime(SETTLE_RETRY_MS[0]);
-    fixture.detectChanges();
-    await answer([unit('a', 'Escudo', 'CONSUMED')]);
-
-    expect(text()).toContain('Usado');
-    expect(text()).not.toContain('Liquidando');
-    expect(helpText()).toBe('Con el resultado, cada ítem dice si se usó o volvió a tu mochila.');
   });
 
-  it('stops reading again once the retries run out', async () => {
+  it('shows nothing, and reads nothing, when the attempt is opened with its result', () => {
     enteredWith(['a', 'Escudo']);
-    render();
-    await answer([unit('a', 'Escudo', 'RESERVED')]);
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    fixture.componentRef.setInput('settled', true);
-    fixture.detectChanges();
-    await answer([unit('a', 'Escudo', 'RESERVED')]);
-
-    for (const wait of SETTLE_RETRY_MS) {
-      vi.advanceTimersByTime(wait);
-      fixture.detectChanges();
-      await answer([unit('a', 'Escudo', 'RESERVED')]);
-    }
-    vi.advanceTimersByTime(60_000);
-    fixture.detectChanges();
-
-    http.expectNone(ITEMS_URL);
-    expect(text()).toContain('Liquidando');
-  });
-
-  it('uses Accounting record when the result is opened without the entry of this tab', async () => {
     render({ settled: true });
-    await answer([unit('a', 'Escudo', 'CONSUMED', { consumedChallengeId: 'chal-1' })]);
-
-    expect(text()).toContain('Escudo Usado');
-  });
-
-  it('claims nothing after the result when nothing tells what was spent', async () => {
-    render({ settled: true });
-    await answer([unit('a', 'Escudo', 'CONSUMED')]);
 
     expect(box()).toBeNull();
+    http.expectNone(ITEMS_URL);
   });
 
   it('hides the items for the attempt only once the student confirms it', async () => {
@@ -306,10 +254,10 @@ describe('AttemptItemsComponent', () => {
     expect(panel()?.hidden).toBe(false);
   });
 
-  it('opens only when asked, even with a result, and closes with Esc', async () => {
+  it('opens only when asked, and closes with Esc', async () => {
     enteredWith(['a', 'Escudo']);
-    render({ settled: true });
-    await answer([unit('a', 'Escudo', 'CONSUMED')]);
+    render();
+    await answer([unit('a', 'Escudo', 'RESERVED')]);
 
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
     toggle()?.click();

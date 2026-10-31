@@ -23420,10 +23420,7 @@
   "attemptItems": {
     "help": "What happens to the items of the attempt",
     "enteredTitle": "You entered with these items",
-    "settledTitle": "Items of the attempt",
     "spentNote": "They are reserved for this attempt and spent by its result.",
-    "pendingNote": "The attempt is still being settled: the items are still reserved.",
-    "settledNote": "With the result, each item says whether it was used or went back to your backpack.",
     "notTakenNote": "Items marked «Not used yet» stay equipped and are not spent.",
     "hide": "Hide the attempt items",
     "hideConfirm": {
@@ -23433,11 +23430,7 @@
       "cancel": "Cancel"
     },
     "outcome": {
-      "reserved": "Reserved",
-      "notTaken": "Not used yet",
-      "consumed": "Used",
-      "returned": "Back in your backpack",
-      "pending": "Settling"
+      "notTaken": "Not used yet"
     }
   },
   "attemptRewards": {

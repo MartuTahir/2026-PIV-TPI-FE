@@ -2,10 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { BackendInventoryItem } from './accounting-http/backend-accounting.dto';
 import {
-  consumedBy,
   hideAttemptItems,
   isAttemptItemsHidden,
-  outcomeOf,
   readAttemptItems,
   reservedFor,
   saveAttemptItems,
@@ -49,34 +47,6 @@ describe('attempt items', () => {
     expect(stateOf({ id: 'a', name: 'A' }, items)).toBe('reserved');
     expect(stateOf({ id: 'b', name: 'B' }, items)).toBe('notTaken');
     expect(stateOf({ id: 'gone', name: 'Gone' }, items)).toBe('notTaken');
-  });
-
-  it('reads the units the challenge consumed only from what Accounting records', () => {
-    const items = [
-      unit('a', 'CONSUMED', { consumedChallengeId: 'chal-1' }),
-      unit('b', 'CONSUMED'),
-      unit('c', 'CONSUMED', { consumedChallengeId: 'chal-2' }),
-    ];
-
-    expect(consumedBy(items, 'chal-1')).toEqual([
-      { id: 'a', name: 'Item a', art: { kind: 'shield', tier: 1 } },
-    ]);
-  });
-
-  it('tells what became of each item once the attempt is over', () => {
-    const items = [
-      unit('spent', 'CONSUMED'),
-      unit('other', 'CONSUMED', { consumedChallengeId: 'chal-2' }),
-      unit('back', 'EQUIPPED'),
-      unit('waiting', 'RESERVED'),
-    ];
-    const of = (id: string): string => outcomeOf({ id, name: id }, items, 'chal-1');
-
-    expect(of('spent')).toBe('consumed');
-    expect(of('other')).toBe('returned');
-    expect(of('back')).toBe('returned');
-    expect(of('waiting')).toBe('pending');
-    expect(of('missing')).toBe('pending');
   });
 
   it('keeps the entry items of each attempt for the tab', () => {

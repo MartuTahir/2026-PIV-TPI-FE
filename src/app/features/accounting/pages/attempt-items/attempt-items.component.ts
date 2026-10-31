@@ -29,30 +29,18 @@ import {
   type AttemptEntry,
   type AttemptItem,
   type AttemptItemOutcome,
-  consumedBy,
   hideAttemptItems,
   isAttemptItemsHidden,
-  outcomeOf,
   readAttemptItems,
   reservedFor,
   saveAttemptItems,
   stateOf,
 } from '../../data-access/attempt-items';
-import { SETTLE_RETRY_MS } from '../../data-access/attempt-rewards';
 
 /** An item of the attempt with where it stands; no outcome while the inventory is being read. */
 interface AttemptItemRow extends AttemptItem {
   outcome: AttemptItemOutcome | null;
 }
-
-/** Badge of each outcome: the label says it, the tone only repeats it. */
-const OUTCOME_TONE: Record<AttemptItemOutcome, 'primary' | 'gold' | 'success' | 'neutral'> = {
-  reserved: 'primary',
-  notTaken: 'neutral',
-  consumed: 'gold',
-  returned: 'success',
-  pending: 'neutral',
-};
 
 /** Sprites shown on the closed bar; the count tells the rest. */
 const BAR_SPRITES = 4;
@@ -60,18 +48,17 @@ const BAR_SPRITES = 4;
 let nextId = 0;
 
 /**
- * Which equipped items an attempt entered with, and, once it has a result, which of them the
- * result spent. The items come from the entry question of the roadmap, or from Accounting when it
- * says which challenge reserved them, and are kept for the tab, because a settled attempt moves
- * them out of RESERVED. Each one shows where it stands, read from the inventory; reserved, the
- * normal state while the attempt runs, gets no badge.
+ * Which equipped items an attempt entered with, while it runs. The items come from the entry
+ * question of the roadmap, or from Accounting when it says which challenge reserved them, and are
+ * kept for the tab. Each one shows where it stands, read from the inventory; reserved, the normal
+ * state, gets no badge. Once the attempt has its result the line goes away: the summary of the
+ * result tells what became of the items.
  *
- * It is a single line: the hide button and a "?" that says what happens to the items at each
- * moment, then a button with the sprites and the count that opens the detail, floating under it
- * so the line never grows (in the sticky header of the classic view as over the arcade scene).
- * While the result is being settled the inventory is read again on its own, a few times. The
- * student can hide it for the attempt after a confirmation. The entry kept by the roadmap draws it at once,
- * with placeholders until the inventory answers; without items or without the course it renders
+ * It is a single line: the hide button and a "?" that says what happens to the items, then a
+ * button with the sprites and the count that opens the detail, floating under it so the line never
+ * grows (in the sticky header of the classic view as over the arcade scene). The student can hide
+ * it for the attempt after a confirmation. The entry kept by the roadmap draws it at once, with
+ * placeholders until the inventory answers; without items or without the course it renders
  * nothing.
  *
  * Built from `GenericButton` (with `ariaExpanded`/`ariaControls`) because `GenericDisclosure` has
@@ -138,7 +125,7 @@ let nextId = 0;
                   }
                 }
               </span>
-              <span>{{ title() | t }}</span>
+              <span>{{ 'attemptItems.enteredTitle' | t }}</span>
               <span class="count">{{ rows.length }}</span>
               <generic-icon class="chevron" name="chevron" [size]="14" />
             </span>
@@ -153,10 +140,10 @@ let nextId = 0;
                 }
                 <span>{{ row.name }}</span>
                 @if (row.outcome; as outcome) {
-                  <!-- Reserved is what any item in the attempt is: only the exceptions get a badge. -->
-                  @if (outcome !== 'reserved') {
-                    <generic-badge size="sm" [tone]="toneOf(outcome)">
-                      {{ 'attemptItems.outcome.' + outcome | t }}
+                  <!-- Reserved is what any item in the attempt is: only the exception gets a badge. -->
+                  @if (outcome === 'notTaken') {
+                    <generic-badge size="sm" tone="neutral">
+                      {{ 'attemptItems.outcome.notTaken' | t }}
                     </generic-badge>
                   }
                 } @else {
@@ -185,7 +172,7 @@ export class AttemptItemsComponent {
   /** Challenge of the attempt. */
   readonly challengeId = input<string | null>(null);
   readonly attemptId = input.required<string>();
-  /** True once the attempt has its result: the items are then read again to tell what was spent. */
+  /** True once the attempt has its result: the summary of the result takes over, the line goes. */
   readonly settled = input(false);
   /**
    * True once the page knows the attempt is still being answered. Only then are the items
@@ -198,7 +185,7 @@ export class AttemptItemsComponent {
   private readonly i18n = inject(I18nPort);
 
   protected readonly items = this.accounting.myItemsResource(() =>
-    this.hidden() ? undefined : (this.course() ?? undefined),
+    this.hidden() || this.settled() ? undefined : (this.course() ?? undefined),
   );
   protected readonly panelId = `attempt-items-${nextId++}`;
   protected readonly barSprites = BAR_SPRITES;
@@ -225,7 +212,7 @@ export class AttemptItemsComponent {
 
   constructor() {
     // Without the entry of the roadmap, Accounting can still name what it reserved for the
-    // challenge while the attempt is open: it is kept, so the result can tell what became of it.
+    // challenge while the attempt is open: it is kept for the tab.
     effect(() => {
       const inventory = this.items.hasValue() ? this.items.value() : undefined;
       const challengeId = this.challenge();
@@ -243,79 +230,33 @@ export class AttemptItemsComponent {
         saveAttemptItems(this.attemptId(), entry);
       });
     });
-    // The result arrives while the page is open: read again to see what it spent.
-    let wasSettled = this.settled();
-    effect(() => {
-      const settled = this.settled();
-      if (settled && !wasSettled) untracked(() => this.items.reload());
-      wasSettled = settled;
-    });
-    // Items still being settled: read again after a growing wait, until none is left or the
-    // retries run out. A new answer of the inventory schedules the next one.
-    let retries = 0;
-    effect(onCleanup => {
-      if (!this.settled() || !this.pending() || this.items.isLoading()) return;
-      const wait = SETTLE_RETRY_MS[retries];
-      if (wait === undefined) return;
-      const timer = setTimeout(() => {
-        retries++;
-        this.items.reload();
-      }, wait);
-      onCleanup(() => clearTimeout(timer));
-    });
   }
 
   /**
-   * The rows to show, or null while there is nothing to tell (or the attempt used no items). The
-   * entry kept on the roadmap is drawn at once; the state of each item comes with the inventory.
+   * The rows to show, or null while there is nothing to tell: the attempt used no items, or it
+   * already has its result. The entry kept on the roadmap is drawn at once; the state of each item
+   * comes with the inventory.
    */
   protected readonly rows = computed<AttemptItemRow[] | null>(() => {
-    const challengeId = this.challenge();
-    if (this.hidden() || !this.course() || !challengeId) return null;
+    if (this.hidden() || this.settled() || !this.course() || !this.challenge()) return null;
+    const entered = this.entered()?.items;
+    if (!entered?.length) return null;
     const loaded = this.items.hasValue();
     const inventory = loaded ? (this.items.value()?.items ?? []) : [];
-    const settled = this.settled();
-    let entered = this.entered()?.items ?? null;
-    if (entered === null && settled && loaded) {
-      // Opened after the result: only Accounting's record can tell what was spent.
-      entered = consumedBy(inventory, challengeId);
-    }
-    if (!entered?.length) return null;
-    return entered.map(item => ({
-      ...item,
-      outcome: !loaded
-        ? null
-        : settled
-          ? outcomeOf(item, inventory, challengeId)
-          : stateOf(item, inventory),
-    }));
+    return entered.map(item => ({ ...item, outcome: loaded ? stateOf(item, inventory) : null }));
   });
 
   protected readonly notTaken = computed(
     () => this.rows()?.some(row => row.outcome === 'notTaken') ?? false,
   );
 
-  protected readonly pending = computed(
-    () => this.rows()?.some(row => row.outcome === 'pending') ?? false,
-  );
-
-  protected readonly title = computed(() =>
-    this.settled() ? 'attemptItems.settledTitle' : 'attemptItems.enteredTitle',
-  );
-
-  /** What the "?" says now: how the items are spent, or why they still wait. */
+  /** What the "?" says: how the items are spent, and why some were not taken. */
   protected readonly helpText = computed(() => {
-    const keys = this.settled()
-      ? [this.pending() ? 'attemptItems.pendingNote' : 'attemptItems.settledNote']
-      : this.notTaken()
-        ? ['attemptItems.spentNote', 'attemptItems.notTakenNote']
-        : ['attemptItems.spentNote'];
+    const keys = this.notTaken()
+      ? ['attemptItems.spentNote', 'attemptItems.notTakenNote']
+      : ['attemptItems.spentNote'];
     return keys.map(key => this.i18n.t(key)).join(' ');
   });
-
-  protected toneOf(outcome: AttemptItemOutcome): 'primary' | 'gold' | 'success' | 'neutral' {
-    return OUTCOME_TONE[outcome];
-  }
 
   /** `Esc` closes the floating detail and gives the focus back to its button. */
   protected closeFromKeyboard(): void {

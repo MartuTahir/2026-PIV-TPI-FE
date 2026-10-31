@@ -116,8 +116,8 @@ perfiles.
 
 Para ver la barra de ítems del intento, abrí el intento con el curso y el desafío en la URL:
 `http://localhost:4200/challenges/practical/attempts/sql-query-demo?courseId=course-sql-demo&desafioId=c-sql-001`
-muestra el escudo reservado para el desafío, y `sql-graded-demo` con los mismos parámetros muestra
-la poción que el desafío consumió.
+muestra el escudo reservado para el desafío. En `sql-graded-demo` la barra no aparece: con el
+resultado, lo que pasó con los ítems lo cuenta el resumen del desafío.
 
 El mock no ejecuta SQL: "Probar" devuelve un resultado fijo del intento, salvo que el script tenga una
 **palabra disparadora** (sin importar mayúsculas):

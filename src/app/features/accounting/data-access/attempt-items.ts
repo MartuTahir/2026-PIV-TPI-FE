@@ -9,12 +9,8 @@ export interface AttemptItem {
   art?: ItemArt;
 }
 
-/**
- * Where an item of the attempt stands. While the attempt runs it is reserved or was not taken;
- * once it is over the result spent it, it went back to the backpack, or Accounting has not
- * settled the attempt yet.
- */
-export type AttemptItemOutcome = 'reserved' | 'notTaken' | 'consumed' | 'returned' | 'pending';
+/** Where an item of the attempt stands while it runs: reserved, or not taken by the challenge. */
+export type AttemptItemOutcome = 'reserved' | 'notTaken';
 
 const STORAGE_PREFIX = 'educa_attempt_items:';
 const HIDDEN_PREFIX = 'educa_attempt_items_hidden:';
@@ -41,42 +37,9 @@ export function reservedFor(
 export function stateOf(
   item: AttemptItem,
   items: readonly BackendInventoryItem[],
-): 'reserved' | 'notTaken' {
-  const now = items.find(unit => unit.itemInstanceId === item.id);
-  return now?.status === 'RESERVED' ? 'reserved' : 'notTaken';
-}
-
-/**
- * Items this challenge consumed, as Accounting records them. Only Accounting can tell, so it is
- * empty while it does not send `consumedChallengeId`.
- */
-export function consumedBy(
-  items: readonly BackendInventoryItem[],
-  challengeId: string,
-): AttemptItem[] {
-  return items
-    .filter(item => item.status === 'CONSUMED' && item.consumedChallengeId === challengeId)
-    .map(toAttemptItem);
-}
-
-/**
- * What became of an item the attempt entered with. A reserved instance (or one not listed) is
- * still waiting for the settlement; a consumed one was spent, unless Accounting says another
- * challenge spent it; anything else is back in the backpack.
- */
-export function outcomeOf(
-  item: AttemptItem,
-  items: readonly BackendInventoryItem[],
-  challengeId: string,
 ): AttemptItemOutcome {
   const now = items.find(unit => unit.itemInstanceId === item.id);
-  if (!now || now.status === 'RESERVED') return 'pending';
-  if (now.status === 'CONSUMED') {
-    return now.consumedChallengeId == null || now.consumedChallengeId === challengeId
-      ? 'consumed'
-      : 'returned';
-  }
-  return 'returned';
+  return now?.status === 'RESERVED' ? 'reserved' : 'notTaken';
 }
 
 /**

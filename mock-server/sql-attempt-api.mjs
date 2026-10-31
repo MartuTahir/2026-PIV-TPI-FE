@@ -329,9 +329,8 @@ export function registerSqlAttemptMock(app, { requireSession }) {
     }),
   );
 
-  // The student's items in any course: one reserved for the SQL challenge (the open attempts
-  // entered with it) and one it already consumed (the graded attempt spent it), so the item bar
-  // of the attempt has something to show. Open the attempt with `?courseId=...&desafioId=c-sql-001`.
+  // The student's items in any course: one reserved for the SQL challenge, so the item bar of an
+  // open attempt has something to show. Open it with `?courseId=...&desafioId=c-sql-001`.
   app.get('/api/accounting/courses/:courseId/accounts/me/items', (req, res) => {
     if (!requireSession(req, res)) return;
     res.json({
@@ -346,17 +345,6 @@ export function registerSqlAttemptMock(app, { requireSession }) {
           remaining_uses: 1,
           reserved_challenge_id: SQL_DEMO_CHALLENGE_ID,
           consumed_challenge_id: null,
-        },
-        {
-          item_instance_id: 'sql-demo-xp-boost',
-          item_name: 'Poción de experiencia',
-          item_type: 'BOOST_XP',
-          status: 'CONSUMED',
-          created_datetime: '2026-10-20T12:00:00.000Z',
-          max_charges: 1,
-          remaining_uses: 0,
-          reserved_challenge_id: null,
-          consumed_challenge_id: SQL_DEMO_CHALLENGE_ID,
         },
       ],
     });
