@@ -1625,6 +1625,11 @@
         "requested": "O que foi solicitado",
         "currentStatement": "Enunciado disponível atualmente",
         "statementScope": "Enunciado atual; pode ser diferente do que estava disponível durante esta tentativa.",
+        "statementScopeFrozen": "Enunciado que o aluno tinha ao começar esta tentativa.",
+        "statementNotRecorded": {
+          "title": "Enunciado não registrado",
+          "body": "Esta tentativa é anterior ao registro do enunciado: o que você vê é o enunciado atual, não necessariamente o que o aluno teve."
+        },
         "noStatement": "Não há um enunciado disponível.",
         "contextError": "Não foi possível consultar o desafio",
         "contextErrorBody": "O enunciado não está disponível ou não pôde ser carregado. Você pode tentar de novo sem perder o resto da revisão.",
@@ -1643,6 +1648,21 @@
         "pending": "Nenhum resultado publicado",
         "rubricScope": "Critérios salvos com esta correção, não as configurações atuais do desafio",
         "statementRegion": "Enunciado do desafio"
+      },
+      "similarity": {
+        "tab": "Comparação",
+        "title": "Entregas parecidas",
+        "description": "Compare esta tentativa com as entregas de outros alunos do mesmo desafio e turma."
+      },
+      "origin": {
+        "tab": "Origem e processo",
+        "title": "De onde veio o código e como mudou",
+        "description": "Uma estimativa de como o código apareceu e a sequência de mudanças, arquivo por arquivo."
+      },
+      "defense": {
+        "tab": "Defesa oral",
+        "title": "Pontos para perguntar",
+        "description": "Trechos do código que vale pedir ao aluno que explique."
       }
     },
     "help": {
@@ -2023,6 +2043,46 @@
             "why": "Um ritmo sustentado tão alto sugere que o texto não está sendo digitado, e sim colado.",
             "limit": "Um aluno muito rápido ou o preenchimento automático podem se aproximar desse ritmo. Veja o conteúdo antes de concluir."
           },
+          "egressToWatchedHost": {
+            "what": "O ambiente bloqueou uma tentativa de conexão a um site de assistentes de IA ou de publicação de código.",
+            "why": "Mostra que o programa tentou chegar a um site onde se pode conseguir ajuda externa.",
+            "limit": "Uma tentativa bloqueada não é uma consulta feita: nada foi enviado nem recebido. Muitos programas tentam se conectar sozinhos."
+          },
+          "largeInsertion": {
+            "what": "Um bloco grande de texto entrou em um arquivo sem o atalho de colar: por exemplo, arrastado ou colado pelo menu.",
+            "why": "As colagens com o atalho são registradas à parte. Um bloco que entra por outra via merece uma olhada, porque nem o que foi digitado nem uma colagem registrada o explicam.",
+            "limit": "Arrastar texto entre arquivos próprios ou usar um comando do editor também o gera. O texto não é guardado: só o tamanho e uma impressão digital."
+          },
+          "cumulativeExternalPaste": {
+            "what": "Somando todas as colagens e blocos inseridos de fora do editor, a tentativa traz uma grande quantidade de texto.",
+            "why": "Várias colagens pequenas passam despercebidas uma a uma. A soma mostra quanto do trabalho veio de outro lugar.",
+            "limit": "Material próprio, anotações permitidas ou trechos do enunciado também somam. Não diz de onde veio o texto."
+          },
+          "sharedExternalPaste": {
+            "what": "Outro aluno do mesmo desafio e turma colou, de fora do editor, exatamente o mesmo texto.",
+            "why": "Duas pessoas que colam o mesmo bloco podem tê-lo tirado da mesma fonte.",
+            "limit": "Não diz quem copiou de quem. O texto pode vir de uma fonte comum, como o enunciado ou um material da cátedra."
+          },
+          "sharedDevice": {
+            "what": "A chave do equipamento que assinou esta tentativa também aparece em outro aluno do mesmo desafio e turma.",
+            "why": "Serve para saber que duas tentativas foram feitas da mesma instalação.",
+            "limit": "Dois alunos podem compartilhar um computador de forma legítima. Que a chave seja diferente não prova nada, porque ela pode ser apagada."
+          },
+          "linearAuthorship": {
+            "what": "A tentativa acrescentou muito código e quase não apagou nem reescreveu nada.",
+            "why": "Quem escreve uma solução costuma corrigir e apagar pelo caminho; uma escrita sem retrocessos pode vir de código já escrito.",
+            "limit": "É uma heurística ainda não calibrada com tentativas reais. Quem planeja a solução no papel também escreve direto."
+          },
+          "firstRunSuccess": {
+            "what": "Foi escrita uma grande quantidade de código antes da primeira execução, e essa execução terminou bem.",
+            "why": "O habitual é testar, falhar e corrigir. Acertar de primeira com muito código pode vir de uma solução pronta.",
+            "limit": "É uma heurística ainda não calibrada. O código pode ter sido testado em outra ferramenta ou raciocinado com cuidado."
+          },
+          "returnThenBurst": {
+            "what": "Ao voltar ao aplicativo depois de uma ausência longa, o aluno digitou muito texto em pouco tempo sem colar nada.",
+            "why": "Pode indicar que o código foi preparado fora e digitado de memória ao voltar.",
+            "limit": "É uma heurística ainda não calibrada. Digitar rápido depois de pensar ou de uma pausa é normal."
+          },
           "unexplainedDiffLines": {
             "what": "Uma entrega trouxe linhas de código que nenhuma edição registrada no editor explica.",
             "why": "O código pode ter sido escrito fora da aplicação e carregado sem passar pelo editor.",
@@ -2056,7 +2116,7 @@
           "deviceChanged": {
             "what": "A tentativa continuou a partir de outra instalação do aplicativo.",
             "why": "Serve para saber que parte dos registros vem de outro dispositivo.",
-            "limit": "Reinstalar ou trocar de computador é normal. Não é um sinal de cópia."
+            "limit": "Reinstalar ou trocar de computador é normal. Por si só não prova que outra pessoa tenha trabalhado."
           },
           "egressBlocked": {
             "what": "O ambiente bloqueou uma tentativa de conexão a um site não permitido.",
@@ -2075,6 +2135,14 @@
           "pasteAfterFocusLoss": "Ficou {{ absence }} s fora da aplicação e colou {{ chars }} caracteres {{ after }} s depois de voltar.",
           "suddenCompletion": "Foram adicionados {{ chars }} caracteres de uma vez em {{ file }}.",
           "typingPaceExceeded": "{{ chars }} caracteres em {{ edits }} edições: {{ rate }} por minuto (o limite considerado é {{ max }}).",
+          "egressToWatchedHost": "{{ count }} tentativas de conexão a {{ host }}.",
+          "largeInsertion": "Entraram {{ chars }} caracteres em {{ file }}.",
+          "cumulativeExternalPaste": "{{ total }} caracteres em {{ events }} colagens ou inserções.",
+          "sharedExternalPaste": "Colou {{ chars }} caracteres; o mesmo texto aparece em mais {{ others }} tentativa(s) da turma.",
+          "sharedDevice": "O mesmo equipamento aparece em mais {{ others }} tentativa(s) da turma.",
+          "linearAuthorship": "{{ added }} caracteres acrescentados e {{ removed }} apagados.",
+          "firstRunSuccess": "{{ added }} caracteres escritos antes da primeira execução.",
+          "returnThenBurst": "{{ chars }} caracteres em {{ window }} s após uma ausência de {{ absence }} s.",
           "unexplainedDiffLines": "{{ added }} linhas adicionadas e {{ removed }} removidas sem uma edição que as explique.",
           "pushWithoutTelemetry": "Não houve atividade registrada nos {{ minutes }} min anteriores à entrega.",
           "egressBlocked": "{{ count }} tentativas de conexão a {{ host }}."
@@ -2093,6 +2161,14 @@
           "pasteAfterFocusLoss": "Colagem grande ao voltar de outra aplicação",
           "suddenCompletion": "Código adicionado de uma vez",
           "typingPaceExceeded": "Ritmo de escrita não humano",
+          "egressToWatchedHost": "Conexão bloqueada a um site de IA ou de código",
+          "largeInsertion": "Bloco grande inserido sem o atalho de colar",
+          "cumulativeExternalPaste": "Muito texto colado de fora no total",
+          "sharedExternalPaste": "Mesmo texto colado por outro aluno da turma",
+          "sharedDevice": "Mesmo equipamento usado por outro aluno da turma",
+          "linearAuthorship": "Muito código acrescentado e quase nada apagado",
+          "firstRunSuccess": "Muito código e a primeira execução dá certo",
+          "returnThenBurst": "Rajada de escrita ao voltar de uma ausência longa",
           "unknown": "Outro sinal para verificar"
         }
       },
@@ -2379,6 +2455,14 @@
         "gapVerdict": {
           "name": "Revisão de um período incompleto",
           "help": "Foi registrada uma revisão da lacuna. O contexto anterior e posterior não demonstra o que ocorreu dentro nem prova uma causa."
+        },
+        "editorInsertion": {
+          "name": "Texto inserido sem o atalho de colar",
+          "help": "O agente informou que um bloco grande de texto entrou em um arquivo sem o atalho de colar (por exemplo, arrastado). Só são registrados o tamanho e uma impressão digital: o texto não é guardado. Por si só não identifica a origem do texto nem demonstra uso indevido."
+        },
+        "gitFetch": {
+          "name": "Download do Git",
+          "help": "O proxy do Git registrou que o ambiente baixou alterações do repositório. É atividade técnica habitual e, por si só, não indica ajuda externa."
         }
       },
       "values": {
@@ -2497,10 +2581,6 @@
       "integrityLimit": "A continuidade da cadeia não demonstra a autenticidade de cada ação nem a intenção do aluno.",
       "reviewDetails": "Ver sinais e períodos incompletos",
       "reviewCount": "{{ count }} observações",
-      "anchors": {
-        "title": "Âncoras por dia",
-        "empty": "Esta tentativa ainda não tem âncoras diárias publicadas."
-      },
       "sessions": {
         "title": "Sessões",
         "empty": "Esta tentativa não possui sessões de avaliação.",
@@ -2570,7 +2650,15 @@
         "externalPaste": "Foi colado um bloco grande que não veio do editor.",
         "pasteAfterFocusLoss": "Foi colado um bloco grande ao voltar de outra aplicação.",
         "suddenCompletion": "Muito código foi adicionado de uma vez sem uma colagem que o explique.",
-        "typingPaceExceeded": "Foi escrito mais rápido do que uma pessoa consegue digitar."
+        "typingPaceExceeded": "Foi escrito mais rápido do que uma pessoa consegue digitar.",
+        "egressToWatchedHost": "Foram bloqueadas tentativas de conexão a um site de IA ou de código.",
+        "largeInsertion": "Entrou um bloco grande de texto sem usar o atalho de colar.",
+        "cumulativeExternalPaste": "Somadas, as colagens de fora trazem muito texto.",
+        "sharedExternalPaste": "Outro aluno da turma colou o mesmo texto de fora.",
+        "sharedDevice": "Outro aluno da turma trabalhou do mesmo equipamento.",
+        "linearAuthorship": "Foi acrescentado muito código sem apagar quase nada.",
+        "firstRunSuccess": "Muito código escrito e a primeira execução passa sem falhas.",
+        "returnThenBurst": "Digitou muito direto, sem colar, ao voltar de uma ausência longa."
       }
     },
     "gaps": {
@@ -2684,7 +2772,12 @@
         "openHint": "O conteúdo deste evento é carregado somente quando você o solicita."
       },
       "signalsNote": "Os sinais orientam a revisão; não provam uma conduta indevida.",
-      "timeZone": "Hora local · {{ zone }}"
+      "timeZone": "Hora local · {{ zone }}",
+      "technical": {
+        "label": "Mostrar eventos técnicos",
+        "hidden": "{{ count }} eventos do sistema estão ocultos (batimentos, cópias de arquivos, envios automáticos). Continuam na evidência.",
+        "shown": "Os {{ count }} eventos do sistema são mostrados; não são ações do aluno."
+      }
     },
     "detail": {
       "unclassifiedContent": "Este tipo de registro ainda não possui uma visualização de conteúdo disponível. Os campos técnicos não interpretados não são exibidos.",
@@ -2910,6 +3003,130 @@
         "title": "Percurso do aluno",
         "description": "Siga a sequência e selecione um evento para ver suas evidências.",
         "scope": "Tentativa concluída · {{ date }}"
+      }
+    },
+    "integrity": {
+      "loadError": {
+        "title": "Não foi possível carregar esta informação",
+        "description": "Tente de novo em alguns segundos. O resto do painel continua disponível."
+      },
+      "similarity": {
+        "notice": "É uma comparação para ler, não um alerta: desafios pequenos convergem para soluções parecidas. Só são comparadas entregas do mesmo desafio e turma, e nunca prova quem copiou de quem.",
+        "status": {
+          "notRegistered": {
+            "title": "Esta tentativa ainda não foi comparada",
+            "description": "A comparação é calculada depois da entrega. Se a tentativa não foi entregue, ou foi entregue antes de esta função existir, não há resultado."
+          },
+          "pending": {
+            "title": "A comparação está em andamento",
+            "description": "É calculada em segundo plano depois da entrega. Volte a olhar em alguns minutos."
+          },
+          "skipped": {
+            "title": "Esta tentativa não pôde ser comparada",
+            "description": "Tem pouco código próprio, ou não tem arquivos (por exemplo, um desafio online). Não haver resultado não diz nada sobre o trabalho."
+          },
+          "failed": {
+            "title": "A comparação falhou",
+            "description": "Não foi possível calcular. Não haver resultado não significa que não existam entregas parecidas."
+          }
+        },
+        "empty": {
+          "title": "Nenhuma entrega parecida encontrada",
+          "description": "Nenhuma entrega da turma atinge a similaridade mínima. Um resultado vazio não prova que o trabalho seja próprio."
+        },
+        "pair": {
+          "student": "Aluno {{ student }}",
+          "score": "{{ percent }} % de similaridade",
+          "computed": "Calculado em {{ date }}",
+          "fragments": "{{ count }} trechos coincidentes",
+          "thisAttempt": "Esta tentativa",
+          "otherAttempt": "A outra tentativa",
+          "noText": "O texto deste trecho não está disponível.",
+          "lines": "{{ file }}, linhas {{ from }} a {{ to }}"
+        }
+      },
+      "provenance": {
+        "title": "Origem do código",
+        "estimate": "Estimativa",
+        "note": "Cada mudança é atribuída, por proximidade no tempo, ao que aconteceu ao lado. Diz como o texto apareceu, não quem o escreveu.",
+        "value": "{{ chars }} caracteres ({{ percent }} %)",
+        "notEstimated": "O backend não marcou este número como estimativa. Trate-o com cautela.",
+        "empty": {
+          "title": "Não há mudanças para atribuir",
+          "description": "A tentativa não registrou edições de código."
+        },
+        "origins": {
+          "typed": {
+            "label": "Digitado",
+            "help": "Texto que apareceu como digitação, incluindo o que foi movido dentro do editor."
+          },
+          "pasted": {
+            "label": "Colado de fora",
+            "help": "Texto que apareceu junto de uma colagem ou inserção de fora do editor."
+          },
+          "aiSimilar": {
+            "label": "Colado, parecido com o tutor",
+            "help": "Texto que apareceu junto de uma colagem parecida com uma resposta do tutor de IA."
+          },
+          "unexplained": {
+            "label": "Sem explicação",
+            "help": "Um bloco grande que nenhuma colagem registrada explica. Pode vir de autocompletar, de formatação ou de uma ferramenta."
+          }
+        }
+      },
+      "replay": {
+        "title": "Reprodução do código",
+        "note": "Cada passo mostra o arquivo inteiro depois da mudança. Um passo marcado como parcial foi cortado no limite do que se registra: seu conteúdo está incompleto.",
+        "empty": {
+          "title": "Não há mudanças registradas",
+          "description": "A tentativa não registrou edições de arquivos."
+        },
+        "barLabel": "Passos da reprodução",
+        "counter": "Passo {{ current }} de {{ loaded }} carregados ({{ total }} no total)",
+        "previous": "Passo anterior",
+        "next": "Próximo passo",
+        "loadMore": "Carregar mais passos",
+        "pageFailed": "Não foi possível carregar a próxima página de passos. Você pode tentar de novo com \"Carregar mais passos\".",
+        "partial": "Parcial",
+        "partialNote": "Este passo é parcial: o texto registrado foi cortado e o arquivo que você vê está incompleto.",
+        "erased": "O conteúdo deste passo foi apagado.",
+        "noContent": "Este passo não registrou o conteúdo do arquivo.",
+        "step": "Passo {{ index }}: {{ file }}, {{ time }} ({{ op }})"
+      },
+      "defense": {
+        "note": "São motivos para perguntar, não acusações. Peça ao aluno que explique cada trecho com suas palavras.",
+        "empty": {
+          "title": "Não há pontos para sugerir",
+          "description": "Nenhum sinal aponta para um trecho concreto desta tentativa."
+        },
+        "chars": "{{ chars }} caracteres",
+        "file": "Arquivo: {{ file }}",
+        "noFragment": "O texto deste ponto não foi registrado; veja o evento que o cita.",
+        "goToEvent": "Ver o evento"
+      },
+      "work": {
+        "title": "Como o código foi sendo montado",
+        "note": "Mostra quando o código mudou e quando o app não estava em primeiro plano. Descreve tempos: sair do app ou colar texto não prova que algo esteja errado.",
+        "chartDescription": "Quantidade de linhas do código ao longo do tempo, com as colagens marcadas por linhas verticais e as ausências do app sombreadas.",
+        "legend": "Linha tracejada: colagem ou bloco inserido de uma vez. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo.",
+        "lines": "Linhas",
+        "paste": "Colagem",
+        "insertion": "Bloco inserido",
+        "absence": "Fora do app",
+        "summary": "Fora do app no total: {{ away }} em {{ absences }} saídas. Colagens ou blocos inseridos: {{ insertions }}.",
+        "absencesTitle": "Saídas do app",
+        "insertionsTitle": "Colagens e blocos inseridos",
+        "duration": "{{ minutes }} min {{ seconds }} s",
+        "absenceLine": "{{ time }}: {{ duration }} fora do app",
+        "absenceOpen": "{{ time }}: {{ duration }} fora do app, até o último evento lido",
+        "pasteLine": "{{ time }}: colagem em {{ file }}",
+        "insertionLine": "{{ time }}: bloco inserido de uma vez em {{ file }}",
+        "unknownFile": "um arquivo não identificado",
+        "truncated": "Apenas parte dos eventos foi lida: os totais podem estar incompletos.",
+        "empty": {
+          "title": "Sem mudanças de código nem saídas do app",
+          "description": "Esta tentativa não registrou mudanças de arquivos, colagens nem mudanças de foco."
+        }
       }
     }
   },
@@ -8867,7 +9084,11 @@
       "languages": "Linguagens e frameworks",
       "query": "Consulta SQL e persistência",
       "queryHint": "SQL é um desafio de consulta independente: é escolhido sozinho. A persistência H2 é outra coisa: o banco de dados de uma aplicação Java, e só aparece se a plataforma a oferecer. Se marcar uma opção mudar a modalidade, a confirmação é pedida antes e nada se perde.",
-      "queryHintSingle": "Em um desafio de caça a erros ou de completar código, SQL é a linguagem do arquivo que o aluno vê: escolhê-la não muda a modalidade."
+      "queryHintSingle": "Em um desafio de caça a erros ou de completar código, SQL é a linguagem do arquivo que o aluno vê: escolhê-la não muda a modalidade.",
+      "application": "Aplicação",
+      "applicationHint": "Linguagens e frameworks com os quais o aluno trabalha.",
+      "database": "Banco de dados",
+      "databaseHint": "Um exercício somente de SQL, ou o banco de dados do app Java."
     },
     "kind": {
       "frontend": "Frontend",
@@ -8921,7 +9142,8 @@
     "typeReplace": {
       "title": "A modalidade precisa mudar",
       "body": "As tecnologias escolhidas não oferecem a modalidade atual. Nada foi alterado ainda: passe para {{ type }} ou altere as tecnologias.",
-      "confirm": "Passar para {{ type }}"
+      "confirm": "Passar para {{ type }}",
+      "cancel": "Cancelar"
     },
     "failure": {
       "unresolved": "O backend não aceitou esta combinação de tecnologias. Verifique de novo.",
@@ -8933,7 +9155,22 @@
       "versionRequired": "Esta tela está desatualizada em relação à plataforma. Recarregue a página e tente de novo.",
       "functionRequired": "Indique se o desafio de JavaScript executa como backend ou frontend.",
       "functionNotApplicable": "A função de execução só se aplica a um desafio de JavaScript sozinho."
-    }
+    },
+    "sqlConfirm": {
+      "title": "Mudar para somente SQL",
+      "body": "Mudar para somente SQL desmarca as outras tecnologias. Nada do que já foi carregado se perde.",
+      "confirm": "Mudar para somente SQL",
+      "cancel": "Cancelar"
+    },
+    "sqlName": "Consultas SQL",
+    "sqlRole": "Exercício somente de SQL",
+    "sqlRoleWithJava": "Banco de dados do projeto",
+    "sqlExclusive": "Consultas SQL é escolhido sozinho. Desmarque para usar outras tecnologias.",
+    "sqlDescription": "Sozinho, é um exercício de consultas: o aluno escreve SQL sobre as tabelas que você define e a correção compara os resultados. Com Java, é o banco de dados do projeto.",
+    "h2Name": "Banco H2 no app",
+    "h2Role": "Com Java",
+    "h2Description": "O app Java do aluno usa um banco H2 em memória, carregado com o seu schema.sql e data.sql.",
+    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
   },
   "teachingDestination": {
     "title": "Destino do template",
@@ -13256,7 +13493,16 @@
         "formats": "Formatos",
         "reports": "Período dos relatórios",
         "gitLink": "Vinculação de repositórios",
-        "trustedDevices": "Dispositivos confiáveis"
+        "trustedDevices": "Dispositivos confiáveis",
+        "descriptions": {
+          "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
+          "organizationGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
+          "gitLink": "Defina se vincular um provedor de repositórios é obrigatório durante o onboarding.",
+          "trustedDevices": "Defina quantos dispositivos confiáveis cada usuário pode ter; com 0 a função é desativada.",
+          "region": "Configure o idioma padrão e o fuso horário da plataforma.",
+          "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
+          "reports": "Configure o intervalo de dias exibido por padrão nos relatórios."
+        }
       },
       "fields": {
         "organizationLogo": {
@@ -13371,6 +13617,9 @@
         "globalGit": "Conexão com o GitHub",
         "globalGitLinked": "Vinculada",
         "globalGitUnlinked": "Não vinculada",
+        "brandCaption": "Plataforma educacional",
+        "faviconTab": "Aba do navegador",
+        "description": "É assim que a configuração será exibida na plataforma.",
         "organizationGit": "Conexão com o GitHub",
         "organizationGitLinked": "Vinculada",
         "organizationGitUnlinked": "Não vinculada"
@@ -14622,7 +14871,9 @@
     "stats": {
       "ariaLabel": "Resumo do curso",
       "lives": "Vidas",
-      "coins": "Moedas",
+      "coins": "Moedas disponíveis",
+      "reservedCoins": "Moedas reservadas",
+      "myAuctions": "Ver meus leilões",
       "xp": "XP",
       "filterMovements": "Ver movimentos",
       "clearFilter": "Remover filtro",
@@ -14820,6 +15071,11 @@
         "step1": "Moedas são o que você ganha na plataforma e usa para comprar. O número que você vê é o que pode gastar agora.",
         "step2": "Você ganha moedas ao passar nos desafios e as gasta em compras do Mercado.",
         "step3": "Se você tem uma compra em andamento, essas moedas ficam reservadas: você não pode gastá-las e elas não são contabilizadas na quantidade que você vê."
+      },
+      "auctionCoins": {
+        "title": "Moedas reservadas",
+        "step1": "São as moedas dos seus lances abertos em leilões, junto com as de compras em andamento. Ficam reservadas: você não pode gastá-las e elas não entram nas suas moedas disponíveis.",
+        "step2": "Se você ganhar o leilão, elas são cobradas. Se outro lance superar o seu, se você retirar o seu ou se o leilão for cancelado, elas voltam para as suas moedas disponíveis."
       },
       "lives": {
         "title": "Vidas",
@@ -15875,7 +16131,8 @@
       "aiConsumption": "IA",
       "market": "Mercado",
       "parameters": "Parâmetros",
-      "community": "Comunidade"
+      "community": "Comunidade",
+      "integrity": "Integridade"
     },
     "attempts": {
       "description": "Revise suas tentativas deste curso e abra o retorno para cada desafio corrigido.",
@@ -16013,6 +16270,10 @@
       "calibrationOverlay": {
         "title": "Editor de rubrica do desafio",
         "description": "Dimensões, pesos e publicação da rubrica de um desafio"
+      },
+      "integrity": {
+        "title": "Integridade das entregas",
+        "description": "Quais tentativas vale abrir primeiro em um desafio da turma."
       }
     },
     "archiveErrors": {
@@ -16103,7 +16364,6 @@
         "conflict": "Não é possível desativar o curso no estado atual: só são desativados os cursos em Rascunho.",
         "generic": "Não foi possível desativar o curso. Tente de novo em alguns minutos."
       },
-      "aiKeysLink": "Chaves e modelos de IA do curso",
       "saveBar": {
         "aria": "Salvar configurações",
         "none": "Sem alterações",
@@ -16156,13 +16416,7 @@
           "many": "{{ count }} serviços conectados"
         },
         "ai": {
-          "title": "Inteligência artificial",
-          "on": "IA: habilitada",
-          "off": "IA: desabilitada",
-          "pending": "Pedido de IA pendente",
-          "authoringOn": "Autoria: habilitada",
-          "authoringOff": "Autoria: desabilitada",
-          "authoringNeedsAi": "Autoria: requer IA"
+          "title": "Inteligência artificial"
         },
         "advanced": {
           "title": "Configurações avançadas",
@@ -18052,10 +18306,6 @@
         "stopped": "Voltou à IA da plataforma",
         "modelsLoading": "Carregando os modelos das suas keys…"
       },
-      "tabs": {
-        "providers": "Fornecedores LLM",
-        "models": "Modelos LLM"
-      },
       "functions": {
         "title": "Modelos do curso",
         "lede": "Qual modelo cada função de IA usa neste curso. Só a administração os altera. No Tutor e no Gerador teóricos você pode usar sua própria key, e o que gastar com ela não conta contra o orçamento do curso.",
@@ -18667,11 +18917,6 @@
       "aiStatusLink": "Status da calibração de IA",
       "aiAlertsLink": "Alertas de IA",
       "aiLinksAria": "Governança de IA do curso",
-      "tabs": {
-        "calibration": "Calibração",
-        "rubric": "Rubrica",
-        "goldenSet": "Golden Set"
-      },
       "active": {
         "title": "Calibração ativa",
         "badge": "Ativo",
@@ -19527,6 +19772,11 @@
       }
     },
     "aiSections": {
+      "providers": "Provedores LLM",
+      "models": "Modelos LLM",
+      "calibration": "Calibração",
+      "rubric": "Rubrica",
+      "goldenSet": "Golden Set",
       "label": "Seções de IA do curso",
       "consumption": "Consumo",
       "credits": "Créditos"
@@ -19648,6 +19898,53 @@
     },
     "repositoryTree": {
       "aria": "Pastas e arquivos de {{ title }}"
+    },
+    "integrity": {
+      "title": "Integridade das entregas",
+      "notice": "Ordena as tentativas por quantos sinais para revisar elas têm. Não é uma nota nem um veredicto: um sinal é um motivo para olhar, e não haver nenhum não prova que o trabalho seja próprio.",
+      "challenge": "Desafio",
+      "choose": "Escolha um desafio",
+      "pick": {
+        "title": "Escolha um desafio",
+        "description": "São listadas as tentativas do desafio que você escolher, ordenadas pelo que vale abrir primeiro."
+      },
+      "noChallenges": {
+        "title": "Esta turma não tem desafios práticos",
+        "description": "Quando houver um desafio prático com tentativas, você poderá revisá-lo aqui."
+      },
+      "error": {
+        "title": "Não foi possível carregar o quadro",
+        "description": "Tente de novo em alguns segundos."
+      },
+      "empty": {
+        "title": "Não há tentativas para mostrar",
+        "description": "Ninguém da turma começou este desafio ainda, ou a busca não encontrou nada."
+      },
+      "count": "{{ count }} tentativas carregadas",
+      "caption": "Tentativas do desafio, ordenadas pelo que vale abrir primeiro",
+      "search": "Buscar por aluno",
+      "actions": "Ações",
+      "open": "Abrir a tentativa",
+      "loadMore": "Carregar mais tentativas",
+      "pageFailed": "Não foi possível carregar a próxima página. Você pode tentar de novo com \"Carregar mais tentativas\".",
+      "columns": {
+        "student": "Aluno",
+        "priority": "Para revisar",
+        "review": "Sinais de comportamento",
+        "integrity": "Sinais da evidência",
+        "similarity": "Similaridade máxima (%)",
+        "origin": "Onde foi feito",
+        "status": "Estado"
+      },
+      "origin": {
+        "environment": "No ambiente de avaliação",
+        "legacy": "Fora do ambiente",
+        "unknown": "Indeterminado"
+      },
+      "status": {
+        "submitted": "Entregue",
+        "inProgress": "Em andamento"
+      }
     }
   },
   "attemptLaunch": {
@@ -27898,6 +28195,7 @@
       },
       "errors": {
         "submitFailed": "Não foi possível postar a resposta. Tente novamente mais tarde.",
+        "answerAttachmentsFailed": "Sua resposta foi publicada, mas não conseguimos enviar: {{ filenames }}.",
         "acceptFailed": "Não foi possível atualizar o status da solução. Tente novamente mais tarde.",
         "locked": "Esta publicação está bloqueada.",
         "readOnly": "A comunidade está no modo somente leitura.",
@@ -28203,13 +28501,16 @@
     },
     "side": {
       "tags": {
-        "title": "Tags populares"
+        "title": "Tags populares",
+        "error": "Não foi possível carregar as tags."
       },
       "unanswered": {
-        "title": "Ajude um colega"
+        "title": "Ajude um colega",
+        "error": "Não foi possível carregar as perguntas sem resposta."
       },
       "featured": {
-        "title": "Destacadas"
+        "title": "Destacadas",
+        "error": "Não foi possível carregar as publicações destacadas."
       }
     },
     "management": {

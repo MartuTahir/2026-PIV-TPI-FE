@@ -470,7 +470,7 @@ describe('EvidencePanelPageComponent', () => {
     const component = fixture.componentInstance;
     const timeline = root.querySelector('app-evidence-timeline');
     const marks = root.querySelector('app-evidence-review-marks');
-    expect(root.querySelectorAll('[role="tab"]').length).toBe(3);
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(6);
     expect(root.querySelectorAll('[role="tabpanel"]:not([hidden])').length).toBe(1);
     const summaryPanel = root.querySelector('#professor-review-panel-summary');
     expect(summaryPanel?.querySelector('app-evidence-challenge-info')).toBeNull();
@@ -492,7 +492,14 @@ describe('EvidencePanelPageComponent', () => {
     expect(root.querySelector('.stat-band')?.textContent).toContain('Sin señales');
     expect(
       Array.from(root.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim()),
-    ).toEqual(['Explorar proceso', 'Desafío y entrega', 'Mis marcas 0']);
+    ).toEqual([
+      'Explorar proceso',
+      'Desafío y entrega',
+      'Comparación',
+      'Origen y proceso',
+      'Defensa oral',
+      'Mis marcas 0',
+    ]);
     expect(root.querySelector('#review-mark-form-title')).not.toBeNull();
     expect(root.querySelector('.marks__form')?.closest('generic-disclosure')).toBeNull();
     expect(root.querySelector<HTMLElement>('#professor-review-panel-marks')?.hidden).toBe(true);
@@ -511,6 +518,41 @@ describe('EvidencePanelPageComponent', () => {
     fixture.componentRef.setInput('intentoId', 'intento-2');
     fixture.detectChanges();
     expect(component.activeTab()).toBe('summary');
+  });
+
+  it('reads the integrity panels only when their tab is opened', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const component = fixture.componentInstance;
+    for (const selector of [
+      'app-evidence-similarity',
+      'app-evidence-provenance',
+      'app-evidence-replay',
+      'app-evidence-defense-points',
+    ]) {
+      expect(root.querySelector(selector)).toBeNull();
+    }
+
+    component.openTab('similarity');
+    fixture.detectChanges();
+    expect(
+      root.querySelector('#professor-review-panel-similarity app-evidence-similarity'),
+    ).not.toBeNull();
+    expect(root.querySelector('app-evidence-provenance')).toBeNull();
+
+    component.openTab('origin');
+    fixture.detectChanges();
+    expect(
+      root.querySelector('#professor-review-panel-origin app-evidence-provenance'),
+    ).not.toBeNull();
+    expect(root.querySelector('#professor-review-panel-origin app-evidence-replay')).not.toBeNull();
+
+    component.openTab('defense');
+    fixture.detectChanges();
+    expect(
+      root.querySelector('#professor-review-panel-defense app-evidence-defense-points'),
+    ).not.toBeNull();
   });
 
   it('does not count technical notes or evidence integrity as signals to review', () => {

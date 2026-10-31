@@ -102,6 +102,38 @@ describe('CommunitySideBlocksComponent', () => {
     expect(block('community.side.featured.title')).not.toBeNull();
   });
 
+  it.each([
+    ['tags', 'tagsFailed'],
+    ['featured', 'featuredFailed'],
+    ['unanswered', 'unansweredFailed'],
+  ])('shows the failure instead of hiding the %s block', (name, flag) => {
+    render({ tags: [], unanswered: [], featured: [], [flag]: true });
+
+    const callout = block(`community.side.${name}.title`)?.querySelector('generic-callout');
+    expect(callout?.textContent).toContain(`community.side.${name}.error`);
+  });
+
+  it('does not interrupt with an alert when the optional blocks fail', () => {
+    render({ tagsFailed: true, featuredFailed: true, unansweredFailed: true });
+
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('respects the column of a failed block', () => {
+    render({ tags: [], showTags: false, tagsFailed: true });
+    expect(block('community.side.tags.title')).toBeNull();
+
+    render({
+      unanswered: [],
+      featured: [],
+      showActivity: false,
+      unansweredFailed: true,
+      featuredFailed: true,
+    });
+    expect(block('community.side.unanswered.title')).toBeNull();
+    expect(block('community.side.featured.title')).toBeNull();
+  });
+
   it('puts «Destacadas» above «Ayuda a un compañero»', () => {
     render();
     const titles = Array.from(root().querySelectorAll('h2')).map(h => h.textContent?.trim());

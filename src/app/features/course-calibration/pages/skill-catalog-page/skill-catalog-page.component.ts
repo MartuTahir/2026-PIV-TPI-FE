@@ -33,7 +33,7 @@ type InstructionState =
   { readonly status: 'loading' | 'error' } | { readonly status: 'ready'; readonly text: string };
 
 /**
- * Catalog of evaluator skills (`/courses/:cohortId/settings/calibration/skills`), read only:
+ * Catalog of evaluator skills (`/courses/:cohortId/ai-consumption/calibration/skills`), read only:
  * every skill the teacher can see, filtered by tag, with its instruction read on demand. Which
  * ones a course uses is chosen in the start form of the calibration.
  */

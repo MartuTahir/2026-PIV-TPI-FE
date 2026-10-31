@@ -1951,6 +1951,37 @@ describe('AttemptPageComponent', () => {
       expect(disabledButton(SUBMIT)).toBe(false);
     });
 
+    it('in FORWARD_ONLY keeps "Entregar" disabled until the student reaches the last question', () => {
+      service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
+      const page = render();
+
+      expect(disabledButton(SUBMIT)).toBe(true);
+      press(SUBMIT);
+      expect(page.delivery()).not.toBe('confirm');
+
+      press(NEXT);
+      expect(disabledButton(SUBMIT)).toBe(true);
+
+      press(NEXT);
+      expect(page.currentIndex()).toBe(2);
+      expect(disabledButton(SUBMIT)).toBe(false);
+      press(SUBMIT);
+      expect(page.delivery()).toBe('confirm');
+    });
+
+    it('in FORWARD_ONLY with a single question lets the student deliver right away', () => {
+      service.view.mockReturnValue(
+        of({
+          ...freeView,
+          navigation: 'FORWARD_ONLY' as const,
+          questions: [freeView.questions[0]],
+        }),
+      );
+      render();
+
+      expect(disabledButton(SUBMIT)).toBe(false);
+    });
+
     it('asks to deliver from any question, not only from the last one', () => {
       const page = render();
 

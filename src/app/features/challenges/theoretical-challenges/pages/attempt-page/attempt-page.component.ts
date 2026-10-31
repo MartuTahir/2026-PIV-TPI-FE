@@ -529,6 +529,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [gradeScale]="gradeScale()"
                 [disabled]="!canAnswer() || isFixed(question.itemVersionId) || needsModeChoice()"
                 [canGoBack]="canGoBack()"
+                [canDeliver]="canDeliver()"
                 [notice]="stageNotice()"
                 (responseChange)="answer(question.itemVersionId, $event)"
                 (back)="back()"
@@ -1316,6 +1317,16 @@ export class AttemptPageComponent {
 
   /** Whether "Volver" shows: free navigation only, and not on the first question (HU74). */
   readonly canGoBack = computed(() => !this.forward() && this.currentIndex() > 0);
+
+  /**
+   * Whether "Entregar" is enabled in the classic view. A sequential (`FORWARD_ONLY`) attempt only
+   * once the student went through every question, that is, reached the last one; a free one always.
+   */
+  readonly canDeliver = computed(
+    () =>
+      !this.forward() ||
+      this.currentIndex() >= Math.max((this.view()?.questions.length ?? 1) - 1, 0),
+  );
 
   /** The side grid: whether each question has its whole answer and whether it is fixed. */
   readonly navItems = computed<AttemptNavItem[]>(() =>

@@ -145,7 +145,7 @@ describe('GoldenSetCasePageComponent', () => {
       reference_scores: { ...SCORES, CLARITY: 65 },
       score_justifications: { AUTONOMY: 'Pidió pistas, no la solución' },
     });
-    expect(navigate).toHaveBeenCalledWith('/courses/c1/settings/calibration/golden-sets/gs1');
+    expect(navigate).toHaveBeenCalledWith('/courses/c1/ai-consumption/calibration/golden-sets/gs1');
   });
 
   it('moving a message renumbers the positions in the order shown', () => {
@@ -441,7 +441,9 @@ describe('GoldenSetCasePageComponent', () => {
 
       page.save();
 
-      expect(navigate).toHaveBeenCalledWith('/courses/c1/settings/calibration/golden-sets/gs1');
+      expect(navigate).toHaveBeenCalledWith(
+        '/courses/c1/ai-consumption/calibration/golden-sets/gs1',
+      );
       expect(page.canLeave()).toBe(true);
     });
 
@@ -451,7 +453,9 @@ describe('GoldenSetCasePageComponent', () => {
       const actions = host.querySelector('.actions');
       const cancel = actions?.querySelector<HTMLAnchorElement>('a');
       expect(cancel?.textContent).toContain('courses.calibration.cancel');
-      expect(cancel?.getAttribute('href')).toBe('/courses/c1/settings/calibration/golden-sets/gs1');
+      expect(cancel?.getAttribute('href')).toBe(
+        '/courses/c1/ai-consumption/calibration/golden-sets/gs1',
+      );
       expect(actions?.firstElementChild).toBe(cancel);
     });
 
