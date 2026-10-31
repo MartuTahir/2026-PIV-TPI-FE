@@ -139,14 +139,14 @@ export interface AdminAccountingSource {
 }
 
 /**
- * The platform's accounting totals. No service publishes them yet, so there is no source by
- * default (null) and the dashboards hide their accounting tab: showing zeros would read as an
- * economy where nothing moved. Providing a real implementation shows the tab again.
+ * The platform's accounting totals. By default they come from the backend; a provider that answers
+ * null means there is no real source, and the dashboards then hide their accounting tab: showing
+ * zeros would read as an economy where nothing moved.
  */
-export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource>(
+export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource | null>(
   'ADMIN_ACCOUNTING_SOURCE',
   {
     providedIn: 'root',
-    factory: (): AdminAccountingSource => inject(HttpAdminAccountingSource),
+    factory: (): AdminAccountingSource | null => inject(HttpAdminAccountingSource),
   },
 );

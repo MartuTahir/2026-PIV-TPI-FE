@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, Injector, computed, inject } from '@angular/core';
 import { HttpContext, HttpParams } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { Observable, catchError, map, of, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of, switchMap } from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
@@ -62,6 +62,9 @@ export class AdminDashboardsService {
   private readonly http = inject(HttpGenericService);
 
   readonly courseCatalogState = computed(() => this.courseCatalog.state());
+
+  /** Whether a real accounting source exists; without one the accounting tab is not offered. */
+  readonly hasAccountingSource = this.accountingSource !== null;
 
   /**
    * The courses tab shows a failed course read itself, with a retry: while the screen is on
@@ -207,6 +210,8 @@ export class AdminDashboardsService {
     to?: string,
     courseId?: string,
   ): Observable<AccountingMetricsData> {
+    // Without a source it emits nothing: there is no data, and no tab asks for it.
+    if (!this.accountingSource) return EMPTY;
     return courseId
       ? this.accountingSource.getAccountingData(from, to, courseId)
       : this.accountingSource.getAccountingData(from, to);

@@ -198,7 +198,7 @@ describe('ChallengeCalibrationPanelComponent', () => {
 
     expect(text(host)).toContain('courses.calibration.challenge.none.title');
     const link = host.querySelector<HTMLAnchorElement>('a[genericButton]');
-    expect(link?.getAttribute('href')).toBe(`/courses/${COURSE}/settings/calibration`);
+    expect(link?.getAttribute('href')).toBe(`/courses/${COURSE}/ai-consumption/calibration`);
     expect(host.querySelector('.own')).toBeNull();
   });
 

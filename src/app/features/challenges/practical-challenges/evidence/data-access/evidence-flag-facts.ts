@@ -72,7 +72,26 @@ export function evidenceFlagFacts(flag: EvidenceFlag): EvidenceFlagFactParams | 
       });
     }
     case 'EGRESS_BLOCKED':
+    case 'EGRESS_TO_WATCHED_HOST':
       return allPresent({ count: num(flag, 'count'), host: text(flag, 'host') });
+    case 'LARGE_INSERTION':
+      return allPresent({ chars: num(flag, 'chars'), file: text(flag, 'file') });
+    case 'CUMULATIVE_EXTERNAL_PASTE':
+      return allPresent({ total: num(flag, 'totalChars'), events: num(flag, 'events') });
+    case 'SHARED_EXTERNAL_PASTE':
+      return allPresent({ chars: num(flag, 'chars'), others: num(flag, 'otherAttempts') });
+    case 'SHARED_DEVICE':
+      return allPresent({ others: num(flag, 'otherAttempts') });
+    case 'LINEAR_AUTHORSHIP':
+      return allPresent({ added: num(flag, 'addedChars'), removed: num(flag, 'removedChars') });
+    case 'FIRST_RUN_SUCCESS':
+      return allPresent({ added: num(flag, 'addedChars') });
+    case 'RETURN_THEN_BURST':
+      return allPresent({
+        chars: num(flag, 'chars'),
+        window: num(flag, 'windowSeconds'),
+        absence: num(flag, 'absenceSeconds'),
+      });
     default:
       return null;
   }

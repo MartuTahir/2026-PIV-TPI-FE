@@ -37,6 +37,9 @@ type CatalogState = 'idle' | 'loading' | 'ready' | 'error';
 
 interface FakeDashboardsService {
   courseCatalogState: WritableSignal<CatalogState>;
+  hasAccountingSource: boolean;
+  explainCourseFailures: ReturnType<typeof vi.fn>;
+  retryCourses: ReturnType<typeof vi.fn>;
   getCourseMetrics: () => Observable<CourseMetricsData>;
   getUserMetrics: () => Observable<UserMetricsData>;
   getAccountingMetrics: () => Observable<AccountingMetricsData>;
@@ -326,7 +329,11 @@ describe('AdminDashboardsPageComponent', () => {
     const withoutSource = TestBed.createComponent(AdminDashboardsPageComponent);
     withoutSource.detectChanges();
 
-    expect(withoutSource.componentInstance.tabs().map(tab => tab.id)).toEqual(['courses', 'users']);
+    expect(withoutSource.componentInstance.tabs().map(tab => tab.id)).toEqual([
+      'courses',
+      'users',
+      'market',
+    ]);
     withoutSource.componentInstance.onTabSelected('accounting');
     expect(withoutSource.componentInstance.selectedTab()).toBe('courses');
     withoutSource.detectChanges();

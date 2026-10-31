@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationRef, WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -16,6 +17,7 @@ import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port'
 
 import { AttendanceService } from '../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CohortRosterService } from '../../data-access/cohort-roster.service';
 import { StaffStudentProgressPageComponent } from './staff-student-progress-page.component';
@@ -162,6 +164,15 @@ const panel = {
 
 const url = (query = ''): string => `/courses/cohort-1/students/u1/progress${query}`;
 
+const xpTimeline = {
+  generatedAt: '2026-10-30T10:00:00Z',
+  granularity: 'week' as const,
+  from: '2026-08-10',
+  to: '2026-10-30',
+  status: 'AVAILABLE' as const,
+  points: [{ period: '2026-W43', xp: 40 }],
+};
+
 describe('StaffStudentProgressPageComponent', () => {
   let progress: FakeResource<unknown>;
   let level: FakeResource<unknown>;
@@ -171,6 +182,7 @@ describe('StaffStudentProgressPageComponent', () => {
   let attendanceSettings: FakeResource<unknown>;
   let studentInRoster: FakeResource<unknown>;
   let panelResource: FakeResource<unknown>;
+  let xpResource: FakeResource<unknown>;
 
   let progressRef: () => unknown;
   let levelRef: () => unknown;
@@ -204,6 +216,7 @@ describe('StaffStudentProgressPageComponent', () => {
     attendanceSettings = fakeResource<unknown>({ statuses: attendanceStatuses });
     studentInRoster = fakeResource<unknown>();
     panelResource = fakeResource<unknown>(panel);
+    xpResource = fakeResource<unknown>(xpTimeline);
 
     TestBed.configureTestingModule({
       providers: [
@@ -266,6 +279,10 @@ describe('StaffStudentProgressPageComponent', () => {
               return studentInRoster;
             }),
           },
+        },
+        {
+          provide: CohortDashboardStudentService,
+          useValue: { xpTimelineResource: () => xpResource },
         },
         { provide: TeacherPanelService, useValue: { panelResource: vi.fn(() => panelResource) } },
       ],
@@ -332,6 +349,7 @@ describe('StaffStudentProgressPageComponent', () => {
       attendance,
       attendanceSettings,
       panelResource,
+      xpResource,
     ]) {
       resource.value.set(undefined);
       resource.error.set(new Error('403'));
@@ -677,5 +695,30 @@ describe('StaffStudentProgressPageComponent', () => {
     ]) {
       expect(resource.reload).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('draws the weekly XP of the student of the route', async () => {
+    const page = await open();
+
+    expect(page.xpTimeline()?.status).toBe('AVAILABLE');
+    expect(harness.routeNativeElement!.querySelector('app-cohort-xp-timeline')).not.toBeNull();
+  });
+
+  it('shows an empty series, not an error, when Roadmap refuses a student without enrolment', async () => {
+    xpResource.value.set(undefined);
+    xpResource.error.set(new HttpErrorResponse({ status: 404 }));
+    const page = await open();
+
+    expect(page.xpState()).toBe('ready');
+    expect(page.xpTimeline()?.status).toBe('NO_DATA');
+  });
+
+  it('tells the staff the series is forbidden instead of offering a retry', async () => {
+    xpResource.value.set(undefined);
+    xpResource.error.set(new HttpErrorResponse({ status: 403 }));
+    const page = await open();
+
+    expect(page.xpForbidden()).toBe(true);
+    expect(page.xpState()).toBe('error');
   });
 });

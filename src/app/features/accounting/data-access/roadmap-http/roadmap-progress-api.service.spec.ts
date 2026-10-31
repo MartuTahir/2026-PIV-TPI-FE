@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
+
 import { RoadmapProgressApiService, RoadmapStudentRef } from './roadmap-progress-api.service';
 
 describe('RoadmapProgressApiService', () => {
@@ -50,7 +52,10 @@ describe('RoadmapProgressApiService', () => {
 
     ref.set({ courseId: 'c-1', studentId: 's-1' });
     TestBed.tick();
-    http.expectOne('/api/roadmap/courses/c-1/students/s-1/progress').flush({
+    const request = http.expectOne('/api/roadmap/courses/c-1/students/s-1/progress');
+    // The XP card says the XP is not available.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
       data: { studentId: 's-1', courseId: 'c-1', xpTotal: 900 },
       success: true,
     });

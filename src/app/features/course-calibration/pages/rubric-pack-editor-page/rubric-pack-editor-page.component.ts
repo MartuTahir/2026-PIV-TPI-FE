@@ -91,7 +91,7 @@ function editable(dimension: PackDimension): PackDimension {
 }
 
 /**
- * Editor of a course rubric pack (`/courses/:cohortId/settings/calibration/rubric-packs/:versionId`).
+ * Editor of a course rubric pack (`/courses/:cohortId/ai-consumption/calibration/rubric-packs/:versionId`).
  *
  * A pack is a modular rubric: the teacher names each dimension, its criterion, its weight and the
  * three anchors (behavior, example and score are all required, also in a draft). Weights only
@@ -158,7 +158,7 @@ export class RubricPackEditorPageComponent implements LeaveConfirmable {
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.facade.canWrite() && this.state() === 'PUBLISHED');
   readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration/rubric-packs`,
+    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/rubric-packs`,
   );
 
   readonly totalWeight = computed(() => weightTotal(this.dimensions()).total);
@@ -384,7 +384,7 @@ export class RubricPackEditorPageComponent implements LeaveConfirmable {
           void this.router.navigate([
             '/courses',
             courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'golden-sets',
             derived.id,
@@ -413,7 +413,7 @@ export class RubricPackEditorPageComponent implements LeaveConfirmable {
           void this.router.navigate([
             '/courses',
             courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'rubric-packs',
             created.id,

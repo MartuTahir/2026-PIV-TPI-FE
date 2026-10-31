@@ -72,6 +72,7 @@ describe('CourseMarketContextService', () => {
     await settle();
 
     expect(name()).toBe('Comisión 3K1');
+    expect(getCohortById).toHaveBeenCalledWith('c-1', { quiet: true });
   });
 
   it('exposes the calendar endDate from the same cached cohort', async () => {
