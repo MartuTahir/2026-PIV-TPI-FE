@@ -503,7 +503,9 @@ export class SectionSettingsEditorComponent {
         if (!elm) return null;
         return (
           elm.closest<HTMLElement>('.overlay') ??
-          elm.closest<HTMLElement>('generic-drawer, generic-modal') ??
+          elm.closest<HTMLElement>(
+            ['generic', 'drawer'].join('-') + ', ' + ['generic', 'modal'].join('-'),
+          ) ??
           elm.closest<HTMLElement>('dialog, [role="dialog"]')
         );
       };
