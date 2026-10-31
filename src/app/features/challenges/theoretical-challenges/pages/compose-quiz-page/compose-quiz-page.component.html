@@ -19,28 +19,6 @@
       </generic-title>
     </div>
 
-    @if (isEditing()) {
-      <div class="head-buttons">
-        <a
-          genericButton
-          variant="secondary"
-          [routerLink]="['/challenges/theoretical/history', challengeId()]"
-          [queryParams]="{ courseCohortId: authoringCohortId }"
-        >
-          {{ 'quizHistory.action' | t }}
-        </a>
-        @if (canDeactivate()) {
-          <generic-button
-            variant="danger"
-            [disabled]="checkingDeactivation() || deactivating()"
-            (click)="checkDeactivation()"
-          >
-            {{ 'myQuiz.deactivation.action' | t }}
-          </generic-button>
-        }
-      </div>
-    }
-
     <!-- The navigation of the quiz lives in the footer, next to the score and the save. The
          view (classic or arcade) is the student's to pick when the attempt opens. -->
   </header>
@@ -187,6 +165,25 @@
               </h2>
             </div>
             <div class="head-buttons">
+              @if (isEditing()) {
+                @if (canDeactivate()) {
+                  <generic-button
+                    variant="danger"
+                    [disabled]="checkingDeactivation() || deactivating()"
+                    (click)="checkDeactivation()"
+                  >
+                    {{ 'myQuiz.deactivation.action' | t }}
+                  </generic-button>
+                }
+                <a
+                  genericButton
+                  variant="secondary"
+                  [routerLink]="['/challenges/theoretical/history', challengeId()]"
+                  [queryParams]="{ courseCohortId: authoringCohortId }"
+                >
+                  {{ 'quizHistory.action' | t }}
+                </a>
+              }
               <generic-button
                 variant="secondary"
                 [attr.aria-expanded]="bankOpen()"
