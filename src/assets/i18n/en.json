@@ -7471,7 +7471,6 @@
           "review": "Review"
         },
         "pending": {
-          "prizes": "Here you will choose the prizes of the chest. This step is not available yet.",
           "rarities": "Here you will set the weight of each rarity. This step is not available yet.",
           "review": "Here you will review the chest before saving or publishing it. This step is not available yet."
         },
@@ -7497,6 +7496,33 @@
             "COHORT": "Per course"
           }
         },
+        "prizes": {
+          "count": "{{ count }} of {{ max }} prizes",
+          "full": "You reached the maximum of {{ max }} prizes. Remove one to add another.",
+          "filtersLabel": "Search and filter offers",
+          "searchLabel": "Search offer",
+          "searchPlaceholder": "Search by name",
+          "searchClear": "Clear search",
+          "typeLabel": "Offer type",
+          "typeAll": "All",
+          "types": {
+            "LIFE": "Lives",
+            "SHIELD": "Shields",
+            "BOOST_XP": "XP boosts",
+            "BOOST_COINS": "Coin boosts"
+          },
+          "gridLabel": "Course offers",
+          "noun": "offers",
+          "add": "Add",
+          "remove": "Remove",
+          "addAria": "Add {{ name }} to the prizes",
+          "removeAria": "Remove {{ name }} from the prizes",
+          "suggested": "Suggested rarity: {{ rarity }}",
+          "blocked": "Cannot be picked: {{ reason }}.",
+          "repeated": "It is {{ count }} times in the chest.",
+          "keptCopy": "It is in the chest with its saved copy. If you remove it, you will not be able to pick it again.",
+          "emptyTitle": "The course has no offers to give as a prize"
+        },
         "help": {
           "showProbabilities": {
             "title": "Show probabilities",
@@ -7515,7 +7541,10 @@
           "probabilitiesHidden": "Probabilities hidden",
           "prizesCountOne": "1 prize",
           "prizesCountMany": "{{ count }} prizes",
-          "noPrizes": "No prizes yet"
+          "noPrizes": "No prizes yet",
+          "prizesTitle": "Chest prizes",
+          "removeAria": "Remove {{ name }} from the chest",
+          "blockedPrize": "Must be removed: {{ reason }}"
         },
         "errors": {
           "nameRequired": "Name is required.",
@@ -7523,7 +7552,10 @@
           "descriptionTooLong": "Description cannot exceed 500 characters.",
           "priceRequired": "Price is required.",
           "priceRange": "Price must be an integer between 1 and 999,999 coins.",
-          "limitMaxRequired": "Enter an integer greater than zero."
+          "limitMaxRequired": "Enter an integer greater than zero.",
+          "prizesRequired": "Pick at least one prize for the chest.",
+          "prizesTooMany": "A chest can have up to {{ max }} prizes.",
+          "prizesBlocked": "Remove {{ names }}: boosts by duration cannot be prizes."
         }
       }
     }
