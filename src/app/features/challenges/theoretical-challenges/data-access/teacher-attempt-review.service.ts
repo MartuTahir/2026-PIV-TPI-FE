@@ -6,7 +6,9 @@ import { HttpGenericService } from '../../../../core/http';
 import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 
 import {
+  CourseAttemptWire,
   TeacherAttemptReviewWire,
+  courseAttemptsEndpoint,
   TotalGradeRequest,
   TotalGradeResponse,
   teacherReviewEndpoint,
@@ -33,6 +35,23 @@ export class TeacherAttemptReviewService {
     return this.http.resource<TeacherAttemptReviewWire>(() => {
       const id = attemptId();
       return id ? teacherReviewEndpoint(id) : undefined;
+    });
+  }
+
+  /**
+   * Every attempt of the challenge in the course, to offer the other attempts of the same student.
+   * The page filters it by student; a failure only hides the switcher, so no toast.
+   * @param scope the course and the challenge; the request waits until both are there
+   * @returns the resource with the attempts of the whole course
+   */
+  courseAttempts(
+    scope: () => { cohortId?: string; challengeId?: string },
+  ): HttpResourceRef<CourseAttemptWire[] | undefined> {
+    return this.http.resource<CourseAttemptWire[]>(() => {
+      const { cohortId, challengeId } = scope();
+      return cohortId && challengeId
+        ? { url: courseAttemptsEndpoint(cohortId, challengeId), context: skipErrorToast() }
+        : undefined;
     });
   }
 

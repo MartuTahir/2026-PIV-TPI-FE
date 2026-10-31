@@ -32445,6 +32445,7 @@
   "teacherAttempt": {
     "title": "Attempt delivery",
     "back": "Back to grades",
+    "backToTracking": "Back to submission tracking",
     "loading": "Loading the delivery...",
     "loadErrorTitle": "We could not open the delivery",
     "loadError": "The theoretical challenges service did not respond. Try again in a while.",
@@ -32452,6 +32453,8 @@
     "summary": "Delivery summary",
     "student": "Student",
     "studentUnknown": "Student without a name available",
+    "attemptsNav": "Attempts of the student",
+    "attemptN": "Attempt {{ number }}",
     "status": {
       "OPEN": "In progress",
       "DEADLINE_PASSED": "Expired without delivery",
@@ -32470,7 +32473,7 @@
     "answerHidden": "This delivery does not show the answer key.",
     "question": "Question {{ number }}",
     "studentAnswer": "Student answer",
-    "answerKey": "Key",
+    "answerKey": "Correct answer",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "This question has no correction that can be changed from here.",
@@ -32502,6 +32505,8 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "no reason given",
       "actor": "Teacher",
+      "close": "Close the history",
+      "author": "Changed by",
       "origin": {
         "MANUAL_UPDATE": "Question points",
         "TOTAL_ADJUSTMENT": "Total grade adjusted",

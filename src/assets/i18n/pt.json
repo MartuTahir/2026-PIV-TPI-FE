@@ -32338,6 +32338,7 @@
   "teacherAttempt": {
     "title": "Entrega da tentativa",
     "back": "Voltar às notas",
+    "backToTracking": "Voltar ao acompanhamento das entregas",
     "loading": "Carregando a entrega...",
     "loadErrorTitle": "Não foi possível abrir a entrega",
     "loadError": "O serviço de desafios teóricos não respondeu. Tente de novo em instantes.",
@@ -32345,6 +32346,8 @@
     "summary": "Resumo da entrega",
     "student": "Aluno",
     "studentUnknown": "Aluno sem nome disponível",
+    "attemptsNav": "Tentativas do aluno",
+    "attemptN": "Tentativa {{ number }}",
     "status": {
       "OPEN": "Em andamento",
       "DEADLINE_PASSED": "Vencido sem entrega",
@@ -32363,7 +32366,7 @@
     "answerHidden": "Esta entrega não mostra a chave das respostas.",
     "question": "Pergunta {{ number }}",
     "studentAnswer": "Resposta do aluno",
-    "answerKey": "Chave",
+    "answerKey": "Resposta correta",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sem pontuação de {{ possible }}",
     "noCorrection": "Esta pergunta não tem uma correção que possa ser alterada daqui.",
@@ -32395,6 +32398,8 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "sem motivo indicado",
       "actor": "Professor",
+      "close": "Fechar o histórico",
+      "author": "Autor da alteração",
       "origin": {
         "MANUAL_UPDATE": "Pontuação de uma pergunta",
         "TOTAL_ADJUSTMENT": "Nota total ajustada",

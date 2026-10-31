@@ -443,15 +443,21 @@ describe('CohortGradeBreakdownComponent', () => {
     fixture.detectChanges();
   };
 
-  it('does not offer the manual correction to a session its route would turn away', () => {
+  it('does not offer the delivery nor the manual correction to a session its route would turn away', () => {
     renderPendingCorrection(false);
 
     expect(host().querySelector('.attempt a')).toBeNull();
   });
 
-  it('offers manual correction link for theoretical attempts awaiting teacher correction', () => {
+  it('offers the delivery and the manual correction for theoretical attempts awaiting the teacher', () => {
     renderPendingCorrection(true);
-    const link = host().querySelector<HTMLAnchorElement>('.attempt a');
+    const [delivery, link] = Array.from(host().querySelectorAll<HTMLAnchorElement>('.attempt a'));
+    // The student travels in the URL, so the view can list the student's other attempts.
+    expect(delivery.getAttribute('href')).toBe(
+      '/challenges/theoretical/teacher/attempts/at-1?cohortId=cohort-1&challengeId=c2&studentId=' +
+        breakdown.studentId,
+    );
+    expect(text(delivery)).toBe('Ver entrega');
     expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades/corrections');
     expect(text(link)).toBe('Corregir entrega');
     const extra = card('Extra quiz');

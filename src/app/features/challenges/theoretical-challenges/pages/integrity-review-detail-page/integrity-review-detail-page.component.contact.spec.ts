@@ -157,7 +157,10 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         provideRouter([]),
         { provide: ToastService, useValue: { error: globalError } },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: { patchClaims: vi.fn(), roles: (): string[] => [] },
+        },
         {
           provide: ActivatedRoute,
           useValue: {

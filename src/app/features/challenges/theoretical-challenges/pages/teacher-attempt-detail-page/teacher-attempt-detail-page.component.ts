@@ -5,11 +5,13 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationError, Router } from '@angular/router';
 import { Observable, concat, filter, of, switchMap, toArray } from 'rxjs';
 
@@ -19,6 +21,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
+  GenericDrawer,
   GenericInput,
   GenericPageLoading,
   GenericTextarea,
@@ -30,15 +33,23 @@ import {
   fieldErrorMessageKey,
 } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import { StudentNamesService } from '../../data-access/student-names.service';
 import {
   KNOWN_RECTIFICATION_ORIGINS,
   TeacherAttemptReview,
   TeacherReviewQuestion,
   buildTeacherReview,
+  attemptsOfStudent,
 } from '../../data-access/teacher-attempt-review';
 import { TeacherAttemptReviewService } from '../../data-access/teacher-attempt-review.service';
 import { PreviewQuestion, previewTotalGrade } from '../../data-access/total-grade-preview';
@@ -146,11 +157,13 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
   selector: 'app-teacher-attempt-detail-page',
   imports: [
     PageComponent,
+    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
+    GenericDrawer,
     GenericInput,
     GenericPageLoading,
     GenericTextarea,
@@ -162,7 +175,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
       focusTitle
       [title]="'teacherAttempt.title' | t"
       [backLink]="backHref()"
-      [backLabel]="'teacherAttempt.back' | t"
+      [backLabel]="backLabel() | t"
     >
       <div class="teacher-page">
         <generic-page-loading
@@ -180,13 +193,27 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             </generic-button>
           </generic-callout>
         } @else if (current(); as data) {
+          @if (attemptTabs().length > 1) {
+            <nav class="attempt-switcher" [attr.aria-label]="'teacherAttempt.attemptsNav' | t">
+              @for (item of attemptTabs(); track item.attemptId) {
+                <generic-button
+                  size="sm"
+                  [variant]="item.attemptId === attemptId() ? 'primary' : 'ghost'"
+                  [attr.aria-current]="item.attemptId === attemptId() ? 'true' : null"
+                  (click)="openAttempt(item.attemptId)"
+                >
+                  {{ 'teacherAttempt.attemptN' | t: { number: item.number } }}
+                </generic-button>
+              }
+            </nav>
+          }
           <section class="summary" aria-labelledby="teacher-summary">
             <h2 id="teacher-summary" class="visually-hidden">
               {{ 'teacherAttempt.summary' | t }}
             </h2>
             <p class="student">
               <strong>{{ 'teacherAttempt.student' | t }}:</strong>
-              {{ studentName || ('teacherAttempt.studentUnknown' | t) }}
+              {{ displayName() || ('teacherAttempt.studentUnknown' | t) }}
               @if (data.status; as status) {
                 <generic-badge tone="neutral" appearance="outline" size="sm">
                   {{ 'teacherAttempt.status.' + status | t }}
@@ -239,32 +266,56 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
               @for (question of data.questions; track question.itemVersionId) {
                 <li>
                   <generic-card padding="md">
-                    <article [attr.aria-labelledby]="'tq-' + question.itemVersionId">
+                    <article
+                      class="question-card"
+                      [attr.aria-labelledby]="'tq-' + question.itemVersionId"
+                    >
                       <header class="question-head">
-                        <h3 [id]="'tq-' + question.itemVersionId">
+                        <h3 class="question-title" [id]="'tq-' + question.itemVersionId">
                           {{ 'teacherAttempt.question' | t: { number: question.position } }}
                         </h3>
-                        <generic-badge tone="neutral" appearance="outline" size="sm">
-                          {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
-                        </generic-badge>
+                        <app-statement-view class="statement" [statement]="question.statement" />
+                        <div class="status">
+                          <generic-badge tone="neutral" appearance="outline" size="sm">
+                            {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
+                          </generic-badge>
+                          <span class="points">
+                            @if (question.pointsObtained !== null) {
+                              {{
+                                'teacherAttempt.points'
+                                  | t
+                                    : {
+                                        obtained: scaleLabel(scaled(question.pointsObtained)),
+                                        possible: scaleLabel(scaled(question.pointsPossible)),
+                                      }
+                              }}
+                            } @else {
+                              {{
+                                'teacherAttempt.pointsPending'
+                                  | t: { possible: scaleLabel(scaled(question.pointsPossible)) }
+                              }}
+                            }
+                          </span>
+                        </div>
                       </header>
-                      <app-statement-view class="statement" [statement]="question.statement" />
 
-                      <h4 class="part-title">{{ 'teacherAttempt.studentAnswer' | t }}</h4>
-                      @if (question.answered) {
-                        <ul class="lines">
-                          @for (line of question.lines; track $index) {
-                            <li>
-                              @if (line.label !== null) {
-                                <span class="part-label">{{ line.label }}:</span>
-                              }
-                              {{ line.text }}
-                            </li>
-                          }
-                        </ul>
-                      } @else {
-                        <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
-                      }
+                      <div class="answer-box">
+                        <h4 class="part-title">{{ 'teacherAttempt.studentAnswer' | t }}</h4>
+                        @if (question.answered) {
+                          <ul class="lines">
+                            @for (line of question.lines; track $index) {
+                              <li>
+                                @if (line.label !== null) {
+                                  <span class="part-label">{{ line.label }}:</span>
+                                }
+                                {{ line.text }}
+                              </li>
+                            }
+                          </ul>
+                        } @else {
+                          <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
+                        }
+                      </div>
 
                       @if (question.answerKey.length) {
                         <h4 class="part-title">{{ 'teacherAttempt.answerKey' | t }}</h4>
@@ -279,24 +330,6 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                           }
                         </ul>
                       }
-
-                      <p class="points">
-                        @if (question.pointsObtained !== null) {
-                          {{
-                            'teacherAttempt.points'
-                              | t
-                                : {
-                                    obtained: scaleLabel(scaled(question.pointsObtained)),
-                                    possible: scaleLabel(scaled(question.pointsPossible)),
-                                  }
-                          }}
-                        } @else {
-                          {{
-                            'teacherAttempt.pointsPending'
-                              | t: { possible: scaleLabel(scaled(question.pointsPossible)) }
-                          }}
-                        }
-                      </p>
 
                       @if (question.correctionId) {
                         <generic-input
@@ -376,6 +409,13 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                   (valueChange)="typeTotal($event)"
                   [error]="totalFieldError()"
                 />
+                <generic-button
+                  class="history-button"
+                  variant="secondary"
+                  (click)="historyOpen.set(true)"
+                >
+                  {{ 'teacherAttempt.rectifications.title' | t }}
+                </generic-button>
               </div>
               <generic-textarea
                 [label]="'teacherAttempt.reasonLabel' | t"
@@ -404,53 +444,56 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
               </div>
             </generic-card>
           </section>
-
-          <section class="rectifications" aria-labelledby="teacher-history">
-            <h2 id="teacher-history" class="section-title">
-              {{ 'teacherAttempt.rectifications.title' | t }}
-            </h2>
-            @if (rectificationList().length === 0) {
-              <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
-            } @else {
-              <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
-                @for (entry of rectificationList(); track $index) {
-                  <li>
-                    <generic-card padding="sm">
-                      <p>
-                        <strong>
-                          {{
-                            'teacherAttempt.rectifications.change'
-                              | t
-                                : {
-                                    previous:
-                                      entry.previousGrade === null
-                                        ? '—'
-                                        : scaleLabel(scaled(entry.previousGrade)),
-                                    next: scaleLabel(scaled(entry.newGrade)),
-                                  }
-                          }}
-                        </strong>
-                      </p>
-                      <p class="muted">
-                        {{ 'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t }}
-                        · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
-                        @if (entry.actorId) {
-                          · {{ 'teacherAttempt.rectifications.actor' | t }}
-                        }
-                        @if (entry.rectifiedAt; as date) {
-                          ·
-                          <time [attr.datetime]="date">{{ formatDate(date) }}</time>
-                        }
-                      </p>
-                    </generic-card>
-                  </li>
-                }
-              </ol>
-            }
-          </section>
         }
       </div>
     </app-page>
+
+    <generic-drawer
+      [(open)]="historyOpen"
+      side="right"
+      size="md"
+      [title]="'teacherAttempt.rectifications.title' | t"
+      [closeLabel]="'teacherAttempt.rectifications.close' | t"
+    >
+      @if (rectificationList().length === 0) {
+        <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
+      } @else {
+        <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
+          @for (entry of rectificationList(); track entry.auditId) {
+            <li>
+              <generic-card padding="sm">
+                <p>
+                  <strong>
+                    {{
+                      'teacherAttempt.rectifications.change'
+                        | t
+                          : {
+                              previous:
+                                entry.previousGrade === null
+                                  ? '—'
+                                  : scaleLabel(scaled(entry.previousGrade)),
+                              next: scaleLabel(scaled(entry.newGrade)),
+                            }
+                    }}
+                  </strong>
+                </p>
+                <p class="muted">
+                  {{ 'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t }}
+                  · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
+                </p>
+                <p class="muted">
+                  {{ 'teacherAttempt.rectifications.author' | t }}: {{ actorLabel(entry) }}
+                  @if (entry.rectifiedAt; as date) {
+                    ·
+                    <time [attr.datetime]="date">{{ formatDate(date) }}</time>
+                  }
+                </p>
+              </generic-card>
+            </li>
+          }
+        </ol>
+      }
+    </generic-drawer>
 
     @if (leavingUrl() !== null) {
       <generic-confirm-modal
@@ -476,6 +519,12 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         gap: var(--space-4);
       }
 
+      .attempt-switcher {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -486,8 +535,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
       }
 
       .summary p,
-      .preview p,
-      .rectifications p {
+      .preview p {
         margin: 0 0 var(--space-2);
       }
 
@@ -531,20 +579,68 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         list-style: disc;
       }
 
-      .question-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-3);
+      .question-card {
+        container-type: inline-size;
       }
 
-      .question-head h3 {
+      /* Title and statement share the wide column; the outcome and the points sit top right. */
+      .question-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+          'title status'
+          'statement status';
+        gap: var(--space-2) var(--space-3);
+        align-items: start;
+      }
+
+      .question-title {
+        grid-area: title;
         margin: 0;
         font-size: var(--fs-body);
       }
 
       .statement {
-        margin: var(--space-2) 0;
+        grid-area: statement;
+        min-width: 0;
+      }
+
+      .status {
+        grid-area: status;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-self: end;
+        gap: var(--space-3);
+      }
+
+      /* Narrow cards: the outcome and the points drop under the statement. */
+      @container (max-width: 36rem) {
+        .question-head {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas:
+            'title'
+            'statement'
+            'status';
+        }
+
+        .status {
+          justify-self: start;
+        }
+      }
+
+      /* The student's answer, boxed so it stands apart from the key and the statement. */
+      .answer-box {
+        margin-top: var(--space-3);
+        padding: var(--space-3);
+        border: 1px solid var(--tpi-border);
+        border-left: 0.25rem solid var(--tpi-primary);
+        border-radius: var(--radius-control);
+        background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+      }
+
+      .answer-box .part-title {
+        margin-top: 0;
       }
 
       .part-title {
@@ -571,9 +667,12 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         max-width: 16rem;
       }
 
+      /* The total on the left; the history opener sits in the top right corner of the card. */
       .total-row {
         display: flex;
         flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
         gap: var(--space-3);
       }
 
@@ -589,6 +688,10 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         gap: var(--space-3);
         margin-top: var(--space-3);
       }
+
+      .history-button {
+        margin-left: auto;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -599,12 +702,24 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly destroyRef = inject(DestroyRef);
   private readonly reviews = inject(TeacherAttemptReviewService);
   private readonly manualCorrection = inject(ManualCorrectionService);
+  private readonly studentNames = inject(StudentNamesService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
 
   /** The attempt of the route (`attempts/:attemptId/teacher-review`). */
   readonly attemptId = input.required<string>();
 
   /** The cohort the tracking was opened for, so the page can go back to its course. */
   readonly cohortId = input<string>();
+
+  /** The challenge and the student the tracking page came from, to offer the student's other attempts. */
+  readonly challengeId = input<string>();
+  readonly studentId = input<string>();
+
+  /** Where the professor came from (`tracking`); without it, from the course grades. */
+  readonly from = input<string>();
+
+  /** Whether the history of rectifications is open. */
+  protected readonly historyOpen = signal(false);
 
   /** Maximum length of the reason, as the back accepts it. */
   readonly reasonMaxLength = 2000;
@@ -624,6 +739,105 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   /** The student's name, as the tracking page passed it in the navigation state (null if it did not). */
   protected readonly studentName = studentNameOf(inject(Location).getState());
+
+  /** Without a name in the navigation state (a link opened from elsewhere), the account is asked for it. */
+  private readonly accountName = rxResource({
+    params: () => {
+      const id = this.studentId();
+      return this.studentName || !id ? undefined : [id];
+    },
+    stream: ({ params }) => this.studentNames.names(params),
+  });
+
+  protected readonly displayName = computed(() => {
+    const id = this.studentId();
+    return this.studentName ?? (id ? this.accountName.value()?.get(id) : null) ?? null;
+  });
+
+  private readonly courseAttempts = this.reviews.courseAttempts(() => ({
+    cohortId: this.cohortId(),
+    challengeId: this.challengeId(),
+  }));
+
+  /** The student's attempts, first to last, for the switcher; empty when the page does not know the student. */
+  protected readonly attemptTabs = computed(() => {
+    const id = this.studentId();
+    const items = this.courseAttempts.value();
+    if (!id || !items) return [];
+    return attemptsOfStudent(items, id).map((item, index) => ({
+      attemptId: item.attemptId,
+      number: item.attemptNumber ?? index + 1,
+    }));
+  });
+
+  /** Authors the back could not name: asked for by account, in one batch read. */
+  private readonly actorNames = rxResource({
+    params: () => {
+      if (!this.historyOpen()) return undefined;
+      const ids = [
+        ...new Set(
+          (this.current()?.rectifications ?? [])
+            .filter(entry => entry.actorId && !entry.actorName)
+            .map(entry => entry.actorId!),
+        ),
+      ].sort();
+      return ids.length ? ids : undefined;
+    },
+    stream: ({ params }) => this.studentNames.names(params),
+  });
+
+  /** The author of a change: the name the back gave, else the account's, else a generic one. */
+  protected actorLabel(entry: { actorId: string | null; actorName: string | null }): string {
+    return (
+      entry.actorName ??
+      (entry.actorId ? this.actorNames.value()?.get(entry.actorId) : undefined) ??
+      this.i18n.t('teacherAttempt.rectifications.actor')
+    );
+  }
+
+  /** The tracking of the challenge in the course, when the page was opened from it. */
+  private readonly trackingTree = computed(() => {
+    const challengeId = this.challengeId();
+    const cohortId = this.cohortId();
+    return this.from() === 'tracking' && challengeId && cohortId
+      ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
+          queryParams: { cohortId },
+        })
+      : null;
+  });
+
+  /** The way back: the tracking it was opened from, else the grades of the course, else the catalog. */
+  protected readonly backHref = computed(() => {
+    const tracking = this.trackingTree();
+    if (tracking) return tracking;
+    const cohortId = this.cohortId();
+    return cohortId ? `/courses/${encodeURIComponent(cohortId)}/grades` : '/challenges';
+  });
+
+  protected readonly backLabel = computed(() =>
+    this.trackingTree() ? 'teacherAttempt.backToTracking' : 'teacherAttempt.back',
+  );
+
+  /** The crumbs above the page: the course, its grades and the tracking when it came from there. */
+  private readonly parentCrumb = computed<ParentCrumb>(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId) return null;
+    const crumbs: PageCrumb[] = [
+      { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      {
+        label: this.i18n.t('courses.routes.grades.title'),
+        path: `/courses/${encodeURIComponent(cohortId)}/grades`,
+      },
+    ];
+    const tracking = this.trackingTree();
+    if (tracking) {
+      crumbs.push({
+        label: this.i18n.t('submissionTracking.title'),
+        path: this.router.serializeUrl(tracking),
+      });
+    }
+    return crumbs;
+  });
 
   /** The scale the professor reads and enters grades in (HU71). */
   protected readonly scale = computed<GradeScale>(() => gradeScaleOf(this.current()?.gradeScale));
@@ -656,6 +870,16 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private leaveConfirmed = false;
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    // The same page serves every attempt of the student: what was typed for one is not for the next.
+    effect(() => {
+      this.attemptId();
+      untracked(() => {
+        this.discard();
+        this.savedNotice.set(false);
+        this.leaveConfirmed = false;
+      });
+    });
     // A navigation the professor agreed to can still be cancelled by another guard or fail: then the page
     // is not left, and the next attempt to leave must ask again.
     this.router.events
@@ -668,11 +892,18 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       });
   }
 
-  /** Where the back link goes: the course tracking when the page knows the course. */
-  protected readonly backHref = computed(() => {
-    const cohortId = this.cohortId();
-    return cohortId ? `/courses/${encodeURIComponent(cohortId)}/grades` : '/challenges';
-  });
+  /** Shows another attempt of the same student, keeping the course, the challenge and the name. */
+  protected openAttempt(attemptId: string): void {
+    void this.router.navigate(['/challenges/theoretical/teacher/attempts', attemptId], {
+      queryParams: {
+        cohortId: this.cohortId(),
+        challengeId: this.challengeId(),
+        studentId: this.studentId(),
+        from: this.from(),
+      },
+      state: { studentName: this.displayName() },
+    });
+  }
 
   /** The questions as the preview reads them, keyed by `itemVersionId`. */
   private readonly previewQuestions = computed<readonly PreviewQuestion[]>(() =>

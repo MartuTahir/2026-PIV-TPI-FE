@@ -20,6 +20,7 @@ import {
 const REVIEW_URL = '/api/theoretical-challenge/attempts/att-1/teacher-review';
 const TOTAL_URL = '/api/theoretical-challenge/attempts/att-1/teacher-total-grade';
 const OLD_HISTORY_URL = '/api/theoretical-challenge/corrections/eval-1/rectifications';
+const NAMES_URL = '/api/users/profile/mini/by-ids';
 
 /**
  * The review as the back sends it (snake_case, TeacherAttemptReviewResponse): two open answers of
@@ -359,31 +360,71 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(text()).toContain('No pudimos guardar los cambios');
   });
 
-  it('reads the history of grade changes from the review, with no reason and no id shown', async () => {
-    await open(
-      reviewBody({
-        rectifications: [
-          {
-            audit_id: 'a-1',
-            grade_revision: 2,
-            previous_grade: 50,
-            new_grade: 75,
-            origin: 'TOTAL_ADJUSTMENT',
-            reason: 'Ajuste del docente sin motivo indicado',
-            actor_id: 'user-42',
-            rectified_at: '2026-10-20T12:00:00Z',
-          },
-        ],
-        manually_adjusted: true,
-      }),
-    );
+  const historyReview = (extra: Record<string, unknown> = {}): Record<string, unknown> =>
+    reviewBody({
+      rectifications: [
+        {
+          audit_id: 'a-1',
+          grade_revision: 2,
+          previous_grade: 50,
+          new_grade: 75,
+          origin: 'TOTAL_ADJUSTMENT',
+          reason: 'Ajuste del docente sin motivo indicado',
+          actor_id: 'user-42',
+          rectified_at: '2026-10-20T12:00:00Z',
+          ...extra,
+        },
+      ],
+      manually_adjusted: true,
+    });
+
+  /** Presses "Historial de rectificaciones", which opens the drawer with the history. */
+  const openHistory = (): void => {
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ).find(candidate => candidate.textContent?.includes('Historial de rectificaciones'));
+    (button as HTMLElement).click();
+    fixture.detectChanges();
+    TestBed.tick();
+  };
+
+  it('keeps the history of grade changes behind a button, and reads it from the review without the id', async () => {
+    await open(historyReview());
 
     expect(http.match(OLD_HISTORY_URL)).toEqual([]);
+    expect(text()).not.toContain('sin motivo indicado');
+    openHistory();
+    http
+      .expectOne(NAMES_URL)
+      .flush([{ id: 'user-42', found: true, first_names: 'Prof', last_names: 'Uno' }]);
+    await settled();
+    fixture.detectChanges();
+
     expect(text()).toContain('Nota total ajustada');
     expect(text()).toContain('sin motivo indicado');
-    expect(text()).toContain('Docente');
+    expect(text()).toContain('Autor del cambio: Prof Uno');
     expect(text()).not.toContain('user-42');
     expect(text()).not.toContain('Ajuste del docente sin motivo indicado');
+  });
+
+  it('shows the author the back named without asking for the account', async () => {
+    await open(historyReview({ actor_name: 'Ana Docente' }));
+
+    openHistory();
+
+    expect(text()).toContain('Autor del cambio: Ana Docente');
+    http.expectNone(NAMES_URL);
+  });
+
+  it('falls back to a generic author when the account cannot be named', async () => {
+    await open(historyReview());
+
+    openHistory();
+    http.expectOne(NAMES_URL).flush([{ id: 'user-42', found: false }]);
+    await settled();
+    fixture.detectChanges();
+
+    expect(text()).toContain('Autor del cambio: Docente');
   });
 
   it('shows the readable answer key of a question that has one', async () => {
@@ -412,8 +453,86 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       }),
     );
 
-    expect(text()).toContain('Clave');
+    expect(text()).toContain('Respuesta correcta');
     expect(text()).toContain('Opción B');
+  });
+
+  describe('attempt switcher', () => {
+    const ATTEMPTS_URL = '/api/engine-challenge/courses/cohort-1/challenges/ch-1/attempts';
+
+    /** Opens the attempt `att-2` with the course, challenge and student the tracking page passes. */
+    const openWithStudent = async (): Promise<void> => {
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.componentRef.setInput('challengeId', 'ch-1');
+      fixture.componentRef.setInput('studentId', 'stu-1');
+      fixture.detectChanges();
+      TestBed.tick();
+      http.expectOne(ATTEMPTS_URL).flush([
+        { attempt_id: 'att-2', student_id: 'stu-1', attempt_number: 2 },
+        { attempt_id: 'other', student_id: 'stu-2', attempt_number: 1 },
+        { attempt_id: 'att-1', student_id: 'stu-1', attempt_number: 1 },
+      ]);
+      http
+        .expectOne(NAMES_URL)
+        .flush([{ id: 'stu-1', found: true, first_names: 'Ana', last_names: 'Perez' }]);
+      await answerPending();
+    };
+
+    it('lists only the attempts of that student, first to last, and marks the one on screen', async () => {
+      await openWithStudent();
+
+      const buttons = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.attempt-switcher generic-button'),
+      );
+      expect(buttons.map(button => button.textContent?.trim())).toEqual(['Intento 1', 'Intento 2']);
+      expect(buttons.map(button => button.getAttribute('aria-current'))).toEqual(['true', null]);
+    });
+
+    it('names the student by account when the navigation did not carry the name', async () => {
+      await openWithStudent();
+
+      expect(text()).toContain('Ana Perez');
+    });
+
+    it('goes back to the tracking it was opened from, and keeps that origin when switching', async () => {
+      await openWithStudent();
+      fixture.componentRef.setInput('from', 'tracking');
+      fixture.detectChanges();
+      const back = (fixture.nativeElement as HTMLElement).querySelector('a[href*="/tracking"]');
+      expect(back?.getAttribute('href')).toBe('/challenges/ch-1/tracking?cohortId=cohort-1');
+      expect(back?.textContent).toContain('Volver al seguimiento de entregas');
+
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      (fixture.nativeElement as HTMLElement)
+        .querySelectorAll<HTMLElement>('.attempt-switcher generic-button')[1]
+        .click();
+      expect(navigate.mock.calls[0][0]).toEqual([
+        '/challenges/theoretical/teacher/attempts',
+        'att-2',
+      ]);
+      expect(navigate.mock.calls[0][1]).toMatchObject({ queryParams: { from: 'tracking' } });
+    });
+
+    it('moves to another attempt keeping the course, the challenge and the student', async () => {
+      await openWithStudent();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelectorAll<HTMLElement>('.attempt-switcher generic-button')[1]
+        .click();
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/teacher/attempts', 'att-2'], {
+        queryParams: {
+          cohortId: 'cohort-1',
+          challengeId: 'ch-1',
+          studentId: 'stu-1',
+          from: undefined,
+        },
+        state: { studentName: 'Ana Perez' },
+      });
+    });
   });
 });
 

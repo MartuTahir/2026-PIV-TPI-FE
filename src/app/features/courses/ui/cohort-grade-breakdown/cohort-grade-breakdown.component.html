@@ -229,25 +229,41 @@
                         {{ 'courses.grades.breakdown.delivery' | t }}
                       </a>
                     </div>
-                  } @else if (
-                    challenge.theoretical &&
-                    attempt.pendingManual &&
-                    cohortId() &&
-                    canCorrectTheory()
-                  ) {
-                    <a
-                      class="attempt-action"
-                      genericButton
-                      variant="secondary"
-                      size="sm"
-                      [routerLink]="['/courses', cohortId(), 'grades', 'corrections']"
-                      [attr.aria-label]="
-                        'courses.grades.breakdown.correctNamed'
-                          | t: { attempt: attempt.title, challenge: challenge.title }
-                      "
-                    >
-                      {{ 'courses.grades.breakdown.correct' | t }}
-                    </a>
+                  } @else if (challenge.theoretical && cohortId() && canCorrectTheory()) {
+                    <!-- The delivery opens the professor view of the attempt, with the student's other attempts. -->
+                    <div class="attempt-actions">
+                      <a
+                        genericButton
+                        variant="primary"
+                        size="sm"
+                        [routerLink]="['/challenges/theoretical/teacher/attempts', attempt.id]"
+                        [queryParams]="{
+                          cohortId: cohortId(),
+                          challengeId: challenge.id,
+                          studentId: grade.studentId,
+                        }"
+                        [attr.aria-label]="
+                          'courses.grades.breakdown.deliveryNamed'
+                            | t: { attempt: attempt.title, challenge: challenge.title }
+                        "
+                      >
+                        {{ 'courses.grades.breakdown.delivery' | t }}
+                      </a>
+                      @if (attempt.pendingManual) {
+                        <a
+                          genericButton
+                          variant="secondary"
+                          size="sm"
+                          [routerLink]="['/courses', cohortId(), 'grades', 'corrections']"
+                          [attr.aria-label]="
+                            'courses.grades.breakdown.correctNamed'
+                              | t: { attempt: attempt.title, challenge: challenge.title }
+                          "
+                        >
+                          {{ 'courses.grades.breakdown.correct' | t }}
+                        </a>
+                      }
+                    </div>
                   }
                 </article>
               </ng-template>

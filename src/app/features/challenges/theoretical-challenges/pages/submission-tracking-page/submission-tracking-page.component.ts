@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import {
@@ -20,10 +21,13 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../../data-access/challenges.service';
+import { TrackingRow } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingPageComponent } from '../../../pages/submission-tracking-page/submission-tracking-page.component';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
+import { StudentNamesService } from '../../data-access/student-names.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
 
 /** Own view: keeps the reads and actions of the shared tracking and adds the theoretical metrics. */
@@ -55,6 +59,35 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly rectificationRouter = inject(Router);
   private readonly challenges = inject(ChallengesService);
   private readonly appealsService = inject(AppealsCountService);
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly studentNames = inject(StudentNamesService);
+
+  /**
+   * The roster only names the students it matches by legajo, and attempts are tied to the account,
+   * so the rows without a name are named by their account in one batch read.
+   */
+  private readonly accountNames = rxResource({
+    params: () => {
+      const ids = [
+        ...new Set(
+          this.rows()
+            .filter(row => !row.name)
+            .map(row => row.studentId),
+        ),
+      ].sort();
+      return ids.length ? ids : undefined;
+    },
+    stream: ({ params }) => this.studentNames.names(params),
+  });
+
+  /** The roster name, else the name of the account; null while neither is known. */
+  private nameOf(row: TrackingRow): string | null {
+    return row.name ?? this.accountNames.value()?.get(row.studentId) ?? null;
+  }
+
+  override studentLabel(row: TrackingRow): string {
+    return this.nameOf(row) ?? super.studentLabel(row);
+  }
 
   readonly challengeId = computed(() => this.context()?.challengeId);
   private readonly contentResources = injectTheoreticalContentResources(
@@ -123,27 +156,33 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   });
 
   /**
-   * The theoretical delivery of an attempt (10.2): only a professor of the cohort sees it, and the
-   * screen it opens checks the same role again. The practical evidence link does not apply here.
+   * The theoretical delivery of an attempt (10.2): offered to whoever the screen it opens lets in
+   * (the PROFESSOR role of the session, the same check as its route). The cohort role is not read:
+   * the cohort does not always carry it, and the back still decides what each role may change.
    */
-  readonly showsTeacherReview = computed(
+  override readonly showsTeacherReview = computed(
     () =>
-      this.canWrite() &&
-      this.snapshot()?.cohort.professorRole === 'PROFESSOR' &&
-      this.snapshot()?.challenge.type === 'THEORETICAL',
+      this.snapshot()?.challenge.type === 'THEORETICAL' &&
+      this.tokenStore.hasAnyRole(['PROFESSOR']),
   );
 
   /**
    * Opens the professor view of one delivered attempt, keeping the course it was opened from. The
-   * student's name travels in the navigation state, so the view does not look the student up.
+   * challenge and the student travel in the URL so the view can list the student's other attempts.
+   * The student's name travels in the navigation state, so the view does not look the student up.
    */
-  openTeacherReview(attemptId: string, studentName: string | null): void {
-    const cohortId = this.context()?.cohortId;
+  openTeacherReview(attemptId: string, row: TrackingRow): void {
+    const context = this.context();
     void this.rectificationRouter.navigate(
       ['/challenges/theoretical/teacher/attempts', attemptId],
       {
-        queryParams: { cohortId },
-        state: { studentName },
+        queryParams: {
+          cohortId: context?.cohortId,
+          challengeId: context?.challengeId,
+          studentId: row.studentId,
+          from: 'tracking',
+        },
+        state: { studentName: this.nameOf(row) },
       },
     );
   }

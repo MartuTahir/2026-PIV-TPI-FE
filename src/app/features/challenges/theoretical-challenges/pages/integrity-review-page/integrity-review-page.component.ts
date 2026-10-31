@@ -1,20 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
@@ -23,118 +24,120 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
   standalone: true,
   imports: [
     RouterLink,
+    PageComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
     GenericSelect,
     GenericSpinner,
-    GenericTitle,
     TheoryNavComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="review-page">
-      @if (cohortId(); as cohort) {
-        <!-- Inside a course the review is that course's: the global tabs would leave it. -->
-        <a class="back-link" [routerLink]="['/courses', cohort, 'grades']">
-          {{ 'submissionTracking.backToCourse' | t }}
-        </a>
-      } @else {
-        <app-theory-nav />
-      }
-      <header>
-        <generic-title [level]="2">{{ 'integrity.title' | t }}</generic-title>
-        <p>{{ 'integrity.subtitle' | t }}</p>
-      </header>
-      <div class="filter">
-        <generic-select
-          [label]="'integrity.challengeFilter' | t"
-          [options]="challengeOptions()"
-          [value]="service.challengeId()"
-          (valueChange)="setChallenge($event)"
-        />
-      </div>
-      @if (service.list.isLoading() && !service.list.value()) {
-        <generic-spinner [label]="'integrity.loading' | t" />
-      } @else if (service.list.error()) {
-        <generic-empty-state
-          [title]="'integrity.errorTitle' | t"
-          [description]="'integrity.errorDescription' | t"
-        >
-          <generic-button variant="ghost" (click)="service.list.reload()">
-            {{ 'integrity.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
-      } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
-        <generic-empty-state
-          [title]="'integrity.emptyTitle' | t"
-          [description]="'integrity.emptyDescription' | t"
-        />
-      } @else {
-        <ul
-          class="reviews"
-          aria-label="{{ 'integrity.listLabel' | t }}"
-          aria-busy="{{ service.list.isLoading() }}"
-        >
-          @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
-            <li>
-              <generic-card padding="md">
-                <article>
-                  <div class="review-head">
-                    <h3>{{ challengeTitle(item.challengeId) }}</h3>
-                    <generic-badge tone="neutral" appearance="outline">
-                      {{ item.attemptLabel }}
-                    </generic-badge>
-                  </div>
-                  <p class="student-name">
-                    <strong>{{ 'integrity.studentNameLabel' | t }}</strong>
-                    {{ studentDisplayName(item.studentName) }}
-                  </p>
-                  <p>
-                    {{ countLabel('integrity.openAlerts', item.openFlags) }} ·
-                    {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
-                  </p>
-                  <footer class="review-foot">
-                    <time [attr.datetime]="item.submittedAt">
-                      {{ formatDate(item.submittedAt) }}
-                    </time>
-                    <a
-                      class="detail-link"
-                      [routerLink]="[item.evaluationId]"
-                      queryParamsHandling="preserve"
-                    >
-                      {{ 'integrity.viewDetail' | t }}
-                    </a>
-                  </footer>
-                </article>
-              </generic-card>
-            </li>
-          }
-        </ul>
-        @if (service.list.value(); as result) {
-          <nav class="pagination" [attr.aria-label]="'integrity.pagination' | t">
-            <generic-pagination
-              [page]="service.page()"
-              (pageChange)="service.page.set($event)"
-              [pageSize]="service.size()"
-              [pageSizeOptions]="[]"
-              [total]="result.total"
-              [noun]="'integrity.attemptsNoun' | t"
-              [navLabel]="'integrity.pagination' | t"
-              [previousLabel]="'common.pagination.previous' | t"
-              [nextLabel]="'common.pagination.next' | t"
-              [pageLabel]="'common.pagination.page' | t"
-              [showingLabel]="'common.pagination.showing' | t"
-              [ofLabel]="'common.pagination.of' | t"
-              [pageSizeLabel]="'common.pagination.pageSize' | t"
-            />
-          </nav>
+    <app-page
+      focusTitle
+      [title]="'integrity.title' | t"
+      [subtitle]="'integrity.subtitle' | t"
+      [backLink]="backTree()"
+      [backLabel]="backLabel()"
+    >
+      <section class="review-page">
+        @if (!cohortId()) {
+          <app-theory-nav />
         }
-      }
-    </section>
+        <div class="filter">
+          <generic-select
+            [label]="'integrity.challengeFilter' | t"
+            [options]="challengeOptions()"
+            [value]="service.challengeId()"
+            (valueChange)="setChallenge($event)"
+          />
+        </div>
+        @if (service.list.isLoading() && !service.list.value()) {
+          <generic-spinner [label]="'integrity.loading' | t" />
+        } @else if (service.list.error()) {
+          <generic-empty-state
+            [title]="'integrity.errorTitle' | t"
+            [description]="'integrity.errorDescription' | t"
+          >
+            <generic-button variant="ghost" (click)="service.list.reload()">
+              {{ 'integrity.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
+          <generic-empty-state
+            [title]="'integrity.emptyTitle' | t"
+            [description]="'integrity.emptyDescription' | t"
+          />
+        } @else {
+          <ul
+            class="reviews"
+            aria-label="{{ 'integrity.listLabel' | t }}"
+            aria-busy="{{ service.list.isLoading() }}"
+          >
+            @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
+              <li>
+                <generic-card padding="md">
+                  <article>
+                    <div class="review-head">
+                      <h3>{{ challengeTitle(item.challengeId) }}</h3>
+                      <generic-badge tone="neutral" appearance="outline">
+                        {{ item.attemptLabel }}
+                      </generic-badge>
+                    </div>
+                    <p class="student-name">
+                      <strong>{{ 'integrity.studentNameLabel' | t }}</strong>
+                      {{ studentDisplayName(item.studentName) }}
+                    </p>
+                    <p>
+                      {{ countLabel('integrity.openAlerts', item.openFlags) }} ·
+                      {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
+                    </p>
+                    <footer class="review-foot">
+                      <time [attr.datetime]="item.submittedAt">
+                        {{ formatDate(item.submittedAt) }}
+                      </time>
+                      <a
+                        genericButton
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="[item.evaluationId]"
+                        queryParamsHandling="preserve"
+                      >
+                        {{ 'integrity.viewDetail' | t }}
+                      </a>
+                    </footer>
+                  </article>
+                </generic-card>
+              </li>
+            }
+          </ul>
+          @if (service.list.value(); as result) {
+            <nav class="pagination" [attr.aria-label]="'integrity.pagination' | t">
+              <generic-pagination
+                [page]="service.page()"
+                (pageChange)="service.page.set($event)"
+                [pageSize]="service.size()"
+                [pageSizeOptions]="[]"
+                [total]="result.total"
+                [noun]="'integrity.attemptsNoun' | t"
+                [navLabel]="'integrity.pagination' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+              />
+            </nav>
+          }
+        }
+      </section>
+    </app-page>
   `,
   styles: [
     `
@@ -181,22 +184,13 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       .review-foot time {
         color: var(--tpi-text-secondary);
       }
-      .back-link {
-        justify-self: start;
-        color: var(--tpi-primary);
-        font-weight: 600;
-      }
-      .detail-link {
-        color: var(--tpi-primary);
-        font-weight: 600;
-        text-decoration: underline;
-      }
     `,
   ],
 })
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly query = inject(ActivatedRoute).queryParamMap;
   /** The course the professor came from (`?cohortId=`); empty when the review is opened on its own. */
   protected readonly cohortId = toSignal(
@@ -205,6 +199,25 @@ export class IntegrityReviewPageComponent {
       initialValue: '',
     },
   );
+  /**
+   * Back to where the professor came from: the tracking of the challenge in that course, or the
+   * corrections of the course. A tree, not a path: the tracking carries its course in the query.
+   */
+  protected readonly backTree = computed(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId) return undefined;
+    const challengeId = this.service.challengeId();
+    return challengeId
+      ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
+          queryParams: { cohortId },
+        })
+      : this.router.createUrlTree(['/courses', cohortId, 'grades', 'corrections']);
+  });
+
+  protected readonly backLabel = computed(() =>
+    this.i18n.t(this.service.challengeId() ? 'submissionTracking.title' : 'manualCorrection.title'),
+  );
+
   constructor() {
     // Opened from a course, the crumb above the page goes back to where the professor came from: the
     // tracking of the challenge in that course, or the corrections of the course.

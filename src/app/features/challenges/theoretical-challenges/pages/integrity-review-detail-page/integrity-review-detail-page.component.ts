@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map, Subscription } from 'rxjs';
 import {
@@ -17,12 +17,12 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericSpinner,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
 import { httpStatusOf, ProblemFieldError } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import {
@@ -68,159 +68,152 @@ const NO_HISTORY: IntegrityContactHistoryState = { status: 'idle', items: [], ha
     GenericCard,
     GenericEmptyState,
     GenericSpinner,
-    GenericTitle,
     IntegrityContactFormComponent,
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
-    RouterLink,
+    PageComponent,
     TheoryNavComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="detail-page" [attr.aria-busy]="detail.isLoading()">
-      @if (cohortId()) {
-        <a
-          class="back-link"
-          [routerLink]="['/challenges/theoretical/integrity']"
-          queryParamsHandling="preserve"
+    <app-page
+      focusTitle
+      [title]="pageTitle()"
+      [backLink]="backLink()"
+      [backQueryParams]="backQuery()"
+      [backLabel]="'integrity.title' | t"
+    >
+      <section class="detail-page" [attr.aria-busy]="detail.isLoading()">
+        @if (!cohortId()) {
+          <app-theory-nav />
+        }
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="detail.isLoading()"
+          (click)="detail.reload()"
         >
-          {{ 'integrity.backToList' | t }}
-        </a>
-      } @else {
-        <app-theory-nav />
-      }
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="detail.isLoading()"
-        (click)="detail.reload()"
-      >
-        {{ (detail.isLoading() ? 'integrity.refreshingState' : 'integrity.refreshState') | t }}
-      </generic-button>
-      @if (detail.isLoading() && !detail.value()) {
-        <generic-spinner [label]="'integrity.loading' | t" />
-      } @else if (detail.error()) {
-        <generic-empty-state
-          [title]="'integrity.errorTitle' | t"
-          [description]="'integrity.detailErrorDescription' | t"
-        >
-          <generic-button variant="ghost" (click)="detail.reload()">
-            {{ 'integrity.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
-      } @else if (detail.value(); as attempt) {
-        <header>
-          <generic-title [level]="2">
-            {{ 'integrity.detailTitle' | t: { attempt: attempt.attemptLabel } }}
-          </generic-title>
-          <p>
-            {{ challengeTitle(attempt.challengeId) }} ·
-            <time [attr.datetime]="attempt.submittedAt">{{ formatDate(attempt.submittedAt) }}</time>
-          </p>
-          <p class="student-name">
-            <strong>{{ 'integrity.studentNameLabel' | t }}</strong>
-            {{ studentDisplayName(attempt.studentName) }}
-          </p>
-        </header>
-        <ol class="questions">
-          @for (question of orderedQuestions(); track question.itemVersionId) {
-            <li>
-              <generic-card padding="md">
-                <article>
-                  <header class="question-head">
-                    <h3>{{ 'integrity.question' | t: { order: question.order } }}</h3>
-                    @if (question.flags.length) {
-                      <generic-badge tone="gold" appearance="soft">
-                        {{ 'integrity.suspicious' | t }} ·
-                        {{ flagCountLabel(question.flags.length) }}
-                      </generic-badge>
-                    }
-                  </header>
-                  <p class="statement">{{ question.statement }}</p>
-                  @for (flag of question.flags; track flag.flagId) {
-                    <section class="flag" [attr.aria-label]="flagLabel(flag.code)">
-                      <generic-badge tone="gold" appearance="outline">
-                        {{ flagLabel(flag.code) }}
-                      </generic-badge>
-                      @if (
-                        canResolve() &&
-                        isResolvable(flag.status) &&
-                        contactStateOf(flag.flagId).errorKey !== 'integrityContactUi.resolved'
-                      ) {
-                        <app-integrity-flag-actions
-                          [flag]="flag"
-                          [busy]="stateOf(flag.flagId).busy"
-                          [errorKey]="stateOf(flag.flagId).errorKey"
-                          (resolveRequested)="resolve(flag.flagId, $event)"
-                        />
+          {{ (detail.isLoading() ? 'integrity.refreshingState' : 'integrity.refreshState') | t }}
+        </generic-button>
+        @if (detail.isLoading() && !detail.value()) {
+          <generic-spinner [label]="'integrity.loading' | t" />
+        } @else if (detail.error()) {
+          <generic-empty-state
+            [title]="'integrity.errorTitle' | t"
+            [description]="'integrity.detailErrorDescription' | t"
+          >
+            <generic-button variant="ghost" (click)="detail.reload()">
+              {{ 'integrity.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else if (detail.value(); as attempt) {
+          <header>
+            <p>
+              {{ challengeTitle(attempt.challengeId) }} ·
+              <time [attr.datetime]="attempt.submittedAt">
+                {{ formatDate(attempt.submittedAt) }}
+              </time>
+            </p>
+            <p class="student-name">
+              <strong>{{ 'integrity.studentNameLabel' | t }}</strong>
+              {{ studentDisplayName(attempt.studentName) }}
+            </p>
+          </header>
+          <ol class="questions">
+            @for (question of orderedQuestions(); track question.itemVersionId) {
+              <li>
+                <generic-card padding="md">
+                  <article>
+                    <header class="question-head">
+                      <h3>{{ 'integrity.question' | t: { order: question.order } }}</h3>
+                      @if (question.flags.length) {
+                        <generic-badge tone="gold" appearance="soft">
+                          {{ 'integrity.suspicious' | t }} ·
+                          {{ flagCountLabel(question.flags.length) }}
+                        </generic-badge>
                       }
-                      <app-integrity-contact-form
-                        class="contact-form"
-                        [flag]="flag"
-                        [canContact]="canResolve()"
-                        [sending]="contactStateOf(flag.flagId).sending"
-                        [errorKey]="contactStateOf(flag.flagId).errorKey"
-                        [lastResult]="contactStateOf(flag.flagId).lastResult"
-                        [history]="historyOf(flag.flagId).items"
-                        [historyStatus]="historyOf(flag.flagId).status"
-                        [historyHasSnapshot]="historyOf(flag.flagId).hasSnapshot"
-                        (historyRefreshRequested)="loadHistory(flag.flagId)"
-                        (contactRequested)="contact(flag.flagId, $event)"
-                      />
-                    </section>
-                  }
-                  @if (question.events.length) {
-                    <section aria-labelledby="events-{{ question.itemVersionId }}">
-                      <h4 id="events-{{ question.itemVersionId }}">
-                        {{ 'integrity.timeline' | t }}
-                      </h4>
-                      <ol class="events">
-                        @for (event of question.events; track event.seq) {
-                          <li>
-                            <time [attr.datetime]="event.clientTs">
-                              {{ formatTime(event.clientTs) }}
-                            </time>
-                            <span>{{ eventDescription(event, question) }}</span>
-                          </li>
+                    </header>
+                    <p class="statement">{{ question.statement }}</p>
+                    @for (flag of question.flags; track flag.flagId) {
+                      <section class="flag" [attr.aria-label]="flagLabel(flag.code)">
+                        <generic-badge tone="gold" appearance="outline">
+                          {{ flagLabel(flag.code) }}
+                        </generic-badge>
+                        @if (
+                          canResolve() &&
+                          isResolvable(flag.status) &&
+                          contactStateOf(flag.flagId).errorKey !== 'integrityContactUi.resolved'
+                        ) {
+                          <app-integrity-flag-actions
+                            [flag]="flag"
+                            [busy]="stateOf(flag.flagId).busy"
+                            [errorKey]="stateOf(flag.flagId).errorKey"
+                            (resolveRequested)="resolve(flag.flagId, $event)"
+                          />
                         }
-                      </ol>
-                    </section>
-                  }
-                  @if (question.snapshots.length) {
-                    <section class="playback" aria-label="{{ 'integrity.player.label' | t }}">
-                      <h4>{{ 'integrity.player.title' | t }}</h4>
-                      <app-integrity-snapshot-player
-                        [snapshots]="question.snapshots"
-                        [events]="question.events"
-                      />
-                    </section>
-                  } @else if (attempt.snapshotsPurgedAt) {
-                    <p class="playback snapshots-purged" role="status">
-                      {{
-                        'integrity.player.purged'
-                          | t: { date: formatDate(attempt.snapshotsPurgedAt) }
-                      }}
-                    </p>
-                  }
-                </article>
-              </generic-card>
-            </li>
-          }
-        </ol>
-      }
-    </section>
+                        <app-integrity-contact-form
+                          class="contact-form"
+                          [flag]="flag"
+                          [canContact]="canResolve()"
+                          [sending]="contactStateOf(flag.flagId).sending"
+                          [errorKey]="contactStateOf(flag.flagId).errorKey"
+                          [lastResult]="contactStateOf(flag.flagId).lastResult"
+                          [history]="historyOf(flag.flagId).items"
+                          [historyStatus]="historyOf(flag.flagId).status"
+                          [historyHasSnapshot]="historyOf(flag.flagId).hasSnapshot"
+                          (historyRefreshRequested)="loadHistory(flag.flagId)"
+                          (contactRequested)="contact(flag.flagId, $event)"
+                        />
+                      </section>
+                    }
+                    @if (question.events.length) {
+                      <section aria-labelledby="events-{{ question.itemVersionId }}">
+                        <h4 id="events-{{ question.itemVersionId }}">
+                          {{ 'integrity.timeline' | t }}
+                        </h4>
+                        <ol class="events">
+                          @for (event of question.events; track event.seq) {
+                            <li>
+                              <time [attr.datetime]="event.clientTs">
+                                {{ formatTime(event.clientTs) }}
+                              </time>
+                              <span>{{ eventDescription(event, question) }}</span>
+                            </li>
+                          }
+                        </ol>
+                      </section>
+                    }
+                    @if (question.snapshots.length) {
+                      <section class="playback" aria-label="{{ 'integrity.player.label' | t }}">
+                        <h4>{{ 'integrity.player.title' | t }}</h4>
+                        <app-integrity-snapshot-player
+                          [snapshots]="question.snapshots"
+                          [events]="question.events"
+                        />
+                      </section>
+                    } @else if (attempt.snapshotsPurgedAt) {
+                      <p class="playback snapshots-purged" role="status">
+                        {{
+                          'integrity.player.purged'
+                            | t: { date: formatDate(attempt.snapshotsPurgedAt) }
+                        }}
+                      </p>
+                    }
+                  </article>
+                </generic-card>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+    </app-page>
   `,
   styles: [
     `
       .detail-page {
         display: grid;
         gap: var(--space-4);
-      }
-      .back-link {
-        justify-self: start;
-        color: var(--tpi-primary);
-        font-weight: 600;
       }
       .questions,
       .events {
@@ -284,6 +277,14 @@ export class IntegrityReviewDetailPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('cohortId') ?? '')),
     { initialValue: this.route.snapshot.queryParamMap.get('cohortId') ?? '' },
   );
+  /** Back to the review of the course, with the course and the filter it was opened with. */
+  protected readonly backLink = computed(() =>
+    this.cohortId() ? ['/challenges/theoretical/integrity'] : undefined,
+  );
+  protected readonly backQuery = computed(() => {
+    const challengeId = this.route.snapshot.queryParamMap.get('challengeId');
+    return { cohortId: this.cohortId(), ...(challengeId ? { challengeId } : {}) };
+  });
   private readonly contacts = inject(IntegrityContactService);
   protected readonly review = inject(IntegrityReviewService);
   protected readonly detail = this.review.detail(this.evaluationId);
@@ -299,6 +300,12 @@ export class IntegrityReviewDetailPageComponent {
     // Without a course in the link the context singleton says nothing about this alert: the back decides.
     if (!cohortId) return true;
     return this.cohortContext.cohort()?.id === cohortId && this.cohortContext.canWrite();
+  });
+  protected readonly pageTitle = computed(() => {
+    const attempt = this.detail.value();
+    return attempt
+      ? this.i18n.t('integrity.detailTitle', { attempt: attempt.attemptLabel })
+      : this.i18n.t('integrity.title');
   });
   protected readonly orderedQuestions = computed(() =>
     [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
