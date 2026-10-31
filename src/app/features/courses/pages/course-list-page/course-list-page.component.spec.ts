@@ -36,6 +36,7 @@ import {
   PendingSurvey,
 } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { CourseListPageComponent } from './course-list-page.component';
 
 const es = spanishI18n();
@@ -242,6 +243,7 @@ describe('CourseListPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
+        { provide: RoadmapDataPort, useValue: {} },
         { provide: AuthService, useValue: authService },
         { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
@@ -1133,6 +1135,7 @@ describe('CourseListPageComponent pending survey', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CoursesService, useValue: new CoursesServiceStub() },
+        { provide: RoadmapDataPort, useValue: {} },
         { provide: AuthService, useValue: auth },
         { provide: AccountingService, useValue: new AccountingServiceStub() },
         { provide: ExternalGroupsService, useValue: quietGroups() },

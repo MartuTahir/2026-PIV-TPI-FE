@@ -1,5 +1,5 @@
 import type { Observable } from 'rxjs';
-import { concatMap, defer, from, map, switchMap, tap, toArray } from 'rxjs';
+import { concatMap, defer, from, map, of, switchMap, tap, toArray } from 'rxjs';
 
 import {
   isEditableActivity,
@@ -78,12 +78,13 @@ interface SourceNode {
 export function cloneCourseRoadmap(
   port: CourseRoadmapClonePort,
   request: CourseRoadmapCloneRequest,
+  originSnapshot?: Roadmap,
 ): Observable<CourseRoadmapCloneResult> {
   return defer(() => {
     const nodeIds = new Map<string, string>();
     const omissions: CourseRoadmapCloneOmission[] = [];
 
-    return port.getRoadmap(request.originCohortId).pipe(
+    return (originSnapshot ? of(originSnapshot) : port.getRoadmap(request.originCohortId)).pipe(
       switchMap(origin =>
         from(sourceNodes(origin)).pipe(
           concatMap(source => createNode(port, request, source, nodeIds, omissions)),

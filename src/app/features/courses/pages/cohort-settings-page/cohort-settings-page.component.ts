@@ -43,6 +43,10 @@ import {
   CourseCohortResponse,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
+import {
+  cloneCourseRoadmap,
+  type CourseRoadmapClonePort,
+} from '../../data-access/course-roadmap-clone.orchestrator';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import {
   courseCodeMessage,
@@ -62,6 +66,7 @@ import {
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -546,6 +551,8 @@ function deleteCohortErrorKey(status: number): string {
 export class CohortSettingsPageComponent implements LeaveConfirmable {
   protected readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
+  private readonly roadmap = inject(RoadmapDataPort) as CourseRoadmapClonePort &
+    Pick<RoadmapDataPort, 'syncSections'>;
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -985,8 +992,34 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   onCloneSubmitted(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
     this.isCloning.set(true);
     this.cloneError.set('');
-    this.service
-      .cloneCourseCohort(event.originCohortId, event.payload)
+    const originRoadmap$ = event.payload.inheritSections
+      ? this.roadmap.getRoadmap(event.originCohortId)
+      : of(null);
+    originRoadmap$
+      .pipe(
+        switchMap(originRoadmap =>
+          this.service.cloneCourseCohort(event.originCohortId, event.payload).pipe(
+            switchMap(cloned => {
+              if (!originRoadmap || !event.payload.inheritSections) return of(cloned);
+              return this.roadmap.syncSections(cloned.id).pipe(
+                switchMap(() =>
+                  cloneCourseRoadmap(
+                    this.roadmap,
+                    {
+                      originCohortId: event.originCohortId,
+                      destinationCohortId: cloned.id,
+                      sectionIds: new Map(Object.entries(cloned.sectionIdMap)),
+                      materialIds: new Map(Object.entries(cloned.materialIdMap)),
+                    },
+                    originRoadmap,
+                  ),
+                ),
+                map(() => cloned),
+              );
+            }),
+          ),
+        ),
+      )
       .pipe(finalize(() => this.isCloning.set(false)))
       .subscribe({
         next: cloned => {

@@ -27,6 +27,7 @@ import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-setti
 import { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
@@ -215,6 +216,7 @@ describe('CohortSettingsPageComponent', () => {
         { provide: ActivatedRoute, useValue: activatedRouteStub },
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
+        { provide: RoadmapDataPort, useValue: {} },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],

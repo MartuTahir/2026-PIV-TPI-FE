@@ -55,6 +55,7 @@ const originRoadmap: Roadmap = {
 };
 
 class RoadmapPortStub implements CourseRoadmapClonePort {
+  getRoadmapCalls = 0;
   readonly created: {
     cohortId: string;
     sectionId: string;
@@ -64,6 +65,7 @@ class RoadmapPortStub implements CourseRoadmapClonePort {
   readonly connections: { cohortId: string; originId: string; destinationId: string }[] = [];
 
   getRoadmap(): ReturnType<CourseRoadmapClonePort['getRoadmap']> {
+    this.getRoadmapCalls += 1;
     return of(originRoadmap);
   }
 
@@ -193,5 +195,24 @@ describe('cloneCourseRoadmap', () => {
         sourceDestinationNodeId: 'challenge-origin',
       },
     ]);
+  });
+
+  it('replays the snapshot captured before the course clone without reading the origin again', async () => {
+    const port = new RoadmapPortStub();
+
+    await firstValueFrom(
+      cloneCourseRoadmap(
+        port,
+        {
+          originCohortId: 'origin',
+          destinationCohortId: 'destination',
+          sectionIds: new Map([['section-origin', 'section-destination']]),
+          materialIds: new Map([['material-origin', 'material-destination']]),
+        },
+        originRoadmap,
+      ),
+    );
+
+    expect(port.getRoadmapCalls).toBe(0);
   });
 });

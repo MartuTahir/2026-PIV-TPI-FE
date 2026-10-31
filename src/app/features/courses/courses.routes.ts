@@ -19,6 +19,7 @@ import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-lay
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
+import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
@@ -33,7 +34,7 @@ const titleOf = (key: string) => (): string => inject(I18nPort).t(key);
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent },
+  { path: '', component: CourseListPageComponent, providers: ROADMAP_DATA_PROVIDERS },
   {
     path: 'access-denied',
     title: titleOf('courses.accessDenied.title'),
@@ -638,6 +639,7 @@ export const COURSES_ROUTES: Routes = [
         path: 'settings',
         title: () => inject(I18nPort).t('courses.nav.settings'),
         canActivate: [cohortProfessorGuard],
+        providers: ROADMAP_DATA_PROVIDERS,
         children: [
           {
             path: '',
