@@ -13493,7 +13493,16 @@
         "formats": "Formatos",
         "reports": "Período dos relatórios",
         "gitLink": "Vinculação de repositórios",
-        "trustedDevices": "Dispositivos confiáveis"
+        "trustedDevices": "Dispositivos confiáveis",
+        "descriptions": {
+          "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
+          "organizationGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
+          "gitLink": "Defina se vincular um provedor de repositórios é obrigatório durante o onboarding.",
+          "trustedDevices": "Defina quantos dispositivos confiáveis cada usuário pode ter; com 0 a função é desativada.",
+          "region": "Configure o idioma padrão e o fuso horário da plataforma.",
+          "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
+          "reports": "Configure o intervalo de dias exibido por padrão nos relatórios."
+        }
       },
       "fields": {
         "organizationLogo": {
@@ -13608,6 +13617,9 @@
         "globalGit": "Conexão com o GitHub",
         "globalGitLinked": "Vinculada",
         "globalGitUnlinked": "Não vinculada",
+        "brandCaption": "Plataforma educacional",
+        "faviconTab": "Aba do navegador",
+        "description": "É assim que a configuração será exibida na plataforma.",
         "organizationGit": "Conexão com o GitHub",
         "organizationGitLinked": "Vinculada",
         "organizationGitUnlinked": "Não vinculada"
