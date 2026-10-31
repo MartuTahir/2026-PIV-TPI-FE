@@ -336,22 +336,18 @@ describe('RectifyAnswersPageComponent', () => {
     });
   });
 
-  it('con apelación muestra solo las apelaciones de este contenido y oculta lo demás', () => {
+  it('con apelación pide las apelaciones de todas las versiones del desafío y oculta lo demás', () => {
     const pending = signal<PendingAppeal[]>([
       appeal({ appealId: 'ap-here', contentId: 'content-1' }),
-      appeal({ appealId: 'ap-elsewhere', contentId: 'content-9' }),
     ]);
-    TestBed.overrideProvider(AppealQueueService, {
-      useValue: {
-        pending: {
-          value: pending,
-          hasValue: () => pending() !== undefined,
-          isLoading: signal(false),
-          error: signal(undefined),
-        },
-        reload: vi.fn(),
-      },
-    });
+    const pendingOf = vi.fn((_challengeId: () => string | undefined) => ({
+      value: pending,
+      hasValue: () => pending() !== undefined,
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn(),
+    }));
+    TestBed.overrideProvider(AppealQueueService, { useValue: { pending: pendingOf } });
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1', status: 'appealed' }));
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
@@ -363,7 +359,7 @@ describe('RectifyAnswersPageComponent', () => {
       .queryAll(By.directive(GenericSelect))
       .map(element => (element.componentInstance as GenericSelect).label());
     expect(labels).toEqual(['Estado']);
-    expect(host.innerHTML).not.toContain('ap-elsewhere');
+    expect(pendingOf.mock.calls[0]?.[0]()).toBe('challenge-1');
   });
 
   it('ignora parámetros inválidos y reacciona al historial de navegación', () => {

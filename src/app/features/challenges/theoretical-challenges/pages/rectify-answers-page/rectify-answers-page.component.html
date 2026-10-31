@@ -92,7 +92,7 @@
         />
       </div>
       @if (status() === 'appealed') {
-        <app-appeal-queue-page [contentIds]="contentIds()" />
+        <app-appeal-queue-page [challengeId]="challengeId()" />
       } @else {
         <div class="actions-bar">
           <p role="status" aria-live="polite" aria-atomic="true">

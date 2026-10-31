@@ -99,22 +99,15 @@ export class AppealQueuePageComponent {
   protected readonly service = inject(AppealQueueService);
 
   /**
-   * Narrows the inbox to the contents of one challenge (all its versions), when the page embeds it
-   * (the rectify screen); undefined shows all.
+   * Narrows the inbox to every version of one challenge, when the page embeds it (the rectify
+   * screen); undefined shows the whole course.
    */
-  readonly contentIds = input<readonly string[] | undefined>();
+  readonly challengeId = input<string | undefined>();
 
-  protected readonly pending = this.service.pending;
-  protected readonly items = computed(() => {
-    const contentIds = this.contentIds();
-    const all = this.pending.hasValue() ? (this.pending.value() ?? []) : [];
-    return contentIds ? all.filter(appeal => contentIds.includes(appeal.contentId)) : all;
-  });
-
-  constructor() {
-    // The list lives in root and outlives the page: read it again on every visit.
-    this.service.reload();
-  }
+  protected readonly pending = this.service.pending(this.challengeId);
+  protected readonly items = computed(() =>
+    this.pending.hasValue() ? (this.pending.value() ?? []) : [],
+  );
 
   protected readonly countLabel = computed(() => {
     this.i18n.lang();
@@ -229,7 +222,7 @@ export class AppealQueuePageComponent {
               : 'teacherAppeals.resolvedUpheld',
           );
           this.forget(id);
-          this.service.reload();
+          this.pending.reload();
         },
         error: (error: unknown) => {
           this.resolving.set(null);
@@ -238,7 +231,7 @@ export class AppealQueuePageComponent {
           if (errorCode(error) === 'THEORY_APPEAL_ALREADY_RESOLVED' || errorStatus(error) === 404) {
             this.stale.set(true);
             this.forget(id);
-            this.service.reload();
+            this.pending.reload();
             return;
           }
           this.failed.set(true);

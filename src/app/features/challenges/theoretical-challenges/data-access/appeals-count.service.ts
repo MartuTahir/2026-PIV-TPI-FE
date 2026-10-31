@@ -29,7 +29,7 @@ export class AppealsCountService {
       return id
         ? {
             url: APPEALS_COUNT_PATH,
-            params: { challengeId: id, ...(cohortId?.() ? { cohortId: cohortId()! } : {}) },
+            params: { challenge_id: id, ...(cohortId?.() ? { cohortId: cohortId()! } : {}) },
             context: inlineErrors(),
           }
         : undefined;

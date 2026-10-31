@@ -61,10 +61,11 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.challenges,
     this.challengeId,
   );
-  readonly contentId = this.contentResources.contentId;
+  /** Some version has a quiz: the current one may have none and an older one still has appeals. */
+  readonly hasQuiz = computed(() => (this.contentResources.contentIds()?.length ?? 0) > 0);
   // Counted per challenge, so the appeals of every version add up; without a quiz there is none.
   readonly appealsResource = this.appealsService.resource(
-    () => (this.contentId() ? this.challengeId() : undefined),
+    () => (this.hasQuiz() ? this.challengeId() : undefined),
     () => this.context()?.cohortId,
   );
 
@@ -86,7 +87,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
 
   readonly appealsValue = computed<string | number>(() => {
     if (this.isAppealsLoading()) return '—';
-    if (this.hasAppealsError() || !this.contentId()) return '—';
+    if (this.hasAppealsError() || !this.hasQuiz()) return '—';
     return this.appealsCount() ?? '—';
   });
 
@@ -101,7 +102,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     if (this.hasAppealsError()) {
       return this.i18n.t('submissionTracking.appealsError');
     }
-    if (!this.contentId()) {
+    if (!this.hasQuiz()) {
       return this.i18n.t('submissionTracking.appealsNoContent');
     }
     return this.i18n.t('submissionTracking.appealsTooltip');
