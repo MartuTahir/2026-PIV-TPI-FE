@@ -50,6 +50,7 @@ import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-fo
 import { Forum, UpdateForumRequest, VoteValue } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { ActiveFilter, activeFilters, statusOfQuery } from '../../data-access/feed-filters';
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
@@ -210,6 +211,7 @@ export class CommunityPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    bindCohortCrumb();
     afterNextRender(() => {
       // jsdom and old browsers: keep the wide layout.
       if (typeof ResizeObserver === 'undefined') return;
