@@ -86,6 +86,10 @@ export class StaffInvitationService {
   }
 
   resendOtp(token: string): Observable<unknown> {
-    return this.http.post<unknown>(API.staffInvitationResendOtp, { token });
+    return this.http.post<unknown>(
+      API.staffInvitationResendOtp,
+      { token },
+      { context: inlineErrors() },
+    );
   }
 }

@@ -15,6 +15,7 @@ import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
 import { SubjectsPageComponent } from './pages/subjects-page/subjects-page.component';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -425,6 +426,24 @@ describe('COURSES_ROUTES', () => {
       'runs/:runId',
       'rubrics/:versionId',
       'golden-sets/:versionId',
+    ]);
+  });
+
+  it('asks before leaving a calibration editor with unsaved edits, not its lists', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+    const calibration = settings?.children?.find(child => child.path === 'calibration');
+    const at = (path: string): Route | undefined =>
+      calibration?.children?.find(child => child.path === path);
+
+    const packs = at('rubric-packs')?.children ?? [];
+    expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
+      leaveConfirmationGuard,
+    ]);
+    expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
+    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([leaveConfirmationGuard]);
+    const goldenSet = at('golden-sets/:versionId')?.children ?? [];
+    expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
+      leaveConfirmationGuard,
     ]);
   });
 

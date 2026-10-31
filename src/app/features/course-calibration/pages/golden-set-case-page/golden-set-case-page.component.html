@@ -202,6 +202,10 @@
 
     @if (editable()) {
       <div class="actions">
+        <!-- Back to the version; the route guard asks first when the case has unsaved edits. -->
+        <a genericButton variant="ghost" [routerLink]="goldenSetHref()">
+          {{ 'courses.calibration.cancel' | t }}
+        </a>
         <generic-button variant="primary" [disabled]="saving()" (click)="save()">
           {{
             (saving()
@@ -213,4 +217,15 @@
       </div>
     }
   }
+
+  <generic-confirm-modal
+    [(open)]="leaving"
+    [title]="'courses.calibration.leave.title' | t"
+    [message]="'courses.calibration.leave.body' | t"
+    [confirmLabel]="'courses.calibration.leave.confirm' | t"
+    [cancelLabel]="'courses.calibration.leave.stay' | t"
+    destructive
+    (confirmed)="leavePage()"
+    (cancelled)="stayOnPage()"
+  />
 </section>

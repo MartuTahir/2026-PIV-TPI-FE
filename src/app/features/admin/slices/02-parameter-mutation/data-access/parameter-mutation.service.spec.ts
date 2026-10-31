@@ -9,6 +9,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import {
   caseConverterInterceptor,
   SKIP_CASE_CONVERSION,
@@ -91,6 +92,8 @@ describe('ParameterMutationService', () => {
     service.update('PAR-13', { value: 5, reason: 'Ajuste' }).subscribe();
 
     expect(httpService.putOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The edit drawer and the settings field explain a failure themselves.
+    expect(httpService.putOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('propagates 409 Conflict when a version conflict occurs', () => {

@@ -11,7 +11,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -52,6 +52,9 @@ describe('AdminDashboardsPageComponent', () => {
   // A fresh fake per test: a test that makes a read fail must not leak into the next one.
   const createFakeDashboardsService = (): FakeDashboardsService => ({
     courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
+    hasAccountingSource: true,
+    explainCourseFailures: vi.fn(),
+    retryCourses: vi.fn(),
     getCourseMetrics: (): Observable<CourseMetricsData> =>
       of<CourseMetricsData>({
         totalCourses: 5,
@@ -118,6 +121,7 @@ describe('AdminDashboardsPageComponent', () => {
     catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
     fakeDashboardsService = createFakeDashboardsService();
     fakeDashboardsService.courseCatalogState = catalogStateSignal;
+    fakeDashboardsService.hasAccountingSource = true;
 
     await TestBed.configureTestingModule({
       imports: [AdminDashboardsPageComponent],
@@ -315,6 +319,35 @@ describe('AdminDashboardsPageComponent', () => {
 
     const errorContainer = host.querySelector<HTMLElement>('[data-testid="courses-error"]');
     expect(errorContainer).not.toBeNull();
+  });
+
+  it('hides the accounting tab while there is no real accounting source', (): void => {
+    fakeDashboardsService.hasAccountingSource = false;
+    const withoutSource = TestBed.createComponent(AdminDashboardsPageComponent);
+    withoutSource.detectChanges();
+
+    expect(withoutSource.componentInstance.tabs().map(tab => tab.id)).toEqual(['courses', 'users']);
+    withoutSource.componentInstance.onTabSelected('accounting');
+    expect(withoutSource.componentInstance.selectedTab()).toBe('courses');
+    withoutSource.detectChanges();
+    expect(
+      (withoutSource.nativeElement as HTMLElement).querySelector(
+        '#admin-dashboards-panel-accounting',
+      ),
+    ).toBeNull();
+  });
+
+  it('explains a failed course read itself, with a retry, and keeps the toast out', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fakeDashboardsService.explainCourseFailures).toHaveBeenCalled();
+    catalogStateSignal.set('error');
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="courses-error"] generic-button button')
+      ?.click();
+
+    expect(fakeDashboardsService.retryCourses).toHaveBeenCalledTimes(1);
   });
 
   it('renders danger callout when user metrics fail to load', (): void => {

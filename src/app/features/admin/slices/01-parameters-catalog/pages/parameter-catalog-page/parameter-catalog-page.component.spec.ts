@@ -54,7 +54,13 @@ function stubResource<T>(state: {
   const resourceLoading = signal(state.isLoading ?? false);
   const resourceError = signal<unknown>(state.error);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => resourceValue(),
+    // As a real httpResource: value() throws while the resource is in error and not reloading.
+    value: (): T | undefined => {
+      if (fake.error() && !resourceLoading()) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return resourceValue();
+    },
     isLoading: (): boolean => resourceLoading(),
     status: (): string =>
       resourceError()
@@ -653,13 +659,32 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toContain('PAR-01');
   });
 
-  it('should show the value of external parameters that are enabled', async () => {
+  it('should list a reference parameter the registry lacks without passing its default as its value', async () => {
     await createFixture();
+
+    expect(rowOf('PAR-03')?.querySelector('app-parameter-value')).toBeNull();
+    expect(rowOf('PAR-03')?.textContent).toContain('Sin valor en el registro');
+    expect(rowOf('PAR-03')?.textContent).not.toContain('100');
+  });
+
+  it('should show the value of a reference parameter once the registry holds it', async () => {
+    await createFixture({
+      value: [
+        ...apiParameters,
+        {
+          key: 'PAR-03',
+          value: { mandatory: 120, optional: 60 },
+          version: 4,
+          status: 'CONFIRMED',
+        },
+      ],
+    });
 
     const value = rowOf('PAR-03')?.querySelector('app-parameter-value');
     expect(
       Array.from(value?.querySelectorAll('dt') ?? [], term => term.textContent?.trim()),
     ).toEqual(['Obligatorio', 'Opcional']);
+    expect(rowOf('PAR-03')?.textContent).not.toContain('Sin valor en el registro');
   });
 
   it('should not show the value type nor the consumers', async () => {
@@ -755,6 +780,18 @@ describe('ParameterCatalogPageComponent', () => {
     element().querySelector<HTMLElement>('.error-state generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);
+  });
+
+  it('should show the error branch, with nothing to export, when a loaded catalog fails to reload', async () => {
+    await createFixture();
+    expect(element().querySelector('.page-head generic-dropdown')).not.toBeNull();
+
+    resource.setError(new Error('boom'));
+    fixture.detectChanges();
+
+    expect(element().querySelector('.error-state generic-callout')).not.toBeNull();
+    expect(element().querySelector('generic-table')).toBeNull();
+    expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
   });
 
   it('should keep the edit button disabled for a non-admin role', async () => {
@@ -866,14 +903,28 @@ describe('ParameterCatalogPageComponent', () => {
     });
   });
 
-  it('should open the modal for an enabled parameter that was previously external', async () => {
+  it('should not edit a reference parameter the registry does not hold yet', async () => {
     await createFixture();
 
-    fixture.componentInstance.openEditModal(EXTERNAL_PARAMETERS[0]);
+    expect(fixture.componentInstance.openEditModal(EXTERNAL_PARAMETERS[0])).toBe(false);
+    fixture.detectChanges();
+
+    expect(modal()).toBeNull();
+    pickAction(EXTERNAL_PARAMETERS[0].key, 'Editar');
+    fixture.detectChanges();
+    expect(modal()).toBeNull();
+  });
+
+  it('should open the modal for a reference parameter the registry already holds', async () => {
+    const stored = { ...EXTERNAL_PARAMETERS[0], version: 5 };
+    await createFixture({ value: [...apiParameters, stored] });
+
+    fixture.componentInstance.openEditModal(stored);
     fixture.detectChanges();
 
     expect(modal()).not.toBeNull();
     expect(modal()?.parameter().key).toBe(EXTERNAL_PARAMETERS[0].key);
+    expect(modal()?.parameter().version).toBe(5);
   });
 
   it('should close the modal when it emits cancelled', async () => {

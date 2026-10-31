@@ -21,6 +21,7 @@ import {
 
 import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { valueOr } from '../../../../core/http';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -89,18 +90,6 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
           </div>
         }
       </header>
-
-      @if (operationError()) {
-        <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout
-            tone="danger"
-            [live]="false"
-            [title]="'iaGovernance.alerts.errors.markAsReadTitle' | t"
-          >
-            <p>{{ operationError() }}</p>
-          </generic-callout>
-        </div>
-      }
 
       @if (alertsResource.isLoading()) {
         <div class="state-container" role="status" aria-live="polite">
@@ -282,10 +271,6 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
         align-items: center;
       }
 
-      .error-banner-container {
-        padding: 0;
-      }
-
       .callout-actions {
         margin-top: 0.75rem;
       }
@@ -391,9 +376,6 @@ export class GovernanceAlertsPageComponent {
   /** Course filter, admins only; null means "every course I may see". */
   readonly courseFilter = signal<string | null>(null);
 
-  /** Error of the last mark-as-read command, shown as a banner. */
-  readonly operationError = signal<string | null>(null);
-
   /** Alerts visible to the caller, re-fetched whenever page or filter change. */
   readonly alertsResource = this.governanceService.alertsResource(() => ({
     page: this.page(),
@@ -401,20 +383,26 @@ export class GovernanceAlertsPageComponent {
     courseId: this.courseFilter(),
   }));
 
+  /**
+   * The page the backend returned; none while the read failed. value() throws then, and the
+   * effects below read it: the error callout is what shows the failure.
+   */
+  private readonly response = computed(() => valueOr(this.alertsResource, undefined));
+
   /** Alerts in the current page. */
-  readonly alerts = computed<IaGovernanceAlert[]>(() => this.alertsResource.value()?.items ?? []);
+  readonly alerts = computed<IaGovernanceAlert[]>(() => this.response()?.items ?? []);
 
   /** Total number of alerts visible to the caller. */
-  readonly total = computed(() => this.alertsResource.value()?.total ?? 0);
+  readonly total = computed(() => this.response()?.total ?? 0);
 
   /** Total number of pages; at least one, so the status never reads "de 0". */
-  readonly totalPages = computed(() => Math.max(this.alertsResource.value()?.totalPages ?? 0, 1));
+  readonly totalPages = computed(() => Math.max(this.response()?.totalPages ?? 0, 1));
 
   /** Zero-based index of the last page the backend reports. */
   readonly lastPage = computed(() => this.totalPages() - 1);
 
   /** Whether another page follows the current one. */
-  readonly hasNext = computed(() => this.alertsResource.value()?.hasNext ?? false);
+  readonly hasNext = computed(() => this.response()?.hasNext ?? false);
 
   private readonly errorStatus = computed(() => {
     const error: unknown = this.alertsResource.error();
@@ -453,7 +441,7 @@ export class GovernanceAlertsPageComponent {
     // When alerts are resolved elsewhere the total can shrink below the page on screen, which
     // would leave an empty page; go back to the last page that still has alerts.
     effect(() => {
-      if (this.alertsResource.isLoading() || this.alertsResource.value() === undefined) return;
+      if (this.alertsResource.isLoading() || this.response() === undefined) return;
       const lastPage = this.lastPage();
       if (this.page() > lastPage) this.page.set(lastPage);
     });
@@ -523,7 +511,6 @@ export class GovernanceAlertsPageComponent {
 
   /** Retries the query after a network or API failure. */
   onRetry(): void {
-    this.operationError.set(null);
     this.alertsResource.reload();
   }
 
@@ -535,20 +522,13 @@ export class GovernanceAlertsPageComponent {
    */
   private markAsRead(alert: IaGovernanceAlert): void {
     this.governanceService.markAlertAsRead(alert.id).subscribe({
-      next: () => {
-        this.operationError.set(null);
-        this.alertsResource.reload();
-      },
+      next: () => this.alertsResource.reload(),
       error: (error: unknown) => {
-        // The service skips the global toast: this toast is the only one, and it stays visible
-        // after onOpenConsole navigates away from the banner.
-        const message = userErrorMessage(
-          error,
-          this.i18n,
-          this.i18n.t('iaGovernance.alerts.errors.markAsRead'),
+        // A one-off action: its failure is one toast. The service skips the global one so this
+        // toast can say what failed, and it stays visible after onOpenConsole navigates away.
+        this.toast.error(
+          userErrorMessage(error, this.i18n, this.i18n.t('iaGovernance.alerts.errors.markAsRead')),
         );
-        this.operationError.set(message);
-        this.toast.error(message);
       },
     });
   }
