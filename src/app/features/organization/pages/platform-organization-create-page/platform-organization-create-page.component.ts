@@ -1,28 +1,14 @@
-import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Injector,
-  afterNextRender,
-  computed,
-  effect,
-  inject,
-  signal,
-  viewChildren,
-} from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericCard,
-  GenericDisclosure,
-  GenericInput,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericCard, GenericInput } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 import { OrganizationBrandPreviewComponent } from '../../ui/organization-brand-preview/organization-brand-preview.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
 import {
@@ -39,16 +25,16 @@ import {
   normalizeAllowedEmailDomain,
   parseAllowedEmailDomains,
 } from '../../data-access/organization-domains.models';
-import {
-  CreatePlatformOrganizationRequest,
-  PlatformOrganization,
-} from '../../data-access/platform-organizations.models';
+import { CreatePlatformOrganizationRequest } from '../../data-access/platform-organizations.models';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same rule as `PlatformOrganizationCreateRequest.slug` in Users: lowercase, 3 to 40 characters. */
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{2,39}$/;
 const NAME_MAX_LENGTH = 160;
+const EMAIL_MAX_LENGTH = 255;
+/** Users accepts at most 100 allowed domains. */
+const DOMAINS_MAX_COUNT = 100;
 
 /** Platform form for creating an organization and issuing its first administrator invitation. */
 @Component({
@@ -56,13 +42,12 @@ const NAME_MAX_LENGTH = 160;
   standalone: true,
   imports: [
     AllowedDomainListComponent,
-    DatePipe,
     GenericButton,
     GenericButtonStyle,
-    GenericCallout,
     GenericCard,
-    GenericDisclosure,
     GenericInput,
+    HelpHintBesideTitleDirective,
+    HelpHintComponent,
     OrganizationBrandPreviewComponent,
     PageComponent,
     RouterLink,
@@ -74,39 +59,33 @@ const NAME_MAX_LENGTH = 160;
 })
 export class PlatformOrganizationCreatePageComponent {
   private readonly organizations = inject(PlatformOrganizationsService);
-  private readonly injector = inject(Injector);
-  private readonly fields = viewChildren(GenericInput);
+  private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   readonly slug = signal('');
   readonly name = signal('');
   readonly displayName = signal('');
   readonly logoUrl = signal('');
-  readonly brandExpanded = signal(false);
   readonly initialAdminEmail = signal('');
   readonly allowedDomainDraft = signal('');
   readonly allowedEmailDomains = signal<string[]>([]);
   readonly allowedDomainDraftError = signal<string | null>(null);
   readonly submitted = signal(false);
   readonly loading = signal(false);
-  readonly createdOrganization = signal<PlatformOrganization | null>(null);
-  readonly errorKey = signal<string | null>(null);
   readonly serverFieldErrors = signal<readonly PlatformOrganizationFieldError[]>([]);
 
   protected readonly normalizedSlug = computed(() => this.slug().trim().toLowerCase());
   protected readonly slugErrorText = computed(() => {
-    if (this.submitted()) {
-      const slug = this.normalizedSlug();
-      if (!slug) return 'organization.platform.required';
-      if (!SLUG_PATTERN.test(slug)) return 'organization.platform.slugInvalid';
-    }
+    const slug = this.normalizedSlug();
+    if (!slug) return 'organization.platform.required';
+    if (slug && !SLUG_PATTERN.test(slug)) return 'organization.platform.slugInvalid';
     return this.serverFieldErrorKey('slug');
   });
   protected readonly nameErrorText = computed(() => {
-    if (this.submitted()) {
-      const name = this.name().trim();
-      if (!name) return 'organization.platform.required';
-      if (name.length > NAME_MAX_LENGTH) return 'organization.platform.nameTooLong';
-    }
+    const name = this.name().trim();
+    if (!name) return 'organization.platform.required';
+    if (name.length > NAME_MAX_LENGTH) return 'organization.platform.nameTooLong';
     return this.serverFieldErrorKey('name');
   });
   protected readonly displayNameErrorText = computed(() => {
@@ -121,39 +100,19 @@ export class PlatformOrganizationCreatePageComponent {
     if (problem) return 'organization.platform.brand.logoUrlInvalid';
     return this.serverFieldErrorKey('logoUrl');
   });
-  private readonly revealBrandErrors = effect(() => {
-    const submitted = this.submitted();
-    // Each submit resets these errors even when the local validation message is unchanged.
-    const serverErrors = this.serverFieldErrors();
-    if (this.displayNameErrorText() || this.logoUrlErrorText()) {
-      this.brandExpanded.set(true);
-      if (
-        submitted ||
-        serverErrors.some(error => error.field === 'displayName' || error.field === 'logoUrl')
-      ) {
-        afterNextRender(
-          () => {
-            if (this.displayNameErrorText() || this.logoUrlErrorText()) {
-              this.fields()
-                .find(field => field.error())
-                ?.focus();
-            }
-          },
-          { injector: this.injector },
-        );
-      }
-    }
-  });
   /** Brand preview inputs: only a valid https logo is previewed. */
   protected readonly previewName = computed(() => this.displayName().trim() || this.name().trim());
   protected readonly previewLogoUrl = computed(() =>
     logoUrlProblem(this.logoUrl()) ? '' : this.logoUrl().trim(),
   );
   protected readonly emailError = computed(() => {
-    if (!this.submitted()) return false;
-    return !EMAIL_PATTERN.test(this.initialAdminEmail().trim());
+    const email = this.initialAdminEmail().trim();
+    return email ? !EMAIL_PATTERN.test(email) : true;
   });
   protected readonly emailErrorText = computed(() => {
+    if (this.initialAdminEmail().trim().length > EMAIL_MAX_LENGTH) {
+      return 'organization.platform.emailTooLong';
+    }
     if (this.emailError()) {
       return this.initialAdminEmail().trim()
         ? 'organization.platform.emailInvalid'
@@ -167,9 +126,17 @@ export class PlatformOrganizationCreatePageComponent {
   protected readonly allowedDomains = computed(() =>
     parseAllowedEmailDomains(this.allowedEmailDomains()),
   );
+  /** A domain typed in the entry that is not valid yet, reported while typing. */
+  protected readonly domainDraftProblem = computed(() => {
+    const draft = this.allowedDomainDraft().trim();
+    return draft && normalizeAllowedEmailDomain(draft) === null
+      ? 'organization.platform.allowedDomainsInvalid'
+      : '';
+  });
   protected readonly allowedDomainsError = computed(
     () =>
       this.allowedDomainDraftError() ??
+      (this.domainDraftProblem() || null) ??
       (this.serverFieldErrorKey('allowedEmailDomains') || null) ??
       (this.submitted() &&
       (this.allowedDomains().invalid.length > 0 || this.allowedDomains().duplicates.length > 0)
@@ -197,12 +164,33 @@ export class PlatformOrganizationCreatePageComponent {
       !this.displayNameErrorText() &&
       !this.logoUrlErrorText() &&
       EMAIL_PATTERN.test(this.initialAdminEmail().trim()) &&
+      this.initialAdminEmail().trim().length <= EMAIL_MAX_LENGTH &&
+      this.allowedEmailDomains().length <= DOMAINS_MAX_COUNT &&
       this.allowedDomains().invalid.length === 0 &&
       this.allowedDomains().duplicates.length === 0 &&
       !this.allowedDomainDraft().trim() &&
       !this.allowedDomainsError() &&
       !this.initialAdminDomainMismatch(),
   );
+
+  constructor() {
+    // The parent crumb carries the same name as the list screen it comes from.
+    inject(BreadcrumbService).bindPageCrumbs(
+      () => [{ label: this.i18n.t('organization.platform.title'), path: '/platform' }],
+      'before',
+    );
+  }
+
+  private readonly touchedFields = signal<readonly string[]>([]);
+
+  /** A field reports its error once it was left, or after the first save attempt. */
+  protected shows(field: string): boolean {
+    return this.submitted() || this.touchedFields().includes(field);
+  }
+
+  protected touch(field: string): void {
+    if (!this.touchedFields().includes(field)) this.touchedFields.update(list => [...list, field]);
+  }
 
   /** The identifier is always lowercase, as the backend only accepts `[a-z0-9-]`. */
   protected updateSlug(value: string): void {
@@ -237,6 +225,7 @@ export class PlatformOrganizationCreatePageComponent {
 
   protected addAllowedDomain(event?: Event): void {
     event?.preventDefault();
+    this.touch('allowedEmailDomain');
     this.allowedDomainDraftError.set(null);
     const domain = normalizeAllowedEmailDomain(this.allowedDomainDraft());
     if (!domain) {
@@ -245,6 +234,10 @@ export class PlatformOrganizationCreatePageComponent {
     }
     if (this.allowedEmailDomains().includes(domain)) {
       this.allowedDomainDraftError.set('organization.platform.allowedDomainsDuplicate');
+      return;
+    }
+    if (this.allowedEmailDomains().length >= DOMAINS_MAX_COUNT) {
+      this.allowedDomainDraftError.set('organization.platform.allowedDomainsTooMany');
       return;
     }
     this.allowedEmailDomains.update(domains => [...domains, domain]);
@@ -260,7 +253,6 @@ export class PlatformOrganizationCreatePageComponent {
 
   protected submit(): void {
     this.submitted.set(true);
-    this.errorKey.set(null);
     this.serverFieldErrors.set([]);
     if (this.allowedDomainDraft().trim()) this.addAllowedDomain();
     if (!this.isValid() || this.loading()) return;
@@ -278,12 +270,17 @@ export class PlatformOrganizationCreatePageComponent {
     this.organizations.create(request).subscribe({
       next: organization => {
         this.loading.set(false);
-        this.createdOrganization.set(organization);
+        this.toast.success(
+          this.i18n.t('organization.platform.createSuccessDescription', {
+            name: organization.name,
+          }),
+        );
+        void this.router.navigate(['/platform']);
       },
       error: (error: unknown) => {
         this.loading.set(false);
         this.serverFieldErrors.set(platformOrganizationFieldErrors(error));
-        this.errorKey.set(this.errorMessageKey(error));
+        this.toast.error(this.i18n.t(this.errorMessageKey(error)));
       },
     });
   }

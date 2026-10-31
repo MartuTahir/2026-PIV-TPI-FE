@@ -149,13 +149,13 @@ describe('RosterUploadModalComponent', () => {
       manualResult({
         addedCount: 0,
         rejectedCount: 1,
-        errors: [{ rowNumber: 1, message: 'El legajo ya existe' }],
+        errors: [{ rowNumber: 1, message: 'The student is already enrolled in the cohort' }],
       }),
     );
     component.setChannel('MANUAL');
     fixture.detectChanges();
 
-    expect(text()).toContain('El legajo ya existe');
+    expect(text()).toContain('El estudiante ya está en el curso.');
   });
 
   it('renders the message the page received when the manual request fails', () => {

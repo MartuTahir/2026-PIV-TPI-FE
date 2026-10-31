@@ -29,7 +29,7 @@ export interface AttentionInput {
   sources: readonly SourceIngestionStats[];
   /** Students at high risk in the course the overview is showing. */
   highRiskStudents: number;
-  /** Course the risk figure belongs to, or null when no course is selected. */
+  /** Course the risk figure belongs to, or null for the whole platform. */
   riskCourseId: string | null;
   /** Readable name of a course id; "unnamed course" when omitted, never the id itself. */
   courseName?: (courseId: string) => string;
@@ -127,10 +127,14 @@ export function buildAttentionItems(
         id: 'risk',
         kind: 'risk',
         severity: 'danger',
-        title: t(`${KEYS}.risk.${count === 1 ? 'titleOne' : 'titleMany'}`, { count }),
-        detail: t(`${KEYS}.risk.detail`, {
-          course: input.riskCourseId ? courseName(input.riskCourseId) : '',
-        }),
+        // With no course the figure is the whole platform's, which counts enrollments.
+        title: t(
+          `${KEYS}.risk.${input.riskCourseId ? 'title' : 'titlePlatform'}${count === 1 ? 'One' : 'Many'}`,
+          { count },
+        ),
+        detail: input.riskCourseId
+          ? t(`${KEYS}.risk.detail`, { course: courseName(input.riskCourseId) })
+          : t(`${KEYS}.risk.detailPlatform`),
         action: t(`${KEYS}.risk.action`),
         route: input.riskCourseId
           ? `/admin/reports/teacher/${encodeURIComponent(input.riskCourseId)}`

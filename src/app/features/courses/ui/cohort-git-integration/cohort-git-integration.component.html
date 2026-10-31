@@ -5,7 +5,7 @@
     <generic-spinner [label]="'courses.settingsForm.gitLoading' | t" />
   } @else if (loadFailed()) {
     <generic-callout tone="danger" [title]="'courses.settingsForm.gitLoadError' | t">
-      <p>{{ 'courses.settingsForm.gitLoadError' | t }}</p>
+      <p>{{ 'courses.settingsForm.gitLoadErrorBody' | t }}</p>
       <generic-button action variant="secondary" size="sm" type="button" (click)="retry()">
         {{ 'courses.settingsForm.gitRetry' | t }}
       </generic-button>
@@ -40,13 +40,12 @@
     </div>
   }
 
+  <!-- One link error at a time: the attempt just made wins over the result of a previous one. -->
   @if (linkError(); as errorKey) {
     <generic-callout tone="danger" [title]="'courses.settingsForm.gitResult.error' | t">
       <p>{{ errorKey | t }}</p>
     </generic-callout>
-  }
-
-  @if (result(); as linkResult) {
+  } @else if (result(); as linkResult) {
     @if (linkResult.status === 'error') {
       <generic-callout tone="danger" [title]="'courses.settingsForm.gitResult.error' | t">
         <p>{{ resultErrorKey() | t }}</p>

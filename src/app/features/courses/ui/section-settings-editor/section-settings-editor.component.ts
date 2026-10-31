@@ -20,6 +20,8 @@ import {
   GenericInput,
   GenericMenuItem,
   GenericSelect,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelectOption,
   GenericSwitch,
   GenericTextarea,
@@ -33,6 +35,7 @@ import {
   SectionSettingsRequest,
 } from '../../data-access/section.models';
 import { contentActionItems } from '../section-content-actions/section-content-actions';
+import { findTinyMceOverlayHost } from './tinymce-overlay-host';
 
 /** Longest `description` the backend accepts (`@Size(max = 1000)`); rich HTML goes in `settings.content.html`. */
 export const SECTION_DESCRIPTION_MAX_LENGTH = 1000;
@@ -76,6 +79,7 @@ export interface TinyMceEditorConfig {
   promotion: boolean;
   branding: boolean;
   content_style: string;
+  setup?: (editor: unknown) => void;
   [key: string]: unknown;
 }
 
@@ -89,6 +93,7 @@ export interface TinyMceEditorConfig {
     GenericDisclosure,
     GenericDropdown,
     GenericInput,
+    GenericSegmented,
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
@@ -175,19 +180,46 @@ export interface TinyMceEditorConfig {
               (valueChange)="setContentFormat($event)"
             />
             @if (contentFormat() === 'HTML') {
-              <label class="rich-text-label" for="section-content-editor">
-                {{ 'courses.sectionEditor.content' | t }}
-              </label>
-              <editor
-                id="section-content-editor"
-                licenseKey="gpl"
-                [disabled]="saving()"
-                [init]="editorConfig"
-                [ngModel]="contentHtml()"
-                [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="contentHtml.set($event)"
-              />
-              <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
+              <div class="editor-mode-toolbar">
+                <label class="rich-text-label" for="section-content-editor">
+                  {{ 'courses.sectionEditor.content' | t }}
+                </label>
+                <generic-segmented
+                  size="sm"
+                  [label]="'courses.sectionEditor.editorMode' | t"
+                  [options]="editorModeOptions()"
+                  [value]="editorMode()"
+                  (valueChange)="setEditorMode($event)"
+                />
+              </div>
+              @if (editorMode() === 'code') {
+                <generic-textarea
+                  id="section-content-code-editor"
+                  [label]="'courses.sectionEditor.htmlCode' | t"
+                  [disabled]="saving()"
+                  [value]="contentHtml()"
+                  (valueChange)="contentHtml.set($event)"
+                  [rows]="14"
+                />
+              } @else {
+                <editor
+                  id="section-content-editor"
+                  licenseKey="gpl"
+                  [disabled]="saving()"
+                  [init]="editorConfig"
+                  [ngModel]="contentHtml()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="contentHtml.set($event)"
+                />
+              }
+              <p class="field-help">
+                {{
+                  (editorMode() === 'code'
+                    ? 'courses.sectionEditor.codeHelp'
+                    : 'courses.sectionEditor.descriptionHelp'
+                  ) | t
+                }}
+              </p>
             } @else {
               <generic-textarea
                 id="section-content-editor"
@@ -318,6 +350,14 @@ export interface TinyMceEditorConfig {
       font-size: 0.85rem;
       font-weight: 600;
     }
+    .editor-mode-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 0.25rem;
+      margin-bottom: -0.25rem;
+    }
     .field-help {
       margin-top: 0.25rem;
       color: var(--tpi-text-secondary);
@@ -373,6 +413,19 @@ export class SectionSettingsEditorComponent {
   readonly contentFormat = linkedSignal<SectionContentFormat>(
     () => this.section().settings.content.format ?? 'HTML',
   );
+  readonly editorMode = signal<'visual' | 'code'>('visual');
+  readonly editorModeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'visual', label: this.i18n.t('courses.sectionEditor.modeVisual') },
+      { value: 'code', label: this.i18n.t('courses.sectionEditor.modeCode') },
+    ];
+  });
+  setEditorMode(value: string): void {
+    if (value === 'visual' || value === 'code') {
+      this.editorMode.set(value);
+    }
+  }
   readonly isVisible = linkedSignal(() => this.section().isVisible);
   readonly titleError = signal('');
   readonly descriptionError = signal('');
@@ -440,6 +493,38 @@ export class SectionSettingsEditorComponent {
     height: 380,
     min_height: 300,
     menubar: 'edit view insert format tools table help',
+    setup: (editor: unknown) => {
+      const ed = editor as {
+        on: (event: string, callback: () => void) => void;
+        getElement: () => HTMLElement;
+      };
+      let observer: MutationObserver | null = null;
+      const resolveContainer = (): HTMLElement | null => {
+        const elm = ed.getElement();
+        return elm ? findTinyMceOverlayHost(elm) : null;
+      };
+      const moveAuxToDialog = (): void => {
+        const container = resolveContainer();
+        if (!container) return;
+        document.querySelectorAll<HTMLElement>('.tox-tinymce-aux').forEach(aux => {
+          if (!container.contains(aux)) {
+            container.appendChild(aux);
+          }
+        });
+      };
+      ed.on('init', () => {
+        moveAuxToDialog();
+        observer = new MutationObserver(() => moveAuxToDialog());
+        observer.observe(document.body, { childList: true });
+      });
+      ed.on('OpenWindow', moveAuxToDialog);
+      ed.on('remove', () => {
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+      });
+    },
     plugins: [
       'advlist',
       'anchor',
@@ -474,6 +559,8 @@ export class SectionSettingsEditorComponent {
     paste_data_images: false,
     promotion: false,
     branding: false,
+    extended_valid_elements: 'button[type|class|id|name|value|disabled],span[*],div[*]',
+    custom_elements: 'button',
     content_style:
       'html { background: #121316; } ' +
       'body { background: #121316; color: #f4f4f5; font-family: var(--font-body, system-ui, sans-serif); ' +
@@ -488,9 +575,6 @@ export class SectionSettingsEditorComponent {
 
   setDescription(value: string): void {
     this.description.set(value);
-    if (!this.contentHtml() || this.contentHtml() === this.section().description) {
-      this.contentHtml.set(value);
-    }
   }
 
   setDisplayStyle(value: string): void {
@@ -551,7 +635,7 @@ export class SectionSettingsEditorComponent {
       content: {
         format: this.contentFormat(),
         // Backend accepts empty string for sections without introductory body text (DEFAULT_SECTION_SETTINGS.content.html = '').
-        html: this.contentHtml().trim() || this.description().trim() || '',
+        html: this.contentHtml().trim(),
       },
       presentation: {
         displayStyle: this.displayStyle(),

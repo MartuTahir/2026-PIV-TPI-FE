@@ -55,6 +55,8 @@ describe('IaGovernanceService', () => {
 
     const request = httpStub.lastRequest as HttpResourceRequest;
     expect(request.url).toBe('/notifications/ia-governance/alerts');
+    // The alerts page shows a failed read in its own callout.
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends page and size, and omits the course filter when none is applied', () => {
@@ -86,7 +88,10 @@ describe('IaGovernanceService', () => {
   it('reads the calibration status of the requested course', () => {
     service.calibrationResource(() => 'course-1');
 
-    expect(httpStub.lastRequest).toBe('/notifications/admin/courses/course-1/calibration-status');
+    const request = httpStub.lastRequest as HttpResourceRequest;
+    expect(request.url).toBe('/notifications/admin/courses/course-1/calibration-status');
+    // The page explains every failure itself, the expected 404 included.
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('marks one alert as read on its own sub-resource', () => {

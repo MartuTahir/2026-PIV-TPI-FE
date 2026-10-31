@@ -18,6 +18,7 @@ export type NodeDraftIntent = 'resource' | 'challenge';
 
 /** Fields of a new node the dialog had when the teacher left it. */
 export interface NodeDraftForm {
+  /** Roadmap node name; challenge nodes use the Motor challenge title. */
   readonly title: string;
   readonly description: string;
   readonly url: string;
@@ -46,6 +47,7 @@ export interface NodeWizardDraft {
   readonly sectionId: string;
   readonly nodeType: NodeType;
   readonly position: string;
+  /** Roadmap node name; challenge nodes use the Motor challenge title. */
   readonly name: string;
   readonly description: string;
   readonly contentId: string;
@@ -61,6 +63,7 @@ export interface NodeWizardDraft {
   readonly timeLimitField: string;
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
+  readonly challengeCreatedNotice?: boolean;
 }
 
 /**
@@ -133,13 +136,15 @@ export class NodeDraftStorage {
   }
 
   /**
-   * Courses section a still valid draft waits in, without taking it: the course page opens that
-   * section so its node editor mounts and takes the draft.
+   * Sections a still valid draft waits in, without taking it: the course page opens the one it
+   * shows so its node editor mounts and takes the draft. A unit of its own roadmap has no Courses
+   * section (or a linked one with another id): its card carries the roadmap unit id.
    * @param now epoch millis, for the expiry
    */
-  waitingCourseSectionId(now = Date.now()): string | null {
+  waitingSectionIds(now = Date.now()): string[] {
     const draft = this.read();
-    return draft && now - draft.savedAt <= NODE_DRAFT_TTL_MS ? draft.courseSectionId : null;
+    if (!draft || now - draft.savedAt > NODE_DRAFT_TTL_MS) return [];
+    return [draft.courseSectionId, draft.unitId].filter(Boolean);
   }
 
   /** Forgets the waiting draft. */

@@ -194,9 +194,9 @@ describe('auction-manage-view', () => {
           ['canOpenNow', 'canSchedule', 'canEdit', 'canDiscard', 'canCancel'] as const
         ).filter(action => view[action]);
       };
-      // "Open now" stays off while tpi-market has no endpoint for it.
-      expect(AUCTION_OPEN_NOW_AVAILABLE).toBe(false);
-      expect(actions('DRAFT')).toEqual(['canSchedule', 'canEdit', 'canDiscard']);
+      // tpi-market opens a draft right away (`POST /{id}/open`), so a draft offers it.
+      expect(AUCTION_OPEN_NOW_AVAILABLE).toBe(true);
+      expect(actions('DRAFT')).toEqual(['canOpenNow', 'canSchedule', 'canEdit', 'canDiscard']);
       expect(actions('SCHEDULED')).toEqual(['canEdit', 'canCancel']);
       expect(actions('OPEN')).toEqual(['canCancel']);
       expect(actions('CLOSED')).toEqual([]);
@@ -207,17 +207,18 @@ describe('auction-manage-view', () => {
       const of = (status: AuctionListItem['status'], readOnly = false): object =>
         auctionActionsFor(toAuctionCardView(i18n, auction({ status })), readOnly);
 
-      expect(of('DRAFT')).toEqual({ buttons: ['schedule'], menu: ['edit', 'discard'] });
+      // "Abrir ahora" comes first, before "Programar".
+      expect(of('DRAFT')).toEqual({ buttons: ['openNow', 'schedule'], menu: ['edit', 'discard'] });
       expect(of('SCHEDULED')).toEqual({ buttons: ['detail', 'cancel'], menu: [] });
       expect(of('OPEN')).toEqual({ buttons: ['detail', 'cancel'], menu: [] });
       expect(of('CLOSED')).toEqual({ buttons: ['detail'], menu: [] });
       expect(of('CANCELLED')).toEqual({ buttons: ['detail'], menu: [] });
       // A read-only professor only opens the detail, even of a draft.
       expect(of('DRAFT', true)).toEqual({ buttons: ['detail'], menu: [] });
-      // Once tpi-market can open a draft right away, "Abrir ahora" comes first.
+      // A draft that cannot open now (the flag off) keeps only "Programar".
       expect(
-        auctionActionsFor({ canOpenNow: true, canSchedule: true, canCancel: false }, false),
-      ).toEqual({ buttons: ['openNow', 'schedule'], menu: ['edit', 'discard'] });
+        auctionActionsFor({ canOpenNow: false, canSchedule: true, canCancel: false }, false),
+      ).toEqual({ buttons: ['schedule'], menu: ['edit', 'discard'] });
     });
 
     it('names the menu entries, the discard one as destructive', () => {

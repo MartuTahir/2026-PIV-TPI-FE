@@ -62,7 +62,10 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.challengeId,
   );
   readonly contentId = this.contentResources.contentId;
-  readonly appealsResource = this.appealsService.resource(this.contentId);
+  readonly appealsResource = this.appealsService.resource(
+    this.contentId,
+    () => this.context()?.cohortId,
+  );
 
   readonly appealsCount = computed(() => this.appealsResource.value()?.pending);
 
@@ -142,6 +145,15 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         state: { studentName },
       },
     );
+  }
+
+  /** The integrity alerts of this challenge in this course: the review reads both from its URL. */
+  openIntegrity(): void {
+    const context = this.context();
+    if (context)
+      void this.rectificationRouter.navigate(['/challenges/theoretical/integrity'], {
+        queryParams: { cohortId: context.cohortId, challengeId: context.challengeId },
+      });
   }
 
   rectify(): void {

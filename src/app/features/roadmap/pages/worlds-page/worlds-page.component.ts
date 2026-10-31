@@ -470,8 +470,9 @@ export class WorldsPageComponent implements OnDestroy {
   /** Query of a unit route: the active roadmap (it changes with the selector) and the group. */
   protected unitQuery(): { roadmap?: string; group?: string } | undefined {
     const roadmap = this.activeRoadmapId();
-    if (!roadmap && !this.groupId) return undefined;
-    return { ...(roadmap ? { roadmap } : {}), ...(this.groupId ? { group: this.groupId } : {}) };
+    const group = this.store.selectedGroupId();
+    if (!roadmap && !group) return undefined;
+    return { ...(roadmap ? { roadmap } : {}), ...(group ? { group } : {}) };
   }
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();

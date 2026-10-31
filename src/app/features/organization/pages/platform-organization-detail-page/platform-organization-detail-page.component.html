@@ -1,54 +1,54 @@
-<section class="page" aria-labelledby="organization-detail-title">
-  <header class="page-header">
-    <a genericButton variant="ghost" size="sm" routerLink="/platform">
-      {{ 'organization.platform.backToList' | t }}
-    </a>
-    <div class="identity-row">
-      <div class="identity-copy">
-        @if (organization.value(); as organizationValue) {
-          <div class="title-row">
-            <h1 id="organization-detail-title">{{ organizationValue.name }}</h1>
-            <generic-badge [tone]="statusTone(organizationValue.status)">
-              {{ statusLabel(organizationValue.status) }}
-            </generic-badge>
-          </div>
-          <p class="slug">
-            {{ 'organization.platform.table.slug' | t }}: {{ organizationValue.slug }}
-          </p>
-        } @else {
-          <h1 id="organization-detail-title">{{ 'organization.platform.detailTitle' | t }}</h1>
+<app-page
+  [title]="organization.value()?.name ?? ('organization.platform.detailTitle' | t)"
+  [backLink]="'/platform'"
+  [backLabel]="'organization.platform.backToList' | t"
+>
+  @if (organization.value(); as organizationValue) {
+    <div actions class="header-actions">
+      <code class="slug">{{ organizationValue.slug }}</code>
+      <generic-badge [tone]="statusTone(organizationValue.status)">
+        {{ statusLabel(organizationValue.status) }}
+      </generic-badge>
+      @if (editing()) {
+        <generic-button variant="ghost" [disabled]="saving()" (click)="cancelEdit()">
+          {{ 'common.actions.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="saving()" (click)="save()">
+          {{
+            (saving() ? 'organization.platform.detail.saving' : 'organization.platform.detail.save')
+              | t
+          }}
+        </generic-button>
+      } @else {
+        @if (canSuspend()) {
+          @if (organizationValue.status === 'ACTIVE') {
+            <generic-button
+              variant="ghost"
+              [disabled]="mutationLoading()"
+              (click)="openSuspendConfirmation()"
+            >
+              {{ 'organization.platform.suspendAction' | t }}
+            </generic-button>
+          } @else {
+            <generic-button variant="ghost" [disabled]="mutationLoading()" (click)="reactivate()">
+              {{
+                (mutationLoading()
+                  ? 'organization.platform.reactivating'
+                  : 'organization.platform.reactivateAction'
+                ) | t
+              }}
+            </generic-button>
+          }
         }
-      </div>
-      @if (organization.value(); as organizationValue) {
-        @if (!organization.error() && organization.hasValue() && canSuspend()) {
-          <div class="lifecycle-actions">
-            @if (organizationValue.status === 'ACTIVE') {
-              <generic-button
-                variant="danger"
-                [disabled]="mutationLoading()"
-                (click)="openSuspendConfirmation()"
-              >
-                {{ 'organization.platform.suspendAction' | t }}
-              </generic-button>
-            } @else {
-              <generic-button
-                variant="secondary"
-                [disabled]="mutationLoading()"
-                (click)="reactivate()"
-              >
-                {{
-                  (mutationLoading()
-                    ? 'organization.platform.reactivating'
-                    : 'organization.platform.reactivateAction'
-                  ) | t
-                }}
-              </generic-button>
-            }
-          </div>
+        @if (canEdit()) {
+          <generic-button variant="primary" (click)="startEdit()">
+            {{ 'organization.platform.detail.edit' | t }}
+          </generic-button>
         }
       }
     </div>
-  </header>
+  }
+
   @if (organization.error(); as error) {
     @if (errorKind(error) === 'forbidden') {
       <generic-callout tone="warning" [title]="'organization.platform.forbiddenTitle' | t">
@@ -70,173 +70,83 @@
       </generic-empty-state>
     }
   } @else if (!organization.hasValue()) {
-    <div class="loading-detail" role="status" aria-busy="true">
-      <span class="tpi-sr-only">{{ 'organization.platform.loadingDetail' | t }}</span>
+    <div class="loading" role="status" aria-busy="true">
+      <span class="visually-hidden">{{ 'organization.platform.loadingDetail' | t }}</span>
       <generic-skeleton variant="title" aria-hidden="true" />
       <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     </div>
   } @else if (organization.value(); as organizationValue) {
-    <section class="detail-content" aria-labelledby="organization-detail-title">
-      @if (mutationSuccess(); as successKey) {
-        <generic-callout tone="success" [title]="'organization.platform.actionComplete' | t">
-          {{ successKey | t }}
-        </generic-callout>
-      }
-
-      @if (mutationError(); as errorKey) {
-        <generic-callout tone="danger" [title]="'organization.platform.actionFailed' | t">
-          {{ errorKey | t }}
-        </generic-callout>
-      }
-
-      <generic-card>
-        <section class="domain-policy" aria-labelledby="allowed-domains-title">
-          <div class="domain-heading">
-            <h2 id="allowed-domains-title">
-              {{ 'organization.platform.allowedDomainsTitle' | t }}
-            </h2>
-            <p>{{ 'organization.platform.allowedDomainsDescription' | t }}</p>
-          </div>
-
-          @if (domainsSuccess()) {
-            <generic-callout tone="success" [title]="'organization.platform.actionComplete' | t">
-              {{ 'organization.platform.allowedDomainsSaved' | t }}
-            </generic-callout>
-          }
-          @if (domainsError(); as error) {
-            <generic-callout tone="danger" [title]="'organization.platform.actionFailed' | t">
-              {{ error | t }}
-            </generic-callout>
-          }
-
-          @if (canManageDomains()) {
-            <form
-              class="domain-form"
-              [attr.aria-busy]="domainsSaving()"
-              (submit)="saveAllowedDomains(); $event.preventDefault()"
-            >
-              <div class="domain-entry">
-                <generic-input
-                  name="allowedEmailDomain"
-                  [label]="'organization.platform.allowedDomainEntryLabel' | t"
-                  [hint]="'organization.platform.allowedDomainsHint' | t"
-                  [placeholder]="'organization.platform.allowedDomainsPlaceholder' | t"
-                  [value]="allowedDomainDraft()"
-                  (valueChange)="updateAllowedDomainDraft($event)"
-                  (keydown.enter)="addAllowedDomain($event)"
-                  [error]="domainsFieldError() ? (domainsFieldError() | t) : ''"
-                  [disabled]="domainsSaving()"
-                />
-                <generic-button
-                  type="button"
-                  variant="secondary"
-                  [disabled]="domainsSaving() || !allowedDomainDraft().trim()"
-                  (click)="addAllowedDomain()"
-                >
-                  {{ 'organization.platform.allowedDomainsAdd' | t }}
-                </generic-button>
+    <div class="cards">
+      <generic-card [fill]="true">
+        <section class="card-body" aria-labelledby="data-title">
+          <h2 id="data-title">{{ 'organization.platform.detail.data' | t }}</h2>
+          <dl class="details">
+            <div>
+              <dt>{{ 'organization.platform.createdAt' | t }}</dt>
+              <dd>{{ organizationValue.createdAt | localDateTime }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'organization.platform.updatedAt' | t }}</dt>
+              <dd>{{ organizationValue.updatedAt | localDateTime }}</dd>
+            </div>
+            @if (organizationValue.initialAdminInvitation; as invitation) {
+              <div>
+                <dt>{{ 'organization.platform.initialAdmin' | t }}</dt>
+                <dd>{{ invitation.email }}</dd>
               </div>
-              @if (allowedEmailDomains().length > 0) {
-                <app-allowed-domain-list
-                  [domains]="allowedEmailDomains()"
-                  [listLabel]="'organization.platform.allowedDomainsLabel' | t"
-                  [editable]="true"
-                  [disabled]="domainsSaving()"
-                  (removed)="removeAllowedDomain($event)"
-                />
-              } @else {
-                <p class="domain-unrestricted">
-                  {{ 'organization.platform.allowedDomainsEmpty' | t }}
-                </p>
-              }
-              <div class="domain-actions">
-                <generic-button type="submit" variant="primary" [disabled]="domainsSaving()">
-                  {{
-                    (domainsSaving()
-                      ? 'organization.platform.allowedDomainsSaving'
-                      : 'organization.platform.allowedDomainsSave'
-                    ) | t
-                  }}
-                </generic-button>
+              <div>
+                <dt>{{ 'organization.platform.invitationExpires' | t }}</dt>
+                <dd>{{ invitation.expiresAt | localDateTime }}</dd>
               </div>
-            </form>
-          } @else {
-            @if (organizationValue.allowedEmailDomains.length > 0) {
-              <app-allowed-domain-list
-                [domains]="organizationValue.allowedEmailDomains"
-                [listLabel]="'organization.platform.allowedDomainsLabel' | t"
-              />
-            } @else {
-              <p class="domain-unrestricted">
-                {{ 'organization.platform.allowedDomainsEmpty' | t }}
-              </p>
             }
-          }
+          </dl>
         </section>
       </generic-card>
 
-      <generic-disclosure
-        class="brand-settings"
-        [title]="'organization.platform.brand.title' | t"
-        [summary]="'organization.platform.brand.description' | t"
-        [(open)]="brandExpanded"
-      >
-        <section class="brand-policy" [attr.aria-label]="'organization.platform.brand.title' | t">
-          <div class="domain-heading">
-            <p>{{ 'organization.platform.brand.description' | t }}</p>
-          </div>
-
-          @if (brandSuccess()) {
-            <generic-callout tone="success" [title]="'organization.platform.actionComplete' | t">
-              {{ 'organization.platform.brand.saved' | t }}
-            </generic-callout>
-          }
-          @if (brandError(); as error) {
-            <generic-callout tone="danger" [title]="'organization.platform.actionFailed' | t">
-              {{ error | t }}
-            </generic-callout>
-          }
-
-          @if (canEditBrand()) {
-            <form
-              class="domain-form"
-              novalidate
-              [attr.aria-busy]="brandSaving()"
-              (submit)="saveBrand(); $event.preventDefault()"
-            >
+      <generic-card [fill]="true">
+        <section class="card-body" aria-labelledby="brand-title">
+          <h2 id="brand-title">{{ 'organization.platform.brand.title' | t }}</h2>
+          @if (editing() && canEditBrand()) {
+            <div class="field">
               <generic-input
                 name="displayName"
                 [label]="'organization.platform.brand.displayName' | t"
-                [hint]="'organization.platform.brand.displayNameHint' | t"
-                [disabled]="brandSaving()"
+                [disabled]="saving()"
                 [value]="displayName()"
                 (valueChange)="updateDisplayName($event)"
-                [error]="displayNameErrorText() ? (displayNameErrorText() | t) : ''"
+                [error]="
+                  shows('displayName') && displayNameErrorText() ? (displayNameErrorText() | t) : ''
+                "
+                (focusout)="touch('displayName')"
               />
+              <app-help-hint
+                class="hint"
+                appHelpHintBesideTitle="label"
+                [title]="'organization.platform.brand.displayName' | t"
+                [steps]="['organization.platform.brand.displayNameHint' | t]"
+              />
+            </div>
+            <div class="field">
               <generic-input
                 name="logoUrl"
                 type="url"
                 autocomplete="off"
                 [label]="'organization.platform.brand.logoUrl' | t"
-                [hint]="'organization.platform.brand.logoUrlHint' | t"
                 [placeholder]="'organization.platform.brand.logoUrlPlaceholder' | t"
-                [disabled]="brandSaving()"
+                [disabled]="saving()"
                 [value]="logoUrl()"
                 (valueChange)="updateLogoUrl($event)"
-                [error]="logoUrlErrorText() ? (logoUrlErrorText() | t) : ''"
+                [error]="shows('logoUrl') && logoUrlErrorText() ? (logoUrlErrorText() | t) : ''"
+                (focusout)="touch('logoUrl')"
               />
-              <app-organization-brand-preview [name]="previewName()" [logoUrl]="previewLogoUrl()" />
-              <div class="domain-actions">
-                <generic-button type="submit" variant="primary" [disabled]="brandSaving()">
-                  {{
-                    (brandSaving()
-                      ? 'organization.platform.brand.saving'
-                      : 'organization.platform.brand.save'
-                    ) | t
-                  }}
-                </generic-button>
-              </div>
-            </form>
+              <app-help-hint
+                class="hint"
+                appHelpHintBesideTitle="label"
+                [title]="'organization.platform.brand.logoUrl' | t"
+                [steps]="['organization.platform.brand.logoUrlHint' | t]"
+              />
+            </div>
+            <app-organization-brand-preview [name]="previewName()" [logoUrl]="previewLogoUrl()" />
           } @else {
             <app-organization-brand-preview
               [name]="organizationValue.displayName || organizationValue.name"
@@ -244,59 +154,85 @@
             />
           }
         </section>
-      </generic-disclosure>
+      </generic-card>
 
-      <generic-disclosure
-        [title]="'organization.platform.organizationDetails' | t"
-        [summary]="'organization.platform.metadataSummary' | t"
-      >
-        <div class="metadata-content">
-          <generic-data-list
-            [columns]="2"
-            [items]="[
-              {
-                label: 'organization.platform.createdAt' | t,
-                value: organizationValue.createdAt | date: 'dd/MM/yyyy HH:mm',
-              },
-              {
-                label: 'organization.platform.updatedAt' | t,
-                value: organizationValue.updatedAt | date: 'dd/MM/yyyy HH:mm',
-              },
-            ]"
-          />
-          @if (organizationValue.initialAdminInvitation; as invitation) {
-            <generic-data-list
-              [columns]="2"
-              [items]="[
-                { label: 'organization.platform.initialAdmin' | t, value: invitation.email },
-                {
-                  label: 'organization.platform.invitationExpires' | t,
-                  value: invitation.expiresAt | date: 'dd/MM/yyyy HH:mm',
-                },
-              ]"
+      <generic-card class="wide" [fill]="true">
+        <section class="card-body" aria-labelledby="allowed-domains-title">
+          <div class="title-row">
+            <h2 id="allowed-domains-title">
+              {{ 'organization.platform.allowedDomainsTitle' | t }}
+            </h2>
+            <app-help-hint
+              [title]="'organization.platform.allowedDomainsTitle' | t"
+              [steps]="['organization.platform.allowedDomainsDescription' | t]"
             />
+          </div>
+          @if (editing() && canManageDomains()) {
+            <div class="domain-entry">
+              <div class="field">
+                <generic-input
+                  name="allowedEmailDomain"
+                  [label]="'organization.platform.allowedDomainEntryLabel' | t"
+                  [placeholder]="'organization.platform.allowedDomainsPlaceholder' | t"
+                  [value]="allowedDomainDraft()"
+                  (valueChange)="updateAllowedDomainDraft($event)"
+                  (keydown.enter)="addAllowedDomain($event)"
+                  [error]="
+                    shows('allowedEmailDomain') && domainEntryError()
+                      ? (domainEntryError() | t)
+                      : ''
+                  "
+                  (focusout)="touch('allowedEmailDomain')"
+                  [disabled]="saving()"
+                />
+                <app-help-hint
+                  class="hint"
+                  appHelpHintBesideTitle="label"
+                  [title]="'organization.platform.allowedDomainEntryLabel' | t"
+                  [steps]="['organization.platform.allowedDomainsHint' | t]"
+                />
+              </div>
+              <generic-button
+                type="button"
+                variant="secondary"
+                [disabled]="saving() || !allowedDomainDraft().trim()"
+                (click)="addAllowedDomain()"
+              >
+                {{ 'organization.platform.allowedDomainsAdd' | t }}
+              </generic-button>
+            </div>
           }
-        </div>
-      </generic-disclosure>
+          @if (allowedEmailDomains().length > 0) {
+            <app-allowed-domain-list
+              [domains]="allowedEmailDomains()"
+              [listLabel]="'organization.platform.allowedDomainsLabel' | t"
+              [editable]="editing() && canManageDomains()"
+              [disabled]="saving()"
+              (removed)="removeAllowedDomain($event)"
+            />
+          } @else {
+            <p class="meta">{{ 'organization.platform.allowedDomainsEmpty' | t }}</p>
+          }
+        </section>
+      </generic-card>
+    </div>
 
-      @if (suspendConfirmationOpen()) {
-        <generic-confirm-modal
-          [(open)]="suspendConfirmationOpen"
-          [title]="
-            'organization.platform.suspendConfirmTitle' | t: { name: organizationValue.name }
-          "
-          [message]="'organization.platform.suspendConfirmDescription' | t"
-          [confirmLabel]="
-            (mutationLoading()
-              ? 'organization.platform.suspending'
-              : 'organization.platform.confirmSuspend'
-            ) | t
-          "
-          [cancelLabel]="'common.actions.cancel' | t"
-          [destructive]="true"
-          (confirmed)="confirmSuspend()"
-        />
-      }
-    </section>
+    @if (suspendConfirmationOpen()) {
+      <generic-confirm-modal
+        [(open)]="suspendConfirmationOpen"
+        [title]="'organization.platform.suspendConfirmTitle' | t: { name: organizationValue.name }"
+        [message]="'organization.platform.suspendConfirmDescription' | t"
+        [confirmLabel]="
+          (mutationLoading()
+            ? 'organization.platform.suspending'
+            : 'organization.platform.confirmSuspend'
+          ) | t
+        "
+        [cancelLabel]="'common.actions.cancel' | t"
+        [destructive]="true"
+        [closeOnConfirm]="false"
+        (confirmed)="confirmSuspend()"
+      />
+    }
   }
-</section>
+</app-page>

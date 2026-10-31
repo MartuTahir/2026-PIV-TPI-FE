@@ -9,7 +9,10 @@ import {
   CourseParametersApi,
   ParameterValidation,
 } from '../../data-access/course-parameters.models';
-import { CourseParametersService } from '../../data-access/course-parameters.service';
+import {
+  CourseParametersService,
+  toDefaultView,
+} from '../../data-access/course-parameters.service';
 import { CourseParametersEditorComponent } from './course-parameters-editor.component';
 
 const PAR_13: CourseParameterView = {
@@ -48,6 +51,28 @@ const OUTDATED: CourseParameterView = {
   value: 9,
   basedOnGlobalVersion: 2,
 };
+
+/**
+ * Built from the real wire shape: `status` is the registry state of the row (CONFIRMED), the
+ * lifecycle travels in `lifecycle_status`.
+ */
+const INACTIVE_PARAM: CourseParameterView = toDefaultView({
+  key: 'PAR-99',
+  name: 'Parámetro Inactivo Deprecado',
+  value: 0,
+  version: 2,
+  status: 'CONFIRMED',
+  lifecycle_status: 'DEPRECATED',
+});
+
+const CONFIRMED_ACTIVE_PARAM: CourseParameterView = toDefaultView({
+  key: 'PAR-77',
+  name: 'Parámetro Activo Confirmado',
+  value: 1,
+  version: 2,
+  status: 'CONFIRMED',
+  lifecycle_status: 'ACTIVE',
+});
 
 const VALID: ParameterValidation = { valid: true, errors: [], globalVersion: 2 };
 
@@ -211,6 +236,66 @@ describe('CourseParametersEditorComponent', () => {
 
       const list = host.querySelector('ul[aria-label="Parámetros del curso"]');
       expect(list?.querySelectorAll(':scope > li').length).toBe(2);
+    });
+
+    it('filters parameters by default to active only, hiding inactive/deprecated parameters', async () => {
+      port.loaded = of([PAR_13, PAR_12, CONFIRMED_ACTIVE_PARAM, INACTIVE_PARAM]);
+      await render();
+
+      expect(text()).toContain('PAR-13');
+      expect(text()).toContain('PAR-12');
+      expect(text()).toContain('PAR-77');
+      expect(text()).not.toContain('PAR-99');
+    });
+
+    it('shows inactive parameters when selecting the Inactive status filter', async () => {
+      port.loaded = of([PAR_13, PAR_12, CONFIRMED_ACTIVE_PARAM, INACTIVE_PARAM]);
+      await render();
+
+      const segmentedButtons = host.querySelectorAll<HTMLButtonElement>('.filter-box button');
+      const inactiveBtn = Array.from(segmentedButtons).find(b =>
+        b.textContent?.includes('Inactivos'),
+      );
+      expect(inactiveBtn).toBeDefined();
+      inactiveBtn?.click();
+      await settle();
+
+      expect(text()).toContain('PAR-99');
+      expect(text()).toContain('Inactivo');
+      expect(text()).not.toContain('PAR-13');
+      expect(text()).not.toContain('PAR-12');
+      expect(text()).not.toContain('PAR-77');
+    });
+
+    it('shows all parameters when selecting the All status filter', async () => {
+      port.loaded = of([PAR_13, PAR_12, CONFIRMED_ACTIVE_PARAM, INACTIVE_PARAM]);
+      await render();
+
+      const segmentedButtons = host.querySelectorAll<HTMLButtonElement>('.filter-box button');
+      const allBtn = Array.from(segmentedButtons).find(b => b.textContent?.includes('Todos'));
+      expect(allBtn).toBeDefined();
+      allBtn?.click();
+      await settle();
+
+      expect(text()).toContain('PAR-13');
+      expect(text()).toContain('PAR-12');
+      expect(text()).toContain('PAR-77');
+      expect(text()).toContain('PAR-99');
+    });
+
+    it('filters parameters by search query input', async () => {
+      port.loaded = of([PAR_13, PAR_12]);
+      await render();
+
+      const searchInput = host.querySelector<HTMLInputElement>('.search-box input');
+      expect(searchInput).not.toBeNull();
+      if (searchInput) {
+        typeInto(searchInput, 'vidas');
+      }
+      await settle();
+
+      expect(text()).toContain('PAR-12');
+      expect(text()).not.toContain('PAR-13');
     });
   });
 

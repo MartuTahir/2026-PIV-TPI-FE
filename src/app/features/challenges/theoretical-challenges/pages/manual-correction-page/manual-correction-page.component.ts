@@ -99,6 +99,8 @@ import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { OpenAnswerTextPipe } from '../../ui/open-answer-text.pipe';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 
 /** HU121: the longest feedback the service keeps. */
 export const MAX_FEEDBACK_LENGTH = 2000;
@@ -193,7 +195,12 @@ interface GroupDeadline {
     TPipe,
   ],
   template: `
-    <section class="correction-page" [style.height.px]="pageHeight()">
+    <!-- The list fits the window and pages; the correction of one challenge uses the page scroll. -->
+    <section
+      class="correction-page"
+      [class.is-focus]="!!selectedGroup()"
+      [style.height.px]="selectedGroup() ? null : pageHeight()"
+    >
       <!-- The tabs move between the two lists; the answer workspace has its own way back. -->
       @if (showTheoryNav() && !selectedGroup()) {
         <app-theory-nav />
@@ -208,6 +215,17 @@ interface GroupDeadline {
         >
           <app-help-hint titleAside [topic]="helpTopic" />
           <div class="page-actions" actions>
+            @if (courseId(); as cohort) {
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/challenges/theoretical/integrity']"
+                [queryParams]="{ cohortId: cohort }"
+              >
+                {{ 'theoryNav.integrity' | t }}
+              </a>
+            }
             @if (total() > 0) {
               <generic-badge tone="primary" appearance="outline">{{ totalLabel() }}</generic-badge>
             }
@@ -268,7 +286,7 @@ interface GroupDeadline {
         />
       } @else if (selectedGroup(); as group) {
         <section class="focus" aria-labelledby="focus-title">
-          <div class="focus-scroll">
+          <div class="focus-body">
             <!-- Back, name and deadlines in one compact header: the answer gets the height. -->
             <header class="focus-header">
               <div class="focus-heading">
@@ -374,10 +392,31 @@ interface GroupDeadline {
                     </div>
                   </header>
 
-                  <div class="columns" [class.single]="!hasCriteria(answer.item)">
+                  <!-- The rubric as a narrow band on top; the answer takes the rest below it. -->
+                  <div class="columns">
+                    @if (hasCriteria(answer.item)) {
+                      <generic-section-card
+                        class="rubric-card"
+                        [title]="'manualCorrection.focus.criteriaColumn' | t"
+                        [description]="'manualCorrection.focus.rubric' | t"
+                        [headingLevel]="4"
+                      >
+                        <div class="column">
+                          <div class="column-box">
+                            <p class="rubric-text">{{ answer.item.rubric }}</p>
+                          </div>
+                        </div>
+                      </generic-section-card>
+                    }
+
                     <generic-section-card
-                      fill
+                      stack
                       [title]="'manualCorrection.focus.answerColumn' | t"
+                      [description]="
+                        answer.item.instructions
+                          ? ('manualCorrection.instructions' | t) + ' ' + answer.item.instructions
+                          : ''
+                      "
                       [headingLevel]="4"
                     >
                       <div class="column">
@@ -385,13 +424,7 @@ interface GroupDeadline {
                           [statement]="answer.item.statement"
                           [showText]="false"
                         />
-                        @if (answer.item.instructions) {
-                          <p class="instructions">
-                            <strong>{{ 'manualCorrection.instructions' | t }}</strong>
-                            {{ answer.item.instructions }}
-                          </p>
-                        }
-                        <div class="answer">
+                        <div class="column-box">
                           @if (answer.item.answer | openAnswerText; as answerText) {
                             <p class="answer-text">{{ answerText }}</p>
                           } @else {
@@ -400,26 +433,9 @@ interface GroupDeadline {
                         </div>
                       </div>
                     </generic-section-card>
-
-                    @if (hasCriteria(answer.item)) {
-                      <generic-section-card
-                        fill
-                        [title]="'manualCorrection.focus.criteriaColumn' | t"
-                        [headingLevel]="4"
-                      >
-                        <div class="column">
-                          <div class="rubric-block">
-                            <span class="block-label">
-                              {{ 'manualCorrection.focus.rubric' | t }}
-                            </span>
-                            <p class="rubric-text">{{ answer.item.rubric }}</p>
-                          </div>
-                        </div>
-                      </generic-section-card>
-                    }
                   </div>
 
-                  <!-- HU96: the AI suggestion under both columns, with what can be done with it. -->
+                  <!-- HU96: the AI suggestion under the answer, with what can be done with it. -->
                   @if (aiNoteOf(answer); as note) {
                     <p class="ai-note">
                       <generic-icon name="bot" [size]="16" label="" />
@@ -465,7 +481,7 @@ interface GroupDeadline {
                           @let points = acceptablePoints(answer.item);
                           @if (points || justificationOf(answer.item)) {
                             <div class="ai-actions">
-                              @if (points) {
+                              @if (points && canCorrect()) {
                                 <generic-button
                                   variant="secondary"
                                   [disabled]="submitting() !== null"
@@ -528,6 +544,7 @@ interface GroupDeadline {
                       [saving]="submitting() === answer.item.correctionId"
                       [busy]="submitting() !== null"
                       [historyAvailable]="historyAvailable"
+                      [canSettle]="canCorrect()"
                       (gradeChange)="type(answer.item.correctionId, $event)"
                       (feedbackChange)="typeFeedback(answer.item.correctionId, $event)"
                       (reasonChange)="typeReason(answer.item.correctionId, $event)"
@@ -796,6 +813,11 @@ interface GroupDeadline {
         overflow-x: hidden;
       }
 
+      /* Grading one challenge: no fixed height and no inner scroll, the page scroll does it. */
+      .correction-page.is-focus {
+        overflow: visible;
+      }
+
       .page-header {
         display: block;
       }
@@ -846,18 +868,6 @@ interface GroupDeadline {
         margin: 0;
       }
 
-      .instructions,
-      .rubric {
-        margin: 0;
-        color: var(--tpi-text-secondary, #9ca3af);
-      }
-
-      .answer {
-        padding: 0.75rem;
-        border-left: 3px solid var(--tpi-primary);
-        background: var(--tpi-surface-alt);
-      }
-
       .answer-label {
         font-size: 0.8rem;
         text-transform: uppercase;
@@ -865,12 +875,12 @@ interface GroupDeadline {
       }
 
       .answer-text {
-        margin: 0.25rem 0 0;
+        margin: 0;
         white-space: pre-wrap;
       }
 
       .answer-empty {
-        margin: 0.25rem 0 0;
+        margin: 0;
         font-style: italic;
         color: var(--tpi-text-secondary, #9ca3af);
       }
@@ -952,21 +962,17 @@ interface GroupDeadline {
         list-style: none;
       }
 
-      /* Exactly the height the window leaves: the answer scrolls inside, the bar stays at the bottom. */
+      /* The answer grows with its content; only the bar below sticks to the window. */
       .focus {
-        flex: 1 1 auto;
         display: flex;
         flex-direction: column;
-        min-height: 0;
       }
 
-      .focus-scroll {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
+      .focus-body {
         display: grid;
         align-content: start;
         gap: var(--space-3);
+        min-width: 0;
         padding-bottom: var(--space-2);
       }
 
@@ -1036,8 +1042,11 @@ interface GroupDeadline {
         font-size: var(--fs-h3);
       }
 
-      /* Always in reach at the bottom while the answer scrolls above it; it wraps on a phone. */
+      /* Sticks to the bottom of the window while the page scrolls; it wraps on a phone. */
       .focus-bar {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
         flex: none;
         display: flex;
         flex-wrap: wrap;
@@ -1072,28 +1081,39 @@ interface GroupDeadline {
         color: var(--tpi-text-secondary);
       }
 
-      /* The answer and how to grade it side by side; stacked when there is no room. */
+      /* How to grade it as a band across the top; the answer below, across the whole width. */
       .columns {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-        gap: var(--space-3);
-        /* Both columns as tall as the longer one: no empty strip before the feedback. */
-        align-items: stretch;
-      }
-
-      .columns.single {
         grid-template-columns: 1fr;
+        gap: var(--space-3);
       }
 
+      /* The rubric band stays compact: title, subtitle and the text, nothing stretched. */
+      .rubric-card .column {
+        margin-top: var(--space-2);
+      }
+
+      /* Below the card title: grows to the bottom of the card. */
       .column {
-        display: grid;
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
         min-width: 0;
+        margin-top: var(--space-3);
       }
 
-      .rubric-block {
-        display: grid;
-        gap: var(--space-1);
+      /* A statement with no image or code takes no gap: both boxes start at the same height. */
+      .column > app-statement-view:empty {
+        display: none;
+      }
+
+      /* The answer and the rubric, each stretched to the bottom of its card. */
+      .column-box {
+        flex: 1 1 auto;
+        padding: 0.75rem;
+        border-left: 3px solid var(--tpi-primary);
+        background: var(--tpi-surface-alt);
       }
 
       .block-label {
@@ -1255,7 +1275,8 @@ interface GroupDeadline {
   ],
   host: {
     // HU123: while grading one challenge the page fits the window and the course layout hides its header.
-    '[attr.data-fit-viewport]': "''",
+    // The list fits the window; the correction of one challenge grows and uses the page scroll.
+    '[attr.data-fit-viewport]': "selectedGroup() ? null : ''",
     '[attr.data-hide-course-header]': "selectedGroup() ? '' : null",
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -1267,6 +1288,13 @@ export class ManualCorrectionPageComponent {
   private readonly i18n = inject(I18nPort);
   /** Cards or table for the list of challenges; the choice is remembered for the next visit. */
   protected readonly viewMode = signal<ViewMode>(savedCorrectionsView());
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  protected readonly canCorrect = computed(
+    () =>
+      this.permissions.can('correctTheoreticalAnswers') &&
+      (!this.cohortContext.cohort() || this.cohortContext.canWrite()),
+  );
 
   /**
    * The theoretical challenges menu (back to the catalog and the other tabs). The course
@@ -1400,10 +1428,7 @@ export class ManualCorrectionPageComponent {
   /** HU123: where the professor goes back to: the queue, without the challenge. */
   private readonly router = inject(Router);
 
-  /** HU123: the correction of one challenge, sized to the window so its bar stays at the bottom. */
-
-  /** HU123: the height that fills the window below the course tabs, or null while not grading. */
-  /** The page takes what the window leaves below it; the list or the answer fills it with flex. */
+  /** The list takes what the window leaves below it; the correction of one challenge does not. */
   protected readonly pageHeight = windowFitHeight();
   /** Size of one challenge in the current view, to measure how many fit. */
   protected readonly listFit = computed(() =>
@@ -1440,14 +1465,20 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
-   * The queue's own path, without `?content=` (HU123).
-   * @returns e.g. "/challenges/theoretical/corrections"
+   * The course the queue is opened in, read from its route; empty under `/challenges`.
+   * @returns the cohort id of `/courses/<cohortId>/grades/corrections`, or ''
    */
+  protected courseId(): string {
+    return (
+      /^\/courses\/([^/]+)\/grades\/corrections$/.exec(this.router.url.split('?')[0])?.[1] ?? ''
+    );
+  }
+
   /**
    * Where the list goes back to. Inside a course the queue is reached from the gradebook, and its
    * route is the single segment `grades/corrections`, so the parent crumb would skip it. Under
    * `/challenges` the parent crumb (the theory challenges) redirects back to this list, so it goes
-   * one level up, to the challenge catalogue.
+   * one level up, to the courses.
    * @returns the destination and its name
    */
   protected listBack(): { readonly link: string; readonly labelKey: string } {
@@ -1455,7 +1486,7 @@ export class ManualCorrectionPageComponent {
     const suffix = '/grades/corrections';
     return path.startsWith('/courses/') && path.endsWith(suffix)
       ? { link: path.slice(0, -'/corrections'.length), labelKey: 'courses.routes.grades.title' }
-      : { link: '/challenges', labelKey: 'navbar.items.challenges' };
+      : { link: '/courses', labelKey: 'navbar.items.courses' };
   }
 
   protected backLink(): string {
@@ -1913,6 +1944,7 @@ export class ManualCorrectionPageComponent {
    * @param item the answer
    */
   protected replaceWithBase(item: PendingCorrection): void {
+    if (!this.canCorrect()) return;
     this.baseTarget.set(null);
     const justification = this.justificationOf(item);
     if (justification) {
@@ -1928,6 +1960,7 @@ export class ManualCorrectionPageComponent {
    * @param item the answer to grade
    */
   protected accept(item: PendingCorrection): void {
+    if (!this.canCorrect()) return;
     this.acceptTarget.set(item);
   }
 
@@ -1936,6 +1969,7 @@ export class ManualCorrectionPageComponent {
    * @param item the answer to grade
    */
   protected confirmAccept(item: PendingCorrection): void {
+    if (!this.canCorrect()) return;
     this.acceptTarget.set(null);
     this.startSaving(item);
     this.service
@@ -2031,6 +2065,7 @@ export class ManualCorrectionPageComponent {
    * @param item the answer to grade
    */
   protected settle(item: PendingCorrection): void {
+    if (!this.canCorrect()) return;
     const typed = this.typed()[item.correctionId] ?? '';
     const invalid = gradeError(this.i18n, typed, item);
     if (invalid) {

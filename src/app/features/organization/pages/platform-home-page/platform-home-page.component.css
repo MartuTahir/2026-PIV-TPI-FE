@@ -1,107 +1,45 @@
 :host {
   display: block;
-  min-width: 0;
 }
 
-.platform-page,
-.organization-section {
+.loading {
   display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.page-header,
-.list-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
-h1,
-p {
-  margin: 0;
+.org-name {
+  display: grid;
+  gap: var(--space-1);
 }
 
-h1 {
-  font-size: var(--fs-h1);
-  overflow-wrap: anywhere;
-}
-
-.result-summary,
-.organization-slug {
+.org-slug {
   color: var(--tpi-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
 }
 
-.organization-link {
-  color: var(--tpi-text);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.result-summary:focus-visible,
-.organization-link:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.loading-list,
-.organization-cards {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.loading-list[data-view='cards'],
-.organization-cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
-}
-
-.loading-list[data-view='list'] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.loading-row {
-  padding-block: var(--space-3);
-  border-bottom: 1px solid var(--tpi-border);
-}
-
-.organization-cards {
-  grid-auto-rows: 1fr;
-}
-
-.organization-cards > li {
+.toolbar {
   display: flex;
-  min-width: 0;
-}
-
-.organization-cards > li > generic-content-card {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-}
-
-.organization-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-3);
+  margin-bottom: var(--space-2);
 }
 
-.organization-card-footer > a {
+.toolbar-search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+.toolbar-new {
   margin-inline-start: auto;
 }
 
-.result-region,
-generic-table {
-  min-width: 0;
-}
-
-.pagination {
-  display: block;
-  padding-block: var(--space-4);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

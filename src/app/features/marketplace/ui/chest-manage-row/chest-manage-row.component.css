@@ -6,7 +6,9 @@
   min-width: 0;
 }
 
+/* The containing block of the stretched title link. */
 .chest-row {
+  position: relative;
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
@@ -69,6 +71,23 @@
   color: var(--tpi-text);
 }
 
+/* Stretched link: one tab stop and one click target for the whole row, no `(click)` on a div. */
+.chest-title-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.chest-title-link:focus-visible {
+  outline: none;
+}
+
+.chest-title-link:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .chest-title-link:hover .chest-title {
   color: var(--color-brand);
 }
@@ -97,6 +116,16 @@
   font-size: var(--fs-ui);
 }
 
+.prize-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.more-prizes {
+  font-weight: 700;
+}
+
 .prizes-fact,
 .limit-fact {
   display: inline-flex;
@@ -107,6 +136,8 @@
 }
 
 .actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

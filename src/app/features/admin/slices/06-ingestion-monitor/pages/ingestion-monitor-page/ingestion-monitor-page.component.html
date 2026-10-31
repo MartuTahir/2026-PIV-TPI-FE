@@ -1,0 +1,98 @@
+<section class="ingestion-monitor-page">
+  <header class="page-head">
+    <div class="title-row">
+      <generic-title [level]="1">{{ 'admin.backoffice.ingestion.pageTitle' | t }}</generic-title>
+      <app-help-hint [topic]="help.dataMonitor" />
+    </div>
+    <p class="page-description">{{ 'admin.backoffice.ingestion.monitor.pageDescription' | t }}</p>
+  </header>
+
+  <div class="page-controls">
+    <generic-segmented
+      [label]="'admin.backoffice.ingestion.monitor.period.label' | t"
+      [options]="periodOptions()"
+      [value]="period()"
+      (valueChange)="setPeriod($event)"
+    />
+    <!-- The page refreshes on its own: only the time of the data on screen is shown. -->
+    @if (updatedAt()) {
+      <span class="updated-at">
+        {{ 'admin.backoffice.ingestion.monitor.updatedAt' | t: { time: updatedAt() } }}
+      </span>
+    }
+  </div>
+
+  @if (refreshFailed()) {
+    <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">
+      <p>{{ 'admin.backoffice.ingestion.monitor.overviewStale' | t: { time: updatedAt() } }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="refresh()">
+        {{ 'admin.backoffice.ingestion.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
+  @if (overview(); as current) {
+    <app-ingestion-summary [overview]="current" />
+
+    <section class="sources" [attr.aria-labelledby]="'ingestion-sources-title'">
+      <app-ingestion-sources-table
+        [sources]="current.sources"
+        [generatedAt]="current.generatedAt"
+        [selectedTeam]="sourceTeam()"
+        (sourceAction)="onSourceAction($event)"
+      >
+        <div class="title-row">
+          <generic-title [level]="2" id="ingestion-sources-title">
+            {{ 'admin.backoffice.ingestion.monitor.sources.title' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.sourceStates" />
+        </div>
+      </app-ingestion-sources-table>
+    </section>
+
+    <generic-tabs
+      idPrefix="ingestion-tabs"
+      [tabs]="tabs()"
+      [activeId]="activeTab()"
+      (activeIdChange)="setTab($event)"
+    />
+    <section
+      #tabPanel
+      class="tab-panel"
+      role="tabpanel"
+      tabindex="-1"
+      [id]="'ingestion-tabs-panel-' + activeTab()"
+      [attr.aria-labelledby]="'ingestion-tabs-tab-' + activeTab()"
+    >
+      @if (activeTab() === 'failures') {
+        <app-ingestion-failures-panel
+          [period]="period()"
+          [from]="from()"
+          [to]="to()"
+          [sources]="current.sources"
+          [(sourceTeam)]="sourceTeam"
+        />
+      } @else {
+        <app-ingestion-history-panel
+          [period]="period()"
+          [from]="from()"
+          [to]="to()"
+          [sources]="current.sources"
+          [(sourceTeam)]="sourceTeam"
+        />
+      }
+    </section>
+  } @else if (overviewResource.isLoading()) {
+    <div role="status" aria-busy="true">
+      <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.loadingFreshness' | t }}</span>
+      <generic-skeleton variant="card" aria-hidden="true" />
+    </div>
+  } @else if (overviewResource.error()) {
+    <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.freshnessErrorTitle' | t">
+      <p>{{ 'admin.backoffice.ingestion.monitor.overviewError' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="refresh()">
+        {{ 'admin.backoffice.ingestion.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+</section>

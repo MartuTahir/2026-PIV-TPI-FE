@@ -29,9 +29,9 @@ const EXPECTED_TITLES: Record<string, string> = {
   'attempts/:attemptId': 'Desafío teórico',
   'attempts/:attemptId/review': 'Mis respuestas',
   'teacher/attempts/:attemptId': 'Entrega del intento',
-  corrections: 'Corrección de preguntas abiertas',
   ':challengeId/rectify': 'Rectificar respuestas',
   'quizzes/:contentId/preview': 'Vista previa',
+  'history/:challengeId': 'Historial del cuestionario',
   integrity: 'Revisión de integridad',
   'integrity/:evaluationId': 'Detalle de integridad',
   'recalculation-conflicts': 'Conflictos de recálculo',
@@ -80,6 +80,16 @@ describe('theoretical challenge authorization', () => {
     });
   });
 
+  // Quien entra lo decide la capacidad `readTheoreticalChallenges` (tabla de permissions.service.spec.ts:
+  // PROFESSOR, GESTOR y ADMIN); acá se verifica que el compositor y el historial la usen.
+  it('protege el compositor y el historial con permissionGuard', () => {
+    for (const path of ['authoring/:challengeId', 'history/:challengeId']) {
+      const route = ROUTES.find(candidate => candidate.path === path);
+      expect(route?.canMatch?.length).toBe(1);
+      expect(route?.canActivate).toBeUndefined();
+    }
+  });
+
   for (const required of ['PROFESSOR', 'STUDENT'] as const) {
     it(`allows the ${required} role`, () => {
       role.set(required);
@@ -102,6 +112,12 @@ describe('theoretical challenge authorization', () => {
 
   for (const route of ROUTES.filter(route => route.loadComponent)) {
     it(`protects the mounted ${route.path} route`, () => {
+      if (route.canMatch) {
+        // Course staff routes: the `readTheoreticalChallenges` capability decides, see permissions.service.spec.ts.
+        expect(route.canMatch.length).toBe(1);
+        expect(route.canActivate).toBeUndefined();
+        return;
+      }
       const required = route.path?.startsWith('attempts/') ? 'STUDENT' : 'PROFESSOR';
       // HU123: the review of a request also checks the course, after the role.
       expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 2 : 1);
@@ -128,10 +144,13 @@ describe('theoretical challenge authorization', () => {
     expect(guardedRedirects).toEqual([]);
   });
 
-  it('lands the empty path on the pending corrections, the only tab left (HU36)', () => {
+  it('lands the empty path and the old global queue on the challenge catalog, the queue now living in the course (HU36)', () => {
     const root = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === '');
+    const queue = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === 'corrections');
 
-    expect(root?.redirectTo).toBe('corrections');
+    expect(root?.redirectTo).toBe('/challenges');
+    expect(queue?.redirectTo).toBe('/challenges');
+    expect(queue?.loadComponent).toBeUndefined();
   });
 
   it('lets into the review of a request only a professor of its course (HU123)', () => {
@@ -152,7 +171,7 @@ describe('theoretical challenge authorization', () => {
     const authoring = ROUTES.find(route => route.path === 'authoring/:challengeId');
 
     expect(shortcut?.redirectTo).toMatch(/^authoring\//);
-    expect(authoring?.canActivate?.length).toBe(1);
+    expect(authoring?.canMatch?.length).toBe(1);
   });
 
   it('sends the crumb of each group to a screen the group contains', () => {

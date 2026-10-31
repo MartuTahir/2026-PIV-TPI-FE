@@ -119,7 +119,14 @@ export const organizationContextGuard: CanActivateFn = (route, state) => {
         router.createUrlTree(['/o', slug, page], {
           queryParams: {
             ...queryAndFragment.queryParams,
-            ...(page === 'organization-unavailable' ? { returnUrl: state.url } : {}),
+            ...(page === 'organization-unavailable'
+              ? {
+                  // Keep the QR secret out of the server-visible recovery query.
+                  returnUrl: /\/attendance\/scan(?:[?#]|$)/.test(state.url)
+                    ? state.url.split('#')[0]
+                    : state.url,
+                }
+              : {}),
           },
           fragment: queryAndFragment.fragment ?? undefined,
         }),

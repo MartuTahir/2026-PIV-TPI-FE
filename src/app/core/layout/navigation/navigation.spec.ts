@@ -15,6 +15,16 @@ describe('shell navigation', () => {
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
     NAVIGATION_BY_ROLE[role].primary.map(item => item.path);
 
+  it('offers GoldenSet directly without requiring calibration permission', () => {
+    const navigation = backofficeNavigation(capability =>
+      ['viewInstitutionalGoldenSet'].includes(capability),
+    );
+    expect(navigation.primary.map(item => item.path)).toContain('/admin/llm/golden-set/cases');
+    expect(navigation.primary.map(item => item.path)).not.toContain(
+      '/admin/llm/golden-set/profile',
+    );
+  });
+
   it('picks the most privileged role of the session', () => {
     expect(primaryRole(['STUDENT', 'ADMIN'])).toBe('ADMIN');
     expect(primaryRole(['PROFESSOR', 'GESTOR'])).toBe('GESTOR');
@@ -62,7 +72,8 @@ describe('shell navigation', () => {
 
   it('gives managers the ranking beside the courses, and not to admins', () => {
     const all = (): boolean => true;
-    const noBackoffice = (capability: string): boolean => capability !== 'openBackoffice';
+    const noBackoffice = (capability: string): boolean =>
+      capability !== 'openBackoffice' && capability !== 'manageOrganizationGit';
     const secondaryOf = (navigation: { secondary: readonly NavItem[] }): string[] =>
       navigation.secondary.map(item => item.path);
 
@@ -75,7 +86,8 @@ describe('shell navigation', () => {
   });
 
   it('builds the session navigation as the rail does, also without Backoffice access', () => {
-    const noBackoffice = (capability: string): boolean => capability !== 'openBackoffice';
+    const noBackoffice = (capability: string): boolean =>
+      capability !== 'openBackoffice' && capability !== 'manageOrganizationGit';
     const professorWithUsers = (capability: string): boolean =>
       capability === 'openBackoffice' || capability === 'readUsers';
 
@@ -114,7 +126,7 @@ describe('shell navigation', () => {
   it('offers the teacher panel from the existing Backoffice menu when reports are granted', () => {
     const professor = navigationForRole(
       'PROFESSOR',
-      capability => capability === 'openBackoffice' || capability === 'viewTeacherPanel',
+      capability => capability === 'openBackoffice' || capability === 'openTeacherPanel',
     );
 
     expect(professor.secondary.flatMap(item => item.match ?? [item.path])).toContain(
@@ -122,15 +134,53 @@ describe('shell navigation', () => {
     );
   });
 
+  // #1716: an ADMIN with only the organization-wide report code reads the panel of every course.
+  it('offers the teacher panel to whoever can open it, with the capability of its route', () => {
+    const paths = (granted: readonly string[]): string[] =>
+      backofficeNavigation(capability => granted.includes(capability)).primary.map(
+        item => item.path,
+      );
+    const entry = (granted: readonly string[]): boolean =>
+      backofficeNavigation(capability => granted.includes(capability))
+        .primary.flatMap(item => item.match ?? [item.path])
+        .includes('/admin/reports/teacher');
+
+    expect(entry(['openTeacherPanel'])).toBe(true);
+    // Neither code of the panel: the entry is left out, as the route would turn the person away.
+    expect(entry(['openBackoffice'])).toBe(false);
+    expect(entry(['viewTeacherPanel'])).toBe(false);
+    expect(paths([])).not.toContain('/admin/reports/teacher');
+  });
+
   it('hides the AI-governance Backoffice entry when its permission is denied', () => {
     const professor = navigationForRole(
       'PROFESSOR',
-      capability => capability === 'openBackoffice' || capability === 'viewTeacherPanel',
+      capability => capability === 'openBackoffice' || capability === 'openTeacherPanel',
     );
 
     expect(professor.secondary.flatMap(item => item.match ?? [item.path])).not.toContain(
       '/admin/ia-governance/alerts',
     );
+  });
+
+  it('leads a Git-only Backoffice person to settings and offers no Git tab', () => {
+    const gitOnly = navigationForRole('ADMIN', capability =>
+      ['manageOrganizationGit', 'openSystemSettings'].includes(capability),
+    );
+
+    expect(gitOnly.primary.map(item => item.path)).toEqual(['/dashboard', '/admin/settings']);
+    expect(gitOnly.primary.flatMap(item => item.match ?? [item.path])).toContain('/admin/settings');
+    expect(gitOnly.primary.flatMap(item => item.match ?? [item.path])).not.toContain(
+      '/admin/git-integration',
+    );
+    expect(gitOnly.secondary.map(item => item.path)).toEqual(['/courses']);
+
+    const gestorGitOnly = navigationForRole('GESTOR', capability =>
+      ['manageOrganizationGit', 'openSystemSettings'].includes(capability),
+    );
+
+    expect(gestorGitOnly.primary.map(item => item.path)).toEqual(['/dashboard', '/admin/settings']);
+    expect(gestorGitOnly.secondary.map(item => item.path)).toEqual(['/courses', '/ranking']);
   });
 
   it('hides Backoffice navigation from an ADMIN when a ready policy denies entry', () => {
@@ -148,12 +198,14 @@ describe('shell navigation', () => {
     expect(withAccess.primary.map(item => item.path)).toContain('/platform/audit');
   });
 
-  it('offers the base packs only with platform access capability', () => {
-    const withoutAccess = platformNavigation(() => false);
-    const withAccess = platformNavigation(capability => capability === 'readPlatformAccess');
+  it('reaches the base packs from the permissions item, not from its own menu entry', () => {
+    const paths = platformNavigation(() => true).primary.map(item => item.path);
+    const permissions = platformNavigation(() => true).primary.find(
+      item => item.path === '/platform/permissions',
+    );
 
-    expect(withoutAccess.primary.map(item => item.path)).not.toContain('/platform/base-packs');
-    expect(withAccess.primary.map(item => item.path)).toContain('/platform/base-packs');
+    expect(paths).not.toContain('/platform/base-packs');
+    expect(permissions?.match).toContain('/platform/base-packs');
   });
 
   it('keeps platform navigation inside the platform consoles with no course destination', () => {
