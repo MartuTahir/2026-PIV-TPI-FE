@@ -21,7 +21,7 @@ import { RepositorySelectionPageComponent } from './repository-selection-page.co
   template: `
     <generic-drawer
       [open]="true"
-      size="xl"
+      size="lg"
       [title]="'courses.repositorySelection.title' | t"
       [closeLabel]="'common.actions.close' | t"
       [confirmClose]="true"
