@@ -188,7 +188,7 @@ export class MyInventoryPageComponent {
           const next = onTopOfEquipped(fresh.items, shown, selection);
           return next.fits
             ? this.accounting
-                .replaceMyEquipment(courseId, next.ids)
+                .replaceMyEquipment(courseId, next.items)
                 .pipe(map(result => ({ result, gone: next.gone })))
             : of(null);
         }),
@@ -214,7 +214,7 @@ export class MyInventoryPageComponent {
           }
           this.inventory.update(current =>
             current
-              ? { ...current, items: withEquipped(current.items, saved.result.equipped) }
+              ? { ...current, items: withEquipped(current.items, saved.result.items) }
               : current,
           );
         },

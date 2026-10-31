@@ -18,10 +18,8 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { organizationLoginTree } from '../../../../../core/organization/organization-route.util';
 import { organizationSlugFromUrl } from '../../../../../core/organization/organization-slug.util';
-import {
-  attendanceErrorCode,
-  attendanceErrorMessage,
-} from '../../../data-access/attendance/attendance-errors';
+import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
+import { errorCode } from '../../../data-access/http-error.utils';
 import { attendanceScanPath, attendanceScanSlug } from '../attendance-scan-path';
 import { AttendanceClaim } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
@@ -344,7 +342,7 @@ export class AttendanceScanPageComponent {
   }
 
   private fail(error: unknown): void {
-    const code = attendanceErrorCode(error);
+    const code = errorCode(error);
     if (code === 'TOKEN_EXPIRED' || code === 'TICKET_INVALID' || code === 'TICKET_ALREADY_USED') {
       this.pendingScan = null;
       this.retryAllowed.set(false);

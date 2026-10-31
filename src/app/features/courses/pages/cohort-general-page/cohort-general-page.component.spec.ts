@@ -469,7 +469,7 @@ describe('CohortGeneralPageComponent', () => {
       const otherNodes = nodes.filter(node => node.type !== 'theory').length;
       const component = fixture.componentInstance;
       expect(component.contentSummary()).toBe(
-        `${component.sections().length} unidades · ${3 + otherNodes} actividades`,
+        `${component.sections().length} secciones · ${3 + otherNodes} actividades`,
       );
     });
 
@@ -486,7 +486,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.contentSummary()).toBe(
         activities === 0 && component.sections().length === 0
           ? ''
-          : `${component.sections().length} unidades · ${activities} actividades`,
+          : `${component.sections().length} secciones · ${activities} actividades`,
       );
     });
   });
@@ -1723,7 +1723,7 @@ describe('CohortGeneralPageComponent', () => {
 
       component.openSectionInRoadmap(targetSection);
       expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'cohort-200', 'sec-1'], {
-        queryParams: { roadmap: 'r-2' },
+        queryParams: { group: 'group-1', roadmap: 'r-2' },
       });
 
       queryParamsSubject.next(convertToParamMap({}));
@@ -1732,12 +1732,26 @@ describe('CohortGeneralPageComponent', () => {
 
       component.openSectionInRoadmap(targetSection);
       expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'cohort-200', 'sec-1'], {
-        queryParams: undefined,
+        queryParams: { group: 'group-1' },
       });
     });
   });
 
   describe('commission-filtered roadmaps (F7)', () => {
+    it('has no "all groups" choice with a single group: it hides the selector and applies that group', () => {
+      roadmapsList.set([
+        PRIMARY_ROADMAP,
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+      ]);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.commission-select')).toBeNull();
+      expect(fixture.componentInstance.selectedGroupId()).toBe('group-1');
+      expect(fixture.componentInstance.visibleRoadmaps().map(roadmap => roadmap.roadmapId)).toEqual(
+        ['r-1'],
+      );
+    });
+
     it('keeps the commission selector available when only a non-primary roadmap is visible', () => {
       groupsService.groupsValue.set([
         { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W1' },
@@ -1766,6 +1780,10 @@ describe('CohortGeneralPageComponent', () => {
     });
 
     it('keeps every roadmap in the default all-commissions view', () => {
+      groupsService.groupsValue.set([
+        { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W1' },
+        { id: 'group-2', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
+      ]);
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
@@ -1778,6 +1796,10 @@ describe('CohortGeneralPageComponent', () => {
     });
 
     it('filters to roadmaps visible to the selected commission', () => {
+      groupsService.groupsValue.set([
+        { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W1' },
+        { id: 'group-2', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
+      ]);
       roadmapsList.set([
         PRIMARY_ROADMAP,
         { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },

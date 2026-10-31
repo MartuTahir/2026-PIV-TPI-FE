@@ -14,6 +14,7 @@ import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guar
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
+import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
 import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
@@ -65,6 +66,15 @@ const redirectLegacyCalibration: RedirectFunction = route =>
  */
 export const COURSES_ROUTES: Routes = [
   { path: '', component: CourseListPageComponent },
+  {
+    // Before the `:cohortId` routes, which would otherwise take "subjects" as a course id.
+    path: 'subjects',
+    title: titleOf('courses.subjects.title'),
+    canMatch: [subjectsManagerGuard],
+    loadComponent: () =>
+      import('./pages/subjects-page/subjects-page.component').then(m => m.SubjectsPageComponent),
+    data: { title: 'courses.subjects.title' },
+  },
   {
     path: 'access-denied',
     title: titleOf('courses.accessDenied.title'),
@@ -462,7 +472,8 @@ export const COURSES_ROUTES: Routes = [
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',
         title: titleOf('courses.routes.gradesCorrections.title'),
-        canMatch: [permissionGuard('correctAttempts')],
+        // The queue is the theoretical one: its backend asks for the theoretical correction code.
+        canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
@@ -479,7 +490,8 @@ export const COURSES_ROUTES: Routes = [
         // the only route to them: the professor reaches theory from the course, not /challenges.
         path: 'grades/appeals',
         title: titleOf('courses.routes.gradesAppeals.title'),
-        canMatch: [permissionGuard('correctAttempts')],
+        // Resolving an appeal regrades the answer: the same code as the correction queue.
+        canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(

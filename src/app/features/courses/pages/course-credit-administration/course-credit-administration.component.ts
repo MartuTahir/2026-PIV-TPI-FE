@@ -25,8 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { errorBody, userErrorMessage } from '../../../../core/http/user-error-message';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { errorBody, invalidFieldsOf, userErrorMessage } from '../../data-access/http-error.utils';
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type { CourseCreditQuery } from '../../data-access/course-ai-credit.models';
 import { searchableCreditName } from '../../data-access/course-ai-credit-context';
@@ -119,11 +118,7 @@ export class CourseCreditAdministrationComponent {
       : '';
   });
   readonly recipientError = computed(() => {
-    if (
-      ['student', 'student_id', 'student_ids', 'studentId', 'studentIds'].some(field =>
-        this.invalidFields().has(field),
-      )
-    )
+    if (['student', 'studentId', 'studentIds'].some(field => this.invalidFields().has(field)))
       return this.t('fieldInvalid');
     // More than the bulk limit cannot be sent in one atomic operation, nor split silently.
     if (this.recipients().length > CREDIT_COMMAND_LIMITS.recipients)
@@ -351,22 +346,7 @@ export class CourseCreditAdministrationComponent {
             `${this.scope()?.subjectId}/${this.scope()?.cohortId}` !== identity
           )
             return;
-          const fields: unknown =
-            error instanceof ApiError ? error.errors : errorBody(error)?.['errors'];
-          this.invalidFields.set(
-            new Set(
-              Array.isArray(fields)
-                ? fields.flatMap((field: unknown) =>
-                    typeof field === 'object' &&
-                    field !== null &&
-                    'field' in field &&
-                    typeof field.field === 'string'
-                      ? [field.field]
-                      : [],
-                  )
-                : [],
-            ),
-          );
+          this.invalidFields.set(invalidFieldsOf(error));
           this.error.set(this.commandError(error));
         },
       });

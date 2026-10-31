@@ -305,7 +305,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(host.querySelector('.table-scroll')).not.toBeNull();
   });
 
-  it('muestra "—" y no solicita apelaciones si no hay content_id', () => {
+  it('muestra "—" y no solicita apelaciones si ninguna versión tiene cuestionario', () => {
     versionsValue.set([]);
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
@@ -314,6 +314,16 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(appealsStat.textContent).toContain('—');
     expect(appealsStat.getAttribute('aria-label')).toContain('Sin cuestionario asociado');
     expect(appealsServiceMock.resource.mock.calls[0]?.[0]()).toBeUndefined();
+  });
+
+  it('cuenta aunque la versión vigente no tenga cuestionario, si una anterior lo tiene', () => {
+    versionsValue.set([
+      { versionNumber: 1, contentReference: 'content-old' },
+      { versionNumber: 2, contentReference: null },
+    ] as never);
+    const fixture = render();
+    expect(appealsServiceMock.resource.mock.calls[0]?.[0]()).toBe('challenge-1');
+    expect(fixture.componentInstance.appealsTooltipText()).not.toBe('Sin cuestionario asociado');
   });
 
   it('cuenta las apelaciones por desafío, para sumar las de todas sus versiones', () => {

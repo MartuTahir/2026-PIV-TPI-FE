@@ -1,5 +1,6 @@
 import type { ArcadeTone, GenericIconName } from '@2026-p4-fe/ui';
 
+import type { BackendEquipmentRow } from './accounting-http/backend-accounting.dto';
 import type { ItemArt } from './item-art';
 
 /** Appearances supported by `generic-badge`. */
@@ -134,6 +135,11 @@ export interface AccountingItem {
    * reserves the oldest unit of each effect first, so the backpack can tell which ones wait.
    */
   instanceCreated?: Record<string, string>;
+  /**
+   * Row each equipped unit is in (Accounting `equipped_row`), by instance id. Units of one item
+   * can sit in different rows, so the row is kept per unit; a unit that is not equipped has none.
+   */
+  instanceRows?: Record<string, BackendEquipmentRow>;
 }
 
 /**

@@ -29,7 +29,7 @@ describe('AttemptContextPanelComponent', () => {
 
     const content = nativeText();
     expect(content).toContain('Implementá la función');
-    expect(content).toContain('Algoritmo con pruebas automáticas');
+    expect(content).toContain('Código base + tests');
     expect(content).toContain('Java');
   });
 

@@ -312,6 +312,50 @@ describe('CommunityStore', () => {
       expect(store.selectedForum()).toBeNull();
     });
 
+    it('selectedForumKey is the id of the selected forum, or null without one', () => {
+      store.setForums([forum('a', 1), forum('b', 2)]);
+      expect(store.selectedForumKey()).toBeNull();
+
+      store.setSelectedForumId('b');
+      expect(store.selectedForumKey()).toBe('b');
+
+      store.setSelectedForumId('gone');
+      expect(store.selectedForumKey()).toBeNull();
+    });
+
+    it('upsertForum replaces one forum by id and keeps the order and the selection', () => {
+      store.setForums([forum('a', 1), forum('b', 2), forum('c', 3)]);
+      store.setSelectedForumId('b');
+
+      store.upsertForum({ ...forum('b', 2), isArchived: true });
+
+      expect(store.forums().map(f => f.id)).toEqual(['a', 'b', 'c']);
+      expect(store.forums().map(f => f.isArchived)).toEqual([false, true, false]);
+      expect(store.selectedForumId()).toBe('b');
+      expect(store.selectedForum()?.isArchived).toBe(true);
+    });
+
+    it('upsertForum ignores a forum that is not in the list', () => {
+      store.setForums([forum('a', 1)]);
+
+      store.upsertForum(forum('other', 2));
+
+      expect(store.forums().map(f => f.id)).toEqual(['a']);
+    });
+
+    it('removeForum drops the forum and sends the selection to all forums only if it was that one', () => {
+      store.setForums([forum('a', 1), forum('b', 2)]);
+      store.setSelectedForumId('a');
+
+      store.removeForum('b');
+      expect(store.forums().map(f => f.id)).toEqual(['a']);
+      expect(store.selectedForumId()).toBe('a');
+
+      store.removeForum('a');
+      expect(store.forums()).toEqual([]);
+      expect(store.selectedForumId()).toBeNull();
+    });
+
     it('applyCohortData preserves null selectedForumId when nothing is selected', () => {
       store.applyCohortData({
         me: mockMe,

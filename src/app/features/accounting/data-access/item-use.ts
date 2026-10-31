@@ -1,6 +1,6 @@
-import type { AccountingItem, ItemScope } from './accounting.models';
+import type { AccountingItem } from './accounting.models';
 import { layoutSelection } from './equip-layout';
-import type { BagLayout } from './equip-layout';
+import type { BagLayout, BagRow } from './equip-layout';
 
 /** A challenge as the reservation tells them apart: what it is about and whether it is an exam. */
 interface ChallengeContext {
@@ -20,7 +20,8 @@ const CONTEXTS: readonly ChallengeContext[] = [
 interface EquippedUnit {
   id: string;
   effect: string;
-  scope: ItemScope;
+  /** Row the unit sits in: it decides which challenges take it. */
+  row: BagRow;
   /** Purchase time in ms; `Infinity` when this screen was not told it. */
   bought: number;
   /**
@@ -30,18 +31,20 @@ interface EquippedUnit {
   usesLeft: number;
 }
 
-/** Whether a unit of `scope` takes part in a challenge, as Accounting `isApplicable` decides. */
-function appliesTo(scope: ItemScope, { content, exam }: ChallengeContext): boolean {
-  switch (scope) {
-    case 'ALL':
-      return true;
-    case 'PRACTICAL_ONLY':
+/**
+ * Whether a unit in `row` takes part in a challenge, as Accounting `ChallengeItemSelector`
+ * decides since tpi-accounting#395: the row, not the scope of the item, says where it goes.
+ */
+function appliesTo(row: BagRow, { content, exam }: ChallengeContext): boolean {
+  switch (row) {
+    case 'PRACTICAL':
       return content === 'PRACTICAL';
-    case 'THEORETICAL_ONLY':
+    case 'THEORETICAL':
       return content === 'THEORETICAL';
-    case 'NO_EXAMS':
+    case 'EXERCISES_ONLY':
       return !exam;
     default:
+      // The row comes from the wire: one this screen does not know takes part in nothing.
       return false;
   }
 }
@@ -60,14 +63,15 @@ export interface OwnedUnit {
   itemInstanceId: string;
   status: string;
   itemEffect?: string | null;
-  applicableChallengeScope?: ItemScope | null;
+  /** Row of the backpack the unit is equipped in (`equipped_row`); null when it is not. */
+  equippedRow?: BagRow | null;
   createdDatetime?: string;
   remainingUses?: number;
 }
 
 /**
  * Equipped units a challenge would reserve when the student enters it, as Accounting
- * `ChallengeItemSelector` picks them: the ones whose scope applies, oldest first, one per effect
+ * `ChallengeItemSelector` picks them: the ones whose backpack row applies, oldest first, one per effect
  * (units with no effect are all taken). This screen does not know the teacher's item policy of the
  * challenge (allowed effects, cap), so the challenge may still take fewer of them.
  * @param units every instance of the student in the course
@@ -88,7 +92,8 @@ export function unitsForChallenge<T extends OwnedUnit>(
     .filter(
       unit =>
         unit.status === 'EQUIPPED' &&
-        appliesTo(unit.applicableChallengeScope ?? 'ALL', { content, exam }),
+        unit.equippedRow != null &&
+        appliesTo(unit.equippedRow, { content, exam }),
     )
     .sort(
       (a, b) =>
@@ -112,11 +117,10 @@ function boughtAt(item: AccountingItem, id: string): number {
 /**
  * Units of the backpack that no challenge would use: a challenge reserves one unit of each effect,
  * the one it picks first, so another unit of the same effect waits as a spare in every challenge
- * where both apply. A unit counts as spare only when it waits in all of them; units with no effect
- * never compete, so they are never spare. A null scope is read by the mapper as `ALL`, as
- * Accounting does, so its unit competes. When a
- * unit of an effect has no purchase date here, which of them goes first is unknown, so none of them
- * is spare.
+ * where both units' rows apply (one effect for all the rows that enter a challenge). A unit counts
+ * as spare only when it waits in all of them; units with no effect never compete, so they are never
+ * spare. When a unit of an effect has no purchase date here, which of them goes first is unknown,
+ * so none of them is spare.
  * @param layout the backpack as the student arranged it, saved or not
  * @param itemOf the item of each unit
  * @returns the ids of the spare units
@@ -126,20 +130,20 @@ export function spareUnits(
   itemOf: ReadonlyMap<string, AccountingItem>,
 ): ReadonlySet<string> {
   const units: EquippedUnit[] = [];
-  for (const id of layoutSelection(layout)) {
+  for (const { itemInstanceId: id, row } of layoutSelection(layout)) {
     const item = itemOf.get(id);
     if (!item?.effect) continue;
     units.push({
       id,
       effect: item.effect,
-      scope: item.scope,
+      row,
       bought: boughtAt(item, id),
       usesLeft: item.remainingUses ?? 0,
     });
   }
   const used = new Set<string>();
   for (const context of CONTEXTS) {
-    const competing = units.filter(u => appliesTo(u.scope, context));
+    const competing = units.filter(u => appliesTo(u.row, context));
     const undated = new Set(competing.filter(u => u.bought === Infinity).map(u => u.effect));
     const taken = new Set<string>();
     for (const unit of competing.sort(pickedFirst)) {

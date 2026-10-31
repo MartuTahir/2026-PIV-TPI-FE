@@ -8,9 +8,8 @@ import {
   GenericItemIcon,
 } from '@2026-p4-fe/ui';
 
-import { loadRowPreferences } from '../../data-access/bag-row-preferences';
 import { countUnits } from '../../data-access/accounting-stock';
-import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
+import { BAG_ROWS, buildLayout, scopeOfRow, unitIds } from '../../data-access/equip-layout';
 import { tileScope } from '../../data-access/item-art';
 import { sectionOfScope } from '../../data-access/accounting.models';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
@@ -130,24 +129,22 @@ export class WalletInventoryPanelComponent {
 
   /** Definition of the item statuses, in the help button beside the title. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
-  /** A computed so the row preferences are only read again when the course changes. */
-  private readonly courseId = computed(() => this.course().courseId);
 
   /**
-   * Rows of the backpack with their slots, laid out like the inventory does (same row
-   * preferences), so a free slot shows as free and every equipped unit as its item, glowing in
+   * Rows of the backpack with their slots, laid out like the inventory does (the row
+   * Accounting keeps for each unit), so a free slot shows as free and every equipped unit as its item, glowing in
    * the colour of its scope, as the inventory marks them.
    */
   protected readonly bagRows = computed(() => {
     const { equippedItems } = this.course();
-    const layout = buildLayout(equippedItems, loadRowPreferences(this.courseId()));
+    const layout = buildLayout(equippedItems);
     const byUnit = new Map<string, AccountingItem>();
     for (const item of equippedItems) {
       for (const id of unitIds(item)) byUnit.set(id, item);
     }
     this.i18n.lang();
     return BAG_ROWS.map(row => {
-      const section = sectionOfScope(row);
+      const section = sectionOfScope(scopeOfRow(row));
       return {
         row,
         section,

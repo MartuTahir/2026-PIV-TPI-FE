@@ -15,7 +15,7 @@ import {
 
 function unit(
   id: string,
-  scope: BackendInventoryItem['applicableChallengeScope'],
+  row: BackendInventoryItem['equippedRow'],
   status: BackendInventoryItem['status'] = 'EQUIPPED',
 ): BackendInventoryItem {
   return {
@@ -23,7 +23,7 @@ function unit(
     itemName: `Item ${id}`,
     itemType: 'SHIELD',
     itemEffect: `EFFECT_${id}`,
-    applicableChallengeScope: scope,
+    equippedRow: row,
     status,
     createdDatetime: '2026-10-19T10:00:00Z',
     remainingUses: 1,
@@ -49,14 +49,10 @@ describe('ChallengeEntryItemsService', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it('names the equipped units the challenge type would reserve', async () => {
+  it('names the units the challenge type would reserve, by the backpack row they are in', async () => {
     getMyItems.mockReturnValue(
       of({
-        items: [
-          unit('p', 'PRACTICAL_ONLY'),
-          unit('t', 'THEORETICAL_ONLY'),
-          unit('a', 'ALL', 'AVAILABLE'),
-        ],
+        items: [unit('p', 'PRACTICAL'), unit('t', 'THEORETICAL'), unit('a', null, 'AVAILABLE')],
       }),
     );
 
@@ -75,7 +71,7 @@ describe('ChallengeEntryItemsService', () => {
 
   it('draws each unit with the icon the professor chose in Mercado', async () => {
     getMyItems.mockReturnValue(
-      of({ items: [{ ...unit('t', 'ALL'), iconShape: 3, iconVariant: 'amber' }] }),
+      of({ items: [{ ...unit('t', 'THEORETICAL'), iconShape: 3, iconVariant: 'amber' }] }),
     );
 
     const items = await firstValueFrom(service.forChallenge('c-1', 'theoretical-challenge'));
