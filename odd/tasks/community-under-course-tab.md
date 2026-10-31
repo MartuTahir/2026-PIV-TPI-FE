@@ -41,7 +41,7 @@ Out of scope: backend, community features/behavior, the roadmap feature.
 - [x] T3 Remove `bindCohortCrumb` (file, calls in community, thread, moderation, editor pages) and fix the specs that stub or spy on breadcrumbs. Test first: assert the pages no longer add a course crumb. Route: delegated writer.
 - [x] T4 Community feed heading: stop repeating the course name as `h1` (the layout header owns it); render the section heading as `h2` with the "Comunidad" label, forum suffix and help hint kept. Test first on the rendered heading. Route: delegated writer.
 - [x] T5 Sticky offsets: the community columns' `--sticky-top` accounts for the layout nav (shell header + nav height). Pure computation extracted and unit-tested if feasible; otherwise structural check with the exception stated. Route: delegated writer.
-- [ ] T6 Nav and regression specs: Comunidad stays the only active tab on nested community URLs (feed, thread, editor, moderation). Test only (should already be GREEN; report honestly). Route: delegated writer.
+- [x] T6 Nav and regression specs: Comunidad stays the only active tab on nested community URLs (feed, thread, editor, moderation). Test only (should already be GREEN; report honestly). Route: delegated writer.
 - [ ] T7 Visual check in the browser (QA proxy) for feed, thread, editor, moderation under the tabs: sticky overlap, double scrollbars, spacing. Pending unless a QA environment is available.
 
 ## Authorized scope (edit surfaces)
@@ -71,10 +71,12 @@ Mapping done (explorer). T1 done.
 - T4 RED: community-page spec, 2 failed / 115 passed (`renders the Comunidad heading and the help hint, not the course name`; `has no h1 (the course header owns it) and an h2 heading each section`). GREEN after the heading became `generic-title [level]="2"` with `community.title` (forum suffix and help hint kept; no new i18n keys); the old «course - forum» test now expects `community.title - General`. `community/**`: 93 files, 1862 tests passed.
 - T4 commit: `8f917c4e4`.
 - T5 RED: `community-sticky-top.spec.ts` (pure `columnStickyTop` and `stickyInsetOf`) failed to compile because the module did not exist (`Cannot find module './community-sticky-top'`), which is a missing-implementation RED, not a behavioral one. GREEN: 7 new tests; `community/**` 94 files, 1870 tests passed. Exception: the ResizeObserver wiring in `community-page.component.ts` cannot run in jsdom (the code returns early without `ResizeObserver`), so the real sticky offset below shell header + course tabs is a structural change only (inset = nav `top` + nav height, nav observed for resizes); the visual check stays in T7. CSS is unchanged: it already reads `--sticky-top`.
+- T5 commit: `cb4b29873`.
+- T6: the nav behavior was already correct (prefix match). The first run of the 5 new cases (post, editor, post edit, moderation, moderation with query) failed 5/5 only because the spec's test router had no nested community routes (`NG04002 Cannot match any routes`); adding one `courses/:cohortId/community/**` route to the spec fixture made them GREEN. `courses/**`: 232 files, 3192 tests passed. No production change in T6.
 
 ## Next step
 
-Delegate one writer for T1-T6, one work-unit commit per task.
+T7 (browser visual check: sticky overlap, double scroll, spacing) is still pending and belongs to the parent.
 
 ## Route declaration
 
