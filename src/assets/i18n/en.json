@@ -1641,6 +1641,21 @@
         "pending": "No result published",
         "rubricScope": "Criteria stored with this correction, not the current challenge configuration",
         "statementRegion": "Challenge statement"
+      },
+      "similarity": {
+        "tab": "Comparison",
+        "title": "Similar submissions",
+        "description": "Compare this attempt with the submissions of other students of the same challenge and course."
+      },
+      "origin": {
+        "tab": "Origin and process",
+        "title": "Where the code came from and how it changed",
+        "description": "An estimate of how the code appeared and the sequence of changes, file by file."
+      },
+      "defense": {
+        "tab": "Oral defense",
+        "title": "Points to ask about",
+        "description": "Pieces of the code worth asking the student to explain."
       }
     },
     "help": {
@@ -2980,6 +2995,106 @@
         "title": "The student's trail",
         "description": "Follow the sequence and select an event to see its evidence.",
         "scope": "Whole attempt · {{ date }}"
+      }
+    },
+    "integrity": {
+      "loadError": {
+        "title": "This information could not be loaded",
+        "description": "Try again in a few seconds. The rest of the panel is still available."
+      },
+      "similarity": {
+        "notice": "This is a comparison to read, not an alert: small challenges converge to similar solutions. Only submissions of the same challenge and course are compared, and it never proves who copied from whom.",
+        "status": {
+          "notRegistered": {
+            "title": "This attempt has not been compared yet",
+            "description": "The comparison is computed after delivery. If the attempt has not been delivered, or was delivered before this feature existed, there is no result."
+          },
+          "pending": {
+            "title": "The comparison is in progress",
+            "description": "It is computed in the background after delivery. Check again in a few minutes."
+          },
+          "skipped": {
+            "title": "This attempt could not be compared",
+            "description": "It has too little code of its own, or no files (for example an online challenge). No result says nothing about the work."
+          },
+          "failed": {
+            "title": "The comparison failed",
+            "description": "It could not be computed. No result does not mean there are no similar submissions."
+          }
+        },
+        "empty": {
+          "title": "No similar submissions found",
+          "description": "No submission of the course reaches the minimum similarity. An empty result does not prove the work is the student's own."
+        },
+        "pair": {
+          "student": "Student {{ student }}",
+          "score": "{{ percent }}% similarity",
+          "computed": "Computed on {{ date }}",
+          "fragments": "{{ count }} matching fragments",
+          "thisAttempt": "This attempt",
+          "otherAttempt": "The other attempt",
+          "noText": "The text of this fragment is not available.",
+          "lines": "{{ file }}, lines {{ from }} to {{ to }}"
+        }
+      },
+      "provenance": {
+        "title": "Origin of the code",
+        "estimate": "Estimate",
+        "note": "Each change is attributed, by closeness in time, to what happened next to it. It says how the text appeared, not who wrote it.",
+        "value": "{{ chars }} characters ({{ percent }}%)",
+        "notEstimated": "The backend did not mark this figure as an estimate. Treat it with caution.",
+        "empty": {
+          "title": "No changes to attribute",
+          "description": "The attempt recorded no code edits."
+        },
+        "origins": {
+          "typed": {
+            "label": "Typed",
+            "help": "Text that appeared as typing, including text moved inside the editor."
+          },
+          "pasted": {
+            "label": "Pasted from outside",
+            "help": "Text that appeared next to a paste or insertion from outside the editor."
+          },
+          "aiSimilar": {
+            "label": "Pasted, similar to the tutor",
+            "help": "Text that appeared next to a paste that resembles a response of the AI tutor."
+          },
+          "unexplained": {
+            "label": "Unexplained",
+            "help": "A large block that no recorded paste explains. It may come from autocomplete, formatting or a tool."
+          }
+        }
+      },
+      "replay": {
+        "title": "Code replay",
+        "note": "Each step shows the whole file after the change. A step marked partial was cut at the limit of what is recorded: its content is incomplete.",
+        "empty": {
+          "title": "No changes recorded",
+          "description": "The attempt recorded no file edits."
+        },
+        "barLabel": "Replay steps",
+        "counter": "Step {{ current }} of {{ loaded }} loaded ({{ total }} in total)",
+        "previous": "Previous step",
+        "next": "Next step",
+        "loadMore": "Load more steps",
+        "pageFailed": "The next page of steps could not be loaded. You can retry with \"Load more steps\".",
+        "partial": "Partial",
+        "partialNote": "This step is partial: the recorded text was cut and the file you see is incomplete.",
+        "erased": "The content of this step was erased.",
+        "noContent": "This step did not record the content of the file.",
+        "step": "Step {{ index }}: {{ file }}, {{ time }} ({{ op }})"
+      },
+      "defense": {
+        "note": "These are reasons to ask, not accusations. Ask the student to explain each piece in their own words.",
+        "empty": {
+          "title": "No points to suggest",
+          "description": "No signal points to a specific piece of this attempt."
+        },
+        "chars": "{{ chars }} characters",
+        "file": "File: {{ file }}",
+        "noFragment": "The text of this point was not recorded; look at the event that cites it.",
+        "goToEvent": "See the event"
       }
     }
   },

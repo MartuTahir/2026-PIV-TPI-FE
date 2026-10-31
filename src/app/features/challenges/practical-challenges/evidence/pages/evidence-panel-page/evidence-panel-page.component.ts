@@ -55,6 +55,10 @@ import { EvidenceReviewMarksComponent } from '../evidence-review-marks/evidence-
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidenceTelemetryComponent } from './evidence-telemetry.component';
+import { EvidenceDefensePointsComponent } from '../../ui/evidence-defense-points/evidence-defense-points.component';
+import { EvidenceProvenanceComponent } from '../../ui/evidence-provenance/evidence-provenance.component';
+import { EvidenceReplayComponent } from '../../ui/evidence-replay/evidence-replay.component';
+import { EvidenceSimilarityComponent } from '../../ui/evidence-similarity/evidence-similarity.component';
 import { evidenceDefaultRange } from '../../data-access/evidence-default-range';
 import { EVIDENCE_UUID } from '../../data-access/evidence-telemetry-query';
 import { EvidenceDrilldown } from '../../data-access/evidence-drilldown';
@@ -109,6 +113,10 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
     EvidenceReviewMarksComponent,
     EvidenceTimelineComponent,
     EvidenceTelemetryComponent,
+    EvidenceSimilarityComponent,
+    EvidenceProvenanceComponent,
+    EvidenceReplayComponent,
+    EvidenceDefensePointsComponent,
   ],
   template: `
     @if (!embedded() && cohortId() && studentId() && challengeId()) {
@@ -350,6 +358,58 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 }
               </section>
             }
+            <section
+              class="evidence-tab"
+              role="tabpanel"
+              id="professor-review-panel-similarity"
+              aria-labelledby="professor-review-tab-similarity"
+              [hidden]="activeTab() !== 'similarity'"
+              tabindex="0"
+            >
+              <header class="tab-intro">
+                <h2>{{ 'evidencePanel.tabs.similarity.title' | t }}</h2>
+                <p>{{ 'evidencePanel.tabs.similarity.description' | t }}</p>
+              </header>
+              @if (activeTab() === 'similarity') {
+                <app-evidence-similarity [attemptId]="data.attemptId" />
+              }
+            </section>
+            <section
+              class="evidence-tab"
+              role="tabpanel"
+              id="professor-review-panel-origin"
+              aria-labelledby="professor-review-tab-origin"
+              [hidden]="activeTab() !== 'origin'"
+              tabindex="0"
+            >
+              <header class="tab-intro">
+                <h2>{{ 'evidencePanel.tabs.origin.title' | t }}</h2>
+                <p>{{ 'evidencePanel.tabs.origin.description' | t }}</p>
+              </header>
+              @if (activeTab() === 'origin') {
+                <app-evidence-provenance [attemptId]="data.attemptId" />
+                <app-evidence-replay [attemptId]="data.attemptId" />
+              }
+            </section>
+            <section
+              class="evidence-tab"
+              role="tabpanel"
+              id="professor-review-panel-defense"
+              aria-labelledby="professor-review-tab-defense"
+              [hidden]="activeTab() !== 'defense'"
+              tabindex="0"
+            >
+              <header class="tab-intro">
+                <h2>{{ 'evidencePanel.tabs.defense.title' | t }}</h2>
+                <p>{{ 'evidencePanel.tabs.defense.description' | t }}</p>
+              </header>
+              @if (activeTab() === 'defense') {
+                <app-evidence-defense-points
+                  [attemptId]="data.attemptId"
+                  (eventSelected)="onTelemetryReference($event)"
+                />
+              }
+            </section>
           }
           <section
             class="evidence-tab"
@@ -534,7 +594,9 @@ export class EvidencePanelPageComponent {
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     // Inside the teacher review the challenge and the delivery are already the tab above.
-    const ids = this.embedded() ? ['summary', 'marks'] : ['summary', 'challenge', 'marks'];
+    const ids = this.embedded()
+      ? ['summary', 'similarity', 'origin', 'defense', 'marks']
+      : ['summary', 'challenge', 'similarity', 'origin', 'defense', 'marks'];
     return ids.map(id => ({
       id,
       label: this.i18n.t(`evidencePanel.tabs.${id}.tab`),

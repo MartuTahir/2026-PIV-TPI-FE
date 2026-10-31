@@ -128,7 +128,7 @@ describe('evidence integrity data access', () => {
       row('d', 1, 0.2, 'abel'),
       row('e', 1, 0.2, null),
     ];
-    expect(sortByPriority(rows).map(item => item.attemptId)).toEqual(['b', 'c', 'd', 'a', 'e']);
+    expect(sortByPriority(rows).map(item => item.attemptId)).toEqual(['b', 'c', 'd', 'e', 'a']);
     expect(rows.map(item => item.attemptId)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });

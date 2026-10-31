@@ -1641,6 +1641,21 @@
         "pending": "Sin resultado publicado",
         "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío",
         "statementRegion": "Consigna del desafío"
+      },
+      "similarity": {
+        "tab": "Comparación",
+        "title": "Entregas parecidas",
+        "description": "Compará este intento con las entregas de otros alumnos del mismo desafío y curso."
+      },
+      "origin": {
+        "tab": "Origen y proceso",
+        "title": "Origen del código y cómo cambió",
+        "description": "Una estimación de cómo apareció el código y la secuencia de cambios, archivo por archivo."
+      },
+      "defense": {
+        "tab": "Defensa oral",
+        "title": "Puntos para preguntar",
+        "description": "Fragmentos del código que conviene pedirle al alumno que explique."
       }
     },
     "help": {
@@ -2980,6 +2995,106 @@
         "title": "Recorrido del alumno",
         "description": "Seguí la secuencia y seleccioná un evento para ver su evidencia.",
         "scope": "Intento completo · {{ date }}"
+      }
+    },
+    "integrity": {
+      "loadError": {
+        "title": "No se pudo cargar esta información",
+        "description": "Probá de nuevo en unos segundos. El resto del panel sigue disponible."
+      },
+      "similarity": {
+        "notice": "Es una comparación para leer, no una alerta: los desafíos chicos convergen a soluciones parecidas. Solo se comparan entregas del mismo desafío y curso, y nunca prueba quién copió de quién.",
+        "status": {
+          "notRegistered": {
+            "title": "Todavía no se comparó este intento",
+            "description": "La comparación se calcula después de la entrega. Si el intento aún no se entregó, o se entregó antes de que existiera esta función, no hay resultado."
+          },
+          "pending": {
+            "title": "La comparación está en curso",
+            "description": "Se calcula en segundo plano después de la entrega. Volvé a mirar en unos minutos."
+          },
+          "skipped": {
+            "title": "Este intento no se pudo comparar",
+            "description": "No tiene código suficiente propio, o no tiene archivos (por ejemplo, un desafío en línea). Que no haya resultado no dice nada del trabajo."
+          },
+          "failed": {
+            "title": "La comparación falló",
+            "description": "No se pudo calcular. Que no haya resultado no significa que no haya entregas parecidas."
+          }
+        },
+        "empty": {
+          "title": "No se encontraron entregas parecidas",
+          "description": "Ninguna entrega del curso supera el mínimo de similitud. Un resultado vacío no prueba que el trabajo sea propio."
+        },
+        "pair": {
+          "student": "Alumno {{ student }}",
+          "score": "{{ percent }} % de similitud",
+          "computed": "Calculado el {{ date }}",
+          "fragments": "{{ count }} fragmentos coincidentes",
+          "thisAttempt": "Este intento",
+          "otherAttempt": "El otro intento",
+          "noText": "El texto de este fragmento no está disponible.",
+          "lines": "{{ file }}, líneas {{ from }} a {{ to }}"
+        }
+      },
+      "provenance": {
+        "title": "Origen del código",
+        "estimate": "Estimación",
+        "note": "Cada cambio se atribuye por cercanía en el tiempo a lo que ocurrió a su lado. Dice cómo apareció el texto, no quién lo escribió.",
+        "value": "{{ chars }} caracteres ({{ percent }} %)",
+        "notEstimated": "El backend no marcó esta cifra como estimación. Tratala con cautela.",
+        "empty": {
+          "title": "No hay cambios para atribuir",
+          "description": "El intento no registró ediciones de código."
+        },
+        "origins": {
+          "typed": {
+            "label": "Tipeado",
+            "help": "Texto que apareció como escritura, incluido el que se movió dentro del editor."
+          },
+          "pasted": {
+            "label": "Pegado desde afuera",
+            "help": "Texto que apareció junto a un pegado o una inserción desde afuera del editor."
+          },
+          "aiSimilar": {
+            "label": "Pegado parecido al tutor",
+            "help": "Texto que apareció junto a un pegado que se parece a una respuesta del tutor de IA."
+          },
+          "unexplained": {
+            "label": "Sin explicación",
+            "help": "Un bloque grande que ningún pegado registrado explica. Puede venir de autocompletado, de un formateo o de una herramienta."
+          }
+        }
+      },
+      "replay": {
+        "title": "Reproducción del código",
+        "note": "Cada paso muestra el archivo completo después del cambio. Un paso marcado como parcial se cortó en el límite de lo que se registra: su contenido está incompleto.",
+        "empty": {
+          "title": "No hay cambios registrados",
+          "description": "El intento no registró ediciones de archivos."
+        },
+        "barLabel": "Pasos de la reproducción",
+        "counter": "Paso {{ current }} de {{ loaded }} cargados ({{ total }} en total)",
+        "previous": "Paso anterior",
+        "next": "Paso siguiente",
+        "loadMore": "Cargar más pasos",
+        "pageFailed": "No se pudo cargar la siguiente página de pasos. Podés reintentar con \"Cargar más pasos\".",
+        "partial": "Parcial",
+        "partialNote": "Este paso es parcial: el texto registrado se cortó y el archivo que ves está incompleto.",
+        "erased": "El contenido de este paso fue borrado.",
+        "noContent": "Este paso no registró el contenido del archivo.",
+        "step": "Paso {{ index }}: {{ file }}, {{ time }} ({{ op }})"
+      },
+      "defense": {
+        "note": "Son motivos para preguntar, no acusaciones. Pedile al alumno que explique cada fragmento con sus palabras.",
+        "empty": {
+          "title": "No hay puntos para sugerir",
+          "description": "Ninguna señal apunta a un fragmento concreto de este intento."
+        },
+        "chars": "{{ chars }} caracteres",
+        "file": "Archivo: {{ file }}",
+        "noFragment": "El texto de este punto no quedó registrado; mirá el evento que lo cita.",
+        "goToEvent": "Ver el evento"
       }
     }
   },
