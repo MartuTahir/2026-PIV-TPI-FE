@@ -24,11 +24,11 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { ACCOUNTING_ENDPOINTS } from '../../../accounting/data-access/accounting-http/accounting-endpoints';
 import { historyParams } from '../../../accounting/data-access/accounting-http/accounting-api.service';
-import { GRADE_CORRECTION_TYPES } from '../../../accounting/data-access/accounting-movements';
 import {
   BackendCoinsMovement,
   BackendHistoryPage,
   BackendLivesMovement,
+  GRADE_CORRECTION_TYPES,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';

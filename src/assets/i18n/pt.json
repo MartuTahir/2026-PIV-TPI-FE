@@ -15085,6 +15085,7 @@
         "xp": "XP"
       },
       "withChallenge": {
+        "gradeCorrection": "Correção de nota - {{ challenge }}",
         "CHALLENGE_CREDIT": "Desafio resolvido - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
@@ -15096,6 +15097,7 @@
         }
       },
       "kinds": {
+        "gradeCorrection": "Correção de nota",
         "otherCoins": "Outro movimento de moeda",
         "otherLives": "Outro movimento de vidas",
         "coins": {

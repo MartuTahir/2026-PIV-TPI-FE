@@ -281,6 +281,40 @@ describe('movement origin and state', () => {
     expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 65, coinsSpent: 0 });
   });
 
+  it('leaves the spent coins alone when a rectified attempt is reversed', () => {
+    const reversalOf = (id: string, entry: string, amount: number): BackendCoinsMovement => ({
+      ...coin(id, amount, at, null, 'COINS_REVERSAL'),
+      reversionOfId: entry,
+    });
+    const rows = rowOf([
+      coin('credit', 100, at),
+      coin('buy', -30, at),
+      coin('down', -40, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT'),
+      reversalOf('undo-credit', 'credit', -100),
+      reversalOf('undo-down', 'down', 40),
+    ]);
+
+    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 0, coinsSpent: -30 });
+  });
+
+  it('nets a reversal by its sign when its original is outside the period', () => {
+    const rows = rowOf([
+      coin('buy', -30, at),
+      { ...coin('undo', 20, at, null, 'COINS_REVERSAL'), reversionOfId: 'not-listed' },
+    ]);
+
+    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 0, coinsSpent: -10 });
+  });
+
+  it('keeps a lives correction worth 0 in the list', () => {
+    const [row] = rowOf(
+      [],
+      [{ ...life('l', 0, at), movementType: 'CHALLENGE_LOSS_ADJUSTMENT_DEBIT' }],
+    );
+
+    expect(row).toMatchObject({ title: 'Corrección de nota', amount: 0, correction: true });
+  });
+
   it('names a movement type the front does not know yet, instead of showing its key', () => {
     const unknown = (type: string): BackendCoinsMovement['movementType'] =>
       type as BackendCoinsMovement['movementType'];
@@ -534,7 +568,8 @@ describe('XP movements', () => {
 
     expect(row.title).toBe('Corrección de nota');
     expect(row.amount).toBe(-30);
-    expect(row.reversal).toBe(true);
+    expect(row.correction).toBe(true);
+    expect(row.reversal).toBe(false);
   });
 
   it('leaves out the XP of a roadmap that does not add to the course total', () => {

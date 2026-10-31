@@ -1,6 +1,7 @@
-import type {
-  BackendCoinsMovement,
-  BackendLivesMovement,
+import {
+  GRADE_CORRECTION_TYPES,
+  type BackendCoinsMovement,
+  type BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
 import type { ItemLedgerEntry } from './item-ledger';
 import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
@@ -32,6 +33,11 @@ export interface WalletMovement {
   auction: boolean;
   /** True for a reversal entry: it undoes an earlier movement instead of being a new one. */
   reversal: boolean;
+  /**
+   * True for a correction of a grade or the reversal of one: it changes what the student earned,
+   * whatever its sign, and is never a spend.
+   */
+  correction: boolean;
   /** True when a later reversal entry undid this movement. */
   reversed: boolean;
   /**
@@ -155,13 +161,14 @@ export function customWindow(
 }
 
 /**
- * Name of every entry Accounting writes when a professor rectifies a grade. Coins, lives and XP
- * share it: the student sees one "Corrección de nota", and the sign says which way it went.
+ * Name of every entry Accounting writes when a professor rectifies a grade, in coins and lives.
+ * The amount says which way it went; a lives correction can be 0 (capped, or no lives left) and
+ * stays listed, because the ledger keeps it and the loss counts all the same.
  */
-const GRADE_CORRECTION_KEY = 'accounting.movements.kinds.xp.RECTIFICATION';
+const GRADE_CORRECTION_KEY = 'accounting.movements.kinds.gradeCorrection';
 
 /** {@link GRADE_CORRECTION_KEY} followed by the title of the challenge. */
-const GRADE_CORRECTION_CHALLENGE_KEY = 'accounting.movements.withChallenge.xp.RECTIFICATION';
+const GRADE_CORRECTION_CHALLENGE_KEY = 'accounting.movements.withChallenge.gradeCorrection';
 
 /**
  * i18n key of the name of each coins movement. Exhaustive over the known types, so a type added
@@ -191,18 +198,6 @@ export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'
   LIFE_REVERSAL: 'accounting.movements.kinds.lives.LIFE_REVERSAL',
 };
 
-/** Ledger entries of a grade rectification, in either ledger. */
-export const GRADE_CORRECTION_TYPES: ReadonlySet<string> = new Set<
-  BackendCoinsMovement['movementType'] | BackendLivesMovement['movementType']
->([
-  'CHALLENGE_ADJUSTMENT_CREDIT',
-  'CHALLENGE_ADJUSTMENT_DEBIT',
-  'CHALLENGE_LOSS_ADJUSTMENT_DEBIT',
-  'CHALLENGE_LOSS_ADJUSTMENT_CREDIT',
-  'CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT',
-  'CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT',
-]);
-
 /**
  * Name of a movement whose type the front does not know yet. The types are a compile-time union
  * only: Accounting can start sending a new one before this list learns it.
@@ -222,7 +217,7 @@ export type XpMovementKind =
 
 /** i18n key of the name of each XP movement kind. */
 export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
-  RECTIFICATION: GRADE_CORRECTION_KEY,
+  RECTIFICATION: 'accounting.movements.kinds.xp.RECTIFICATION',
   POST_PASS_REPEAT: 'accounting.movements.kinds.xp.POST_PASS_REPEAT',
   APPROVED: 'accounting.movements.kinds.xp.APPROVED',
   DISAPPROVED: 'accounting.movements.kinds.xp.DISAPPROVED',
@@ -388,6 +383,13 @@ export function toWalletMovements(
       : undefined;
     return key && title !== undefined ? translate(key, { challenge: title }) : kind;
   };
+  // ponytail: a reversal whose original is outside these entries reads as a plain reversal, so
+  // the totals of that period net it by its sign. Accounting would have to send the original's type.
+  const coinTypes = new Map(coins.map(entry => [entry.id, entry.movementType]));
+  const correctsGrade = (entry: BackendCoinsMovement): boolean => {
+    const original = entry.reversionOfId ? coinTypes.get(entry.reversionOfId) : undefined;
+    return GRADE_CORRECTION_TYPES.has(original ?? entry.movementType);
+  };
   const rows: WalletMovement[] = [
     ...coins.map(entry => ({
       id: `coins-${entry.id}`,
@@ -399,10 +401,8 @@ export function toWalletMovements(
         entry,
       ),
       auction: entry.movementType === 'AUCTION_WIN_DEBIT',
-      // A lowered grade corrects what was gained, it is not a spend; a raised one is a plain gain.
-      reversal:
-        entry.movementType === 'COINS_REVERSAL' ||
-        entry.movementType === 'CHALLENGE_ADJUSTMENT_DEBIT',
+      reversal: entry.movementType === 'COINS_REVERSAL',
+      correction: correctsGrade(entry),
       reversed: Boolean(entry.reversedByEntryId),
       orderId: ORDER_KINDS.has(entry.movementType) ? entry.sourceReferenceId : null,
       occurredAt: new Date(entry.createdDatetime),
@@ -418,6 +418,7 @@ export function toWalletMovements(
       ),
       auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
+      correction: GRADE_CORRECTION_TYPES.has(entry.movementType),
       reversed: Boolean(entry.reversedByEntryId),
       orderId: null,
       occurredAt: new Date(entry.createdDatetime),
@@ -441,8 +442,8 @@ export function toWalletMovements(
           amount: entry.xp,
           title: xpTitle(entry, kindName),
           auction: false,
-          // A correction of the grade undoes part of an earlier award instead of being new XP.
-          reversal: kind === 'RECTIFICATION',
+          reversal: false,
+          correction: kind === 'RECTIFICATION',
           // Roadmap does not say which row a correction corrected, so no row is marked undone.
           reversed: false,
           orderId: null,
@@ -468,6 +469,7 @@ export function itemsToWalletMovements(
     }),
     auction: false,
     reversal: false,
+    correction: false,
     reversed: false,
     orderId: null,
     item: entry,
@@ -502,7 +504,8 @@ export function filterMovements(
 /**
  * Totals of the given movements. A coins reversal is not a new gain or spend: a refund (positive)
  * is netted against what was spent and a reversed credit (negative) against what was gained. The
- * reversed movement can fall outside the period, so neither side crosses zero. Lives and XP are
+ * reversed movement can fall outside the period, so neither side crosses zero. A correction of a
+ * grade, or its reversal, only moves what was gained. Lives and XP are
  * a single net number: a correction of a grade subtracts from the XP of the period. Item movements
  * count none of them.
  */
@@ -521,6 +524,12 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
       livesNet += movement.amount;
     } else if (movement.resource === 'xp') {
       xpNet += movement.amount;
+    } else if (movement.correction) {
+      if (movement.amount >= 0) {
+        gained += movement.amount;
+      } else {
+        clawedBack += movement.amount;
+      }
     } else if (movement.reversal) {
       if (movement.amount >= 0) {
         refunded += movement.amount;
