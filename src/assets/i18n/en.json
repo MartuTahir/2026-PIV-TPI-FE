@@ -695,6 +695,38 @@
     "authErrorBody": "You do not have permission to view these attempts or your session has expired. Please sign in again.",
     "relogin": "Sign in"
   },
+  "practicalEnvironment": {
+    "open": "IDE",
+    "tooltip": "Install the IDE to solve this course's practical challenges.",
+    "title": "Practical environment",
+    "subtitle": "The IDE for practical challenges is downloaded as a Docker image. It is the same image for every challenge in the course.",
+    "tabs": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    },
+    "prerequisitesTitle": "Before you start",
+    "prerequisites": {
+      "windowsDocker": "Docker Desktop installed with the WSL 2 backend, and running.",
+      "windowsTerminal": "A PowerShell terminal.",
+      "macDocker": "Docker Desktop installed and running.",
+      "macAppleSilicon": "On Apple Silicon, enable linux/amd64 image emulation in Docker Desktop.",
+      "linuxDocker": "Docker Engine installed and running.",
+      "linuxGroup": "Your user has to be in the docker group, or run the command with sudo."
+    },
+    "steps": "Paste it in the terminal and wait for it to finish: the first time may take a few minutes.",
+    "terminal": {
+      "powershell": "PowerShell",
+      "terminal": "Terminal"
+    },
+    "version": "Version pinned by digest: {{ image }} · {{ digest }}",
+    "copyFailed": "We could not copy the command. Select it and copy it by hand.",
+    "missingTitle": "The environment image is not published yet",
+    "missingBody": "The teaching team has not published the IDE image yet. Ask them before trying a practical challenge.",
+    "localImageBody": "The configured image is already on this computer: there is nothing to download.",
+    "errorTitle": "We could not read the environment",
+    "errorBody": "Something went wrong for a moment. Check your connection and try again."
+  },
   "practicalReview": {
     "sql": {
       "loading": "Loading the submitted query…",
@@ -24315,8 +24347,7 @@
       "label": "Starting point",
       "placeholder": "Choose a starting point",
       "option": "{{ name }}",
-      "custom": "Custom",
-      "hint": "Load a ready-made level and adjust it. If you change anything, it becomes Custom."
+      "custom": "Custom"
     },
     "dimensions": {
       "correctness": "Correctness",
@@ -24334,11 +24365,51 @@
     "saveError": "The rubric could not be saved. Check the values and try again.",
     "conflict": "The rubric changed while you were editing it. We loaded the current version: review it and save again.",
     "dimensionHints": {
-      "correctness": "How much it matters that the solution passes the tests.",
-      "performance": "How much efficiency (time and memory) matters.",
-      "complexity": "How much avoiding tangled or over-nested code matters.",
-      "style": "How much readability and good practices matter.",
-      "customCriteria": "How much the quality criteria you pick below matter."
+      "correctness": "Whether the solution meets the statement and passes the automated tests.",
+      "performance": "How long the solution takes and how much memory it uses.",
+      "complexity": "Whether the code is organised, without excess nesting or tangling.",
+      "style": "Whether the code reads well and follows the naming and structure conventions.",
+      "customCriteria": "The quality criteria you turn on below: its weight is divided among them by importance."
+    },
+    "dimensionDetails": {
+      "labels": {
+        "example": "Example"
+      },
+      "correctness": {
+        "lead": "Measures whether the solution solves the statement and passes the challenge's automated tests.",
+        "point1": "The system runs the tests against the submitted code and counts how many finish successfully.",
+        "point2": "The score of the area grows with the proportion of tests that pass.",
+        "point3": "It is the main dimension: when it does not reach the threshold, the other areas add nothing.",
+        "example": "With 60 % in Correctness, six out of every ten points depend on the tests passing; if it does not reach the threshold, the remaining 40 % is not added either."
+      },
+      "performance": {
+        "lead": "Measures the execution cost: how long the solution takes and how much memory it uses.",
+        "point1": "The system records the time and memory of every test case.",
+        "point2": "A case that goes over the maximum allowed time counts as not finished.",
+        "point3": "It does not judge the shape of the code, but the effect of its algorithmic decisions as data grows.",
+        "example": "Walking the collection inside another loop multiplies the operations and raises the time on the big cases: it may pass the tests and still lower the score."
+      },
+      "complexity": {
+        "lead": "Measures how much effort it takes to understand and change the code.",
+        "point1": "It counts the decisions of each method (cyclomatic complexity) and the nesting depth.",
+        "point2": "It also adds the complexity findings reported by the analysis tools.",
+        "point3": "A high value points to a structure that should be split into smaller units.",
+        "example": "A conditional inside a loop inside another loop is harder to read and maintain than three methods with a single loop each."
+      },
+      "style": {
+        "lead": "Measures compliance with the language's readability conventions.",
+        "point1": "It applies the rules enabled below: names, method length, repeated literals and the other criteria.",
+        "point2": "Every finding takes off the points its criterion defines.",
+        "point3": "It judges the form of the code, not what it does: a correct solution can lose points here.",
+        "example": "A variable named tmp or data is a finding of «Naming» and takes 10 points off the area."
+      },
+      "customCriteria": {
+        "lead": "Groups the optional quality criteria you pick from the institutional catalog.",
+        "point1": "Each criterion is evaluated with static analysis.",
+        "point2": "The area weight is shared according to the importance of each criterion.",
+        "point3": "The criterion parameters (for example, maximum statements) decide when it is met.",
+        "example": "With «Short functions» at 25 statements, a 40-statement method is reported as a finding; with 50 at most, it meets the criterion."
+      }
     },
     "split": {
       "title": "Split the system applies (adds up to 100%)",

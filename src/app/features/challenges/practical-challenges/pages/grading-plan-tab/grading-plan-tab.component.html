@@ -90,10 +90,6 @@
         }
         <header class="plan-heading">
           <h2>{{ 'rubricAuthoring.gradingPlan.title' | t }}</h2>
-          <app-help-hint
-            [title]="'rubricAuthoring.gradingPlan.title' | t"
-            [steps]="['rubricAuthoring.gradingPlan.intro' | t]"
-          />
           <p class="versions">
             @if (activeVersion(); as version) {
               <generic-badge tone="success" size="sm">
@@ -111,33 +107,34 @@
             }
           </p>
           <div class="preset">
-            <generic-select
-              [label]="'rubricAuthoring.preset.label' | t"
-              [options]="presetOptions()"
-              [groups]="presetGroups()"
-              [value]="presetKey()"
-              [disabled]="locked()"
-              [inline]="true"
-              (valueChange)="choosePreset($event)"
-            />
-            <app-help-hint
-              [title]="'rubricAuthoring.preset.label' | t"
-              [steps]="[
-                'rubricAuthoring.preset.hint' | t,
-                'rubricAuthoring.gradingPlan.preset.replaces' | t,
-              ]"
-            />
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="templateSaveDisabled()"
-              [ariaDescribedBy]="planValid() ? null : 'plan-template-reason'"
-              (click)="openTemplateDialog()"
-            >
-              {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
-            </generic-button>
+            <div class="preset-controls">
+              <generic-select
+                [label]="'rubricAuthoring.preset.label' | t"
+                [options]="presetOptions()"
+                [groups]="presetGroups()"
+                [value]="presetKey()"
+                [disabled]="locked()"
+                [inline]="true"
+                (valueChange)="choosePreset($event)"
+              />
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="templateSaveDisabled()"
+                [ariaDescribedBy]="planValid() ? null : 'plan-template-reason'"
+                (click)="openTemplateDialog()"
+              >
+                {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
+              </generic-button>
+            </div>
+            <!-- What the built-in level on screen is for, in the backend's own words: a name alone says nothing. -->
+            @if (presetDescription(); as description) {
+              <p class="preset-description">{{ description }}</p>
+            }
           </div>
         </header>
+
+        <p class="plan-intro">{{ 'rubricAuthoring.gradingPlan.intro' | t }}</p>
 
         @if (selectedTemplate(); as picked) {
           <p class="template-note">
