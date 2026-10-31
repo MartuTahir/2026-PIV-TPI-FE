@@ -20,6 +20,8 @@ export function backendStudentBadgeToStudentBadge(dto: BackendStudentBadge): Stu
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,
     grantedIn: dto.awardedAt ?? undefined,
+    nodeName: dto.nodeName ?? undefined,
+    unitName: dto.unitName ?? undefined,
     iconTier: dto.iconTier ?? undefined,
   };
 }

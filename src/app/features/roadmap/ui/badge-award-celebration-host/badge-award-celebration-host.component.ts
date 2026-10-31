@@ -40,7 +40,7 @@ import { BadgeAwardAnnouncer } from '../../data-access/badges/badge-award-announ
 import { BadgeSpotlight } from '../../data-access/badges/badge-spotlight';
 import { readSeen, seenKey, writeSeen } from '../../data-access/badges/badge-celebration';
 import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
-import type { BadgeNodeRef } from '../../data-access/badges/badge-text';
+import { type BadgeNodeRef, nodeOfBadge } from '../../data-access/badges/badge-text';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import type { StudentBadge } from '../../data-access/badges/badges.models';
 import { HttpBadgesAdapter } from '../../data-access/badges-http/http-badges.adapter';
@@ -133,7 +133,7 @@ export class BadgeAwardCelebrationHostComponent {
       badgeShowcaseItem(
         this.i18n,
         this.regional,
-        { ...badge, node: badge.nodeId ? this.nodes().get(badge.nodeId) : undefined },
+        { ...badge, node: nodeOfBadge(badge, this.nodes()) },
         true,
         insignia3dImageOf(badge.code, themeKey, badge.iconTier),
         false,

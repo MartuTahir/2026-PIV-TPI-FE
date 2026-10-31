@@ -21,6 +21,22 @@ export interface BadgeNodeRef {
 }
 
 /**
+ * The node a badge was earned with: the one the roadmap has now, or, when that node was deleted,
+ * the name it had when the badge was awarded, so an earned badge keeps saying what it was won with.
+ * @param badge the badge, with the node name the backend kept when it was awarded
+ * @param nodes every node of the course by its id
+ * @returns the node, or undefined when the badge is not tied to one
+ */
+export function nodeOfBadge(
+  badge: { nodeId?: string; nodeName?: string; unitName?: string },
+  nodes: ReadonlyMap<string, BadgeNodeRef>,
+): BadgeNodeRef | undefined {
+  const current = badge.nodeId ? nodes.get(badge.nodeId) : undefined;
+  if (current) return current;
+  return badge.nodeName ? { name: badge.nodeName, unit: badge.unitName ?? '' } : undefined;
+}
+
+/**
  * Name each fixed badge of the platform was seeded with (Spanish), by icon code. A badge is one of
  * them when it has that icon and that name: a teacher can pick the same icon but not the same name
  * (names are unique in a course), so a badge of the course is never taken for a fixed one.

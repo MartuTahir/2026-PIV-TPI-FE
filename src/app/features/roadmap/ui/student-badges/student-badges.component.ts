@@ -53,6 +53,7 @@ import {
   type BadgeNodeRef,
   badgeDescription,
   badgeName,
+  nodeOfBadge,
 } from '../../data-access/badges/badge-text';
 import type { StudentBadge } from '../../data-access/badges/badges.models';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
@@ -117,7 +118,7 @@ export class StudentBadgesComponent {
 
   /** The badge with its node, when the roadmap of the course has it. */
   private withNode(badge: StudentBadge): StudentBadge & { node?: BadgeNodeRef } {
-    return { ...badge, node: badge.nodeId ? this.nodes().get(badge.nodeId) : undefined };
+    return { ...badge, node: nodeOfBadge(badge, this.nodes()) };
   }
 
   /** The signed-in student's badges of the course (never another student's). */
