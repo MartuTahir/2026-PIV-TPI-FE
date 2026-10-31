@@ -61,16 +61,18 @@
         [value]="activeRoadmapId()"
         (valueChange)="onRoadmapChange($event)"
       />
-      <generic-select
-        class="topbar-select"
-        variant="native"
-        [inline]="true"
-        [label]="'graphEditor.context.commission' | t"
-        [disabled]="commissionOptions().length === 0"
-        [options]="commissionOptions()"
-        [value]="selectedGroupId()"
-        (valueChange)="onCommissionChange($event)"
-      />
+      @if (commissionOptions().length > 1) {
+        <generic-select
+          class="topbar-select"
+          variant="native"
+          [inline]="true"
+          [label]="'graphEditor.context.commission' | t"
+          [disabled]="commissionOptions().length === 0"
+          [options]="commissionOptions()"
+          [value]="selectedGroupId()"
+          (valueChange)="onCommissionChange($event)"
+        />
+      }
       <generic-search-field
         class="topbar-search"
         [label]="'graphEditor.search.label' | t"

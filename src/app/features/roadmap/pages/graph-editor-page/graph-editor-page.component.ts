@@ -449,14 +449,20 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly routeContext = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  readonly selectedGroupId = computed(() => this.routeContext().get('group') ?? '');
-  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
-    { value: '', label: this.i18n.t('graphEditor.context.allCommissions') },
-    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
-      value: group.id,
-      label: group.name,
-    })),
-  ]);
+  /** The group in the address, or the only group of the course. */
+  readonly selectedGroupId = computed(() => {
+    const groups = this.commissionOptions();
+    return this.routeContext().get('group') ?? (groups.length === 1 ? groups[0].value : '');
+  });
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => {
+    const groups = (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+      group => ({ value: group.id, label: group.name }),
+    );
+    // With a single group there is no "all commissions" choice, and the selector stays hidden.
+    return groups.length === 1
+      ? groups
+      : [{ value: '', label: this.i18n.t('graphEditor.context.allCommissions') }, ...groups];
+  });
   readonly visibleRoadmaps = computed(() =>
     roadmapsVisibleToGroup(
       this.roadmaps.error() ? [] : (this.roadmaps.value() ?? []),
