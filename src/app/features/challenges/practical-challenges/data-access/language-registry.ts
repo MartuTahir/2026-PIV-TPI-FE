@@ -16,6 +16,13 @@ import {
 import { javaAuthoringTemplate } from './java-authoring-templates';
 import type { AuthoringTemplate } from './authoring-file-templates';
 
+/** Rubric metadata one challenge type of a language can produce. */
+export interface EvaluationDescriptor {
+  readonly applicableDimensions: readonly RubricDimension[];
+  readonly availableStyleChecks: readonly RubricStyleCheck[];
+  readonly defaultStyleChecks: readonly RubricStyleCheck[];
+}
+
 /** Authoring metadata of one available language in GET /technology-catalog, read by `parseTechnologyCatalog`. */
 export interface LanguageDescriptor {
   readonly code: string;
@@ -26,6 +33,8 @@ export interface LanguageDescriptor {
   readonly availableStyleChecks: readonly RubricStyleCheck[];
   readonly defaultStyleChecks: readonly RubricStyleCheck[];
   readonly availableFrontendKinds: readonly string[];
+  /** Refactoring-specific metadata, absent when the language has no refactoring analyzer. */
+  readonly refactoring?: EvaluationDescriptor | null;
 }
 
 export interface LanguageDefinition {

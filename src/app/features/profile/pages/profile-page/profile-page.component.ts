@@ -526,7 +526,9 @@ export class ProfilePageComponent {
     this.photoDraft.set(null);
     this.photoUploadError.set(null);
     this.runPhoto(
-      this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
+      this.profileService
+        .deleteAvatar()
+        .pipe(switchMap(() => this.profileService.me({ quiet: true }))),
       'profile.photo.removed',
       'profile.photo.errors.removeFailed',
     );
@@ -823,7 +825,7 @@ export class ProfilePageComponent {
     const upcoming = this.upcomingTerms();
     if (!upcoming || this.upcomingDismissing()) return;
     this.runTermsAction(
-      this.termsService.dismissTermsNotice(upcoming.versionCode),
+      this.termsService.dismissTermsNotice(upcoming.versionCode, { quiet: true }),
       this.upcomingDismissing,
       this.upcomingActionError,
       'profile.terms.upcomingDismissFailed',

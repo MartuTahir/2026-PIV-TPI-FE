@@ -35,6 +35,7 @@ import {
   Forum,
 } from '../../data-access/community.models';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
@@ -58,6 +59,7 @@ describe('ThreadPageComponent', () => {
     getAttachmentDownloadUrl: ReturnType<typeof vi.fn>;
     deleteAttachment: ReturnType<typeof vi.fn>;
     uploadAttachment: ReturnType<typeof vi.fn>;
+    uploadAnswerAttachment: ReturnType<typeof vi.fn>;
     updatePost: ReturnType<typeof vi.fn>;
     deletePost: ReturnType<typeof vi.fn>;
     updateAnswer: ReturnType<typeof vi.fn>;
@@ -154,6 +156,8 @@ describe('ThreadPageComponent', () => {
     'community.attachments.errors.uploadFailed': 'No se pudo subir {{ filename }}.',
     'community.attachments.success': 'Archivos adjuntos cargados.',
     'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
+    'community.thread.errors.answerAttachmentsFailed':
+      'Publicamos tu respuesta, pero no pudimos subir: {{ filenames }}.',
     'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
@@ -361,6 +365,7 @@ describe('ThreadPageComponent', () => {
           uploadedByUserId: 'user-author',
         }),
       ),
+      uploadAnswerAttachment: vi.fn(),
       updatePost: vi.fn().mockReturnValue(of(mockPost)),
       deletePost: vi.fn().mockReturnValue(of(void 0)),
       updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
@@ -1110,6 +1115,67 @@ describe('ThreadPageComponent', () => {
     expect(component.isSubmitting()).toBe(false);
   });
 
+  describe('attachments of a new answer', () => {
+    const queueFiles = (...names: string[]): void =>
+      component.answerAttachmentUploads.set(
+        names.map(name => ({
+          id: name,
+          file: new File(['content'], name),
+          progress: 0,
+          status: 'queued',
+          errorKey: null,
+        })),
+      );
+
+    const submit = async (): Promise<void> => {
+      communityService.createAnswer.mockReturnValue(
+        of({ ...mockPost.answers[0], id: 'answer-new' }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.answerText.set('Una respuesta cualquiera');
+      component.onSubmitAnswer();
+    };
+
+    const uploaded = (filename: string): object => ({
+      id: `attachment-${filename}`,
+      filename,
+      fileSize: 7,
+      contentType: 'application/pdf',
+      uploadedByUserId: 'user-author',
+    });
+
+    it('names every failed file in one toast and keeps the uploaded ones', async () => {
+      queueFiles('a.pdf', 'b.pdf', 'c.pdf');
+      communityService.uploadAnswerAttachment
+        .mockReturnValueOnce(throwError(() => new Error('Upload failed')))
+        .mockReturnValueOnce(of(uploaded('b.pdf')))
+        .mockReturnValueOnce(throwError(() => new Error('Upload failed')));
+
+      await submit();
+
+      expect(
+        component
+          .answers()
+          .at(-1)
+          ?.attachments?.map(item => item.filename),
+      ).toContain('b.pdf');
+      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(toastService.error).toHaveBeenCalledWith(
+        'Publicamos tu respuesta, pero no pudimos subir: a.pdf, c.pdf.',
+      );
+    });
+
+    it('raises no toast when every file uploads', async () => {
+      queueFiles('a.pdf');
+      communityService.uploadAnswerAttachment.mockReturnValueOnce(of(uploaded('a.pdf')));
+
+      await submit();
+
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+  });
+
   it('validates that empty answer text cannot be submitted', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1349,6 +1415,61 @@ describe('ThreadPageComponent', () => {
 
     it('keeps the generic text when the cause is unknown', async () => {
       expect(await calloutText(new Error('Network error'))).toContain('No se pudo cargar');
+    });
+  });
+
+  describe('when the cohort failed to load', () => {
+    const openThread = async (): Promise<HTMLElement> => {
+      store.setError('community.errorState');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const retryButton = (root: HTMLElement): HTMLButtonElement =>
+      [...root.querySelectorAll<HTMLButtonElement>('.thread-cohort-error button')].find(
+        button => button.textContent.trim() === 'Reintentar',
+      )!;
+
+    it('warns when the cohort failed to load', async () => {
+      const root = await openThread();
+
+      const notice = root.querySelector('.thread-cohort-error generic-callout');
+      expect(notice?.textContent).toContain('No se pudo cargar');
+      expect(root.querySelector('.thread-main-card')).not.toBeNull();
+    });
+
+    it('shows no notice when the cohort loaded', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.thread-cohort-error')).toBeNull();
+    });
+
+    it('retries the cohort without reloading the thread', async () => {
+      const retry = vi
+        .spyOn(TestBed.inject(CommunityCohortLoader), 'retry')
+        .mockImplementation(() => undefined);
+      const root = await openThread();
+      communityService.getPostThread.mockClear();
+
+      retryButton(root).click();
+
+      expect(retry).toHaveBeenCalledWith('c-100', null);
+      expect(communityService.getPostThread).not.toHaveBeenCalled();
+    });
+
+    it('moves focus to the post when retrying', async () => {
+      vi.spyOn(TestBed.inject(CommunityCohortLoader), 'retry').mockImplementation(() =>
+        store.setError(null),
+      );
+      const root = await openThread();
+
+      retryButton(root).click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(root.querySelector('.thread-main-card'));
     });
   });
 
@@ -1977,6 +2098,176 @@ describe('ThreadPageComponent', () => {
       expect(communityService.getPostThread).toHaveBeenCalledTimes(AGENT_MAX_CHECKS);
     });
 
+    describe('when the checks run out', () => {
+      const timeoutOf = (host: HTMLElement): HTMLElement | null =>
+        host.querySelector('app-agent-note .agent-note-timeout');
+
+      async function runOutOfChecks(): Promise<HTMLElement> {
+        const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+        for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
+          component.refreshAgentNotes();
+        }
+        fixture.detectChanges();
+        return host;
+      }
+
+      it('says on the note and in the live region that the agent is taking longer', async () => {
+        const host = await runOutOfChecks();
+
+        expect(timeoutOf(host)?.textContent).toContain('community.agentNote.timeout.message');
+        expect(host.querySelector('app-agent-note generic-spinner')).toBeNull();
+        expect(host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim()).toBe(
+          'community.agentNote.timeout.message',
+        );
+      });
+
+      it('says so too when the last read fails with the note still pending', async () => {
+        await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+        vi.spyOn(TestBed.inject(LoggerService), 'warn').mockImplementation(() => undefined);
+        for (let check = 0; check < AGENT_MAX_CHECKS - 1; check++) {
+          component.refreshAgentNotes();
+        }
+        communityService.getPostThread.mockReturnValue(throwError(() => new Error('503')));
+
+        component.refreshAgentNotes();
+
+        expect(component.agentAnnouncement()).toBe('community.agentNote.timeout.message');
+      });
+
+      it('waits again from the note without reloading the page', async () => {
+        const host = await runOutOfChecks();
+        communityService.getPostThread.mockClear();
+
+        timeoutOf(host)?.querySelector<HTMLElement>('generic-button button')?.click();
+        fixture.detectChanges();
+
+        expect(communityService.getPostThread).not.toHaveBeenCalled();
+        expect(component.isLoading()).toBe(false);
+        expect(timeoutOf(host)).toBeNull();
+        expect(host.querySelector('app-agent-note generic-spinner')).not.toBeNull();
+        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
+
+        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
+        component.refreshAgentNotes();
+
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
+      });
+
+      it('does not say it is late when the note arrives on the last read', async () => {
+        const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+        for (let check = 0; check < AGENT_MAX_CHECKS - 1; check++) {
+          component.refreshAgentNotes();
+        }
+        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
+
+        component.refreshAgentNotes();
+        fixture.detectChanges();
+
+        expect(timeoutOf(host)).toBeNull();
+        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
+      });
+    });
+
+    describe('a comment that mentions the agent', () => {
+      const comment = (id: string, answerId: string | null = null): PostComment => ({
+        id,
+        postId: 'post-1',
+        answerId,
+        authorUserId: 'user-author',
+        author: { userId: 'user-author', displayName: 'Ada Lovelace', avatarUrl: null },
+        contentText: '@agente ¿y el caso base?',
+        isHidden: false,
+        isDeleted: false,
+        createdAt: '2026-10-22T10:00:00Z',
+      });
+
+      it('waits for the note of a comment on the question until it exists', async () => {
+        await load({ ...mockPost, comments: [] });
+        communityService.commentPost.mockReturnValue(of(comment('comment-9')));
+        component.submitComment('post', '@agente ¿y el caso base?');
+        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
+        communityService.getPostThread.mockClear();
+        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
+
+        component.refreshAgentNotes();
+        component.refreshAgentNotes();
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
+
+        communityService.getPostThread.mockReturnValue(
+          of({
+            ...mockPost,
+            agentNotes: [note({ id: 'note-9', triggerType: 'COMMENT', triggerId: 'comment-9' })],
+          }),
+        );
+        component.refreshAgentNotes();
+        component.refreshAgentNotes();
+
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(3);
+        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
+      });
+
+      it('says the agent is late, and offers to keep waiting, when its note never appeared', async () => {
+        const host = await load({ ...mockPost, comments: [] });
+        communityService.commentPost.mockReturnValue(of(comment('comment-9')));
+        component.submitComment('post', '@agente ¿y el caso base?');
+        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
+
+        for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
+          component.refreshAgentNotes();
+        }
+        fixture.detectChanges();
+
+        expect(component.agentAnnouncement()).toBe('community.agentNote.timeout.message');
+        const keepWaiting = host.querySelector<HTMLElement>(
+          'generic-callout button[genericButton]',
+        );
+        expect(keepWaiting).not.toBeNull();
+
+        communityService.getPostThread.mockClear();
+        keepWaiting?.click();
+        fixture.detectChanges();
+
+        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
+        expect(host.querySelector('generic-callout button[genericButton]')).toBeNull();
+        component.refreshAgentNotes();
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+      });
+
+      it('waits for the note of a comment on an answer', async () => {
+        await load(mockPost);
+        communityService.commentAnswer.mockReturnValue(of(comment('comment-10', 'answer-1')));
+        component.submitComment('answer-1', 'Le pregunto al @agente');
+        communityService.getPostThread.mockClear();
+
+        component.refreshAgentNotes();
+
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not wait after a comment without the mention', async () => {
+        await load({ ...mockPost, comments: [] });
+        communityService.commentPost.mockReturnValue(of(comment('comment-11')));
+        component.submitComment('post', 'Gracias, ya entendí');
+        communityService.getPostThread.mockClear();
+
+        component.refreshAgentNotes();
+
+        expect(communityService.getPostThread).not.toHaveBeenCalled();
+      });
+
+      it('does not wait after a comment in a challenge resolution', async () => {
+        await load({ ...mockPost, postType: 'CHALLENGE_RESOLUTION', comments: [] });
+        communityService.commentPost.mockReturnValue(of(comment('comment-12')));
+        component.submitComment('post', '@agente ¿está bien?');
+        communityService.getPostThread.mockClear();
+
+        component.refreshAgentNotes();
+
+        expect(communityService.getPostThread).not.toHaveBeenCalled();
+      });
+    });
+
     it('logs a failed read and keeps trying on the next one', async () => {
       await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
       const warn = vi
@@ -2144,10 +2435,9 @@ describe('ThreadPageComponent', () => {
       compiled.remove();
     });
 
-    it('sends the action with its reason, refreshes the status and confirms with a toast', async () => {
+    it('sends the action with its reason and confirms with a toast', async () => {
       asModerator({ canCloseQuestions: true, canLockPosts: true });
       await load(mockPost);
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'CLOSED' }));
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
       component.confirmModeration({ reason: 'Ya está resuelta en clase' });
@@ -2157,13 +2447,49 @@ describe('ThreadPageComponent', () => {
         reason: 'Ya está resuelta en clase',
         reportId: null,
       });
-      expect(communityService.getPostThread).toHaveBeenLastCalledWith('post-1', 0, 1);
       expect(component.post()?.status).toBe('CLOSED');
       expect(component.moderationAction()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.CLOSE');
     });
 
-    it('keeps the answers it already loaded when it refreshes the status', async () => {
+    it('closes locally without requesting the thread again', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+      const calls = communityService.getPostThread.mock.calls.length;
+
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      component.confirmModeration({ reason: 'Ya está resuelta en clase' });
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(calls);
+      expect(component.post()?.status).toBe('CLOSED');
+      expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.CLOSE');
+    });
+
+    it('reopens locally', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load({ ...mockPost, status: 'CLOSED' });
+      const calls = communityService.getPostThread.mock.calls.length;
+
+      component.onPostMenuSelect({ id: 'moderate:REOPEN', label: 'Reabrir' });
+      component.confirmModeration({ reason: 'Falta una aclaración' });
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(calls);
+      expect(component.post()?.status).toBe('OPEN');
+    });
+
+    it('still refreshes the status after UNLOCK', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load({ ...mockPost, status: 'LOCKED' });
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'OPEN' }));
+
+      component.onPostMenuSelect({ id: 'moderate:UNLOCK', label: 'Desbloquear' });
+      component.confirmModeration({ reason: 'Ya se calmó la discusión' });
+
+      expect(communityService.getPostThread).toHaveBeenLastCalledWith('post-1', 0, 1);
+      expect(component.post()?.status).toBe('OPEN');
+    });
+
+    it('keeps the answers it already loaded when it applies the status', async () => {
       asModerator({ canCloseQuestions: true, canLockPosts: true });
       await load(mockPost);
       communityService.getPostThread.mockReturnValue(
@@ -2197,6 +2523,7 @@ describe('ThreadPageComponent', () => {
         ),
       );
       communityService.getPostThread.mockClear();
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'CLOSED' }));
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
       component.confirmModeration({ reason: 'motivo' });
@@ -2204,6 +2531,7 @@ describe('ThreadPageComponent', () => {
       expect(component.moderationErrorKey()).toBe('community.postModeration.errors.conflict');
       expect(component.moderationAction()).toBe('CLOSE');
       expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 0, 1);
+      expect(component.post()?.status).toBe('CLOSED');
       expect(toastService.success).not.toHaveBeenCalled();
     });
 

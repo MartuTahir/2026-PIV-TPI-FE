@@ -188,6 +188,24 @@ describe('MyQuizzesPageComponent', () => {
     expect(text).toContain('Borrador');
   });
 
+  it('offers "Editar cuestionario" on each open row, not on an archived one, and opens its composer (fase 5.3.6)', () => {
+    value.set(
+      pageOf([challenge(), challenge({ id: 'c2', title: 'Redes II', status: 'ARCHIVED' })]),
+    );
+    const { fixture, component } = render();
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const editButtons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).filter(button => button.textContent?.includes('Editar cuestionario'));
+
+    expect(editButtons.length).toBe(1);
+    component.editQuiz(challenge());
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'challenge-1'], {
+      queryParams: { edit: 1, returnUrl: '/challenges/theoretical/quizzes' },
+    });
+  });
+
   it('opens the challenge detail', () => {
     value.set(pageOf([challenge()]));
     const { component } = render();

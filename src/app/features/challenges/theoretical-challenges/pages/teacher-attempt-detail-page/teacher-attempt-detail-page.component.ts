@@ -1,0 +1,1006 @@
+import { Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationCancel, NavigationError, Router } from '@angular/router';
+import { Observable, concat, filter, of, switchMap, toArray } from 'rxjs';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericInput,
+  GenericPageLoading,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
+
+import {
+  ApiError,
+  ProblemFieldError,
+  fieldErrorMessageKey,
+} from '../../../../../core/models/problem-details.model';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
+import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
+import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import {
+  KNOWN_RECTIFICATION_ORIGINS,
+  TeacherAttemptReview,
+  TeacherReviewQuestion,
+  buildTeacherReview,
+} from '../../data-access/teacher-attempt-review';
+import { TeacherAttemptReviewService } from '../../data-access/teacher-attempt-review.service';
+import { PreviewQuestion, previewTotalGrade } from '../../data-access/total-grade-preview';
+import {
+  GradeScale,
+  formatCents,
+  formatInScale,
+  fullScoreCents,
+  gradeScaleOf,
+  toScaleCents,
+  toStoredCents,
+} from '../../data-access/grade-scale';
+import { typedCents } from '../../data-access/grade-input';
+
+/** A field error the page shows next to the field it names (`points`, `grade` or `reason`). */
+export interface FieldError {
+  readonly field: string;
+  readonly message: string;
+}
+
+/** Where the typed points of one question stand: the value on 100 when it is valid, or its error. */
+interface QuestionEdits {
+  /** The points on 100 by question (`itemVersionId`), only for the valid ones. */
+  readonly edits: Readonly<Record<string, number>>;
+  readonly errors: Readonly<Record<number, FieldError>>;
+  /** The valid edits that change a point the question has now, with the correction to send. */
+  readonly changes: readonly {
+    readonly correctionId: string;
+    readonly points: number;
+  }[];
+}
+
+/**
+ * The total the professor typed: its value on 100 when valid (what the screen compares), the same
+ * value in the scale of the questionnaire (what the back takes), and its error.
+ */
+interface TotalEdit {
+  readonly value: number | null;
+  readonly scaleValue: number | null;
+  readonly error: string | null;
+}
+
+/**
+ * The student's name the tracking page passed in the navigation state.
+ * @param state the navigation state the browser keeps for the page
+ * @returns the name, or null when the state does not carry one
+ */
+export const studentNameOf = (state: unknown): string | null => {
+  const name = (state as { studentName?: unknown } | null)?.studentName;
+  return typeof name === 'string' && name.trim() !== '' ? name : null;
+};
+
+/** The line the preview shows: from and to in the scale, and the difference. */
+interface PreviewLine {
+  /** Null on the first correction: there is no grade yet to compare with. */
+  readonly from: number | null;
+  readonly to: number;
+  readonly delta: number;
+}
+
+/**
+ * Half up to whole cents, the way the backend rounds (CI-69), as an integer.
+ * @param value a value on 100 with up to two decimals
+ * @returns its value in cents of 100
+ */
+const centsOn100 = (value: number): number => Math.round(value * 100);
+
+/** Keys of the errors the page reads from the `errors[]` of a failed call, by field. */
+const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldError> => {
+  // The interceptor turns a problem into an ApiError; a raw HttpErrorResponse carries the same body.
+  const body: { readonly errors?: readonly ProblemFieldError[] } | null =
+    error instanceof ApiError
+      ? error.problem
+      : error instanceof HttpErrorResponse && typeof error.error === 'object'
+        ? (error.error as { errors?: ProblemFieldError[] } | null)
+        : null;
+  return Object.fromEntries(
+    (body?.errors ?? []).map(entry => {
+      // The text comes from the catalogue by code, never from the backend message (FORBIDDEN #12).
+      const codeKey = fieldErrorMessageKey(entry.code);
+      const params: Record<string, string | number> = {};
+      for (const [name, value] of Object.entries(entry.params ?? {})) {
+        if (typeof value === 'string' || typeof value === 'number') {
+          params[name] = value;
+        }
+      }
+      return [
+        entry.field,
+        {
+          field: entry.field,
+          message: i18n.t(i18n.has(codeKey) ? codeKey : 'teacherAttempt.errors.invalid', params),
+        },
+      ];
+    }),
+  );
+};
+
+/**
+ * The professor's view of a delivered theoretical attempt (`attempts/:attemptId/teacher-review`):
+ * the answers and the key, the points per question with editable grades, the integrity alerts,
+ * the history of rectifications, and the total grade that can be set by hand (HU36, HU121, HU123).
+ * The preview of the grade is only on screen; nothing reaches the backend until "Corregir".
+ */
+@Component({
+  selector: 'app-teacher-attempt-detail-page',
+  imports: [
+    PageComponent,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericConfirmModal,
+    GenericInput,
+    GenericPageLoading,
+    GenericTextarea,
+    StatementViewComponent,
+    TPipe,
+  ],
+  template: `
+    <app-page
+      focusTitle
+      [title]="'teacherAttempt.title' | t"
+      [backLink]="backHref()"
+      [backLabel]="'teacherAttempt.back' | t"
+    >
+      <div class="teacher-page">
+        <generic-page-loading
+          [title]="'teacherAttempt.loading' | t"
+          [level]="2"
+          [loading]="review.isLoading()"
+        />
+        @if (review.isLoading()) {
+          <!-- The page loading above covers the first load. -->
+        } @else if (review.error()) {
+          <generic-callout tone="danger" [title]="'teacherAttempt.loadErrorTitle' | t">
+            <p>{{ 'teacherAttempt.loadError' | t }}</p>
+            <generic-button variant="ghost" (click)="review.reload()">
+              {{ 'teacherAttempt.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (current(); as data) {
+          <section class="summary" aria-labelledby="teacher-summary">
+            <h2 id="teacher-summary" class="visually-hidden">
+              {{ 'teacherAttempt.summary' | t }}
+            </h2>
+            <p class="student">
+              <strong>{{ 'teacherAttempt.student' | t }}:</strong>
+              {{ studentName || ('teacherAttempt.studentUnknown' | t) }}
+              @if (data.status; as status) {
+                <generic-badge tone="neutral" appearance="outline" size="sm">
+                  {{ 'teacherAttempt.status.' + status | t }}
+                </generic-badge>
+              }
+            </p>
+            <p class="grade">
+              <span>{{ 'teacherAttempt.effectiveGrade' | t }}</span>
+              <strong>{{ scaleLabel(effectiveShown()) }}</strong>
+              <span class="scale">/ {{ scale() }}</span>
+            </p>
+            @if (data.manuallyAdjusted) {
+              <p>
+                <generic-badge tone="gold" appearance="soft">
+                  {{ 'teacherAttempt.manuallyAdjusted' | t }}
+                </generic-badge>
+              </p>
+            }
+            @if (data.integrityFlags.length) {
+              <p class="flags">
+                @for (flag of data.integrityFlags; track $index) {
+                  <generic-badge tone="gold" appearance="outline">
+                    {{ flagLabel(flag.code) }}
+                  </generic-badge>
+                }
+              </p>
+            }
+          </section>
+
+          @if (savedNotice()) {
+            <generic-callout tone="success" [title]="'teacherAttempt.savedTitle' | t">
+              <p>{{ 'teacherAttempt.saved' | t }}</p>
+            </generic-callout>
+          }
+
+          @if (saveError(); as message) {
+            <generic-callout tone="danger" [title]="'teacherAttempt.errors.title' | t">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+
+          <section aria-labelledby="teacher-questions">
+            <h2 id="teacher-questions" class="section-title">
+              {{ 'teacherAttempt.questionsTitle' | t }}
+            </h2>
+            @if (!data.answersRevealed) {
+              <p class="muted">{{ 'teacherAttempt.answerHidden' | t }}</p>
+            }
+            <ol class="questions" [attr.aria-label]="'teacherAttempt.questionsTitle' | t">
+              @for (question of data.questions; track question.itemVersionId) {
+                <li>
+                  <generic-card padding="md">
+                    <article [attr.aria-labelledby]="'tq-' + question.itemVersionId">
+                      <header class="question-head">
+                        <h3 [id]="'tq-' + question.itemVersionId">
+                          {{ 'teacherAttempt.question' | t: { number: question.position } }}
+                        </h3>
+                        <generic-badge tone="neutral" appearance="outline" size="sm">
+                          {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
+                        </generic-badge>
+                      </header>
+                      <app-statement-view class="statement" [statement]="question.statement" />
+
+                      <h4 class="part-title">{{ 'teacherAttempt.studentAnswer' | t }}</h4>
+                      @if (question.answered) {
+                        <ul class="lines">
+                          @for (line of question.lines; track $index) {
+                            <li>
+                              @if (line.label !== null) {
+                                <span class="part-label">{{ line.label }}:</span>
+                              }
+                              {{ line.text }}
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
+                      }
+
+                      @if (question.answerKey.length) {
+                        <h4 class="part-title">{{ 'teacherAttempt.answerKey' | t }}</h4>
+                        <ul class="lines">
+                          @for (line of question.answerKey; track $index) {
+                            <li>
+                              @if (line.label !== null) {
+                                <span class="part-label">{{ line.label }}:</span>
+                              }
+                              {{ line.text }}
+                            </li>
+                          }
+                        </ul>
+                      }
+
+                      <p class="points">
+                        @if (question.pointsObtained !== null) {
+                          {{
+                            'teacherAttempt.points'
+                              | t
+                                : {
+                                    obtained: scaleLabel(scaled(question.pointsObtained)),
+                                    possible: scaleLabel(scaled(question.pointsPossible)),
+                                  }
+                          }}
+                        } @else {
+                          {{
+                            'teacherAttempt.pointsPending'
+                              | t: { possible: scaleLabel(scaled(question.pointsPossible)) }
+                          }}
+                        }
+                      </p>
+
+                      @if (question.correctionId) {
+                        <generic-input
+                          class="points-input"
+                          inputmode="decimal"
+                          [label]="
+                            'teacherAttempt.pointsLabel'
+                              | t: { max: scaleLabel(scaled(question.pointsPossible)) }
+                          "
+                          [value]="pointsValue(question)"
+                          (valueChange)="typePoints(question.itemVersionId, $event)"
+                          [error]="pointsError(question)"
+                        />
+                      } @else {
+                        <p class="muted">{{ 'teacherAttempt.noCorrection' | t }}</p>
+                      }
+                      @if (question.teacherFeedback; as feedback) {
+                        <h4 class="part-title">{{ 'teacherAttempt.feedback' | t }}</h4>
+                        <p class="feedback">{{ feedback }}</p>
+                      }
+                    </article>
+                  </generic-card>
+                </li>
+              }
+            </ol>
+          </section>
+
+          <section class="preview" aria-labelledby="teacher-preview">
+            <generic-card padding="md">
+              <h2 id="teacher-preview" class="section-title">
+                {{ 'teacherAttempt.preview.title' | t }}
+              </h2>
+              @if (hasChanges()) {
+                <p class="pending" role="status">{{ 'teacherAttempt.preview.pending' | t }}</p>
+              }
+              @if (previewLine(); as line) {
+                <p class="preview-line" aria-live="polite">
+                  @if (line.from === null) {
+                    {{ 'teacherAttempt.preview.firstGrade' | t: { to: scaleLabel(line.to) } }}
+                  } @else {
+                    {{
+                      'teacherAttempt.preview.change'
+                        | t
+                          : {
+                              from: scaleLabel(line.from),
+                              to: scaleLabel(line.to),
+                              delta: signed(line.delta),
+                            }
+                    }}
+                  }
+                </p>
+                @if (current()?.manuallyAdjusted && hasQuestionEdits()) {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'teacherAttempt.preview.manualTitle' | t"
+                  >
+                    <p>{{ 'teacherAttempt.preview.manualNote' | t }}</p>
+                  </generic-callout>
+                }
+              } @else {
+                <p class="muted">{{ 'teacherAttempt.preview.noChanges' | t }}</p>
+              }
+            </generic-card>
+          </section>
+
+          <section class="rectify" aria-labelledby="teacher-rectify">
+            <h2 id="teacher-rectify" class="section-title">
+              {{ 'teacherAttempt.rectify.title' | t }}
+            </h2>
+            <generic-card padding="md">
+              <div class="total-row">
+                <generic-input
+                  class="total-input"
+                  inputmode="decimal"
+                  [label]="'teacherAttempt.totalLabel' | t: { max: scale() }"
+                  [value]="totalDisplay()"
+                  (valueChange)="typeTotal($event)"
+                  [error]="totalFieldError()"
+                />
+              </div>
+              <generic-textarea
+                [label]="'teacherAttempt.reasonLabel' | t"
+                [hint]="'teacherAttempt.reasonHint' | t"
+                [value]="reason()"
+                (valueChange)="reason.set($event)"
+                [maxLength]="reasonMaxLength"
+                [showCount]="true"
+                [rows]="3"
+                [error]="reasonFieldError()"
+              />
+              <div class="actions">
+                <generic-button
+                  variant="ghost"
+                  [disabled]="!isDirty() || saving()"
+                  (click)="discard()"
+                >
+                  {{ 'teacherAttempt.actions.discard' | t }}
+                </generic-button>
+                <generic-button variant="primary" [disabled]="!canSave()" (click)="correct()">
+                  {{
+                    (saving() ? 'teacherAttempt.actions.saving' : 'teacherAttempt.actions.correct')
+                      | t
+                  }}
+                </generic-button>
+              </div>
+            </generic-card>
+          </section>
+
+          <section class="rectifications" aria-labelledby="teacher-history">
+            <h2 id="teacher-history" class="section-title">
+              {{ 'teacherAttempt.rectifications.title' | t }}
+            </h2>
+            @if (rectificationList().length === 0) {
+              <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
+            } @else {
+              <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
+                @for (entry of rectificationList(); track $index) {
+                  <li>
+                    <generic-card padding="sm">
+                      <p>
+                        <strong>
+                          {{
+                            'teacherAttempt.rectifications.change'
+                              | t
+                                : {
+                                    previous:
+                                      entry.previousGrade === null
+                                        ? '—'
+                                        : scaleLabel(scaled(entry.previousGrade)),
+                                    next: scaleLabel(scaled(entry.newGrade)),
+                                  }
+                          }}
+                        </strong>
+                      </p>
+                      <p class="muted">
+                        {{ 'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t }}
+                        · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
+                        @if (entry.actorId) {
+                          · {{ 'teacherAttempt.rectifications.actor' | t }}
+                        }
+                        @if (entry.rectifiedAt; as date) {
+                          ·
+                          <time [attr.datetime]="date">{{ formatDate(date) }}</time>
+                        }
+                      </p>
+                    </generic-card>
+                  </li>
+                }
+              </ol>
+            }
+          </section>
+        }
+      </div>
+    </app-page>
+
+    @if (leavingUrl() !== null) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'teacherAttempt.leave.title' | t"
+        [message]="'teacherAttempt.leave.message' | t"
+        [confirmLabel]="'teacherAttempt.leave.confirm' | t"
+        [cancelLabel]="'teacherAttempt.leave.cancel' | t"
+        (confirmed)="confirmLeave()"
+        (cancelled)="cancelLeave()"
+      />
+    }
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+
+      .teacher-page {
+        display: grid;
+        gap: var(--space-4);
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .summary p,
+      .preview p,
+      .rectifications p {
+        margin: 0 0 var(--space-2);
+      }
+
+      .grade {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-2);
+        font-size: var(--fs-lead);
+      }
+
+      .scale,
+      .muted {
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+
+      .flags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+
+      .section-title {
+        margin: 0 0 var(--space-2);
+        font-size: var(--fs-h3);
+      }
+
+      .questions,
+      .history,
+      .lines {
+        display: grid;
+        gap: var(--space-3);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .lines {
+        padding-left: var(--space-4);
+        list-style: disc;
+      }
+
+      .question-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-3);
+      }
+
+      .question-head h3 {
+        margin: 0;
+        font-size: var(--fs-body);
+      }
+
+      .statement {
+        margin: var(--space-2) 0;
+      }
+
+      .part-title {
+        margin: var(--space-3) 0 var(--space-1);
+        font-size: var(--fs-small);
+      }
+
+      .part-label {
+        font-weight: 600;
+      }
+
+      .points {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .feedback {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+
+      .points-input,
+      .total-input {
+        display: block;
+        max-width: 16rem;
+      }
+
+      .total-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+      }
+
+      .pending {
+        color: var(--tpi-text);
+        font-weight: 600;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--space-3);
+        margin-top: var(--space-3);
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
+  private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly reviews = inject(TeacherAttemptReviewService);
+  private readonly manualCorrection = inject(ManualCorrectionService);
+
+  /** The attempt of the route (`attempts/:attemptId/teacher-review`). */
+  readonly attemptId = input.required<string>();
+
+  /** The cohort the tracking was opened for, so the page can go back to its course. */
+  readonly cohortId = input<string>();
+
+  /** Maximum length of the reason, as the back accepts it. */
+  readonly reasonMaxLength = 2000;
+
+  /** The review of the attempt as the back sends it, reloaded when the attempt changes. */
+  protected readonly review = this.reviews.review(() => this.attemptId());
+
+  /**
+   * The review the screen reads: the readable answers and keys, the corrections to change and the
+   * history of grade changes. Undefined while the review is not loaded.
+   */
+  protected readonly current = computed<TeacherAttemptReview | undefined>(() => {
+    this.i18n.lang();
+    const wire = this.review.value();
+    return wire ? buildTeacherReview(wire, this.i18n) : undefined;
+  });
+
+  /** The student's name, as the tracking page passed it in the navigation state (null if it did not). */
+  protected readonly studentName = studentNameOf(inject(Location).getState());
+
+  /** The scale the professor reads and enters grades in (HU71). */
+  protected readonly scale = computed<GradeScale>(() => gradeScaleOf(this.current()?.gradeScale));
+
+  /** The points typed per question, by `itemVersionId`, exactly as the professor typed them. */
+  private readonly typed = signal<Readonly<Record<number, string>>>({});
+
+  /** The total typed, or null while the professor did not touch it. */
+  private readonly typedTotal = signal<string | null>(null);
+
+  /** The optional reason of the change. */
+  protected readonly reason = signal('');
+
+  /** Set while a save is on its way; the buttons wait for it. */
+  protected readonly saving = signal(false);
+
+  /** A failed save, shown as a callout; the field errors sit next to their fields. */
+  protected readonly saveError = signal<string | null>(null);
+
+  /** The field errors of the last failed save, by field name (`grade`, `reason`). */
+  private readonly serverErrors = signal<Readonly<Record<string, FieldError>>>({});
+
+  /** True after a save went through, until the professor changes something again. */
+  protected readonly savedNotice = signal(false);
+
+  /** The URL the router wanted while there were unsaved changes; null when none is waiting. */
+  protected readonly leavingUrl = signal<string | null>(null);
+
+  /** Set once the professor agreed to leave; the guard then lets the navigation through. */
+  private leaveConfirmed = false;
+
+  constructor() {
+    // A navigation the professor agreed to can still be cancelled by another guard or fail: then the page
+    // is not left, and the next attempt to leave must ask again.
+    this.router.events
+      .pipe(
+        filter(event => event instanceof NavigationCancel || event instanceof NavigationError),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.leaveConfirmed = false;
+      });
+  }
+
+  /** Where the back link goes: the course tracking when the page knows the course. */
+  protected readonly backHref = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? `/courses/${encodeURIComponent(cohortId)}/grades` : '/challenges';
+  });
+
+  /** The questions as the preview reads them, keyed by `itemVersionId`. */
+  private readonly previewQuestions = computed<readonly PreviewQuestion[]>(() =>
+    (this.current()?.questions ?? []).map(question => ({
+      key: String(question.itemVersionId),
+      pointsPossible: question.pointsPossible,
+      pointsObtained: question.pointsObtained,
+    })),
+  );
+
+  /** The valid edits of the points, and their errors. An empty box is not an edit. */
+  private readonly questionEdits = computed<QuestionEdits>(() => {
+    const scale = this.scale();
+    const typed = this.typed();
+    const edits: Record<string, number> = {};
+    const errors: Record<number, FieldError> = {};
+    const changes: { correctionId: string; points: number }[] = [];
+    for (const question of this.current()?.questions ?? []) {
+      const text = typed[question.itemVersionId]?.trim() ?? '';
+      if (!text) {
+        continue;
+      }
+      const cents = typedCents(text);
+      const maxCents = toScaleCents(question.pointsPossible, scale);
+      // The back rejects a score below zero (POST /corrections/{id}), so it is stopped here as well.
+      if (!Number.isFinite(cents) || cents > maxCents || cents < 0) {
+        errors[question.itemVersionId] = {
+          field: 'points',
+          message: this.i18n.t('teacherAttempt.errors.pointsRange', {
+            max: formatCents(maxCents, this.i18n.locale()),
+          }),
+        };
+        continue;
+      }
+      const points = toStoredCents(cents, scale) / 100;
+      edits[String(question.itemVersionId)] = points;
+      const before = question.pointsObtained === null ? null : centsOn100(question.pointsObtained);
+      if (question.correctionId && centsOn100(points) !== before) {
+        changes.push({ correctionId: question.correctionId, points });
+      }
+    }
+    return { edits, errors, changes };
+  });
+
+  /** The total the professor typed, validated against the full score of the scale. */
+  private readonly totalEdit = computed<TotalEdit>(() => {
+    const text = this.typedTotal();
+    if (text === null) {
+      return { value: null, scaleValue: null, error: null };
+    }
+    const scale = this.scale();
+    const cents = typedCents(text.trim());
+    const maxCents = fullScoreCents(scale);
+    if (!Number.isFinite(cents) || cents < 0 || cents > maxCents) {
+      return {
+        value: null,
+        scaleValue: null,
+        error: this.i18n.t('teacherAttempt.errors.totalRange', {
+          max: formatCents(maxCents, this.i18n.locale()),
+        }),
+      };
+    }
+    return {
+      value: toStoredCents(cents, scale) / 100,
+      // The back takes the total in the scale of the questionnaire, not on 100.
+      scaleValue: cents / 100,
+      error: null,
+    };
+  });
+
+  /**
+   * The total the professor sets: the one typed that differs from the grade in force, or any valid one typed
+   * next to question edits. The edits can move the grade, so a total equal to the grade now is still a
+   * decision to keep it, and it is sent after them.
+   */
+  protected readonly totalChanged = computed(() => {
+    const value = this.totalEdit().value;
+    const effective = this.current()?.effectiveGrade;
+    if (value === null) {
+      return false;
+    }
+    if (this.questionEdits().changes.length > 0) {
+      return true;
+    }
+    return (
+      effective === null || effective === undefined || centsOn100(value) !== centsOn100(effective)
+    );
+  });
+
+  /** Whether the professor typed anything at all: the guard asks before leaving then. */
+  protected readonly isDirty = computed(
+    () =>
+      Object.keys(this.typed()).length > 0 ||
+      this.typedTotal() !== null ||
+      this.reason().trim() !== '',
+  );
+
+  /** Whether there is a change the save would send. */
+  protected readonly hasChanges = computed(
+    () => this.questionEdits().changes.length > 0 || this.totalChanged(),
+  );
+
+  /** Whether a question has a typed edit, valid or not. */
+  protected readonly hasQuestionEdits = computed(
+    () =>
+      Object.keys(this.questionEdits().edits).length > 0 ||
+      Object.keys(this.questionEdits().errors).length > 0,
+  );
+
+  /** Whether anything blocks the save: an invalid field, or a save on its way. */
+  protected readonly canSave = computed(
+    () =>
+      this.hasChanges() &&
+      !this.saving() &&
+      this.totalEdit().error === null &&
+      Object.keys(this.questionEdits().errors).length === 0,
+  );
+
+  /** The grade in force, in the scale (what the summary shows), or null while there is none. */
+  protected readonly effectiveShown = computed<number | null>(() => {
+    const effective = this.current()?.effectiveGrade;
+    return effective === null || effective === undefined ? null : this.scaled(effective);
+  });
+
+  /** The grade preview: the total before and after the edits, in the scale. */
+  private readonly preview = computed(() =>
+    previewTotalGrade(this.previewQuestions(), this.questionEdits().edits, this.scale()),
+  );
+
+  /**
+   * The line the preview shows, or null when there is nothing to preview. A manually adjusted
+   * grade does not move when a question changes (the back keeps it), so the line stays on it.
+   */
+  protected readonly previewLine = computed<PreviewLine | null>(() => {
+    if (!this.hasQuestionEdits()) {
+      return null;
+    }
+    const current = this.current();
+    if (current?.manuallyAdjusted) {
+      const shown = this.effectiveShown();
+      return shown === null ? null : { from: shown, to: shown, delta: 0 };
+    }
+    const { before, after, delta } = this.preview();
+    // First correction: nothing graded yet, so show where the total would land instead of a change.
+    if (before === null && after !== null) {
+      return { from: null, to: after, delta: 0 };
+    }
+    return before === null || after === null || delta === null
+      ? null
+      : { from: before, to: after, delta };
+  });
+
+  /** The total as the field shows it: the typed text, or the grade in force. */
+  protected readonly totalDisplay = computed(() => {
+    const typed = this.typedTotal();
+    if (typed !== null) {
+      return typed;
+    }
+    const effective = this.current()?.effectiveGrade;
+    return effective === null || effective === undefined
+      ? ''
+      : formatInScale(effective, this.scale(), this.i18n.locale());
+  });
+
+  /** The rectifications in the order the back sends them, or none while the review is loading. */
+  protected readonly rectificationList = computed(() => this.current()?.rectifications ?? []);
+
+  /** Error of the total field: the local range check, or the back's `grade` error. */
+  protected readonly totalFieldError = computed(
+    () => this.totalEdit().error ?? this.serverErrors()['grade']?.message ?? '',
+  );
+
+  /** Error of the reason field: only the back's `reason` error. */
+  protected readonly reasonFieldError = computed(
+    () => this.serverErrors()['reason']?.message ?? '',
+  );
+
+  /** The label of an integrity alert code, in the language of the interface. */
+  protected flagLabel(code: string): string {
+    return this.i18n.t(`integrity.codes.${code}`);
+  }
+
+  /** Converts a value on 100 to the scale of the content. */
+  protected scaled(valueOn100: number): number {
+    return toScaleCents(valueOn100, this.scale()) / 100;
+  }
+
+  /** Formats a value already in the scale, e.g. "72,50". */
+  protected scaleLabel(value: number | null): string {
+    return value === null ? '—' : formatCents(Math.round(value * 100), this.i18n.locale());
+  }
+
+  /** Writes a value in the scale with its sign, e.g. "+8,75" or "-1,00". */
+  protected signed(value: number): string {
+    const label = this.scaleLabel(Math.abs(value));
+    return value > 0 ? `+${label}` : value < 0 ? `-${label}` : label;
+  }
+
+  /** The point of the question as the input shows it: what was typed, else the points it has now. */
+  protected pointsValue(question: TeacherReviewQuestion): string {
+    const typed = this.typed()[question.itemVersionId];
+    if (typed !== undefined) {
+      return typed;
+    }
+    return question.pointsObtained === null
+      ? ''
+      : formatInScale(question.pointsObtained, this.scale(), this.i18n.locale());
+  }
+
+  /** The error of a question's points field, or an empty text when it has none. */
+  protected pointsError(question: TeacherReviewQuestion): string {
+    return this.questionEdits().errors[question.itemVersionId]?.message ?? '';
+  }
+
+  /** Stores what the professor typed for a question's points. */
+  protected typePoints(itemVersionId: number, text: string): void {
+    this.savedNotice.set(false);
+    this.typed.update(current => ({ ...current, [itemVersionId]: text }));
+  }
+
+  /** Stores what the professor typed for the total grade. */
+  protected typeTotal(text: string): void {
+    this.savedNotice.set(false);
+    this.typedTotal.set(text);
+  }
+
+  /**
+   * Sends the changes: each question whose points changed, then the total if it was set. Nothing
+   * is sent when the fields are not valid. The reason is shared and optional.
+   */
+  protected correct(): void {
+    const current = this.current();
+    if (!current || !this.canSave()) {
+      return;
+    }
+    const totalValue = this.totalChanged() ? this.totalEdit().scaleValue : null;
+    const reasonText = this.reason().trim();
+    const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change =>
+      this.manualCorrection.settle(change.correctionId, change.points, reasonText || null),
+    );
+    this.saving.set(true);
+    this.saveError.set(null);
+    this.serverErrors.set({});
+    // One after the other: each one is a rectification of its own that reaches the engine, and a failure stops
+    // the rest instead of leaving the others saved with a grade in between.
+    const questions$ = questionCalls.length > 0 ? concat(...questionCalls).pipe(toArray()) : of([]);
+    questions$
+      .pipe(
+        switchMap(() =>
+          totalValue !== null
+            ? this.reviews.setTotalGrade(this.attemptId(), totalValue, reasonText)
+            : of(null),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.typed.set({});
+          this.typedTotal.set(null);
+          this.reason.set('');
+          this.savedNotice.set(true);
+          this.refresh();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.saveError.set(this.i18n.t('teacherAttempt.errors.saveFailed'));
+          this.serverErrors.set(fieldErrorsOf(error, this.i18n));
+          // Some changes may have gone through: read the attempt again so it shows what is saved.
+          this.refresh();
+        },
+      });
+  }
+
+  /** Throws away the changes that were not sent. */
+  protected discard(): void {
+    this.typed.set({});
+    this.typedTotal.set(null);
+    this.reason.set('');
+    this.serverErrors.set({});
+    this.saveError.set(null);
+  }
+
+  /** The origin key of a rectification, with the unknown ones read as a generic change. */
+  protected originKey(origin: string): string {
+    return (KNOWN_RECTIFICATION_ORIGINS as readonly string[]).includes(origin) ? origin : 'OTHER';
+  }
+
+  /** Writes a date in the language of the interface; an unreadable one is left out. */
+  protected formatDate(iso: string): string {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? ''
+      : date.toLocaleString(this.i18n.locale(), { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. With unsaved changes it holds
+   * the navigation back and asks; confirming resumes it.
+   * @param targetUrl the URL the router was heading to
+   * @returns true when the page can be left right away
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || !this.isDirty()) {
+      return true;
+    }
+    this.leavingUrl.set(targetUrl);
+    return false;
+  }
+
+  /** The professor agreed to leave: the held navigation goes on. */
+  protected confirmLeave(): void {
+    const url = this.leavingUrl();
+    this.leavingUrl.set(null);
+    if (url === null) {
+      return;
+    }
+    this.leaveConfirmed = true;
+    void this.router.navigateByUrl(url);
+  }
+
+  /** The professor stays and keeps the changes. */
+  protected cancelLeave(): void {
+    this.leavingUrl.set(null);
+  }
+
+  /** Reads the review again, so the page shows what the back holds now (history included). */
+  private refresh(): void {
+    this.review.reload();
+  }
+}

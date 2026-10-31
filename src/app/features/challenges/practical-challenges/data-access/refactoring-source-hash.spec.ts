@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { languageDefinition } from './language-registry';
 import { WorkspaceFileDto } from './practical-challenges.models';
@@ -14,6 +14,10 @@ const ONE_FILE_HASH = '10d7402fd96541974431f52107fe68ad34f85d2b311220aca706817c4
 const EMPTY_HASH = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 
 describe('refactoringSourceHash', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('hashes the sorted paths and contents separated by NUL', async () => {
     expect(await refactoringSourceHash([file('src/A.java')], java)).toBe(ONE_FILE_HASH);
     expect(await refactoringSourceHash([], java)).toBe(EMPTY_HASH);
@@ -97,6 +101,12 @@ describe('refactoringSourceHash', () => {
     const upper = await refactoringSourceHash([file('src/index.TEST.JS')], javascript);
 
     expect(upper).not.toBe(lower);
+  });
+
+  it('uses the JavaScript fallback when Web Crypto is unavailable', async () => {
+    vi.stubGlobal('crypto', {});
+
+    expect(await refactoringSourceHash([file('src/A.java')], java)).toBe(ONE_FILE_HASH);
   });
 
   it('hashes the path exactly as it arrives', async () => {

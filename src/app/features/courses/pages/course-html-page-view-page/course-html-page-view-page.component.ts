@@ -93,6 +93,7 @@ export class CourseHtmlPageViewPageComponent {
     () => this.cohortId(),
     () => this.sectionId(),
     () => !this.sectionId(),
+    { quiet: true },
   );
 
   readonly content = computed(() => {

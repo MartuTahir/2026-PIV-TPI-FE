@@ -141,6 +141,34 @@ describe('LanguageCatalogService', () => {
     http.expectNone(URL);
   });
 
+  it('reads refactoring rubric metadata separately from the language metadata', async () => {
+    TestBed.tick();
+    http.expectOne(URL).flush(
+      wireCatalog([
+        wireEntry({
+          evaluation: {
+            applicable_dimensions: ['correctness', 'performance', 'complexity', 'style'],
+            available_style_checks: ['NAMING', 'LONG_METHOD'],
+            default_style_checks: ['NAMING'],
+            refactoring: {
+              applicable_dimensions: ['correctness', 'complexity', 'style'],
+              available_style_checks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+              default_style_checks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+            },
+          },
+        }),
+      ]),
+    );
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(service.descriptor('JAVA')?.refactoring).toEqual({
+      applicableDimensions: ['correctness', 'complexity', 'style'],
+      availableStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+      defaultStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+    });
+  });
+
   it('reads the challenge language from the language field, never from the technology id', async () => {
     TestBed.tick();
     http.expectOne(URL).flush(wireCatalog([wireEntry(), SQL]));

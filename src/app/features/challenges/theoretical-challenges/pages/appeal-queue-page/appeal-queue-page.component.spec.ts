@@ -8,6 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericInput, GenericRadioGroup, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
 
@@ -34,11 +37,16 @@ describe('AppealQueuePageComponent (HU122)', () => {
   const pending = signal<PendingAppeal[] | undefined>(undefined);
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
-  const service = {
-    pending: { value: pending, isLoading, error },
-    count: { value: signal(undefined) },
-    resolve: vi.fn(),
+  const list = {
+    value: pending,
+    hasValue: () => pending() !== undefined,
+    isLoading,
+    error,
     reload: vi.fn(),
+  };
+  const service = {
+    pending: vi.fn((_challengeId: () => string | undefined) => list),
+    resolve: vi.fn(),
   };
   let fixture: ComponentFixture<AppealQueuePageComponent>;
 
@@ -77,12 +85,27 @@ describe('AppealQueuePageComponent (HU122)', () => {
 
   beforeEach(() => {
     service.resolve.mockReset();
-    service.reload.mockReset();
+    list.reload.mockReset();
     isLoading.set(false);
     error.set(undefined);
     TestBed.configureTestingModule({
-      providers: [provideSpanishI18n(), { provide: AppealQueueService, useValue: service }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: AppealQueueService, useValue: service },
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
+      ],
     });
+  });
+
+  it('oculta la resolución al GESTOR', () => {
+    TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+    render([pendingAppeal()]);
+    expect(host().querySelector('form.resolution')).toBeNull();
   });
 
   it('shows the question, the answer, the appealed grade in the scale and the reason', () => {
@@ -96,17 +119,14 @@ describe('AppealQueuePageComponent (HU122)', () => {
     expect(text()).toContain('1 apelación pendiente');
   });
 
-  it('narrows the inbox to one content when it is embedded with a contentId', () => {
-    pending.set([
-      pendingAppeal({ appealId: 'ap-here', contentId: 'content-1' }),
-      pendingAppeal({ appealId: 'ap-elsewhere', contentId: 'content-9' }),
-    ]);
+  it('asks the back for every version of the challenge it is embedded with', () => {
+    service.pending.mockClear();
+    pending.set([pendingAppeal()]);
     fixture = TestBed.createComponent(AppealQueuePageComponent);
-    fixture.componentRef.setInput('contentId', 'content-1');
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
 
-    expect(host().querySelector('[data-appeal="ap-here"]')).not.toBeNull();
-    expect(host().querySelector('[data-appeal="ap-elsewhere"]')).toBeNull();
+    expect(service.pending.mock.calls[0]?.[0]()).toBe('challenge-1');
     expect(text()).toContain('1 apelación pendiente');
   });
 
@@ -138,7 +158,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
       .find(element => element.textContent?.includes('Reintentar'))
       ?.dispatchEvent(new Event('click'));
 
-    expect(service.reload).toHaveBeenCalled();
+    expect(list.reload).toHaveBeenCalled();
   });
 
   it('asks for a decision and an answer before resolving', () => {
@@ -165,7 +185,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
       decision: 'UPHELD',
       teacherResponse: 'La nota se mantiene',
     });
-    expect(service.reload).toHaveBeenCalled();
+    expect(list.reload).toHaveBeenCalled();
     expect(text()).toContain('Se mantuvo la nota');
   });
 
@@ -245,7 +265,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
     typeResponse('La nota se mantiene');
     resolve();
 
-    expect(service.reload).toHaveBeenCalled();
+    expect(list.reload).toHaveBeenCalled();
     expect(text()).toContain('Esa apelación ya no está pendiente');
   });
 
@@ -257,7 +277,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
     typeResponse('La nota se mantiene');
     resolve();
 
-    expect(service.reload).not.toHaveBeenCalled();
+    expect(list.reload).not.toHaveBeenCalled();
     expect(text()).toContain('No se pudo resolver la apelación');
     expect(text()).toContain('Resolver apelación');
   });

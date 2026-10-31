@@ -102,8 +102,14 @@ export const DEV_ATTEMPT_LINKS: readonly { id: string; label: string }[] = [
   { id: DEV_MATCH_ATTEMPT_ID, label: 'Probar arcade: unir (dev)' },
   { id: DEV_MACHINES_ATTEMPT_ID, label: 'Probar arcade: máquinas (dev)' },
   { id: DEV_MACHINES_SPACE_ATTEMPT_ID, label: 'Probar arcade: máquinas en el espacio (dev)' },
-  { id: DEV_ARCADE_TYPES_ATTEMPT_ID, label: 'Probar arcade: preguntas calculadas y huecos (dev)' },
-  { id: DEV_MANY_GAPS_ATTEMPT_ID, label: 'Probar arcade: muchos huecos y respuesta abierta (dev)' },
+  {
+    id: DEV_ARCADE_TYPES_ATTEMPT_ID,
+    label: 'Probar arcade: preguntas calculadas y espacios (dev)',
+  },
+  {
+    id: DEV_MANY_GAPS_ATTEMPT_ID,
+    label: 'Probar arcade: muchos espacios y respuesta abierta (dev)',
+  },
 ];
 
 /**

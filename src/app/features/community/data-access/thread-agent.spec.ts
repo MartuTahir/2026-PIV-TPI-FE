@@ -159,6 +159,93 @@ describe('ThreadAgentCoordinator', () => {
     });
   });
 
+  describe('when the checks run out', () => {
+    const runOutOfChecks = (): void => {
+      mockCommunityService.getPostThread.mockReturnValue(of({ agentNotes: [samplePendingNote] }));
+      coordinator.waitForAgent('trigger-1');
+      for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
+        coordinator.refreshAgentNotes('post-1', [samplePendingNote], vi.fn());
+      }
+    };
+
+    it('says the agent is taking longer when a note is still pending', () => {
+      runOutOfChecks();
+
+      expect(coordinator.agentTimedOut()).toBe(true);
+      expect(coordinator.agentAnnouncement()).toBe('community.agentNote.timeout.message');
+    });
+
+    it('says so too when the last read fails with the note still pending', () => {
+      mockCommunityService.getPostThread.mockReturnValue(of({ agentNotes: [samplePendingNote] }));
+      coordinator.waitForAgent('trigger-1');
+      for (let check = 0; check < AGENT_MAX_CHECKS - 1; check++) {
+        coordinator.refreshAgentNotes('post-1', [samplePendingNote], vi.fn());
+      }
+      mockCommunityService.getPostThread.mockReturnValue(throwError(() => new Error('503')));
+
+      coordinator.refreshAgentNotes('post-1', [samplePendingNote], vi.fn());
+
+      expect(coordinator.agentTimedOut()).toBe(true);
+      expect(coordinator.agentAnnouncement()).toBe('community.agentNote.timeout.message');
+    });
+
+    it('does not say it is late when the note arrives on the last read', () => {
+      coordinator.waitForAgent('trigger-1');
+      mockCommunityService.getPostThread.mockReturnValue(of({ agentNotes: [samplePendingNote] }));
+      for (let check = 0; check < AGENT_MAX_CHECKS - 1; check++) {
+        coordinator.refreshAgentNotes('post-1', [samplePendingNote], vi.fn());
+      }
+      mockCommunityService.getPostThread.mockReturnValue(of({ agentNotes: [sampleReadyNote] }));
+
+      coordinator.refreshAgentNotes('post-1', [samplePendingNote], vi.fn());
+
+      expect(coordinator.agentTimedOut()).toBe(false);
+      expect(coordinator.agentAnnouncement()).toBe('community.agentNote.announce.ready');
+    });
+
+    it('flags a mention whose note never appeared so the page can offer to keep waiting', () => {
+      mockCommunityService.getPostThread.mockReturnValue(of({ agentNotes: [] }));
+      coordinator.waitForAgent('trigger-1');
+      for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
+        coordinator.refreshAgentNotes('post-1', [], vi.fn());
+      }
+
+      expect(coordinator.agentTimedOut()).toBe(true);
+      expect(coordinator.agentNoteMissing()).toBe(true);
+      expect(coordinator.agentAnnouncement()).toBe('community.agentNote.timeout.message');
+
+      coordinator.keepWaiting();
+
+      expect(coordinator.agentNoteMissing()).toBe(false);
+      expect(coordinator.agentTimedOut()).toBe(false);
+    });
+
+    it('does not flag a missing note when one is still pending', () => {
+      runOutOfChecks();
+
+      expect(coordinator.agentNoteMissing()).toBe(false);
+    });
+
+    it('waits again from the same trigger when asked to keep waiting', () => {
+      runOutOfChecks();
+
+      coordinator.keepWaiting();
+
+      expect(coordinator.agentTimedOut()).toBe(false);
+      expect(coordinator.expectedAgentTrigger).toBe('trigger-1');
+      expect(coordinator.agentChecksLeft()).toBe(AGENT_MAX_CHECKS);
+      expect(coordinator.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
+    });
+
+    it('clears the timed-out state on reset', () => {
+      runOutOfChecks();
+
+      coordinator.reset();
+
+      expect(coordinator.agentTimedOut()).toBe(false);
+    });
+  });
+
   describe('reset', () => {
     it('clears all agent signals and triggers', () => {
       coordinator.waitForAgent('trigger-1');

@@ -35,6 +35,11 @@
   box-sizing: border-box;
 }
 
+.toolbar-field-course {
+  flex: 1 1 16rem;
+  max-width: 22rem;
+}
+
 .toolbar-field {
   flex: 1 1 12rem;
   max-width: 16rem;
@@ -93,6 +98,13 @@
   font-size: var(--fs-title-1);
   font-weight: 700;
   color: var(--tpi-text);
+}
+
+/* A figure the source did not report reads as text, not as a big number. */
+.kpi-value-unavailable {
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  color: var(--tpi-text-secondary);
 }
 
 .charts-grid {

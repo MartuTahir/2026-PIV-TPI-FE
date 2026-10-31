@@ -51,6 +51,7 @@ import {
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
@@ -104,6 +105,13 @@ import { tagTone } from '../../ui/community-post-card/community-post-card.compon
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 
+/** Status the backend always leaves after these actions; UNLOCK restores a previous one, so it refreshes. */
+const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>> = {
+  CLOSE: 'CLOSED',
+  REOPEN: 'OPEN',
+  LOCK: 'LOCKED',
+};
+
 /**
  * Container page displaying a complete community question thread,
  * its answers with accepted solution marking, and an answer submission form.
@@ -153,6 +161,7 @@ import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 })
 export class ThreadPageComponent implements OnInit {
   readonly store = inject(CommunityStore);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly communityService = inject(CommunityService);
   private readonly cohortChallenges = inject(CohortChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -273,6 +282,18 @@ export class ThreadPageComponent implements OnInit {
    * is never read out whole.
    */
   readonly agentAnnouncement = this.agent.agentAnnouncement;
+
+  /**
+   * The reads ran out with a note still pending: the notes say the agent is taking longer and
+   * offer to keep waiting. The backend fails a note that never gets an answer later on.
+   */
+  readonly agentTimedOut = this.agent.agentTimedOut;
+
+  /**
+   * The reads ran out and the note of a mention never showed up, so there is no note to hang the
+   * "keep waiting" action on: the page offers it by itself.
+   */
+  readonly agentNoteMissing = this.agent.agentNoteMissing;
 
   /** True while the notes are being read again. */
   private readonly refreshingAgent = this.agent.refreshingAgent;
@@ -790,7 +811,12 @@ export class ThreadPageComponent implements OnInit {
             isDuplicate ? 'community.duplicate.toast' : `community.postModeration.toast.${action}`,
           ),
         );
-        this.refreshPostState(post.id);
+        const status = STATUS_AFTER_ACTION[action];
+        if (status) {
+          this.post.update(p => (p ? { ...p, status } : p));
+        } else {
+          this.refreshPostState(post.id);
+        }
         this.focusPostHeading();
       },
       is409 => {
@@ -870,6 +896,9 @@ export class ThreadPageComponent implements OnInit {
         this.commentComposerTarget.set(null);
         this.toastService.success(this.i18n.t('community.thread.comments.success'));
         this.focusComment(created.id);
+        if (this.canMentionAgent() && mentionsAgent(text)) {
+          this.waitForAgent(created.id);
+        }
       },
       error: err => {
         this.isCommenting.set(false);
@@ -1142,6 +1171,11 @@ export class ThreadPageComponent implements OnInit {
     });
   }
 
+  /** Waits for the agent again after the reads ran out, from the note that is taking longer. */
+  keepWaitingForAgent(): void {
+    this.agent.keepWaiting();
+  }
+
   /** Starts waiting for a note of the agent and says so in the live region. */
   private waitForAgent(triggerId: string | null = null): void {
     this.agent.waitForAgent(triggerId);
@@ -1291,6 +1325,7 @@ export class ThreadPageComponent implements OnInit {
     pending: AttachmentUploadItem[],
     index: number,
     uploaded: PostAttachment[],
+    failed: string[] = [],
   ): void {
     if (index >= pending.length) {
       const finalAnswer: ThreadAnswer = {
@@ -1299,6 +1334,14 @@ export class ThreadPageComponent implements OnInit {
       };
       this.answerAttachmentUploads.set([]);
       this.finishAnswerCreation(finalAnswer, this.answerText().trim());
+      if (failed.length > 0) {
+        this.showPageToast(
+          'error',
+          this.i18n.t('community.thread.errors.answerAttachmentsFailed', {
+            filenames: failed.join(', '),
+          }),
+        );
+      }
       return;
     }
 
@@ -1318,10 +1361,13 @@ export class ThreadPageComponent implements OnInit {
       .subscribe({
         next: att => {
           this.loadUploadedAttachmentPreview(att);
-          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att]);
+          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att], failed);
         },
         error: () => {
-          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded);
+          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded, [
+            ...failed,
+            item.file.name,
+          ]);
         },
       });
   }
@@ -1349,6 +1395,16 @@ export class ThreadPageComponent implements OnInit {
       },
       { injector: this.injector },
     );
+  }
+
+  /** Loads the cohort again. The button leaves the page, so focus moves to the post. */
+  retryCohort(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    this.cohortLoader.retry(cohortId, null);
+    afterNextRender(() => this.document.getElementById('thread-main')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /**

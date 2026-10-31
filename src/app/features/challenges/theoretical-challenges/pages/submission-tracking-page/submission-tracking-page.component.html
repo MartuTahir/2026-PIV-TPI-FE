@@ -90,9 +90,14 @@
               {{ 'submissionTracking.otherCount' | t: { count: summary().other } }}
             }
           </p>
-          <generic-button variant="primary" (click)="rectify()">
-            {{ 'rectifyAnswers.title' | t }}
-          </generic-button>
+          <div class="summary-actions">
+            <generic-button variant="secondary" (click)="openIntegrity()">
+              {{ 'theoryNav.integrity' | t }}
+            </generic-button>
+            <generic-button variant="primary" (click)="rectify()">
+              {{ 'rectifyAnswers.title' | t }}
+            </generic-button>
+          </div>
         </div>
         @if (rows().length) {
           <div
@@ -171,6 +176,20 @@
                         [label]="studentLabel(row)"
                       />
                     }
+                  }
+                }
+                @if (showsTeacherReview()) {
+                  @if (row.attempt; as attempt) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [ariaLabel]="
+                        'submissionTracking.viewDeliveryFor' | t: { label: studentLabel(row) }
+                      "
+                      (click)="openTeacherReview(attempt.attemptId, row.name)"
+                    >
+                      {{ 'submissionTracking.viewDelivery' | t }}
+                    </generic-button>
                   }
                 }
                 @if (annullable(row)) {

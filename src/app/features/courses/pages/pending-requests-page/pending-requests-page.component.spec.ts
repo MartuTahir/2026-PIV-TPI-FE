@@ -12,6 +12,7 @@ import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/enrollment.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { PendingRequestsPageComponent } from './pending-requests-page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 const DECISION_ERROR =
   'No se pudo registrar la decisión. Recargá la lista para ver si la inscripción ya cambió de estado y volvé a intentar.';
@@ -81,6 +82,13 @@ class CoursesServiceStub {
         decisionReason: reason,
       }),
   );
+}
+
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
 }
 
 describe('PendingRequestsPageComponent', () => {
@@ -159,7 +167,7 @@ describe('PendingRequestsPageComponent', () => {
       'Documentación válida',
     );
     expect(service.rejectEnrollment).not.toHaveBeenCalled();
-    expect(component.decisionSuccessMessage()).toContain('aprobada');
+    expect(toastMessages().join(' ')).toContain('aprobada');
     expect(component.activeRequest()).toBeNull();
     expect(service.reload).toHaveBeenCalled();
   });
@@ -171,7 +179,7 @@ describe('PendingRequestsPageComponent', () => {
 
     expect(service.rejectEnrollment).toHaveBeenCalledWith('enroll-2', 'Fuera de padrón');
     expect(service.approveEnrollmentException).not.toHaveBeenCalled();
-    expect(component.decisionSuccessMessage()).toContain('rechazada');
+    expect(toastMessages().join(' ')).toContain('rechazada');
   });
 
   it('shows the screen text instead of the backend detail when the decision fails', () => {
@@ -296,7 +304,7 @@ describe('PendingRequestsPageComponent', () => {
     expect(service.withdrawEnrollment).toHaveBeenCalledWith('enroll-3', 'Abandono de la cursada');
     expect(service.rejectEnrollment).not.toHaveBeenCalled();
     expect(service.approveEnrollmentException).not.toHaveBeenCalled();
-    expect(component.decisionSuccessMessage()).toContain('dada de baja');
+    expect(toastMessages().join(' ')).toContain('dada de baja');
     expect(component.activeRequest()).toBeNull();
     expect(service.reload).toHaveBeenCalled();
   });
@@ -322,13 +330,5 @@ describe('PendingRequestsPageComponent', () => {
 
     expect(component.decisionRequestError()).toBe(DECISION_ERROR);
     expect(component.activeRequest()).not.toBeNull();
-  });
-
-  it('clears a previous decision message when the filter changes', () => {
-    component.decisionSuccessMessage.set('Decisión registrada');
-
-    component.changeStatus('REJECTED');
-
-    expect(component.decisionSuccessMessage()).toBe('');
   });
 });

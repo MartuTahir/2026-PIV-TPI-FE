@@ -16,7 +16,11 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
+import {
+  COURSE_BASE_NAME_MAX_LENGTH,
+  COURSE_BASE_SHORT_NAME_MAX_LENGTH,
+  CreateCourseBaseRequest,
+} from '../../data-access/course-base.models';
 import {
   LONG_DESCRIPTION_MAX_LENGTH,
   SHORT_DESCRIPTION_MAX_LENGTH,
@@ -58,7 +62,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [placeholder]="'courses.baseForm.shortNamePlaceholder' | t"
           [hint]="shortNameHint()"
           [maxlength]="shortNameMaxLength"
-          [error]="shortNameError()"
+          [error]="shortNameError() || shortNameTakenError()"
           [disabled]="submitting()"
           [(value)]="shortName"
         />
@@ -69,7 +73,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [hint]="nameHint()"
           [maxlength]="nameMaxLength"
           [required]="true"
-          [error]="nameError()"
+          [error]="nameError() || nameTakenError()"
           [disabled]="submitting()"
           [(value)]="name"
         />
@@ -141,11 +145,15 @@ export class CourseBaseFormModalComponent {
   readonly institutionId = input.required<string>();
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** The server refused the name as taken: shown under its field, not above the form. */
+  readonly nameTakenError = input('');
+  /** The server refused the short name as taken: shown under its field. */
+  readonly shortNameTakenError = input('');
   readonly submitted = output<CreateCourseBaseRequest>();
   readonly cancelled = output<void>();
 
-  readonly shortNameMaxLength = 50;
-  readonly nameMaxLength = 200;
+  readonly shortNameMaxLength = COURSE_BASE_SHORT_NAME_MAX_LENGTH;
+  readonly nameMaxLength = COURSE_BASE_NAME_MAX_LENGTH;
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
 

@@ -92,7 +92,10 @@ export class MarketHeaderComponent {
     { initialValue: this.router.url },
   );
   protected readonly activeSection = computed(() => {
-    const path = this.url().split(/[?#]/)[0].split('/')[4] ?? '';
+    // The segment after `market`: an organisation prefix (`/o/tup/courses/...`) shifts the indexes.
+    const segments = this.url().split(/[?#]/)[0].split('/');
+    const market = segments.indexOf('market');
+    const path = market < 0 ? '' : (segments[market + 1] ?? '');
     return path === 'offers' ? 'catalog' : path || 'showcase';
   });
   protected readonly items = computed<GenericNavTabItem[]>(() => {

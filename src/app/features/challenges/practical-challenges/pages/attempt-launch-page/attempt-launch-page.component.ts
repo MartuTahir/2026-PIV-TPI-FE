@@ -61,6 +61,7 @@ import {
   challengeBriefChips,
 } from '../../ui/launch-hero/launch-hero.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
+import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 
 /** Session status tones mapped to the tones of the kit status label. */
 const STATUS_LABEL_TONES = {
@@ -97,6 +98,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
   selector: 'app-attempt-launch-page',
   imports: [
     AttemptLaunchBriefComponent,
+    GradeReviewNoticeComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
@@ -110,6 +112,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
   ],
   template: `
     <section class="page launch">
+      <tpi-grade-review-notice [attemptId]="attemptId()" />
       <app-launch-hero
         [heading]="title()"
         [titleLoading]="titleLoading()"

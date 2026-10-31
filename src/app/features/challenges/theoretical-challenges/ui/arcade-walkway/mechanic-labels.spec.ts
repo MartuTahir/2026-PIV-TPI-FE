@@ -54,7 +54,7 @@ describe('mechanic labels (HU74)', () => {
     };
 
     expect(mechanicOf(question('CLOZE', cloze))).toBe('CLOZE');
-    expect(label('CLOZE')).toBe('Huecos');
+    expect(label('CLOZE')).toBe('Espacios');
     expect(mechanicOf(question('CALCULATED', { values: { b: 7 } }))).toBe('CALCULATOR');
     expect(mechanicOf(question('CALCULATED_SIMPLE', { values: { x: 4 } }))).toBe('CALCULATOR');
     expect(label(mechanicOf(question('CALCULATED', { values: {} })))).toBe('Calculadora');

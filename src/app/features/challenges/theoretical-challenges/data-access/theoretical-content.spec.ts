@@ -87,6 +87,17 @@ describe('theoretical-content', () => {
       );
 
       expect(resources.contentId()).toBe('c-new');
+      expect(resources.hasQuiz()).toBe(true);
+
+      versionsValue.set([
+        { versionNumber: 1, contentReference: 'c-old' } as ChallengeVersion,
+        { versionNumber: 2, contentReference: null } as ChallengeVersion,
+      ]);
+      expect(resources.contentId()).toBeUndefined();
+      expect(resources.hasQuiz()).toBe(true);
+
+      versionsValue.set([{ versionNumber: 2, contentReference: null } as ChallengeVersion]);
+      expect(resources.hasQuiz()).toBe(false);
 
       catalogLoading.set(true);
       expect(resources.contentId()).toBeUndefined();
@@ -94,6 +105,7 @@ describe('theoretical-content', () => {
 
       versionsError.set(new Error('fail'));
       expect(resources.contentId()).toBeUndefined();
+      expect(resources.hasQuiz()).toBe(false);
     });
   });
 });

@@ -1,6 +1,7 @@
 import {
   compatibleTypeOf,
   disabledReasonOf,
+  isStandaloneLanguage,
   parseSelectionResolution,
   parseTechnologyOptions,
   technologyKindOf,
@@ -59,6 +60,24 @@ describe('parseTechnologyOptions', () => {
       },
     ]);
     expect(options[1]?.reason).toBe('Not wired');
+  });
+
+  it('tells a standalone language from a framework or a persistence, as the backend does', () => {
+    const [javaOption, angular, h2] = parseTechnologyOptions([
+      { ...java, language: 'JAVA', framework: null },
+      {
+        id: 'angular',
+        executionRoles: ['FRONTEND'],
+        available: true,
+        language: 'TYPESCRIPT',
+        framework: 'angular',
+      },
+      { id: 'h2', capabilities: ['PERSISTENCE'], available: true, language: 'JAVA' },
+    ]);
+    expect(angular?.framework).toBe('angular');
+    expect([javaOption, angular, h2].map(option => option && isStandaloneLanguage(option))).toEqual(
+      [true, false, false],
+    );
   });
 
   it('labels an entry without a display name by its id and rejects an entry without availability', () => {

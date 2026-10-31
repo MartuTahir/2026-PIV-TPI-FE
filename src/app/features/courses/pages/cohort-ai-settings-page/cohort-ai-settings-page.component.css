@@ -23,18 +23,3 @@
   display: grid;
   gap: var(--space-4);
 }
-
-.tabs {
-  display: block;
-  overflow-x: auto;
-}
-
-.tab-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--page-gap);
-}
-
-.tab-panel[hidden] {
-  display: none;
-}

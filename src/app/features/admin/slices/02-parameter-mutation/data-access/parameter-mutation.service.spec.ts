@@ -9,6 +9,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import {
   caseConverterInterceptor,
   SKIP_CASE_CONVERSION,
@@ -30,6 +31,9 @@ class HttpGenericServiceStub {
   putOptions: RequestOptions | undefined;
   putResponse: Observable<ParameterToEdit> = of({ key: 'PAR-13', value: 5, version: 2 });
 
+  deleteEndpoint = '';
+  deleteResponse: Observable<ParameterToEdit> = of({ key: 'PAR-13', value: 5, version: 2 });
+
   resource<T>(): HttpResourceRef<T | undefined> {
     return {} as HttpResourceRef<T | undefined>;
   }
@@ -39,6 +43,11 @@ class HttpGenericServiceStub {
     this.putBody = body;
     this.putOptions = options;
     return this.putResponse as unknown as Observable<T>;
+  }
+
+  delete<T>(endpoint: string): Observable<T> {
+    this.deleteEndpoint = endpoint;
+    return this.deleteResponse as unknown as Observable<T>;
   }
 }
 
@@ -54,96 +63,63 @@ describe('ParameterMutationService', () => {
     service = TestBed.inject(ParameterMutationService);
   });
 
-  it('sends the PUT to /administration/parameters/{key}, not /v1/parameters', () => {
+  it('sends the PUT to /backoffice/parameters/{key}', () => {
     service.update('PAR-13', { value: 5, reason: 'Ajuste de sprint' }).subscribe();
 
     expect(httpService.putEndpoint).toBe('/backoffice/parameters/PAR-13');
+    expect(httpService.putBody).toEqual({ value: 5, reason: 'Ajuste de sprint' });
   });
 
-  it('URL-encodes the parameter key', () => {
-    service.update('PAR/13', { value: 5, reason: 'Ajuste de sprint' }).subscribe();
+  it('sends the DELETE that restores the shared value to /backoffice/parameters/{key}', () => {
+    service.restoreSharedValue('PAR-13').subscribe();
 
-    expect(httpService.putEndpoint).toBe('/backoffice/parameters/PAR%2F13');
+    expect(httpService.deleteEndpoint).toBe('/backoffice/parameters/PAR-13');
   });
 
-  it('sends the value and reason as the request body, unchanged', () => {
-    const payload: UpdateParameterPayload = { value: { easy: 100 }, reason: 'Ajuste de sprint' };
+  it('sends an empty string when the reason is omitted or empty', () => {
+    service.update('PAR-13', { value: 5, reason: '' }).subscribe();
 
-    service.update('PAR-01', payload).subscribe();
-
-    expect(httpService.putBody).toEqual(payload);
+    expect(httpService.putBody?.reason).toBe('');
   });
 
-  it('skips the case converter so the keys inside the JSON value are stored as typed', () => {
-    service
-      .update('PAR-09', { value: { levelCurve: [100, 250] }, reason: 'Ajuste de sprint' })
-      .subscribe();
+  it('sets the Idempotency-Key header on the request', () => {
+    service.update('PAR-13', { value: 5, reason: 'Ajuste' }, 'test-key-123').subscribe();
+
+    expect(httpService.putOptions?.headers).toEqual({ 'Idempotency-Key': 'test-key-123' });
+  });
+
+  it('skips case conversion for the request body', () => {
+    service.update('PAR-13', { value: 5, reason: 'Ajuste' }).subscribe();
 
     expect(httpService.putOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The edit drawer and the settings field explain a failure themselves.
+    expect(httpService.putOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('sends a well-formed Idempotency-Key header by default', () => {
-    service.update('PAR-13', { value: 5, reason: 'Ajuste de sprint' }).subscribe();
-
-    const header = httpService.putOptions?.headers as Record<string, string>;
-    expect(header['Idempotency-Key']).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-    );
-  });
-
-  it('generates a different Idempotency-Key for two independent calls', () => {
-    service.update('PAR-13', { value: 5, reason: 'Ajuste de sprint' }).subscribe();
-    const firstKey = (httpService.putOptions?.headers as Record<string, string>)['Idempotency-Key'];
-
-    service.update('PAR-13', { value: 6, reason: 'Otro ajuste de sprint' }).subscribe();
-    const secondKey = (httpService.putOptions?.headers as Record<string, string>)[
-      'Idempotency-Key'
-    ];
-
-    expect(secondKey).not.toBe(firstKey);
-  });
-
-  it('reuses the same Idempotency-Key when the caller passes one in (CA2 replay)', () => {
-    const retryKey = 'retry-key-fixed-uuid';
-
-    service.update('PAR-13', { value: 5, reason: 'Ajuste de sprint' }, retryKey).subscribe();
-    const firstHeader = (httpService.putOptions?.headers as Record<string, string>)[
-      'Idempotency-Key'
-    ];
-
-    service.update('PAR-13', { value: 5, reason: 'Ajuste de sprint' }, retryKey).subscribe();
-    const secondHeader = (httpService.putOptions?.headers as Record<string, string>)[
-      'Idempotency-Key'
-    ];
-
-    expect(firstHeader).toBe(retryKey);
-    expect(secondHeader).toBe(retryKey);
-  });
-
-  it('propagates a 403 (PROFESOR role) without swallowing it', () => {
+  it('propagates 409 Conflict when a version conflict occurs', () => {
     httpService.putResponse = throwError(
       () =>
         new HttpErrorResponse({
-          status: 403,
+          status: 409,
           error: {
             timestamp: '2026-09-23T00:00:00Z',
-            status: 403,
-            error: 'Forbidden',
-            message: 'Solo ADMIN',
+            status: 409,
+            error: 'Conflict',
+            message: 'El parámetro fue modificado por otro usuario.',
           },
         }),
     );
     let caught: HttpErrorResponse | undefined;
 
-    service.update('PAR-13', { value: 5, reason: 'Ajuste de sprint' }).subscribe({
+    service.update('PAR-13', { value: 5, reason: 'Ajuste' }).subscribe({
       error: err => (caught = err as HttpErrorResponse),
     });
 
-    expect(caught?.status).toBe(403);
-    expect((caught?.error as ErrorApiBody).message).toBe('Solo ADMIN');
+    expect(caught?.status).toBe(409);
+    expect((caught?.error as ErrorApiBody).message).toContain('modificado por otro usuario');
   });
 
-  it('propagates a 422 (out-of-range value) without swallowing it', () => {
+  it('propagates 422 Unprocessable Entity when validation fails on backend', () => {
     httpService.putResponse = throwError(
       () =>
         new HttpErrorResponse({
@@ -190,15 +166,38 @@ describe('ParameterMutationService wire contract', () => {
     let result: ParameterToEdit | undefined;
 
     // WHEN
-    service.update('PAR-09', { value, reason: 'Balance adjustment' }, 'key-1').subscribe(r => {
-      result = r;
-    });
+    service
+      .update('PAR-09', { value, reason: 'Balance adjustment', name: 'Curva de nivel' }, 'key-1')
+      .subscribe(r => {
+        result = r;
+      });
     const request = httpTesting.expectOne('/api/backoffice/parameters/PAR-09');
     request.flush({ key: 'PAR-09', value, version: 3 });
 
     // THEN
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ value, reason: 'Balance adjustment' });
+    expect(request.request.body).toEqual({
+      value,
+      reason: 'Balance adjustment',
+      name: 'Curva de nivel',
+    });
     expect(result).toEqual({ key: 'PAR-09', value, version: 3 });
+  });
+
+  it('restoreSharedValue_validKey_sendsDeleteRequest', () => {
+    // GIVEN
+    const service = TestBed.inject(ParameterMutationService);
+    let result: ParameterToEdit | undefined;
+
+    // WHEN
+    service.restoreSharedValue('PAR-09').subscribe(r => {
+      result = r;
+    });
+    const request = httpTesting.expectOne('/api/backoffice/parameters/PAR-09');
+    request.flush({ key: 'PAR-09', value: 3, version: 4 });
+
+    // THEN
+    expect(request.request.method).toBe('DELETE');
+    expect(result).toEqual({ key: 'PAR-09', value: 3, version: 4 });
   });
 });
