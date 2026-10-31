@@ -8524,6 +8524,11 @@
       "changeVote": "Cambiar voto",
       "voting": "Guardando…",
       "close": "Cerrar encuesta",
+      "closeConfirm": {
+        "title": "¿Cerrar la encuesta?",
+        "message": "Se termina la votación para todos y no se puede deshacer.",
+        "confirm": "Cerrar encuesta"
+      },
       "createTitle": "Nueva encuesta",
       "question": "Pregunta",
       "questionPlaceholder": "¿Qué querés preguntarle al curso?",

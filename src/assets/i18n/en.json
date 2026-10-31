@@ -8524,6 +8524,11 @@
       "changeVote": "Change vote",
       "voting": "Saving…",
       "close": "Close poll",
+      "closeConfirm": {
+        "title": "Close the poll?",
+        "message": "Voting ends for everyone and this cannot be undone.",
+        "confirm": "Close poll"
+      },
       "createTitle": "New poll",
       "question": "Question",
       "questionPlaceholder": "What do you want to ask the course?",

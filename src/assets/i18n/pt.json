@@ -8524,6 +8524,11 @@
       "changeVote": "Alterar voto",
       "voting": "Salvando…",
       "close": "Encerrar enquete",
+      "closeConfirm": {
+        "title": "Encerrar a enquete?",
+        "message": "A votação termina para todos e isso não pode ser desfeito.",
+        "confirm": "Encerrar enquete"
+      },
       "createTitle": "Nova enquete",
       "question": "Pergunta",
       "questionPlaceholder": "O que você quer perguntar ao curso?",
