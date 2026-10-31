@@ -52,7 +52,7 @@ export class GoldenSetRunsPanelComponent {
 
   /** @param run a run @returns its detail page */
   link(run: HistoryRun): string[] {
-    return ['/courses', this.courseId(), 'settings', 'calibration', 'runs', run.id];
+    return ['/courses', this.courseId(), 'ai-consumption', 'calibration', 'runs', run.id];
   }
 
   /** @param run a run @returns its state (and PAR-14 verdict when finished) in words */

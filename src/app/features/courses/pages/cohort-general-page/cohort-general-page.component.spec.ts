@@ -499,6 +499,32 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('.content-toolbar-actions generic-button')).toBeTruthy();
   });
 
+  it('consumes the assistant intent of the address so it does not reopen on the next visit', () => {
+    mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({
+      action: 'add-challenge',
+      sectionId: 'section-1',
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const intent = TestBed.createComponent(CohortGeneralPageComponent);
+    intent.detectChanges();
+
+    expect(intent.componentInstance.assistantOpen()).toBe(true);
+    expect(intent.componentInstance.bulkExpanded()).toBe(true);
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { action: null, sectionId: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }),
+    );
+  });
+
+  it('keeps the assistant closed when the address carries no intent', () => {
+    expect(fixture.componentInstance.assistantOpen()).toBe(false);
+  });
+
   describe('archived cohort write guards (US-06, CA6)', () => {
     beforeEach(() => {
       facade.setCohort({ ...mockCohort, professorRole: 'GESTOR', status: 'ARCHIVED' });

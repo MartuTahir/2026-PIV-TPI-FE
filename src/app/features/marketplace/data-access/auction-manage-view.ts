@@ -13,11 +13,10 @@ import { ItemIcon, itemIconOf } from './item-icon';
 import { parseMarketDateTime } from './offer-publication';
 
 /**
- * Whether tpi-market can open a draft right away (`POST /auctions/{id}/open`). It cannot yet: the
- * lifecycle controller only has schedule and cancel, so every "Open now" entry point stays hidden.
- * TODO(backend): flip to true once the endpoint ships; the service and handlers are in place.
+ * Whether the screens offer to open a draft right away (`POST /auctions/{id}/open`). Turning it
+ * off hides every "Open now" entry point at once, without touching the screens.
  */
-export const AUCTION_OPEN_NOW_AVAILABLE = false;
+export const AUCTION_OPEN_NOW_AVAILABLE = true;
 
 /** The five groups the professor filters auctions by. */
 export type AuctionStatusGroup = 'DRAFT' | 'SCHEDULED' | 'OPEN' | 'ENDED' | 'CANCELLED';

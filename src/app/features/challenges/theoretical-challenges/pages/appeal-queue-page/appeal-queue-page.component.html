@@ -81,54 +81,58 @@
                 <p class="block-text">{{ appeal.reason }}</p>
               </div>
 
-              <form
-                class="resolution"
-                (submit)="$event.preventDefault(); resolve(appeal)"
-                novalidate
-              >
-                <generic-radio-group
-                  [name]="'decision-' + appeal.appealId"
-                  [label]="'teacherAppeals.decisionLabel' | t"
-                  [options]="decisionOptions()"
-                  [value]="decisions()[appeal.appealId]"
-                  (valueChange)="decide(appeal.appealId, $event)"
-                  [error]="form.decision ?? ''"
-                  [required]="true"
-                  orientation="horizontal"
-                />
-                @if (decisions()[appeal.appealId] === 'MODIFIED') {
-                  <generic-input
-                    [label]="'teacherAppeals.pointsLabel' | t: { max: maxOf(appeal) }"
-                    [value]="typed()[appeal.appealId] ?? ''"
-                    (valueChange)="typePoints(appeal.appealId, $event)"
-                    [error]="form.points ?? ''"
+              @if (canResolve()) {
+                <form
+                  class="resolution"
+                  (submit)="$event.preventDefault(); resolve(appeal)"
+                  novalidate
+                >
+                  <generic-radio-group
+                    [name]="'decision-' + appeal.appealId"
+                    [label]="'teacherAppeals.decisionLabel' | t"
+                    [options]="decisionOptions()"
+                    [value]="decisions()[appeal.appealId]"
+                    (valueChange)="decide(appeal.appealId, $event)"
+                    [error]="form.decision ?? ''"
+                    [required]="true"
+                    orientation="horizontal"
                   />
-                }
-                <generic-textarea
-                  [label]="'teacherAppeals.responseLabel' | t"
-                  [hint]="'teacherAppeals.responseHint' | t: { min: minResponse, max: maxResponse }"
-                  [value]="responses()[appeal.appealId] ?? ''"
-                  (valueChange)="typeResponse(appeal.appealId, $event)"
-                  [error]="form.response ?? ''"
-                  [required]="true"
-                  [showCount]="true"
-                  [rows]="3"
-                />
-                <div class="actions">
-                  <generic-button
-                    variant="success"
-                    [disabled]="resolving() !== null"
-                    (click)="resolve(appeal)"
-                  >
-                    {{
-                      (resolving() === appeal.appealId
-                        ? 'teacherAppeals.resolving'
-                        : 'teacherAppeals.resolve'
-                      ) | t
-                    }}
-                  </generic-button>
-                </div>
-              </form>
+                  @if (decisions()[appeal.appealId] === 'MODIFIED') {
+                    <generic-input
+                      [label]="'teacherAppeals.pointsLabel' | t: { max: maxOf(appeal) }"
+                      [value]="typed()[appeal.appealId] ?? ''"
+                      (valueChange)="typePoints(appeal.appealId, $event)"
+                      [error]="form.points ?? ''"
+                    />
+                  }
+                  <generic-textarea
+                    [label]="'teacherAppeals.responseLabel' | t"
+                    [hint]="
+                      'teacherAppeals.responseHint' | t: { min: minResponse, max: maxResponse }
+                    "
+                    [value]="responses()[appeal.appealId] ?? ''"
+                    (valueChange)="typeResponse(appeal.appealId, $event)"
+                    [error]="form.response ?? ''"
+                    [required]="true"
+                    [showCount]="true"
+                    [rows]="3"
+                  />
+                  <div class="actions">
+                    <generic-button
+                      variant="success"
+                      [disabled]="resolving() !== null"
+                      (click)="resolve(appeal)"
+                    >
+                      {{
+                        (resolving() === appeal.appealId
+                          ? 'teacherAppeals.resolving'
+                          : 'teacherAppeals.resolve'
+                        ) | t
+                      }}
+                    </generic-button>
+                  </div>
+                </form>
+              }
             </article>
           </generic-card>
         </li>

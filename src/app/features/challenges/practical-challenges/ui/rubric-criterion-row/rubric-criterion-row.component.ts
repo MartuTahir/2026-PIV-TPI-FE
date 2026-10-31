@@ -17,7 +17,6 @@ import {
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { CriterionDraft, CriterionSupport } from '../../data-access/rubric-draft';
@@ -56,7 +55,6 @@ let nextRowId = 0;
     GenericSegmented,
     GenericStatusIcon,
     GenericSwitch,
-    HelpHintComponent,
     RubricParamFieldComponent,
     TPipe,
   ],
@@ -70,15 +68,10 @@ let nextRowId = 0;
           [disabled]="disabled() || !isSupported()"
           (checkedChange)="toggle($event)"
         />
-        <app-help-hint
-          [title]="criterion().name"
-          [steps]="helpSteps()"
-          [buttonLabel]="'rubricAuthoring.criterion.info' | t: { name: criterion().name }"
-          placement="left"
-        />
       </div>
 
-      <p class="criterion-brief">{{ brief() }}</p>
+      <!-- The whole explanation as text: no hint hides it behind an icon. -->
+      <p class="criterion-brief">{{ criterion().description }}</p>
 
       @if (support().applicability !== 'APPLICABLE') {
         <p class="criterion-note">
@@ -189,10 +182,6 @@ export class RubricCriterionRowComponent {
     () => this.adjusting() || this.issues().some(issue => issue.paramId !== undefined),
   );
   readonly rowIssues = computed(() => this.issues().filter(issue => issue.paramId === undefined));
-
-  /** First sentence of the description: the rest is in the tooltip. */
-  readonly brief = computed(() => this.criterion().description.split(/(?<=[.!?])\s/)[0]);
-  readonly helpSteps = computed(() => [this.criterion().description]);
 
   readonly importanceValue = computed(() => this.draft().importance ?? EXACT_IMPORTANCE);
 

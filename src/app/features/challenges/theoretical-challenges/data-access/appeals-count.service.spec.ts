@@ -43,6 +43,20 @@ describe('AppealsCountService', () => {
     expect(resource.value()?.pending).toBe(7);
   });
 
+  it('manda la cohorte junto con content_id', () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.resource(
+        () => 'content-1',
+        () => 'cohort-1',
+      ),
+    );
+    TestBed.tick();
+    http
+      .expectOne(`/api${APPEALS_COUNT_PATH}?content_id=content-1&cohortId=cohort-1`)
+      .flush({ pending: 0 });
+    expect(resource).toBeDefined();
+  });
+
   it('no realiza ninguna petición si content_id es undefined o vacío', () => {
     const contentId = signal<string | undefined>(undefined);
     const resource = TestBed.runInInjectionContext(() => service.resource(contentId));

@@ -19,13 +19,16 @@ export class AppealsCountService {
    * It uses HttpGenericService.resource() and keeps the global toast quiet on failure.
    * Without a contentId() it sends no request.
    */
-  resource(contentId: () => string | undefined): HttpResourceRef<PendingAppealCount | undefined> {
+  resource(
+    contentId: () => string | undefined,
+    cohortId?: () => string | undefined,
+  ): HttpResourceRef<PendingAppealCount | undefined> {
     return this.http.resource<PendingAppealCount>(() => {
       const id = contentId()?.trim();
       return id
         ? {
             url: APPEALS_COUNT_PATH,
-            params: { content_id: id },
+            params: { content_id: id, ...(cohortId?.() ? { cohortId: cohortId()! } : {}) },
             context: inlineErrors(),
           }
         : undefined;

@@ -318,13 +318,6 @@ export class CourseAiPanelComponent {
       });
   }
 
-  /** "Mis keys" changed on the same page: a new key offers its models, a removed one stops. */
-  refreshKeys(): void {
-    this.asked.clear();
-    this.cards.reload();
-    this.activations.reload();
-  }
-
   /** Retry after the cards or the activations failed to load. */
   retry(): void {
     this.assignments.reload();

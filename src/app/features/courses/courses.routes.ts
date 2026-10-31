@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, RedirectFunction, Router, Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
@@ -7,6 +7,7 @@ import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
@@ -28,6 +29,36 @@ import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
  * language; the key is the one the route already carries in `data.title`.
  */
 const titleOf = (key: string) => (): string => inject(I18nPort).t(key);
+
+/** Preserve deep-link query parameters when moving an AI settings screen. */
+const redirectAiPage: RedirectFunction = route =>
+  inject(Router).createUrlTree(
+    [
+      '/courses',
+      route.params['cohortId'],
+      'ai-consumption',
+      route.queryParams['tab'] === 'providers' ? 'providers' : 'models',
+    ],
+    {
+      queryParams: Object.fromEntries(
+        Object.entries(route.queryParams).filter(([key]) => key !== 'tab'),
+      ),
+      fragment: route.fragment ?? undefined,
+    },
+  );
+
+/** Redirect all legacy settings/calibration URLs, retaining the complete suffix and URL state. */
+const redirectLegacyCalibration: RedirectFunction = route =>
+  inject(Router).createUrlTree(
+    [
+      '/courses',
+      route.params['cohortId'],
+      'ai-consumption',
+      'calibration',
+      ...route.url.map(segment => segment.path),
+    ],
+    { queryParams: route.queryParams, fragment: route.fragment ?? undefined },
+  );
 
 /**
  * Routes for the courses feature.
@@ -598,90 +629,54 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
-        path: 'ai-consumption/credits/students/:studentId',
-        title: titleOf('courseAiCredits.studentTitle'),
-        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
-        loadComponent: () =>
-          import('./pages/course-student-ai-credits-page/course-student-ai-credits-page.component').then(
-            m => m.CourseStudentAiCreditsPageComponent,
-          ),
-        data: {
-          title: 'courseAiCredits.studentTitle',
-          description: 'courseAiCredits.studentDescription',
-        },
-      },
-      {
-        path: 'ai-consumption/credits',
-        title: titleOf('courseAiCredits.title'),
-        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
-        loadComponent: () =>
-          import('./pages/cohort-ai-credits-page/cohort-ai-credits-page.component').then(
-            m => m.CohortAiCreditsPageComponent,
-          ),
-        data: { title: 'courseAiCredits.title', description: 'courseAiCredits.description' },
-      },
-      {
-        path: 'ai-consumption',
-        title: titleOf('courses.routes.aiConsumption.title'),
-        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
-        loadComponent: () =>
-          import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component').then(
-            m => m.CohortAiConsumptionPageComponent,
-          ),
-        data: {
-          title: 'courses.routes.aiConsumption.title',
-          description: 'courses.routes.aiConsumption.description',
-        },
-      },
-      // Course parameters remain a dedicated screen; each parameter saves on its own.
-      {
-        path: 'parameters',
-        title: () => inject(I18nPort).t('courses.nav.parameters'),
-        canActivate: [
-          cohortProfessorGuard,
-          cohortCapabilityGuard('configureCohortParameters', 'participants'),
-        ],
-        loadComponent: () =>
-          import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(
-            m => m.CohortParametersPageComponent,
-          ),
-      },
-      // Configuración › Calibración › screen: every level adds its crumb to the top bar, so the screens
-      // below need no back link of their own. The guard is shared by the whole subtree.
-      {
-        path: 'settings',
-        title: () => inject(I18nPort).t('courses.nav.settings'),
+        path: 'ai-consumption/providers',
+        title: titleOf('courses.routes.aiSettings.title'),
         canActivate: [cohortProfessorGuard],
+        canDeactivate: [courseAiUnsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-settings-page/cohort-ai-settings-page.component').then(
+            m => m.CohortAiSettingsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.aiSettings.title',
+          description: 'courses.routes.aiSettings.description',
+          section: 'providers',
+        },
+      },
+      {
+        path: 'ai-consumption/models',
+        title: titleOf('courses.routes.aiSettings.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [courseAiUnsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-settings-page/cohort-ai-settings-page.component').then(
+            m => m.CohortAiSettingsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.aiSettings.title',
+          description: 'courses.routes.aiSettings.description',
+          section: 'models',
+        },
+      },
+      {
+        path: 'ai-consumption/calibration',
+        title: titleOf('courses.nav.aiConsumption'),
+        canActivate: [cohortProfessorGuard],
+        data: {
+          title: 'courses.routes.calibration.title',
+          description: 'courses.routes.calibration.description',
+          breadcrumbPath: (route: ActivatedRouteSnapshot): string =>
+            `/courses/${route.parent?.params['cohortId']}/ai-consumption/providers`,
+        },
         children: [
           {
             path: '',
-            pathMatch: 'full',
-            // Leaving with unsaved settings asks first, from any link or the Back button.
-            canDeactivate: [unsavedChangesGuard],
-            loadComponent: () =>
-              import('./pages/cohort-settings-page/cohort-settings-page.component').then(
-                m => m.CohortSettingsPageComponent,
-              ),
-          },
-          {
-            path: 'ai',
-            title: titleOf('courses.routes.aiSettings.title'),
-            loadComponent: () =>
-              import('./pages/cohort-ai-settings-page/cohort-ai-settings-page.component').then(
-                m => m.CohortAiSettingsPageComponent,
-              ),
-            data: {
-              title: 'courses.routes.aiSettings.title',
-              description: 'courses.routes.aiSettings.description',
-            },
-          },
-          {
-            path: 'calibration',
             title: titleOf('courses.routes.calibration.title'),
             children: [
               {
                 path: '',
                 pathMatch: 'full',
+                canDeactivate: [courseAiUnsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/course-calibration-page/course-calibration-page.component').then(
                     m => m.CourseCalibrationPageComponent,
@@ -887,6 +882,84 @@ export const COURSES_ROUTES: Routes = [
                 ],
               },
             ],
+          },
+        ],
+      },
+      {
+        path: 'ai-consumption/credits/students/:studentId',
+        title: titleOf('courseAiCredits.studentTitle'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-student-ai-credits-page/course-student-ai-credits-page.component').then(
+            m => m.CourseStudentAiCreditsPageComponent,
+          ),
+        data: {
+          title: 'courseAiCredits.studentTitle',
+          description: 'courseAiCredits.studentDescription',
+        },
+      },
+      {
+        path: 'ai-consumption/credits',
+        title: titleOf('courseAiCredits.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [courseAiUnsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-credits-page/cohort-ai-credits-page.component').then(
+            m => m.CohortAiCreditsPageComponent,
+          ),
+        data: { title: 'courseAiCredits.title', description: 'courseAiCredits.description' },
+      },
+      {
+        path: 'ai-consumption',
+        title: titleOf('courses.routes.aiConsumption.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [courseAiUnsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component').then(
+            m => m.CohortAiConsumptionPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.aiConsumption.title',
+          description: 'courses.routes.aiConsumption.description',
+        },
+      },
+      // Course parameters remain a dedicated screen; each parameter saves on its own.
+      {
+        path: 'parameters',
+        title: () => inject(I18nPort).t('courses.nav.parameters'),
+        canActivate: [
+          cohortProfessorGuard,
+          cohortCapabilityGuard('configureCohortParameters', 'participants'),
+        ],
+        loadComponent: () =>
+          import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(
+            m => m.CohortParametersPageComponent,
+          ),
+      },
+      // Settings keeps redirects for the former course AI screens.
+      {
+        path: 'settings',
+        title: () => inject(I18nPort).t('courses.nav.settings'),
+        canActivate: [cohortProfessorGuard],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            // Leaving with unsaved settings asks first, from any link or the Back button.
+            canDeactivate: [unsavedChangesGuard],
+            loadComponent: () =>
+              import('./pages/cohort-settings-page/cohort-settings-page.component').then(
+                m => m.CohortSettingsPageComponent,
+              ),
+          },
+          {
+            path: 'ai',
+            pathMatch: 'full',
+            redirectTo: redirectAiPage,
+          },
+          {
+            path: 'calibration',
+            children: [{ path: '**', redirectTo: redirectLegacyCalibration }],
           },
         ],
       },
