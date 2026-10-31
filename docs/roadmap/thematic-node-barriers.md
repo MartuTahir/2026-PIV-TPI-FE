@@ -80,6 +80,8 @@ La silueta estática copia únicamente posiciones e índices a una geometría pr
 
 La suite completa se ejecutó sobre develop `6b1c3668f`. Antes de publicar se integró además develop `2769c829a`: se repitieron 284 archivos de Cursos, Organizaciones, integración y bloqueos (3.525 pruebas aprobadas), además del embed de nodos y los diccionarios (118 pruebas aprobadas). `npm run verify` y el chequeo de tipos también se repitieron sobre esa integración final.
 
+El corte publicado incorpora además develop `416dd4bf7`: sus 32 specs modificados más bloqueos y diccionarios aprobaron 1.141 pruebas en 35 archivos. Otros cuatro specs de servicios y formulario afectados aprobaron 229 pruebas. La verificación estática y TypeScript se repitieron sobre este corte. Los conteos de estas repeticiones no se suman al total de la suite completa, porque incluyen pruebas ya ejecutadas.
+
 - Suite Angular completa: 1.948 archivos, 31.480 pruebas aprobadas, tres `todo` y un fallo esperado preexistentes. Inventario validado por unión de lotes, sin archivos omitidos. El primer lote se repitió completo tras corregir claves portuguesas faltantes de historial de quiz y ciclo de vida; su ejecución original fallida se conserva en los logs locales.
 - Bloqueos: 19 casos adicionales; 26 pruebas del controlador y dos de integración con el mundo.
 - Suites auxiliares: 87 pruebas de mocks, 38 del harness, 119 de UI review, 14 de assets con Vitest y 47 de assets/contratos con el runner de Node, aprobadas.
