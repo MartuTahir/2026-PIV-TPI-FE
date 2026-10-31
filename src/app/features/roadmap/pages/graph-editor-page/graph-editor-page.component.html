@@ -51,16 +51,6 @@
           </span>
         </p>
       </div>
-      <generic-select
-        class="topbar-select"
-        variant="native"
-        [inline]="true"
-        [label]="'graphEditor.context.roadmap' | t"
-        [disabled]="roadmapOptions().length === 0"
-        [options]="roadmapOptions()"
-        [value]="activeRoadmapId()"
-        (valueChange)="onRoadmapChange($event)"
-      />
       @if (commissionOptions().length > 1) {
         <generic-select
           class="topbar-select"
@@ -73,6 +63,16 @@
           (valueChange)="onCommissionChange($event)"
         />
       }
+      <generic-select
+        class="topbar-select"
+        variant="native"
+        [inline]="true"
+        [label]="'graphEditor.context.roadmap' | t"
+        [disabled]="roadmapOptions().length === 0"
+        [options]="roadmapOptions()"
+        [value]="activeRoadmapId()"
+        (valueChange)="onRoadmapChange($event)"
+      />
       <generic-search-field
         class="topbar-search"
         [label]="'graphEditor.search.label' | t"
@@ -234,38 +234,47 @@
       [class.is-resizing-structure]="resizingStructure()"
     >
       <ng-template #treeContent>
-        <app-graph-structure-tree
-          [sections]="store.sections()"
-          [sectionMenus]="sectionMenus()"
-          [nodeMenus]="nodeMenus()"
-          (nodeAction)="nodeAction($event)"
-          (sectionAction)="sectionAction($event)"
-          [selectedId]="selectedUnitId() ?? selectedId()"
-          [collapsedIds]="collapsedTreeIds()"
-          (select)="selectTreeItem($event)"
-          (toggle)="toggleTree($event)"
-          (expandAll)="collapsedTreeIds.set([])"
-          (collapseAll)="collapseAllTree()"
-        />
+        <generic-disclosure
+          [title]="'graphEditor.tree.label' | t"
+          [flush]="true"
+          [(open)]="structureOpen"
+        >
+          <app-graph-structure-tree
+            [sections]="store.sections()"
+            [sectionMenus]="sectionMenus()"
+            [nodeMenus]="nodeMenus()"
+            (nodeAction)="nodeAction($event)"
+            (sectionAction)="sectionAction($event)"
+            [selectedId]="selectedUnitId() ?? selectedId()"
+            [collapsedIds]="collapsedTreeIds()"
+            (select)="selectTreeItem($event)"
+            (toggle)="toggleTree($event)"
+            (expandAll)="collapsedTreeIds.set([])"
+            (collapseAll)="collapseAllTree()"
+          />
+        </generic-disclosure>
         @if (canCreateSections()) {
-          <section
+          <generic-disclosure
             class="relation-visibility"
-            [attr.aria-label]="'graphEditor.visibility.title' | t"
+            [title]="'graphEditor.visibility.title' | t"
+            [flush]="true"
+            [(open)]="relationsOpen"
           >
-            <h3 class="relation-visibility-title">{{ 'graphEditor.visibility.title' | t }}</h3>
-            @for (item of relationVisibility(); track item.type) {
-              <generic-switch
-                [checked]="item.hidden"
-                [label]="item.label + ' · ' + ('graphEditor.visibility.hide' | t)"
-                (checkedChange)="toggleHiddenType(item.type, $event)"
-              />
-            }
-            @if (requiresHidden()) {
-              <p class="relation-visibility-note" role="status">
-                {{ 'graphEditor.visibility.requiresNote' | t }}
-              </p>
-            }
-          </section>
+            <div class="relation-visibility-body">
+              @for (item of relationVisibility(); track item.type) {
+                <generic-switch
+                  [checked]="item.hidden"
+                  [label]="item.label + ' · ' + ('graphEditor.visibility.hide' | t)"
+                  (checkedChange)="toggleHiddenType(item.type, $event)"
+                />
+              }
+              @if (requiresHidden()) {
+                <p class="relation-visibility-note" role="status">
+                  {{ 'graphEditor.visibility.requiresNote' | t }}
+                </p>
+              }
+            </div>
+          </generic-disclosure>
         }
       </ng-template>
       @if (isMobile()) {

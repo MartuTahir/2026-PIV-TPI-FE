@@ -1539,6 +1539,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     ),
     { initialValue: [] as CatalogRelationType[] },
   );
+  /** Folds of the left pane: the structure and the student's relation switches, apart. */
+  readonly structureOpen = signal(true);
+  readonly relationsOpen = signal(true);
   /** One switch per relation type: on means the student does not see it. */
   readonly relationVisibility = computed(() => {
     const hidden = new Set(this.hiddenTypes());
@@ -2517,7 +2520,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly validateNodeMove = (
     nodeId: string,
     target: string,
-  ): { allowed: boolean; reason: string } => {
+  ): { allowed: boolean; reason: string; dependency?: boolean } => {
     const node = this.nodesById().get(nodeId);
     if (!node || !target || node.unitId === target)
       return { allowed: false, reason: this.i18n.t('graphEditor.data.moveSection.choose') };
@@ -2532,9 +2535,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (violations.length)
       return {
         allowed: false,
-        reason: this.i18n.t('graphEditor.data.moveSection.moveRejected', {
-          reason: this.reasonText(violations[0].reasons),
-        }),
+        dependency: true,
+        reason: this.i18n.t('graphEditor.data.moveSection.blockedByDependency'),
       };
     return { allowed: true, reason: '' };
   };
@@ -2562,6 +2564,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (this.moveSectionBusy()) return;
     if (!validation.allowed) {
       this.liveAlert.set(validation.reason);
+      if (validation.dependency && !fromSelector) this.toast.show('error', validation.reason);
       return;
     }
     this.moveSectionError.set('');
