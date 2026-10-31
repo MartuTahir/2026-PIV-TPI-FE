@@ -250,6 +250,16 @@ export interface AuctionCardView {
   readonly version: number | undefined;
 }
 
+/**
+ * Name shown for an auction's lot: its own name, else the item type label, else "unnamed lot".
+ * A blank name (whitespace only) falls back too, and the internal template id is never shown.
+ */
+export function auctionLotName(i18n: I18nPort, lot: AuctionListItem['lot']): string {
+  if (lot?.name?.trim()) return lot.name;
+  const typeLabel = lot?.itemType ? i18n.t(`marketplace.professor.itemType.${lot.itemType}`) : '';
+  return typeLabel || i18n.t('marketplace.professor.auctions.lot.unnamed');
+}
+
 /** Builds the card of one auction; the actions follow its state. */
 export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): AuctionCardView {
   const t = (key: string, params?: I18nParams): string =>
@@ -286,8 +296,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
             : '';
   return {
     id: auction.id,
-    // An empty name falls back too, not only a missing one.
-    name: auction.lot?.name?.trim() ? auction.lot.name : typeLabel ? typeLabel : t('lot.unnamed'),
+    name: auctionLotName(i18n, auction.lot),
     itemKind: auctionItemKind(itemType),
     itemIcon: itemIconOf(itemType, auction.lot, auction.lot?.configuration),
     typeLabel,

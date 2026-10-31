@@ -469,7 +469,7 @@ describe('CohortGeneralPageComponent', () => {
       const otherNodes = nodes.filter(node => node.type !== 'theory').length;
       const component = fixture.componentInstance;
       expect(component.contentSummary()).toBe(
-        `${component.sections().length} unidades · ${3 + otherNodes} actividades`,
+        `${component.sections().length} secciones · ${3 + otherNodes} actividades`,
       );
     });
 
@@ -486,7 +486,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.contentSummary()).toBe(
         activities === 0 && component.sections().length === 0
           ? ''
-          : `${component.sections().length} unidades · ${activities} actividades`,
+          : `${component.sections().length} secciones · ${activities} actividades`,
       );
     });
   });
