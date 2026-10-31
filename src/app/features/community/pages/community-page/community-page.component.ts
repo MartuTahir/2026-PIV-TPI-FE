@@ -76,6 +76,7 @@ import {
   PostModerationPanelComponent,
 } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
+import { columnStickyTop, stickyInsetOf } from './community-sticky-top';
 
 /** Width (rem) below which the page is one column. */
 const NARROW_REM = 48;
@@ -226,19 +227,26 @@ export class CommunityPageComponent {
         ),
       );
       const scrollport = scrollportOf(this.host.nativeElement);
+      // The community is a tab of the course: its tabs stick under the shell header, so the
+      // columns have to stick below them.
+      const courseNav = this.host.nativeElement
+        .closest('app-cohort-layout-page')
+        ?.querySelector<HTMLElement>('app-cohort-professor-nav');
       const updateStickyTops = (): void => {
         const view =
           scrollport === scrollport.ownerDocument.documentElement
             ? (scrollport.ownerDocument.defaultView?.innerHeight ?? 0)
             : scrollport.clientHeight;
+        const inset = stickyInsetOf(courseNav ?? null);
         for (const column of columns) {
-          const top = Math.min(rem, view - column.offsetHeight - rem);
+          const top = columnStickyTop({ view, columnHeight: column.offsetHeight, rem, inset });
           column.style.setProperty('--sticky-top', `${Math.round(top)}px`);
         }
       };
       const stickyObserver = new ResizeObserver(updateStickyTops);
       stickyObserver.observe(scrollport);
       for (const column of columns) stickyObserver.observe(column);
+      if (courseNav) stickyObserver.observe(courseNav);
       updateStickyTops();
       const observer = new ResizeObserver(([entry]) => {
         const width = entry.contentRect.width / rem;
