@@ -127,6 +127,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "Não encontramos essa mensagem. Pode ter sido removido; atualize a conversa.",
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "Esta mensagem está sob retenção e não pode ser editada nem excluída. Consulte um administrador se precisar alterá-la.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Sua solicitação de mensagem continua aguardando a resposta da outra pessoa. Você não pode escrever mais até ela aceitar.",
+      "NOTIFICATIONS_CHAT_REQUEST_DECLINED": "Não foi possível enviar a mensagem porque a pessoa recusou sua solicitação.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "Não encontramos essa solicitação de mensagem. Pode já ter sido resolvido; atualize a lista.",
       "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "Essa solicitação já foi aceita, então não pode ser rejeitada. Se você não quiser receber mensagens dessa pessoa, pode bloqueá-la.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "Não encontramos essa pessoa. Confira o nome ou a matrícula e tente de novo.",
@@ -7660,6 +7661,10 @@
       "emptyDescription": "Ainda não há mensagens nesta conversa.",
       "readOnlyTitle": "Somente leitura",
       "readOnlyNotice": "Você não pode enviar mensagens nesta conversa.",
+      "requestPendingTitle": "Solicitação pendente",
+      "requestPendingNotice": "Ainda não aceitaram sua solicitação. Você poderá escrever quando aceitarem.",
+      "requestDeclinedTitle": "Solicitação recusada",
+      "requestDeclinedNotice": "A pessoa recusou sua solicitação, então você não pode enviar mais mensagens.",
       "sendError": "A mensagem não pôde ser enviada.",
       "inputLabel": "Mensagem",
       "placeholder": "Escreva uma mensagem...",
@@ -7701,6 +7706,8 @@
         "admin": "Administrador"
       },
       "unknownPerson": "Pessoa",
+      "requestPending": "Pendente",
+      "requestDeclined": "Recusada",
       "loading": "Carregando conversas…",
       "error": {
         "title": "Não foi possível carregar seus bate-papos",
@@ -7840,6 +7847,9 @@
       "createGroup": "Criar grupo",
       "sent": "Você enviou uma solicitação para {{ name }}",
       "empty": "Não há participantes com esse nome.",
+      "hint": "Selecione as pessoas que deseja adicionar ao grupo. Para escrever para uma só, use Escrever.",
+      "selected": "Selecionados ({{ count }})",
+      "remove": "Remover {{ name }}",
       "searching": "Pesquisando pessoas…"
     },
     "firstMessage": {
