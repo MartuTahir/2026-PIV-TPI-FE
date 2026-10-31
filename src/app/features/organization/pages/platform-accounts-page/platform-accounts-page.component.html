@@ -195,12 +195,7 @@
         <generic-button variant="ghost" [disabled]="inviting()" (click)="closeInvite(false)">
           {{ 'common.actions.close' | t }}
         </generic-button>
-        <generic-button
-          type="submit"
-          form="invite-account-form"
-          variant="primary"
-          [disabled]="inviting()"
-        >
+        <generic-button variant="primary" [disabled]="inviting()" (click)="invite()">
           {{
             (inviting()
               ? 'organization.platformAccounts.inviting'

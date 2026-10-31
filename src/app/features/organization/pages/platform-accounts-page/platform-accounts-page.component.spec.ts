@@ -225,6 +225,19 @@ describe('PlatformAccountsPageComponent', () => {
     expect(invitationsResource.reload).toHaveBeenCalledOnce();
   });
 
+  it('sends the invitation when the button of the drawer is pressed', () => {
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.componentInstance.email.set('new@example.edu');
+    fixture.detectChanges();
+
+    const buttons = root().ownerDocument.querySelectorAll<HTMLElement>('.actions button');
+    buttons[buttons.length - 1].click();
+
+    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: [] });
+  });
+
   it('does not invite with an invalid email', () => {
     canManage.set(true);
     fixture.detectChanges();
