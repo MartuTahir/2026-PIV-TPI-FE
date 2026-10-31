@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -15,9 +16,19 @@ import { RankingView } from '../../../ranking/data-access/ranking.models';
 import { AttendanceService } from '../../data-access/attendance/attendance.service';
 import { AttendanceMyHistory } from '../../data-access/attendance/attendance.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CourseGradeBreakdown } from '../../data-access/cohort-grades.models';
 import { StudentProgressPageComponent } from './student-progress-page.component';
+
+const xpTimeline = {
+  generatedAt: '2026-10-30T10:00:00Z',
+  granularity: 'week' as const,
+  from: '2026-08-10',
+  to: '2026-10-30',
+  status: 'AVAILABLE' as const,
+  points: [{ period: '2026-W43', xp: 40 }],
+};
 
 interface RequestMock<T> {
   value: () => T | undefined;
@@ -146,6 +157,7 @@ describe('StudentProgressPageComponent', () => {
   let gradeSpy: ReturnType<typeof vi.fn>;
   let attendanceSpy: ReturnType<typeof vi.fn>;
   let getRanking: ReturnType<typeof vi.fn>;
+  let xpResource: RequestMock<typeof xpTimeline>;
 
   beforeEach(async () => {
     progressResource = requestMock(progress);
@@ -164,6 +176,7 @@ describe('StudentProgressPageComponent', () => {
     gradeSpy = vi.fn(() => gradeResource);
     attendanceSpy = vi.fn(() => attendanceResource);
     getRanking = vi.fn(() => of(ranking));
+    xpResource = requestMock(xpTimeline);
 
     await TestBed.configureTestingModule({
       imports: [StudentProgressPageComponent],
@@ -184,6 +197,10 @@ describe('StudentProgressPageComponent', () => {
             progressResource: progressResourceSpy,
             ownLevelResource: levelResourceSpy,
           },
+        },
+        {
+          provide: CohortDashboardStudentService,
+          useValue: { xpTimelineResource: () => xpResource },
         },
         { provide: AccountingService, useValue: { userAccounting: accountResource } },
         {
@@ -379,5 +396,22 @@ describe('StudentProgressPageComponent', () => {
     expect(view.grade).toBeNull();
     expect(view.attendance).toBeNull();
     expect(view.ranking).toBeNull();
+  });
+
+  it('xpTimeline_whenRoadmapAnswers_drawsTheSeriesOfTheStudent', () => {
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.xpTimeline()?.status).toBe('AVAILABLE');
+    expect(fixture.componentInstance.xpState()).toBe('ready');
+    expect(fixture.debugElement.query(By.css('app-cohort-xp-timeline'))).not.toBeNull();
+  });
+
+  it('xpTimeline_whenTheStudentHasNoActiveEnrolment_isAnEmptySeriesNotAnError', () => {
+    xpResource.set(undefined);
+    xpResource.setError(new HttpErrorResponse({ status: 404 }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.xpState()).toBe('ready');
+    expect(fixture.componentInstance.xpTimeline()?.status).toBe('NO_DATA');
   });
 });

@@ -32,6 +32,13 @@
         (retry)="retry()"
       />
 
+      <app-cohort-xp-timeline
+        [state]="xpState()"
+        [timeline]="xpTimeline()"
+        [student]="studentName()"
+        (retry)="xpRead.reload()"
+      />
+
       <app-student-staff-attendance
         [classes]="view().attendanceClasses"
         [state]="view().attendanceClassesState"
