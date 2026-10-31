@@ -396,11 +396,14 @@ export class ChallengeAuthoringService {
    * metrics, without changing the stored baseline or the attempt gate.
    * @param files non-test editor files
    * @param signature draft signature the preview is computed from
+   * @param testSource `draft` runs the complete editor snapshot (sources, visible and private tests,
+   *   grading configuration and refactoring policy); `saved` sends the non-test files only
    * @returns the new preview, still pending
    */
   rerunRefactoringBaseline(
     files: readonly WorkspaceFileDto[],
     signature: string | null = null,
+    testSource: BugFixPreviewTestSource = 'draft',
   ): Observable<RefactoringPreview> {
     const id = this.challengeId();
     if (!id) {
@@ -409,7 +412,7 @@ export class ChallengeAuthoringService {
     return this.writeJson<RefactoringPreview>(
       'POST',
       `${refactoringBaselineEndpoint(id)}/previews`,
-      { files },
+      { files, testSource },
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     ).pipe(
       tap(preview => {

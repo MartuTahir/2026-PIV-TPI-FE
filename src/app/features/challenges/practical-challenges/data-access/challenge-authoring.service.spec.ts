@@ -427,6 +427,7 @@ describe('ChallengeAuthoringService', () => {
       expect(service.refactoringPreviewSignature()).toBe('draft-signature');
       expect(lastPost?.body).toEqual({
         files: [{ path: 'Main.java', content: 'class Main {}' }],
+        testSource: 'draft',
       });
       expect(preview.status).toBe('PENDING');
       const previewRequest = resourceCallbacks[6]?.();

@@ -25875,7 +25875,7 @@
       "previewStatus": "Rascunho: {{ status }}",
       "preview": "Testar o rascunho",
       "previewRunning": "Testando o rascunho…",
-      "previewHint": "Testar o rascunho executa os testes e calcula as métricas com o código do editor sem salvar: não muda a linha de base nem habilita as tentativas.",
+      "previewHint": "Testar o rascunho executa os testes (visíveis e privados) e calcula as métricas com o conteúdo completo do editor, salvo ou não: não muda a linha de base nem habilita as tentativas.",
       "retryStored": "Revalidar",
       "retryRead": "Tentar leitura novamente",
       "status": {
@@ -25928,7 +25928,7 @@
       "previewInvalid": "O rascunho não passa em todos os testes de regressão ou suas métricas não puderam ser calculadas. Revise os testes que falharam e tente novamente.",
       "previewLoadFailed": "Não foi possível ler o resultado do teste do rascunho. Teste novamente.",
       "previewRequestFailed": "Não foi possível solicitar o teste do rascunho. Tente novamente.",
-      "previewRejected": "O rascunho foi rejeitado. Revise os caminhos e os limites dos arquivos; este teste usa os testes privados salvos.",
+      "previewRejected": "O rascunho foi rejeitado. Verifique se ele tem código, o teste privado, tests/grading.yml e tests/refactoring.yml, e os caminhos e limites dos arquivos. Nada foi salvo.",
       "previewUnsafePath": "O arquivo {{ path }} não tem um caminho seguro para o teste do rascunho. Revise o nome e a localização.",
       "previewTestPath": "O arquivo {{ path }} está dentro de uma pasta tests, que o backend reserva para os testes. Mova-o para fora de tests/ antes de testar o rascunho.",
       "previewBaselineNotReady": "Primeiro salve o conteúdo do desafio, incluindo os testes privados, para poder testar o rascunho.",
@@ -26115,7 +26115,14 @@
     "exitChallenges": "Voltar à edição",
     "exitChallengesHint": "Fecha o editor e volta aos dados básicos do desafio. Se houver alterações não salvas, pergunta antes.",
     "saveConflict": "O template mudou no repositório desde que você o abriu. Combinamos suas alterações com a versão atual: revise-as e salve novamente.",
-    "saveRefsUnavailable": "Não foi possível ler a versão atual do template. Não salvamos para não sobrescrever alterações. Recarregue a página e tente novamente."
+    "saveRefsUnavailable": "Não foi possível ler a versão atual do template. Não salvamos para não sobrescrever alterações. Recarregue a página e tente novamente.",
+    "previewErrors": {
+      "gitConfiguration": "Não foi possível resolver a configuração Git da turma. Peça ao responsável para revisar a integração e tente novamente.",
+      "snapshotCreation": "Não foi possível preparar uma cópia privada do rascunho no Git. Tente novamente; se persistir, peça para revisar as permissões da integração.",
+      "snapshotPersistence": "Não foi possível registrar a cópia do rascunho. Tente novamente; se persistir, entre em contato com o suporte.",
+      "sandboxDispatch": "Não foi possível enviar o rascunho ao ambiente de execução. Tente novamente; não há resultado de avaliação disponível.",
+      "localDraftUnsupported": "Este ambiente não consegue executar rascunhos completos. Use um ambiente conectado ao Sandbox para testá-los. Nada foi salvo e não há resultado de avaliação."
+    }
   },
   "sokoban": {
     "routeTitle": "Repositório — Blocos de Código",
