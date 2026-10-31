@@ -12,6 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { UrlTree } from '@angular/router';
 import { EMPTY, Subscription, catchError, of } from 'rxjs';
 
 import {
@@ -191,15 +192,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
   ],
   template: `
     <main class="review-page">
-      <app-back-link
-        [to]="backHref()"
-        [label]="
-          (roadmapReturn.target()
-            ? 'challengePreview.backToRoadmap'
-            : 'theoretical.attempt.review.back'
-          ) | t
-        "
-      />
+      <app-back-link [to]="backTo()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
@@ -616,17 +609,30 @@ export class AttemptReviewPageComponent {
     return buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
   });
 
-  /** Where "Volver al intento" goes: the attempt page of the same attempt. */
-  readonly backHref = computed(() => {
+  /**
+   * Where the back link goes: the attempts of the course when the review was opened from it, else
+   * the attempt page. Router commands, so a query is a real query and not part of the path.
+   */
+  readonly backTo = computed<UrlTree | readonly string[]>(() => {
     const target = this.roadmapReturn.target();
     if (target) return target.tree;
     const courseId = this.courseId();
-    const challengeId = this.challengeId();
     return courseId
-      ? `/courses/${encodeURIComponent(courseId)}/my-attempts${
-          challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ''
-        }`
-      : `/challenges/theoretical/attempts/${this.attemptId()}`;
+      ? ['/courses', courseId, 'my-attempts']
+      : ['/challenges/theoretical/attempts', this.attemptId()];
+  });
+
+  /** The challenge the course attempts were filtered by, kept on the way back. */
+  readonly backQuery = computed(() => {
+    if (this.roadmapReturn.target()) return null;
+    const challengeId = this.challengeId();
+    return this.courseId() && challengeId ? { challengeId } : null;
+  });
+
+  /** The name of the destination of the back link. */
+  readonly backLabelKey = computed(() => {
+    if (this.roadmapReturn.target()) return 'challengePreview.backToRoadmap';
+    return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
   });
 
   /** The notice of a state without a final grade, or null. */

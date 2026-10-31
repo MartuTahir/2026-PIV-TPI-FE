@@ -340,6 +340,28 @@ describe('AttemptReviewPageComponent', () => {
     });
   });
 
+  it('goes back to the attempts of the course with a real query and names that destination', () => {
+    render();
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('challengeId', 'ch 1');
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+
+    expect(link?.getAttribute('href')).toBe('/courses/c-1/my-attempts?challengeId=ch%201');
+    expect(link?.textContent?.trim()).toBe('Mis intentos');
+  });
+
+  it('keeps the course attempts link without a filter when no challenge came with it', () => {
+    render();
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+
+    expect(link?.getAttribute('href')).toBe('/courses/c-1/my-attempts');
+  });
+
   it('offers a link back to the attempt', () => {
     render();
 
