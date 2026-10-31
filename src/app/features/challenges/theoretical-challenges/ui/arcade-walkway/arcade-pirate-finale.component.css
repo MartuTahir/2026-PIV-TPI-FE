@@ -1,0 +1,46 @@
+:host {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+img {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.chest {
+  bottom: 0;
+  z-index: 4;
+}
+
+.map {
+  z-index: 5;
+}
+
+.sparkle {
+  position: absolute;
+  z-index: 5;
+  width: 4px;
+  height: 4px;
+  background: var(--walk-gold);
+}
+
+.boat {
+  z-index: 1;
+}
+
+.passenger {
+  z-index: 2;
+}
+
+.gunwale {
+  z-index: 3;
+}
+
+.splash {
+  z-index: 4;
+}

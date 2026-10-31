@@ -99,6 +99,19 @@ describe('PresentationModePickerComponent', () => {
     );
   });
 
+  it('previews the student pet and updates its chosen color when it arrives', () => {
+    render();
+    const walkway = fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+      .componentInstance as ArcadeWalkwayComponent;
+    fixture.componentRef.setInput('pet', { kind: 'DRONE' });
+    fixture.detectChanges();
+    expect(walkway.pet()).toEqual({ kind: 'DRONE' });
+
+    fixture.componentRef.setInput('pet', { kind: 'ROBOT', color: 'B' });
+    fixture.detectChanges();
+    expect(walkway.pet()).toEqual({ kind: 'ROBOT', color: 'B' });
+  });
+
   it('keeps the arcade card enabled when no reason is given', () => {
     const host = render();
 

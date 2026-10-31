@@ -600,7 +600,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         [title]="'theoretical.attempt.modeChoice.title' | t"
       >
         <p class="mode-choice-hint">{{ 'theoretical.attempt.modeChoice.hint' | t }}</p>
-        <app-presentation-mode-picker [(value)]="pendingMode" [world]="worlds.world()" />
+        <app-presentation-mode-picker
+          [(value)]="pendingMode"
+          [world]="worlds.world()"
+          [pet]="pets.pet()"
+        />
         @if (roadmapLink) {
           <generic-button footer variant="ghost" (click)="backToRoadmap()">
             {{ 'theoretical.attempt.header.backToRoadmap' | t }}

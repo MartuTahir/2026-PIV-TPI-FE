@@ -29,19 +29,23 @@ export const SNOW_SCENE: SceneArt = {
   floor: 11.1,
   door: null,
   sign: {
-    board: '#e4f4ff',
-    edge: '#2c5e8a',
-    ink: '#12304d',
-    // Dark ink on a light board: the outline is the snow, not the dark border.
-    outline: '#e4f4ff',
-    accent: '#1b5c9e',
-    accentInk: '#ffffff',
-    // The snow board and the blue ribbon, drawn for this world (see its CREDITS.md).
+    board: '#101c2b',
+    edge: '#81b9dd',
+    ink: '#e4f4ff',
+    // Light ink on the opaque navy reading surface of the supplied ice panels.
+    outline: '#101c2b',
+    accent: '#87c8ef',
+    accentInk: '#102a40',
+    // Shared fixed ice corners and separately extracted, text-free title plates.
     art: {
-      board: `${ART}/snow/props/sign-board.png`,
-      boardSlice: 12,
-      ribbon: `${ART}/snow/props/sign-ribbon.png`,
-      ribbonSlice: 20,
+      board: `${ART}/snow/panels/ice-frame-9slice.png`,
+      question: `${ART}/snow/panels/ice-frame-9slice.png`,
+      questionRibbon: `${ART}/snow/panels/question-header.png`,
+      resultsBoard: `${ART}/snow/panels/ice-frame-9slice.png`,
+      resultsRibbon: `${ART}/snow/panels/results-header.png`,
+      boardSlice: 48,
+      ribbon: `${ART}/snow/panels/results-header.png`,
+      ribbonSlice: 64,
       // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
       ribbonInk: '#ffffff',
       ribbonOutline: '#10141c',
@@ -81,12 +85,12 @@ export const SNOW_SCENE: SceneArt = {
     },
   },
   finale: {
-    image: `${ART}/snow/props/finale.png`,
-    // The 96 px igloo at one background pixel per 0.617 cqh: 96 × 100 / 324 × 2.
+    image: `${ART}/snow/cablecar/station.png`,
+    // Keep the route footprint; the visual finale draws the normalized station and cabin.
     size: 59.3,
-    // The igloo stands on the ground, so it does not sink.
+    // The station stands on the ground, so it does not sink.
     sink: 0,
-    // Ground level: the player walks onto the igloo's base, like the door.
+    // Ground-level delivery uses the existing route and interaction.
     deckLevel: 0,
     // The deck starts at the left edge of the base; the player submits at the entrance (48 of 96 px).
     deckFrom: 0.05,

@@ -74,14 +74,14 @@
 .finish-score {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 3cqh;
+  font-size: 3cqh; /* ui-kit#322 */
 }
 
 .finish-grade,
 .finish-reward {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
 }
 
 .finish-reward {
@@ -111,11 +111,11 @@
   margin-top: 0.5cqh;
   font-family: var(--font-retro, monospace);
   cursor: pointer;
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
   padding: 1cqh 2cqh;
   color: var(--sign-accent-ink);
   background: var(--sign-accent);
-  border: 0.6cqh solid var(--sign-edge);
+  border: 0.6cqh solid var(--sign-button-edge, var(--sign-edge));
   text-shadow: none;
 }
 
@@ -181,6 +181,203 @@
   }
 }
 
+:host(
+  .finish-sign.art:is(
+      [data-scene='DESERT'],
+      [data-scene='CYBERPUNK'],
+      [data-scene='CEMETERY'],
+      [data-scene='SNOW']
+    )
+) {
+  --accent-primary-fill: var(--sign-accent);
+  --on-accent-primary: var(--sign-accent-ink);
+  --accent-secondary-fill: transparent;
+  --on-accent-secondary: var(--sign-accent);
+  --focus-ring-color: var(--sign-accent);
+
+  top: max(12cqh, 7rem);
+  width: min(46rem, 92cqw);
+  max-width: 92cqw;
+  padding: 1.5rem 1.25rem;
+  gap: 1.25rem;
+  border-width: 48px 48px 28px;
+  border-image: var(--sign-art-board) 48 48 28 48 fill / 1 stretch round;
+  text-shadow: none;
+}
+
+:host(
+  .finish-sign.art:is(
+      [data-scene='DESERT'],
+      [data-scene='CYBERPUNK'],
+      [data-scene='CEMETERY'],
+      [data-scene='SNOW']
+    )
+)::before,
+:host(
+  .finish-sign.art:is(
+      [data-scene='DESERT'],
+      [data-scene='CYBERPUNK'],
+      [data-scene='CEMETERY'],
+      [data-scene='SNOW']
+    )
+)::after {
+  display: none;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-title {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin-top: -5.5rem;
+  margin-bottom: 1.25rem;
+  height: auto;
+  min-height: 5rem;
+  padding: 1rem 0.5rem;
+  line-height: 1.4;
+  font-size: clamp(1rem, 2.6cqh, 1.25rem); /* ui-kit#322 */
+  white-space: normal;
+  text-shadow: none;
+  border-width: 0 3.5rem;
+  border-image: var(--sign-art-ribbon) 0 60 fill / 0 3.5rem stretch;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-score {
+  font-size: clamp(1.25rem, 3cqh, 1.75rem); /* ui-kit#322 */
+  line-height: 1.5;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-grade,
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-reward {
+  font-size: clamp(1rem, 2.4cqh, 1.375rem); /* ui-kit#322 */
+  line-height: 1.5;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-actions {
+  width: 100%;
+  gap: 0.75rem 1rem;
+  margin-top: 0.5rem;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .themed-action {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--sign-accent);
+  border-radius: 0;
+  background: var(--accent-secondary-fill);
+  color: var(--on-accent-secondary);
+  font-family: var(--font-retro, monospace);
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: normal;
+  text-shadow: none;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-detail.themed-action {
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+}
+
+@container (max-width: 40rem) {
+  :host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  ) {
+    padding: 1.25rem 0.5rem;
+    gap: 1rem;
+    border-width: 36px 36px 21px;
+  }
+
+  :host(
+      .finish-sign.art:is(
+          [data-scene='DESERT'],
+          [data-scene='CYBERPUNK'],
+          [data-scene='CEMETERY'],
+          [data-scene='SNOW']
+        )
+    )
+    .finish-title {
+    margin-top: -4.5rem;
+    margin-bottom: 0.75rem;
+    border-width: 0 2rem;
+    border-image-width: 0 2rem;
+  }
+
+  :host(
+      .finish-sign.art:is(
+          [data-scene='DESERT'],
+          [data-scene='CYBERPUNK'],
+          [data-scene='CEMETERY'],
+          [data-scene='SNOW']
+        )
+    )
+    .themed-action {
+    flex-basis: 100%;
+  }
+}
+
 @media (forced-colors: active) {
   :host(.finish-sign) .finish-detail:focus-visible {
     outline: 3px solid Highlight;
@@ -189,6 +386,56 @@
 }
 
 /* Only for the screen reader: the final amount while the visible count runs. */
+:host(.finish-sign.art[data-scene='CYBERPUNK']) {
+  border-width: 40px;
+  border-image: var(--sign-art-board) 48 fill / 1 round;
+}
+
+:host(.finish-sign.art[data-scene='CYBERPUNK']) .finish-title {
+  border-image-slice: 0 40 fill;
+}
+
+:host(.finish-sign.art[data-scene='CYBERPUNK']) .themed-action {
+  border-color: transparent;
+}
+
+@container (max-width: 40rem) {
+  :host(.finish-sign.art[data-scene='CYBERPUNK']) {
+    border-width: 28px;
+  }
+}
+
+:host(.finish-sign.art[data-scene='CEMETERY'], [data-scene='SNOW']) {
+  border-width: 60px 36px 30px;
+  border-image: var(--sign-art-board) 80 48 40 48 fill / 1 stretch round;
+}
+
+:host(.finish-sign.art[data-scene='CEMETERY'], [data-scene='SNOW']) .finish-title {
+  align-items: end;
+  width: min(30rem, 88cqw);
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 319 / 85;
+  margin-top: -7rem;
+  margin-bottom: 0.75rem;
+  padding: 0 2rem 1rem;
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  border: 0;
+  border-image: none;
+  background: var(--sign-art-ribbon) center / contain no-repeat;
+}
+
+@container (max-width: 40rem) {
+  :host(.finish-sign.art[data-scene='CEMETERY'], [data-scene='SNOW']) {
+    border-width: 45px 27px 22.5px;
+  }
+
+  :host(.finish-sign.art[data-scene='CEMETERY'], [data-scene='SNOW']) .finish-title {
+    margin-top: -5.5rem;
+    padding-bottom: 0.75rem;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -196,4 +443,87 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+:host(.finish-sign.art[data-scene='SNOW']) {
+  border-width: 48px 39px 25px;
+  border-image: var(--sign-art-board) 48 39 25 39 fill / 1 round;
+}
+
+:host(.finish-sign.art[data-scene='SNOW']) .finish-title {
+  min-height: 98px;
+  border-width: 0 64px;
+  border-image: var(--sign-art-ribbon) 0 64 fill / 0 64px stretch;
+}
+
+@container (max-width: 40rem) {
+  :host(.finish-sign.art[data-scene='SNOW']) {
+    border-width: 36px 29.25px 18.75px;
+  }
+
+  :host(.finish-sign.art[data-scene='SNOW']) .finish-title {
+    min-height: 73.5px;
+    border-width: 0 48px;
+    border-image-width: 0 48px;
+  }
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) {
+  --pirate-results-width: min(37rem, 85cqw, (100cqh - 7rem) * 1.0613);
+  --accent-primary-fill: var(--sign-accent);
+  --on-accent-primary: var(--sign-accent-ink);
+  --accent-secondary-fill: transparent;
+  --on-accent-secondary: var(--sign-accent);
+  --focus-ring-color: var(--sign-accent);
+
+  box-sizing: border-box;
+  width: var(--pirate-results-width);
+  height: calc(var(--pirate-results-width) / 1.0613);
+  max-width: none;
+  align-content: center;
+  gap: 0.75rem;
+  padding: calc(var(--pirate-results-width) * 0.36) calc(var(--pirate-results-width) * 0.2)
+    calc(var(--pirate-results-width) * 0.2);
+  background: var(--sign-art-board) center / 100% 100% no-repeat;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND'])::before,
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND'])::after {
+  display: none;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-title {
+  position: absolute;
+  top: calc(var(--pirate-results-width) * 0.292);
+  left: 50%;
+  display: block;
+  width: 52%;
+  height: auto;
+  padding: 0;
+  color: var(--sign-ribbon-ink);
+  text-align: center;
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action {
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--sign-accent);
+  border-radius: 0;
+  background: var(--accent-secondary-fill);
+  color: var(--on-accent-secondary);
+  white-space: normal;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-detail.themed-action {
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
 }

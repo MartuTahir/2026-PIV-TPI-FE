@@ -37,12 +37,16 @@ export const CYBERPUNK_SCENE: SceneArt = {
     // Violet, not the neon cyan: the buttons and the title bar of the signs stay in the scene's magenta and violet.
     accent: '#b377ff',
     accentInk: '#160c33',
-    // The steel board with neon edges and the magenta ribbon, drawn for this world (see its CREDITS.md).
+    // The supplied holographic frame is split into fixed corners and independent title plates.
     art: {
-      board: `${ART}/cyberpunk/props/sign-board.png`,
-      boardSlice: 12,
-      ribbon: `${ART}/cyberpunk/props/sign-ribbon.png`,
-      ribbonSlice: 20,
+      board: `${ART}/cyberpunk/panels/results-frame-9slice.png`,
+      question: `${ART}/cyberpunk/panels/question-frame-9slice.png`,
+      questionRibbon: `${ART}/cyberpunk/panels/question-header.png`,
+      resultsBoard: `${ART}/cyberpunk/panels/results-frame-9slice.png`,
+      resultsRibbon: `${ART}/cyberpunk/panels/results-header.png`,
+      boardSlice: 48,
+      ribbon: `${ART}/cyberpunk/panels/results-header.png`,
+      ribbonSlice: 60,
       // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
       ribbonInk: '#ffffff',
       ribbonOutline: '#10141c',

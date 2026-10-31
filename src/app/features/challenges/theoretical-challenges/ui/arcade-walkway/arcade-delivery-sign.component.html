@@ -12,25 +12,56 @@
     }
     <p class="sign-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
     <div class="sign-actions">
-      <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
-      <button
-        type="button"
-        class="sign-button secondary"
-        (keydown)="$event.stopPropagation()"
-        (click)="dismissed.emit()"
-      >
-        {{ 'arcadeWalkway.exitCancel' | t }}
-      </button>
-      <button
-        type="button"
-        class="sign-button"
-        (keydown)="$event.stopPropagation()"
-        (click)="confirm.emit()"
-      >
-        {{
-          (pendingCount() > 0 ? 'arcadeWalkway.exitConfirmAnyway' : 'arcadeWalkway.exitConfirm') | t
-        }}
-      </button>
+      @if (themedActions()) {
+        <button
+          type="button"
+          genericButton
+          variant="secondary"
+          size="md"
+          class="sign-button secondary"
+          (keydown)="$event.stopPropagation()"
+          (click)="dismissed.emit()"
+        >
+          {{ 'arcadeWalkway.exitCancel' | t }}
+        </button>
+        <button
+          type="button"
+          genericButton
+          variant="primary"
+          size="md"
+          class="sign-button"
+          (keydown)="$event.stopPropagation()"
+          (click)="confirm.emit()"
+        >
+          {{
+            (pendingCount() > 0 ? 'arcadeWalkway.exitConfirmAnyway' : 'arcadeWalkway.exitConfirm')
+              | t
+          }}
+        </button>
+      } @else {
+        <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
+        <!-- ui-kit#323 -->
+        <button
+          type="button"
+          class="sign-button secondary"
+          (keydown)="$event.stopPropagation()"
+          (click)="dismissed.emit()"
+        >
+          {{ 'arcadeWalkway.exitCancel' | t }}
+        </button>
+        <!-- ui-kit#323 -->
+        <button
+          type="button"
+          class="sign-button"
+          (keydown)="$event.stopPropagation()"
+          (click)="confirm.emit()"
+        >
+          {{
+            (pendingCount() > 0 ? 'arcadeWalkway.exitConfirmAnyway' : 'arcadeWalkway.exitConfirm')
+              | t
+          }}
+        </button>
+      }
     </div>
   }
   @case ('sending') {
@@ -43,14 +74,29 @@
     <app-sent-check class="sign-check" size="11cqh" />
     <p class="sign-text">{{ 'theoretical.attempt.sent.text' | t }}</p>
     <div class="sign-actions">
-      <button
-        type="button"
-        class="sign-button"
-        (keydown)="$event.stopPropagation()"
-        (click)="seeResult.emit()"
-      >
-        {{ 'theoretical.attempt.sent.seeResult' | t }}
-      </button>
+      @if (themedActions()) {
+        <button
+          type="button"
+          genericButton
+          variant="primary"
+          size="md"
+          class="sign-button"
+          (keydown)="$event.stopPropagation()"
+          (click)="seeResult.emit()"
+        >
+          {{ 'theoretical.attempt.sent.seeResult' | t }}
+        </button>
+      } @else {
+        <!-- ui-kit#323 -->
+        <button
+          type="button"
+          class="sign-button"
+          (keydown)="$event.stopPropagation()"
+          (click)="seeResult.emit()"
+        >
+          {{ 'theoretical.attempt.sent.seeResult' | t }}
+        </button>
+      }
     </div>
   }
 }

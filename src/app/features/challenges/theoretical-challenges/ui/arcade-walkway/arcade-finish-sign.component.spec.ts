@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ArcadeFinishSignComponent, COIN_COUNT_MS } from './arcade-finish-sign.component';
@@ -14,7 +14,8 @@ describe('ArcadeFinishSignComponent', () => {
     fixture.componentRef.setInput('total', 3);
   });
 
-  it('renders the completed score, optional grade, and emits the detail action once', () => {
+  it.each([false, true])('renders the score and detail action with desert=%s', desert => {
+    fixture.componentRef.setInput('themedActions', desert);
     const detail = vi.fn();
     fixture.componentInstance.detail.subscribe(detail);
     fixture.detectChanges();
@@ -47,7 +48,8 @@ describe('ArcadeFinishSignComponent', () => {
     expect(host.querySelector('.finish-score')).toBeNull();
   });
 
-  it('always offers the way out: the roadmap when it can go back, else the home', () => {
+  it.each([false, true])('preserves the home and roadmap actions with desert=%s', desert => {
+    fixture.componentRef.setInput('themedActions', desert);
     const back = vi.fn();
     fixture.componentInstance.back.subscribe(back);
     fixture.detectChanges();

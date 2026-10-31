@@ -27,6 +27,8 @@ const COUNT_TICK_MS = 50;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArcadeFinishSignComponent {
+  /** Art-backed panels share institutional button sizes and their scene's palette. */
+  readonly themedActions = input(false);
   readonly score = input.required<number>();
   readonly total = input.required<number>();
   readonly grade = input<string | null>(null);

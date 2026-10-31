@@ -36,7 +36,7 @@
   font-family: var(--font-retro, monospace);
   font-size: 0.8rem;
   color: var(--walk-ink);
-  background: rgb(18 22 26 / 80%);
+  background: rgb(18 22 26 / 80%); /* ui-kit#321 */
 }
 
 .tour-status {
@@ -74,18 +74,18 @@
 
 .chip.outcome-correct {
   color: var(--walk-night);
-  background: #4caf50;
+  background: #4caf50; /* ui-kit#321 */
 }
 
 .chip.outcome-incorrect {
-  color: #fff;
-  background: #d94141;
+  color: #fff; /* ui-kit#321 */
+  background: #d94141; /* ui-kit#321 */
 }
 
 .chip.outcome-partial,
 .chip.outcome-pending {
   color: var(--walk-night);
-  background: #e8a33d;
+  background: #e8a33d; /* ui-kit#321 */
 }
 
 .chip.current {

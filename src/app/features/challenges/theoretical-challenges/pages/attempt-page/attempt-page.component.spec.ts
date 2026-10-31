@@ -1532,6 +1532,32 @@ describe('AttemptPageComponent', () => {
     expect(page.view()?.contentId).toBe('c-1');
   }, 15_000);
 
+  for (const attemptId of ['dev-arcade-bridge', 'dev-arcade-order', 'dev-arcade-cyberpunk']) {
+    it(`loads the ${attemptId} demo without engine requests or repeated loading`, async () => {
+      fixture = TestBed.createComponent(AttemptPageComponent);
+      sessionStorage.setItem(`tc.attempt-mode.${attemptId}`, 'ARCADE');
+      fixture.componentRef.setInput('attemptId', attemptId);
+      fixture.detectChanges();
+      TestBed.tick();
+      await settleDevAttempts();
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      const content = page.view();
+      expect(content?.questions.length).toBeGreaterThan(0);
+      expect(page.arcade()).toBe(true);
+      for (let pass = 0; pass < 5; pass++) {
+        TestBed.tick();
+        fixture.detectChanges();
+        expect(page.loading()).toBe(false);
+        expect(page.view()).toBe(content);
+      }
+      expect(service.view).not.toHaveBeenCalled();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-arcade-walkway'),
+      ).not.toBeNull();
+    });
+  }
+
   /** Opens the castle test attempt in the arcade and answers one question. */
   const playCastle = async (): Promise<{
     fixture: ComponentFixture<AttemptPageComponent>;

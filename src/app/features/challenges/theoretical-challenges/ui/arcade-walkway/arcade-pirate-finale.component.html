@@ -1,0 +1,66 @@
+<img
+  class="chest"
+  [src]="art + (submitted() ? '/chest_open.png' : '/chest_closed.png')"
+  alt=""
+  [style.width.px]="chestSize()"
+  [style.left.px]="-chestSize() * 0.5"
+/>
+@if (active()) {
+  @if (elapsed() >= 250 && elapsed() < 1600) {
+    <img
+      class="map"
+      [src]="art + '/treasure_map.png'"
+      alt=""
+      [style.width.px]="chestSize() * 0.5"
+      [style.left.px]="-chestSize() * 0.25"
+      [style.bottom.px]="chestSize() * 0.65"
+    />
+    <span
+      class="sparkle"
+      [style.left.px]="-chestSize() * 0.35"
+      [style.bottom.px]="chestSize() * 0.9"
+    ></span>
+    <span
+      class="sparkle"
+      [style.left.px]="chestSize() * 0.3"
+      [style.bottom.px]="chestSize() * 1.05"
+    ></span>
+  }
+  <img
+    class="boat"
+    [src]="art + '/boat_0' + boatFrame() + '.png'"
+    alt=""
+    [style.width.px]="boatWidth()"
+    [style.height.px]="boatHeight()"
+    [style.left.px]="boatX()"
+    [style.bottom.px]="boatY()"
+  />
+  <div
+    arcadeActor
+    class="passenger player"
+    [mode]="'player'"
+    [spriteStyle]="sprite()"
+    [facingLeft]="true"
+    [style.left.px]="petX()"
+    [style.bottom.px]="petY()"
+    [style.--sprite]="petSize() + 'px'"
+    [style.--ground]="ground()"
+  ></div>
+  <img
+    class="gunwale"
+    [src]="art + '/boat_front_overlay.png'"
+    alt=""
+    [style.width.px]="boatWidth()"
+    [style.height.px]="boatHeight()"
+    [style.left.px]="boatX()"
+    [style.bottom.px]="boatY()"
+  />
+  <img
+    class="splash"
+    [src]="art + '/splash_0' + ((boatFrame() % 3) + 1) + '.png'"
+    alt=""
+    [style.width.px]="boatWidth() * 0.45"
+    [style.left.px]="boatX() + boatWidth() * 0.6"
+    [style.bottom.px]="boatY() - boatHeight() * 0.1"
+  />
+}

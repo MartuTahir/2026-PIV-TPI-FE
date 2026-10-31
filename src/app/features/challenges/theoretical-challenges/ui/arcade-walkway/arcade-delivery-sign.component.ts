@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { SentCheckComponent } from '../sent-check/sent-check.component';
@@ -13,7 +14,7 @@ export type DeliveryPhase = 'confirm' | 'sending' | 'sent';
  */
 @Component({
   selector: 'section[arcadeDeliverySign]',
-  imports: [SentCheckComponent, TPipe],
+  imports: [GenericButtonStyle, SentCheckComponent, TPipe],
   templateUrl: './arcade-delivery-sign.component.html',
   styleUrl: './arcade-delivery-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,6 +25,7 @@ export type DeliveryPhase = 'confirm' | 'sending' | 'sent';
   },
 })
 export class ArcadeDeliverySignComponent {
+  readonly themedActions = input(false);
   readonly phase = input.required<DeliveryPhase>();
   /** How many questions have no answer yet; the sign warns about them. */
   readonly pendingCount = input(0);

@@ -91,6 +91,13 @@ export interface SceneSign {
 /** A board and a title ribbon of pixel art, stretched from their edges (`border-image`). */
 export interface SignArt {
   board: string;
+  /** Optional reading panel, distinct from the results board. */
+  question?: string;
+  /** A dedicated question header when results retain a different banner. */
+  questionRibbon?: string;
+  /** Results can use their own ceremonial frame without changing the delivery panel. */
+  resultsBoard?: string;
+  resultsRibbon?: string;
   /** How many pixels of each side of `board` are its frame. */
   boardSlice: number;
   ribbon: string;
