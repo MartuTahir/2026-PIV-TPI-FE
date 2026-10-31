@@ -507,7 +507,9 @@ export class CohortGeneralPageComponent {
   private readonly roadmapCourseIdSignal = computed(() =>
     this.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
   );
-  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal);
+  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal, {
+    quiet: true,
+  });
 
   readonly roadmaps = computed<CourseRoadmap[]>(() => {
     if ((!this.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];

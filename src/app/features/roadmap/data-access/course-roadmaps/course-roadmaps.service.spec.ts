@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Observable } from 'rxjs';
 
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { RoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
 import type { ClonedRoadmap, CourseRoadmap } from './course-roadmaps.models';
 import { cloneErrorKey, isNameError, roadmapErrorKey } from './course-roadmaps.models';
@@ -83,13 +83,25 @@ describe('CourseRoadmapsService', () => {
 
     const request = http.expectOne('/api/roadmap/courses/c-1/roadmaps');
     expect(request.request.method).toBe('GET');
-    // The pages explain their own state; the global toast would only repeat it.
-    expect(request.request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    // By default the global toast stays: the caller silences it only when it renders its own state.
+    expect(request.request.context?.get(SKIP_ERROR_TOAST)).toBe(false);
     request.flush(envelope([PRIMARY]));
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(list.hasValue()).toBe(true);
     expect(list.value()).toEqual([PRIMARY]);
+  });
+
+  it('reads quietly only when the caller renders its own failure', async () => {
+    runInInjectionContext(TestBed.inject(Injector), () =>
+      service.listResource(() => 'c-1', { quiet: true }),
+    );
+    flushEffects();
+
+    const request = http.expectOne('/api/roadmap/courses/c-1/roadmaps');
+    expect(request.request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(envelope([PRIMARY]));
+    await TestBed.inject(ApplicationRef).whenStable();
   });
 
   it('does not call the backend while the course id is empty', () => {

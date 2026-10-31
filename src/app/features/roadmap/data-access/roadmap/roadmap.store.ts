@@ -696,9 +696,7 @@ export class RoadmapStore {
       this.courseCohortId() !== courseCohortId ||
       this._roadmapId() !== roadmapId;
     const groupId = this._chosenGroupId() ?? undefined;
-    // Every screen that opens this store renders loading, failure and the missing roadmap
-    // itself: a quiet read keeps the global toast from repeating what the page already says.
-    const options = { quiet: true };
+    const options = this.studentReading ? { quiet: true } : undefined;
     this.reloadRequest = this.port
       .getRoadmap(courseCohortId, groupId, options)
       .pipe(takeUntilDestroyed(this.destroyRef))

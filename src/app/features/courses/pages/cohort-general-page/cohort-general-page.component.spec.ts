@@ -780,6 +780,33 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.hasNoVisibleRoadmaps()).toBe(true);
     });
 
+    it('reads the interceptor 404 (ApiError) as "no roadmap" too', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      // The interceptor delivers an ApiError, not the raw HttpErrorResponse.
+      const problem: ProblemDetails = {
+        type: 'https://tpi.utn.frc/errors/resource-not-found',
+        title: 'Not Found',
+        status: 404,
+        detail: 'Course roadmap not found',
+        instance: '/roadmap/courses/c/roadmaps',
+        requestId: 'req-1',
+      };
+      Object.defineProperty(component.roadmapsResource, 'error', {
+        value: () => new ApiError(problem, problemSlug(problem)),
+        configurable: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.contentError()).toBe(false);
+      expect(component.hasNoVisibleRoadmaps()).toBe(true);
+    });
+
     it('keeps any other roadmap list failure an error for a student', () => {
       const component = fixture.componentInstance;
       facade.setMembership({
