@@ -9,7 +9,11 @@ import {
   XpRange,
 } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from './challenge-settings-form.component';
-import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
+import {
+  FakeAuthoringParametersService,
+  provideFakeAuthoringParameters,
+} from '../../data-access/authoring-parameters.testing';
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 
 const settings = (overrides: Partial<ChallengeSettings> = {}): ChallengeSettings => ({
   ...CHALLENGE_SETTINGS_DEFAULTS,
@@ -28,6 +32,33 @@ describe('ChallengeSettingsFormComponent', () => {
     fixture = TestBed.createComponent(ChallengeSettingsFormComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('settings', settings());
+  });
+
+  describe('when the experience values failed to load', () => {
+    const fake = (): FakeAuthoringParametersService =>
+      TestBed.inject(AuthoringParametersService) as unknown as FakeAuthoringParametersService;
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.xp-unavailable');
+
+    it('says why the field is blocked and reads the values again', () => {
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+
+      fake().failed.set(true);
+      fixture.detectChanges();
+
+      expect(notice()?.textContent).toContain('No pudimos cargar los valores de experiencia');
+      notice()?.querySelector('button')?.click();
+      expect(fake().reloads).toBe(1);
+    });
+
+    it('says nothing in a read-only form, where a retry would change nothing', () => {
+      fixture.componentRef.setInput('disabled', true);
+      fake().failed.set(true);
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
   });
 
   it('drops item options when items are disabled', () => {

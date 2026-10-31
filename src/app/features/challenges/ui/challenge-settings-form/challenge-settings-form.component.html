@@ -95,6 +95,14 @@
         [error]="errorFor('xp')"
         [disabled]="disabled() || baseXp() === null"
       />
+      @if (xpUnavailable()) {
+        <p class="xp-unavailable" role="status">
+          {{ 'challengeCreate.rules.xpUnavailable' | t }}
+          <button genericButton variant="link" type="button" (click)="retryXpParameters()">
+            {{ 'challengeCreate.rules.xpRetry' | t }}
+          </button>
+        </p>
+      }
       <app-field-help class="field-help-slot" field="xp" />
     </div>
   </div>
