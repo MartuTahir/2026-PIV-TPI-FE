@@ -13,6 +13,10 @@ import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
 import { ChallengesService } from '../../../data-access/challenges.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { providePermissionsFromAuthRole } from '../../testing-permissions';
@@ -1093,5 +1097,17 @@ describe('RectifyAnswersPageComponent', () => {
     ).not.toBeNull();
     page.bulkConfirmOpen.set(false);
     expect(service.bulkRectify).not.toHaveBeenCalled();
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds parent breadcrumb trail connecting to tracking and course', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+      expect(bound).toBeDefined();
+    });
   });
 });

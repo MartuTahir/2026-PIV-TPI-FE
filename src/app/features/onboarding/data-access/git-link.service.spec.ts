@@ -142,7 +142,8 @@ describe('GitLinkService (wire contract)', () => {
       const start = controller.expectOne(`/api/users/me/git-links/${provider}/start`);
       expect(start.request.method).toBe('POST');
       expect(start.request.body).toEqual({});
-      expect(start.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+      // The profile list and the callback page explain a failed start themselves.
+      expect(start.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(start.request.withCredentials).toBe(false);
       start.flush({ authorization_url: 'https://provider.example/authorize?state=opaque' });
 
@@ -161,7 +162,7 @@ describe('GitLinkService (wire contract)', () => {
       const unlink = controller.expectOne(`/api/users/me/git-links/${provider}`);
       expect(unlink.request.method).toBe('DELETE');
       expect(unlink.request.body).toBeNull();
-      expect(unlink.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+      expect(unlink.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       unlink.flush(null, { status: 204, statusText: 'No Content' });
       expect(complete).toHaveBeenCalledOnce();
       expect(error).not.toHaveBeenCalled();
@@ -273,11 +274,12 @@ describe('GitLinkService (wire contract)', () => {
     controller.expectOne(API.gitLinks).flush([]);
 
     expect(get).toHaveBeenCalledOnce();
-    expect(post.mock.calls).toEqual([
+    expect(post.mock.calls.map(([url, sent]) => [url, sent])).toEqual([
       [API.gitLinkStart('GITHUB'), {}],
       [API.gitLinkCallback('GITHUB'), body],
     ]);
-    expect(remove).toHaveBeenCalledExactlyOnceWith(API.gitLinkByProvider('GITHUB'));
+    expect(remove).toHaveBeenCalledOnce();
+    expect(remove.mock.calls[0][0]).toBe(API.gitLinkByProvider('GITHUB'));
   });
 
   describe('one-shot return and notice storage', () => {

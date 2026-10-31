@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { generateIdempotencyKey } from './idempotency-key';
 import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.models';
@@ -25,6 +25,9 @@ export class ParameterMutationService {
    * Only `key`, `value` and `version` are read from the answer, which are single
    * words, so they need no mapping.
    *
+   * Every caller explains a failure itself (the edit drawer of the catalog, the field of the
+   * system settings), so neither the global toast nor the Backoffice banner repeats it.
+   *
    * @param key parameter identifier, e.g. "PAR-01"
    * @param payload new value and reason for the change (the backend ignores name and description)
    * @param idempotencyKey deduplication key for the request (CA2). Defaults
@@ -43,7 +46,7 @@ export class ParameterMutationService {
       payload,
       {
         headers: { 'Idempotency-Key': idempotencyKey },
-        context: skipCaseConversion(),
+        context: skipErrorToast(skipCaseConversion()),
       },
     );
   }

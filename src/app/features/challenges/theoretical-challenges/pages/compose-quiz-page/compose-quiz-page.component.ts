@@ -22,9 +22,16 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import {
   catchError,
   concatMap,
@@ -68,8 +75,6 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
-import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
-import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
 import {
@@ -348,6 +353,47 @@ export class ComposeQuizPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  private readonly queryParamSignal = this.route?.queryParamMap
+    ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
+    : null;
+
+  readonly authoringContext = computed(() => {
+    this.challengeId();
+    const map = this.queryParamSignal?.() ?? this.route?.snapshot.queryParamMap ?? null;
+    return readChallengeAuthoringContext(map);
+  });
+
+  readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const returnPath =
+        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: returnPath,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
   private previousChallengeId: string | undefined;
   private draftSequence = 0;
   private editorSession = 0;
@@ -372,16 +418,11 @@ export class ComposeQuizPageComponent {
    */
   readonly edit = input<string | undefined>();
   readonly isEditing = computed(() => this.edit() === '1');
-  /** What the entry link carried (course, section, way back): the history link hands it all back. */
-  readonly authoringContext = readChallengeAuthoringContext(
-    this.route?.snapshot.queryParamMap ?? null,
-  );
-  readonly authoringCohortId = this.authoringContext.courseCohortId;
   /** The query of the link to the preview of this version: it comes back to this editor. */
   readonly previewQuery = computed(() => ({
     from: 'editor',
     challengeId: this.challengeId(),
-    ...this.authoringContext,
+    ...this.authoringContext(),
   }));
   readonly challenge = this.challenges.getChallengeResource(() => this.challengeId()?.trim());
   private readonly authoredChallenges = this.challenges.getCatalogResource(
@@ -400,15 +441,12 @@ export class ComposeQuizPageComponent {
     const role = this.auth.currentUser()?.role;
     if (!this.permissions.can('writeTheoreticalQuizzes')) return false;
     const membership = this.cohortContext.membership();
-    if (
-      this.authoringCohortId &&
-      membership &&
-      membership.courseCohortId !== this.authoringCohortId
-    ) {
+    const courseId = this.courseCohortId();
+    if (courseId && membership && membership.courseCohortId !== courseId) {
       return false;
     }
-    return this.authoringCohortId
-      ? this.cohortContext.cohort()?.id === this.authoringCohortId && this.cohortContext.canWrite()
+    return courseId
+      ? this.cohortContext.cohort()?.id === courseId && this.cohortContext.canWrite()
       : role === 'PROFESSOR';
   });
   readonly canDeactivate = computed(() => {
@@ -427,7 +465,9 @@ export class ComposeQuizPageComponent {
   readonly deactivationError = signal<string | null>(null);
   readonly confirmDeactivationOpen = signal(false);
   readonly deactivating = signal(false);
-  readonly conflictsResource = this.contentCatalog.conflictsResource(() => this.authoringCohortId);
+  readonly conflictsResource = this.contentCatalog.conflictsResource(
+    () => this.courseCohortId() ?? undefined,
+  );
   readonly conflicts = computed(() =>
     (this.conflictsResource.hasValue() ? (this.conflictsResource.value() ?? []) : []).filter(
       item => item.contentId === this.currentContentId(),
@@ -984,20 +1024,9 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
-    if (this.authoringCohortId) this.cohortContext.loadCohort(this.authoringCohortId);
-    // Opened from a course, the way back is that course, not the global "Desafíos" catalog. The
-    // route's crumb stays until the course answers (or when the link carried no course).
-    inject(BreadcrumbService).bindParentCrumb(() => {
-      const courseId = this.authoringCohortId;
-      const course = this.cohortContext.cohort();
-      if (!courseId || course?.id !== courseId) return null;
-      return {
-        label: cohortDisplayName(course),
-        path:
-          readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null).returnUrl ??
-          `/courses/${courseId}/general`,
-      };
-    });
+    const courseId = this.courseCohortId();
+    if (courseId) this.cohortContext.loadCohort(courseId);
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.i18n.lang();
       this.title.setTitle(this.i18n.t('myQuiz.title'));
@@ -1072,10 +1101,23 @@ export class ComposeQuizPageComponent {
     this.openForEdit(this.challengeId()?.trim());
   }
 
-  /** Goes back to where the professor came from: the catalog, or the link that opened the composer. */
+  /**
+   * Goes back to the previous step of the flow: the basic data of the challenge, keeping the course
+   * context. Without a challenge it returns to the course that opened the composer.
+   */
   leaveEdit(): void {
-    const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
-    void this.router.navigateByUrl(context.returnUrl ?? '/challenges');
+    const context = this.authoringContext();
+    const challengeId = this.challengeId()?.trim();
+    if (challengeId) {
+      void this.router.navigate(['/challenges', challengeId, 'edit'], { queryParams: context });
+      return;
+    }
+    void this.router.navigateByUrl(
+      context.returnUrl ??
+        (context.courseCohortId
+          ? `/courses/${encodeURIComponent(context.courseCohortId)}/general`
+          : '/courses'),
+    );
   }
 
   // ── Bank ────────────────────────────────────────────────────────────

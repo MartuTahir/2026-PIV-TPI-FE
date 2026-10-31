@@ -11,6 +11,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortProfessorPageResponse } from '../../data-access/professor-assignment.models';
@@ -37,6 +38,19 @@ class CoursesServiceStub {
       courseCohortIdSignal: () => string | undefined,
     ) => HttpResourceRef<CourseCohortProfessorPageResponse | undefined>
   >(() => this.rosterResource);
+
+  /** Git configuration of the cohort, read to decide whether the course runs practical challenges. */
+  readonly gitValue = signal<CohortGitConfigResponse | undefined>(undefined);
+  readonly gitResource = {
+    value: this.gitValue,
+    hasValue: () => this.gitResource.value() !== undefined,
+    isLoading: signal(false),
+    error: signal<unknown>(undefined),
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<CohortGitConfigResponse | undefined>;
+  getCohortGitConfigResource = vi.fn<
+    (cohortId: () => string | undefined) => HttpResourceRef<CohortGitConfigResponse | undefined>
+  >(() => this.gitResource);
 
   inviteProfessor = vi.fn<
     (courseCohortId: string, payload: { professorId: string; rol?: string }) => Observable<unknown>
@@ -168,6 +182,39 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.querySelector('app-cohort-professor-nav')).toBeTruthy();
     expect(compiled.querySelector('router-outlet')).toBeTruthy();
     expect(compiled.textContent).toContain('Base de Datos I');
+  });
+
+  it('tells the header whether the course works with GitHub, which gates the IDE download', () => {
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.hasGitOrganization()).toBe(false);
+
+    const courses = TestBed.inject(CoursesService) as unknown as CoursesServiceStub;
+    courses.gitValue.set({
+      provider: 'GITHUB',
+      organization: 'tup-fi',
+      configured: true,
+      enabled: true,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.hasGitOrganization()).toBe(true);
+    const header = fixture.debugElement.query(By.directive(CohortProfessorHeaderComponent));
+    expect((header.componentInstance as CohortProfessorHeaderComponent).hasGitOrganization()).toBe(
+      true,
+    );
+  });
+
+  it('also offers the IDE download in a course with practical authoring enabled', () => {
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    // Students get 403 from the Git configuration endpoint, so the authoring flags stand in.
+    facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: true });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.hasGitOrganization()).toBe(true);
   });
 
   it('passes the course name down to the navigation bar only when sticky', () => {
@@ -347,11 +394,12 @@ describe('CohortLayoutPageComponent', () => {
             createdAt: '2026-10-15T00:00:00Z',
           });
         }
+        // A 409 now means "already assigned, reactivate" and succeeds, so fail with a server error.
         return throwError(
           () =>
             new HttpErrorResponse({
-              status: 409,
-              error: { code: 'CONFLICT' },
+              status: 500,
+              error: { code: 'INTERNAL_ERROR' },
             }),
         );
       });
@@ -371,6 +419,7 @@ describe('CohortLayoutPageComponent', () => {
 
       // Partial success must still reload roster to update assignedIds
       expect(reloadSpy).toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBeGreaterThan(0);
       // Modal remains open so user can see and retry
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       // Only the failed ID remains selected for retry
@@ -400,6 +449,7 @@ describe('CohortLayoutPageComponent', () => {
       });
 
       expect(reloadSpy).not.toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBe(0);
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual(['prof-1']);
       expect(fixture.componentInstance.assignmentError()).toContain('No tenés permisos');

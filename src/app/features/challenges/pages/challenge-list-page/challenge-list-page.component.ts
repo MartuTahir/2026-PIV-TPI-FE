@@ -775,7 +775,7 @@ export class ChallengeListPageComponent {
       // would decide by the global role alone.
       queryParams: {
         edit: 1,
-        returnUrl: '/challenges',
+        returnUrl: '/courses',
         courseCohortId: this.queryParams().get('cohortId'),
       },
     });

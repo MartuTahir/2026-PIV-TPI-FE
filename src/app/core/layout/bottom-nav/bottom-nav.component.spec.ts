@@ -126,6 +126,56 @@ describe('BottomNavComponent', () => {
     });
   });
 
+  describe('with more primary items than the bar fits', () => {
+    const MANY: readonly NavItem[] = [
+      'dashboard',
+      'courses',
+      'marketplace',
+      'ranking',
+      'chat',
+      'notifications',
+      'admin',
+    ].map(name => ({
+      path: `/${name}`,
+      labelKey: `navbar.items.${name}`,
+      icon: 'home',
+    })) as unknown as readonly NavItem[];
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('items', MANY);
+      fixture.detectChanges();
+    });
+
+    it('keeps four tabs and moves the rest behind "more", so no label is cut to fit', () => {
+      expect(links().map(link => link.getAttribute('href'))).toEqual([
+        '/dashboard',
+        '/courses',
+        '/marketplace',
+        '/ranking',
+      ]);
+
+      host.querySelector<HTMLButtonElement>('button.item')?.click();
+      fixture.detectChanges();
+
+      expect(
+        Array.from(host.querySelectorAll('a.more-link')).map(link => link.getAttribute('href')),
+      ).toEqual(['/chat', '/notifications', '/admin']);
+    });
+
+    it('puts the moved items before the secondary ones', () => {
+      fixture.componentRef.setInput('secondary', [
+        { path: '/profile', labelKey: 'navbar.items.profile', icon: 'user' },
+      ]);
+      fixture.detectChanges();
+      host.querySelector<HTMLButtonElement>('button.item')?.click();
+      fixture.detectChanges();
+
+      expect(
+        Array.from(host.querySelectorAll('a.more-link')).map(link => link.getAttribute('href')),
+      ).toEqual(['/chat', '/notifications', '/admin', '/profile']);
+    });
+  });
+
   it('marks only the current route with aria-current', async () => {
     await TestBed.inject(Router).navigateByUrl('/courses');
     fixture.detectChanges();

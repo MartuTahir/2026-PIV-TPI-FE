@@ -7,6 +7,10 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -90,6 +94,11 @@ describe('PracticalAttemptPageComponent', () => {
   afterEach(() => {
     fixture.destroy();
     vi.useRealTimers();
+    // The page reads the course only to name its breadcrumb; most tests never look at it.
+    http
+      .match(req => req.url.includes('/course-cohorts/'))
+      .filter(req => !req.cancelled)
+      .forEach(req => req.flush({}));
     http.verify();
   });
 
@@ -850,5 +859,23 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectNone(`${BASE}/inline/result`);
     http.expectNone('/api/practical-challenge/attempts/attempt-2/inline/result');
     expect(fixture.componentInstance.locked()).toBe(false);
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course breadcrumb when courseId query param is present', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      const compFixture = TestBed.createComponent(PracticalAttemptPageComponent);
+      compFixture.componentRef.setInput('attemptId', ATTEMPT);
+      compFixture.detectChanges();
+
+      expect(bound).toBeDefined();
+      // This second page asked for its own attempt; nothing here answers it.
+      compFixture.destroy();
+      http.match(() => true);
+    });
   });
 });

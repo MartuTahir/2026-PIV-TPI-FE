@@ -13,6 +13,7 @@ import {
 
 import {
   GenericButton,
+  GenericEmptyState,
   GenericInput,
   GenericSectionCard,
   GenericSkeleton,
@@ -35,6 +36,7 @@ import {
   courseAiRangeError,
 } from '../../data-access/course-ai-consumption.models';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CourseAiActivityComponent } from '../course-ai-activity/course-ai-activity.component';
 
 /** Read-only spending and activity for the selected course and period. */
@@ -43,8 +45,10 @@ import { CourseAiActivityComponent } from '../course-ai-activity/course-ai-activ
   imports: [
     CourseTabHeaderComponent,
     CourseAiSectionNavComponent,
+    CourseAiSettingsComponent,
     CourseAiActivityComponent,
     GenericButton,
+    GenericEmptyState,
     GenericSectionCard,
     GenericInput,
     GenericSkeleton,
@@ -62,6 +66,7 @@ export class CohortAiConsumptionPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly injector = inject(Injector);
   readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled === true);
+  readonly navigationCohortId = computed(() => this.facade.cohort()?.id);
   readonly cohortId = computed(() =>
     this.aiEnabled() && !this.facade.isStudent() ? this.facade.cohort()?.id : undefined,
   );

@@ -32,6 +32,8 @@ import {
 
 import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import {
   countIsInvalid,
   countOf,
@@ -211,6 +213,7 @@ const NODE_NAME_MIN = 2;
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    HelpHintComponent,
     PrerequisitesStepComponent,
     SectionContentUploaderComponent,
     TPipe,
@@ -401,12 +404,17 @@ const NODE_NAME_MIN = 2;
           <generic-callout tone="info" [title]="'entityEditor.scopeTitle' | t">
             {{ 'entityEditor.scopeBody' | t }}
           </generic-callout>
-          <generic-input
-            [label]="'nodeWizard.name' | t"
-            [placeholder]="'nodeWizard.namePlaceholder' | t"
-            [(value)]="name"
-            [error]="nameError()"
-          />
+          <div class="name-help-row">
+            <generic-input
+              [label]="'nodeWizard.name' | t"
+              [placeholder]="'nodeWizard.namePlaceholder' | t"
+              [value]="name()"
+              (valueChange)="onNameInput($event)"
+              [hint]="nameHint()"
+              [error]="nameError()"
+            />
+            <app-help-hint [topic]="help.nodeName" />
+          </div>
           <generic-textarea
             [label]="'nodeWizard.descriptionOptional' | t"
             [placeholder]="'nodeWizard.descriptionPlaceholder' | t"
@@ -484,6 +492,16 @@ const NODE_NAME_MIN = 2;
               [(checked)]="isMandatory"
             />
           } @else {
+            @if (challengeCreatedNotice()) {
+              <generic-callout
+                class="created-notice"
+                tone="success"
+                [live]="false"
+                [title]="'entityEditor.challengeCreatedTitle' | t"
+              >
+                {{ 'entityEditor.challengeCreatedBody' | t }}
+              </generic-callout>
+            }
             <generic-segmented
               [label]="'entityEditor.challengeSource' | t"
               [options]="challengeTabOptions()"
@@ -561,7 +579,8 @@ const NODE_NAME_MIN = 2;
                     [label]="'challengePool.label' | t"
                     [placeholder]="'challengePool.placeholder' | t"
                     [options]="challengeOptions()"
-                    [(value)]="challengeId"
+                    [value]="challengeId()"
+                    (valueChange)="onChallengeSelect($event)"
                     [error]="challengeError()"
                   />
                 }
@@ -774,6 +793,7 @@ const NODE_NAME_MIN = 2;
   styleUrl: './node-creation-wizard.component.css',
 })
 export class NodeCreationWizardComponent implements OnInit {
+  protected readonly help = ROADMAP_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
@@ -797,6 +817,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeAuthoring = input(false);
   readonly createChallenge = output<NodeWizardDraft>();
   readonly challengeTab = signal<'existing' | 'new'>('existing');
+  readonly challengeCreatedNotice = signal(false);
   readonly available = signal(true);
   readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -807,14 +828,51 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
+    if (value === 'existing' || value === 'new') {
+      this.challengeTab.set(value);
+      if (value === 'new') this.challengeCreatedNotice.set(false);
+    }
   }
+
+  onChallengeSelect(id: string): void {
+    this.challengeId.set(id);
+    this.challengeCreatedNotice.set(false);
+  }
+
+  private lastHandledChallengeId = '';
+  private userEditedName = false;
 
   constructor() {
     effect(() => {
       const draft = this.initialDraft();
       if (draft) untracked(() => this.restoreDraft(draft));
     });
+    effect(() => {
+      if (!this.isChallenge()) return;
+      const id = this.challengeId().trim();
+      if (!id) {
+        this.lastHandledChallengeId = '';
+        this.userEditedName = false;
+        return;
+      }
+      const selectedTitle = this.selectedChallengeTitle();
+      const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX) : '';
+
+      if (id !== this.lastHandledChallengeId) {
+        this.lastHandledChallengeId = id;
+        if (normalizedTitle) {
+          this.userEditedName = false;
+          untracked(() => this.name.set(normalizedTitle));
+        }
+      } else if (!this.userEditedName && !this.name().trim() && normalizedTitle) {
+        untracked(() => this.name.set(normalizedTitle));
+      }
+    });
+  }
+
+  onNameInput(value: string): void {
+    this.userEditedName = true;
+    this.name.set(value);
   }
 
   /** Authoring is a separate action: changing the source never creates or saves a node. */
@@ -855,9 +913,11 @@ export class NodeCreationWizardComponent implements OnInit {
     this.nodeType.set(draft.nodeType);
     this.position.set(draft.position);
     this.name.set(draft.name);
+    this.userEditedName = !!draft.name.trim();
     this.description.set(draft.description);
     this.contentId.set(draft.contentId);
     this.challengeId.set(draft.challengeId);
+    this.lastHandledChallengeId = draft.challengeId;
     this.difficulty.set(draft.difficulty);
     this.isMandatory.set(draft.isMandatory);
     this.livesPolicy.set(draft.livesPolicy);
@@ -870,6 +930,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.ruleIds.set([...draft.ruleIds]);
     this.ruleMode.set(draft.ruleMode);
     this.challengeTab.set('existing');
+    this.challengeCreatedNotice.set(draft.challengeCreatedNotice ?? false);
     this.activeStep.set('detail');
   }
 
@@ -935,10 +996,18 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly nodeType = signal<NodeType>('theory');
   /** Insertion position inside the unit: `__start`, `__end` or the id of the node to follow. */
   readonly position = signal<string>('__end');
+  /** Name students see on the roadmap node; challenge nodes use the Motor title. */
   readonly name = signal('');
   readonly description = signal('');
   readonly contentId = signal('');
   readonly challengeId = signal('');
+  readonly nameHint = computed(() => {
+    this.i18n.lang();
+    if (this.isChallenge() && !!this.challengeId().trim()) {
+      return this.i18n.t('entityEditor.linkedChallengeNameHint');
+    }
+    return this.i18n.t('entityEditor.nodeNameHint');
+  });
   readonly difficulty = signal<Difficulty>('MEDIUM');
   readonly isMandatory = signal(true);
   /** Lives of a challenge node: consumed per attempt or recovered. Never the LLM. */
@@ -1189,7 +1258,10 @@ export class NodeCreationWizardComponent implements OnInit {
   set nodeTypeValue(value: string | undefined) {
     if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
-      if (value !== this.nodeType()) this.challengeId.set('');
+      if (value !== this.nodeType()) {
+        this.challengeId.set('');
+        this.challengeCreatedNotice.set(false);
+      }
       this.nodeType.set(value);
     }
   }
@@ -1324,6 +1396,9 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly poolNotice = computed(() => {
     this.i18n.lang();
     if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
+    if (this.challengeCreatedNotice()) {
+      return `${this.i18n.t('entityEditor.challengeCreatedTitle')} ${this.i18n.t('entityEditor.challengeCreatedBody')}`;
+    }
     switch (this.challengePoolChoices().status) {
       case 'error':
         return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;
@@ -1343,12 +1418,27 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
   });
 
+  /** Motor title, including a hand-back draft not yet represented in the pool. */
+  readonly selectedChallengeTitle = computed(() => {
+    const id = this.challengeId();
+    const selected = this.challengePoolChoices().challenges.find(
+      challenge => challenge.challengeId === id,
+    );
+    if (selected?.title?.trim()) return selected.title;
+    const draft = this.initialDraft();
+    return id && draft?.challengeId === id ? draft.name.trim() : '';
+  });
+
   /** Title of the chosen challenge, for the review step. */
-  readonly challengeTitle = computed(
-    () =>
+  readonly challengeTitle = computed(() => {
+    this.i18n.lang();
+    const title = this.selectedChallengeTitle();
+    if (title) return title;
+    return (
       this.challengeOptions().find(option => option.value === this.challengeId())?.label ??
-      this.i18n.t('challengePool.currentMissing'),
-  );
+      this.i18n.t('challengePool.currentMissing')
+    );
+  });
 
   readonly difficultyOptions = computed(() => {
     this.i18n.lang();

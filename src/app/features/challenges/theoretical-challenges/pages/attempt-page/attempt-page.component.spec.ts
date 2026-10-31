@@ -24,6 +24,10 @@ import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -161,7 +165,7 @@ describe('AttemptPageComponent', () => {
             return pets;
           },
         },
-        provideFakeI18n(spanishSubset('attemptResult')),
+        provideFakeI18n(spanishSubset('attemptResult', 'myAttempts')),
         provideRouter([]),
       ],
     });
@@ -1947,6 +1951,37 @@ describe('AttemptPageComponent', () => {
       expect(disabledButton(SUBMIT)).toBe(false);
     });
 
+    it('in FORWARD_ONLY keeps "Entregar" disabled until the student reaches the last question', () => {
+      service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
+      const page = render();
+
+      expect(disabledButton(SUBMIT)).toBe(true);
+      press(SUBMIT);
+      expect(page.delivery()).not.toBe('confirm');
+
+      press(NEXT);
+      expect(disabledButton(SUBMIT)).toBe(true);
+
+      press(NEXT);
+      expect(page.currentIndex()).toBe(2);
+      expect(disabledButton(SUBMIT)).toBe(false);
+      press(SUBMIT);
+      expect(page.delivery()).toBe('confirm');
+    });
+
+    it('in FORWARD_ONLY with a single question lets the student deliver right away', () => {
+      service.view.mockReturnValue(
+        of({
+          ...freeView,
+          navigation: 'FORWARD_ONLY' as const,
+          questions: [freeView.questions[0]],
+        }),
+      );
+      render();
+
+      expect(disabledButton(SUBMIT)).toBe(false);
+    });
+
     it('asks to deliver from any question, not only from the last one', () => {
       const page = render();
 
@@ -2908,6 +2943,24 @@ describe('AttemptPageComponent', () => {
         ATTEMPT,
         [{ itemVersionId: 7, response: { value: true } }],
       ]);
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds attempts breadcrumb without challenge catalog reference', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      const fixture = TestBed.createComponent(AttemptPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([{ label: 'Mis intentos', path: '/attempts' }]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });

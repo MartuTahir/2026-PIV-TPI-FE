@@ -3,7 +3,7 @@ import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, firstValueFrom } from 'rxjs';
+import { EMPTY, firstValueFrom, Observable } from 'rxjs';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -221,6 +221,14 @@ describe('AuthService profile photo', () => {
 
     expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-1.png');
   });
+
+  it('refreshes the photo in the background, without an error toast', () => {
+    auth.refreshAvatarUrl();
+    const request = httpMock.expectOne(API.me);
+
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 500, statusText: 'Server Error' });
+  });
 });
 
 describe('AuthService launch handoff isolation', () => {
@@ -398,6 +406,21 @@ describe('AuthService.restoreSessionOnBoot', () => {
     const refresh = httpMock.expectOne(API.refresh);
     expect(refresh.request.context.get(BOOT_SESSION_CHECK)).toBe(true);
     refresh.flush({}, unauthorized);
+  });
+
+  it('keeps the boot and the scheduled checks off the error toast: they explain their failure', () => {
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+    const me = httpMock.expectOne(API.me);
+    expect(me.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    me.flush({}, { status: 503, statusText: 'Unavailable' });
+    const refresh = httpMock.expectOne(API.refresh);
+    expect(refresh.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    refresh.flush({}, { status: 503, statusText: 'Unavailable' });
+
+    auth.refresh({ silent: true }).subscribe({ error: () => undefined });
+    const scheduled = httpMock.expectOne(API.refresh);
+    expect(scheduled.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    scheduled.flush({}, unauthorized);
   });
 
   it('does not flag the scheduled background refresh as a boot check', () => {
@@ -599,5 +622,94 @@ describe('AuthService session warnings', () => {
 
       expect(warning).not.toHaveBeenCalled();
     });
+  });
+});
+
+/** Commands whose screen explains every failure itself: the interceptor must not toast them too. */
+describe('AuthService commands with their own error message', () => {
+  let httpMock: HttpTestingController;
+  let auth: AuthService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    TestBed.resetTestingModule();
+  });
+
+  type Command = (service: AuthService) => Observable<unknown>;
+  const commands: [string, string, Command][] = [
+    [
+      'login',
+      API.login,
+      (service): Observable<unknown> => service.login({ email: 'a@b.c', password: 'x' }),
+    ],
+    [
+      'loginWithGoogle',
+      API.googleLogin,
+      (service): Observable<unknown> => service.loginWithGoogle('google-credential'),
+    ],
+    [
+      'verify2fa',
+      API.verify2fa,
+      (service): Observable<unknown> => service.verify2fa({ challengeId: 'c-1', code: '123456' }),
+    ],
+    [
+      'sendAlternateCode',
+      API.alternateCode,
+      (service): Observable<unknown> =>
+        service.sendAlternateCode({ challengeId: 'c-1', channel: 'SECONDARY' }),
+    ],
+    [
+      'requestPasswordReset',
+      API.passwordReset,
+      (service): Observable<unknown> => service.requestPasswordReset({ email: 'a@b.c' }),
+    ],
+    [
+      'requestSecondaryPasswordReset',
+      API.passwordResetSecondary,
+      (service): Observable<unknown> => service.requestSecondaryPasswordReset({ email: 'a@b.c' }),
+    ],
+    [
+      'resendActivation',
+      API.resendActivation,
+      (service): Observable<unknown> => service.resendActivation({ email: 'a@b.c' }),
+    ],
+    [
+      'activate',
+      API.activate,
+      (service): Observable<unknown> => service.activate({ token: 'link-token' }),
+    ],
+    [
+      'confirmPasswordReset',
+      API.passwordResetConfirm,
+      (service): Observable<unknown> =>
+        service.confirmPasswordReset({ token: 'link-token', newPassword: 'N3w-Secret!' }),
+    ],
+    [
+      'changePassword',
+      API.passwordChange,
+      (service): Observable<unknown> =>
+        service.changePassword({ currentPassword: 'Old-Secret1', newPassword: 'N3w-Secret!' }),
+    ],
+    [
+      'confirmSecondaryEmailLink',
+      API.secondaryEmailConfirm,
+      (service): Observable<unknown> => service.confirmSecondaryEmailLink({ token: 'link-token' }),
+    ],
+  ];
+
+  it.each(commands)('%s skips the error toast', (_name, url, call) => {
+    call(auth).subscribe({ error: () => undefined });
+
+    const request = httpMock.expectOne(url);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 500, statusText: 'Server Error' });
   });
 });

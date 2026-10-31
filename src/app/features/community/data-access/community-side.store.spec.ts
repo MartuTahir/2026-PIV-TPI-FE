@@ -169,7 +169,7 @@ describe('CommunitySideStore', () => {
     ]);
   });
 
-  it('has nothing to show when a request fails, so the block hides', async () => {
+  it('keeps the lists empty and flags each failed block', async () => {
     http.expectOne(TAGS_URL).flush(null, { status: 500, statusText: 'Server Error' });
     postsRequest('unanswered').flush(null, { status: 500, statusText: 'Server Error' });
     postsRequest('featured').flush(null, { status: 503, statusText: 'Unavailable' });
@@ -178,5 +178,8 @@ describe('CommunitySideStore', () => {
     expect(store.tags()).toEqual([]);
     expect(store.unanswered()).toEqual([]);
     expect(store.featured()).toEqual([]);
+    expect(store.tagsFailed()).toBe(true);
+    expect(store.unansweredFailed()).toBe(true);
+    expect(store.featuredFailed()).toBe(true);
   });
 });

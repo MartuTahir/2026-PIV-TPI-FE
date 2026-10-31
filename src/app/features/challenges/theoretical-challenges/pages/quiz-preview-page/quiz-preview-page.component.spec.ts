@@ -2,6 +2,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   BreadcrumbService,
   PageCrumb,
+  ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
@@ -205,7 +206,7 @@ describe('QuizPreviewPageComponent', () => {
           },
         ],
       });
-      let parent: (() => PageCrumb | null) | undefined;
+      let parent: (() => ParentCrumb) | undefined;
       vi.spyOn(TestBed.inject(BreadcrumbService), 'bindParentCrumb').mockImplementation(answer => {
         parent = answer;
       });
@@ -215,7 +216,7 @@ describe('QuizPreviewPageComponent', () => {
         if (query[key]) fixture.componentRef.setInput(key, query[key]);
       }
       fixture.detectChanges();
-      return parent?.();
+      return parent?.() as PageCrumb | null | undefined;
     }
 
     it('goes back to the history of the quiz it was opened from, with its course', () => {

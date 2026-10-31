@@ -8,6 +8,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   BreadcrumbService,
   PageCrumb,
+  ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -152,7 +153,7 @@ describe('QuizHistoryPageComponent', () => {
         },
       ],
     });
-    let parent: (() => PageCrumb | null) | undefined;
+    let parent: (() => ParentCrumb) | undefined;
     vi.spyOn(TestBed.inject(BreadcrumbService), 'bindParentCrumb').mockImplementation(answer => {
       parent = answer;
     });
@@ -160,7 +161,7 @@ describe('QuizHistoryPageComponent', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
 
-    const crumb = parent?.();
+    const crumb = parent?.() as PageCrumb | null | undefined;
     expect(crumb?.label).toBe('Mi cuestionario');
     const url = new URL(crumb?.path ?? '', 'http://x');
     expect(url.pathname).toBe('/challenges/theoretical/authoring/challenge-1');
