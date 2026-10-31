@@ -4,6 +4,7 @@ import {
   GoalProfessorView,
   GoalUpdateRequest,
 } from './course-goals-manage.models';
+import { MAX_BOOST_MULTIPLIER, MAX_ITEM_ATTEMPTS, MAX_ITEM_CHARGES } from './market-input-limits';
 import { parseMarketDateTime } from './offer-publication';
 
 export const MAX_TITLE_LENGTH = 150;
@@ -179,15 +180,23 @@ function validateRewardSpecification(
       'marketplace.goals.validation.rewardCustomDescriptionTooLong';
   }
 
-  if (itemType === 'SHIELD' && !isPositiveInteger(configuration?.charges)) {
-    errors['rewardCharges'] = 'marketplace.goals.validation.chargesPositive';
+  if (itemType === 'SHIELD') {
+    if (!isPositiveInteger(configuration?.charges)) {
+      errors['rewardCharges'] = 'marketplace.goals.validation.chargesPositive';
+    } else if ((configuration?.charges ?? 0) > MAX_ITEM_CHARGES) {
+      errors['rewardCharges'] = 'marketplace.goals.validation.chargesMax';
+    }
   }
   if (itemType === 'BOOST_XP' || itemType === 'BOOST_COINS') {
-    if (!isValidMultiplier(configuration?.multiplier)) {
+    if ((configuration?.multiplier ?? 0) > MAX_BOOST_MULTIPLIER) {
+      errors['rewardMultiplier'] = 'marketplace.goals.validation.multiplierMax';
+    } else if (!isValidMultiplier(configuration?.multiplier)) {
       errors['rewardMultiplier'] = 'marketplace.goals.validation.multiplierMin';
     }
     if (!isPositiveInteger(configuration?.attempts)) {
       errors['rewardAttempts'] = 'marketplace.goals.validation.attemptsPositive';
+    } else if ((configuration?.attempts ?? 0) > MAX_ITEM_ATTEMPTS) {
+      errors['rewardAttempts'] = 'marketplace.goals.validation.attemptsMax';
     }
   }
   return errors;

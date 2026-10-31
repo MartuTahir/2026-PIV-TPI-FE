@@ -5991,10 +5991,10 @@
       "coinsMultiplierTerm": "Coin multiplier",
       "modeTerm": "Mode and duration",
       "livesTerm": "Lives it restores",
-      "chargesHint": "Each covered failure does not cost a life.",
+      "chargesHint": "Each covered failure does not take a life. Up to 99.",
       "wherePlaceholder": "Choose where it applies",
-      "livesHint": "It never exceeds the course's maximum lives.",
-      "multiplierHint": "For example 1.5 gives 50% more XP.",
+      "livesHint": "It never goes over the course life limit. Up to 10.",
+      "multiplierHint": "For example, 1.5 gives 50% more XP. Up to x10.",
       "boostModeLabel": "Booster mode",
       "boostModePlaceholder": "Choose the mode",
       "durationLabel": "Duration in minutes",
@@ -6041,19 +6041,20 @@
         "publicationInvalid": "The duration must be a whole, positive number of days.",
         "publicationMax": "The duration can be up to {{ max }} days.",
         "chargesRequired": "The charges are required.",
-        "chargesInvalid": "The charges must be a whole number of at least {{ min }}.",
+        "chargesInvalid": "The charges must be a whole number from {{ min }} to {{ max }}.",
         "whereRequired": "Choose where it applies.",
         "multiplierRequired": "The multiplier is required.",
         "multiplierPositive": "The multiplier must be greater than 0.",
         "multiplierMin": "The multiplier must be at least {{ min }}.",
         "modeRequired": "Choose the booster mode.",
         "durationRequired": "The duration is required.",
-        "durationInvalid": "The duration must be a positive whole number.",
+        "durationInvalid": "The duration must be a whole number from 1 to {{ max }}.",
         "attemptsRequired": "The attempts are required.",
-        "attemptsInvalid": "The attempts must be a positive whole number.",
+        "attemptsInvalid": "The attempts must be a whole number from 1 to {{ max }}.",
         "ruleRequired": "Choose the usage rule.",
         "livesRequired": "The lives are required.",
-        "livesInvalid": "The lives must be a positive whole number."
+        "livesInvalid": "The lives must be a whole number from 1 to {{ max }}.",
+        "multiplierMax": "The multiplier can be up to x{{ max }}, with up to 2 decimals."
       },
       "perExamAttemptsOne": "By exam ({{ n }} attempt)",
       "perExamAttemptsMany": "By exam ({{ n }} attempts)",
@@ -6109,7 +6110,10 @@
           "emerald": "Emerald",
           "crimson": "Crimson"
         }
-      }
+      },
+      "durationHint": "Up to 20,160 minutes (14 days).",
+      "attemptsHint": "Up to 99 attempts.",
+      "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10."
     },
     "errors": {
       "cancel": {
@@ -6893,7 +6897,11 @@
             "closesAtRequired": "Closing date must be in the future.",
             "minContributionInvalid": "Minimum contribution cannot exceed target amount.",
             "maxPerStudentInvalid": "Maximum contribution must be greater than or equal to minimum contribution."
-          }
+          },
+          "chargesHint": "From 1 to 99.",
+          "attemptsHint": "From 1 to 99.",
+          "multiplierHint": "From x1.10 to x10.",
+          "amountMaxHint": "Up to 9,999,999,999 coins."
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",
@@ -6966,7 +6974,10 @@
         "minContributionOnlyDownward": "Minimum contribution can only be reduced when the goal has contributions.",
         "cannotAddMaxPerStudent": "Cannot add a maximum cap when the goal already has contributions.",
         "maxPerStudentOnlyUpward": "Maximum cap per student can only be increased when the goal has contributions.",
-        "rewardCustomDescriptionRequired": "The template item description is missing."
+        "rewardCustomDescriptionRequired": "The template item description is missing.",
+        "chargesMax": "The charges cannot go over 99.",
+        "multiplierMax": "The multiplier can be up to x10, with up to 2 decimals.",
+        "attemptsMax": "The attempts cannot go over 99."
       },
       "student": {
         "title": "Course goals",
@@ -7451,7 +7462,7 @@
           "charges": "Charges",
           "applies": "Challenges it protects",
           "multiplier": "Multiplier",
-          "multiplierHint": "From x1.10.",
+          "multiplierHint": "From x1.10 to x10.",
           "boostMode": "How it is delivered",
           "boostTtl": "By time",
           "boostPerExam": "Per exam attempt",
@@ -7470,9 +7481,9 @@
           "hours": "Hours",
           "durationHint": "From 1 hour to 14 days.",
           "base": "Base (optional)",
-          "baseHint": "Starting amount in coins. It is unrelated to the store price.",
+          "baseHint": "Starting amount in coins, up to 999,999. It has nothing to do with the shop price.",
           "increment": "Minimum raise per bid (optional)",
-          "incrementHint": "In coins. Visible bidding only.",
+          "incrementHint": "In coins, up to 999,999. Only in the visible bidding.",
           "finalPhase": "Final blind phase (minutes)",
           "finalPhaseHint": "Required for visible bidding and shorter than the duration.",
           "reservedTitle": "Reserved coins",
@@ -7508,13 +7519,13 @@
             "template": "Choose a base template.",
             "name": "Use up to 150 characters.",
             "description": "Use up to 500 characters.",
-            "charges": "Enter at least 1 charge.",
-            "multiplier": "Enter a multiplier from x1.10.",
-            "boostDuration": "Enter at least 1 minute.",
-            "attempts": "Enter at least 1 attempt.",
+            "charges": "Enter from 1 to 99 charges.",
+            "multiplier": "Enter a multiplier from x1.10 to x10, with up to 2 decimals.",
+            "boostDuration": "Enter from 1 to 20,160 minutes.",
+            "attempts": "Enter from 1 to 99 attempts.",
             "duration": "The duration must be between 1 hour and 14 days.",
-            "base": "Enter an amount of 0 or more.",
-            "increment": "Enter at least 1 coin.",
+            "base": "Enter a whole amount from 0 to 999,999 coins.",
+            "increment": "Enter from 1 to 999,999 coins.",
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future."
           },
@@ -7524,7 +7535,10 @@
           "startDate": "Date",
           "startTime": "Time (24 h)",
           "hourLabel": "Hour",
-          "minuteLabel": "Minutes"
+          "minuteLabel": "Minutes",
+          "chargesHint": "From 1 to 99.",
+          "attemptsHint": "From 1 to 99.",
+          "boostDurationHint": "Up to 20,160 minutes (14 days)."
         },
         "viewLabel": "Auctions view",
         "bids": {
@@ -7686,7 +7700,7 @@
           "limitSectionTitle": "Purchase limit",
           "limitEnable": "Set purchase limit per student",
           "limitMaxLabel": "Maximum amount",
-          "limitMaxError": "Enter a whole number greater than zero.",
+          "limitMaxError": "Enter a whole number from 1 to 999.",
           "limitPeriodLabel": "Period",
           "prizesSectionTitle": "Available prizes",
           "prizesSectionDescription": "Select course offers of equipment or life type to include as prizes.",
@@ -7708,7 +7722,10 @@
           "reload": "Reload",
           "cancel": "Cancel",
           "saveSuccess": "Chest saved successfully.",
-          "noPrizesError": "The chest needs at least one prize."
+          "noPrizesError": "The chest needs at least one prize.",
+          "weightRangeError": "Enter a number from 0 to 1000.",
+          "priceHint": "From 1 to 999,999 coins.",
+          "limitMaxHint": "From 1 to 999."
         },
         "list": {
           "countOne": "1 chest",
