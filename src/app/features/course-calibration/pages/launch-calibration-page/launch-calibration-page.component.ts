@@ -7,6 +7,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -260,9 +261,23 @@ export class LaunchCalibrationPageComponent {
 
   readonly detailOpen = signal(false);
   readonly selectedId = signal<string | null>(null);
-  private readonly selected = computed<HistoryRun | null>(
+  private readonly onPage = computed(
     () => this.history.value()?.items.find(item => item.id === this.selectedId()) ?? null,
   );
+  /** A run asked for by `?run=` that is not on the page on display is read on its own. */
+  private readonly offPage = inject(ChallengeCalibrationService).runResource(() => {
+    const courseId = this.courseId();
+    const id = this.selectedId();
+    return courseId && id && this.history.value() && !this.onPage()
+      ? { courseId, runId: id }
+      : undefined;
+  }, QUIET_WIRE);
+  private readonly selected = computed<HistoryRun | null>(
+    () => this.onPage() ?? this.offPage.value() ?? null,
+  );
+  /** The run of `?run=` does not exist (any more) in this course. */
+  readonly runNotFound = computed(() => !!this.offPage.error() && !this.onPage());
+  private openedFromQuery: string | null = null;
   private readonly metrics = this.runs.metricsResource(() => {
     const courseId = this.courseId();
     const run = this.selected();
@@ -297,11 +312,16 @@ export class LaunchCalibrationPageComponent {
   });
 
   constructor() {
+    // `?run=` opens that run once, wherever it is in the history.
     effect(() => {
       const wanted = this.query().get('run');
-      if (wanted && this.history.value()?.items.some(item => item.id === wanted)) {
-        this.openRun(wanted);
+      if (wanted && wanted !== this.openedFromQuery) {
+        this.openedFromQuery = wanted;
+        untracked(() => this.openRun(wanted));
       }
+    });
+    effect(() => {
+      if (this.runNotFound()) untracked(() => this.detailOpen.set(false));
     });
     // A run takes minutes: the history follows it while one is going.
     const refresh = interval(REFRESH_MS).subscribe(() => {

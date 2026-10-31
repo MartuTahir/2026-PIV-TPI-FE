@@ -32560,7 +32560,8 @@
         "notPassed": "the evaluator did not agree enough with your scores; it cannot be activated.",
         "serverFailed": "not about your rubric; you can launch it again.",
         "cancelled": "it stopped before finishing; you can launch it again."
-      }
+      },
+      "notFound": "We could not find that calibration in the course. It may belong to another course or no longer exist."
     },
     "help": {
       "calibration": {

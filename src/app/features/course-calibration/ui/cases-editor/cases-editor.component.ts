@@ -69,12 +69,6 @@ export class CasesEditorComponent {
     return score === null ? 'missing' : zoneOf(score);
   }
 
-  /** @returns the first word of a criterion, as the column header of the grid */
-  protected shortName(name: string): string {
-    const word = name.trim().split(/\s+/)[0] ?? '';
-    return word.length > 8 ? `${word.slice(0, 7)}.` : word;
-  }
-
   protected setMessage(position: number, text: string): void {
     this.emit({
       ...this.current(),

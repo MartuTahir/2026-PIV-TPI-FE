@@ -11,10 +11,8 @@
             <span class="tpi-sr-only">{{ 'calibrationFlow.cases.caseColumn' | t }}</span>
           </span>
           @for (criterion of criteria(); track $index) {
-            <span role="columnheader" class="head" [attr.title]="criterion.name">
-              <span aria-hidden="true">{{ shortName(criterion.name) }}</span>
-              <span class="tpi-sr-only">{{ criterion.name }}</span>
-            </span>
+            <!-- The whole name, cut with an ellipsis when the column is narrow. -->
+            <span role="columnheader" class="head">{{ criterion.name }}</span>
           }
         </div>
         @for (item of cases(); track $index; let row = $index) {

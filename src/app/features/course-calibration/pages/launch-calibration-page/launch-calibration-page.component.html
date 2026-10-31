@@ -63,6 +63,12 @@
       }
     </generic-card>
 
+    @if (runNotFound()) {
+      <generic-callout tone="warning" density="compact">
+        {{ 'calibrationFlow.history.notFound' | t }}
+      </generic-callout>
+    }
+
     <section class="history" aria-labelledby="history-title">
       <div class="title-row">
         <h3 id="history-title">{{ 'calibrationFlow.history.title' | t }}</h3>

@@ -32560,7 +32560,8 @@
         "notPassed": "el evaluador no coincidió lo suficiente con tus notas; no se puede activar.",
         "serverFailed": "no tiene que ver con tu rúbrica; podés volver a lanzarla.",
         "cancelled": "se cortó antes de terminar; podés volver a lanzarla."
-      }
+      },
+      "notFound": "No encontramos esa calibración en el curso. Puede que sea de otro curso o que ya no exista."
     },
     "help": {
       "calibration": {
