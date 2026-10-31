@@ -227,6 +227,8 @@ function deleteCohortErrorKey(status: number): string {
           [initialCourseBaseId]="current.courseBaseId"
           [courseBases]="subjects()"
           [courseBasesUnavailable]="!!subjectsResource.error()"
+          [courseBasesLoading]="subjectsResource.isLoading()"
+          (subjectsRetry)="subjectsResource.reload()"
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           [connectedGroups]="connectedGroups()"
@@ -454,7 +456,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
   /**
    * Active subjects the course can move to. They are only read while the form can be edited,
-   * and quietly: a failure leaves the current subject as the only option.
+   * and quietly: a failure leaves the current subject as the only option until the form retries.
    */
   readonly subjectsResource = rxResource({
     params: () => (this.cohort() && !this.readOnlyReason() ? DEFAULT_INSTITUTION_NAME : undefined),

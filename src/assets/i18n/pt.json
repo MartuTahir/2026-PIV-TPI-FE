@@ -16720,6 +16720,8 @@
       "subjectHint": "Você pode passar o curso para outra disciplina ativa. Os alunos, professores e conteúdo são mantidos.",
       "subjectChangeHint": "Ao salvar, o curso passa para “{{ name }}” com seus alunos, professores e conteúdo.",
       "subjectUnavailable": "Não foi possível carregar as disciplinas. Por enquanto o curso continua na disciplina atual.",
+      "subjectLoading": "Carregando as disciplinas…",
+      "subjectRetry": "Tentar novamente",
       "identification": "Identificação",
       "displayName": "Nome do curso",
       "displayNameHint": "Se deixar vazio, mostra-se o nome da disciplina{{ suffix }}.",

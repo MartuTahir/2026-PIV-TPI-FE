@@ -16684,6 +16684,8 @@
       "subjectHint": "You can move the course to another active subject. Its students, professors and content stay.",
       "subjectChangeHint": "When you save, the course moves to “{{ name }}” with its students, professors and content.",
       "subjectUnavailable": "We could not load the subjects. For now the course stays in its current subject.",
+      "subjectLoading": "Loading the subjects…",
+      "subjectRetry": "Try again",
       "identification": "Identification",
       "displayName": "Course name",
       "displayNameHint": "If you leave it empty, the subject name is shown{{ suffix }}.",

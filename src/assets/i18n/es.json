@@ -16684,6 +16684,8 @@
       "subjectHint": "Podés pasar el curso a otra materia activa. Se mantienen sus alumnos, profesores y contenido.",
       "subjectChangeHint": "Al guardar, el curso pasa a «{{ name }}» con sus alumnos, profesores y contenido.",
       "subjectUnavailable": "No pudimos cargar las materias. Por ahora el curso sigue en la materia actual.",
+      "subjectLoading": "Buscando las materias…",
+      "subjectRetry": "Reintentar",
       "identification": "Identificación",
       "displayName": "Nombre del curso",
       "displayNameHint": "Si lo dejás vacío se muestra el nombre de la materia{{ suffix }}.",

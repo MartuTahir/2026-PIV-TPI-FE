@@ -336,6 +336,7 @@ describe('CohortContextFacade', () => {
   });
 
   it('applies the subject the cohort moved to', () => {
+    coursesService.cohortByIdResponse = new Subject<CourseCohortDetail>().asObservable();
     facade.setCohort(mockCohort);
 
     facade.applyConfiguration({
@@ -346,6 +347,44 @@ describe('CohortContextFacade', () => {
 
     expect(facade.cohort()?.courseBaseId).toBe('base-eng');
     expect(facade.cohort()?.courseBaseName).toBe('Inglés I');
+  });
+
+  it('drops the descriptions of the previous subject and reads the course again', () => {
+    const refreshed = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = refreshed.asObservable();
+    facade.setCohort({
+      ...mockCohort,
+      courseBaseShortDescription: 'Programación',
+      courseBaseLongDescription: 'Programación larga',
+    });
+
+    facade.applyConfiguration({
+      ...mockCohort,
+      courseBaseId: 'base-eng',
+      courseBaseName: 'Inglés I',
+    });
+
+    expect(facade.cohort()?.courseBaseShortDescription).toBeUndefined();
+    expect(facade.cohort()?.courseBaseLongDescription).toBeUndefined();
+    expect(coursesService.lastRequestedId).toBe(mockCohort.id);
+
+    refreshed.next({
+      ...mockCohort,
+      courseBaseId: 'base-eng',
+      courseBaseName: 'Inglés I',
+      courseBaseShortDescription: 'Inglés',
+    });
+
+    expect(facade.cohort()?.courseBaseShortDescription).toBe('Inglés');
+  });
+
+  it('does not read the course again when the subject stays the same', () => {
+    facade.setCohort(mockCohort);
+    const calls = coursesService.callCount;
+
+    facade.applyConfiguration({ ...mockCohort, endDate: '2026-12-31' });
+
+    expect(coursesService.callCount).toBe(calls);
   });
 
   it('keeps the subject when the saved configuration does not carry it', () => {

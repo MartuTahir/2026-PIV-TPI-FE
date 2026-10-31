@@ -274,10 +274,43 @@ describe('CohortSettingsPageComponent', () => {
       expect(form().subjectOptions()).toEqual([{ value: 'base-1', label: 'Programación IV' }]);
     });
 
-    it('moves the course to the new subject and shows its name right away', () => {
-      service.updateCohortConfiguration.mockReturnValueOnce(
-        of({ ...cohort, courseBaseId: 'base-2', courseBaseName: 'Inglés I' }),
+    it('reads the subjects again when the form retries', async () => {
+      service.getCourseBasesByInstitution.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
       );
+      recreate();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(form().courseBasesUnavailable()).toBe(true);
+
+      form().subjectsRetry.emit();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesUnavailable()).toBe(false);
+      expect(form().courseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+    });
+
+    it('tells the form while the subjects are being read', async () => {
+      const pending = new Subject<{ id: string; name: string }[]>();
+      service.getCourseBasesByInstitution.mockReturnValueOnce(pending.asObservable());
+      recreate();
+      fixture.detectChanges();
+
+      expect(form().courseBasesLoading()).toBe(true);
+
+      pending.next([]);
+      pending.complete();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesLoading()).toBe(false);
+    });
+
+    it('moves the course to the new subject and shows its name right away', () => {
+      const moved = { ...cohort, courseBaseId: 'base-2', courseBaseName: 'Inglés I' };
+      service.updateCohortConfiguration.mockReturnValueOnce(of(moved));
+      service.getCohortById.mockReturnValueOnce(of(moved));
 
       component.save({ courseBaseId: 'base-2' });
 

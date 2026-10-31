@@ -141,15 +141,22 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           <div class="group">
             <!-- Subject, name and audience side by side: the three things that identify the course. -->
             <div class="three-columns">
-              <generic-select
-                class="subject-select"
-                [label]="'courses.settingsForm.subject' | t"
-                [hint]="subjectHint()"
-                [options]="subjectOptions()"
-                [disabled]="locked() || subjectOptions().length < 2"
-                [value]="selectsReady() ? courseBaseId() : ''"
-                (valueChange)="courseBaseId.set($event)"
-              />
+              <div>
+                <generic-select
+                  class="subject-select"
+                  [label]="'courses.settingsForm.subject' | t"
+                  [hint]="subjectHint()"
+                  [options]="subjectOptions()"
+                  [disabled]="locked() || courseBasesLoading() || subjectOptions().length < 2"
+                  [value]="selectsReady() ? courseBaseId() : ''"
+                  (valueChange)="courseBaseId.set($event)"
+                />
+                @if (courseBasesUnavailable() && !locked()) {
+                  <generic-button variant="link" size="sm" (click)="subjectsRetry.emit()">
+                    {{ 'courses.settingsForm.subjectRetry' | t }}
+                  </generic-button>
+                }
+              </div>
 
               <div>
                 <generic-input
@@ -506,6 +513,8 @@ export class CohortSettingsFormComponent {
   readonly courseBases = input<CourseBaseResponse[]>([]);
   /** The subjects could not be read: only the current one is offered. */
   readonly courseBasesUnavailable = input(false);
+  /** The subjects are still being read: the select waits for them. */
+  readonly courseBasesLoading = input(false);
   readonly readOnly = input(false);
   readonly submitting = input(false);
   /** External groups (Telegram, Discord) that are already linked. */
@@ -518,6 +527,8 @@ export class CohortSettingsFormComponent {
   readonly saveSuccess = input(false);
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
+  /** Asks to read the subjects again after they failed. */
+  readonly subjectsRetry = output<void>();
   /**
    * Whether the form holds unsaved changes. Emitted from an effect, which runs once the
    * inputs are bound: a parent reading `hasChanges()` through a query could run first.
@@ -579,6 +590,7 @@ export class CohortSettingsFormComponent {
   /** Tells what moving the course keeps, or why there is nothing else to pick. */
   readonly subjectHint = computed(() => {
     this.i18n.lang();
+    if (this.courseBasesLoading()) return this.i18n.t('courses.settingsForm.subjectLoading');
     if (this.courseBasesUnavailable())
       return this.i18n.t('courses.settingsForm.subjectUnavailable');
     return this.courseBaseId() !== this.initialCourseBaseId()
@@ -905,7 +917,9 @@ export class CohortSettingsFormComponent {
   private generalSummary(): string[] {
     const tags = this.parsedTags().length;
     return [
-      this.displayName().trim() || this.subjectName(),
+      // With a name of its own the subject goes beside it, so a pending move shows here too.
+      this.displayName().trim(),
+      this.subjectName(),
       this.i18n.t('courses.settings.sections.general.visibleFor', {
         audience: this.i18n.t(`courses.settings.sections.general.audience.${this.visibility()}`),
       }),

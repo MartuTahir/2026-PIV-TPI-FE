@@ -475,7 +475,7 @@ describe('CohortSettingsFormComponent', () => {
     render();
 
     expect(component.summaries().general).toBe(
-      'Comisión 1 · Visible para: profesores y alumnos · 2 etiquetas',
+      'Comisión 1 · Programación IV · Visible para: profesores y alumnos · 2 etiquetas',
     );
     expect(component.summaries().appearance).toBe('Color: Personalizado (#3A86FF)');
     expect(component.summaries().schedule).toBe(
@@ -826,7 +826,9 @@ describe('CohortSettingsFormComponent', () => {
     it('tells who can see a private course', () => {
       render({ settings: { ...savedSettings, visibility: 'PRIVATE', tags: [] } });
 
-      expect(component.summaries().general).toBe('Comisión 1 · Visible para: profesores');
+      expect(component.summaries().general).toBe(
+        'Comisión 1 · Programación IV · Visible para: profesores',
+      );
     });
 
     it('falls back to the course name when the display name is empty', () => {
@@ -943,6 +945,7 @@ describe('CohortSettingsFormComponent subject', () => {
       displayName?: string;
       readOnly?: boolean;
       unavailable?: boolean;
+      loading?: boolean;
     } = {},
   ): void {
     fixture.componentRef.setInput(
@@ -955,12 +958,19 @@ describe('CohortSettingsFormComponent subject', () => {
     fixture.componentRef.setInput('initialCourseBaseId', inputs.currentId ?? 'base-prog');
     fixture.componentRef.setInput('courseBases', inputs.courseBases ?? subjects);
     fixture.componentRef.setInput('courseBasesUnavailable', inputs.unavailable ?? false);
+    fixture.componentRef.setInput('courseBasesLoading', inputs.loading ?? false);
     fixture.componentRef.setInput('readOnly', inputs.readOnly ?? false);
     fixture.detectChanges();
   }
 
   function subjectSelect(): HTMLSelectElement {
     return (fixture.nativeElement as HTMLElement).querySelector('.subject-select select')!;
+  }
+
+  function retryButton(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(
+      '.three-columns generic-button button',
+    );
   }
 
   function subjectField(): string {
@@ -1059,13 +1069,12 @@ describe('CohortSettingsFormComponent subject', () => {
     expect(component.summaries().general).toContain('Inglés I');
   });
 
-  it('keeps the display name in the summary when the course has one', () => {
+  it('shows the subject picked beside the display name in the summary', () => {
     render({ displayName: 'Comisión 1' });
     component.courseBaseId.set('base-eng');
     fixture.detectChanges();
 
-    expect(component.summaries().general).toContain('Comisión 1');
-    expect(component.summaries().general).not.toContain('Inglés I');
+    expect(component.summaries().general).toContain('Comisión 1 · Inglés I');
   });
 
   it('restores the saved subject when the changes are discarded', () => {
@@ -1090,6 +1099,31 @@ describe('CohortSettingsFormComponent subject', () => {
     expect(component.subjectOptions()).toEqual([{ value: 'base-prog', label: 'Programación IV' }]);
     expect(subjectSelect().disabled).toBe(true);
     expect(subjectField()).toContain('No pudimos cargar las materias.');
+  });
+
+  it('offers to read the subjects again after they failed', () => {
+    render({ courseBases: [], unavailable: true });
+    let retries = 0;
+    component.subjectsRetry.subscribe(() => retries++);
+
+    retryButton()!.click();
+
+    expect(retries).toBe(1);
+  });
+
+  it('offers no retry while the subjects are fine or the course is read only', () => {
+    render();
+    expect(retryButton()).toBeNull();
+
+    render({ courseBases: [], unavailable: true, readOnly: true });
+    expect(retryButton()).toBeNull();
+  });
+
+  it('says it is reading the subjects and waits for them', () => {
+    render({ courseBases: [], loading: true });
+
+    expect(subjectSelect().disabled).toBe(true);
+    expect(subjectField()).toContain('Buscando las materias…');
   });
 
   it('is enabled when there is another subject to pick', () => {
