@@ -31,8 +31,6 @@ export class ParticipantGroupsMenuComponent {
 
   /** Legacy rows only carry the group name, so it matches by id or by name. */
   protected isMember(group: CohortGroup): boolean {
-    return this.memberOf().some(
-      g => g.id === group.id || g.name === group.name || g.name === group.id || g.id === group.name,
-    );
+    return this.memberOf().some(g => g.id === group.id || g.name === group.name);
   }
 }

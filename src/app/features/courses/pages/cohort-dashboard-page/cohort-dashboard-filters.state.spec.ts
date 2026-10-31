@@ -93,6 +93,7 @@ describe('createCohortDashboardFilters', () => {
         to: '2026-06-01',
       });
       expect(routerMock.navigate).toHaveBeenCalledWith([], {
+        relativeTo: activatedRouteMock,
         queryParams: { from: '2026-04-01', to: '2026-06-01', student: 'student-new' },
         queryParamsHandling: 'merge',
         replaceUrl: true,
@@ -111,6 +112,7 @@ describe('createCohortDashboardFilters', () => {
         to: '2026-06-01',
       });
       expect(routerMock.navigate).toHaveBeenCalledWith([], {
+        relativeTo: activatedRouteMock,
         queryParams: { from: '2026-04-01', to: '2026-06-01', student: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
