@@ -35,8 +35,6 @@ import { fileURLToPath } from 'node:url';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sql-attempt-fixtures');
 const BASE = '/api/practical-challenge';
-/** Challenge of the QUERY attempts (`attempt-view.json`), the one the demo items belong to. */
-const SQL_DEMO_CHALLENGE_ID = 'c-sql-001';
 
 /** Seconds a rate-limited run has to wait: short, so the countdown can be watched. */
 const RETRY_AFTER_SECONDS = 10;
@@ -328,25 +326,4 @@ export function registerSqlAttemptMock(app, { requireSession }) {
       res.json(gradeOf(req.params.id, current));
     }),
   );
-
-  // The student's items in any course: one reserved for the SQL challenge, so the item bar of an
-  // open attempt has something to show. Open it with `?courseId=...&desafioId=c-sql-001`.
-  app.get('/api/accounting/courses/:courseId/accounts/me/items', (req, res) => {
-    if (!requireSession(req, res)) return;
-    res.json({
-      items: [
-        {
-          item_instance_id: 'sql-demo-shield',
-          item_name: 'Escudo',
-          item_type: 'SHIELD',
-          status: 'RESERVED',
-          created_datetime: '2026-10-20T12:00:00.000Z',
-          max_charges: 1,
-          remaining_uses: 1,
-          reserved_challenge_id: SQL_DEMO_CHALLENGE_ID,
-          consumed_challenge_id: null,
-        },
-      ],
-    });
-  });
 }

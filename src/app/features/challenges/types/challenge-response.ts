@@ -16,6 +16,11 @@ export interface StartAttemptResponse {
   attemptId: string;
   challengeId: string;
   status: string;
+  /**
+   * Items Accounting reserved for the attempt, new or resumed (Motor #407); empty when it
+   * reserved none, absent on a Motor that does not send them yet.
+   */
+  reservedItems?: { itemInstanceId: string; itemEffect: string | null }[];
 }
 
 /**

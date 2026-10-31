@@ -283,6 +283,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly opening = this.challengeAttempts.opening;
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
+  readonly entryItems = this.challengeAttempts.entryConfirmationItems;
   /** The student enters with the items the challenge reserves. */
   confirmEntry(): void {
     this.challengeAttempts.confirmEntry();

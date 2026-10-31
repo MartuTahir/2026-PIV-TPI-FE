@@ -3,12 +3,10 @@ import {
   ElementRef,
   Component,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
   signal,
-  untracked,
 } from '@angular/core';
 
 import {
@@ -25,6 +23,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
+import { itemArt } from '../../data-access/item-art';
 import {
   type AttemptEntry,
   type AttemptItem,
@@ -32,8 +31,6 @@ import {
   hideAttemptItems,
   isAttemptItemsHidden,
   readAttemptItems,
-  reservedFor,
-  saveAttemptItems,
   stateOf,
 } from '../../data-access/attempt-items';
 
@@ -48,9 +45,8 @@ const BAR_SPRITES = 4;
 let nextId = 0;
 
 /**
- * Which equipped items an attempt entered with, while it runs. The items come from the entry
- * question of the roadmap, or from Accounting when it says which challenge reserved them, and are
- * kept for the tab. Each one shows where it stands, read from the inventory; reserved, the normal
+ * Which equipped items an attempt entered with, while it runs. The items are the ones the Motor
+ * answered it reserved when the roadmap opened the attempt, kept for the tab. Each one shows where it stands, read from the inventory; reserved, the normal
  * state, gets no badge. Once the attempt has its result the line goes away: the summary of the
  * result tells what became of the items.
  *
@@ -121,7 +117,12 @@ let nextId = 0;
               <span class="sprites" aria-hidden="true">
                 @for (row of rows.slice(0, barSprites); track row.id) {
                   @if (row.art; as art) {
-                    <generic-item-icon [kind]="art.kind" [tier]="art.tier" [size]="18" />
+                    <generic-item-icon
+                      [kind]="art.kind"
+                      [tier]="art.tier"
+                      [variant]="art.variant ?? 'default'"
+                      [size]="18"
+                    />
                   }
                 }
               </span>
@@ -136,7 +137,12 @@ let nextId = 0;
             @for (row of rows; track row.id) {
               <li class="item">
                 @if (row.art; as art) {
-                  <generic-item-icon [kind]="art.kind" [tier]="art.tier" [size]="24" />
+                  <generic-item-icon
+                    [kind]="art.kind"
+                    [tier]="art.tier"
+                    [variant]="art.variant ?? 'default'"
+                    [size]="24"
+                  />
                 }
                 <span>{{ row.name }}</span>
                 @if (row.outcome; as outcome) {
@@ -174,12 +180,6 @@ export class AttemptItemsComponent {
   readonly attemptId = input.required<string>();
   /** True once the attempt has its result: the summary of the result takes over, the line goes. */
   readonly settled = input(false);
-  /**
-   * True once the page knows the attempt is still being answered. Only then are the items
-   * Accounting reserved for the challenge taken as the ones it entered with: read before the grade
-   * of a finished attempt arrives, they could be another attempt's reservation.
-   */
-  readonly open = input(false);
 
   private readonly accounting = inject(AccountingApiService);
   private readonly i18n = inject(I18nPort);
@@ -210,28 +210,6 @@ export class AttemptItemsComponent {
   protected readonly expanded = signal(false);
   protected readonly confirmingHide = signal(false);
 
-  constructor() {
-    // Without the entry of the roadmap, Accounting can still name what it reserved for the
-    // challenge while the attempt is open: it is kept for the tab.
-    effect(() => {
-      const inventory = this.items.hasValue() ? this.items.value() : undefined;
-      const challengeId = this.challenge();
-      if (!inventory || !challengeId || this.settled() || !this.open()) return;
-      untracked(() => {
-        if (this.entered()) return;
-        const reserved = reservedFor(inventory.items ?? [], challengeId);
-        if (reserved.length === 0) return;
-        const entry: AttemptEntry = {
-          items: reserved,
-          courseId: this.course() ?? undefined,
-          challengeId,
-        };
-        this.entered.set(entry);
-        saveAttemptItems(this.attemptId(), entry);
-      });
-    });
-  }
-
   /**
    * The rows to show, or null while there is nothing to tell: the attempt used no items, or it
    * already has its result. The entry kept on the roadmap is drawn at once; the state of each item
@@ -243,7 +221,23 @@ export class AttemptItemsComponent {
     if (!entered?.length) return null;
     const loaded = this.items.hasValue();
     const inventory = loaded ? (this.items.value()?.items ?? []) : [];
-    return entered.map(item => ({ ...item, outcome: loaded ? stateOf(item, inventory) : null }));
+    return entered.map(item => {
+      // A resumed attempt keeps the instances the Motor reserved, without their name or sprite.
+      const unit = inventory.find(owned => owned.itemInstanceId === item.id);
+      return {
+        ...item,
+        name: item.name !== '' ? item.name : (unit?.itemName ?? ''),
+        art:
+          item.art ??
+          (unit
+            ? itemArt(unit.itemType, unit.maxCharges, {
+                shape: unit.iconShape,
+                variant: unit.iconVariant,
+              })
+            : undefined),
+        outcome: loaded ? stateOf(item, inventory) : null,
+      };
+    });
   });
 
   protected readonly notTaken = computed(

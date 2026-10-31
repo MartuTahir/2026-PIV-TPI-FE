@@ -30,6 +30,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   let clearLocalSession: ReturnType<typeof vi.fn>;
   let currentUserSignal: WritableSignal<{ id: string } | null>;
   let entryItems: ReturnType<typeof vi.fn>;
+  let hasOpenAttempt: ReturnType<typeof vi.fn>;
 
   const command: OpenAttemptCommand = {
     courseId: 'c-1',
@@ -48,6 +49,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     clearLocalSession = vi.fn();
     currentUserSignal = signal<{ id: string } | null>({ id: 'stu-1' });
     entryItems = vi.fn().mockReturnValue(of([]));
+    hasOpenAttempt = vi.fn().mockReturnValue(of(false));
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -62,7 +64,10 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
         { provide: Router, useValue: { navigate } },
         { provide: Location, useValue: { back: locationBack } },
-        { provide: ChallengeEntryItemsService, useValue: { forChallenge: entryItems } },
+        {
+          provide: ChallengeEntryItemsService,
+          useValue: { forChallenge: entryItems, hasOpenAttempt },
+        },
       ],
     });
 
@@ -158,6 +163,84 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         challengeId: 'chal-1',
       });
       sessionStorage.clear();
+    });
+
+    it('keeps the items the Motor reserved, not the ones the student was shown', () => {
+      const potion: EntryItem = { ...shield, itemInstanceId: 'inst-2', itemName: 'Poción' };
+      entryItems.mockReturnValue(of([shield, potion]));
+      service.open(command);
+
+      service.confirmEntry();
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush({
+        attempt_id: 'att-7',
+        challenge_id: 'chal-1',
+        status: 'STARTED',
+        reserved_items: [{ item_instance_id: 'inst-2', item_effect: 'BOOST_XP' }],
+      });
+
+      expect(readAttemptItems('att-7')?.items).toEqual([
+        { id: 'inst-2', name: 'Poción', art: { kind: 'shield', tier: 1 } },
+      ]);
+      sessionStorage.clear();
+    });
+
+    it('keeps nothing when the Motor reserved no item', () => {
+      entryItems.mockReturnValue(of([shield]));
+      service.open(command);
+
+      service.confirmEntry();
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush({
+        attempt_id: 'att-7',
+        challenge_id: 'chal-1',
+        status: 'STARTED',
+        reserved_items: [],
+      });
+
+      expect(readAttemptItems('att-7')).toBeNull();
+    });
+
+    it('resumes an open attempt without asking, keeping what the Motor reserved then', () => {
+      entryItems.mockReturnValue(of([shield]));
+      hasOpenAttempt.mockReturnValue(of(true));
+
+      service.open(command);
+
+      expect(hasOpenAttempt).toHaveBeenCalledWith('c-1', 'chal-1');
+      expect(service.entryConfirmation()).toBeNull();
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush({
+        attempt_id: 'att-7',
+        challenge_id: 'chal-1',
+        status: 'STARTED',
+        reserved_items: [{ item_instance_id: 'inst-9', item_effect: 'ABSORB_FAILURE' }],
+      });
+
+      // Not the equipped shield the student would have been shown: the one reserved before.
+      expect(readAttemptItems('att-7')?.items).toEqual([{ id: 'inst-9', name: '' }]);
+      sessionStorage.clear();
+    });
+
+    it('passes on that the items could not be read, instead of saying there are none', () => {
+      entryItems.mockReturnValue(of(null));
+
+      service.open(theoretical);
+
+      expect(service.entryConfirmation()).toEqual({ command: theoretical, items: null });
+      expect(service.entryConfirmationItems()).toBeNull();
     });
 
     it('asks for nothing when the student cancels, and a new click asks again', () => {

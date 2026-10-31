@@ -1,5 +1,5 @@
 import type { BackendInventoryItem } from './accounting-http/backend-accounting.dto';
-import { type ItemArt, itemArt } from './item-art';
+import type { ItemArt } from './item-art';
 
 /** An item instance an attempt entered with. */
 export interface AttemptItem {
@@ -16,23 +16,9 @@ const STORAGE_PREFIX = 'educa_attempt_items:';
 const HIDDEN_PREFIX = 'educa_attempt_items_hidden:';
 
 /**
- * Items Accounting says it reserved for this challenge. Empty while Accounting does not send
- * `reservedChallengeId`: a reservation left over from another attempt must not pass for this one.
- * @param items every instance of the student in the course
- * @param challengeId challenge of the attempt
- */
-export function reservedFor(
-  items: readonly BackendInventoryItem[],
-  challengeId: string,
-): AttemptItem[] {
-  return items
-    .filter(item => item.status === 'RESERVED' && item.reservedChallengeId === challengeId)
-    .map(toAttemptItem);
-}
-
-/**
  * Where an entry item stands while the attempt runs: the Motor reserved it, or the challenge did
- * not take it (its policy accepts fewer items, or the reservation is not visible yet).
+ * not take it (its policy accepts fewer items, or the reservation is not visible yet). An
+ * instance is reserved for one attempt at a time, so a reserved entry item is this attempt's.
  */
 export function stateOf(
   item: AttemptItem,
@@ -99,14 +85,6 @@ export function hideAttemptItems(attemptId: string): void {
   } catch {
     // Without storage the box is closed only until the page is opened again.
   }
-}
-
-function toAttemptItem(item: BackendInventoryItem): AttemptItem {
-  return {
-    id: item.itemInstanceId,
-    name: item.itemName,
-    art: itemArt(item.itemType, item.maxCharges),
-  };
 }
 
 function isAttemptItem(value: unknown): value is AttemptItem {

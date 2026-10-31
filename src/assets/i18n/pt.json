@@ -23304,6 +23304,9 @@
     "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
     "confirm": "Entrar com os itens",
     "cancel": "Agora não",
+    "unknown": {
+      "message": "Não conseguimos ver seus itens equipados. Se algum servir neste desafio, ele é reservado mesmo assim ao entrar e gasto conforme o resultado."
+    },
     "noItems": {
       "title": "Entrar no desafio?",
       "message": "Você não tem itens equipados que sirvam neste desafio, então entra sem itens.",

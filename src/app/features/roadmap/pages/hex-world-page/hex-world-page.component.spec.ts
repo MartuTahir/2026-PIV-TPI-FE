@@ -371,6 +371,7 @@ describe('PlayComponent', () => {
             open: vi.fn(),
             isLocked: (): boolean => opening(),
             entryConfirmation: signal(null),
+            entryConfirmationItems: signal([]),
             confirmEntry: vi.fn(),
             cancelEntry: vi.fn(),
           },
@@ -437,7 +438,10 @@ describe('PlayComponent', () => {
           // No equipped items: the attempt opens without the entry question.
           {
             provide: ChallengeEntryItemsService,
-            useValue: { forChallenge: (): Observable<never[]> => of([]) },
+            useValue: {
+              forChallenge: (): Observable<never[]> => of([]),
+              hasOpenAttempt: (): Observable<boolean> => of(false),
+            },
           },
           {
             provide: AuthService,

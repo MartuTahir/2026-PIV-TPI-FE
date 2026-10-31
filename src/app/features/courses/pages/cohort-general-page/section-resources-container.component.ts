@@ -146,6 +146,7 @@ export class SectionResourcesContainerComponent {
   readonly opening = this.attempts.opening;
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.attempts.entryConfirmation;
+  readonly entryItems = this.attempts.entryConfirmationItems;
   /** The student enters with the items the challenge reserves. */
   confirmEntry(): void {
     this.attempts.confirmEntry();

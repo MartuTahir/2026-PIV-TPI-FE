@@ -890,7 +890,7 @@
 
 <app-challenge-entry-confirm
   [open]="entryConfirmation() !== null"
-  [items]="entryConfirmation()?.items ?? []"
+  [items]="entryItems()"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

@@ -53,11 +53,6 @@ export interface BackendInventoryItem {
   iconShape?: number | null;
   /** Icon colour the professor chose in Mercado, one of the `GenericItemIcon` variants. */
   iconVariant?: string | null;
-  // Proposed to Accounting for the entry confirmation; absent until it sends them.
-  /** Challenge the instance is reserved for, while it is RESERVED. */
-  reservedChallengeId?: string | null;
-  /** Challenge that consumed the instance, once it is CONSUMED. */
-  consumedChallengeId?: string | null;
 }
 
 /** Inventory of one student in one course (`InventoryResponse`). */

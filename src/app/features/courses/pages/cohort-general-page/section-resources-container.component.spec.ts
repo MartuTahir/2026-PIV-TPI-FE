@@ -106,6 +106,7 @@ describe('SectionResourcesContainerComponent', () => {
             open: vi.fn(),
             isLocked: (): boolean => attemptOpening(),
             entryConfirmation,
+            entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
             confirmEntry,
             cancelEntry,
           },
@@ -906,7 +907,10 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
         // No equipped items: the attempt opens without the entry question.
         {
           provide: ChallengeEntryItemsService,
-          useValue: { forChallenge: (): Observable<never[]> => of([]) },
+          useValue: {
+            forChallenge: (): Observable<never[]> => of([]),
+            hasOpenAttempt: (): Observable<boolean> => of(false),
+          },
         },
         {
           provide: AuthService,

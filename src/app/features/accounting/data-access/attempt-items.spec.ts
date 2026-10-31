@@ -5,7 +5,6 @@ import {
   hideAttemptItems,
   isAttemptItemsHidden,
   readAttemptItems,
-  reservedFor,
   saveAttemptItems,
   stateOf,
 } from './attempt-items';
@@ -27,19 +26,6 @@ function unit(
 
 describe('attempt items', () => {
   afterEach(() => sessionStorage.clear());
-
-  it('names only the units Accounting says it reserved for the challenge', () => {
-    const items = [
-      unit('a', 'RESERVED', { reservedChallengeId: 'chal-1' }),
-      unit('b', 'RESERVED', { reservedChallengeId: 'chal-2' }),
-      unit('c', 'RESERVED'),
-      unit('d', 'EQUIPPED'),
-    ];
-
-    expect(reservedFor(items, 'chal-1')).toEqual([
-      { id: 'a', name: 'Item a', art: { kind: 'shield', tier: 1 } },
-    ]);
-  });
 
   it('tells whether the Motor took each confirmed item while the attempt runs', () => {
     const items = [unit('a', 'RESERVED'), unit('b', 'EQUIPPED')];

@@ -23411,6 +23411,9 @@
     "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
     "confirm": "Enter with the items",
     "cancel": "Not now",
+    "unknown": {
+      "message": "We could not see your equipped items. If one of them works in this challenge, it is still reserved when you enter and spent by the result."
+    },
     "noItems": {
       "title": "Enter the challenge?",
       "message": "You have no equipped items that work in this challenge, so you enter without items.",

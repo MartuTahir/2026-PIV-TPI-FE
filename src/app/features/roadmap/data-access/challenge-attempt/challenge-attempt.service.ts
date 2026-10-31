@@ -1,8 +1,19 @@
 import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { EMPTY, Observable, catchError, finalize, map, of, switchMap, tap, timeout } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  finalize,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  tap,
+  timeout,
+} from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
@@ -35,7 +46,8 @@ import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.s
 /** An attempt waiting for the student to confirm entering with the items it would reserve. */
 export interface EntryConfirmation {
   command: OpenAttemptCommand;
-  items: EntryItem[];
+  /** The items the challenge would reserve; null when the inventory could not be read. */
+  items: EntryItem[] | null;
 }
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
@@ -181,6 +193,11 @@ export class ChallengeAttemptService {
    * opened it shows the question and answers with {@link confirmEntry} or {@link cancelEntry}.
    */
   readonly entryConfirmation = this._entryConfirmation.asReadonly();
+  /** The items the open question names: none while nothing is asked, null if they could not be read. */
+  readonly entryConfirmationItems = computed(() => {
+    const pending = this._entryConfirmation();
+    return pending ? pending.items : [];
+  });
   /**
    * True once the student left the preparing screen: the attempt is then announced, not opened.
    * A signal so the controls can tell a request they may re-enter from one they must not repeat.
@@ -239,7 +256,8 @@ export class ChallengeAttemptService {
    * Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. The student is asked
    * first ({@link entryConfirmation}), naming the equipped items the challenge would reserve: the
    * Motor reserves them on creation and they are spent by the result, so nothing is created, and
-   * no item put in play, until the student confirms.
+   * no item put in play, until the student confirms. An attempt already open is resumed without
+   * asking: the Motor keeps the items it reserved the first time.
    */
   open(command: OpenAttemptCommand): void {
     if (this._opening() || this.reattaching) {
@@ -253,10 +271,15 @@ export class ChallengeAttemptService {
       return;
     }
     this._checkingEntry.set(true);
-    this.entryItems
-      .forChallenge(command.courseId, command.nodeType)
+    forkJoin({
+      items: this.entryItems.forChallenge(command.courseId, command.nodeType),
+      resuming: this.entryItems.hasOpenAttempt(command.courseId, command.challengeId),
+    })
       .pipe(finalize(() => this._checkingEntry.set(false)))
-      .subscribe(items => this._entryConfirmation.set({ command, items }));
+      .subscribe(({ items, resuming }) => {
+        if (resuming) this.begin(command, studentId);
+        else this._entryConfirmation.set({ command, items });
+      });
   }
 
   /** The student agreed to enter with the items: the attempt is asked for now. */
@@ -269,7 +292,7 @@ export class ChallengeAttemptService {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
-    this.begin(pending.command, studentId, pending.items);
+    this.begin(pending.command, studentId, pending.items ?? []);
   }
 
   /** The student did not want to enter with the items: nothing is asked for and nothing reserved. */
@@ -327,20 +350,24 @@ export class ChallengeAttemptService {
   }
 
   /**
-   * Keeps for the attempt's screen the items the student agreed to enter with. A resumed attempt
-   * keeps what it entered with the first time.
+   * Keeps for the attempt's screen the items it entered with. The Motor answers the ones
+   * Accounting reserved for this attempt, new or resumed (`reserved_items`); the confirmed items
+   * only give them their name and sprite, and the screen reads the rest from the inventory. An
+   * older Motor that does not answer them leaves the items the student confirmed.
    */
   private keepEntryItems(
     attempt: StartAttemptResponse,
     courseId: string,
-    items: readonly EntryItem[],
+    confirmed: readonly EntryItem[],
   ): void {
-    if (items.length === 0 || readAttemptItems(attempt.attemptId)) return;
-    saveAttemptItems(attempt.attemptId, {
-      items: items.map(item => ({ id: item.itemInstanceId, name: item.itemName, art: item.art })),
-      courseId,
-      challengeId: attempt.challengeId,
+    const reserved = attempt.reservedItems;
+    if (reserved === undefined && readAttemptItems(attempt.attemptId)) return;
+    const items = (reserved ?? confirmed).map(item => {
+      const known = confirmed.find(entry => entry.itemInstanceId === item.itemInstanceId);
+      return { id: item.itemInstanceId, name: known?.itemName ?? '', art: known?.art };
     });
+    if (items.length === 0) return;
+    saveAttemptItems(attempt.attemptId, { items, courseId, challengeId: attempt.challengeId });
   }
 
   private setPending(

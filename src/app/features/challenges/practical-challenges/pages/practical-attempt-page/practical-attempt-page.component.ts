@@ -155,7 +155,6 @@ interface CodeSegment {
         [challengeId]="entryChallengeId"
         [attemptId]="id"
         [settled]="settled()"
-        [open]="view()?.status === 'IN_PROGRESS'"
       />
     }
     @if (attemptResource.error()) {
