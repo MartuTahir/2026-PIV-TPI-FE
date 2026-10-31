@@ -573,6 +573,8 @@ export class RoadmapStore {
    *
    * @param options.quiet the editor syncs on its own when it opens: no success toast, and a 404
    *   (sync turned off or no units in Courses yet) is not an error, there was just nothing to do.
+   * @param onDone runs once the sync answered and the roadmap is in memory, so the caller can look
+   *   up a section it just created in Courses. It never runs when the sync is skipped or fails.
    */
   syncSections(
     options: {
@@ -910,6 +912,19 @@ export class RoadmapStore {
   }
 
   removeSection(sectionId: string, onOk: () => void = noop, onError: () => void = noop): void {
+    // The unit takes its nodes with it: deleting it cannot remove the last recovery node either.
+    const removed = this.sectionById(sectionId)?.activities ?? [];
+    const recoveries = withSubsections(this.sections())
+      .flatMap(section => section.activities)
+      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+    const keepsOne = recoveries.some(
+      recovery => !removed.some(activity => activity.id === recovery.id),
+    );
+    if (removed.some(activity => activity.livesPolicy === 'RECOVERY') && !keepsOne) {
+      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
+      onError();
+      return;
+    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeSection(courseCohortId, sectionId).subscribe({
@@ -1163,9 +1178,9 @@ export class RoadmapStore {
           }
           // The AI flag has its own endpoint; a backend that does not offer it yet must not undo
           // the node that was just created.
-          if (dto.usesAi) {
+          if (dto.usesAi !== undefined) {
             rules.push(
-              this.port.updateAiUsage(courseCohortId, created.id, true).pipe(
+              this.port.updateAiUsage(courseCohortId, created.id, dto.usesAi).pipe(
                 map((): unknown => undefined),
                 catchError((err: unknown) => {
                   this.feedback.error(
@@ -1219,6 +1234,12 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: () => void = noop,
   ): void {
+    // The last recovery node cannot stop being one: the course would lose its only way back.
+    if (this.isLastRecoveryNode(activityId) && dto.livesPolicy !== 'RECOVERY') {
+      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
+      onError();
+      return;
+    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
@@ -1248,12 +1269,48 @@ export class RoadmapStore {
     });
   }
 
+  /**
+   * Whether this node is the only recovery one of the roadmap. Removing it or turning it into
+   * something else would leave a student without lives with no way back, so both are refused.
+   */
+  isLastRecoveryNode(activityId: string): boolean {
+    // Same rule as `recoveryNodeOf`: only a recovery node that can be taken counts.
+    const recoveries = withSubsections(this.sections())
+      .flatMap(section => section.activities)
+      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+    return recoveries.length === 1 && recoveries[0]?.id === activityId;
+  }
+
+  /**
+   * Top-level units without a recovery node that can be taken. The rule is per unit, so every
+   * unit gives a student without lives a way back; a roadmap still loading, empty or archived has
+   * nothing to warn about.
+   */
+  readonly sectionsMissingRecovery = computed<readonly Section[]>(() => {
+    const roadmap = this.roadmap();
+    if (!roadmap || roadmap.archived || roadmap.sections.length === 0) return [];
+    return this.sections().filter(
+      section =>
+        !section.activities.some(
+          activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId,
+        ),
+    );
+  });
+
+  /** Whether the open roadmap still owes the teacher a recovery node in some unit. */
+  readonly needsRecoveryNode = computed(() => this.sectionsMissingRecovery().length > 0);
+
   removeActivity(
     sectionId: string,
     activityId: string,
     onOk: () => void = noop,
     onError: (error: unknown) => void = noop,
   ): void {
+    if (this.isLastRecoveryNode(activityId)) {
+      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
+      onError(new Error('roadmap.last-recovery-node'));
+      return;
+    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeActivity(courseCohortId, sectionId, activityId).subscribe({
@@ -1780,7 +1837,7 @@ export class RoadmapStore {
    */
   updateAiUsage(
     nodeId: string,
-    usesAi: boolean,
+    usesAi: boolean | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {

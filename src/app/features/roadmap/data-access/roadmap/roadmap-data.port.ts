@@ -199,7 +199,7 @@ export abstract class RoadmapDataPort {
   abstract updateAiUsage(
     courseCohortId: string,
     nodeId: string,
-    usesAi: boolean,
+    usesAi: boolean | null,
   ): Observable<Activity>;
 
   /** Effects of the items the challenge allows; empty means none. */

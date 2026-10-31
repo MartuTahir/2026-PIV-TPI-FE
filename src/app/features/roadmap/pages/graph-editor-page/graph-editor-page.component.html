@@ -887,6 +887,9 @@
       [canCreateChallenge]="canAuthorChallenges()"
       [challengeAuthoring]="challengeAuthoring()"
       [challengePool]="challengePoolStore.catalog()"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [materialsOf]="materialsOf"
       [aiEnabled]="false"
       [courseCohortId]="courseCohortId()"
@@ -943,6 +946,9 @@
     [courseCohortId]="courseCohortId()"
     [courseSectionId]="store.sectionById(owner()?.unitId ?? '')?.courseSectionId"
     [challengePool]="challengePoolStore.catalog()"
+    [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+    [maxRetries]="courseParameters.maxRetries()"
+    [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
     [hideNodeType]="
       !changingNode() &&
       (node.type === 'theoretical-challenge' || node.type === 'practical-challenge')

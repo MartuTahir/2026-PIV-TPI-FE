@@ -20,6 +20,7 @@ export const CREATABLE_NODE_TYPES: readonly NodeType[] = [
   'theory',
   'theoretical-challenge',
   'practical-challenge',
+  'boss',
 ];
 
 /**

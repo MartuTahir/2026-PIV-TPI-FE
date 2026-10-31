@@ -48,7 +48,7 @@ export type BackendIconKey =
   | 'GENERIC_SKULL';
 
 /** Difficulty as the backend stores it (T-41.2; XP is computed by the Motor). */
-export type BackendDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+export type BackendDifficulty = string;
 
 /** External material type as the backend stores it (T-41.2, lowercase wire). */
 export type BackendResourceType = 'pdf' | 'video' | 'ppt';
@@ -99,8 +99,16 @@ export interface BackendNodeResponse {
   allowedRetries?: number | null;
   /** Time limit of the node's challenge in minutes (`time_limit_minutes`); null or absent means none. */
   timeLimitMinutes?: number | null;
-  /** Whether the node uses the platform AI (`uses_ai`); absent means off. */
+  /**
+   * Whether the node uses the platform AI (`uses_ai`). `null` (or absent) means the node sets no
+   * override: the decision goes back to the challenge and the cohort.
+   */
   usesAi?: boolean | null;
+  /**
+   * Assistants the node asks for (`ai_roles`): `TUTOR`, `CORRECTOR` or both. `null` means no
+   * override (the challenge's own); an empty list means none.
+   */
+  aiRoles?: string[] | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -196,6 +204,8 @@ export interface BackendNodeRequest {
   allowedRetries?: number | null;
   /** Time limit of the node's challenge in minutes; null clears the saved limit. */
   timeLimitMinutes?: number | null;
+  /** Assistants of the node; null gives the challenge's own back, [] allows none. */
+  aiRoles?: string[] | null;
 }
 
 /**
@@ -235,9 +245,12 @@ export interface BackendAvailabilityRequest {
   available: boolean;
 }
 
-/** Body for `PATCH /nodes/{nodeId}/ai`: whether the node uses the platform AI (`uses_ai`). */
+/**
+ * Body for `PATCH /nodes/{nodeId}/ai`: whether the node uses the platform AI (`uses_ai`).
+ * `null` is «no override»: the node stops deciding and the challenge and the cohort decide.
+ */
 export interface BackendAiUsageRequest {
-  usesAi: boolean;
+  usesAi: boolean | null;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */

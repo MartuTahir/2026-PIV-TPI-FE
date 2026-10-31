@@ -72,6 +72,7 @@ import {
 import { roadmapsVisibleToGroup } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import {
   NodeDraftStorage,
   type NodeWizardDraft,
@@ -383,6 +384,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly contentUploadError = signal<string | null>(null);
   readonly uploadedContent = signal<CourseContent | null>(null);
   readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Effective PAR-01/PAR-13/PAR-20 of the cohort, handed to the node editors. */
+  readonly courseParameters = inject(CourseParametersStore);
+  /** The pool is only read once an editor that offers challenges opens. */
+  private readonly enablePoolOnEditor = effect(() => {
+    if (this.creationContext() || this.editingNode()) {
+      untracked(() => this.challengePoolStore.enable());
+    }
+  });
   private readonly itemCatalog = inject(CatalogManageService).catalogResource(
     () => this.store.courseCohortId() ?? undefined,
   );

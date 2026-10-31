@@ -801,6 +801,8 @@ describe('roadmap-mapper', () => {
       expect(toNodeBlockReason(undefined)).toBeUndefined();
       expect(toNodeBlockReason(null)).toBeUndefined();
       expect(toNodeBlockReason('no_lives')).toBe('no_lives');
+      // The recovery challenge is refused while the student still has lives.
+      expect(toNodeBlockReason('lives_available')).toBe('lives_available');
       // HT-31 T-31.1: a source that does not answer is a reason of its own, not `unknown`.
       expect(toNodeBlockReason('origin_unavailable')).toBe('origin_unavailable');
       // HT-32 T-32.1: the Motor archived the challenge; also its own reason.

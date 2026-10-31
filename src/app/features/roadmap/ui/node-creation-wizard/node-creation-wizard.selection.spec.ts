@@ -52,6 +52,7 @@ describe('node creation wizard: unit boundaries (HU-64)', () => {
       'theory',
       'theoretical-challenge',
       'practical-challenge',
+      'boss',
     ]);
     for (const type of CREATABLE_NODE_TYPES) {
       expect(isCreatableNodeType(type)).toBe(true);

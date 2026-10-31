@@ -1225,7 +1225,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         ? (previous?.challengeId ?? `desafio-ext-${Date.now().toString(36)}`)
         : undefined,
       description: dto.description?.trim() ? dto.description.trim() : undefined,
-      difficulty: isChallenge ? (dto.difficulty ?? 'BASIC') : undefined,
+      difficulty: isChallenge ? (dto.difficulty ?? 'easy') : undefined,
       resourceUrl: isTheory && dto.resourceUrl?.trim() ? dto.resourceUrl.trim() : undefined,
       resourceType: isTheory ? (dto.resourceType ?? 'pdf') : undefined,
       livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,

@@ -14,6 +14,7 @@ import { LANGUAGE_REGISTRY } from './language-registry';
 export enum ProgrammingLanguage {
   Java = 'JAVA',
   JavaScript = 'JAVASCRIPT',
+  CSharp = 'CSHARP',
   /** Language of the SQL query challenges, and of nothing else. */
   Sql = 'SQL',
 }
