@@ -191,6 +191,8 @@ export class CohortGradeBreakdownComponent {
   readonly columns = input<GradebookColumn[]>([]);
   readonly cohortId = input<string>();
   readonly studentView = input(false);
+  /** Whether the session may enter the manual correction queue this breakdown links to. */
+  readonly canCorrect = input(false);
   /** Cards view of the gradebook: the breakdown keeps the same vertical list there. */
   readonly cards = input(false);
   /** Challenge requested by the route (a deep link), highlighted instead of collapsed. */
