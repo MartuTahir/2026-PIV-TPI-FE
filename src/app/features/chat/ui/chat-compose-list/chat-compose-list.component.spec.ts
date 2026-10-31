@@ -65,6 +65,51 @@ describe('ChatComposeListComponent', () => {
     expect(written).toHaveBeenCalledWith(PEOPLE[0]);
   });
 
+  it('tells what to do before anybody is marked', () => {
+    expect(element().querySelector('.compose-hint')?.textContent).toContain(
+      'Seleccioná a las personas',
+    );
+    expect(element().querySelector('.compose-selected')).toBeNull();
+  });
+
+  it('lists the people marked apart, by name, and counts them', () => {
+    const boxes = element().querySelectorAll<HTMLInputElement>(
+      '.compose-row input[type="checkbox"]',
+    );
+    boxes[0].click();
+    boxes[1].click();
+    fixture.detectChanges();
+
+    const chips = Array.from(element().querySelectorAll('.compose-chip-name')).map(chip =>
+      chip.textContent?.trim(),
+    );
+    expect(chips).toEqual(['Ana Gómez', 'Luis Paz']);
+    expect(element().querySelector('.compose-selected-title')?.textContent).toContain('2');
+  });
+
+  it('keeps a marked person listed after the search no longer returns them', () => {
+    element().querySelector<HTMLInputElement>('.compose-row input[type="checkbox"]')?.click();
+    fixture.componentRef.setInput('people', [PEOPLE[1]]);
+    fixture.detectChanges();
+
+    const chips = Array.from(element().querySelectorAll('.compose-chip-name')).map(chip =>
+      chip.textContent?.trim(),
+    );
+    expect(chips).toEqual(['Ana Gómez']);
+  });
+
+  it('takes a person off the group with the button of their chip', () => {
+    element().querySelector<HTMLInputElement>('.compose-row input[type="checkbox"]')?.click();
+    fixture.detectChanges();
+
+    element().querySelector<HTMLButtonElement>('.compose-chip-remove button')?.click();
+    fixture.detectChanges();
+
+    expect(element().querySelector('.compose-selected')).toBeNull();
+    const box = element().querySelector<HTMLInputElement>('.compose-row input[type="checkbox"]');
+    expect(box?.checked).toBe(false);
+  });
+
   it('keeps who was marked when the list changes to the result of another search', () => {
     const created = vi.fn();
     fixture.componentInstance.create.subscribe(created);

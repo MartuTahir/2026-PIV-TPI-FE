@@ -64,6 +64,7 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 
 /**
  * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
@@ -118,6 +119,7 @@ interface CodeSegment {
   host: { '[attr.data-editor-viewport]': 'view() && !isSql() ? "" : null' },
   imports: [
     AttemptEntryComponent,
+    GradeReviewNoticeComponent,
     CdkDrag,
     CdkDropList,
     CodeLinePickerComponent,
@@ -141,6 +143,7 @@ interface CodeSegment {
       [title]="'inlineAttempt.loading' | t"
       [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
     />
+    <tpi-grade-review-notice [attemptId]="attemptId()" />
     @if (attemptResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>

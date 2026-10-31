@@ -15,6 +15,7 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericPageLoading,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -37,6 +38,7 @@ import {
   marketErrorMessage,
   marketProblemOf,
 } from '../../data-access/market-api-error';
+import { AuctionBidsTableComponent } from '../../ui/auction-bids-table/auction-bids-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
@@ -92,6 +94,8 @@ function isPendingBidsConflict(error: unknown): boolean {
     GenericIcon,
     GenericItemIcon,
     GenericPageLoading,
+    GenericSkeleton,
+    AuctionBidsTableComponent,
     BackLinkComponent,
     ManageForbiddenStateComponent,
     RouterLink,
@@ -276,6 +280,30 @@ function isPendingBidsConflict(error: unknown): boolean {
               }
             </div>
           </generic-card>
+
+          <!-- Who bid, how much and when, newest first. -->
+          <generic-card class="bids-card">
+            <section class="bids" aria-labelledby="auction-bids-title">
+              <h2 id="auction-bids-title" class="section-title">
+                {{ 'marketplace.professor.auctions.bids.title' | t }}
+              </h2>
+              @if (bids.error()) {
+                <generic-callout
+                  tone="danger"
+                  [title]="'marketplace.professor.auctions.bids.error' | t"
+                  [live]="false"
+                >
+                  <generic-button variant="ghost" size="sm" (click)="bids.reload()">
+                    {{ 'marketplace.professor.auctions.bids.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              } @else if (bids.isLoading() && !bids.hasValue()) {
+                <generic-skeleton variant="text" [lines]="3" />
+              } @else {
+                <app-auction-bids-table [bids]="bids.value()?.content ?? []" />
+              }
+            </section>
+          </generic-card>
         }
       </section>
 
@@ -323,6 +351,11 @@ export class AuctionDetailManagePageComponent {
   private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
   readonly detail = this.service.detail(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    () => this.auctionId(),
+  );
+
+  readonly bids = this.service.bids(
     () => (this.canEdit() ? this.courseId() : undefined),
     () => this.auctionId(),
   );
@@ -499,6 +532,7 @@ export class AuctionDetailManagePageComponent {
             ),
           );
           this.detail.reload();
+          this.bids.reload();
         },
         error: (error: unknown) => {
           this.busy.set(false);
@@ -513,6 +547,7 @@ export class AuctionDetailManagePageComponent {
             }
             this.toast.error(this.i18n.t('marketplace.professor.auctions.toasts.closeConflict'));
             this.detail.reload();
+            this.bids.reload();
             return;
           }
           this.toast.error(
@@ -552,6 +587,7 @@ export class AuctionDetailManagePageComponent {
             ),
           );
           this.detail.reload();
+          this.bids.reload();
         },
         error: (error: unknown) => {
           this.busy.set(false);

@@ -699,6 +699,53 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().canSaveChanges()).toBe(false);
   });
 
+  it('uses the refactoring rubric metadata for a refactoring plan', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([
+      {
+        ...JAVA_LANGUAGE,
+        refactoring: {
+          applicableDimensions: ['correctness', 'complexity', 'style'],
+          availableStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+          defaultStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+        },
+      },
+    ]);
+    render(stateOf(documentOf([item('correctness', 100)])));
+    fixture.componentRef.setInput('challengeType', 'REFACTORING');
+    fixture.detectChanges();
+
+    expect(
+      tab()
+        .dimensionChoices()
+        .filter(choice => choice.value === 'COMPLEXITY' || choice.value === 'STYLE')
+        .map(choice => choice.blocked),
+    ).toEqual([null, null]);
+  });
+
+  it('keeps static dimensions blocked for an algorithms plan', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([
+      {
+        ...JAVA_LANGUAGE,
+        applicableDimensions: ['correctness'],
+        refactoring: {
+          applicableDimensions: ['correctness', 'complexity', 'style'],
+          availableStyleChecks: ['NAMING'],
+          defaultStyleChecks: ['NAMING'],
+        },
+      },
+    ]);
+    render(stateOf(documentOf([item('correctness', 100)])));
+
+    expect(
+      tab()
+        .dimensionChoices()
+        .filter(choice => choice.value === 'COMPLEXITY' || choice.value === 'STYLE')
+        .map(choice => choice.blocked),
+    ).toEqual(['notApplicable', 'notApplicable']);
+  });
+
   it('offers a criterion the language cannot grade disabled, with its reason', () => {
     service['catalog'].mockReturnValue(resource(catalog));
     render(stateOf(documentOf([item('correctness', 100)])));

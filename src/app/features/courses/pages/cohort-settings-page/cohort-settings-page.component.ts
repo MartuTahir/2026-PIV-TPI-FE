@@ -65,15 +65,14 @@ import {
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
-/** Whether an activation requirement is met, still being checked, or could not be checked. */
-type RequirementState = 'met' | 'unmet' | 'checking' | 'unknown';
+/** Whether an activation requirement is met or still being checked. */
+type RequirementState = 'met' | 'unmet' | 'checking';
 
 /** Icon tone of each requirement state. */
 const REQUIREMENT_TONES: Readonly<Record<RequirementState, GenericStatusTone>> = {
   met: 'success',
   unmet: 'danger',
   checking: 'info',
-  unknown: 'info',
 };
 
 /** i18n key of a failure to start the GitHub App installation. */
@@ -235,12 +234,8 @@ function deleteCohortErrorKey(status: number): string {
             (itemSelect)="onHeaderAction($event)"
           />
         </ng-container>
-        @if (isDraft()) {
-          @if (!canActivate()) {
-            <p class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</p>
-          } @else if (hasUnsavedChanges()) {
-            <p class="action-hint">{{ 'courses.settings.activateUnsaved' | t }}</p>
-          }
+        @if (isDraft() && !canActivate()) {
+          <p class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</p>
         }
       </app-course-tab-header>
 
@@ -262,64 +257,9 @@ function deleteCohortErrorKey(status: number): string {
         </generic-callout>
       }
 
-      @if (archiveError()) {
-        <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
-          <p>{{ archiveError() }}</p>
-        </generic-callout>
-      }
-
       @if (deleteError()) {
         <generic-callout tone="danger" [title]="'courses.settings.deleteErrorTitle' | t">
           <p>{{ deleteError() }}</p>
-        </generic-callout>
-      }
-
-      @if (isDraft() && canActivate()) {
-        <generic-callout tone="info" [title]="'courses.settings.activationReadiness.title' | t">
-          <p class="activation-readiness-desc">
-            {{ 'courses.settings.activationReadiness.description' | t }}
-          </p>
-          <ul
-            class="activation-readiness-list"
-            [attr.aria-label]="'courses.settings.activationReadiness.title' | t"
-          >
-            <li class="readiness-item" [class.is-valid]="datesValid()">
-              <generic-status-icon [tone]="datesValid() ? 'success' : 'warning'" [size]="16" />
-              <span>
-                {{
-                  (datesValid()
-                    ? 'courses.settings.activationReadiness.datesValid'
-                    : 'courses.settings.activationReadiness.datesInvalid'
-                  ) | t
-                }}
-              </span>
-            </li>
-            @if (aiEnabled()) {
-              <li class="readiness-item" [class.is-valid]="calibrationRequirement() === 'met'">
-                <generic-status-icon
-                  [tone]="calibrationRequirement() === 'met' ? 'success' : 'warning'"
-                  [size]="16"
-                />
-                <span>
-                  {{
-                    (calibrationRequirement() === 'met'
-                      ? 'courses.settings.activationReadiness.calibrationApproved'
-                      : 'courses.settings.activationReadiness.calibrationPending'
-                    ) | t
-                  }}
-                </span>
-              </li>
-            } @else {
-              <li class="readiness-item is-valid">
-                <generic-status-icon tone="success" [size]="16" />
-                <span>{{ 'courses.settings.activationReadiness.calibrationNotRequired' | t }}</span>
-              </li>
-            }
-            <li class="readiness-item is-info">
-              <generic-status-icon tone="info" [size]="16" />
-              <span>{{ 'courses.settings.activationReadiness.rosterInfo' | t }}</span>
-            </li>
-          </ul>
         </generic-callout>
       }
 
@@ -371,6 +311,7 @@ function deleteCohortErrorKey(status: number): string {
               [endsInFuture]="endsInFuture()"
               [canWrite]="facade.canWrite()"
               [archiving]="isArchiving()"
+              [archiveError]="archiveError()"
               [(confirmationOpen)]="isArchiveConfirmationOpen"
               (archive)="archiveCohort()"
             />
@@ -425,20 +366,15 @@ function deleteCohortErrorKey(status: number): string {
           class="requirements activation-requirements"
           [attr.aria-label]="'courses.settings.requirementsAria' | t"
         >
-          <li class="requirement" [attr.data-state]="rosterRequirement()">
+          <li class="requirement" [attr.data-state]="savedRequirement()">
             <span class="requirement-icon" aria-hidden="true">
-              <generic-status-icon [tone]="requirementTone(rosterRequirement())" [size]="16" />
+              <generic-status-icon [tone]="requirementTone(savedRequirement())" [size]="16" />
             </span>
             <span>
-              {{ 'courses.settings.requirements.roster' | t }}
+              {{ 'courses.settings.requirements.saved' | t }}
               <span class="tpi-sr-only">
-                ({{ 'courses.settings.requirementState.' + rosterRequirement() | t }})
+                ({{ 'courses.settings.requirementState.' + savedRequirement() | t }})
               </span>
-              @if (rosterRequirement() === 'checking' || rosterRequirement() === 'unknown') {
-                <span class="requirement-note">
-                  {{ 'courses.settings.requirementState.' + rosterRequirement() | t }}
-                </span>
-              }
             </span>
           </li>
           @if (aiEnabled()) {
@@ -467,12 +403,7 @@ function deleteCohortErrorKey(status: number): string {
           }
         </ul>
         <p class="modal-message">
-          {{
-            (aiEnabled()
-              ? 'courses.settings.activateQuestionAi'
-              : 'courses.settings.activateQuestion'
-            ) | t
-          }}
+          {{ 'courses.settings.activateQuestion' | t }}
           <strong>{{ cohortName() }}</strong>
           ?
         </p>
@@ -595,39 +526,21 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly aiSwitchOn = computed(() => this.aiEnabled() || this.aiRequested());
   /** Persisted authoring preference; a missing value means off, never a default true. */
   readonly authoringEnabled = computed(() => this.cohort()?.authoringEnabled === true);
-  /**
-   * One page of a single active roster entry, read only while the activation
-   * confirmation is open: it tells whether the roster requirement is met.
-   */
-  private readonly rosterCheck = this.service.getCohortRosterResource(
-    () => (this.isConfirmationOpen() ? this.cohort()?.id : null),
-    () => '',
-    () => 0,
-    () => 1,
+  /** Activation uses the saved configuration, so an unsaved AI switch would not apply. */
+  readonly savedRequirement = computed<RequirementState>(() =>
+    this.hasUnsavedChanges() ? 'unmet' : 'met',
   );
-  /** At least one active student in the roster, as the backend requires to activate. */
-  readonly rosterRequirement = computed<RequirementState>(() => {
-    if (this.rosterCheck.isLoading()) return 'checking';
-    if (this.rosterCheck.error()) return 'unknown';
-    const page = this.rosterCheck.value();
-    if (!page) return 'checking';
-    return page.totalElements > 0 ? 'met' : 'unmet';
-  });
   /** Approved calibration; only required when the cohort uses AI. */
   readonly calibrationRequirement = computed<RequirementState>(() => {
     // The cached status may be stale until the course has been reread.
     if (this.facade.isLoading()) return 'checking';
     return this.cohort()?.calibrationStatus === 'APPROVED' ? 'met' : 'unmet';
   });
-  /**
-   * The confirmation waits for every requirement that is known to be missing. A roster
-   * that could not be checked does not block it: the backend still decides.
-   */
+  /** The confirmation waits for every requirement; the backend still decides. */
   readonly confirmActivationDisabled = computed(
     () =>
       this.isActivating() ||
-      this.rosterRequirement() === 'unmet' ||
-      this.rosterRequirement() === 'checking' ||
+      this.savedRequirement() !== 'met' ||
       (this.aiEnabled() && this.calibrationRequirement() !== 'met'),
   );
 
@@ -695,11 +608,6 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
   readonly isActive = computed(() => this.cohort()?.status === 'ACTIVE');
 
-  readonly datesValid = computed(() => {
-    const c = this.cohort();
-    return !!c?.startDate && !!c?.endDate && endsAfter(c.endDate, c.startDate);
-  });
-
   /** Entries of the header's "Más acciones" menu. */
   readonly headerMenuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
@@ -728,13 +636,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly canActivate = computed(() => this.facade.canWrite());
   /** Unsaved changes reported by the configuration form, rendered once the cohort is loaded. */
   protected readonly formDirty = signal(false);
-  /**
-   * Whether the form holds changes that were not saved. Activation waits for them: it
-   * uses the saved configuration, so an unsaved AI switch would not apply.
-   */
+  /** Whether the form holds changes that were not saved. */
   readonly hasUnsavedChanges = computed(() => this.cohort() !== null && this.formDirty());
+  /** The requirements are listed in the confirmation, so only a lack of access disables it. */
   readonly activationDisabled = computed(
-    () => !this.isDraft() || !this.canActivate() || this.isActivating() || this.hasUnsavedChanges(),
+    () => !this.isDraft() || !this.canActivate() || this.isActivating(),
   );
 
   /** Why the form cannot be edited, or an empty string when it can. */
@@ -932,7 +838,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.cohortList.reload();
         },
         error: (error: unknown) => {
-          this.isArchiveConfirmationOpen.set(false);
+          this.isArchiveConfirmationOpen.set(true);
           const message = archiveErrorMessage(error, this.i18n.locale());
           this.archiveError.set(this.i18n.t(message.key, message.params));
         },

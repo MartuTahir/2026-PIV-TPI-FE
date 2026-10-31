@@ -77,7 +77,14 @@ class IaGovernanceServiceStub {
     this.lastQuery = query();
 
     return {
-      value: this.valueSignal,
+      // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+      value: () => {
+        if (this.errorSignal()) {
+          throw new Error('Resource is currently in an error state');
+        }
+        return this.valueSignal();
+      },
+      hasValue: () => !this.errorSignal() && this.valueSignal() !== undefined,
       isLoading: this.isLoadingSignal,
       error: this.errorSignal,
       status: signal('resolved'),
@@ -164,6 +171,18 @@ describe('GovernanceAlertsPageComponent', () => {
     expect(serviceStub.lastQuery).toEqual({ page: 0, size: 10, courseId: null });
   });
 
+  it('shows the load error with its retry, and no alerts, when the read fails', () => {
+    serviceStub.errorSignal.set(apiError({ status: 503, instance: '/x' }));
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Error al cargar las alertas');
+    expect(textOf(fixture)).toContain(
+      'El servidor no pudo procesar la solicitud de alertas. Por favor, reintentá en unos momentos.',
+    );
+    expect(fixture.componentInstance.alerts()).toEqual([]);
+    expect(textOf(fixture)).not.toContain('Programación IV - 2026');
+  });
+
   it('names the course of each alert instead of showing its id', () => {
     expect(courseLookup.requested).toContain('course-1');
     expect(textOf(fixture)).toContain('Programación IV - 2026');
@@ -212,19 +231,18 @@ describe('GovernanceAlertsPageComponent', () => {
     fixture.componentInstance.onMarkAsRead(alert());
 
     expect(serviceStub.reloadCalled).toBe(true);
-    expect(fixture.componentInstance.operationError()).toBeNull();
+    expect(toastErrors).toEqual([]);
   });
 
-  it('reports a failed mark instead of leaving the row silently unread', () => {
+  it('reports a failed mark once, in a toast, instead of leaving the row silently unread', () => {
     serviceStub.markError = apiError();
 
     fixture.componentInstance.onMarkAsRead(alert());
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.operationError()).toBe(MARK_ERROR);
+    // A one-off action: one toast, and no callout on the page repeating it.
     expect(toastErrors).toEqual([MARK_ERROR]);
-    expect(textOf(fixture)).toContain('No pudimos actualizar la alerta');
-    expect(textOf(fixture)).toContain(MARK_ERROR);
+    expect(textOf(fixture)).not.toContain('No pudimos actualizar la alerta');
   });
 
   it('never shows the backend detail of a failed mark', () => {
@@ -246,9 +264,7 @@ describe('GovernanceAlertsPageComponent', () => {
 
     fixture.componentInstance.onMarkAsRead(alert());
 
-    expect(fixture.componentInstance.operationError()).toBe(
-      'No tenés permisos para realizar esta acción.',
-    );
+    expect(toastErrors).toEqual(['No tenés permisos para realizar esta acción.']);
   });
 
   it('shows the screen text when the mark fails without reaching the server', () => {
@@ -256,7 +272,7 @@ describe('GovernanceAlertsPageComponent', () => {
 
     fixture.componentInstance.onMarkAsRead(alert());
 
-    expect(fixture.componentInstance.operationError()).toBe(MARK_ERROR);
+    expect(toastErrors).toEqual([MARK_ERROR]);
   });
 
   it('returns to the first page when the course filter changes', () => {

@@ -306,6 +306,19 @@ describe('SystemSettingsPageComponent', () => {
   /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
     element.querySelector('generic-confirm-modal.save-confirmation [role="alertdialog"]');
+  /** Presses «Descartar cambios» and confirms it in the question that asks first. */
+  const discardChanges = (): void => {
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+    Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal.discard-confirmation button',
+      ),
+    )
+      .find(b => b.textContent?.includes('Descartar cambios'))!
+      .click();
+    fixture.detectChanges();
+  };
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -765,11 +778,32 @@ describe('SystemSettingsPageComponent', () => {
 
   it('discards the changes back to the saved settings', () => {
     choose(selects()[0], 'en');
-    button('Descartar cambios').click();
-    fixture.detectChanges();
+    discardChanges();
 
     expect(selects()[0].value).toBe('es');
     expect(button('Guardar cambios').disabled).toBe(true);
+  });
+
+  it('asks before discarding, and keeps the changes when the admin goes back', () => {
+    choose(selects()[0], 'en');
+
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('¿Descartar los cambios sin guardar?');
+    expect(selects()[0].value).toBe('en');
+
+    Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal.discard-confirmation button',
+      ),
+    )
+      .find(b => b.textContent?.includes('Seguir editando'))!
+      .click();
+    fixture.detectChanges();
+
+    expect(selects()[0].value).toBe('en');
+    expect(button('Guardar cambios').disabled).toBe(false);
   });
 
   it('holds a navigation back while there are unsaved changes', async () => {
@@ -1250,8 +1284,7 @@ describe('SystemSettingsPageComponent', () => {
     it('goes back to the stored value when the changes are discarded', () => {
       show();
       toggleGitLink();
-      button('Descartar cambios').click();
-      fixture.detectChanges();
+      discardChanges();
 
       expect(gitLinkSwitch().checked).toBe(true);
       expect(button('Guardar cambios').disabled).toBe(true);
@@ -1522,8 +1555,7 @@ describe('SystemSettingsPageComponent', () => {
       type(trustedDevicesInput(), '11');
       leave(trustedDevicesInput());
 
-      button('Descartar cambios').click();
-      fixture.detectChanges();
+      discardChanges();
 
       expect(trustedDevicesInput().value).toBe('5');
       expect(trustedDevicesInput().getAttribute('aria-invalid')).toBeNull();

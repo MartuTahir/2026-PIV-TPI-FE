@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
@@ -22,6 +22,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { courseCodeMessage, errorCode, errorStatus } from '../../data-access/http-error.utils';
@@ -211,6 +212,7 @@ export class CohortLayoutPageComponent {
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingService);
   private readonly coursesService = inject(CoursesService);
+  private readonly participantsService = inject(CohortParticipantsService);
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -251,15 +253,18 @@ export class CohortLayoutPageComponent {
     return this.cohort()?.professorRole === 'GESTOR';
   });
 
-  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() =>
-    this.isGestor() ? this.cohort()?.id : undefined,
-  );
+  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() => {
+    this.facade.participantsRefreshTrigger();
+    return this.isGestor() ? this.cohort()?.id : undefined;
+  });
 
   // `value()` throws while the resource is in error: no assigned ids are known then.
   readonly assignedIds = computed(() =>
     toCourseCohortProfessorsPaginatedResponse(
       this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
-    ).data.map(professor => professor.professorId),
+    )
+      .data.filter(professor => professor.activo !== false)
+      .map(professor => professor.professorId),
   );
 
   readonly candidates = signal<ProfessorCandidate[]>([]);
@@ -395,21 +400,48 @@ export class CohortLayoutPageComponent {
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');
 
-    const requests = payload.professorIds.map(id =>
-      this.coursesService
+    const existingProfessors = toCourseCohortProfessorsPaginatedResponse(
+      this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
+    ).data;
+
+    const requests = payload.professorIds.map(id => {
+      const existing = existingProfessors.find(p => p.professorId === id || p.id === id);
+      if (existing?.activo === false) {
+        const targetId = existing.id;
+        return this.participantsService
+          .updateProfessorStatus(cohortId, targetId, { active: true })
+          .pipe(
+            map((): { id: string; success: boolean; error: unknown } => ({
+              id,
+              success: true,
+              error: null,
+            })),
+            catchError((error: unknown) => of({ id, success: false, error })),
+          );
+      }
+      return this.coursesService
         .inviteProfessor(cohortId, {
           professorId: id,
           rol: payload.rol,
         })
         .pipe(
+          catchError((error: unknown) => {
+            if (errorStatus(error) === 409) {
+              const targetId = existing?.id ?? id;
+              return this.participantsService.updateProfessorStatus(cohortId, targetId, {
+                active: true,
+              });
+            }
+            return throwError(() => error);
+          }),
           map((): { id: string; success: boolean; error: unknown } => ({
             id,
             success: true,
             error: null,
           })),
           catchError((error: unknown) => of({ id, success: false, error })),
-        ),
-    );
+        );
+    });
 
     forkJoin(requests)
       .pipe(finalize(() => this.isSubmittingAssignment.set(false)))
@@ -418,9 +450,12 @@ export class CohortLayoutPageComponent {
           const successful = results.filter(r => r.success);
           const failed = results.filter(r => !r.success);
 
-          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
+          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately,
+          // and the participants table of the child route, which loads its own list.
           if (successful.length > 0) {
             this.rosterResource.reload();
+            this.facade.loadCohort(cohortId);
+            this.facade.notifyParticipantsChanged();
           }
 
           if (failed.length === 0) {

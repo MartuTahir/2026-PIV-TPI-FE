@@ -13,6 +13,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import { chestPrizeIcons } from '../../data-access/chest-prize-icons';
 import {
   ChestAction,
   ChestCommand,
@@ -70,6 +71,7 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
           }
         </div>
 
+        <!-- Stretched link: the whole row opens the detail; the actions stay above it. -->
         <a class="chest-title-link" [routerLink]="detailLink()">
           <h3 class="chest-title" [attr.title]="chest().name">{{ chest().name }}</h3>
         </a>
@@ -83,12 +85,25 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
 
       <div class="facts">
         <div class="price-fact">
-          <generic-icon name="coin" [size]="15" />
-          <strong>{{ chest().coinPrice }}</strong>
+          <generic-item-icon kind="coin" [size]="16" />
+          <strong class="tpi-num">{{ chest().coinPrice }}</strong>
         </div>
 
         <div class="prizes-fact">
-          <generic-icon name="chest" [size]="14" />
+          <!-- The sprites repeat what the count says, with the icon the professor chose. -->
+          <span class="prize-icons" aria-hidden="true">
+            @for (prize of prizeIcons().icons; track prize.key) {
+              <generic-item-icon
+                [kind]="prize.kind"
+                [tier]="prize.icon.shape"
+                [variant]="prize.icon.variant"
+                [size]="20"
+              />
+            }
+            @if (prizeIcons().hidden > 0) {
+              <span class="more-prizes">+{{ prizeIcons().hidden }}</span>
+            }
+          </span>
           <span>{{ prizesCountLabel() }}</span>
         </div>
 
@@ -176,6 +191,8 @@ export class ChestManageRowComponent {
   protected readonly statusTone = computed<Tone>(
     () => STATUS_TONES[this.chest().status] ?? 'neutral',
   );
+
+  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes));
 
   protected readonly prizesCountLabel = computed(() =>
     chestPrizeCountText(this.chest().prizes.length, this.i18n),

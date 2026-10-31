@@ -36,6 +36,7 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
 import { GoldenSetImportModalComponent } from '../../ui/golden-set-import-modal/golden-set-import-modal.component';
@@ -84,11 +85,13 @@ export class GoldenSetEditorPageComponent extends GoldenSetVersionView {
   readonly versionId = input.required<string>();
 
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  /** The page shows a failed read of the version itself. */
   readonly detail = this.goldenSets.detailResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, versionId: this.versionId() } : undefined;
-  });
-  readonly active = this.runs.activeResource(() => this.courseId());
+  }, QUIET_WIRE);
+  /** A 404 means no active calibration; any other failure only makes publishing ask first. */
+  readonly active = this.runs.activeResource(() => this.courseId(), QUIET_WIRE);
 
   readonly removing = signal<GoldenSetCase | null>(null);
   /** The case whose removal is in flight: `removing` is already cleared by then. */
