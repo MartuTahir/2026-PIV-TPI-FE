@@ -16,14 +16,13 @@ try {
 import { GenericConfirmModal, GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
-
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
