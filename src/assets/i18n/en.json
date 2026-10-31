@@ -14995,7 +14995,7 @@
     "scopes": {
       "ALL": {
         "label": "All challenges",
-        "description": "They work in any challenge, even in exams."
+        "description": "They work in practical or theoretical challenges, even in exams: they are used in the row where you equip them."
       },
       "PRACTICAL_ONLY": {
         "label": "Practical",
@@ -15039,7 +15039,7 @@
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
       "scopeHints": {
-        "ALL": "They work in any challenge, even in exams.",
+        "ALL": "They work in practical or theoretical challenges, even in exams: they are used in the row where you equip them.",
         "PRACTICAL_ONLY": "Even in exams.",
         "THEORETICAL_ONLY": "Even in exams.",
         "NO_EXAMS": "Practical and theoretical, but NOT in exams."
@@ -15271,8 +15271,8 @@
       "itemUse": {
         "title": "Which items does a challenge use?",
         "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
-        "step2": "Each challenge sets how many of your equipped items you can use: the professor decides the maximum per challenge.",
-        "step3": "One item of each effect is used, starting with the one you have had the longest."
+        "step2": "The row where you equip an item decides which challenges use it: a general one in Practical only goes into practical challenges.",
+        "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }
     },
     "carousel": {}
