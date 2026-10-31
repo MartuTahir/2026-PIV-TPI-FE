@@ -14945,7 +14945,7 @@
       "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",
-      "moreBelow": "Further down: movements and XP",
+      "moreBelow": "Further down: your latest movements",
       "seeMoreAuctions": "See all auctions",
       "seeActiveAuctions": "View active auctions"
     },
@@ -15027,9 +15027,6 @@
       "clearFilter": "Clear filter",
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
-      "xpRecentTitle": "Latest movements",
-      "xpRecentEmptyTitle": "No XP breakdown",
-      "xpRecentUnavailable": "For now Roadmap only reports your total XP in the course, not each movement that added to it.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
     },
@@ -15144,7 +15141,8 @@
       "resources": {
         "all": "All",
         "coins": "Coins",
-        "lives": "Lives"
+        "lives": "Lives",
+        "xp": "XP"
       },
       "searchLabel": "Movement type",
       "searchPlaceholder": "Purchase, challenge, life…",
@@ -15186,12 +15184,19 @@
         "coinOne": "coin",
         "coinOther": "coins",
         "lifeOne": "life",
-        "lifeOther": "lives"
+        "lifeOther": "lives",
+        "xp": "XP"
       },
       "withChallenge": {
         "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
-        "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}"
+        "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Challenge passed - {{ challenge }}",
+          "DISAPPROVED": "Challenge failed - {{ challenge }}",
+          "RECTIFICATION": "Grade correction - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repeat, no XP - {{ challenge }}"
+        }
       },
       "kinds": {
         "otherCoins": "Other coins movement",
@@ -15210,7 +15215,14 @@
           "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
           "LIFE_PURCHASE_CREDIT": "Life bought in Market",
           "LIFE_REVERSAL": "Reversal of a movement"
-        }
+        },
+        "xp": {
+          "APPROVED": "Challenge passed",
+          "DISAPPROVED": "Challenge failed",
+          "RECTIFICATION": "Grade correction",
+          "POST_PASS_REPEAT": "Repeat, no XP"
+        },
+        "otherXp": "Other XP movement"
       }
     },
     "help": {
@@ -15233,8 +15245,8 @@
       },
       "movements": {
         "title": "Movements",
-        "step1": "Movements are the history of your coins and lives. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
-        "step2": "“Challenge” is what a challenge moved: the coins you earned by passing or the life you lost. “Market” is what a purchase moved: the coins you spent or the lives you bought.",
+        "step1": "Movements are the history of your coins, lives, XP and items. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
+        "step2": "“Challenge” is what a challenge moved: the coins and the XP you earned by passing, or the life you lost. When a teacher corrects a grade, the XP difference shows up as a correction and it can subtract. “Market” is what a purchase moved: the coins you spent or the lives you bought.",
         "step3": "If a movement has an error, it is fixed with a reversal. Only an administrator can request it."
       },
       "items": {

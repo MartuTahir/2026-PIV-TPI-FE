@@ -14945,7 +14945,7 @@
       "auctionsEmpty": "Todavía no ganaste ninguna subasta en los últimos 3 meses.",
       "seeMore": "Ver más",
       "seeMoreMovements": "Ver todos los movimientos",
-      "moreBelow": "Más abajo: movimientos y XP",
+      "moreBelow": "Más abajo: tus últimos movimientos",
       "seeMoreAuctions": "Ver todas las subastas",
       "seeActiveAuctions": "Ver subastas activas"
     },
@@ -15027,9 +15027,6 @@
       "clearFilter": "Quitar filtro",
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
-      "xpRecentTitle": "Últimos movimientos",
-      "xpRecentEmptyTitle": "Sin detalle de XP",
-      "xpRecentUnavailable": "Por ahora Roadmap solo informa tu XP total del curso, no cada movimiento que la sumó.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
       "levelMax": "Nivel {{ level }} · nivel máximo"
     },
@@ -15144,7 +15141,8 @@
       "resources": {
         "all": "Todos",
         "coins": "Monedas",
-        "lives": "Vidas"
+        "lives": "Vidas",
+        "xp": "XP"
       },
       "searchLabel": "Tipo de movimiento",
       "searchPlaceholder": "Compra, desafío, vida…",
@@ -15186,12 +15184,19 @@
         "coinOne": "moneda",
         "coinOther": "monedas",
         "lifeOne": "vida",
-        "lifeOther": "vidas"
+        "lifeOther": "vidas",
+        "xp": "XP"
       },
       "withChallenge": {
         "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
-        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}"
+        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Desafío aprobado - {{ challenge }}",
+          "DISAPPROVED": "Desafío desaprobado - {{ challenge }}",
+          "RECTIFICATION": "Corrección de nota - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repetición, sin XP - {{ challenge }}"
+        }
       },
       "kinds": {
         "otherCoins": "Otro movimiento de monedas",
@@ -15210,7 +15215,14 @@
           "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
           "LIFE_PURCHASE_CREDIT": "Vida comprada en Mercado",
           "LIFE_REVERSAL": "Reversión de un movimiento"
-        }
+        },
+        "xp": {
+          "APPROVED": "Desafío aprobado",
+          "DISAPPROVED": "Desafío desaprobado",
+          "RECTIFICATION": "Corrección de nota",
+          "POST_PASS_REPEAT": "Repetición, sin XP"
+        },
+        "otherXp": "Otro movimiento de XP"
       }
     },
     "help": {
@@ -15233,8 +15245,8 @@
       },
       "movements": {
         "title": "Movimientos",
-        "step1": "Los movimientos son el historial de tus monedas y vidas. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
-        "step2": "“Desafío” es lo que movió un desafío: las monedas que ganaste al aprobar o la vida que perdiste. “Mercado” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
+        "step1": "Los movimientos son el historial de tus monedas, vidas, XP e ítems. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
+        "step2": "“Desafío” es lo que movió un desafío: las monedas y la XP que ganaste al aprobar, o la vida que perdiste. Si un profesor corrige una nota, la diferencia de XP aparece como una corrección y puede restar. “Mercado” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
         "step3": "Si un movimiento tiene un error, se corrige con una reversión. Solo la puede pedir un administrador."
       },
       "items": {

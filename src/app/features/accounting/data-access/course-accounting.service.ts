@@ -12,7 +12,7 @@ import {
   BackendCourseEnrollment,
   CourseEnrollmentsApiService,
 } from './course-http/course-enrollments-api.service';
-import { RoadmapProgressApiService } from './roadmap-http/roadmap-progress-api.service';
+import { StudentProgressService } from '../../dashboard/data-access/student-progress.service';
 
 /** Value of a resource, or `undefined` while it has none (idle, loading or failed). */
 function valueOf<T>(resource: HttpResourceRef<T | undefined>): T | undefined {
@@ -72,7 +72,8 @@ export function withEquipped<T extends { itemInstanceId: string; status: Backend
 @Injectable({ providedIn: 'root' })
 export class CourseAccountingService {
   private readonly api = inject(AccountingApiService);
-  private readonly roadmap = inject(RoadmapProgressApiService);
+  /** Level and XP of the student: Roadmap owns the PAR-09 curve, the front never computes it. */
+  private readonly roadmap = inject(StudentProgressService);
   private readonly enrollmentsApi = inject(CourseEnrollmentsApiService);
   private readonly auth = inject(AuthService);
   private readonly logger = inject(LoggerService);
@@ -107,7 +108,10 @@ export class CourseAccountingService {
     });
     const account = this.api.myAccountResource(() => ref()?.courseId);
     const items = this.api.myItemsResource(() => ref()?.courseId);
-    const xp = this.roadmap.courseXpResource(() => (this.isStudent() ? ref() : undefined));
+    // The level endpoint takes the student from the gateway identity, so only a STUDENT reads it.
+    const xp = this.roadmap.ownLevelResource(() =>
+      this.isStudent() ? ref()?.courseId : undefined,
+    );
 
     // Accounting stores the scope as a closed set, so a value outside it is a contract change:
     // the mapper leaves those items out and this reports which scopes, never who owns them.
