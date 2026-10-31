@@ -14826,7 +14826,7 @@
       "auctionCoins": {
         "title": "Monedas reservadas",
         "step1": "Son las monedas de tus ofertas abiertas en subastas, junto con las de compras en proceso. Quedan reservadas: no las podés gastar y no se cuentan en tus monedas disponibles.",
-        "step2": "Si ganás la subasta, se cobran. Si otra oferta te supera, retirás la tuya o la subasta se cancela, vuelven a tus monedas disponibles."
+        "step2": "Si ganás la subasta, se cobran. Si otra oferta te supera, si retirás la tuya o si la subasta se cancela, vuelven a tus monedas disponibles."
       },
       "lives": {
         "title": "Vidas",

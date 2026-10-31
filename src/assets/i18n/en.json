@@ -14826,7 +14826,7 @@
       "auctionCoins": {
         "title": "Reserved coins",
         "step1": "These are the coins of your open auction bids, plus those of purchases in progress. They are reserved: you cannot spend them and they are not counted in your available coins.",
-        "step2": "If you win the auction, they are charged. If another bid beats yours, you withdraw it or the auction is cancelled, they go back to your available coins."
+        "step2": "If you win the auction, they are charged. If another bid beats yours, if you withdraw yours or if the auction is cancelled, they go back to your available coins."
       },
       "lives": {
         "title": "Lives",
