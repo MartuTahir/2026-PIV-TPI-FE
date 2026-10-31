@@ -7,13 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { MiniProfileService } from '../../../../../core/services/mini-profile.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { TrackingSnapshot } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../../data-access/submission-tracking.service';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
-import { StudentNamesService } from '../../data-access/student-names.service';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
 
 const data: TrackingSnapshot = {
@@ -185,7 +185,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         { provide: ChallengesService, useValue: challengesServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
         { provide: ToastService, useValue: { success } },
-        { provide: StudentNamesService, useValue: { names: namesOf } },
+        { provide: MiniProfileService, useValue: { names: namesOf } },
         {
           provide: PermissionsService,
           useValue: {

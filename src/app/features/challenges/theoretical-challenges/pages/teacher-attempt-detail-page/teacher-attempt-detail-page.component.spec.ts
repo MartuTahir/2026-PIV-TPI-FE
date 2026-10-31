@@ -4,12 +4,14 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import {
@@ -88,6 +90,8 @@ const manualCorrection = {
 };
 
 describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
+  const cohortValue = signal<{ id: string } | null>({ id: 'cohort-1' });
+  const canWriteValue = signal(true);
   let fixture: ComponentFixture<TeacherAttemptDetailPageComponent>;
   let http: HttpTestingController;
   let page: TeacherAttemptDetailPageComponent;
@@ -138,12 +142,18 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
   beforeEach(() => {
     manualCorrection.settle.mockClear();
+    cohortValue.set({ id: 'cohort-1' });
+    canWriteValue.set(true);
     TestBed.configureTestingModule({
       imports: [TeacherAttemptDetailPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: ManualCorrectionService, useValue: manualCorrection },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: cohortValue, canWrite: canWriteValue, loadCohort: vi.fn() },
+        },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -378,21 +388,26 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       manually_adjusted: true,
     });
 
-  /** Presses "Historial de rectificaciones", which opens the drawer with the history. */
+  /** Opens the "Historial de rectificaciones" disclosure of the card. */
   const openHistory = (): void => {
-    const button = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
-    ).find(candidate => candidate.textContent?.includes('Historial de rectificaciones'));
-    (button as HTMLElement).click();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('generic-disclosure button')!
+      .click();
     fixture.detectChanges();
     TestBed.tick();
   };
 
-  it('keeps the history of grade changes behind a button, and reads it from the review without the id', async () => {
+  it('keeps the history of grade changes in a closed disclosure, and reads it from the review without the id', async () => {
     await open(historyReview());
 
     expect(http.match(OLD_HISTORY_URL)).toEqual([]);
-    expect(text()).not.toContain('sin motivo indicado');
+    // Closed: the authors are not asked for until the professor opens it.
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('generic-disclosure button')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('false');
+    http.expectNone(NAMES_URL);
     openHistory();
     http
       .expectOne(NAMES_URL)
@@ -457,10 +472,74 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(text()).toContain('Opción B');
   });
 
+  it('sends the total to the attempt the save started on, and holds the page while it runs', async () => {
+    const questions = new Subject<{
+      correctionId: string;
+      pointsObtained: number;
+      challengeGraded: boolean;
+    }>();
+    manualCorrection.settle.mockReturnValueOnce(questions);
+    await open();
+
+    ui().typePoints(2, '45');
+    ui().typeTotal('80');
+    fixture.detectChanges();
+    ui().correct();
+    // Leaving while it saves would show its result over another attempt: the page does not let go.
+    expect(ui().canLeave('/challenges/theoretical/teacher/attempts/att-2')).toBe(false);
+    // And if the page is reused for another attempt meanwhile, the total still goes to the first one.
+    fixture.componentRef.setInput('attemptId', 'att-2');
+    fixture.detectChanges();
+    questions.next({ correctionId: 'c-2', pointsObtained: 45, challengeGraded: false });
+    questions.complete();
+
+    const request = http.expectOne(TOTAL_URL);
+    expect(request.request.body).toEqual({ grade: 80 });
+    request.flush({ grade: 80, grade_revision: 2, audit_id: 'a-9', changed: true });
+    http.match(() => true);
+  });
+
+  describe('a professor who can only read in the course', () => {
+    it('sees the delivery and its history, with nothing to type in and nothing to send', async () => {
+      canWriteValue.set(false);
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending(historyReview());
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(text()).toContain('Tenés acceso de solo lectura en este curso');
+      expect(text()).toContain('Una respuesta');
+      expect(root.querySelector('generic-input')).toBeNull();
+      expect(root.querySelector('generic-textarea')).toBeNull();
+      expect(text()).not.toContain('Vista previa de la nota');
+      expect(
+        Array.from(root.querySelectorAll('generic-button')).some(button =>
+          button.textContent?.includes('Corregir'),
+        ),
+      ).toBe(false);
+      // The history is for everyone.
+      expect(root.querySelector('generic-disclosure')).not.toBeNull();
+    });
+
+    it('does not wait for the course to know it can edit: until then it only reads', async () => {
+      cohortValue.set(null);
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-input')).toBeNull();
+    });
+  });
+
   describe('attempt switcher', () => {
     const ATTEMPTS_URL = '/api/engine-challenge/courses/cohort-1/challenges/ch-1/attempts';
+    const BASE = '/challenges/theoretical/teacher/attempts';
 
-    /** Opens the attempt `att-2` with the course, challenge and student the tracking page passes. */
+    /** Opens the attempt `att-1` with the course, challenge and student the tracking page passes. */
     const openWithStudent = async (): Promise<void> => {
       create();
       fixture.componentRef.setInput('attemptId', 'att-1');
@@ -470,9 +549,9 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       fixture.detectChanges();
       TestBed.tick();
       http.expectOne(ATTEMPTS_URL).flush([
-        { attempt_id: 'att-2', student_id: 'stu-1', attempt_number: 2 },
-        { attempt_id: 'other', student_id: 'stu-2', attempt_number: 1 },
-        { attempt_id: 'att-1', student_id: 'stu-1', attempt_number: 1 },
+        { attempt_id: 'att-2', student_id: 'stu-1', attempt_number: 2, status: 'COMPLETED' },
+        { attempt_id: 'other', student_id: 'stu-2', attempt_number: 1, status: 'COMPLETED' },
+        { attempt_id: 'att-1', student_id: 'stu-1', attempt_number: 1, status: 'COMPLETED' },
       ]);
       http
         .expectOne(NAMES_URL)
@@ -480,14 +559,19 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       await answerPending();
     };
 
-    it('lists only the attempts of that student, first to last, and marks the one on screen', async () => {
+    const tabs = (): HTMLAnchorElement[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('generic-nav-tabs a'));
+
+    it('lists only the attempts of that student as links, first to last, marking the one on screen', async () => {
       await openWithStudent();
 
-      const buttons = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.attempt-switcher generic-button'),
-      );
-      expect(buttons.map(button => button.textContent?.trim())).toEqual(['Intento 1', 'Intento 2']);
-      expect(buttons.map(button => button.getAttribute('aria-current'))).toEqual(['true', null]);
+      expect(tabs().map(link => link.textContent?.trim())).toEqual(['Intento 1', 'Intento 2']);
+      expect(tabs().map(link => link.getAttribute('aria-current'))).toEqual(['page', null]);
+      // Real links: they keep the course, the challenge and the student, and open in another tab too.
+      expect(tabs().map(link => link.getAttribute('href'))).toEqual([
+        `${BASE}/att-1?cohortId=cohort-1&challengeId=ch-1&studentId=stu-1`,
+        `${BASE}/att-2?cohortId=cohort-1&challengeId=ch-1&studentId=stu-1`,
+      ]);
     });
 
     it('names the student by account when the navigation did not carry the name', async () => {
@@ -496,42 +580,15 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(text()).toContain('Ana Perez');
     });
 
-    it('goes back to the tracking it was opened from, and keeps that origin when switching', async () => {
+    it('goes back to the tracking it was opened from, and keeps that origin in the links', async () => {
       await openWithStudent();
       fixture.componentRef.setInput('from', 'tracking');
       fixture.detectChanges();
+
       const back = (fixture.nativeElement as HTMLElement).querySelector('a[href*="/tracking"]');
       expect(back?.getAttribute('href')).toBe('/challenges/ch-1/tracking?cohortId=cohort-1');
       expect(back?.textContent).toContain('Volver al seguimiento de entregas');
-
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      (fixture.nativeElement as HTMLElement)
-        .querySelectorAll<HTMLElement>('.attempt-switcher generic-button')[1]
-        .click();
-      expect(navigate.mock.calls[0][0]).toEqual([
-        '/challenges/theoretical/teacher/attempts',
-        'att-2',
-      ]);
-      expect(navigate.mock.calls[0][1]).toMatchObject({ queryParams: { from: 'tracking' } });
-    });
-
-    it('moves to another attempt keeping the course, the challenge and the student', async () => {
-      await openWithStudent();
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      (fixture.nativeElement as HTMLElement)
-        .querySelectorAll<HTMLElement>('.attempt-switcher generic-button')[1]
-        .click();
-
-      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/teacher/attempts', 'att-2'], {
-        queryParams: {
-          cohortId: 'cohort-1',
-          challengeId: 'ch-1',
-          studentId: 'stu-1',
-          from: undefined,
-        },
-        state: { studentName: 'Ana Perez' },
-      });
+      expect(tabs()[1].getAttribute('href')).toContain('from=tracking');
     });
   });
 });

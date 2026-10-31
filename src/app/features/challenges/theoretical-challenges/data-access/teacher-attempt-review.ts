@@ -1,3 +1,4 @@
+import { CourseAttemptItem } from '../../data-access/submission-tracking.models';
 import { I18nPort } from '../../../../core/i18n';
 import { describeCriterion, describeResponse } from './attempt-review';
 import { ReviewAnswerLine, ReviewOutcome } from './attempt-review.models';
@@ -28,21 +29,8 @@ export const STANDARD_ADJUSTMENT_REASON = 'Ajuste del docente sin motivo indicad
  * @param attemptId the attempt, as the route carries it
  * @returns the `GET /attempts/{attemptId}/teacher-review` endpoint
  */
-/**
- * @param cohortId the course the challenge was solved in
- * @param challengeId the challenge
- * @returns the `GET` that lists every attempt of the challenge in the course, whoever made it
- */
-export const courseAttemptsEndpoint = (cohortId: string, challengeId: string): string =>
-  `/engine-challenge/courses/${encodeURIComponent(cohortId)}/challenges/${encodeURIComponent(challengeId)}/attempts`;
-
-/** An attempt of the list above, as far as the attempt switcher reads it. */
-export interface CourseAttemptWire {
-  readonly attemptId: string;
-  readonly studentId: string;
-  readonly attemptNumber?: number | null;
-  readonly startedAt?: string | null;
-}
+export const teacherReviewEndpoint = (attemptId: string): string =>
+  `${THEORY_PATH}/attempts/${encodeURIComponent(attemptId)}/teacher-review`;
 
 /**
  * The attempts of one student, first to last: by their number, and by start when a number is missing.
@@ -51,9 +39,9 @@ export interface CourseAttemptWire {
  * @returns the attempts of that student in the order they were made
  */
 export const attemptsOfStudent = (
-  items: readonly CourseAttemptWire[],
+  items: readonly CourseAttemptItem[],
   studentId: string,
-): CourseAttemptWire[] =>
+): CourseAttemptItem[] =>
   items
     .filter(item => item.studentId === studentId)
     .sort(
@@ -62,9 +50,6 @@ export const attemptsOfStudent = (
           (b.attemptNumber ?? Number.MAX_SAFE_INTEGER) ||
         (a.startedAt ?? '').localeCompare(b.startedAt ?? ''),
     );
-
-export const teacherReviewEndpoint = (attemptId: string): string =>
-  `${THEORY_PATH}/attempts/${encodeURIComponent(attemptId)}/teacher-review`;
 
 /**
  * Builds the endpoint that sets the total grade of an attempt by hand.

@@ -32683,6 +32683,8 @@
     "student": "Student",
     "studentUnknown": "Student without a name available",
     "attemptsNav": "Attempts of the student",
+    "readOnlyTitle": "Read only",
+    "readOnly": "You have read-only access in this course: you can see the delivery and its history, but not correct it.",
     "attemptN": "Attempt {{ number }}",
     "status": {
       "OPEN": "In progress",

@@ -200,13 +200,22 @@ export class IntegrityReviewPageComponent {
     },
   );
   /**
+   * The challenge the review was opened from (`?challengeId=`), not the one the filter shows: the
+   * filter only changes what the list holds, so the way back must not follow it.
+   */
+  private readonly originChallengeId = toSignal(
+    this.query.pipe(map(params => params.get('challengeId') ?? '')),
+    { initialValue: '' },
+  );
+
+  /**
    * Back to where the professor came from: the tracking of the challenge in that course, or the
    * corrections of the course. A tree, not a path: the tracking carries its course in the query.
    */
   protected readonly backTree = computed(() => {
     const cohortId = this.cohortId();
     if (!cohortId) return undefined;
-    const challengeId = this.service.challengeId();
+    const challengeId = this.originChallengeId();
     return challengeId
       ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
           queryParams: { cohortId },
@@ -215,7 +224,7 @@ export class IntegrityReviewPageComponent {
   });
 
   protected readonly backLabel = computed(() =>
-    this.i18n.t(this.service.challengeId() ? 'submissionTracking.title' : 'manualCorrection.title'),
+    this.i18n.t(this.originChallengeId() ? 'submissionTracking.title' : 'manualCorrection.title'),
   );
 
   constructor() {
@@ -224,7 +233,7 @@ export class IntegrityReviewPageComponent {
     inject(BreadcrumbService).bindParentCrumb(() => {
       const cohortId = this.cohortId();
       if (!cohortId) return null;
-      const challengeId = this.service.challengeId();
+      const challengeId = this.originChallengeId();
       return challengeId
         ? {
             label: this.i18n.t('submissionTracking.title'),

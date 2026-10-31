@@ -46,6 +46,34 @@ export function isVariantAttempt(
   return !!attempt.variantId && attempt.variantId !== attempt.challengeId;
 }
 
+/**
+ * The `GET` that lists every attempt of a challenge in a course, whoever made it: Motor's professor
+ * view, which names the student of each attempt.
+ * @param cohortId the course
+ * @param challengeId the challenge
+ * @returns the endpoint
+ */
+export const courseAttemptsEndpoint = (cohortId: string, challengeId: string): string =>
+  `/engine-challenge/courses/${encodeURIComponent(cohortId)}/challenges/${encodeURIComponent(challengeId)}/attempts`;
+
+/** An item of that list; what Motor does not send is absent. */
+export type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' | 'status'> &
+  Partial<
+    Pick<
+      TrackingAttempt,
+      | 'attemptNumber'
+      | 'startedAt'
+      | 'submittedAt'
+      | 'completedAt'
+      | 'score'
+      | 'effectiveScore'
+      | 'verdict'
+      | 'closureReason'
+      | 'late'
+      | 'variantId'
+    >
+  >;
+
 export interface TrackingSnapshot {
   context: TrackingContext;
   challenge: TrackingChallenge;

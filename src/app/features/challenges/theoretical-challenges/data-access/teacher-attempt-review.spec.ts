@@ -165,11 +165,23 @@ describe('buildTeacherReview (D22, HU74, HU54)', () => {
 describe('attemptsOfStudent', () => {
   it('keeps only the attempts of the student, by number and then by start', () => {
     const items = [
-      { attemptId: 'c', studentId: 's1', attemptNumber: null, startedAt: '2026-10-02' },
-      { attemptId: 'x', studentId: 's2', attemptNumber: 1 },
-      { attemptId: 'b', studentId: 's1', attemptNumber: 2 },
-      { attemptId: 'a', studentId: 's1', attemptNumber: 1 },
-      { attemptId: 'd', studentId: 's1', attemptNumber: null, startedAt: '2026-10-01' },
+      {
+        attemptId: 'c',
+        studentId: 's1',
+        status: 'COMPLETED',
+        attemptNumber: null,
+        startedAt: '2026-10-02',
+      },
+      { attemptId: 'x', studentId: 's2', status: 'COMPLETED', attemptNumber: 1 },
+      { attemptId: 'b', studentId: 's1', status: 'COMPLETED', attemptNumber: 2 },
+      { attemptId: 'a', studentId: 's1', status: 'COMPLETED', attemptNumber: 1 },
+      {
+        attemptId: 'd',
+        studentId: 's1',
+        status: 'COMPLETED',
+        attemptNumber: null,
+        startedAt: '2026-10-01',
+      },
     ];
     expect(attemptsOfStudent(items, 's1').map(item => item.attemptId)).toEqual([
       'a',

@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpGenericService, RequestOptions } from '../http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MiniProfile } from '../models/mini-profile.model';
-import { MINI_PROFILE_TTL_MS, MiniProfileService } from './mini-profile.service';
+import {
+  MINI_PROFILES_BATCH_SIZE,
+  MINI_PROFILE_TTL_MS,
+  MiniProfileService,
+  sameIds,
+} from './mini-profile.service';
 
 const CARD: MiniProfile = { id: 'u-1', firstNames: 'Ana', lastNames: 'Torres' };
 
@@ -78,5 +83,89 @@ describe('MiniProfileService', () => {
 
     expect(http.calls).toHaveLength(2);
     expect(card).toEqual(CARD);
+  });
+});
+
+describe('MiniProfileService.names', () => {
+  let service: MiniProfileService;
+  const post =
+    vi.fn<
+      (
+        endpoint: string,
+        body: { userIds: string[] },
+        options: RequestOptions,
+      ) => Observable<unknown>
+    >();
+
+  beforeEach(() => {
+    post.mockReset();
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: { post } }],
+    });
+    service = TestBed.inject(MiniProfileService);
+  });
+
+  const names = (ids: string[]): ReadonlyMap<string, string> => {
+    let result: ReadonlyMap<string, string> | undefined;
+    service.names(ids).subscribe(value => (result = value));
+    return result!;
+  };
+
+  it('asks for the names of several accounts in one call and skips the ones it cannot find', () => {
+    post.mockReturnValue(
+      of([
+        { id: 'a', found: true, firstNames: 'Ana', lastNames: 'Perez' },
+        { id: 'b', found: false },
+        { id: 'c', found: true, firstNames: 'Cris', lastNames: null },
+      ]),
+    );
+
+    const result = names(['a', 'b', 'a', 'c']);
+
+    expect(post).toHaveBeenCalledOnce();
+    expect(post.mock.calls[0][1]).toEqual({ userIds: ['a', 'b', 'c'] });
+    expect(post.mock.calls[0][2].context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect([...result]).toEqual([
+      ['a', 'Ana Perez'],
+      ['c', 'Cris'],
+    ]);
+  });
+
+  it('does not ask again for a name it already has', () => {
+    post.mockReturnValue(of([{ id: 'a', found: true, firstNames: 'Ana', lastNames: 'Perez' }]));
+    names(['a']);
+
+    const again = names(['a']);
+
+    expect(post).toHaveBeenCalledOnce();
+    expect(again.get('a')).toBe('Ana Perez');
+  });
+
+  it('splits the ids into requests of 200', () => {
+    post.mockReturnValue(of([]));
+
+    names(Array.from({ length: MINI_PROFILES_BATCH_SIZE + 1 }, (_, index) => 'id-' + index));
+
+    expect(post.mock.calls.map(call => call[1].userIds.length)).toEqual([
+      MINI_PROFILES_BATCH_SIZE,
+      1,
+    ]);
+  });
+
+  it('asks for nothing without ids, and answers with an empty map when the call fails', () => {
+    expect(names([]).size).toBe(0);
+    expect(post).not.toHaveBeenCalled();
+
+    post.mockReturnValue(throwError(() => new Error('403')));
+    expect(names(['a']).size).toBe(0);
+  });
+});
+
+describe('sameIds', () => {
+  it('tells equal lists from different ones, and from none', () => {
+    expect(sameIds(['a', 'b'], ['a', 'b'])).toBe(true);
+    expect(sameIds(['a'], ['a', 'b'])).toBe(false);
+    expect(sameIds(undefined, undefined)).toBe(true);
+    expect(sameIds(['a'], undefined)).toBe(false);
   });
 });

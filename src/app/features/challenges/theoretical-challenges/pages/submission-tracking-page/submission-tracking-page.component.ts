@@ -21,13 +21,13 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { TrackingRow } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingPageComponent } from '../../../pages/submission-tracking-page/submission-tracking-page.component';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
-import { StudentNamesService } from '../../data-access/student-names.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
 
 /** Own view: keeps the reads and actions of the shared tracking and adds the theoretical metrics. */
@@ -60,23 +60,26 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly challenges = inject(ChallengesService);
   private readonly appealsService = inject(AppealsCountService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly studentNames = inject(StudentNamesService);
+  private readonly studentNames = inject(MiniProfileService);
 
   /**
    * The roster only names the students it matches by legajo, and attempts are tied to the account,
    * so the rows without a name are named by their account in one batch read.
    */
   private readonly accountNames = rxResource({
-    params: () => {
-      const ids = [
-        ...new Set(
-          this.rows()
-            .filter(row => !row.name)
-            .map(row => row.studentId),
-        ),
-      ].sort();
-      return ids.length ? ids : undefined;
-    },
+    params: computed(
+      () => {
+        const ids = [
+          ...new Set(
+            this.rows()
+              .filter(row => !row.name)
+              .map(row => row.studentId),
+          ),
+        ].sort();
+        return ids.length ? ids : undefined;
+      },
+      { equal: sameIds },
+    ),
     stream: ({ params }) => this.studentNames.names(params),
   });
 

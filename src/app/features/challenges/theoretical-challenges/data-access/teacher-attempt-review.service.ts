@@ -4,11 +4,13 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
+import {
+  CourseAttemptItem,
+  courseAttemptsEndpoint,
+} from '../../data-access/submission-tracking.models';
 
 import {
-  CourseAttemptWire,
   TeacherAttemptReviewWire,
-  courseAttemptsEndpoint,
   TotalGradeRequest,
   TotalGradeResponse,
   teacherReviewEndpoint,
@@ -46,8 +48,8 @@ export class TeacherAttemptReviewService {
    */
   courseAttempts(
     scope: () => { cohortId?: string; challengeId?: string },
-  ): HttpResourceRef<CourseAttemptWire[] | undefined> {
-    return this.http.resource<CourseAttemptWire[]>(() => {
+  ): HttpResourceRef<CourseAttemptItem[] | undefined> {
+    return this.http.resource<CourseAttemptItem[]>(() => {
       const { cohortId, challengeId } = scope();
       return cohortId && challengeId
         ? { url: courseAttemptsEndpoint(cohortId, challengeId), context: skipErrorToast() }

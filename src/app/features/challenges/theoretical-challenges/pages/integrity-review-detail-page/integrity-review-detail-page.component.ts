@@ -277,12 +277,17 @@ export class IntegrityReviewDetailPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('cohortId') ?? '')),
     { initialValue: this.route.snapshot.queryParamMap.get('cohortId') ?? '' },
   );
+  /** The challenge the review of the course was filtered by when it was opened (`?challengeId=`). */
+  private readonly challengeFilter = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('challengeId') ?? '')),
+    { initialValue: this.route.snapshot.queryParamMap.get('challengeId') ?? '' },
+  );
   /** Back to the review of the course, with the course and the filter it was opened with. */
   protected readonly backLink = computed(() =>
     this.cohortId() ? ['/challenges/theoretical/integrity'] : undefined,
   );
   protected readonly backQuery = computed(() => {
-    const challengeId = this.route.snapshot.queryParamMap.get('challengeId');
+    const challengeId = this.challengeFilter();
     return { cohortId: this.cohortId(), ...(challengeId ? { challengeId } : {}) };
   });
   private readonly contacts = inject(IntegrityContactService);
@@ -391,7 +396,7 @@ export class IntegrityReviewDetailPageComponent {
       const cohortId = this.cohortId();
       if (!cohortId) return null;
       const query = new URLSearchParams({ cohortId });
-      const challengeId = this.route.snapshot.queryParamMap.get('challengeId');
+      const challengeId = this.challengeFilter();
       if (challengeId) query.set('challengeId', challengeId);
       return {
         label: this.i18n.t('integrity.title'),

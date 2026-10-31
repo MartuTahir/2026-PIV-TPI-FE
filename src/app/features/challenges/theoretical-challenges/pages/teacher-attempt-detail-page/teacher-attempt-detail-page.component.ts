@@ -12,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationCancel, NavigationError, Router } from '@angular/router';
+import { NavigationCancel, NavigationError, Router, RouterLink } from '@angular/router';
 import { Observable, concat, filter, of, switchMap, toArray } from 'rxjs';
 
 import {
@@ -21,8 +21,11 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericDrawer,
+  GenericDisclosure,
   GenericInput,
+  GenericNavTabLink,
+  GenericNavTabs,
+  type GenericNavTabItem,
   GenericPageLoading,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -39,11 +42,11 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
-import { StudentNamesService } from '../../data-access/student-names.service';
 import {
   KNOWN_RECTIFICATION_ORIGINS,
   TeacherAttemptReview,
@@ -157,14 +160,16 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
   selector: 'app-teacher-attempt-detail-page',
   imports: [
     PageComponent,
-    OverlayFocusDirective,
+    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericDrawer,
+    GenericDisclosure,
     GenericInput,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericPageLoading,
     GenericTextarea,
     StatementViewComponent,
@@ -194,18 +199,33 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
           </generic-callout>
         } @else if (current(); as data) {
           @if (attemptTabs().length > 1) {
-            <nav class="attempt-switcher" [attr.aria-label]="'teacherAttempt.attemptsNav' | t">
-              @for (item of attemptTabs(); track item.attemptId) {
-                <generic-button
-                  size="sm"
-                  [variant]="item.attemptId === attemptId() ? 'primary' : 'ghost'"
-                  [attr.aria-current]="item.attemptId === attemptId() ? 'true' : null"
-                  (click)="openAttempt(item.attemptId)"
+            <!-- Each attempt is its own page, so the tabs are real links (they open in another tab too). -->
+            <generic-nav-tabs
+              [items]="attemptTabItems()"
+              [activeId]="attemptId()"
+              [navLabel]="'teacherAttempt.attemptsNav' | t"
+            >
+              <ng-template genericNavTabLink let-item let-active="active">
+                <a
+                  class="tpi-tab"
+                  [routerLink]="['/challenges/theoretical/teacher/attempts', item.id]"
+                  [queryParams]="attemptQuery()"
+                  [state]="{ studentName: displayName() }"
+                  [attr.aria-current]="active ? 'page' : null"
                 >
-                  {{ 'teacherAttempt.attemptN' | t: { number: item.number } }}
-                </generic-button>
-              }
-            </nav>
+                  {{ item.label }}
+                </a>
+              </ng-template>
+            </generic-nav-tabs>
+          }
+          @if (!canEdit()) {
+            <generic-callout
+              tone="info"
+              [live]="false"
+              [title]="'teacherAttempt.readOnlyTitle' | t"
+            >
+              <p>{{ 'teacherAttempt.readOnly' | t }}</p>
+            </generic-callout>
           }
           <section class="summary" aria-labelledby="teacher-summary">
             <h2 id="teacher-summary" class="visually-hidden">
@@ -331,7 +351,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                         </ul>
                       }
 
-                      @if (question.correctionId) {
+                      @if (question.correctionId && canEdit()) {
                         <generic-input
                           class="points-input"
                           inputmode="decimal"
@@ -343,7 +363,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                           (valueChange)="typePoints(question.itemVersionId, $event)"
                           [error]="pointsError(question)"
                         />
-                      } @else {
+                      } @else if (!question.correctionId) {
                         <p class="muted">{{ 'teacherAttempt.noCorrection' | t }}</p>
                       }
                       @if (question.teacherFeedback; as feedback) {
@@ -357,143 +377,147 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             </ol>
           </section>
 
-          <section class="preview" aria-labelledby="teacher-preview">
-            <generic-card padding="md">
-              <h2 id="teacher-preview" class="section-title">
-                {{ 'teacherAttempt.preview.title' | t }}
-              </h2>
-              @if (hasChanges()) {
-                <p class="pending" role="status">{{ 'teacherAttempt.preview.pending' | t }}</p>
-              }
-              @if (previewLine(); as line) {
-                <p class="preview-line" aria-live="polite">
-                  @if (line.from === null) {
-                    {{ 'teacherAttempt.preview.firstGrade' | t: { to: scaleLabel(line.to) } }}
-                  } @else {
-                    {{
-                      'teacherAttempt.preview.change'
-                        | t
-                          : {
-                              from: scaleLabel(line.from),
-                              to: scaleLabel(line.to),
-                              delta: signed(line.delta),
-                            }
-                    }}
-                  }
-                </p>
-                @if (current()?.manuallyAdjusted && hasQuestionEdits()) {
-                  <generic-callout
-                    tone="warning"
-                    [title]="'teacherAttempt.preview.manualTitle' | t"
-                  >
-                    <p>{{ 'teacherAttempt.preview.manualNote' | t }}</p>
-                  </generic-callout>
+          @if (canEdit()) {
+            <section class="preview" aria-labelledby="teacher-preview">
+              <generic-card padding="md">
+                <h2 id="teacher-preview" class="section-title">
+                  {{ 'teacherAttempt.preview.title' | t }}
+                </h2>
+                @if (hasChanges()) {
+                  <p class="pending" role="status">{{ 'teacherAttempt.preview.pending' | t }}</p>
                 }
-              } @else {
-                <p class="muted">{{ 'teacherAttempt.preview.noChanges' | t }}</p>
-              }
-            </generic-card>
-          </section>
+                @if (previewLine(); as line) {
+                  <p class="preview-line" aria-live="polite">
+                    @if (line.from === null) {
+                      {{ 'teacherAttempt.preview.firstGrade' | t: { to: scaleLabel(line.to) } }}
+                    } @else {
+                      {{
+                        'teacherAttempt.preview.change'
+                          | t
+                            : {
+                                from: scaleLabel(line.from),
+                                to: scaleLabel(line.to),
+                                delta: signed(line.delta),
+                              }
+                      }}
+                    }
+                  </p>
+                  @if (current()?.manuallyAdjusted && hasQuestionEdits()) {
+                    <generic-callout
+                      tone="warning"
+                      [title]="'teacherAttempt.preview.manualTitle' | t"
+                    >
+                      <p>{{ 'teacherAttempt.preview.manualNote' | t }}</p>
+                    </generic-callout>
+                  }
+                } @else {
+                  <p class="muted">{{ 'teacherAttempt.preview.noChanges' | t }}</p>
+                }
+              </generic-card>
+            </section>
+          }
 
           <section class="rectify" aria-labelledby="teacher-rectify">
             <h2 id="teacher-rectify" class="section-title">
-              {{ 'teacherAttempt.rectify.title' | t }}
+              {{
+                (canEdit() ? 'teacherAttempt.rectify.title' : 'teacherAttempt.rectifications.title')
+                  | t
+              }}
             </h2>
             <generic-card padding="md">
-              <div class="total-row">
-                <generic-input
-                  class="total-input"
-                  inputmode="decimal"
-                  [label]="'teacherAttempt.totalLabel' | t: { max: scale() }"
-                  [value]="totalDisplay()"
-                  (valueChange)="typeTotal($event)"
-                  [error]="totalFieldError()"
+              @if (canEdit()) {
+                <div class="total-row">
+                  <generic-input
+                    class="total-input"
+                    inputmode="decimal"
+                    [label]="'teacherAttempt.totalLabel' | t: { max: scale() }"
+                    [value]="totalDisplay()"
+                    (valueChange)="typeTotal($event)"
+                    [error]="totalFieldError()"
+                  />
+                </div>
+                <generic-textarea
+                  [label]="'teacherAttempt.reasonLabel' | t"
+                  [hint]="'teacherAttempt.reasonHint' | t"
+                  [value]="reason()"
+                  (valueChange)="reason.set($event)"
+                  [maxLength]="reasonMaxLength"
+                  [showCount]="true"
+                  [rows]="3"
+                  [error]="reasonFieldError()"
                 />
-                <generic-button
-                  class="history-button"
-                  variant="secondary"
-                  (click)="historyOpen.set(true)"
-                >
-                  {{ 'teacherAttempt.rectifications.title' | t }}
-                </generic-button>
-              </div>
-              <generic-textarea
-                [label]="'teacherAttempt.reasonLabel' | t"
-                [hint]="'teacherAttempt.reasonHint' | t"
-                [value]="reason()"
-                (valueChange)="reason.set($event)"
-                [maxLength]="reasonMaxLength"
-                [showCount]="true"
-                [rows]="3"
-                [error]="reasonFieldError()"
-              />
-              <div class="actions">
-                <generic-button
-                  variant="ghost"
-                  [disabled]="!isDirty() || saving()"
-                  (click)="discard()"
-                >
-                  {{ 'teacherAttempt.actions.discard' | t }}
-                </generic-button>
-                <generic-button variant="primary" [disabled]="!canSave()" (click)="correct()">
-                  {{
-                    (saving() ? 'teacherAttempt.actions.saving' : 'teacherAttempt.actions.correct')
-                      | t
-                  }}
-                </generic-button>
-              </div>
+                <div class="actions">
+                  <generic-button
+                    variant="ghost"
+                    [disabled]="!isDirty() || saving()"
+                    (click)="discard()"
+                  >
+                    {{ 'teacherAttempt.actions.discard' | t }}
+                  </generic-button>
+                  <generic-button variant="primary" [disabled]="!canSave()" (click)="correct()">
+                    {{
+                      (saving()
+                        ? 'teacherAttempt.actions.saving'
+                        : 'teacherAttempt.actions.correct'
+                      ) | t
+                    }}
+                  </generic-button>
+                </div>
+              }
+              <!-- Secondary: closed until asked for, and the same for who can edit and who can only read. -->
+              <generic-disclosure
+                flush
+                [title]="'teacherAttempt.rectifications.title' | t"
+                [count]="rectificationList().length"
+                [(open)]="historyOpen"
+              >
+                @if (rectificationList().length === 0) {
+                  <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
+                } @else {
+                  <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
+                    @for (entry of rectificationList(); track entry.auditId) {
+                      <li>
+                        <generic-card padding="sm">
+                          <p>
+                            <strong>
+                              {{
+                                'teacherAttempt.rectifications.change'
+                                  | t
+                                    : {
+                                        previous:
+                                          entry.previousGrade === null
+                                            ? '—'
+                                            : scaleLabel(scaled(entry.previousGrade)),
+                                        next: scaleLabel(scaled(entry.newGrade)),
+                                      }
+                              }}
+                            </strong>
+                          </p>
+                          <p class="muted">
+                            {{
+                              'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t
+                            }}
+                            · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
+                          </p>
+                          <p class="muted">
+                            {{ 'teacherAttempt.rectifications.author' | t }}:
+                            {{ actorLabel(entry) }}
+                            @if (entry.rectifiedAt; as date) {
+                              ·
+                              <time [attr.datetime]="date">{{ formatDate(date) }}</time>
+                            }
+                          </p>
+                        </generic-card>
+                      </li>
+                    }
+                  </ol>
+                }
+              </generic-disclosure>
             </generic-card>
           </section>
         }
       </div>
     </app-page>
-
-    <generic-drawer
-      [(open)]="historyOpen"
-      side="right"
-      size="md"
-      [title]="'teacherAttempt.rectifications.title' | t"
-      [closeLabel]="'teacherAttempt.rectifications.close' | t"
-    >
-      @if (rectificationList().length === 0) {
-        <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
-      } @else {
-        <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
-          @for (entry of rectificationList(); track entry.auditId) {
-            <li>
-              <generic-card padding="sm">
-                <p>
-                  <strong>
-                    {{
-                      'teacherAttempt.rectifications.change'
-                        | t
-                          : {
-                              previous:
-                                entry.previousGrade === null
-                                  ? '—'
-                                  : scaleLabel(scaled(entry.previousGrade)),
-                              next: scaleLabel(scaled(entry.newGrade)),
-                            }
-                    }}
-                  </strong>
-                </p>
-                <p class="muted">
-                  {{ 'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t }}
-                  · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
-                </p>
-                <p class="muted">
-                  {{ 'teacherAttempt.rectifications.author' | t }}: {{ actorLabel(entry) }}
-                  @if (entry.rectifiedAt; as date) {
-                    ·
-                    <time [attr.datetime]="date">{{ formatDate(date) }}</time>
-                  }
-                </p>
-              </generic-card>
-            </li>
-          }
-        </ol>
-      }
-    </generic-drawer>
 
     @if (leavingUrl() !== null) {
       <generic-confirm-modal
@@ -517,12 +541,6 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
       .teacher-page {
         display: grid;
         gap: var(--space-4);
-      }
-
-      .attempt-switcher {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-2);
       }
 
       .visually-hidden {
@@ -629,14 +647,12 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         }
       }
 
-      /* The student's answer, boxed so it stands apart from the key and the statement. */
+      /* The student's answer, set apart from the key and the statement (the look of the correction boxes). */
       .answer-box {
         margin-top: var(--space-3);
-        padding: var(--space-3);
-        border: 1px solid var(--tpi-border);
-        border-left: 0.25rem solid var(--tpi-primary);
-        border-radius: var(--radius-control);
-        background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+        padding: 0.75rem;
+        border-left: 3px solid var(--tpi-primary);
+        background: var(--tpi-surface-alt);
       }
 
       .answer-box .part-title {
@@ -688,10 +704,6 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         gap: var(--space-3);
         margin-top: var(--space-3);
       }
-
-      .history-button {
-        margin-left: auto;
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -702,7 +714,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly destroyRef = inject(DestroyRef);
   private readonly reviews = inject(TeacherAttemptReviewService);
   private readonly manualCorrection = inject(ManualCorrectionService);
-  private readonly studentNames = inject(StudentNamesService);
+  private readonly studentNames = inject(MiniProfileService);
+  private readonly cohortContext = inject(CohortContextFacade);
   private readonly breadcrumbs = inject(BreadcrumbService);
 
   /** The attempt of the route (`attempts/:attemptId/teacher-review`). */
@@ -772,17 +785,20 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   /** Authors the back could not name: asked for by account, in one batch read. */
   private readonly actorNames = rxResource({
-    params: () => {
-      if (!this.historyOpen()) return undefined;
-      const ids = [
-        ...new Set(
-          (this.current()?.rectifications ?? [])
-            .filter(entry => entry.actorId && !entry.actorName)
-            .map(entry => entry.actorId!),
-        ),
-      ].sort();
-      return ids.length ? ids : undefined;
-    },
+    params: computed(
+      () => {
+        if (!this.historyOpen()) return undefined;
+        const ids = [
+          ...new Set(
+            (this.current()?.rectifications ?? [])
+              .filter(entry => entry.actorId && !entry.actorName)
+              .map(entry => entry.actorId!),
+          ),
+        ].sort();
+        return ids.length ? ids : undefined;
+      },
+      { equal: sameIds },
+    ),
     stream: ({ params }) => this.studentNames.names(params),
   });
 
@@ -794,6 +810,33 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       this.i18n.t('teacherAttempt.rectifications.actor')
     );
   }
+
+  /** The tabs of the attempts of the student, one link each. */
+  protected readonly attemptTabItems = computed<GenericNavTabItem[]>(() =>
+    this.attemptTabs().map(item => ({
+      id: item.attemptId,
+      label: this.i18n.t('teacherAttempt.attemptN', { number: item.number }),
+      href: `/challenges/theoretical/teacher/attempts/${encodeURIComponent(item.attemptId)}`,
+    })),
+  );
+
+  /** What every tab keeps of this page: the course, the challenge, the student and the origin. */
+  protected readonly attemptQuery = computed(() => ({
+    cohortId: this.cohortId(),
+    challengeId: this.challengeId(),
+    studentId: this.studentId(),
+    from: this.from(),
+  }));
+
+  /**
+   * Whether the professor may change grades here. A professor with read-only access to the course sees
+   * the delivery and its history but cannot edit; without a course in the link the route and the back decide.
+   */
+  protected readonly canEdit = computed(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId) return true;
+    return this.cohortContext.cohort()?.id === cohortId && this.cohortContext.canWrite();
+  });
 
   /** The tracking of the challenge in the course, when the page was opened from it. */
   private readonly trackingTree = computed(() => {
@@ -878,7 +921,12 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         this.discard();
         this.savedNotice.set(false);
         this.leaveConfirmed = false;
+        this.historyOpen.set(false);
       });
+    });
+    effect(() => {
+      const cohortId = this.cohortId();
+      if (cohortId) untracked(() => this.cohortContext.loadCohort(cohortId));
     });
     // A navigation the professor agreed to can still be cancelled by another guard or fail: then the page
     // is not left, and the next attempt to leave must ask again.
@@ -890,19 +938,6 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       .subscribe(() => {
         this.leaveConfirmed = false;
       });
-  }
-
-  /** Shows another attempt of the same student, keeping the course, the challenge and the name. */
-  protected openAttempt(attemptId: string): void {
-    void this.router.navigate(['/challenges/theoretical/teacher/attempts', attemptId], {
-      queryParams: {
-        cohortId: this.cohortId(),
-        challengeId: this.challengeId(),
-        studentId: this.studentId(),
-        from: this.from(),
-      },
-      state: { studentName: this.displayName() },
-    });
   }
 
   /** The questions as the preview reads them, keyed by `itemVersionId`. */
@@ -1139,6 +1174,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     if (!current || !this.canSave()) {
       return;
     }
+    // The save belongs to the attempt it started on, whatever the page shows by the time it ends.
+    const attemptId = this.attemptId();
     const totalValue = this.totalChanged() ? this.totalEdit().scaleValue : null;
     const reasonText = this.reason().trim();
     const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change =>
@@ -1154,7 +1191,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       .pipe(
         switchMap(() =>
           totalValue !== null
-            ? this.reviews.setTotalGrade(this.attemptId(), totalValue, reasonText)
+            ? this.reviews.setTotalGrade(attemptId, totalValue, reasonText)
             : of(null),
         ),
         takeUntilDestroyed(this.destroyRef),
@@ -1207,6 +1244,10 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * @returns true when the page can be left right away
    */
   canLeave(targetUrl: string): boolean {
+    // A save in flight keeps the page: leaving would show its result over another attempt.
+    if (this.saving()) {
+      return false;
+    }
     if (this.leaveConfirmed || !this.isDirty()) {
       return true;
     }

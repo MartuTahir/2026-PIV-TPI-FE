@@ -32732,6 +32732,8 @@
     "student": "Aluno",
     "studentUnknown": "Aluno sem nome disponível",
     "attemptsNav": "Tentativas do aluno",
+    "readOnlyTitle": "Somente leitura",
+    "readOnly": "Você tem acesso somente leitura neste curso: pode ver a entrega e o histórico, mas não corrigi-la.",
     "attemptN": "Tentativa {{ number }}",
     "status": {
       "OPEN": "Em andamento",
