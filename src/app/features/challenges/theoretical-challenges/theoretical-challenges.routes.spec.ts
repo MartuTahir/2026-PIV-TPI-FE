@@ -29,7 +29,6 @@ const EXPECTED_TITLES: Record<string, string> = {
   'attempts/:attemptId': 'Desafío teórico',
   'attempts/:attemptId/review': 'Mis respuestas',
   'teacher/attempts/:attemptId': 'Entrega del intento',
-  corrections: 'Corrección de preguntas abiertas',
   ':challengeId/rectify': 'Rectificar respuestas',
   'quizzes/:contentId/preview': 'Vista previa',
   'history/:challengeId': 'Historial del cuestionario',
@@ -145,10 +144,13 @@ describe('theoretical challenge authorization', () => {
     expect(guardedRedirects).toEqual([]);
   });
 
-  it('lands the empty path on the pending corrections, the only tab left (HU36)', () => {
+  it('lands the empty path and the old global queue on the challenge catalog, the queue now living in the course (HU36)', () => {
     const root = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === '');
+    const queue = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === 'corrections');
 
-    expect(root?.redirectTo).toBe('corrections');
+    expect(root?.redirectTo).toBe('/challenges');
+    expect(queue?.redirectTo).toBe('/challenges');
+    expect(queue?.loadComponent).toBeUndefined();
   });
 
   it('lets into the review of a request only a professor of its course (HU123)', () => {

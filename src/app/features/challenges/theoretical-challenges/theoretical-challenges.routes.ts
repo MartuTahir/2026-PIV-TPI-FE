@@ -72,8 +72,9 @@ export const GENERATOR_ROUTES: Routes = [
  * challenges hub under `/challenges/theoretical`.
  */
 export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
-  // Sin pestaña de listado, la entrada por defecto es la corrección pendiente.
-  { path: '', pathMatch: 'full', redirectTo: 'corrections' },
+  // La cola de corrección vive en el curso (`/courses/:cohortId/grades/corrections`): sin curso en la URL
+  // no hay una cola global que mostrar, así que la entrada por defecto es el catálogo de desafíos.
+  { path: '', pathMatch: 'full', redirectTo: '/challenges' },
   // The question bank and its editor live only in the course (`/courses/:cohortId/question-bank`,
   // see courses.routes.ts): there is no bank of every course here.
   ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
@@ -161,14 +162,11 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
+    // HU36/HU56: la cola de correccion manual del profesor es del curso (courses.routes.ts); el enlace global
+    // anterior queda como redireccion para no dar 404 a un favorito.
     path: 'corrections',
-    canMatch: [permissionGuard('readTheoreticalChallenges')],
-    title: () => inject(I18nPort).t('manualCorrection.title'),
-    loadComponent: () =>
-      import('./pages/manual-correction-page/manual-correction-page.component').then(
-        m => m.ManualCorrectionPageComponent,
-      ),
+    pathMatch: 'full',
+    redirectTo: '/challenges',
   },
   {
     path: ':challengeId/rectify',

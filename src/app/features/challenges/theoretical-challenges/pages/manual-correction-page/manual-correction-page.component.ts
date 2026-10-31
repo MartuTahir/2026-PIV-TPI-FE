@@ -1451,7 +1451,7 @@ export class ManualCorrectionPageComponent {
 
   /**
    * The queue's own path, without `?content=` (HU123).
-   * @returns e.g. "/challenges/theoretical/corrections"
+   * @returns e.g. "/courses/<cohortId>/grades/corrections"
    */
   /**
    * Where the list goes back to. Inside a course the queue is reached from the gradebook, and its
