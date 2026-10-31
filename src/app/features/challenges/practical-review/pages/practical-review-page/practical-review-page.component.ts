@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable, catchError, of, switchMap } from 'rxjs';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
