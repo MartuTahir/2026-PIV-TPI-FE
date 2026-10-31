@@ -51,6 +51,7 @@ import { nameConflictOf } from '../../data-access/http-error.utils';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 
 /** Institution whose subjects are managed, the same one the course list uses. */
+// i18n-exempt: a proper noun used to look the institution up, never shown on screen.
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 /** Subjects per page. */
 const PAGE_SIZE = 10;
