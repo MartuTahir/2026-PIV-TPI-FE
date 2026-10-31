@@ -387,30 +387,33 @@ export class ChallengeStudentAttemptsPageComponent {
 
       this.isLoadingAssignedCourses.set(true);
       this.assignmentError.set(null);
-      const subscription = this.attemptsService.getChallengeAssignedCourses(chId).subscribe({
-        next: courses => {
-          this.assignedCourses.set(courses);
-          this.isLoadingAssignedCourses.set(false);
+      // The page shows a failure in its own error state.
+      const subscription = this.attemptsService
+        .getChallengeAssignedCourses(chId, inlineErrors())
+        .subscribe({
+          next: courses => {
+            this.assignedCourses.set(courses);
+            this.isLoadingAssignedCourses.set(false);
 
-          const paramCourse = this.params().get('courseId');
-          const queryCourse = this.queryParams().get('courseId');
-          const requested = (paramCourse ?? queryCourse ?? '').trim();
+            const paramCourse = this.params().get('courseId');
+            const queryCourse = this.queryParams().get('courseId');
+            const requested = (paramCourse ?? queryCourse ?? '').trim();
 
-          if (requested && courses.some(c => c.courseId === requested)) {
-            this.selectedCourseId.set(requested);
-          } else if (courses.length === 1) {
-            this.selectedCourseId.set(courses[0].courseId);
-          } else {
+            if (requested && courses.some(c => c.courseId === requested)) {
+              this.selectedCourseId.set(requested);
+            } else if (courses.length === 1) {
+              this.selectedCourseId.set(courses[0].courseId);
+            } else {
+              this.selectedCourseId.set('');
+            }
+          },
+          error: (error: unknown) => {
+            this.assignedCourses.set([]);
+            this.isLoadingAssignedCourses.set(false);
             this.selectedCourseId.set('');
-          }
-        },
-        error: (error: unknown) => {
-          this.assignedCourses.set([]);
-          this.isLoadingAssignedCourses.set(false);
-          this.selectedCourseId.set('');
-          this.assignmentError.set(error);
-        },
-      });
+            this.assignmentError.set(error);
+          },
+        });
       onCleanup(() => subscription.unsubscribe());
     });
 
@@ -434,7 +437,7 @@ export class ChallengeStudentAttemptsPageComponent {
       if (assigned?.courseName?.trim()) {
         this.courseName.set(assigned.courseName.trim());
       }
-      const subscription = this.coursesService.getCohortById(cId).subscribe({
+      const subscription = this.coursesService.getCohortById(cId, { quiet: true }).subscribe({
         next: detail => {
           // The base name can be null while settings carry the display name.
           this.courseName.set(cohortDisplayName(detail).trim() || fallbackCourseName);

@@ -114,8 +114,12 @@ export class SubmissionTrackingPageComponent {
     }),
   );
   readonly resource = this.service.resource(this.context);
+  /**
+   * A new context drops the previous value (`hasValue()` is false until it loads), while a reload
+   * keeps it, so the table stays in place after an annulment instead of turning into a skeleton.
+   */
   readonly snapshot = computed(() =>
-    this.resource.hasValue() && !this.resource.isLoading() ? this.resource.value() : undefined,
+    this.resource.hasValue() ? this.resource.value() : undefined,
   );
   readonly rows = computed(() => (this.snapshot() ? trackingRows(this.snapshot()!) : []));
   readonly summary = computed(() => trackingSummary(this.rows()));

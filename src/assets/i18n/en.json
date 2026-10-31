@@ -3191,6 +3191,7 @@
     "detailNotice": "Changes in {{ version }}",
     "loading": "Loading version history…",
     "error": "We could not load the version history.",
+    "errorDescription": "It may be a connection problem. Try again in a few seconds.",
     "retry": "Retry",
     "empty": "No versions recorded",
     "emptyDescription": "There is no version history for this challenge yet.",
@@ -4747,6 +4748,13 @@
       "automatic": "Auto",
       "editQuestion": "Edit question {{ position }}",
       "removeQuestion": "Remove question {{ position }}",
+      "removeConfirm": {
+        "title": "Remove question {{ position }}?",
+        "draftMessage": "It is not saved in the bank yet: if you remove it, what you wrote is lost.",
+        "editedMessage": "Its changes are not saved yet: if you remove it, they are lost. The question stays in the bank.",
+        "confirm": "Remove question",
+        "stay": "Keep it"
+      },
       "bankTitle": "Question bank",
       "bankToggle": "Question bank",
       "closeBank": "Close the bank",
@@ -7824,7 +7832,7 @@
         "character": "Character {{number}}",
         "question": "Question {{number}}",
         "speed": "Character speed: {{speed}}. Change",
-        "deliver": "Submit",
+        "sendAnswer": "Send answer",
         "sent": "Answer sent",
         "questionNamed": "Question {{number}}: {{statement}}"
       },
@@ -8194,6 +8202,11 @@
         "title": "Discard question {{ number }}?",
         "message": "The question is discarded and does not go to the bank. You can set it back to pending later.",
         "confirm": "Discard"
+      },
+      "regenerateConfirm": {
+        "title": "Regenerate question {{ number }}?",
+        "message": "The current question, with the changes you saved to it, is replaced by a new one written from the same fragment. It uses one of the {{ count }} regenerations it has left.",
+        "confirm": "Regenerate"
       },
       "pending": "Mark as pending",
       "edit": "Edit",
@@ -22201,6 +22214,7 @@
       "noun": "categories",
       "empty": "You have no categories yet. Create the first one to organize the bank.",
       "loadFailed": "The categories could not be loaded",
+      "loading": "Loading your categories…",
       "countOne": "1 question",
       "countMany": "{{ n }} questions",
       "rename": "Rename",
@@ -22531,6 +22545,7 @@
   "teacherAppeals": {
     "title": "Pending appeals",
     "subtitle": "Students asked for a review of their grade. Who appealed is not shown.",
+    "scopeNote": "It includes the appeals of all your quizzes, from other courses too.",
     "countOne": "1 pending appeal",
     "countMany": "{{ count }} pending appeals",
     "searching": "Looking for appeals...",
@@ -26997,7 +27012,8 @@
       "input": "Added {{ count }} characters without typing",
       "VISIBILITY_VISIBLE": "Returned to the tab",
       "WINDOW_BLUR": "The window lost focus",
-      "WINDOW_FOCUS": "The window regained focus"
+      "WINDOW_FOCUS": "The window regained focus",
+      "ANSWER_SNAPSHOT": "A snapshot of the answer text was saved"
     },
     "player": {
       "label": "Answer playback",

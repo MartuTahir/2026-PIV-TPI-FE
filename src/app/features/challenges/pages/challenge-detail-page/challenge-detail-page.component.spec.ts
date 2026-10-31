@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -75,7 +75,15 @@ class ChallengesServiceStub {
     type: 'PRACTICAL',
   });
 
-  getChallengeResource(): HttpResourceRef<ChallengeCatalog | undefined> {
+  /** Contexts the page passed to its reads, to check they stay out of the global toast. */
+  catalogContext: HttpContext | undefined;
+  versionsContext: HttpContext | undefined;
+
+  getChallengeResource(
+    _id?: () => string | undefined,
+    context?: HttpContext,
+  ): HttpResourceRef<ChallengeCatalog | undefined> {
+    this.catalogContext = context;
     return {
       value: this.catalogValue,
       isLoading: signal(false),
@@ -99,7 +107,11 @@ class ChallengesServiceStub {
     } as unknown as HttpResourceRef<ChallengeOpening | undefined>;
   }
 
-  getChallengeVersionsResource(): HttpResourceRef<ChallengeVersion[] | undefined> {
+  getChallengeVersionsResource(
+    _id?: () => string | undefined,
+    context?: HttpContext,
+  ): HttpResourceRef<ChallengeVersion[] | undefined> {
+    this.versionsContext = context;
     return {
       value: this.mockVersions,
       isLoading: signal(false),
@@ -196,6 +208,11 @@ describe('ChallengeDetailPageComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('header')?.textContent).toContain('Desafío de Algoritmos');
+  });
+
+  it('reads the challenge and its versions without the global toast, since the page shows it', () => {
+    expect(serviceStub.catalogContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(serviceStub.versionsContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('initializes form fields with data from resolved challenge', () => {
@@ -396,6 +413,23 @@ describe('ChallengeDetailPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.deadline()).toBe('2026-10-20T18:30');
+  });
+
+  it('loads the current version even when the history lists the oldest first', () => {
+    const first = serviceStub.mockVersions()![0];
+    serviceStub.mockVersions.set([
+      first,
+      { ...first, id: 'version-2', versionNumber: 2, title: 'Versión vigente' },
+    ]);
+    serviceStub.catalogValue.update(catalog => catalog && { ...catalog, currentVersion: 2 });
+    fixture.destroy();
+    fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+    fixture.detectChanges();
+
+    expect(component.title()).toBe('Versión vigente');
+    expect(component.baseVersion()).toBe(2);
   });
 
   it('sends the due date back when editing', () => {

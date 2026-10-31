@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -9,10 +9,12 @@ import { expect, vi } from 'vitest';
 
 import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
@@ -53,6 +55,8 @@ describe('ChallengeListPageComponent', () => {
   const isLoading = signal(false);
   let readFilters: () => ChallengeQueryFilters;
   let readVersionIdFn: (() => string | undefined) | undefined;
+  let readVersionContext: HttpContext | undefined;
+  const toastSuccess = vi.fn();
   const publish = vi.fn<(id: string) => Observable<unknown>>();
   const withdraw = vi.fn<(id: string) => Observable<void>>();
   const updateChallenge =
@@ -104,6 +108,7 @@ describe('ChallengeListPageComponent', () => {
     granted.clear();
     granted.add('authorChallenges');
     granted.add('listOwnCohorts');
+    toastSuccess.mockReset();
     queryParams = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     value.set(undefined);
     error.set(undefined);
@@ -137,6 +142,7 @@ describe('ChallengeListPageComponent', () => {
             getOwnChallenges,
             getChallengeVersionsResource: (
               idFn?: () => string | undefined,
+              context?: HttpContext,
             ): {
               reload: typeof versionsReload;
               value: typeof versionsValue;
@@ -144,6 +150,7 @@ describe('ChallengeListPageComponent', () => {
               isLoading: () => boolean;
             } => {
               readVersionIdFn = idFn;
+              readVersionContext = context;
               return {
                 reload: versionsReload,
                 value: versionsValue,
@@ -185,9 +192,14 @@ describe('ChallengeListPageComponent', () => {
           },
         },
         { provide: ChallengeMarketplaceService, useValue: { publish, withdraw } },
+        { provide: ToastService, useValue: { success: toastSuccess } },
       ],
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
+  });
+
+  it('reads the version history without the global toast, since the History tab shows it', () => {
+    expect(readVersionContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('opens filters from a labelled button and shows the active count', async () => {
@@ -1123,7 +1135,9 @@ describe('ChallengeListPageComponent', () => {
         expect.anything(),
       );
       expect(value()?.content[0].status).toBe('PUBLISHED');
-      expect(page.publishFeedback()?.tone).toBe('success');
+      // One message, one channel: the success is a toast, not a callout left over the list.
+      expect(toastSuccess).toHaveBeenCalledWith('«Challenge» se publicó correctamente.');
+      expect(page.publishFeedback()).toBeNull();
       expect(reload).toHaveBeenCalledTimes(1);
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -1279,10 +1293,10 @@ describe('ChallengeListPageComponent', () => {
       page.onChallengeDeleted();
 
       expect(page.archivingChallengeId()).toBeNull();
-      expect(page.archiveFeedback()).toEqual({
-        tone: 'success',
-        message: '«Challenge» se archivó. Lo encontrás en la pestaña Archivados.',
-      });
+      expect(toastSuccess).toHaveBeenCalledWith(
+        '«Challenge» se archivó. Lo encontrás en la pestaña Archivados.',
+      );
+      expect(page.archiveFeedback()).toBeNull();
     });
 
     it('does not open a second archive confirmation while one archive is running', () => {
@@ -1326,11 +1340,10 @@ describe('ChallengeListPageComponent', () => {
 
       expect(publish).toHaveBeenCalledWith('challenge-1');
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(page.sharingFeedback()).toEqual({
-        tone: 'success',
-        key: 'teacherCatalog.sharing.shared',
-        title: 'Challenge',
-      });
+      expect(toastSuccess).toHaveBeenCalledWith(
+        '«Challenge» quedó publicado en el catálogo compartido.',
+      );
+      expect(page.sharingFeedback()).toBeNull();
       expect(page.sharingBusyId()).toBeNull();
     });
 
@@ -1341,7 +1354,7 @@ describe('ChallengeListPageComponent', () => {
 
       expect(withdraw).toHaveBeenCalledWith('challenge-1');
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(page.sharingFeedback()?.key).toBe('teacherCatalog.sharing.withdrawn');
+      expect(toastSuccess).toHaveBeenCalledWith('«Challenge» se retiró del catálogo compartido.');
     });
 
     it('explains a 409 as content that cannot be shared and keeps the catalog', () => {
@@ -1452,15 +1465,21 @@ describe('ChallengeListPageComponent', () => {
       expect(withdraw).not.toHaveBeenCalled();
     });
 
-    it('announces the outcome above the catalog', async () => {
-      withdraw.mockReturnValue(of(undefined));
+    it('announces a failure above the catalog, and a success only as a toast', async () => {
+      withdraw.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
       const fixture = TestBed.createComponent(ChallengeListPageComponent);
       fixture.componentInstance.onUnshare(theoretical);
       await fixture.whenStable();
 
       const status = (fixture.nativeElement as HTMLElement).querySelector('.sharing-feedback');
       expect(status?.getAttribute('role')).toBe('status');
-      expect(status?.textContent).toContain('se retiró del catálogo compartido');
+      expect(status?.querySelector('generic-callout')).not.toBeNull();
+
+      withdraw.mockReturnValue(of(undefined));
+      fixture.componentInstance.onUnshare(theoretical);
+      await fixture.whenStable();
+      expect(status?.querySelector('generic-callout')).toBeNull();
+      expect(toastSuccess).toHaveBeenCalledWith('«Challenge» se retiró del catálogo compartido.');
     });
   });
 
@@ -1603,7 +1622,7 @@ describe('ChallengeListPageComponent', () => {
 
     expect(page.selectedChallengeId()).toBeNull();
     expect(page.selectedChallenge()).toBeNull();
-    expect(page.publishFeedback()?.tone).toBe('success');
+    expect(toastSuccess).toHaveBeenCalled();
   });
 
   it('exposes the panel relationship on the row trigger and returns focus on close', async () => {

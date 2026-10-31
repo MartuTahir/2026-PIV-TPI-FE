@@ -329,7 +329,10 @@
                     <span class="snapshot-label">
                       {{ 'challengeHistory.fields.APPROVAL_THRESHOLD' | t }}
                     </span>
-                    <span class="snapshot-value">{{ version.approvalThreshold }}%</span>
+                    <!-- Within the version's own score scale, as the catalog shows it: not a percentage. -->
+                    <span class="snapshot-value">
+                      {{ version.approvalThreshold }} / {{ versionScale(version) }}
+                    </span>
                   </div>
                   <div class="snapshot-row">
                     <span class="snapshot-label">{{ 'challengeHistory.fields.RETRIES' | t }}</span>

@@ -28,6 +28,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
+  finalize,
   forkJoin,
   from,
   map,
@@ -343,7 +344,7 @@ export class ComposeQuizPageComponent {
   /** Whether the composer shows its workspace: always when creating, once loaded when editing. */
   readonly showComposer = computed(() => !this.isEditing() || this.editLoad() === 'ready');
   /** The quiz as it was loaded to edit; null when composing a new one. */
-  private editSeed: QuizEditSeed | null = null;
+  private readonly editSeed = signal<QuizEditSeed | null>(null);
   private editSubscription: Subscription | undefined;
   readonly selected = signal<QuizSelection[]>([]);
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
@@ -366,6 +367,8 @@ export class ComposeQuizPageComponent {
   /** HU51: the added-up impact of the bank edits waiting for the professor's confirmation. */
   readonly impact = signal<ImpactSummary | null>(null);
   readonly isConfirmOpen = signal(false);
+  /** HU51: the confirmed save is running; the confirmation stays open, busy, until it answers. */
+  readonly recalculating = signal(false);
   /** HU48/HU51: optional reason typed in the confirmation, sent with every recalculating edit. */
   readonly reason = signal('');
   /** The save waiting for the confirmation; resumed as is once confirmed. */
@@ -384,7 +387,35 @@ export class ComposeQuizPageComponent {
   /** Whether the editor gave way to the question asking to drop its unsaved edits. */
   readonly editorDiscardPending = signal(false);
   /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
-  readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
+  /**
+   * The editor gives way, with its forms kept as they were, to the question about dropping its edits
+   * and to the one about leaving the page.
+   */
+  readonly editorOpen = computed(
+    () =>
+      this.editor() !== null && !this.editorDiscardPending() && this.pendingNavigation() === null,
+  );
+  /**
+   * Whether leaving now loses work: a question with edits in the open editor (even on a quiz still
+   * empty), or a composition that changed since it was opened or loaded to edit.
+   */
+  readonly hasUnsavedWork = computed(() => {
+    if (this.editor() !== null && this.editorForms().some(form => form.dirty())) return true;
+    if (this.selected().length === 0) return false;
+    // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a new
+    // list, and the navigation and the random order are compared with what was loaded.
+    const seed = this.editSeed();
+    return !(
+      this.selected() === seed?.selections &&
+      this.navigation() === seed.navigation &&
+      this.randomOrder() === seed.randomOrder
+    );
+  });
+  /**
+   * A question whose removal asks first, because what was written would be lost: a new question not
+   * in the bank yet, or a bank question with edits not saved yet.
+   */
+  readonly removeCandidate = signal<{ key: string; position: number; draft: boolean } | null>(null);
   /**
    * HU123: the course the editor writes for, read again each time it opens (the page is outside the
    * course layout, and its AI may change meanwhile). One plain GET, like the challenge creation: a
@@ -747,7 +778,7 @@ export class ComposeQuizPageComponent {
     const selection = key ? this.selected().find(candidate => candidate.key === key) : undefined;
     if (selection?.kind !== 'bank') return this.i18n.t('myQuiz.composer.newSubtitle');
     // A saved question of the quiz being edited is the quiz's own copy, not a bank question.
-    const saved = this.editSeed?.selections.some(
+    const saved = this.editSeed()?.selections.some(
       seed => seed.item.itemId === selection.item.itemId,
     );
     return this.i18n.t(
@@ -821,6 +852,17 @@ export class ComposeQuizPageComponent {
       const editing = this.isEditing();
       untracked(() => this.openForEdit(editing ? id : undefined));
     });
+    // Warns before the tab is closed or reloaded with unsaved work; leaving inside the app asks
+    // through canLeave. The browser shows its own confirmation text for this event.
+    effect(onCleanup => {
+      if (!this.hasUnsavedWork() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
     this.destroyRef.onDestroy(() => {
       this.editSubscription?.unsubscribe();
       this.cancelSave();
@@ -839,7 +881,7 @@ export class ComposeQuizPageComponent {
    */
   openForEdit(challengeId: string | undefined): void {
     this.editSubscription?.unsubscribe();
-    this.editSeed = null;
+    this.editSeed.set(null);
     this.editAttempts.set(null);
     this.gradeScale.set(DEFAULT_GRADE_SCALE);
     if (!challengeId || !UUID_PATTERN.test(challengeId)) {
@@ -857,7 +899,7 @@ export class ComposeQuizPageComponent {
           this.editLoad.set('failed');
           return;
         }
-        this.editSeed = seed;
+        this.editSeed.set(seed);
         this.gradeScale.set(gradeScaleOf(seed.preserved.gradeScale));
         const { openAttempts: open, submittedAttempts: submitted } = quiz;
         this.editAttempts.set(open + submitted > 0 ? { open, submitted } : null);
@@ -998,7 +1040,34 @@ export class ComposeQuizPageComponent {
 
   // ── Quiz list and points ────────────────────────────────────────────
 
+  /**
+   * "Quitar": a question with nothing written that the bank does not keep goes at once; a new
+   * question or one with unsaved edits asks first, since they would be lost.
+   */
   removeSelection(key: string): void {
+    const index = this.selected().findIndex(selection => selection.key === key);
+    const selection = this.selected()[index];
+    if (!selection) return;
+    if (selection.kind === 'draft' || selection.request) {
+      this.removeCandidate.set({ key, position: index + 1, draft: selection.kind === 'draft' });
+      return;
+    }
+    this.dropSelection(key);
+  }
+
+  /** The professor confirmed: the question leaves the quiz, with what was written in it. */
+  confirmRemove(): void {
+    const candidate = this.removeCandidate();
+    this.removeCandidate.set(null);
+    if (candidate) this.dropSelection(candidate.key);
+  }
+
+  /** The question stays in the quiz as it was. */
+  cancelRemove(): void {
+    this.removeCandidate.set(null);
+  }
+
+  private dropSelection(key: string): void {
     this.updateSelections(list => list.filter(selection => selection.key !== key));
   }
 
@@ -1087,8 +1156,22 @@ export class ComposeQuizPageComponent {
   }
   // ── Editor drawer ───────────────────────────────────────────────────
 
+  /**
+   * HU111: whether new questions can be written. They are created in the bank of the course the
+   * composer was opened from; without one (opened from the catalog) they could never be saved, so
+   * "Nueva pregunta" is off from the start, with the reason next to it.
+   */
+  private readonly hasCourseCohort = !!readChallengeAuthoringContext(
+    this.route?.snapshot.queryParamMap ?? null,
+  ).courseCohortId;
+
+  canWriteNewQuestions(): boolean {
+    return this.hasCourseCohort;
+  }
+
   /** Opens the editor for a new question; the professor picks its type first. */
   openNewQuestion(): void {
+    if (!this.canWriteNewQuestions()) return;
     this.openEditor({ key: null, type: null, visited: [], fieldErrors: {} });
   }
 
@@ -1208,18 +1291,13 @@ export class ComposeQuizPageComponent {
    * @returns true when the page can be left right away
    */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || this.selected().length === 0) return true;
-    // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a new
-    // list, and the navigation and the random order are compared with what was loaded.
-    const seed = this.editSeed;
-    if (
-      this.selected() === seed?.selections &&
-      this.navigation() === seed.navigation &&
-      this.randomOrder() === seed.randomOrder
-    ) {
-      return true;
-    }
-    this.closeEditor();
+    if (this.leaveConfirmed || !this.hasUnsavedWork()) return true;
+    // The open editor only gives way to the question (see editorOpen): "Seguir editando" goes back
+    // to it with what was written. Any other question gives way for good.
+    this.editorDiscardPending.set(false);
+    this.removeCandidate.set(null);
+    // A confirmed recalculation still saving gives way too; its outcome shows on the page.
+    this.isConfirmOpen.set(false);
     this.abandonImpactConfirmation();
     this.pendingNavigation.set({ kind: 'route', url: targetUrl });
     return false;
@@ -1373,6 +1451,7 @@ export class ComposeQuizPageComponent {
     const save = this.pendingSave;
     this.pendingSave = null;
     if (!save) return;
+    this.recalculating.set(true);
     this.persist(save, this.reason().trim());
   }
 
@@ -1405,7 +1484,7 @@ export class ComposeQuizPageComponent {
         : write.request;
     // Editing a saved quiz replaces the version that was loaded, never whichever is current now: if
     // another save replaced it in the meantime, the backend answers 409 and nothing is overwritten.
-    const edit = this.editSeed;
+    const edit = this.editSeed();
     this.saveSubscription = of(edit?.contentId ?? null)
       .pipe(
         switchMap(targetContentId => {
@@ -1461,11 +1540,17 @@ export class ComposeQuizPageComponent {
             }),
           );
         }),
+        // HU51: a confirmed recalculation keeps its dialog open, busy, until the save answers either
+        // way; a failure then shows on the page, with the reason still typed.
+        finalize(() => {
+          if (!this.recalculating()) return;
+          this.recalculating.set(false);
+          this.isConfirmOpen.set(false);
+        }),
       )
       .subscribe({
         next: () => {
           this.submitting.set(false);
-          this.contentCatalog.reload();
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
           // Opened from a roadmap node editor: back to the course, which links it to the node.
@@ -1693,12 +1778,13 @@ export class ComposeQuizPageComponent {
     this.cancelSave();
     this.pendingSave = null;
     this.isConfirmOpen.set(false);
+    this.recalculating.set(false);
     this.cancelAddAll();
     this.addingAll.set(false);
     this.addAllFailed.set(false);
     this.step.set('compose');
     this.selected.set([]);
-    this.editSeed = null;
+    this.editSeed.set(null);
     this.editAttempts.set(null);
     this.gradeScale.set(DEFAULT_GRADE_SCALE);
     this.submitting.set(false);
@@ -1714,6 +1800,7 @@ export class ComposeQuizPageComponent {
     this.bankChecked.set(new Map());
     this.draftErrors.set({});
     this.pendingNavigation.set(null);
+    this.removeCandidate.set(null);
     this.closeEditor();
   }
 
@@ -1724,7 +1811,7 @@ export class ComposeQuizPageComponent {
    */
   /** Another save replaced the quiz being edited after it was loaded: the backend kept the newer one. */
   private replacedMeanwhileMessage(error: unknown): string | null {
-    return this.editSeed && challengeErrorStatus(error) === 409
+    return this.editSeed() && challengeErrorStatus(error) === 409
       ? this.i18n.t('myQuiz.save.replacedMeanwhile')
       : null;
   }

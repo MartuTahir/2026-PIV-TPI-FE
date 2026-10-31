@@ -4,6 +4,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -113,9 +114,10 @@ describe('QuestionGeneratorService wire (HU85)', () => {
     );
     TestBed.tick();
 
-    http
-      .expectOne('/api/llm/v1/courses/cohort-1/generation-material/documents')
-      .flush({ items: [{ id: 'doc-1', name: 'Apuntes.pdf', page_count: 12 }] });
+    const request = http.expectOne('/api/llm/v1/courses/cohort-1/generation-material/documents');
+    // The page shows a failed read in place.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ items: [{ id: 'doc-1', name: 'Apuntes.pdf', page_count: 12 }] });
     await settled();
 
     expect(material.value()?.items).toEqual([{ id: 'doc-1', name: 'Apuntes.pdf', pageCount: 12 }]);
@@ -127,7 +129,9 @@ describe('QuestionGeneratorService wire (HU85)', () => {
     );
     TestBed.tick();
 
-    http.expectOne('/api/llm/v1/courses/cohort-1/generation-requests').flush({
+    const request = http.expectOne('/api/llm/v1/courses/cohort-1/generation-requests');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
       items: [{ id: 'req-2', kind: 'THEORY', status: 'READY', total_questions: 5 }],
     });
     await settled();
@@ -151,9 +155,10 @@ describe('QuestionGeneratorService wire (HU85)', () => {
     );
     TestBed.tick();
 
-    http
-      .expectOne('/api/llm/v1/courses/cohort-1/generation-requests/req-1')
-      .flush({ id: 'req-1', kind: 'THEORY', status: 'GENERATING', total_questions: 10 });
+    const request = http.expectOne('/api/llm/v1/courses/cohort-1/generation-requests/req-1');
+    // Polled while it generates: a failed round must not toast.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ id: 'req-1', kind: 'THEORY', status: 'GENERATING', total_questions: 10 });
     await settled();
 
     expect(followed.value()?.status).toBe('GENERATING');
@@ -165,6 +170,7 @@ describe('QuestionGeneratorService wire (HU85)', () => {
 
     const request = http.expectOne(candidate => candidate.url === '/api/course/course-cohorts/me');
     expect(request.request.params.get('size')).toBe('100');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ content: [] });
   });
 });

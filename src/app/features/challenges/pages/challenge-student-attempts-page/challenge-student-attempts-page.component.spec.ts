@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Provider, Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -11,6 +11,7 @@ import {
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -82,7 +83,10 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       },
     }),
     getCourseStudents: (): Observable<CourseStudentsResult> => studentsDirectory$,
-    getChallengeAssignedCourses: (): Observable<ChallengeCourseAssignment[]> => assignedCourses$,
+    getChallengeAssignedCourses: vi.fn(
+      (_challengeId: string, _context?: HttpContext): Observable<ChallengeCourseAssignment[]> =>
+        assignedCourses$,
+    ),
   };
 
   const mockVersions = signal<{ id: string; versionNumber: number; title: string }[] | undefined>([
@@ -173,6 +177,11 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       ],
     }).compileComponents();
   }
+
+  it('reads the assigned courses without the global toast, since the page shows the failure', () => {
+    const context = mockStudentAttemptsService.getChallengeAssignedCourses.mock.lastCall?.[1];
+    expect(context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
 
   it('renders challenge title and course identifier', () => {
     expect(component.challengeTitle()).toBe('Desafío Algoritmos');
@@ -352,6 +361,8 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const unnamedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     unnamedFixture.detectChanges();
     expect(getCohortSpy).toHaveBeenCalledTimes(1);
+    // A failed read falls back to the unnamed-course label: no global toast on top.
+    expect(getCohortSpy.mock.calls[0] as unknown[]).toEqual(['course-1', { quiet: true }]);
 
     await unnamedFixture.componentInstance.i18n.setLang('en');
     unnamedFixture.detectChanges();

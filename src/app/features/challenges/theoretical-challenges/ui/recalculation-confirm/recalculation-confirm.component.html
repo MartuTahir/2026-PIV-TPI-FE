@@ -1,9 +1,12 @@
 <generic-confirm-modal
+  destructive
   [(open)]="open"
   [title]="'theoryBankUi.impact.title' | t"
-  [confirmLabel]="'theoryBankUi.impact.confirm' | t"
+  [confirmLabel]="(busy() ? 'common.actions.saving' : 'theoryBankUi.impact.confirm') | t"
   [cancelLabel]="'theoryBankUi.impact.cancel' | t"
-  destructive
+  [closeOnConfirm]="false"
+  [confirmDisabled]="busy()"
+  [cancelDisabled]="busy()"
   (confirmed)="confirmed.emit()"
   (cancelled)="cancelled.emit()"
 >
@@ -64,6 +67,7 @@
     [maxLength]="maxReasonLength"
     [showCount]="true"
     [rows]="2"
+    [disabled]="busy()"
     [(value)]="reason"
   />
 </generic-confirm-modal>

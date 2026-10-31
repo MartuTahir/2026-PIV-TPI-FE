@@ -369,6 +369,14 @@ export const followedStatusMessage = (
                     [live]="false"
                   >
                     <p>{{ failure.message }}</p>
+                    <!-- The field messages of a 400 go in this one callout, not in a second one. -->
+                    @if (failure.violations.length > 0) {
+                      <ul>
+                        @for (violation of failure.violations; track violation) {
+                          <li>{{ violation }}</li>
+                        }
+                      </ul>
+                    }
                   </generic-callout>
                 </div>
               }
@@ -376,7 +384,6 @@ export const followedStatusMessage = (
                 [(value)]="form"
                 [material]="documents()"
                 [errors]="visibleErrors()"
-                [violations]="submitError()?.violations ?? []"
                 [submitting]="submitting()"
                 (submitted)="submit()"
               />

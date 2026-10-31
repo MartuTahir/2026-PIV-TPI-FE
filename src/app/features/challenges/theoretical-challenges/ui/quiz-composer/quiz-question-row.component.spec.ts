@@ -121,7 +121,8 @@ describe('QuizQuestionRowComponent', () => {
     host.row.set({ ...baseRow, locked: true });
     fixture.detectChanges();
 
-    expect(toggle()?.className).toContain('tpi-btn-gold');
+    // Filled with a current variant: gold belongs to the economy.
+    expect(toggle()?.className).toContain('tpi-btn-primary');
   });
 
   it('outlines the edit and remove actions', () => {

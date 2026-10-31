@@ -218,9 +218,6 @@
     (paste)="onPaste($event)"
   />
 </div>
-@if (descriptionError() && mode() === 'rich') {
-  <div id="challenge-editor-errors" class="err" role="alert">{{ descriptionError() }}</div>
-}
 <generic-textarea
   class="field nochg full rt-manual"
   [hidden]="mode() !== 'manual'"

@@ -3186,6 +3186,7 @@
     "detailNotice": "Detalhe das alterações {{ version }}",
     "loading": "Carregando histórico de versões…",
     "error": "Não foi possível carregar o histórico de versões.",
+    "errorDescription": "Pode ser um problema de conexão. Tente novamente em alguns segundos.",
     "retry": "Tentar novamente",
     "empty": "Nenhuma versão registrada",
     "emptyDescription": "Ainda não há histórico de versões para este desafio.",
@@ -4719,6 +4720,13 @@
       "automatic": "Auto",
       "editQuestion": "Editar pergunta {{ position }}",
       "removeQuestion": "Remover pergunta {{ position }}",
+      "removeConfirm": {
+        "title": "Remover a pergunta {{ position }}?",
+        "draftMessage": "Ela ainda não está salva no banco: se você removê-la, o que escreveu se perde.",
+        "editedMessage": "As alterações ainda não foram salvas: se você removê-la, elas se perdem. A pergunta continua no banco.",
+        "confirm": "Remover pergunta",
+        "stay": "Mantê-la"
+      },
       "bankTitle": "Banco de perguntas",
       "bankToggle": "Banco de perguntas",
       "closeBank": "Fechar o banco",
@@ -7796,7 +7804,7 @@
         "character": "Personagem {{number}}",
         "question": "Pergunta {{ number }}",
         "speed": "Velocidade do personagem: {{speed}}. Alterar",
-        "deliver": "Entregar",
+        "sendAnswer": "Enviar resposta",
         "sent": "Resposta enviada",
         "questionNamed": "Pergunta {{ number }}: {{ statement }}"
       },
@@ -8166,6 +8174,11 @@
         "title": "Descartar a pergunta {{ number }}?",
         "message": "A pergunta é descartada e não vai para o banco. Depois você pode colocá-la de volta como pendente.",
         "confirm": "Descartar"
+      },
+      "regenerateConfirm": {
+        "title": "Regenerar a pergunta {{ number }}?",
+        "message": "A pergunta atual, com as alterações que você salvou nela, é substituída por uma nova escrita a partir do mesmo fragmento. Usa uma das {{ count }} regenerações que restam.",
+        "confirm": "Regenerar"
       },
       "pending": "Voltar para pendente",
       "edit": "Editar",
@@ -22143,6 +22156,7 @@
       "noun": "categorias",
       "empty": "Você ainda não tem categorias. Crie a primeira para organizar o banco.",
       "loadFailed": "Não foi possível carregar as categorias",
+      "loading": "Carregando suas categorias…",
       "countOne": "1 pergunta",
       "countMany": "{{ n }} perguntas",
       "rename": "Renomear",
@@ -22473,6 +22487,7 @@
   "teacherAppeals": {
     "title": "Recursos pendentes",
     "subtitle": "Os alunos pediram para revisar a nota. Não é mostrado quem apelou.",
+    "scopeNote": "Inclui as apelações de todos os seus questionários, também os de outros cursos.",
     "countOne": "1 recurso pendente",
     "countMany": "{{ count }} recursos pendentes",
     "searching": "Buscando recursos...",
@@ -27096,7 +27111,8 @@
       "input": "Escreveu {{ count }} caracteres sem digitar",
       "VISIBILITY_VISIBLE": "Retornou para a aba",
       "WINDOW_BLUR": "A janela perdeu o foco",
-      "WINDOW_FOCUS": "A janela voltou a ter foco"
+      "WINDOW_FOCUS": "A janela voltou a ter foco",
+      "ANSWER_SNAPSHOT": "Foi salva uma foto do texto da resposta"
     },
     "player": {
       "label": "Reprodução da resposta",

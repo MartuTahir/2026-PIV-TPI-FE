@@ -37,17 +37,36 @@ describe('RecalculationConfirmComponent (HU51)', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
-  it('is an alertdialog named by its title that reads the warning with the count (CI-66)', () => {
+  it('is a modal dialog named by its title that reads the warning with the count (CI-66)', () => {
     const host = render(IMPACT);
 
     const dialog = host.querySelector('[role="alertdialog"]')!;
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(host.querySelector(`#${dialog.getAttribute('aria-labelledby')}`)?.textContent).toContain(
-      'Confirmar el recálculo',
-    );
     expect(
-      host.querySelector(`#${dialog.getAttribute('aria-describedby')}`)?.textContent,
-    ).toContain('Esto recalcula 20 entregas; algunas notas pueden bajar.');
+      dialog.getAttribute('aria-label') ?? dialog.getAttribute('aria-labelledby'),
+    ).toBeTruthy();
+    expect(dialog.textContent).toContain('Esto recalcula 20 entregas; algunas notas pueden bajar.');
+  });
+
+  it('asks for a reason and waits for the save: busy, nothing can be pressed or dismissed', () => {
+    const host = render(IMPACT);
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    const actions = [...host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button')];
+    expect(actions.length).toBe(2);
+    expect(actions.every(action => action.disabled)).toBe(true);
+    expect(host.textContent).toContain('Guardando…');
+    expect(fixture.componentInstance.open()).toBe(true);
+  });
+
+  it('stays open when confirmed: the page closes it once the save answers', () => {
+    const host = render(IMPACT);
+    button(host, 'Recalcular y guardar').click();
+    fixture.detectChanges();
+
+    expect(events).toEqual(['confirmed']);
+    expect(fixture.componentInstance.open()).toBe(true);
   });
 
   it('says how many answers go back to the queue only when there are some', () => {

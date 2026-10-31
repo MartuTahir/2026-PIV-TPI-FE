@@ -14,7 +14,7 @@
         </generic-button>
       }
       <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
-      <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
+      <generic-title [level]="1" [class.tpi-sr-only]="stepIndex() > 0">
         {{ (isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title') | t }}
       </generic-title>
     </div>
@@ -80,11 +80,22 @@
               >
                 {{ 'myQuiz.composer.bankToggle' | t }}
               </generic-button>
-              <generic-button variant="primary" (click)="openNewQuestion()">
+              <generic-button
+                variant="primary"
+                [disabled]="!canWriteNewQuestions()"
+                [ariaDescribedBy]="canWriteNewQuestions() ? null : 'new-question-blocked'"
+                (click)="openNewQuestion()"
+              >
                 {{ 'myQuiz.composer.newQuestion' | t }}
               </generic-button>
             </div>
           </header>
+          @if (!canWriteNewQuestions()) {
+            <!-- HU111: shown from the start, before anything is written that could not be saved. -->
+            <p id="new-question-blocked" class="new-question-blocked">
+              {{ 'myQuiz.save.needsCourse' | t }}
+            </p>
+          }
           <div class="list-bar" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">
             <generic-view-toggle
               [(mode)]="listView"
@@ -210,6 +221,7 @@
     [categoryOptions]="categoryOptions()"
     [categoryValue]="selectedCategoryValue()"
     [canAddAll]="!!bankCategory()"
+    [canCreate]="canWriteNewQuestions()"
     [addingAll]="addingAll()"
     [addAllFailed]="addAllFailed()"
     [loading]="bank.isLoading() && !lastBankPage()"
@@ -327,6 +339,24 @@
   />
 }
 
+@if (removeCandidate(); as candidate) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'myQuiz.composer.removeConfirm.title' | t: { position: candidate.position }"
+    [message]="
+      (candidate.draft
+        ? 'myQuiz.composer.removeConfirm.draftMessage'
+        : 'myQuiz.composer.removeConfirm.editedMessage'
+      ) | t
+    "
+    [confirmLabel]="'myQuiz.composer.removeConfirm.confirm' | t"
+    [cancelLabel]="'myQuiz.composer.removeConfirm.stay' | t"
+    (confirmed)="confirmRemove()"
+    (cancelled)="cancelRemove()"
+  />
+}
+
 @if (pendingNavigation()) {
   <generic-confirm-modal
     destructive
@@ -347,6 +377,7 @@
   <app-recalculation-confirm
     [(open)]="isConfirmOpen"
     [impact]="summary"
+    [busy]="recalculating()"
     [(reason)]="reason"
     (confirmed)="confirmRecalculation()"
     (cancelled)="cancelRecalculation()"

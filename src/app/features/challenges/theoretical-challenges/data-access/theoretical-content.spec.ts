@@ -1,6 +1,9 @@
+import { HttpContext } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
+
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeCatalog, ChallengeVersion } from '../../types/challenge-response';
@@ -87,6 +90,15 @@ describe('theoretical-content', () => {
       );
 
       expect(resources.contentId()).toBe('c-new');
+      // Both reads are explained by the views, so neither raises the global toast.
+      const [, catalogContext] = challengesMock.getChallengeResource.mock.lastCall as unknown as [
+        unknown,
+        HttpContext,
+      ];
+      const [, versionsContext] = challengesMock.getChallengeVersionsResource.mock
+        .lastCall as unknown as [unknown, HttpContext];
+      expect(catalogContext.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(versionsContext.get(SKIP_ERROR_TOAST)).toBe(true);
 
       catalogLoading.set(true);
       expect(resources.contentId()).toBeUndefined();

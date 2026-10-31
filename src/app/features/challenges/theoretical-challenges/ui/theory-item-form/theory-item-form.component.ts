@@ -934,6 +934,27 @@ export class TheoryItemFormComponent {
   readonly calcDistractorRange = { min: CALCULATED_DISTRACTOR_MIN, max: CALCULATED_DISTRACTOR_MAX };
 
   /**
+   * What keeps a numeric question from being saved: an expected value or a tolerance that is empty
+   * or not a number (`Number('')` would send a silent 0), or a negative tolerance.
+   */
+  readonly numericProblems = computed((): string[] => {
+    const i18n = this.i18n;
+    i18n.lang();
+    const found: string[] = [];
+    const rawExpected = this.numExpectedValue().trim();
+    const rawTolerance = this.numTolerance().trim();
+    if (rawExpected === '' || isNaN(Number(rawExpected))) {
+      found.push(i18n.t('theoryForm.problem.numExpected'));
+    }
+    if (rawTolerance === '' || isNaN(Number(rawTolerance))) {
+      found.push(i18n.t('theoryForm.problem.numToleranceInvalid'));
+    } else if (Number(rawTolerance) < 0) {
+      found.push(i18n.t('theoryForm.problem.numToleranceNegative'));
+    }
+    return found;
+  });
+
+  /**
    * What is still missing or wrong in a calculated question: its variables,
    * the formula against them, the `{name}` markers of the statement, and the
    * tolerance or the distractors. The service checks the rest, such as a
@@ -1110,19 +1131,9 @@ export class TheoryItemFormComponent {
           found.push(...blankMessages(i18n, this.saAnswers(), 'answer'));
         }
         break;
-      case 'NUMERIC': {
-        const rawExpected = this.numExpectedValue().trim();
-        const rawTolerance = this.numTolerance().trim();
-        if (rawExpected === '' || isNaN(Number(rawExpected))) {
-          found.push(i18n.t('theoryForm.problem.numExpected'));
-        }
-        if (rawTolerance === '' || isNaN(Number(rawTolerance))) {
-          found.push(i18n.t('theoryForm.problem.numToleranceInvalid'));
-        } else if (Number(rawTolerance) < 0) {
-          found.push(i18n.t('theoryForm.problem.numToleranceNegative'));
-        }
+      case 'NUMERIC':
+        found.push(...this.numericProblems());
         break;
-      }
       case 'MISSING_WORD': {
         const text = this.mwText().trim();
         if (text === '') {
@@ -1719,6 +1730,8 @@ export class TheoryItemFormComponent {
       case 'CALCULATED_SIMPLE':
       case 'CALCULATED_MULTIPLE_CHOICE':
         return this.calculatedProblems().join(' ') || null;
+      case 'NUMERIC':
+        return this.numericProblems().join(' ') || null;
       default:
         return null;
     }

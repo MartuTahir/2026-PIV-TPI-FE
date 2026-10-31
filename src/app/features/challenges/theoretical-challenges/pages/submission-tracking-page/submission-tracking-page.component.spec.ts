@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
@@ -102,8 +102,13 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   const appealsValue = signal<{ pending: number } | undefined>({ pending: 0 });
   const appealsLoading = signal(false);
   const appealsError = signal<unknown>(undefined);
+  // Like the real `httpResource`, `value()` throws while `error()` is set.
   const appealsResourceMock = {
-    value: appealsValue,
+    value: computed(() => {
+      if (appealsError()) throw new Error('Resource is currently in an error state');
+      return appealsValue();
+    }),
+    hasValue: (): boolean => !appealsError() && appealsValue() !== undefined,
     isLoading: appealsLoading,
     error: appealsError,
     reload: vi.fn(),

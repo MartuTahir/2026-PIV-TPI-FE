@@ -82,6 +82,8 @@ export class QuizBankPanelComponent {
   readonly categoryValue = input.required<string>();
   /** HU110: a category filter is applied, so its questions can be added all at once. */
   readonly canAddAll = input(false);
+  /** HU111: whether a new question can be written; without a course it could never be saved. */
+  readonly canCreate = input(true);
   /** True while every question of the filter is being fetched. */
   readonly addingAll = input(false);
   /** The last "add all" could not fetch the questions. */

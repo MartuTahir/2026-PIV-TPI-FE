@@ -51,6 +51,34 @@ describe('ItemCategoryPickerComponent', () => {
     fixture.detectChanges();
   };
 
+  it('says it is loading, never that there are no categories, while they are read', () => {
+    fixture = TestBed.createComponent(ItemCategoryPickerComponent);
+    fixture.componentRef.setInput('categories', []);
+    fixture.componentRef.setInput('label', 'Categorías de la pregunta');
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.textContent).not.toContain('Todavía no tenés categorías');
+  });
+
+  it('says the categories could not be read, and asks for them again, instead of none', () => {
+    fixture = TestBed.createComponent(ItemCategoryPickerComponent);
+    fixture.componentRef.setInput('categories', []);
+    fixture.componentRef.setInput('label', 'Categorías de la pregunta');
+    fixture.componentRef.setInput('failed', true);
+    let retried = 0;
+    fixture.componentInstance.retry.subscribe(() => retried++);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('No se pudieron cargar las categorías');
+    expect(host.textContent).not.toContain('Todavía no tenés categorías');
+    host.querySelector<HTMLButtonElement>('generic-callout generic-button button')!.click();
+    expect(retried).toBe(1);
+  });
+
   it('shows every category, with no search, when they are few', () => {
     const host = render(many().slice(0, 4));
 

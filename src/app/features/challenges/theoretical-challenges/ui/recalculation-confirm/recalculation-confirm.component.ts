@@ -26,7 +26,7 @@ export const MAX_REASON_LENGTH = 500;
  */
 @Component({
   selector: 'app-recalculation-confirm',
-  imports: [GenericConfirmModal, GenericCallout, GenericTextarea, TPipe],
+  imports: [GenericCallout, GenericConfirmModal, GenericTextarea, TPipe],
   templateUrl: './recalculation-confirm.component.html',
   styleUrl: './recalculation-confirm.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +45,11 @@ export class RecalculationConfirmComponent {
    * shown as an unidentified course: the screen never shows the cohort id (UUID-008).
    */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
+  /**
+   * The confirmed save is running: the dialog stays open with its buttons off and cannot be
+   * dismissed. The page closes it once the save answers.
+   */
+  readonly busy = input(false);
 
   /** The professor confirmed: save the edit with the confirmation. */
   readonly confirmed = output<void>();

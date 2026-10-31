@@ -50,7 +50,12 @@ describe('QuestionEditorPageComponent', () => {
   const assign = vi.fn();
   const reloadCategories = vi.fn();
   const categoryStub = {
-    categories: { value: (): ItemCategory[] => CATEGORIES, hasValue: (): boolean => true },
+    categories: {
+      value: (): ItemCategory[] => CATEGORIES,
+      hasValue: (): boolean => true,
+      isLoading: (): boolean => false,
+      error: (): unknown => undefined,
+    },
     assign,
     reload: reloadCategories,
   };
@@ -1080,8 +1085,9 @@ describe('QuestionEditorPageComponent', () => {
     const conflict = (message: string): HttpErrorResponse =>
       new HttpErrorResponse({ status: 409, error: { status: 409, message } });
 
-    /** The open confirmation dialog, or null. */
-    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+    /** The open recalculation dialog, or null. */
+    const dialog = (): HTMLElement | null =>
+      host().querySelector('app-recalculation-confirm [role="alertdialog"]');
 
     it('asks for the impact of the edit before saving it, with the same body the PUT sends', () => {
       updateItem.mockReturnValue(of(SAVED));
@@ -1182,6 +1188,31 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
       expect(sentRequest(updateItem).reason).toBeUndefined();
+    });
+
+    it('keeps the confirmation open and busy while the confirmed save runs', () => {
+      const pending = new Subject<TheoryItem>();
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      typeInto(query('textarea', dialog()!), 'la correcta era la B');
+      clickButton('Recalcular y guardar', dialog()!);
+
+      expect(dialog()).not.toBeNull();
+      expect(page.recalculating()).toBe(true);
+      const buttons = [...dialog()!.querySelectorAll<HTMLButtonElement>('.tpi-modal-foot button')];
+      expect(buttons.every(button => button.disabled)).toBe(true);
+      expect(dialog()!.textContent).toContain('Guardando…');
+
+      pending.error(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      // The failure shows in the editor; the reason stays typed for the next try.
+      expect(dialog()).toBeNull();
+      expect(page.recalculating()).toBe(false);
+      expect(page.reason()).toBe('la correcta era la B');
     });
 
     it('cancelling saves nothing and lets the professor save again', () => {
@@ -2030,6 +2061,18 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(form().problems()).toContain('Ingrese un valor numérico esperado válido.');
       expect(form().problems()).toContain('La tolerancia no puede ser negativa.');
+    });
+
+    it('does not save a numeric question without its expected value as if it were 0', () => {
+      render();
+      chooseType('NUMERIC');
+      typeInto(query('generic-textarea textarea'), 'Value of PI?');
+      typeInto(query('input[placeholder="Ej: 42 o 3.14"]'), '');
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(host().textContent).toContain('Ingrese un valor numérico esperado válido.');
     });
 
     it('opens and edits a saved short answer item', () => {

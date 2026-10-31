@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -5,6 +6,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -45,6 +47,7 @@ describe('MyAttemptsPageComponent', () => {
   const loading = signal(false);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  const resourceFor = vi.fn((_query: unknown, _context?: HttpContext) => resource);
   const resource = {
     value: computed(() => {
       if (error()) throw new Error('Resource value unavailable');
@@ -84,7 +87,7 @@ describe('MyAttemptsPageComponent', () => {
         provideFakeI18n(),
         {
           provide: MyAttemptsService,
-          useValue: { resource: (): typeof resource => resource },
+          useValue: { resource: resourceFor },
         },
         {
           provide: CoursesService,
@@ -116,6 +119,10 @@ describe('MyAttemptsPageComponent', () => {
     expect(text()).toContain('80');
     expect(text()).toContain('myAttempts.review');
     expect(storage.setItem).toHaveBeenCalledWith('tpi.view.challenges.myAttempts', 'cards');
+  });
+
+  it('reads the history without the global toast, since the page shows the failure', () => {
+    expect(resourceFor.mock.lastCall?.[1]?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('shows an error with retry instead of an empty history', () => {

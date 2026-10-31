@@ -1541,7 +1541,7 @@ export class ArcadeWalkwayComponent {
         if (this.confirmingExit()) {
           this.cancelExit();
         } else if (this.machineIndex() !== null) {
-          this.closeMachine();
+          this.leaveMachine();
         } else {
           this.closeDialog();
         }
@@ -2210,6 +2210,20 @@ export class ArcadeWalkwayComponent {
    */
   confirmParchment(text: string): void {
     this.answerMachine(text.trim() === '' ? undefined : { answer: text });
+  }
+
+  /**
+   * Escape on the machine but outside its pad (on its sound button, or on the scene): like the pad's
+   * own Escape, it leaves only when the pad holds nothing unsent, and otherwise puts the keyboard
+   * back on the pad, so what the student wrote is never thrown away by a key.
+   */
+  leaveMachine(): void {
+    const pad = this.calculatorPad() ?? this.typewriterPad() ?? this.parchmentPad();
+    if (pad?.holdsText()) {
+      pad.focus();
+      return;
+    }
+    this.closeMachine();
   }
 
   /**

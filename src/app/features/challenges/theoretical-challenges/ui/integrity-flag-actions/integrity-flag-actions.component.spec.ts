@@ -178,4 +178,30 @@ describe('IntegrityFlagActionsComponent (HU116)', () => {
     );
     expect(fixture.componentInstance.open()).toBe(false);
   });
+
+  it('keeps the annulment reason after a failed call, until the decision goes through', () => {
+    const host = render();
+    buttonWith(host, 'Anular pregunta').click();
+    fixture.detectChanges();
+    fixture.componentInstance.reason.set(REASON);
+    confirmDialog(host);
+    page(true);
+    page(false, 'integrityResolution.errors.generic');
+
+    // The same decision again brings back what was typed; another one starts empty.
+    buttonWith(host, 'Anular intento').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.reason()).toBe('');
+    fixture.componentInstance.onCancel();
+    buttonWith(host, 'Anular pregunta').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.reason()).toBe(REASON);
+
+    confirmDialog(host);
+    page(true);
+    page(false);
+    buttonWith(host, 'Anular pregunta').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.reason()).toBe('');
+  });
 });

@@ -79,7 +79,8 @@ export const bankPageRequest = ({
   if (sort) {
     params['sort'] = `${sort.field},${sort.direction}`;
   }
-  return { url: ITEMS_PATH, params };
+  // The bank page and the composer's bank drawer show a failed listing in place.
+  return { url: ITEMS_PATH, params, context: inlineErrors() };
 };
 
 /**
@@ -242,9 +243,14 @@ export class TheoryBankService {
    */
   fetchAll(query: Omit<BankPageQuery, 'page' | 'size'>): Observable<TheoryItemSummary[]> {
     const page = (index: number): Observable<BankPage<TheoryItemSummary>> => {
-      const { url, params } = bankPageRequest({ ...query, page: index, size: BANK_MAX_PAGE_SIZE });
+      const { url, params, context } = bankPageRequest({
+        ...query,
+        page: index,
+        size: BANK_MAX_PAGE_SIZE,
+      });
       return this.httpService.get<BankPage<TheoryItemSummary>>(url, {
         params: params as Record<string, string | number>,
+        context,
       });
     };
     return page(0).pipe(
@@ -259,12 +265,15 @@ export class TheoryBankService {
   }
 
   /**
-   * Fetches an individual question by its itemId.
+   * Fetches an individual question by its itemId. Every screen that reads one (the editor, the
+   * bank's preview panel, the composer's bank drawer) shows the failure in place.
    * @param itemId the ID of the item
    * @returns observable with the question details
    */
   getItem(itemId: number): Observable<TheoryItem> {
-    return this.httpService.get<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`);
+    return this.httpService.get<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, {
+      context: inlineErrors(),
+    });
   }
 
   /**
@@ -278,6 +287,8 @@ export class TheoryBankService {
     return this.httpService
       .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request, {
         params: { [COHORT_PARAM]: cohortId },
+        // Like updateItem: the editor and the composer explain every failure on the page.
+        context: inlineErrors(),
       })
       .pipe(tap(() => this.reload()));
   }
@@ -314,13 +325,16 @@ export class TheoryBankService {
   }
 
   /**
-   * Logically deletes a question from the bank.
+   * Logically deletes a question from the bank. The bank page and the editor each explain a
+   * failure with their own message, so the global toast would only repeat it.
    * @param itemId the ID of the item to delete
    * @returns observable that completes upon deletion
    */
   deleteItem(itemId: number): Observable<void> {
     return this.httpService
-      .delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`)
+      .delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, {
+        context: inlineErrors(),
+      })
       .pipe(tap(() => this.reload()));
   }
 }

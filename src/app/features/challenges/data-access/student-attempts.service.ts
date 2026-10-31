@@ -12,7 +12,7 @@ import {
   toArray,
 } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
@@ -200,46 +200,53 @@ export class StudentAttemptsService {
    * best-effort basis from the user's cohorts: when Courses is unavailable the
    * assignments survive without a courseName so the view falls back cleanly. Roadmap failures remain
    * errors so the view never mistakes an outage for an unassigned challenge.
+   * @param challengeId the challenge
+   * @param context optional request context, e.g. `skipErrorToast()` when the screen shows the failure
    */
-  getChallengeAssignedCourses(challengeId: string): Observable<ChallengeCourseAssignment[]> {
+  getChallengeAssignedCourses(
+    challengeId: string,
+    context?: HttpContext,
+  ): Observable<ChallengeCourseAssignment[]> {
     const encodedId = encodeURIComponent(challengeId);
-    return this.httpService.get<unknown>(`/roadmap/challenges/${encodedId}/courses`).pipe(
-      switchMap(res => {
-        if (!Array.isArray(res)) {
-          throw new Error('Invalid challenge course assignments response');
-        }
-
-        const parsed: ChallengeCourseAssignment[] = [];
-        for (const item of res) {
-          const courseId = extractCourseId(item);
-          if (courseId !== '') {
-            parsed.push({ courseId });
+    return this.httpService
+      .get<unknown>(`/roadmap/challenges/${encodedId}/courses`, { context })
+      .pipe(
+        switchMap(res => {
+          if (!Array.isArray(res)) {
+            throw new Error('Invalid challenge course assignments response');
           }
-        }
 
-        if (parsed.length === 0) {
-          return of<ChallengeCourseAssignment[]>(parsed);
-        }
-
-        return this.coursesService.getMyCohorts().pipe(
-          map(cohorts => {
-            const nameMap = new Map<string, string>();
-            for (const cohort of cohorts) {
-              const baseName = cohort.courseBaseName?.trim();
-              if (baseName) {
-                nameMap.set(cohort.id, baseName);
-              }
+          const parsed: ChallengeCourseAssignment[] = [];
+          for (const item of res) {
+            const courseId = extractCourseId(item);
+            if (courseId !== '') {
+              parsed.push({ courseId });
             }
-            return parsed.map(assignment => {
-              const courseName = nameMap.get(assignment.courseId);
-              return courseName ? { ...assignment, courseName } : assignment;
-            });
-          }),
-          // Courses unavailable: keep the assignments without courseName so the view falls back cleanly.
-          catchError(() => of<ChallengeCourseAssignment[]>(parsed)),
-        );
-      }),
-    );
+          }
+
+          if (parsed.length === 0) {
+            return of<ChallengeCourseAssignment[]>(parsed);
+          }
+
+          return this.coursesService.getMyCohorts(undefined, undefined, { quiet: true }).pipe(
+            map(cohorts => {
+              const nameMap = new Map<string, string>();
+              for (const cohort of cohorts) {
+                const baseName = cohort.courseBaseName?.trim();
+                if (baseName) {
+                  nameMap.set(cohort.id, baseName);
+                }
+              }
+              return parsed.map(assignment => {
+                const courseName = nameMap.get(assignment.courseId);
+                return courseName ? { ...assignment, courseName } : assignment;
+              });
+            }),
+            // Courses unavailable: keep the assignments without courseName so the view falls back cleanly.
+            catchError(() => of<ChallengeCourseAssignment[]>(parsed)),
+          );
+        }),
+      );
   }
 
   /**
@@ -287,13 +294,15 @@ export class StudentAttemptsService {
    * users service. Each source degrades gracefully on failure, so the
    * attempts table is never blocked when Courses or Users is unavailable, but a
    * failed enrollments or roster query is reported in the result instead of being
-   * mistaken for a course with no students.
+   * mistaken for a course with no students. Those failures are shown as warnings on the screen,
+   * so the lists raise no global toast.
    */
   getCourseStudents(courseId: string): Observable<CourseStudentsResult> {
     const encoded = encodeURIComponent(courseId);
     const enrollments$ = paginateAll<EnrollmentResponse>(
       this.httpService,
       `/course/course-cohorts/${encoded}/enrollments`,
+      skipErrorToast(),
     ).pipe(
       map(rows => ({ rows, failed: false })),
       catchError(() => of({ rows: [] as EnrollmentResponse[], failed: true })),
@@ -301,6 +310,7 @@ export class StudentAttemptsService {
     const roster$ = paginateAll<RosterStudent>(
       this.httpService,
       COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encoded),
+      skipErrorToast(),
     ).pipe(
       map(rows => ({ rows, failed: false })),
       catchError(() => of({ rows: [] as RosterStudent[], failed: true })),
@@ -333,7 +343,7 @@ export class StudentAttemptsService {
     return from(studentIds).pipe(
       mergeMap(
         studentId =>
-          this.profileService.getPublicProfile(studentId).pipe(
+          this.profileService.getPublicProfile(studentId, { quiet: true }).pipe(
             map((profile): [string, PublicProfile | null] => [studentId, profile]),
             catchError((): Observable<[string, PublicProfile | null]> => of([studentId, null])),
           ),

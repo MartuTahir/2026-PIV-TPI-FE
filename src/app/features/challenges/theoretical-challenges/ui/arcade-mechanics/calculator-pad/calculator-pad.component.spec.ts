@@ -164,14 +164,18 @@ describe('CalculatorPadComponent', () => {
     expect(closed).toBe(1);
   });
 
-  it('clears on Escape while there is a number, and stays open', () => {
+  it('clears on Escape while there is a number, and stays open with the machine around it', () => {
     render();
+    const machine = vi.fn();
+    (fixture.nativeElement as HTMLElement).addEventListener('keydown', machine);
 
     type('8');
+    machine.mockClear();
     press('Escape');
 
     expect(closed).toBe(0);
     expect(field().value).toBe('0');
+    expect(machine).not.toHaveBeenCalled();
   });
 
   it('closes from the "Volver" button', () => {

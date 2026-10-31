@@ -96,6 +96,12 @@ import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.comp
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
 
+/**
+ * How long a failed autosave waits before it tries again by itself, one after the other; the last
+ * wait repeats while the save keeps failing. "Reintentar" tries at once.
+ */
+export const SAVE_RETRY_DELAYS_MS = [2000, 5000, 15_000, 30_000] as const;
+
 /** How long the "on its way" animation stays at least, so it can be seen even when the request is fast. */
 export const MIN_SENDING_MS = 700;
 
@@ -255,6 +261,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 <generic-badge [tone]="saveTone()" appearance="outline">
                   {{ saveLabel() }}
                 </generic-badge>
+              }
+              <!-- A failed autosave tries again by itself; this sends the answers at once. -->
+              @if (canAnswer() && saveState() === 'error') {
+                <generic-button variant="ghost" size="sm" (click)="retrySave()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
               }
             </span>
           </div>
@@ -422,6 +434,24 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               <div sceneCornerEnd class="scene-controls">
                 <ng-container [ngTemplateOutlet]="status" />
               </div>
+              <!-- The scene takes the whole height: a failed save or delivery shows over it, not
+                   in a footer below it that the student would never see. -->
+              @if (stageNotice(); as message) {
+                <div sceneCornerEnd class="scene-notice">
+                  <generic-callout
+                    tone="danger"
+                    density="compact"
+                    [title]="
+                      (submitError()
+                        ? 'theoretical.attempt.submitErrorTitle'
+                        : 'theoretical.attempt.saveErrorTitle'
+                      ) | t
+                    "
+                  >
+                    {{ message }}
+                  </generic-callout>
+                </div>
+              }
               @if (delivering()) {
                 <div sceneCornerEnd class="scene-delivery">
                   <ng-container [ngTemplateOutlet]="deliveryStatus" />
@@ -509,8 +539,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           }
         }
 
-        <!-- Where the stage is on screen its errors sit in the bar of the question, out of the layout. -->
-        @if (!stageShown()) {
+        <!-- Where the stage is on screen its errors sit in the bar of the question, out of the layout;
+             over the arcade scene they sit in its corner. -->
+        @if (!stageShown() && !(shownArcade() && sceneReady())) {
           <footer class="attempt-footer">
             @if (saveError(); as message) {
               <generic-callout tone="danger" [title]="'theoretical.attempt.saveErrorTitle' | t">
@@ -953,7 +984,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       }
 
       /* Over the arcade scene, under its time and save status. */
-      .scene-delivery {
+      .scene-delivery,
+      .scene-notice {
         margin-top: 0.5rem;
         max-width: 22rem;
       }
@@ -1322,18 +1354,23 @@ export class AttemptPageComponent {
   /** Bumped on every change, so a save that finishes late never hides a newer one. */
   private changes = 0;
 
+  /** Automatic retries of the autosave since its last success, for the wait of the next one. */
+  private saveRetries = 0;
+
   /** Cancels work belonging to the previous attempt, including a restart of a dev attempt. */
   private readonly attemptChanged = new Subject<void>();
 
   /** Whether the integrity capture runs for the attempt on screen (it waits for the view pick). */
   private integrityOn = false;
   private attemptEpoch = 0;
+  private destroyed = false;
 
   /** One draft write at a time; delivery waits for it before sending the latest answers. */
   private draftSave: Observable<DraftSaved> | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
       clearTimeout(this.timer);
       clearTimeout(this.phaseTimer);
       this.integrity.stop();
@@ -1444,7 +1481,19 @@ export class AttemptPageComponent {
     if (engineClosesAtTimeUp(this.view()?.onTimeLimit)) {
       clearTimeout(this.timer);
       this.delivery.set('idle');
-      this.awaitEngineClosure();
+      this.engineClosing.set(true);
+      // What is still pending, or failed and waiting for a retry, goes out once more first: the
+      // engine closes with what was saved. A save the backend refuses now is shown, not retried.
+      this.flush()
+        .pipe(
+          catchError((error: unknown) => {
+            this.failSave(error, false);
+            return of(null);
+          }),
+          takeUntil(this.attemptChanged),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe(() => this.awaitEngineClosure());
       return;
     }
     this.submit();
@@ -1561,10 +1610,19 @@ export class AttemptPageComponent {
     clearTimeout(this.timer);
     // The autosave and the mode switch are not cancelled on destroy: aborting a draft that is
     // already on its way could drop the student's last answers.
-    this.timer = setTimeout(
-      () => this.flush().subscribe({ error: (error: unknown) => this.failSave(error) }),
-      this.autosaveDelay(),
-    );
+    this.timer = setTimeout(() => this.saveNow(), this.autosaveDelay());
+  }
+
+  /** Sends the answers now; a failure is shown and, when waiting may help, tried again later. */
+  private saveNow(): void {
+    this.flush().subscribe({ error: (error: unknown) => this.failSave(error) });
+  }
+
+  /** "Reintentar" next to a failed save: sends the answers at once instead of waiting. */
+  retrySave(): void {
+    if (!this.canAnswer() || this.saveState() !== 'error') return;
+    clearTimeout(this.timer);
+    this.saveNow();
   }
 
   /**
@@ -1603,9 +1661,21 @@ export class AttemptPageComponent {
       : userErrorMessage(error, this.i18n, fallback);
   }
 
-  private failSave(error: unknown): void {
+  /**
+   * Shows that the answers could not be saved and, unless the backend refused them for good (the
+   * deadline, an answer already fixed, a request it will never take), tries again after a wait
+   * that grows with each failure. Any new answer also tries again, after the usual delay.
+   * @param error the failed save
+   * @param retry whether to try again by itself
+   */
+  private failSave(error: unknown, retry = true): void {
     this.saveState.set('error');
     this.saveError.set(this.errorText(error, this.i18n.t('theoretical.attempt.errors.save')));
+    if (this.destroyed || !retry || !this.canAnswer() || !isRetryableSave(error)) return;
+    const delay = SAVE_RETRY_DELAYS_MS[Math.min(this.saveRetries, SAVE_RETRY_DELAYS_MS.length - 1)];
+    this.saveRetries++;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.saveNow(), delay);
   }
 
   /**
@@ -1870,6 +1940,7 @@ export class AttemptPageComponent {
     clearTimeout(this.timer);
     clearTimeout(this.phaseTimer);
     this.changes = 0;
+    this.saveRetries = 0;
     this.sendingSince = 0;
     this.view.set(null);
     this.result.set(null);
@@ -2064,6 +2135,7 @@ export class AttemptPageComponent {
           }
           this.savedAt.set(saved.savedAt);
           this.saveError.set(null);
+          this.saveRetries = 0;
           this.saveState.set(sent === this.changes ? 'saved' : 'pending');
         }),
         finalize(() => {
@@ -2075,4 +2147,19 @@ export class AttemptPageComponent {
       return request;
     });
   }
+}
+
+/**
+ * Whether a failed autosave may go through if sent again: no answer (offline), a timeout, too many
+ * requests or a failure of the server. A refusal of the request itself (the deadline, an answer
+ * already fixed, a bad draft) would fail the same way, so it is not retried by itself.
+ * @param error the failed save
+ * @returns true when it is worth trying again
+ */
+function isRetryableSave(error: unknown): boolean {
+  if (isDeadlinePassed(error) || hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)) {
+    return false;
+  }
+  const status = challengeErrorStatus(error);
+  return status === 0 || status === 408 || status === 429 || status >= 500;
 }

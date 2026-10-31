@@ -8,6 +8,7 @@ import { EnrollmentResponse } from '../../courses/data-access/enrollment.models'
 import { RosterStudent } from '../../courses/data-access/roster.models';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/http';
 
 describe('StudentAttemptsService', () => {
   let service: StudentAttemptsService;
@@ -41,6 +42,14 @@ describe('StudentAttemptsService', () => {
     expect(result).toEqual([
       { courseId: 'course-1', courseName: 'Algoritmos y Estructuras de Datos' },
     ]);
+  });
+
+  it('carries the context the screen passes for the roadmap read', () => {
+    service.getChallengeAssignedCourses('challenge-1', skipErrorToast()).subscribe();
+
+    const request = http.expectOne('/api/roadmap/challenges/challenge-1/courses');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush([]);
   });
 
   it('emits an empty list when the challenge is assigned to no course', () => {
@@ -337,6 +346,19 @@ describe('StudentAttemptsService', () => {
     );
 
     expect(directory.get('stud-1')?.fullName).toBe('carlos.tevez@frc.utn.edu.ar');
+  });
+
+  it('reads the enrollments and the roster without the global toast, since the page warns', () => {
+    service.getCourseStudents('course-1').subscribe();
+
+    const enrollments = http.expectOne(
+      '/api/course/course-cohorts/course-1/enrollments?page=0&size=100',
+    );
+    const roster = http.expectOne('/api/course/course-cohorts/course-1/students?page=0&size=100');
+    expect(enrollments.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(roster.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    enrollments.flush({ content: [], page: 0, total_pages: 1 });
+    roster.flush({ content: [], page: 0, total_pages: 1 });
   });
 
   it('resolves the directory from the enrollments and roster endpoints', () => {

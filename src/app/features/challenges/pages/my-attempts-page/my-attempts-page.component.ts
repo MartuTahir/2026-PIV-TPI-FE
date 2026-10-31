@@ -32,6 +32,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -122,7 +123,8 @@ export class MyAttemptsPageComponent {
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',
     };
   });
-  readonly resource = this.service.resource(this.query);
+  /** The page shows a failed history in its own error state, so the read raises no toast. */
+  readonly resource = this.service.resource(this.query, skipErrorToast());
   readonly cohorts = inject(CoursesService).getMyCohortsResource(undefined, undefined, () => 100);
   readonly filtered = computed(
     () => !!(this.query().search || this.query().status || this.query().type),

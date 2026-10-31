@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { I18nPort } from '../../../core/i18n';
 import { ToastService } from '../../../core/services/toast.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
@@ -20,7 +20,10 @@ import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.mode
 import { CourseCohortPageResponse } from '../../courses/data-access/course-cohort.models';
 import { toTeachingOptions } from './teaching-options.models';
 
-/** Session-scoped declarative queries shared by creation and template authoring. */
+/**
+ * Session-scoped declarative queries shared by creation and template authoring. Every screen that
+ * reads them shows its own failure, so none of the reads raises the global toast.
+ */
 @Injectable({ providedIn: 'root' })
 export class TeachingOptionsService {
   private readonly http = inject(HttpGenericService);
@@ -38,20 +41,29 @@ export class TeachingOptionsService {
   private readonly pages = signal<HttpResourceRef<CourseCohortPageResponse | undefined>[]>([]);
   private readonly details = signal<HttpResourceRef<CourseCohortDetail | undefined>[]>([]);
   private readonly first = this.http.resource<CourseCohortPageResponse>(() =>
-    this.owner() ? { url: '/course/course-cohorts/me?page=0&size=100' } : undefined,
+    this.owner()
+      ? { url: '/course/course-cohorts/me?page=0&size=100', context: skipErrorToast() }
+      : undefined,
   );
   private readonly detailIds = new Set<string>();
   private loadedOwner: string | null = null;
 
-  readonly error = computed(
+  /**
+   * Why the cohorts could not be listed: the first page failed, or no cohort could be read at all.
+   * When only some cohorts fail the rest stay listed and {@link partial} tells it instead.
+   */
+  readonly error = computed(() => {
+    if (this.first.error()) return this.first.error();
+    const failed = [...this.pages(), ...this.details()].find(ref => ref.error());
+    if (!failed || this.loading() || this.details().some(detail => detail.hasValue())) {
+      return undefined;
+    }
+    return failed.error();
+  });
+  /** Some cohorts could not be read, but the others are listed. */
+  readonly partial = computed(
     () =>
-      this.first.error() ??
-      this.pages()
-        .find(page => page.error())
-        ?.error() ??
-      this.details()
-        .find(detail => detail.error())
-        ?.error(),
+      !this.error() && [...this.pages(), ...this.details()].some(ref => ref.error() !== undefined),
   );
   readonly loading = computed(
     () =>
@@ -88,10 +100,9 @@ export class TeachingOptionsService {
   constructor() {
     effect(() => {
       const owner = this.owner();
-      if (!owner || this.loading() || this.first.error()) return;
-      const pagesFailed = this.pages().some(p => !!p.error());
-      const detailsFailed = this.details().some(d => !!d.error());
-      if ((pagesFailed || detailsFailed) && !this.partialWarned) {
+      // A total failure is shown by the screen; only a partial one warns, once.
+      if (!owner || this.loading() || !this.partial()) return;
+      if (!this.partialWarned) {
         this.partialWarned = true;
         const msg =
           this.i18n?.t('errors.teachingOptionsPartial') ??
@@ -120,7 +131,10 @@ export class TeachingOptionsService {
               runInInjectionContext(this.injector, () =>
                 this.http.resource<CourseCohortPageResponse>(() =>
                   this.owner() === owner
-                    ? `/course/course-cohorts/me?page=${index + 1}&size=100`
+                    ? {
+                        url: `/course/course-cohorts/me?page=${index + 1}&size=100`,
+                        context: skipErrorToast(),
+                      }
                     : undefined,
                 ),
               ),
@@ -133,9 +147,10 @@ export class TeachingOptionsService {
       if (!this.owner() || this.first.isLoading() || this.first.error() || !this.first.hasValue())
         return;
       const pages = [this.first, ...this.pages()];
-      if (pages.some(page => !!page.error() || !page.hasValue())) return;
+      if (pages.some(page => page.isLoading())) return;
+      // A failed page only loses its own cohorts; the others still get their details.
       const items = pages
-        .flatMap(page => page.value()!.content)
+        .flatMap(page => (page.hasValue() ? page.value().content : []))
         .filter(
           item =>
             item.status !== 'ARCHIVED' && ['PROFESSOR', 'GESTOR'].includes(item.professorRole),
@@ -149,7 +164,10 @@ export class TeachingOptionsService {
             return runInInjectionContext(this.injector, () =>
               this.http.resource<CourseCohortDetail>(() =>
                 this.owner() === owner
-                  ? `/course/course-cohorts/${encodeURIComponent(item.id)}`
+                  ? {
+                      url: `/course/course-cohorts/${encodeURIComponent(item.id)}`,
+                      context: skipErrorToast(),
+                    }
                   : undefined,
               ),
             );

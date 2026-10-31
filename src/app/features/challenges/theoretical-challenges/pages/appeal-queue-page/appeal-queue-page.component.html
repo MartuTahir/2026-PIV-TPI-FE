@@ -3,6 +3,11 @@
     <div>
       <generic-title [level]="2">{{ 'teacherAppeals.title' | t }}</generic-title>
       <generic-subtitle>{{ 'teacherAppeals.subtitle' | t }}</generic-subtitle>
+      <!-- The service lists the appeals of every content of the professor; it takes no course to
+           narrow them, so inside a course the inbox says it spans the others too. -->
+      @if (!contentId()) {
+        <p class="scope-note">{{ 'teacherAppeals.scopeNote' | t }}</p>
+      }
     </div>
     @if (items().length > 0) {
       <generic-badge tone="gold" appearance="outline">{{ countLabel() }}</generic-badge>
@@ -25,18 +30,15 @@
     </generic-callout>
   }
 
-  @if (pending.isLoading() && !pending.value()) {
+  @if (pending.isLoading() && !pending.hasValue()) {
     <generic-spinner [label]="'teacherAppeals.searching' | t" />
   } @else if (pending.error()) {
-    <generic-empty-state
-      role="status"
+    <app-error-state
       [title]="'teacherAppeals.loadErrorTitle' | t"
       [description]="'teacherAppeals.loadErrorDescription' | t"
-    >
-      <generic-button action variant="ghost" (click)="service.reload()">
-        {{ 'teacherAppeals.retry' | t }}
-      </generic-button>
-    </generic-empty-state>
+      [retryLabel]="'teacherAppeals.retry' | t"
+      (retry)="service.reload()"
+    />
   } @else if (items().length === 0) {
     <generic-empty-state
       [title]="'teacherAppeals.emptyTitle' | t"

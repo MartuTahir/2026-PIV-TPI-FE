@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { ToastService } from '../../../core/services/toast.service';
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../core/services/permissions.service';
@@ -72,11 +73,18 @@ describe('TeachingOptionsService', () => {
   it('loads every page and resolves course ids from details, caching across consumers', async () => {
     service.load();
     await settle();
-    http.expectOne('/api/course/course-cohorts/me?page=0&size=100').flush(list(['cohort-1'], 2));
+    const first = http.expectOne('/api/course/course-cohorts/me?page=0&size=100');
+    // Every screen that reads the cohorts shows its own failure.
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    first.flush(list(['cohort-1'], 2));
     await settle();
-    http.expectOne('/api/course/course-cohorts/me?page=1&size=100').flush(list(['cohort-2'], 2));
+    const second = http.expectOne('/api/course/course-cohorts/me?page=1&size=100');
+    expect(second.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    second.flush(list(['cohort-2'], 2));
     await settle();
-    http.expectOne('/api/course/course-cohorts/cohort-1').flush(detail('cohort-1'));
+    const cohort = http.expectOne('/api/course/course-cohorts/cohort-1');
+    expect(cohort.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    cohort.flush(detail('cohort-1'));
     http.expectOne('/api/course/course-cohorts/cohort-2').flush(detail('cohort-2'));
     await settle();
     expect(service.options().courses.length).toBe(1);
@@ -136,6 +144,41 @@ describe('TeachingOptionsService', () => {
       .flush('error', { status: 500, statusText: 'Server Error' });
     await settle();
 
-    expect(toast.warning).toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(service.error()).toBeUndefined();
+    expect(service.partial()).toBe(true);
+    expect(service.options().cohorts.length).toBe(1);
+  });
+
+  it('keeps the cohorts of the pages that loaded when another page fails', async () => {
+    service.load();
+    await settle();
+    http.expectOne('/api/course/course-cohorts/me?page=0&size=100').flush(list(['cohort-1'], 2));
+    await settle();
+    http
+      .expectOne('/api/course/course-cohorts/me?page=1&size=100')
+      .flush('error', { status: 500, statusText: 'Server Error' });
+    await settle();
+    http.expectOne('/api/course/course-cohorts/cohort-1').flush(detail('cohort-1'));
+    await settle();
+
+    expect(service.error()).toBeUndefined();
+    expect(service.options().cohorts.length).toBe(1);
+  });
+
+  it('reports an error, without the partial warning, when no cohort can be read', async () => {
+    const toast = TestBed.inject(ToastService);
+    service.load();
+    await settle();
+    http.expectOne('/api/course/course-cohorts/me?page=0&size=100').flush(list(['cohort-1']));
+    await settle();
+    http
+      .expectOne('/api/course/course-cohorts/cohort-1')
+      .flush('error', { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    expect(service.error()).toBeTruthy();
+    expect(service.partial()).toBe(false);
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 });

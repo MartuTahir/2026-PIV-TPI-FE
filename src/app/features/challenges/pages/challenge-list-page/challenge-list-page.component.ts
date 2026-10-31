@@ -40,6 +40,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -148,6 +149,7 @@ export class ChallengeListPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly teaching = inject(TeachingOptionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissionsService = inject(PermissionsService);
@@ -221,8 +223,10 @@ export class ChallengeListPageComponent {
   /** Challenge of the tracking back link, waiting for its row to reach the loaded page. */
   private readonly pendingRestoreId = signal<string | null>(null);
 
+  /** The History tab shows its own failure, so the read raises no global toast. */
   readonly versionsResource = this.service.getChallengeVersionsResource(
     () => this.historyTargetId() ?? undefined,
+    inlineErrors(),
   );
   readonly versionsList = computed(() =>
     this.versionsResource.error() ? undefined : this.versionsResource.value(),
@@ -843,15 +847,15 @@ export class ChallengeListPageComponent {
                 }
               : page,
           );
-          this.publishFeedback.set({
-            tone: 'success',
-            message: this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
-          });
+          // A success is told once, by a toast: the callouts above the list are for failures.
+          this.toast.success(
+            this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
+          );
           this.publishingChallengeId.set(null);
           if (selectionLeavesResults) {
             // The published draft leaves the DRAFT tab and unmounts its panel:
             // clear the dangling selection and move focus to the list top,
-            // while the success callout announces the outcome.
+            // while the success toast announces the outcome.
             this.selectedChallengeId.set(null);
             this.historyTargetId.set(null);
             this.focusCatalogTop();
@@ -1024,7 +1028,7 @@ export class ChallengeListPageComponent {
       .pipe(finalize(() => this.sharingBusyId.set(null)))
       .subscribe({
         next: () => {
-          this.sharingFeedback.set({ tone: 'success', key: successKey, title: item.title });
+          this.toast.success(this.i18n.t(successKey, { title: item.title }));
           this.itemsResource.reload();
         },
         error: (failure: unknown) =>
@@ -1049,10 +1053,7 @@ export class ChallengeListPageComponent {
   onChallengeDeleted(): void {
     const archived = this.selectedDeleteChallenge();
     if (archived) {
-      this.archiveFeedback.set({
-        tone: 'success',
-        message: this.i18n.t('challengeForm.delete.success', { title: archived.title }),
-      });
+      this.toast.success(this.i18n.t('challengeForm.delete.success', { title: archived.title }));
     }
     this.archivingChallengeId.set(null);
     if (this.selectedChallenge()?.id === archived?.id) {

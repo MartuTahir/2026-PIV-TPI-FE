@@ -117,9 +117,15 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   /** Keeps the existing `?tab=publish` catalog link focused on the publication section. */
   readonly tab = input<string>();
 
-  /** Background resources */
-  readonly catalogResource = this.service.getChallengeResource(() => this.challengeId());
-  readonly versionsResource = this.service.getChallengeVersionsResource(() => this.challengeId());
+  /** Background resources; the page shows their failure, so they raise no global toast. */
+  readonly catalogResource = this.service.getChallengeResource(
+    () => this.challengeId(),
+    inlineErrors(),
+  );
+  readonly versionsResource = this.service.getChallengeVersionsResource(
+    () => this.challengeId(),
+    inlineErrors(),
+  );
 
   /** Form field signals */
   readonly title = signal<string>('');
@@ -241,13 +247,15 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       }
     | undefined
   >(() => {
-    const latestVersion = this.versionsResource.error()
-      ? undefined
-      : this.versionsResource.value()?.[0];
+    const versions = this.versionsResource.error() ? undefined : this.versionsResource.value();
+    const catalog = this.catalogResource.error() ? undefined : this.catalogResource.value();
+    // The history does not promise an order: take the catalog's current version, else the newest.
+    const latestVersion =
+      versions?.find(version => version.versionNumber === catalog?.currentVersion) ??
+      [...(versions ?? [])].sort((left, right) => right.versionNumber - left.versionNumber)[0];
     if (!latestVersion || this.openingResource.isLoading()) {
       return undefined;
     }
-    const catalog = this.catalogResource.error() ? undefined : this.catalogResource.value();
     return {
       title: latestVersion.title,
       description: latestVersion.description ?? '',

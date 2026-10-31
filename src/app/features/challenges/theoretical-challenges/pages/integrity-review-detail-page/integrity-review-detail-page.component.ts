@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,6 +18,7 @@ import {
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import { valueOr } from '../../../../../core/http';
 import { httpStatusOf } from '../../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -41,6 +41,7 @@ import { IntegrityReviewService } from '../../data-access/integrity-review.servi
 import { IntegrityContactFormComponent } from '../../ui/integrity-contact-form/integrity-contact-form.component';
 import { IntegrityFlagActionsComponent } from '../../ui/integrity-flag-actions/integrity-flag-actions.component';
 import { IntegritySnapshotPlayerComponent } from '../../ui/integrity-snapshot-player.component';
+import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** HTTP status the back answers when the alert is already dismissed or confirmed (HU117). */
@@ -71,6 +72,7 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
     IntegrityContactFormComponent,
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
+    StatementViewComponent,
     TheoryNavComponent,
     TPipe,
   ],
@@ -78,7 +80,7 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
   template: `
     <section class="detail-page">
       <app-theory-nav />
-      @if (detail.isLoading() && !detail.value()) {
+      @if (detail.isLoading() && !detail.hasValue()) {
         <generic-spinner [label]="'integrity.loading' | t" />
       } @else if (detail.error()) {
         <generic-empty-state
@@ -117,7 +119,8 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
                       </generic-badge>
                     }
                   </header>
-                  <p class="statement">{{ question.statement }}</p>
+                  <!-- The statement as the student read it: its text and, when it has one, its code. -->
+                  <app-statement-view class="statement" [statement]="question.statement" />
                   @for (flag of question.flags; track flag.flagId) {
                     <section class="flag" [attr.aria-label]="flagLabel(flag.code)">
                       <generic-badge tone="gold" appearance="outline">
@@ -248,7 +251,7 @@ export class IntegrityReviewDetailPageComponent {
   protected readonly detail = this.review.detail(this.evaluationId);
   private readonly resolutions = inject(IntegrityResolutionService);
   protected readonly orderedQuestions = computed(() =>
-    [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
+    [...(valueOr(this.detail, undefined)?.questions ?? [])].sort((a, b) => a.order - b.order),
   );
   /** The state of each alert's decision, by `flagId`: whether it is on its way and why it failed. */
   private readonly resolutionByFlag = signal<Readonly<Record<string, FlagResolutionState>>>({});
@@ -301,7 +304,8 @@ export class IntegrityReviewDetailPageComponent {
   >({});
   /** The alerts that take a contact, as one string: the history is read again only when that set changes. */
   private readonly contactableFlagIds = computed(() =>
-    (this.detail.value()?.questions ?? [])
+    // An effect reads this: `value()` would throw there while the detail is in error.
+    (valueOr(this.detail, undefined)?.questions ?? [])
       .flatMap(question => question.flags)
       .filter(flag => this.canContact(flag))
       .map(flag => flag.flagId)
@@ -448,10 +452,9 @@ const RESOLUTION_ERRORS: Readonly<Record<number, string>> = {
 
 /**
  * Turns a failed decision into the message the professor reads.
- * @param error what HttpClient raised
+ * @param error what HttpClient raised, usually an `ApiError` from the interceptor
  * @returns the i18n key; the generic one when the status is not one the screen explains
  */
 function resolutionErrorKey(error: unknown): string {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
-  return RESOLUTION_ERRORS[status] ?? 'integrityResolution.errors.generic';
+  return RESOLUTION_ERRORS[httpStatusOf(error) ?? 0] ?? 'integrityResolution.errors.generic';
 }

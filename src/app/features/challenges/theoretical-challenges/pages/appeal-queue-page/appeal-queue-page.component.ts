@@ -26,8 +26,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { focusFirstInvalid } from '../../../../../core/forms';
-import { errorCode, errorStatus } from '../../../../../core/http';
+import { errorCode, errorStatus, valueOr } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { appealResponseError } from '../../data-access/appeal-response';
 import {
@@ -74,6 +75,7 @@ interface AppealFormErrors {
     GenericSubtitle,
     GenericTextarea,
     GenericTitle,
+    ErrorStateComponent,
     TPipe,
   ],
   templateUrl: './appeal-queue-page.component.html',
@@ -93,7 +95,7 @@ export class AppealQueuePageComponent {
   protected readonly pending = this.service.pending;
   protected readonly items = computed(() => {
     const contentId = this.contentId();
-    const all = this.pending.value() ?? [];
+    const all = valueOr(this.pending, undefined) ?? [];
     return contentId ? all.filter(appeal => appeal.contentId === contentId) : all;
   });
 

@@ -265,7 +265,9 @@
               [publishing]="publishingChallengeId() === item.id"
               [versions]="versionsList()"
               [versionsLoading]="versionsResource.isLoading()"
-              [versionsError]="versionsResource.error() ? ('challengeHistory.error' | t) : null"
+              [versionsError]="
+                versionsResource.error() ? ('challengeHistory.errorDescription' | t) : null
+              "
               [editing]="panelEditing()"
               (editingChange)="setPanelEditing($event)"
               [saving]="panelSaving()"

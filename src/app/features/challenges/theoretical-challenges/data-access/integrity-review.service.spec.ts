@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import {
   IntegrityReviewService,
@@ -37,9 +38,10 @@ describe('IntegrityReviewService', () => {
 
   it('requests the OPEN queue with server pagination and applies the challenge filter', async () => {
     TestBed.tick();
-    http
-      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
-      .flush({ items: [], page: 0, size: 10, total: 0 });
+    const first = http.expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`);
+    // The page shows a failed queue in its own error state.
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    first.flush({ items: [], page: 0, size: 10, total: 0 });
     flushChallenges();
     await settled();
 
@@ -82,6 +84,20 @@ describe('IntegrityReviewService', () => {
     expect(service.challengeTitles().get('challenge-1')).toBe('Parcial de Java');
   });
 
+  it('names nothing, without throwing or toasting, when the challenge list fails', async () => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    const titles = http.expectOne(`/api${OWN_THEORETICAL_CHALLENGES_PATH}`);
+    expect(titles.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    titles.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settled();
+
+    expect(service.challenges.error()).toBeTruthy();
+    expect(service.challengeTitles().size).toBe(0);
+  });
+
   it('requests the selected evaluation detail and converts its snake_case fields', async () => {
     TestBed.tick();
     http
@@ -93,7 +109,10 @@ describe('IntegrityReviewService', () => {
     const evaluationId = signal('eval-2');
     const detail = TestBed.runInInjectionContext(() => service.detail(evaluationId));
     TestBed.tick();
-    http.expectOne(`/api${INTEGRITY_REVIEW_PATH}/eval-2`).flush({
+    const request = http.expectOne(`/api${INTEGRITY_REVIEW_PATH}/eval-2`);
+    // The detail page shows a failed read (a 403 included) in its own error state.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
       evaluation_id: 'eval-2',
       content_title: 'Parcial 2',
       attempt_label: 'Intento 3',
