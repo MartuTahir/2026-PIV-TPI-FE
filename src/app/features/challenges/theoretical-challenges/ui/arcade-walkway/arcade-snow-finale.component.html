@@ -40,6 +40,7 @@
     [mode]="'player'"
     [spriteStyle]="sprite()"
     [facingLeft]="false"
+    [style.visibility]="!frame().open && frame().boarding >= 1 ? 'hidden' : null"
     [style.left.px]="petX()"
     [style.bottom.px]="petY()"
     [style.--sprite]="petSize() + 'px'"

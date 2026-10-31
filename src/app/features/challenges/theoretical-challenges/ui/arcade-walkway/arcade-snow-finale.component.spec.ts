@@ -89,9 +89,16 @@ describe('Snow cablecar and background avalanche', () => {
     event.elapsed.set(2100);
     expect(event.frame().boarding).toBe(1);
     expect(event.frame().departure).toBe(0);
+    fixture.detectChanges();
+    const passenger = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.passenger',
+    )!;
+    expect(passenger.style.visibility).not.toBe('hidden');
     const offset = event.petX() - event.cabinX();
     event.elapsed.set(2300);
     expect(event.frame().open).toBe(false);
+    fixture.detectChanges();
+    expect(passenger.style.visibility).toBe('hidden');
     event.elapsed.set(3000);
     expect(event.petX() - event.cabinX()).toBeCloseTo(offset);
     expect(event.petY() - event.cabinY()).toBeCloseTo(event.cabinHeight() * 0.09);
@@ -201,6 +208,10 @@ describe('Snow cablecar and background avalanche', () => {
     expect(CABLECAR_DURATION_MS).toBeLessThanOrEqual(4000);
     expect(walkway.rescueActive()).toBe(false);
     expect(walkway.closing()).toBe(false);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.actor.player')!.style
+        .visibility,
+    ).toBe('hidden');
     expect(walkway.tourX() !== null || walkway.tourDone()).toBe(true);
     expect(exit).toHaveBeenCalledOnce();
     expect(walkway.answers()).toEqual({ 1: { value: 0 } });

@@ -374,6 +374,21 @@
           [sprite]="spriteStyle(player().idle)"
           (finished)="finishSpecialFinale()"
         />
+      } @else if (art().key === 'PIRATE_ISLAND') {
+        <app-arcade-pirate-finale
+          [style.left.px]="doorX()"
+          [style.bottom]="'var(--floor)'"
+          [active]="rescueActive()"
+          [submitted]="submitted()"
+          [sceneWidth]="viewportWidth()"
+          [sceneHeight]="viewportHeight()"
+          [anchorScreenX]="doorX() - cameraX()"
+          [petOffset]="playerX() - doorX()"
+          [petSize]="(playerSize() * viewportHeight()) / 100"
+          [ground]="playerGround()"
+          [sprite]="spriteStyle(player().idle)"
+          (finished)="finishSpecialFinale()"
+        />
       } @else {
         <img
           class="finale"
@@ -438,7 +453,7 @@
     <div
       arcadeActor
       class="actor player"
-      [style.visibility]="rescueActive() ? 'hidden' : null"
+      [style.visibility]="rescueActive() || (hasSpecialFinale() && playerGone()) ? 'hidden' : null"
       [class.entering]="playerGone()"
       [class.cheer]="playerReaction() === 'cheer'"
       [class.shake]="playerReaction() === 'shake'"
@@ -639,7 +654,8 @@
         art().key === 'DESERT' ||
         art().key === 'CYBERPUNK' ||
         art().key === 'CEMETERY' ||
-        art().key === 'SNOW'
+        art().key === 'SNOW' ||
+        art().key === 'PIRATE_ISLAND'
       "
       [attr.data-scene]="art().key"
       tabindex="-1"
@@ -778,7 +794,8 @@
         art().key === 'DESERT' ||
         art().key === 'CYBERPUNK' ||
         art().key === 'CEMETERY' ||
-        art().key === 'SNOW'
+        art().key === 'SNOW' ||
+        art().key === 'PIRATE_ISLAND'
       "
       [attr.data-scene]="art().key"
       class="finish-sign"

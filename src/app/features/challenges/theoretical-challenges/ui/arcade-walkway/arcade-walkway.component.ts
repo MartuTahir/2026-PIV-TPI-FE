@@ -128,6 +128,7 @@ import { ArcadeZombieRescueComponent } from './arcade-zombie-rescue.component';
 import { ArcadeDesertFinaleComponent } from './arcade-desert-finale.component';
 import { ArcadeCemeteryFinaleComponent } from './arcade-cemetery-finale.component';
 import { ArcadeSnowFinaleComponent } from './arcade-snow-finale.component';
+import { ArcadePirateFinaleComponent } from './arcade-pirate-finale.component';
 import { cemeteryShoreOffset } from './cemetery-ferryman';
 import { ArcadeHudComponent } from './arcade-hud.component';
 import { gapColor } from './gap-colors';
@@ -396,6 +397,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeDesertFinaleComponent,
     ArcadeCemeteryFinaleComponent,
     ArcadeSnowFinaleComponent,
+    ArcadePirateFinaleComponent,
     ArcadeHudComponent,
     ArcadePromptComponent,
     ArcadeSentMarkComponent,
@@ -2546,7 +2548,7 @@ export class ArcadeWalkwayComponent {
 
   readonly rescuePending = signal(false);
   readonly hasSpecialFinale = computed(() =>
-    ['ZOMBIE', 'DESERT', 'CEMETERY', 'SNOW'].includes(this.art().key),
+    ['ZOMBIE', 'DESERT', 'CEMETERY', 'SNOW', 'PIRATE_ISLAND'].includes(this.art().key),
   );
   readonly rescueActive = signal(false);
   private rescueSawSending = false;

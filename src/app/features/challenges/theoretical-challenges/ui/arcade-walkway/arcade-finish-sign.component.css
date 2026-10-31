@@ -467,3 +467,63 @@
     border-image-width: 0 48px;
   }
 }
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) {
+  --pirate-results-width: min(37rem, 85cqw, (100cqh - 7rem) * 1.0613);
+  --accent-primary-fill: var(--sign-accent);
+  --on-accent-primary: var(--sign-accent-ink);
+  --accent-secondary-fill: transparent;
+  --on-accent-secondary: var(--sign-accent);
+  --focus-ring-color: var(--sign-accent);
+
+  box-sizing: border-box;
+  width: var(--pirate-results-width);
+  height: calc(var(--pirate-results-width) / 1.0613);
+  max-width: none;
+  align-content: center;
+  gap: 0.75rem;
+  padding: calc(var(--pirate-results-width) * 0.36) calc(var(--pirate-results-width) * 0.2)
+    calc(var(--pirate-results-width) * 0.2);
+  background: var(--sign-art-board) center / 100% 100% no-repeat;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND'])::before,
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND'])::after {
+  display: none;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-title {
+  position: absolute;
+  top: calc(var(--pirate-results-width) * 0.292);
+  left: 50%;
+  display: block;
+  width: 52%;
+  height: auto;
+  padding: 0;
+  color: var(--sign-ribbon-ink);
+  text-align: center;
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action {
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--sign-accent);
+  border-radius: 0;
+  background: var(--accent-secondary-fill);
+  color: var(--on-accent-secondary);
+  white-space: normal;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-detail.themed-action {
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+}

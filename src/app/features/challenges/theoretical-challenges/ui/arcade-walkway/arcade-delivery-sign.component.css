@@ -481,6 +481,51 @@
   border-image: var(--sign-art-board) 48 39 25 39 fill / 1 round;
 }
 
+:host(.art[data-scene='PIRATE_ISLAND']) {
+  --pirate-results-width: min(37rem, 85cqw, (100cqh - 7rem) * 1.0613);
+  --accent-primary-fill: var(--sign-accent);
+  --on-accent-primary: var(--sign-accent-ink);
+  --accent-secondary-fill: transparent;
+  --on-accent-secondary: var(--sign-accent);
+  --focus-ring-color: var(--sign-accent);
+
+  box-sizing: border-box;
+  width: var(--pirate-results-width);
+  height: calc(var(--pirate-results-width) / 1.0613);
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  align-content: center;
+  padding: calc(var(--pirate-results-width) * 0.36) calc(var(--pirate-results-width) * 0.2)
+    calc(var(--pirate-results-width) * 0.2);
+  background: var(--sign-art-board) center / 100% 100% no-repeat;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND'])::before,
+:host(.art[data-scene='PIRATE_ISLAND'])::after {
+  display: none;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-title {
+  position: absolute;
+  top: calc(var(--pirate-results-width) * 0.292);
+  left: 50%;
+  width: 52%;
+  height: auto;
+  padding: 0;
+  color: var(--sign-ribbon-ink);
+  text-align: center;
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+}
+
 :host(.art[data-scene='SNOW']) .sign-title {
   min-height: 98px;
   border-width: 0 64px;
