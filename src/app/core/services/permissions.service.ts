@@ -53,10 +53,9 @@ const RULES = {
    */
   previewChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
-   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The backend
-   * decides it by role — ADMIN, GESTOR or the professor in charge of the cohort — and there is no
-   * permission code to ask for: `roadmap.challenge.read` is not in the catalogue, so requiring it
-   * left the picker asking for nothing. Students never ask for it.
+   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The catalogue
+   * code is `roadmap.challenge-pool.read`, the same one `ChallengePoolController` requires; the
+   * role stays as the fallback for a snapshot that has not loaded. Students never ask for it.
    */
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
@@ -429,6 +428,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editGlobalConfig: ['backoffice.org-reports.read'],
   viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
   readUsers: ['users.users.read'],
+  readChallengePool: ['roadmap.challenge-pool.read'],
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
   editRoadmap: ['roadmap.graph.write'],
