@@ -483,6 +483,8 @@
               [courseId]="current()?.courseId ?? null"
               [attemptId]="id"
               [ready]="gate() !== 'notCorrected'"
+              [startedAt]="current()?.startedAt ?? null"
+              [approved]="current()?.verdict === 'PASSED'"
             />
           }
           @if (breakdown(); as result) {

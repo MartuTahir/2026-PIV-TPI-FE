@@ -966,7 +966,8 @@ describe('PracticalReviewPageComponent', () => {
   });
 
   it('tells the student the life the graded attempt cost, read from Accounting', async () => {
-    await openReady();
+    // A disapproval is the only result that can cost a life.
+    await openReady([], review({ verdict: 'FAILED', score: 3 }));
     const lives = http.match(req => req.url.endsWith(LIVES));
     expect(lives.length).toBeGreaterThan(0);
     lives.forEach(req =>
@@ -977,6 +978,14 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
 
     expect(text()).toContain('attemptRewards.lifeLost');
+    http.match(() => true).forEach(req => req.flush({}));
+  });
+
+  it('tells at once that an approved attempt cost no life, without asking Accounting', async () => {
+    await openReady();
+
+    expect(http.match(req => req.url.endsWith(LIVES))).toHaveLength(0);
+    expect(text()).toContain('attemptRewards.lifeKept');
     http.match(() => true).forEach(req => req.flush({}));
   });
 

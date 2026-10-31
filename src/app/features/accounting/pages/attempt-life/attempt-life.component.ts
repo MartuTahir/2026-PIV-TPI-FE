@@ -14,7 +14,7 @@ import { TPipe } from '../../../../core/i18n';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import { SETTLE_RETRY_MS, lostALife } from '../../data-access/attempt-rewards';
 
-/** Lives movements read to find the deduction of the attempt: the last day covers any attempt. */
+/** Without the start of the attempt, the lives read go back this far: the last day. */
 const LIVES_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LIVES_PAGE_SIZE = 100;
 
@@ -24,6 +24,10 @@ const LIVES_PAGE_SIZE = 100;
  * so without the deduction the ledger is read again on its own, a few times; once the retries run
  * out the attempt cost no life (a non-final attempt, a shield, or an approval). A placeholder
  * holds its place meanwhile. If the ledger cannot be read, the box says so instead of loading.
+ *
+ * The ledger is read from the start of the attempt, so an old attempt is found too; an approved
+ * attempt costs no life, so it is told at once. Corrections of the professor (a reversal, or the
+ * adjustment of a changed grade) count with the deduction they correct.
  *
  * Reads nothing until `ready` and the course are there.
  */
@@ -80,14 +84,23 @@ export class AttemptLifeComponent {
   readonly attemptId = input.required<string>();
   /** True once Accounting may have settled the attempt: its result is there. */
   readonly ready = input(false);
+  /** When the attempt started (ISO-8601): the ledger is read from then. */
+  readonly startedAt = input<string | null>(null);
+  /** True when the attempt was approved: an approval never costs a life. */
+  readonly approved = input(false);
 
   private readonly accounting = inject(AccountingApiService);
-  private readonly since = new Date(Date.now() - LIVES_WINDOW_MS).toISOString();
+  private readonly lastDay = new Date(Date.now() - LIVES_WINDOW_MS).toISOString();
+  /** Where the ledger is read from: the start of the attempt, or the last day without it. */
+  private readonly since = computed(() => {
+    const started = Date.parse(this.startedAt() ?? '');
+    return Number.isNaN(started) ? this.lastDay : new Date(started).toISOString();
+  });
 
   private readonly lives = this.accounting.myLivesMovementsResource(() => {
     const courseId = this.courseId();
-    return this.ready() && courseId
-      ? { courseId, size: LIVES_PAGE_SIZE, from: this.since }
+    return this.ready() && !this.approved() && courseId
+      ? { courseId, size: LIVES_PAGE_SIZE, from: this.since() }
       : undefined;
   });
   /** Times the ledger was read again looking for the deduction; a new attempt starts over. */
@@ -98,7 +111,9 @@ export class AttemptLifeComponent {
    * the ledger could not be read.
    */
   protected readonly life = computed((): 'lost' | 'kept' | 'unknown' | null => {
-    if (!this.ready() || this.lives.isLoading()) return null;
+    if (!this.ready()) return null;
+    if (this.approved()) return 'kept';
+    if (this.lives.isLoading()) return null;
     if (this.lives.error()) return 'unknown';
     if (!this.lives.hasValue()) return null;
     if (lostALife(this.lives.value()?.content, this.attemptId())) return 'lost';

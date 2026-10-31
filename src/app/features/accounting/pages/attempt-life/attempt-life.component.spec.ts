@@ -99,6 +99,33 @@ describe('AttemptLifeComponent', () => {
     expect(text()).toContain('—');
   });
 
+  it('says at once that an approved attempt cost no life, without reading the ledger', () => {
+    fixture.componentRef.setInput('approved', true);
+    render(true);
+
+    expect(text()).toContain('No perdiste vidas');
+    http.expectNone(req => req.url === LIVES_URL);
+  });
+
+  it('reads the ledger from the start of the attempt, so an old one is found too', async () => {
+    fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
+    render(true);
+
+    const read = http.expectOne(req => req.url === LIVES_URL);
+    expect(read.request.params.get('from')).toBe('2026-09-01T10:00:00.000Z');
+    read.flush({
+      content: [deduction('att-1')],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
   it('says no life was lost once the retries ran out without a deduction for the attempt', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     render(true);
