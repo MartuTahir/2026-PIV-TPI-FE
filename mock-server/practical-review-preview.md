@@ -4,12 +4,13 @@ This local preview serves one corrected attempt with a criteria breakdown, techn
 submission files, and a diff. All data is fictional and held in the mock process; no attempt is
 written to a backend.
 
-Run the mock server in PowerShell:
+Run the mock server in PowerShell. `--sql-attempts` signs the demo student in by itself: the login
+of the app now goes to the platform login, which this mock does not serve.
 
 ```powershell
 $env:PRACTICAL_REVIEW_MOCK = '1'
 $env:MOCK_SERVER_PORT = '8003'
-npm run mock:auth
+node mock-server/server.mjs --sql-attempts
 ```
 
 Run the frontend in a second PowerShell window:
@@ -19,11 +20,8 @@ $env:MOCK_SERVER_PORT = '8003'
 npx ng serve --host 127.0.0.1 --port 4300 --proxy-config proxy.conf.practical-mock.cjs
 ```
 
-Sign in with:
-
-- Email: `alumno@frc.utn.edu.ar`
-- Password: `alumno123`
-- Two-factor code: `000000`
+Do not sign in: open the scenario URL directly. If the app still sends you to the login, clear the
+cookies of `127.0.0.1:4300`.
 
 Then open a scenario (the review mock selects the data from the attempt id):
 

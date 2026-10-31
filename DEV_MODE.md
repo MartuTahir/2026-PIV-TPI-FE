@@ -114,6 +114,11 @@ perfiles.
 | `http://localhost:4200/challenges/practical/attempts/sql-expired-demo`        | QUERY vencido: solo lectura y con su resultado                                                |
 | `http://localhost:4200/attempts/sql-graded-demo/review?challengeId=c-sql-001` | Revisión desde "Mis intentos": necesita además los endpoints de Motor, que este mock no sirve |
 
+Para ver la barra de ítems del intento, abrí el intento con el curso y el desafío en la URL:
+`http://localhost:4200/challenges/practical/attempts/sql-query-demo?courseId=course-sql-demo&desafioId=c-sql-001`
+muestra el escudo reservado para el desafío, y `sql-graded-demo` con los mismos parámetros muestra
+la poción que el desafío consumió.
+
 El mock no ejecuta SQL: "Probar" devuelve un resultado fijo del intento, salvo que el script tenga una
 **palabra disparadora** (sin importar mayúsculas):
 
