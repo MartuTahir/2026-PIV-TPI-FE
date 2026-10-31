@@ -138,6 +138,43 @@ describe('EvidenceTimelineComponent', () => {
     expect(row?.querySelector('.timeline__kind')).toBeNull();
   });
 
+  it('hides the capture bookkeeping by default and shows it with the switch, losing nothing', () => {
+    render([
+      item({ eventId: 'work', type: 'FILE_CHANGED' }),
+      item({ eventId: 'beat', type: 'HEARTBEAT' }),
+      item({
+        eventId: 'auto',
+        type: 'GIT_PUSH_ACCEPTED',
+        preview: { ...preview, detail: 'AUTO_PERIODIC' },
+      }),
+      item({
+        eventId: 'asked',
+        type: 'GIT_PUSH_ACCEPTED',
+        preview: { ...preview, detail: 'STUDENT' },
+      }),
+    ]);
+    expect(component.visibleItems().map(row => row.eventId)).toEqual(['work', 'asked']);
+    expect(component.items().length).toBe(4);
+    expect(text()).toContain('2 eventos del sistema ocultos');
+
+    component.showTechnical.set(true);
+    fixture.detectChanges();
+    expect(component.visibleItems().map(row => row.eventId)).toEqual([
+      'work',
+      'beat',
+      'auto',
+      'asked',
+    ]);
+    expect(text()).toContain('Se muestran los 2 eventos del sistema');
+  });
+
+  it('keeps a technical type visible when the professor narrows the list to it', () => {
+    render([item({ eventId: 'work' }), item({ eventId: 'beat', type: 'HEARTBEAT' })]);
+    fixture.componentRef.setInput('typeSelections', ['HEARTBEAT']);
+    fixture.detectChanges();
+    expect(component.visibleItems().map(row => row.eventId)).toEqual(['beat']);
+  });
+
   it('filters the list and chronology by the five shared evidence groups', () => {
     render([
       item({ eventId: 'file', type: 'FILE_CHANGED' }),

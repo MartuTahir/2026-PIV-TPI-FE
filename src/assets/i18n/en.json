@@ -1625,6 +1625,11 @@
         "requested": "Requested work",
         "currentStatement": "Currently available instructions",
         "statementScope": "Current instructions; they may differ from those available during this attempt.",
+        "statementScopeFrozen": "Instructions the student had when this attempt started.",
+        "statementNotRecorded": {
+          "title": "Instructions not recorded",
+          "body": "This attempt predates the recording of the instructions: what you see is the current text, not necessarily the one the student had."
+        },
         "noStatement": "No instructions are available.",
         "contextError": "Challenge could not be read",
         "contextErrorBody": "Instructions are unavailable or could not be loaded. Retry without losing the rest of the review.",
@@ -1643,6 +1648,21 @@
         "pending": "No result published",
         "rubricScope": "Criteria stored with this correction, not the current challenge configuration",
         "statementRegion": "Challenge statement"
+      },
+      "similarity": {
+        "tab": "Comparison",
+        "title": "Similar submissions",
+        "description": "Compare this attempt with the submissions of other students of the same challenge and course."
+      },
+      "origin": {
+        "tab": "Origin and process",
+        "title": "Where the code came from and how it changed",
+        "description": "An estimate of how the code appeared and the sequence of changes, file by file."
+      },
+      "defense": {
+        "tab": "Oral defense",
+        "title": "Points to ask about",
+        "description": "Pieces of the code worth asking the student to explain."
       }
     },
     "help": {
@@ -2023,6 +2043,46 @@
             "why": "A sustained pace that high suggests the text is not being typed but inserted.",
             "limit": "A very fast typist or autocomplete can approach that pace. Check the content before concluding."
           },
+          "egressToWatchedHost": {
+            "what": "The environment blocked a connection attempt to an AI assistant or code-publishing site.",
+            "why": "It shows the program tried to reach a site where outside help can be found.",
+            "limit": "A blocked attempt is not a query made: nothing was sent or received. Many programs try to connect on their own."
+          },
+          "largeInsertion": {
+            "what": "A large block of text entered a file without the paste shortcut: for example dragged in or pasted from the menu.",
+            "why": "Pastes made with the shortcut are recorded separately. A block that enters another way deserves a look, because neither typing nor a recorded paste explains it.",
+            "limit": "Dragging text between your own files or running an editor command also produces it. The text is not stored: only its size and a fingerprint."
+          },
+          "cumulativeExternalPaste": {
+            "what": "Adding up every paste and block inserted from outside the editor, the attempt brings a large amount of text.",
+            "why": "Several small pastes go unnoticed one by one. The total shows how much of the work came from elsewhere.",
+            "limit": "Your own material, allowed notes or pieces of the statement add up too. It does not say where the text came from."
+          },
+          "sharedExternalPaste": {
+            "what": "Another student of the same challenge and course pasted exactly the same text from outside the editor.",
+            "why": "Two people pasting the same block may have taken it from the same source.",
+            "limit": "It does not say who copied from whom. The text may come from a common source, such as the statement or course material."
+          },
+          "sharedDevice": {
+            "what": "The device key that signed this attempt also appears in another student of the same challenge and course.",
+            "why": "It shows that two attempts were made from the same installation.",
+            "limit": "Two students can legitimately share a computer. A different key proves nothing, because the key can be deleted."
+          },
+          "linearAuthorship": {
+            "what": "The attempt added a lot of code and hardly deleted or rewrote anything.",
+            "why": "Whoever writes a solution usually corrects and deletes along the way; writing straight through can come from code already written.",
+            "limit": "This is a heuristic not yet calibrated with real attempts. Someone who plans the solution on paper also writes straight through."
+          },
+          "firstRunSuccess": {
+            "what": "A large amount of code was written before the first run, and that run finished well.",
+            "why": "The usual pattern is to try, fail and fix. Getting a lot of code right on the first try can come from a ready-made solution.",
+            "limit": "This is a heuristic not yet calibrated. The code may have been tested in another tool or reasoned through carefully."
+          },
+          "returnThenBurst": {
+            "what": "After coming back to the app from a long absence, the student typed a lot of text in a short time without pasting anything.",
+            "why": "It may indicate the code was prepared elsewhere and typed from memory on return.",
+            "limit": "This is a heuristic not yet calibrated. Typing fast after thinking or a break is normal."
+          },
           "unexplainedDiffLines": {
             "what": "A submission brought lines of code that no edit recorded in the editor explains.",
             "why": "The code may have been written outside the application and uploaded without going through the editor.",
@@ -2056,7 +2116,7 @@
           "deviceChanged": {
             "what": "The attempt continued from another installation of the application.",
             "why": "It tells you part of the records comes from another computer.",
-            "limit": "Reinstalling or switching computers is normal. It is not a sign of copying."
+            "limit": "Reinstalling or changing computers is normal. On its own it does not prove that someone else worked."
           },
           "egressBlocked": {
             "what": "The environment blocked a connection attempt to a site that is not allowed.",
@@ -2075,6 +2135,14 @@
           "pasteAfterFocusLoss": "Was out of the application for {{ absence }} s and pasted {{ chars }} characters {{ after }} s after returning.",
           "suddenCompletion": "{{ chars }} characters were added at once in {{ file }}.",
           "typingPaceExceeded": "{{ chars }} characters in {{ edits }} edits: {{ rate }} per minute (the limit considered is {{ max }}).",
+          "egressToWatchedHost": "{{ count }} connection attempts to {{ host }}.",
+          "largeInsertion": "{{ chars }} characters entered {{ file }}.",
+          "cumulativeExternalPaste": "{{ total }} characters in {{ events }} pastes or insertions.",
+          "sharedExternalPaste": "Pasted {{ chars }} characters; the same text appears in {{ others }} more attempt(s) of the course.",
+          "sharedDevice": "The same device appears in {{ others }} more attempt(s) of the course.",
+          "linearAuthorship": "{{ added }} characters added and {{ removed }} deleted.",
+          "firstRunSuccess": "{{ added }} characters written before the first run.",
+          "returnThenBurst": "{{ chars }} characters in {{ window }} s after an absence of {{ absence }} s.",
           "unexplainedDiffLines": "{{ added }} lines added and {{ removed }} removed with no edit that explains them.",
           "pushWithoutTelemetry": "There was no recorded activity in the {{ minutes }} min before the submission.",
           "egressBlocked": "{{ count }} connection attempts to {{ host }}."
@@ -2093,6 +2161,14 @@
           "pasteAfterFocusLoss": "Large paste after returning from another application",
           "suddenCompletion": "Code added all at once",
           "typingPaceExceeded": "Non-human writing pace",
+          "egressToWatchedHost": "Connection blocked to an AI or code site",
+          "largeInsertion": "Large block inserted without the paste shortcut",
+          "cumulativeExternalPaste": "A lot of text pasted from outside in total",
+          "sharedExternalPaste": "Same text pasted by another student of the course",
+          "sharedDevice": "Same device used by another student of the course",
+          "linearAuthorship": "A lot of code added and almost nothing deleted",
+          "firstRunSuccess": "A lot of code and the first run succeeds",
+          "returnThenBurst": "Burst of writing after a long absence",
           "unknown": "Other review signal"
         }
       },
@@ -2379,6 +2455,14 @@
         "gapVerdict": {
           "name": "Incomplete period review",
           "help": "A gap review was recorded. Surrounding context does not establish what occurred inside it or prove a cause."
+        },
+        "editorInsertion": {
+          "name": "Text inserted without the paste shortcut",
+          "help": "The agent reported that a large block of text entered a file without the paste shortcut (for example, dragged in). Only the size and a fingerprint are recorded: the text is not stored. On its own it does not identify where the text came from or prove misuse."
+        },
+        "gitFetch": {
+          "name": "Git fetch",
+          "help": "The Git proxy recorded that the environment fetched changes from the repository. It is ordinary technical activity and on its own does not indicate outside help."
         }
       },
       "values": {
@@ -2497,10 +2581,6 @@
       "integrityLimit": "Chain continuity does not prove the authenticity of each action or the student's intent.",
       "reviewDetails": "View flags and incomplete periods",
       "reviewCount": "{{ count }} observations",
-      "anchors": {
-        "title": "Daily anchors",
-        "empty": "This attempt does not have published daily anchors yet."
-      },
       "sessions": {
         "title": "Sessions",
         "empty": "This attempt does not have assessment sessions.",
@@ -2570,7 +2650,15 @@
         "externalPaste": "A large block that did not come from the editor was pasted.",
         "pasteAfterFocusLoss": "A large block was pasted after returning from another application.",
         "suddenCompletion": "A lot of code was added at once with no paste to explain it.",
-        "typingPaceExceeded": "Code was written faster than a person can type."
+        "typingPaceExceeded": "Code was written faster than a person can type.",
+        "egressToWatchedHost": "Connection attempts to an AI or code site were blocked.",
+        "largeInsertion": "A large block of text entered without using the paste shortcut.",
+        "cumulativeExternalPaste": "All the pastes from outside add up to a lot of text.",
+        "sharedExternalPaste": "Another student of the course pasted the same text from outside.",
+        "sharedDevice": "Another student of the course worked from the same device.",
+        "linearAuthorship": "A lot of code was added with almost nothing deleted.",
+        "firstRunSuccess": "A lot of code written and the first run passes without failures.",
+        "returnThenBurst": "Typed a lot straight through, without pasting, after a long absence."
       }
     },
     "gaps": {
@@ -2684,7 +2772,12 @@
         "openHint": "The content of this event loads only when you ask for it."
       },
       "signalsNote": "Signals guide the review; they do not prove misconduct.",
-      "timeZone": "Local time · {{ zone }}"
+      "timeZone": "Local time · {{ zone }}",
+      "technical": {
+        "label": "Show technical events",
+        "hidden": "{{ count }} system events are hidden (heartbeats, file copies, automatic pushes). They remain in the evidence.",
+        "shown": "The {{ count }} system events are shown; they are not student actions."
+      }
     },
     "detail": {
       "unclassifiedContent": "A content view is not yet available for this record type. Uninterpreted technical fields are not displayed.",
@@ -2910,6 +3003,130 @@
         "title": "The student's trail",
         "description": "Follow the sequence and select an event to see its evidence.",
         "scope": "Whole attempt · {{ date }}"
+      }
+    },
+    "integrity": {
+      "loadError": {
+        "title": "This information could not be loaded",
+        "description": "Try again in a few seconds. The rest of the panel is still available."
+      },
+      "similarity": {
+        "notice": "This is a comparison to read, not an alert: small challenges converge to similar solutions. Only submissions of the same challenge and course are compared, and it never proves who copied from whom.",
+        "status": {
+          "notRegistered": {
+            "title": "This attempt has not been compared yet",
+            "description": "The comparison is computed after delivery. If the attempt has not been delivered, or was delivered before this feature existed, there is no result."
+          },
+          "pending": {
+            "title": "The comparison is in progress",
+            "description": "It is computed in the background after delivery. Check again in a few minutes."
+          },
+          "skipped": {
+            "title": "This attempt could not be compared",
+            "description": "It has too little code of its own, or no files (for example an online challenge). No result says nothing about the work."
+          },
+          "failed": {
+            "title": "The comparison failed",
+            "description": "It could not be computed. No result does not mean there are no similar submissions."
+          }
+        },
+        "empty": {
+          "title": "No similar submissions found",
+          "description": "No submission of the course reaches the minimum similarity. An empty result does not prove the work is the student's own."
+        },
+        "pair": {
+          "student": "Student {{ student }}",
+          "score": "{{ percent }}% similarity",
+          "computed": "Computed on {{ date }}",
+          "fragments": "{{ count }} matching fragments",
+          "thisAttempt": "This attempt",
+          "otherAttempt": "The other attempt",
+          "noText": "The text of this fragment is not available.",
+          "lines": "{{ file }}, lines {{ from }} to {{ to }}"
+        }
+      },
+      "provenance": {
+        "title": "Origin of the code",
+        "estimate": "Estimate",
+        "note": "Each change is attributed, by closeness in time, to what happened next to it. It says how the text appeared, not who wrote it.",
+        "value": "{{ chars }} characters ({{ percent }}%)",
+        "notEstimated": "The backend did not mark this figure as an estimate. Treat it with caution.",
+        "empty": {
+          "title": "No changes to attribute",
+          "description": "The attempt recorded no code edits."
+        },
+        "origins": {
+          "typed": {
+            "label": "Typed",
+            "help": "Text that appeared as typing, including text moved inside the editor."
+          },
+          "pasted": {
+            "label": "Pasted from outside",
+            "help": "Text that appeared next to a paste or insertion from outside the editor."
+          },
+          "aiSimilar": {
+            "label": "Pasted, similar to the tutor",
+            "help": "Text that appeared next to a paste that resembles a response of the AI tutor."
+          },
+          "unexplained": {
+            "label": "Unexplained",
+            "help": "A large block that no recorded paste explains. It may come from autocomplete, formatting or a tool."
+          }
+        }
+      },
+      "replay": {
+        "title": "Code replay",
+        "note": "Each step shows the whole file after the change. A step marked partial was cut at the limit of what is recorded: its content is incomplete.",
+        "empty": {
+          "title": "No changes recorded",
+          "description": "The attempt recorded no file edits."
+        },
+        "barLabel": "Replay steps",
+        "counter": "Step {{ current }} of {{ loaded }} loaded ({{ total }} in total)",
+        "previous": "Previous step",
+        "next": "Next step",
+        "loadMore": "Load more steps",
+        "pageFailed": "The next page of steps could not be loaded. You can retry with \"Load more steps\".",
+        "partial": "Partial",
+        "partialNote": "This step is partial: the recorded text was cut and the file you see is incomplete.",
+        "erased": "The content of this step was erased.",
+        "noContent": "This step did not record the content of the file.",
+        "step": "Step {{ index }}: {{ file }}, {{ time }} ({{ op }})"
+      },
+      "defense": {
+        "note": "These are reasons to ask, not accusations. Ask the student to explain each piece in their own words.",
+        "empty": {
+          "title": "No points to suggest",
+          "description": "No signal points to a specific piece of this attempt."
+        },
+        "chars": "{{ chars }} characters",
+        "file": "File: {{ file }}",
+        "noFragment": "The text of this point was not recorded; look at the event that cites it.",
+        "goToEvent": "See the event"
+      },
+      "work": {
+        "title": "How the code was built up",
+        "note": "It shows when the code changed and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
+        "chartDescription": "Number of lines of the code over time, with pastes marked by vertical lines and absences from the app shaded.",
+        "legend": "Dashed line: a paste or a block inserted at once. Shaded band: the app was not in the foreground. Both are listed below.",
+        "lines": "Lines",
+        "paste": "Paste",
+        "insertion": "Inserted block",
+        "absence": "Away from the app",
+        "summary": "Away from the app in total: {{ away }} over {{ absences }} departures. Pastes or inserted blocks: {{ insertions }}.",
+        "absencesTitle": "Departures from the app",
+        "insertionsTitle": "Pastes and inserted blocks",
+        "duration": "{{ minutes }} min {{ seconds }} s",
+        "absenceLine": "{{ time }}: {{ duration }} away from the app",
+        "absenceOpen": "{{ time }}: {{ duration }} away from the app, up to the last event read",
+        "pasteLine": "{{ time }}: paste into {{ file }}",
+        "insertionLine": "{{ time }}: block inserted at once into {{ file }}",
+        "unknownFile": "an unidentified file",
+        "truncated": "Only part of the events was read: the totals may be incomplete.",
+        "empty": {
+          "title": "No code changes or departures from the app",
+          "description": "This attempt recorded no file changes, pastes or focus changes."
+        }
       }
     }
   },
@@ -15875,7 +16092,8 @@
       "aiConsumption": "AI",
       "market": "Market",
       "parameters": "Parameters",
-      "community": "Community"
+      "community": "Community",
+      "integrity": "Integrity"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
@@ -15996,6 +16214,10 @@
       "calibrationOverlay": {
         "title": "Challenge rubric editor",
         "description": "Dimensions, weights and publishing of the own rubric of a challenge"
+      },
+      "integrity": {
+        "title": "Submission integrity",
+        "description": "Which attempts are worth opening first in a challenge of the course."
       }
     },
     "archiveErrors": {
@@ -19631,6 +19853,53 @@
     },
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
+    },
+    "integrity": {
+      "title": "Submission integrity",
+      "notice": "It orders the attempts by how many signals to review they have. It is not a score or a verdict: a signal is a reason to look, and having none does not prove the work is the student's own.",
+      "challenge": "Challenge",
+      "choose": "Choose a challenge",
+      "pick": {
+        "title": "Choose a challenge",
+        "description": "The attempts of the challenge you choose are listed, ordered by what is worth opening first."
+      },
+      "noChallenges": {
+        "title": "This course has no practical challenges",
+        "description": "When there is a practical challenge with attempts you will be able to review it here."
+      },
+      "error": {
+        "title": "The board could not be loaded",
+        "description": "Try again in a few seconds."
+      },
+      "empty": {
+        "title": "No attempts to show",
+        "description": "Nobody in the course has started this challenge yet, or the search found nothing."
+      },
+      "count": "{{ count }} attempts loaded",
+      "caption": "Attempts of the challenge, ordered by what is worth opening first",
+      "search": "Search by student",
+      "actions": "Actions",
+      "open": "Open the attempt",
+      "loadMore": "Load more attempts",
+      "pageFailed": "The next page could not be loaded. You can retry with \"Load more attempts\".",
+      "columns": {
+        "student": "Student",
+        "priority": "To review",
+        "review": "Behavior signals",
+        "integrity": "Evidence signals",
+        "similarity": "Highest similarity (%)",
+        "origin": "Where it ran",
+        "status": "Status"
+      },
+      "origin": {
+        "environment": "In the assessment environment",
+        "legacy": "Outside the environment",
+        "unknown": "Undetermined"
+      },
+      "status": {
+        "submitted": "Submitted",
+        "inProgress": "In progress"
+      }
     }
   },
   "attemptLaunch": {
