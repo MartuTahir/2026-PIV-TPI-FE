@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
@@ -12,6 +14,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
@@ -34,7 +37,14 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="review-page">
-      <app-theory-nav />
+      @if (cohortId(); as cohort) {
+        <!-- Inside a course the review is that course's: the global tabs would leave it. -->
+        <a class="back-link" [routerLink]="['/courses', cohort, 'grades']">
+          {{ 'submissionTracking.backToCourse' | t }}
+        </a>
+      } @else {
+        <app-theory-nav />
+      }
       <header>
         <generic-title [level]="2">{{ 'integrity.title' | t }}</generic-title>
         <p>{{ 'integrity.subtitle' | t }}</p>
@@ -91,7 +101,11 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
                     <time [attr.datetime]="item.submittedAt">
                       {{ formatDate(item.submittedAt) }}
                     </time>
-                    <a class="detail-link" [routerLink]="[item.evaluationId]">
+                    <a
+                      class="detail-link"
+                      [routerLink]="[item.evaluationId]"
+                      queryParamsHandling="preserve"
+                    >
                       {{ 'integrity.viewDetail' | t }}
                     </a>
                   </footer>
@@ -167,6 +181,11 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       .review-foot time {
         color: var(--tpi-text-secondary);
       }
+      .back-link {
+        justify-self: start;
+        color: var(--tpi-primary);
+        font-weight: 600;
+      }
       .detail-link {
         color: var(--tpi-primary);
         font-weight: 600;
@@ -178,9 +197,41 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
   private readonly i18n = inject(I18nPort);
+  private readonly query = inject(ActivatedRoute).queryParamMap;
+  /** The course the professor came from (`?cohortId=`); empty when the review is opened on its own. */
+  protected readonly cohortId = toSignal(
+    this.query.pipe(map(params => params.get('cohortId') ?? '')),
+    {
+      initialValue: '',
+    },
+  );
+  constructor() {
+    // Opened from a course, the crumb above the page goes back to where the professor came from: the
+    // tracking of the challenge in that course, or the corrections of the course.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const cohortId = this.cohortId();
+      if (!cohortId) return null;
+      const challengeId = this.service.challengeId();
+      return challengeId
+        ? {
+            label: this.i18n.t('submissionTracking.title'),
+            path: `/challenges/${challengeId}/tracking?cohortId=${cohortId}`,
+          }
+        : {
+            label: this.i18n.t('manualCorrection.title'),
+            path: `/courses/${cohortId}/grades/corrections`,
+          };
+    });
+    // The service outlives the page: every visit says which course and challenge it is about.
+    this.query.pipe(takeUntilDestroyed()).subscribe(params => {
+      this.service.cohortId.set(params.get('cohortId') ?? '');
+      this.service.challengeId.set(params.get('challengeId') ?? '');
+      this.service.page.set(0);
+    });
+  }
   protected readonly challengeOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('integrity.challengeFilterAll') },
-    ...[...this.service.challengeTitles()]
+    ...[...this.service.filterTitles()]
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.label.localeCompare(b.label, this.i18n.locale())),
   ]);

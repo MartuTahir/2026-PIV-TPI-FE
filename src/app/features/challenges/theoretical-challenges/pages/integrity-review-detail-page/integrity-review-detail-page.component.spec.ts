@@ -195,7 +195,11 @@ describe('IntegrityReviewDetailPageComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             paramMap: of(convertToParamMap({ evaluationId: 'eval-1' })),
-            snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
+            queryParamMap: of(convertToParamMap({})),
+            snapshot: {
+              paramMap: convertToParamMap({ evaluationId: 'eval-1' }),
+              queryParamMap: convertToParamMap({}),
+            },
           },
         },
         provideHttpClient(),

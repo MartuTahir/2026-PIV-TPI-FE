@@ -147,6 +147,15 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     );
   }
 
+  /** The integrity alerts of this challenge in this course: the review reads both from its URL. */
+  openIntegrity(): void {
+    const context = this.context();
+    if (context)
+      void this.rectificationRouter.navigate(['/challenges/theoretical/integrity'], {
+        queryParams: { cohortId: context.cohortId, challengeId: context.challengeId },
+      });
+  }
+
   rectify(): void {
     const challengeId = this.context()?.challengeId;
     if (challengeId)

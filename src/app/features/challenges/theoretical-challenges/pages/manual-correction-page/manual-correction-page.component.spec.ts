@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -280,6 +280,22 @@ describe('ManualCorrectionPageComponent', () => {
     fixture.componentRef.setInput('showTheoryNav', false);
     fixture.detectChanges();
     expect(host(fixture).querySelector('app-theory-nav')).toBeNull();
+  });
+
+  it('offers the integrity review of the course only inside a course', () => {
+    const link = (
+      fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    ): HTMLAnchorElement | null =>
+      host(fixture).querySelector('.page-actions a[href*="/challenges/theoretical/integrity"]');
+    expect(link(render())).toBeNull();
+
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
+      '/courses/cohort-9/grades/corrections',
+    );
+    const inCourse = link(render());
+    expect(inCourse?.getAttribute('href')).toBe(
+      '/challenges/theoretical/integrity?cohortId=cohort-9',
+    );
   });
 
   it('HU56: never shows who wrote the answer, even if the response carried it', () => {

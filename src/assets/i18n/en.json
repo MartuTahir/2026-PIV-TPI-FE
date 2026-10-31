@@ -28411,6 +28411,7 @@
   },
   "integrity": {
     "title": "Integrity review",
+    "backToList": "Back to the integrity review",
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",

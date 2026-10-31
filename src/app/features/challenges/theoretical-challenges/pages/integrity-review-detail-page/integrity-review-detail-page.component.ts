@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map, Subscription } from 'rxjs';
 import {
@@ -22,6 +22,7 @@ import {
 import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
 import { httpStatusOf, ProblemFieldError } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import {
   IntegrityContactHistoryState,
@@ -70,13 +71,24 @@ const NO_HISTORY: IntegrityContactHistoryState = { status: 'idle', items: [], ha
     IntegrityContactFormComponent,
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
+    RouterLink,
     TheoryNavComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="detail-page" [attr.aria-busy]="detail.isLoading()">
-      <app-theory-nav />
+      @if (cohortId()) {
+        <a
+          class="back-link"
+          [routerLink]="['/challenges/theoretical/integrity']"
+          queryParamsHandling="preserve"
+        >
+          {{ 'integrity.backToList' | t }}
+        </a>
+      } @else {
+        <app-theory-nav />
+      }
       <generic-button
         variant="secondary"
         size="sm"
@@ -204,6 +216,11 @@ const NO_HISTORY: IntegrityContactHistoryState = { status: 'idle', items: [], ha
         display: grid;
         gap: var(--space-4);
       }
+      .back-link {
+        justify-self: start;
+        color: var(--tpi-primary);
+        font-weight: 600;
+      }
       .questions,
       .events {
         display: grid;
@@ -260,6 +277,11 @@ export class IntegrityReviewDetailPageComponent {
   private readonly evaluationId = toSignal(
     this.route.paramMap.pipe(map(params => params.get('evaluationId') ?? '')),
     { initialValue: this.route.snapshot.paramMap.get('evaluationId') ?? '' },
+  );
+  /** The course the review was opened from (`?cohortId=`): inside it, the way back is to the review of that course. */
+  protected readonly cohortId = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('cohortId') ?? '')),
+    { initialValue: this.route.snapshot.queryParamMap.get('cohortId') ?? '' },
   );
   private readonly contacts = inject(IntegrityContactService);
   protected readonly review = inject(IntegrityReviewService);
@@ -343,6 +365,18 @@ export class IntegrityReviewDetailPageComponent {
   );
 
   constructor() {
+    // Inside a course the crumb above the page is that course's review, with the filter it was opened with.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const cohortId = this.cohortId();
+      if (!cohortId) return null;
+      const query = new URLSearchParams({ cohortId });
+      const challengeId = this.route.snapshot.queryParamMap.get('challengeId');
+      if (challengeId) query.set('challengeId', challengeId);
+      return {
+        label: this.i18n.t('integrity.title'),
+        path: `/challenges/theoretical/integrity?${query.toString()}`,
+      };
+    });
     effect(() => {
       this.evaluationId();
       untracked(() => {

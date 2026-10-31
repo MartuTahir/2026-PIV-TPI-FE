@@ -28375,6 +28375,7 @@
   },
   "integrity": {
     "title": "Revisão de integridade",
+    "backToList": "Voltar à revisão de integridade",
     "subtitle": "Revise as tentativas com alertas abertos. O nome do aluno aparece só nesta revisão.",
     "detailTitle": "{{ attempt }} · verificação de integridade",
     "detailTitleShort": "Detalhe de integridade",

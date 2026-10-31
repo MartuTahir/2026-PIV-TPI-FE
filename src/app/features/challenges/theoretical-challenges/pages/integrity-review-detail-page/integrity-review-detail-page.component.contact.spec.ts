@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
@@ -159,7 +159,11 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
           provide: ActivatedRoute,
           useValue: {
             paramMap: params.asObservable(),
-            snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
+            queryParamMap: of(convertToParamMap({})),
+            snapshot: {
+              paramMap: convertToParamMap({ evaluationId: 'eval-1' }),
+              queryParamMap: convertToParamMap({}),
+            },
           },
         },
         { provide: IntegrityReviewService, useValue: service },

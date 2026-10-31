@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { CohortGradesService } from '../../../courses/data-access/cohort-grades.service';
 import {
   IntegrityReviewService,
   INTEGRITY_REVIEW_PATH,
@@ -16,10 +17,22 @@ const settled = (): Promise<void> => TestBed.inject(ApplicationRef).whenStable()
 describe('IntegrityReviewService', () => {
   let service: IntegrityReviewService;
   let http: HttpTestingController;
+  // The challenges the gradebook of the course lists; the service reads them to filter by course.
+  const courseColumns = signal<{ challengeId: string }[]>([]);
 
   beforeEach(() => {
+    courseColumns.set([]);
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: CohortGradesService,
+          useValue: {
+            gradebook: () => ({
+              hasValue: () => true,
+              value: () => ({ columns: courseColumns() }),
+            }),
+          },
+        },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -69,6 +82,46 @@ describe('IntegrityReviewService', () => {
 
     expect(service.list.value()?.items[0]?.studentName).toBe('Ana Pérez');
     expect(service.list.value()?.items[0]?.challengeId).toBe('challenge-1');
+  });
+
+  it('asks for the quizzes of the course in the URL, so a professor sees the alerts of a course quiz', async () => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    flushChallenges();
+    await settled();
+
+    service.cohortId.set('cohort-9');
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN&cohortId=cohort-9`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    await settled();
+  });
+
+  it('offers only the challenges of the course in the filter, and all of them without a course', async () => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    flushChallenges([
+      { id: 'challenge-1', title: 'Parcial de Java' },
+      { id: 'challenge-2', title: 'Otro curso' },
+    ]);
+    await settled();
+    expect([...service.filterTitles().keys()]).toEqual(['challenge-1', 'challenge-2']);
+
+    courseColumns.set([{ challengeId: 'challenge-1' }]);
+    service.cohortId.set('cohort-9');
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN&cohortId=cohort-9`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    await settled();
+
+    expect([...service.filterTitles().keys()]).toEqual(['challenge-1']);
+    expect(service.challengeTitles().size).toBe(2);
   });
 
   it('names each challenge with the title of the professor own theoretical challenges', async () => {

@@ -210,6 +210,17 @@ interface GroupDeadline {
         >
           <app-help-hint titleAside [topic]="helpTopic" />
           <div class="page-actions" actions>
+            @if (courseId(); as cohort) {
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/challenges/theoretical/integrity']"
+                [queryParams]="{ cohortId: cohort }"
+              >
+                {{ 'theoryNav.integrity' | t }}
+              </a>
+            }
             @if (total() > 0) {
               <generic-badge tone="primary" appearance="outline">{{ totalLabel() }}</generic-badge>
             }
@@ -1450,9 +1461,15 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
-   * The queue's own path, without `?content=` (HU123).
-   * @returns e.g. "/courses/<cohortId>/grades/corrections"
+   * The course the queue is opened in, read from its route; empty under `/challenges`.
+   * @returns the cohort id of `/courses/<cohortId>/grades/corrections`, or ''
    */
+  protected courseId(): string {
+    return (
+      /^\/courses\/([^/]+)\/grades\/corrections$/.exec(this.router.url.split('?')[0])?.[1] ?? ''
+    );
+  }
+
   /**
    * Where the list goes back to. Inside a course the queue is reached from the gradebook, and its
    * route is the single segment `grades/corrections`, so the parent crumb would skip it. Under

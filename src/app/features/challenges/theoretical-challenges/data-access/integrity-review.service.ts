@@ -2,6 +2,7 @@ import type { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { CohortGradesService } from '../../../courses/data-access/cohort-grades.service';
 import { ChallengeResponse } from '../../types/challenge-response';
 
 import { IntegrityReviewDetail, IntegrityReviewList } from './integrity-review.models';
@@ -21,6 +22,8 @@ export const OWN_THEORETICAL_CHALLENGES_PATH =
 export class IntegrityReviewService {
   private readonly http = inject(HttpGenericService);
   readonly challengeId = signal('');
+  /** The course the review is about, from the URL: without it the back lists only the quizzes with no course. */
+  readonly cohortId = signal('');
   readonly page = signal(0);
   readonly size = signal(10);
 
@@ -32,6 +35,8 @@ export class IntegrityReviewService {
     });
     const challengeId = this.challengeId().trim();
     if (challengeId) params.set('challenge_id', challengeId);
+    const cohortId = this.cohortId().trim();
+    if (cohortId) params.set('cohortId', cohortId);
     return { url: `${INTEGRITY_REVIEW_PATH}?${params.toString()}`, context: skipErrorToast() };
   });
 
@@ -46,6 +51,23 @@ export class IntegrityReviewService {
         (this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge.title]),
       ),
   );
+
+  /** The challenges of the course, read like the gradebook does: the engine's list is the professor's, of every course. */
+  private readonly courseGradebook = inject(CohortGradesService).gradebook(() => {
+    const cohortId = this.cohortId().trim();
+    return cohortId ? { cohortId } : undefined;
+  });
+
+  /** What the challenge filter offers: with a course, only its challenges (none while they load). */
+  readonly filterTitles = computed(() => {
+    const titles = this.challengeTitles();
+    if (!this.cohortId().trim()) return titles;
+    const columns = this.courseGradebook.hasValue()
+      ? (this.courseGradebook.value()?.columns ?? [])
+      : [];
+    const inCourse = new Set(columns.map(column => column.challengeId));
+    return new Map([...titles].filter(([id]) => inCourse.has(id)));
+  });
 
   detail(evaluationId: () => string): HttpResourceRef<IntegrityReviewDetail | undefined> {
     return this.http.resource<IntegrityReviewDetail>(() => {
