@@ -97,6 +97,20 @@ export class HelpHintComponent {
    */
   readonly placement = input<PopoverPlacement>('right');
 
+  /** Alignment along the side: 'auto' (default) picks 'end' when in the bottom half of the viewport so side placement fits without falling back to top. */
+  readonly alignment = input<'start' | 'center' | 'end' | 'auto'>('auto');
+
+  protected readonly effectiveAlignment = computed<'start' | 'center' | 'end'>(() => {
+    const align = this.alignment();
+    if (align !== 'auto') return align;
+    this.open();
+    const button = this.buttonRect();
+    if (!button) return 'start';
+    const view = this.document.defaultView;
+    if (!view) return 'start';
+    return button.top > view.innerHeight * 0.55 ? 'end' : 'start';
+  });
+
   protected readonly open = signal(false);
   /** Current step. It goes back to the first one when the topic changes. */
   protected readonly index = linkedSignal<readonly string[], number>({
