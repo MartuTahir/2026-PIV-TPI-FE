@@ -14,7 +14,6 @@ import {
   inject,
   Injector,
   signal,
-  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,7 +23,6 @@ import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
-  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -33,7 +31,6 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -63,7 +60,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
+import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
@@ -120,18 +117,16 @@ function errorCode(error: unknown): string | undefined {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
-    GenericDrawer,
     GenericEmptyState,
     GenericIcon,
     GenericSelect,
     GenericSpinner,
-    RepositorySelectionPageComponent,
+    RepositorySelectionDrawerComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionEditorDrawerComponent,
@@ -317,21 +312,11 @@ function errorCode(error: unknown): string | undefined {
       />
     }
     @if (repositorySection(); as target) {
-      <!-- «Repositorio de GitHub» opens as a panel like the other buttons of the menu. -->
-      <generic-drawer
-        [open]="true"
-        size="xl"
-        [title]="'courses.repositorySelection.title' | t"
-        [closeLabel]="'common.actions.close' | t"
-        [confirmClose]="true"
-        (closeRequested)="closeRepositoryPanel()"
-      >
-        <app-repository-selection-page
-          [embedded]="true"
-          [sectionId]="target.linkedCourseSectionId ?? target.id"
-          (finished)="onRepositoryFinished()"
-        />
-      </generic-drawer>
+      <!-- «Repositorio de GitHub» opens as a side sheet like the other buttons of the menu. -->
+      <app-repository-selection-drawer
+        [sectionId]="target.linkedCourseSectionId ?? target.id"
+        (finished)="onRepositoryFinished()"
+      />
     }
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
@@ -1312,19 +1297,8 @@ export class CohortGeneralPageComponent {
     this.repositorySection.set(section);
   }
 
-  /** Section whose repository panel is open; null when it is closed. */
+  /** Section whose repository side sheet is open; null when it is closed. */
   readonly repositorySection = signal<SectionResponse | null>(null);
-  private readonly repositoryPanel = viewChild(RepositorySelectionPageComponent);
-
-  /**
-   * The drawer was asked to close (X, Escape, backdrop): the panel decides, since it may hold unsaved
-   * choices. The drawer stays open (`confirmClose`) until the panel says it is `finished`.
-   */
-  closeRepositoryPanel(): void {
-    const panel = this.repositoryPanel();
-    if (panel) panel.requestClose();
-    else this.repositorySection.set(null);
-  }
 
   /** The panel published, saved or was discarded: close it and show what changed. */
   onRepositoryFinished(): void {
