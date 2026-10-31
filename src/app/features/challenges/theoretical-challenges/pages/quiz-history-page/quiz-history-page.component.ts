@@ -120,7 +120,7 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
 })
 export class QuizHistoryPageComponent implements OnInit {
   readonly challengeId = input.required<string>();
-  readonly cohortId = input<string>();
+  readonly courseCohortId = input<string>();
   private readonly catalog = inject(ContentCatalogService);
   private readonly context = inject(CohortContextFacade);
   private readonly permissions = inject(PermissionsService);
@@ -130,10 +130,10 @@ export class QuizHistoryPageComponent implements OnInit {
   readonly challenge = this.challenges.getChallengeResource(() => this.challengeId());
   readonly canRestore = computed(
     () =>
-      !!this.cohortId() &&
-      this.context.cohort()?.id === this.cohortId() &&
+      !!this.courseCohortId() &&
+      this.context.cohort()?.id === this.courseCohortId() &&
       (!this.context.membership() ||
-        this.context.membership()?.courseCohortId === this.cohortId()) &&
+        this.context.membership()?.courseCohortId === this.courseCohortId()) &&
       this.context.canWrite() &&
       this.permissions.can('writeTheoreticalQuizzes') &&
       this.challenge.value()?.status !== 'ARCHIVED',
@@ -143,7 +143,7 @@ export class QuizHistoryPageComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
-    const id = this.cohortId();
+    const id = this.courseCohortId();
     if (id) this.context.loadCohort(id);
   }
 

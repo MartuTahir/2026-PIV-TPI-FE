@@ -68,6 +68,8 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
 import {
@@ -966,6 +968,19 @@ export class ComposeQuizPageComponent {
 
   constructor() {
     if (this.authoringCohortId) this.cohortContext.loadCohort(this.authoringCohortId);
+    // Opened from a course, the way back is that course, not the global "Desafíos" catalog. The
+    // route's crumb stays until the course answers (or when the link carried no course).
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const courseId = this.authoringCohortId;
+      const course = this.cohortContext.cohort();
+      if (!courseId || course?.id !== courseId) return null;
+      return {
+        label: cohortDisplayName(course),
+        path:
+          readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null).returnUrl ??
+          `/courses/${courseId}/general`,
+      };
+    });
     effect(() => {
       this.i18n.lang();
       this.title.setTitle(this.i18n.t('myQuiz.title'));

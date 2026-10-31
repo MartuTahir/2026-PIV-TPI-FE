@@ -61,7 +61,7 @@ describe('QuizHistoryPageComponent', () => {
     });
     const fixture = TestBed.createComponent(QuizHistoryPageComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
-    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Historial del cuestionario',
