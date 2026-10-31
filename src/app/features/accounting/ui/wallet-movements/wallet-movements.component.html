@@ -71,6 +71,13 @@
           </b>
           <span class="muted">{{ livesUnit() }}</span>
         </span>
+        <span class="tot">
+          <generic-icon name="star" [size]="16" />
+          <b [class.up]="totals().xpNet > 0" [class.down]="totals().xpNet < 0">
+            {{ signed(totals().xpNet) }}
+          </b>
+          <span class="muted">{{ 'accounting.movements.units.xp' | t }}</span>
+        </span>
       </p>
       @if (isFiltered()) {
         <generic-button class="clear" variant="quiet" size="sm" (click)="clearFilters()">
@@ -82,6 +89,19 @@
       <p class="notice" role="note">
         {{ 'accounting.movements.truncated' | t: { count: limit } }}
       </p>
+    }
+    @if (itemsError()) {
+      <generic-callout
+        class="items-failed"
+        tone="danger"
+        density="compact"
+        [title]="'accounting.movements.itemsErrorTitle' | t"
+      >
+        <p>{{ 'accounting.movements.itemsErrorDescription' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="itemsRetry.emit()">
+          {{ 'accounting.errors.retry' | t }}
+        </generic-button>
+      </generic-callout>
     }
   }
 
@@ -106,6 +126,8 @@
           {{ 'accounting.errors.retry' | t }}
         </generic-button>
       </generic-empty-state>
+    } @else if (itemsUnavailable() && groups().length === 0) {
+      <!-- The notice above says the items could not be read. -->
     } @else if (groups().length === 0) {
       <generic-empty-state
         [title]="'accounting.movements.emptyTitle' | t"
@@ -128,10 +150,16 @@
             <li class="row" [class.open]="openId() === movement.id">
               <div class="line">
                 <span class="ico" [class]="movement.resource" aria-hidden="true">
-                  <generic-item-icon
-                    [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
-                    [size]="22"
-                  />
+                  <!-- The XP has no item sprite: it is the same star the XP card uses. -->
+                  @if (movement.resource === 'xp') {
+                    <generic-icon name="star" [size]="22" />
+                  } @else {
+                    <generic-item-icon
+                      [kind]="art(movement).kind"
+                      [tier]="art(movement).tier"
+                      [size]="22"
+                    />
+                  }
                 </span>
                 <div class="main">
                   <p class="name">{{ movement.title }}</p>
@@ -139,7 +167,7 @@
                 </div>
                 <p
                   class="amount"
-                  [class.down]="movement.resource === 'lives' && movement.amount < 0"
+                  [class.down]="movement.resource !== 'coins' && movement.amount < 0"
                   [class.up]="movement.amount > 0"
                 >
                   {{ signed(movement.amount) }}
@@ -181,6 +209,30 @@
                           </dd>
                         }
                       </div>
+                    }
+                    @if (movement.item; as item) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.movedItem' | t }}</dt>
+                        <dd class="item">
+                          <generic-item-icon
+                            [kind]="item.art.kind"
+                            [tier]="item.art.tier"
+                            [size]="22"
+                          />
+                          {{ item.itemName }}
+                        </dd>
+                      </div>
+                      @if (item.maxUses > 1) {
+                        <div>
+                          <dt>{{ 'accounting.movements.detail.usesLeft' | t }}</dt>
+                          <dd>
+                            {{
+                              'accounting.inventory.uses'
+                                | t: { left: item.usesLeft, max: item.maxUses }
+                            }}
+                          </dd>
+                        </div>
+                      }
                     }
                     <div>
                       <dt>{{ 'accounting.movements.detail.date' | t }}</dt>

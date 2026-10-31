@@ -39,7 +39,39 @@
         <p>{{ failureMessage() }}</p>
       </generic-callout>
     }
-    @if (challenge.isLoading() || versions.isLoading()) {
+    <!-- Out of the guards: without a current quiz, or when the answers fail, the appeals stay one choice away. -->
+    <div class="filters" [class.filters-appealed]="!showsAnswerFilters()">
+      @if (showsAnswerFilters()) {
+        <generic-select
+          [label]="'rectifyAnswers.filters.question' | t"
+          [options]="questionOptions()"
+          [value]="filters().question"
+          (valueChange)="setFilter('question', $event)"
+        />
+        <generic-select
+          [label]="'rectifyAnswers.filters.result' | t"
+          [options]="resultOptions()"
+          [value]="filters().result"
+          (valueChange)="setFilter('result', $event)"
+        />
+        <generic-select
+          [label]="'rectifyAnswers.filters.gradedBy' | t"
+          [options]="sourceOptions()"
+          [value]="filters().gradedBy"
+          (valueChange)="setFilter('gradedBy', $event)"
+        />
+      }
+      <generic-select
+        [label]="'rectifyAnswers.filters.status' | t"
+        [options]="statusOptions()"
+        [value]="status()"
+        (valueChange)="setStatus($event)"
+      />
+    </div>
+    @if (status() === 'appealed') {
+      <!-- The appeals ask by challenge: neither the current quiz nor the settled answers gate them. -->
+      <app-appeal-queue-page [challengeId]="challengeId()" />
+    } @else if (challenge.isLoading() || versions.isLoading()) {
       <generic-spinner [label]="'rectifyAnswers.loading' | t" />
     } @else if (challenge.error() || versions.error()) {
       <app-error-state
@@ -63,44 +95,14 @@
         (retry)="resource.reload()"
       />
     } @else {
-      <div class="filters" [class.filters-appealed]="status() === 'appealed'">
-        @if (status() !== 'appealed') {
-          <generic-select
-            [label]="'rectifyAnswers.filters.question' | t"
-            [options]="questionOptions()"
-            [value]="filters().question"
-            (valueChange)="setFilter('question', $event)"
-          />
-          <generic-select
-            [label]="'rectifyAnswers.filters.result' | t"
-            [options]="resultOptions()"
-            [value]="filters().result"
-            (valueChange)="setFilter('result', $event)"
-          />
-          <generic-select
-            [label]="'rectifyAnswers.filters.gradedBy' | t"
-            [options]="sourceOptions()"
-            [value]="filters().gradedBy"
-            (valueChange)="setFilter('gradedBy', $event)"
-          />
-        }
-        <generic-select
-          [label]="'rectifyAnswers.filters.status' | t"
-          [options]="statusOptions()"
-          [value]="status()"
-          (valueChange)="setStatus($event)"
-        />
-      </div>
-      @if (status() === 'appealed') {
-        <app-appeal-queue-page [contentId]="contentId()" />
-      } @else {
-        <div class="actions-bar">
-          <p role="status" aria-live="polite" aria-atomic="true">
-            {{
-              'rectifyAnswers.filters.count'
-                | t: { shown: filteredItems().length, total: items().length }
-            }}
-          </p>
+      <div class="actions-bar">
+        <p role="status" aria-live="polite" aria-atomic="true">
+          {{
+            'rectifyAnswers.filters.count'
+              | t: { shown: filteredItems().length, total: items().length }
+          }}
+        </p>
+        @if (canCorrect()) {
           <div class="bulk-action-area">
             <generic-button
               variant="primary"
@@ -116,57 +118,58 @@
               </p>
             }
           </div>
-        </div>
-        @if (items().length === 0) {
-          <generic-empty-state
-            [title]="'rectifyAnswers.emptyTitle' | t"
-            [description]="'rectifyAnswers.emptyDescription' | t"
-          />
-        } @else if (filteredItems().length === 0) {
-          <generic-empty-state [title]="'rectifyAnswers.filters.empty' | t">
-            <generic-button action variant="secondary" (click)="clearFilters()">
-              {{ 'rectifyAnswers.filters.clear' | t }}
-            </generic-button>
-          </generic-empty-state>
-        } @else {
-          <ol class="queue">
-            @for (item of filteredItems(); track item.correctionId) {
-              <li>
-                <app-correction-card
-                  [item]="item"
-                  [headingLevel]="2"
-                  [grade]="typed()[item.correctionId] ?? score(item.currentScore, item)"
-                  [reason]="reasons()[item.correctionId] ?? ''"
-                  [gradeError]="errors()[item.correctionId] ?? ''"
-                  [reasonError]="reasonErrors()[item.correctionId] ?? ''"
-                  [busy]="submitting() !== null"
-                  [saving]="submitting() === item.correctionId"
-                  (gradeChange)="type(item.correctionId, $event)"
-                  (reasonChange)="typeReason(item.correctionId, $event)"
-                  (settleRequested)="settle(item)"
-                  (historyRequested)="selected.set(item)"
-                >
-                  <div class="grading-context">
-                    <generic-badge tone="neutral" appearance="outline" size="sm">
-                      {{ 'rectifyAnswers.questionTypes.' + item.questionType | t }}
-                    </generic-badge>
-                    <p>
-                      {{
-                        'rectifyAnswers.gradedBy'
-                          | t: { source: ('rectifyAnswers.sources.' + item.gradedBy | t) }
-                      }}
-                    </p>
-                    @if (suggestionOf(item); as suggested) {
-                      <p>{{ 'rectifyAnswers.suggestion' | t: { score: suggested } }}</p>
-                    } @else {
-                      <p>{{ 'rectifyAnswers.noSuggestion' | t }}</p>
-                    }
-                  </div>
-                </app-correction-card>
-              </li>
-            }
-          </ol>
         }
+      </div>
+      @if (items().length === 0) {
+        <generic-empty-state
+          [title]="'rectifyAnswers.emptyTitle' | t"
+          [description]="'rectifyAnswers.emptyDescription' | t"
+        />
+      } @else if (filteredItems().length === 0) {
+        <generic-empty-state [title]="'rectifyAnswers.filters.empty' | t">
+          <generic-button action variant="secondary" (click)="clearFilters()">
+            {{ 'rectifyAnswers.filters.clear' | t }}
+          </generic-button>
+        </generic-empty-state>
+      } @else {
+        <ol class="queue">
+          @for (item of filteredItems(); track item.correctionId) {
+            <li>
+              <app-correction-card
+                [item]="item"
+                [readOnly]="!canCorrect()"
+                [headingLevel]="2"
+                [grade]="typed()[item.correctionId] ?? score(item.currentScore, item)"
+                [reason]="reasons()[item.correctionId] ?? ''"
+                [gradeError]="errors()[item.correctionId] ?? ''"
+                [reasonError]="reasonErrors()[item.correctionId] ?? ''"
+                [busy]="submitting() !== null"
+                [saving]="submitting() === item.correctionId"
+                (gradeChange)="type(item.correctionId, $event)"
+                (reasonChange)="typeReason(item.correctionId, $event)"
+                (settleRequested)="settle(item)"
+                (historyRequested)="selected.set(item)"
+              >
+                <div class="grading-context">
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    {{ 'rectifyAnswers.questionTypes.' + item.questionType | t }}
+                  </generic-badge>
+                  <p>
+                    {{
+                      'rectifyAnswers.gradedBy'
+                        | t: { source: ('rectifyAnswers.sources.' + item.gradedBy | t) }
+                    }}
+                  </p>
+                  @if (suggestionOf(item); as suggested) {
+                    <p>{{ 'rectifyAnswers.suggestion' | t: { score: suggested } }}</p>
+                  } @else {
+                    <p>{{ 'rectifyAnswers.noSuggestion' | t }}</p>
+                  }
+                </div>
+              </app-correction-card>
+            </li>
+          }
+        </ol>
       }
     }
     @if (selected(); as item) {

@@ -45,12 +45,6 @@
     <!-- The only live region: runs, saves and the grade are announced here once, in a sentence. -->
     <p class="tpi-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
 
-    @if (justSubmitted()) {
-      <generic-callout tone="success" [live]="false" [title]="'sqlAttempt.submitted.title' | t">
-        <p>{{ 'sqlAttempt.submitted.body' | t }}</p>
-      </generic-callout>
-    }
-
     <div class="workspace">
       <div class="left">
         <generic-card padding="none">

@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
-import { addMonthsIso } from '../../data-access/cohort-dates';
+import { addDaysIso, addMonthsIso } from '../../data-access/cohort-dates';
 import {
   CloneCourseCohortRequest,
   CourseCohortItem,
@@ -76,9 +76,10 @@ describe('CourseCohortFormModalComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('starts a new cohort today, four months long, with classes from 08:00 to 14:00', () => {
-    expect(component.startDate()).toBe(component.todayIso);
-    expect(component.endDate()).toBe(addMonthsIso(component.todayIso, 4));
+  it('starts a new cohort tomorrow (one day after today), four months long, with classes from 08:00 to 14:00', () => {
+    const tomorrowIso = addDaysIso(component.todayIso, 1);
+    expect(component.startDate()).toBe(tomorrowIso);
+    expect(component.endDate()).toBe(addMonthsIso(tomorrowIso, 4));
     expect(component.startTime()).toBe('08:00');
     expect(component.endTime()).toBe('14:00');
   });

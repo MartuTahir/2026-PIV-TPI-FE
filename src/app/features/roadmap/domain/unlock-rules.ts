@@ -264,8 +264,11 @@ function completedNodeIds(progress: Progress): Set<string> {
 
 /**
  * The first gate that keeps the student from entering a node, or null when it can be entered.
- * Mirrors the order of the backend's gate: archived course, node switched off by the teacher, no
- * lives (challenges only), or a prerequisite still pending.
+ * Mirrors the order of the backend's gate: archived course, node switched off by the teacher, the
+ * lives the node's policy asks for, or a prerequisite still pending.
+ *
+ * An exam always starts: it is not limited by the student's lives. A recovery challenge is the
+ * other way round — it only opens when there is no free life left.
  *
  * @param completed Completed node ids of `progress`, built once by a caller that checks many nodes.
  */
@@ -277,9 +280,15 @@ function nodeGateReason(
 ): NodeBlockReason | null {
   const isChallenge =
     activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge';
+  const policy = activity.livesPolicy ?? 'STANDARD';
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
-  if (isChallenge && progress.currentLives <= 0) return 'no_lives';
+  if (isChallenge && policy === 'RECOVERY' && progress.currentLives > 0) {
+    return 'lives_available';
+  }
+  if (isChallenge && policy !== 'RECOVERY' && policy !== 'LLM' && progress.currentLives <= 0) {
+    return 'no_lives';
+  }
   // Without a saved tree, the edges (minus the boundary wiring) under the node's mode are its rule.
   const rule =
     activity.rule ??
@@ -427,7 +436,11 @@ export function unitLockOf(
  * they can still read and look around, and a legacy reading lock still lets them walk in. A unit
  * whose nodes are only locked for these is open.
  */
-const IN_UNIT_REASONS: ReadonlySet<NodeBlockReason> = new Set(['no_lives', 'content_not_read']);
+const IN_UNIT_REASONS: ReadonlySet<NodeBlockReason> = new Set([
+  'no_lives',
+  'lives_available',
+  'content_not_read',
+]);
 
 /** Whether a node locked for this reason can still be reached (only attempting it is blocked). */
 export function blocksOnlyTheAttempt(reason: NodeBlockReason | undefined): boolean {
@@ -578,6 +591,7 @@ export function unitLockNextStep(
     course_archived: 'archived',
     node_unavailable: 'nodeUnavailable',
     no_lives: 'noLives',
+    lives_available: 'livesAvailable',
     date_restricted: 'dateRestricted',
     exam_date_restricted: 'dateRestricted',
     group_restricted: 'groupRestricted',

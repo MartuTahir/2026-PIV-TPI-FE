@@ -60,8 +60,14 @@ import type {
   RuleGroup,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import {
+  BASE_DIFFICULTIES,
+  FALLBACK_XP_BY_DIFFICULTY,
+  isEditableActivity,
+} from '../../data-access/roadmap/roadmap.models';
 import type { Biome } from '../../data-access/roadmap/biomes';
+import type { DifficultyOption } from '../../data-access/course-parameters/course-parameters.models';
+import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
 import {
   canvasVerdictOf,
   draftToRule,
@@ -169,14 +175,6 @@ const TYPE_DESCRIPTION: Record<NodeType, string> = {
   'practical-challenge': 'nodeWizard.typeDesc.practical-challenge',
   boss: 'nodeWizard.typeDesc.boss',
   milestone: 'nodeWizard.typeDesc.milestone',
-};
-
-const DIFFICULTIES: Difficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
-
-const DIFFICULTY_LABEL: Record<Difficulty, string> = {
-  BASIC: 'nodeWizard.difficulty.BASIC',
-  MEDIUM: 'nodeWizard.difficulty.MEDIUM',
-  ADVANCED: 'nodeWizard.difficulty.ADVANCED',
 };
 
 /** Length of a unit name, as the backend validates it (`GraphValidation`). */
@@ -492,6 +490,16 @@ const NODE_NAME_MIN = 2;
               [(checked)]="isMandatory"
             />
           } @else {
+            @if (challengeCreatedNotice()) {
+              <generic-callout
+                class="created-notice"
+                tone="success"
+                [live]="false"
+                [title]="'entityEditor.challengeCreatedTitle' | t"
+              >
+                {{ 'entityEditor.challengeCreatedBody' | t }}
+              </generic-callout>
+            }
             <generic-segmented
               [label]="'entityEditor.challengeSource' | t"
               [options]="challengeTabOptions()"
@@ -569,7 +577,8 @@ const NODE_NAME_MIN = 2;
                     [label]="'challengePool.label' | t"
                     [placeholder]="'challengePool.placeholder' | t"
                     [options]="challengeOptions()"
-                    [(value)]="challengeId"
+                    [value]="challengeId()"
+                    (valueChange)="onChallengeSelect($event)"
                     [error]="challengeError()"
                   />
                 }
@@ -738,7 +747,7 @@ const NODE_NAME_MIN = 2;
                   <dd>
                     {{
                       'nodeWizard.reviewDifficultyValue'
-                        | t: { label: DIFFICULTY_LABEL[difficulty()] | t, xp: xpPreview() }
+                        | t: { label: difficultyLabel(difficulty()), xp: xpPreview() }
                     }}
                   </dd>
                 </div>
@@ -785,7 +794,6 @@ export class NodeCreationWizardComponent implements OnInit {
   protected readonly help = ROADMAP_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   protected readonly TYPE_LABEL = TYPE_LABEL;
-  protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
 
   /** Cohort and section IDs for uploading content directly from the wizard (HU-69, #582). */
@@ -806,6 +814,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeAuthoring = input(false);
   readonly createChallenge = output<NodeWizardDraft>();
   readonly challengeTab = signal<'existing' | 'new'>('existing');
+  readonly challengeCreatedNotice = signal(false);
   readonly available = signal(true);
   readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -816,13 +825,29 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
+    if (value === 'existing' || value === 'new') {
+      this.challengeTab.set(value);
+      if (value === 'new') this.challengeCreatedNotice.set(false);
+    }
+  }
+
+  onChallengeSelect(id: string): void {
+    this.challengeId.set(id);
+    this.challengeCreatedNotice.set(false);
   }
 
   private lastHandledChallengeId = '';
   private userEditedName = false;
 
   constructor() {
+    effect(() => {
+      const options = this.difficultyOptionsInput();
+      // PAR-01 may not offer the base «medium»: a new node starts on a valid key.
+      if (options.length > 0 && !options.some(option => option.key === this.difficulty())) {
+        const fallback = options.find(option => option.key === 'medium') ?? options[0];
+        untracked(() => this.difficulty.set(fallback.key));
+      }
+    });
     effect(() => {
       const draft = this.initialDraft();
       if (draft) untracked(() => this.restoreDraft(draft));
@@ -898,7 +923,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.contentId.set(draft.contentId);
     this.challengeId.set(draft.challengeId);
     this.lastHandledChallengeId = draft.challengeId;
-    this.difficulty.set(draft.difficulty);
+    this.difficulty.set(toNodeDifficulty(draft.difficulty));
     this.isMandatory.set(draft.isMandatory);
     this.livesPolicy.set(draft.livesPolicy);
     this.usesAi.set(draft.usesAi);
@@ -910,6 +935,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.ruleIds.set([...draft.ruleIds]);
     this.ruleMode.set(draft.ruleMode);
     this.challengeTab.set('existing');
+    this.challengeCreatedNotice.set(draft.challengeCreatedNotice ?? false);
     this.activeStep.set('detail');
   }
 
@@ -930,6 +956,16 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Whether the course has the platform AI on; with it off, the new node cannot use the AI. */
   readonly aiEnabled = input(true);
+  /** Effective PAR-01 options of the cohort. */
+  readonly difficultyOptionsInput = input<readonly DifficultyOption[]>([
+    { key: 'easy', xp: 100 },
+    { key: 'medium', xp: 250 },
+    { key: 'hard', xp: 500 },
+  ]);
+  /** PAR-13 retry ceiling of the cohort, or null when unknown. */
+  readonly maxRetries = input<number | null>(null);
+  /** PAR-20 default for an exam, already in minutes. */
+  readonly defaultExamTimeLimitMinutes = input<number | null>(null);
 
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
@@ -1010,8 +1046,29 @@ export class NodeCreationWizardComponent implements OnInit {
     this.i18n.lang();
     return this.i18n.t('entityEditor.windowOrder');
   });
-  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
-  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
+  readonly retriesError = computed(() => {
+    const invalid = this.countError(this.allowedRetriesField());
+    if (invalid) return invalid;
+    const max = this.maxRetries();
+    const typed = countOf(this.allowedRetriesField());
+    if (max !== null && typed != null && typed > max) {
+      this.i18n.lang();
+      return this.i18n.t('entityEditor.retriesMax', { max });
+    }
+    return '';
+  });
+  readonly timeLimitError = computed(() => {
+    const invalid = this.countError(this.timeLimitField());
+    if (invalid) return invalid;
+    if (this.nodeType() === 'boss') {
+      const minutes = countOf(this.timeLimitField());
+      if (minutes === null || minutes <= 0) {
+        this.i18n.lang();
+        return this.i18n.t('entityEditor.examTimeRequired');
+      }
+    }
+    return '';
+  });
 
   private countError(value: string): string {
     if (!countIsInvalid(value)) return '';
@@ -1237,8 +1294,17 @@ export class NodeCreationWizardComponent implements OnInit {
   set nodeTypeValue(value: string | undefined) {
     if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
-      if (value !== this.nodeType()) this.challengeId.set('');
+      if (value !== this.nodeType()) {
+        this.challengeId.set('');
+        this.challengeCreatedNotice.set(false);
+      }
       this.nodeType.set(value);
+      if (value === 'boss') {
+        this.livesPolicy.set('STANDARD');
+        if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
+          this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
+        }
+      }
     }
   }
 
@@ -1360,6 +1426,18 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Loading/empty/error/ready state of the pool for the current node type (HU-47). */
   readonly challengePoolChoices = computed<ChallengePoolChoices>(() => {
+    if (this.nodeType() === 'boss') {
+      const { PRACTICAL, THEORETICAL } = this.challengePool();
+      if (PRACTICAL.status === 'loading' || THEORETICAL.status === 'loading') {
+        return { status: 'loading', challenges: [] };
+      }
+      const challenges = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+      if (challenges.length) return { status: 'ready', challenges };
+      return {
+        status: PRACTICAL.status === 'error' || THEORETICAL.status === 'error' ? 'error' : 'empty',
+        challenges,
+      };
+    }
     const type = this.challengePoolType();
     return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
   });
@@ -1372,6 +1450,9 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly poolNotice = computed(() => {
     this.i18n.lang();
     if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
+    if (this.challengeCreatedNotice()) {
+      return `${this.i18n.t('entityEditor.challengeCreatedTitle')} ${this.i18n.t('entityEditor.challengeCreatedBody')}`;
+    }
     switch (this.challengePoolChoices().status) {
       case 'error':
         return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;
@@ -1415,23 +1496,37 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly difficultyOptions = computed(() => {
     this.i18n.lang();
-    return DIFFICULTIES.map(d => ({
-      value: d,
+    return this.difficultyOptionsInput().map(option => ({
+      value: option.key,
       label: this.i18n.t('nodeWizard.difficultyOption', {
-        label: this.i18n.t(DIFFICULTY_LABEL[d]),
-        xp: XP_BY_DIFFICULTY[d],
+        label: this.difficultyLabel(option.key),
+        xp: option.xp,
       }),
     }));
   });
+
+  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  difficultyLabel(key: string): string {
+    const normalized =
+      key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
+    const base: readonly string[] = BASE_DIFFICULTIES;
+    if (base.includes(normalized)) return this.i18n.t(`nodeWizard.difficulty.${normalized}`);
+    return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
+  }
 
   get difficultyValue(): string {
     return this.difficulty();
   }
   set difficultyValue(value: string | undefined) {
-    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') this.difficulty.set(value);
+    if (value && this.difficultyOptionsInput().some(option => option.key === value)) {
+      this.difficulty.set(value);
+    }
   }
 
-  readonly xpPreview = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+  readonly xpPreview = computed(() => {
+    const option = this.difficultyOptionsInput().find(entry => entry.key === this.difficulty());
+    return option?.xp ?? FALLBACK_XP_BY_DIFFICULTY[this.difficulty()] ?? 0;
+  });
 
   /** Lives choices of a challenge node; the kit renders them as two exclusive pressed buttons. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
@@ -1672,7 +1767,11 @@ export class NodeCreationWizardComponent implements OnInit {
       difficulty: theory ? undefined : this.difficulty(),
       contentId: theory ? this.contentId() : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
-      livesPolicy: theory ? undefined : this.livesPolicy(),
+      livesPolicy: theory
+        ? undefined
+        : this.nodeType() === 'boss'
+          ? 'STANDARD'
+          : this.livesPolicy(),
       // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
       usesAi: this.aiAllowed() ? this.usesAi() : false,
       availableFrom: localDateTimeToIso(this.availableFromField()),

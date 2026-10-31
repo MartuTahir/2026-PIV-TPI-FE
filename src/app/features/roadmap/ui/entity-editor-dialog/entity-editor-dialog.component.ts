@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -14,6 +15,8 @@ import { finalize, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericBreadcrumb,
+  type GenericBreadcrumbItem,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -21,9 +24,10 @@ import {
   GenericCheckbox,
   GenericConfirmModal,
   GenericDateTimeField,
+  GenericDisclosure,
   GenericDrawer,
-  GenericDropdown,
   GenericIcon,
+  type GenericIconName,
   GenericInput,
   GenericImportButton,
   GenericModal,
@@ -66,6 +70,7 @@ import { ContentPreviewComponent } from '../../../courses/ui/content-preview/con
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
+import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
 import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import {
   challengePoolTypeOf,
@@ -74,21 +79,29 @@ import {
   type ChallengePoolChoices,
   type ChallengePoolItem,
   type ChallengePoolType,
+  type MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
+import type { DifficultyOption } from '../../data-access/course-parameters/course-parameters.models';
 import {
   ICON_KEYS,
-  XP_BY_DIFFICULTY,
+  BASE_DIFFICULTIES,
+  FALLBACK_XP_BY_DIFFICULTY,
+  defaultIconKeyOf,
   type Difficulty,
   type IconKey,
   type ItemEffect,
+  AI_ROLES,
   ITEM_EFFECTS,
+  type AiRole,
   type LivesPolicy,
   type MaterialChoices,
+  type NodeEditLogEntry,
   type NodeType,
   type PrerequisiteMode,
   type RuleGroup,
   type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   addDraftLeaf,
   draftFromRule,
@@ -137,6 +150,7 @@ import {
   countIsInvalid,
   countOf,
   dateTimeFieldValue,
+  hasMandatoryChoice,
   isChallengeType,
   isoToLocalDateTime,
   localDateTimeToIso,
@@ -179,15 +193,51 @@ function normalizeCourseSectionId(value: string | undefined): string | undefined
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
-export type NodeEditorTab = 'identity' | 'availability' | 'rules';
+export type NodeEditorTab = 'identity' | 'availability' | 'rules' | 'history';
+
+/**
+ * Where a node setting comes from. A node inherits the challenge's own configuration until the
+ * teacher sets the value for this node only; the wire carries «no override» as an absent field
+ * (or `null` where the backend distinguishes it from an empty list), never as a made-up default.
+ */
+export type SettingOrigin = 'inherit' | 'own';
+
+/**
+ * Groups of configuration the node may override, in the order the panel shows them. `lives` is
+ * there too although it never inherits: the backend keeps it as a node-only policy with no
+ * challenge or course default behind it, so it is always the node's own.
+ */
+export type OverrideGroup = 'timeLimit' | 'retries' | 'difficulty' | 'lives' | 'ai' | 'items';
 
 /**
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
  * generates from `idPrefix` (`<prefix>-tab-<id>` and `<prefix>-panel-<id>`).
  */
+/** The profile a challenge node takes: consuming a life, recovering one, or an exam. */
+export type ChallengeProfile = 'consume' | 'recovery' | 'exam';
+
+/** Minutes and hours the exam profile preloads; the teacher can change both. */
+const EXAM_PROFILE_MINUTES = 90;
+const EXAM_PROFILE_WINDOW_HOURS = 3;
+
 const TAB_PREFIX = 'node-editor';
 
+/** One glyph per icon of the catalogue, for the compact picker of the editor. */
+const ICON_EMOJI: Readonly<Record<string, string>> = {
+  generic_star: '⭐',
+  generic_gem: '💎',
+  generic_sword: '🗡️',
+  generic_book: '📖',
+  generic_lightning: '⚡',
+  generic_medal: '🏅',
+  generic_key: '🔑',
+  generic_skull: '💀',
+};
+
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
+
+/** One group of the prerequisites tree the panel can filter to. */
+export type PrerequisiteKindFilter = 'all' | 'unit' | 'subsection' | 'node';
 
 export interface EditorResult {
   /** Roadmap node name; challenge nodes use the Motor challenge title. */
@@ -215,8 +265,11 @@ export interface EditorResult {
   ruleMode?: PrerequisiteMode;
   /** Full rule when it says more than the flat fields (groups or a minimum XP). */
   rule?: RuleGroup;
-  // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
-  difficulty?: Difficulty;
+  /**
+   * Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent leaves the
+   * node as it is (a new node inherits the challenge's own); `null` gives back a saved override.
+   */
+  difficulty?: Difficulty | null;
   /** Effects of the items the node allows; absent means no override, [] means none. */
   allowedItemEffects?: ItemEffect[];
   /**
@@ -234,9 +287,15 @@ export interface EditorResult {
   timeLimitMinutes?: number | null;
   /**
    * Whether the node uses the platform AI. Saved by its own endpoint, not by the node body, so the
-   * host writes it once the rest of the node is stored.
+   * host writes it once the rest of the node is stored. `null` gives the decision back to the
+   * challenge and the cohort; absent leaves the node as it is.
    */
-  usesAi?: boolean;
+  usesAi?: boolean | null;
+  /**
+   * Assistants of the node, saved with the node body. `null` gives the challenge's own back and an
+   * empty list allows none; absent leaves the node as it is.
+   */
+  aiRoles?: AiRole[] | null;
 }
 
 /** Edit the challenge of the node at the Motor: the form to give back, and which challenge. */
@@ -274,6 +333,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    DatePipe,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
     OverlayFocusDirective,
@@ -286,7 +346,8 @@ interface PublishedResource {
     GenericConfirmModal,
     GenericDateTimeField,
     GenericDrawer,
-    GenericDropdown,
+    GenericDisclosure,
+    GenericBreadcrumb,
     GenericIcon,
     GenericInput,
     GenericImportButton,
@@ -328,8 +389,15 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialChallengeId = input('');
   /** Title the Motor answered for a challenge that may not be in the pool yet (hand-back). */
   readonly initialChallengeTitle = input('');
+  /** Whether the challenge was just created and returned to this drawer (announcement). */
+  readonly initialChallengeCreatedNotice = input(false);
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
+  /**
+   * The node being created is the recovery one: its profile is fixed to recovery, because the
+   * point of creating it is to give a student their lives back.
+   */
+  readonly recoveryOnly = input(false);
   readonly initialAvailable = input(true);
   /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
   readonly challengeUnavailable = input(false);
@@ -348,6 +416,11 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
   /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
   readonly retriesFromMotor = input<number | null>(null);
+  /**
+   * Everything the linked challenge already carries in the Motor. A node that sets no override
+   * shows these values as the ones it inherits; `null` means the Motor decides.
+   */
+  readonly challengeDefaults = input<MotorChallengeDefaults | null>(null);
   /** Whether the course has the platform AI on. A course with it off turns the node's AI off. */
   readonly aiEnabled = input(true);
   /** Whether the saved node already uses the AI (backend `uses_ai`); absent means off. */
@@ -365,13 +438,22 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly canCreateChallenge = input(false);
   readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
-  readonly hideNodeType = input(false);
 
   /**
    * Saved difficulty of a challenge node. Only the difficulty is offered: the backend does not
    * store other per-course parameters yet, and the retries belong to the Motor (P-23).
    */
   readonly initialDifficulty = input<Difficulty | undefined>(undefined);
+  /** Effective PAR-01 options of the cohort. */
+  readonly difficultyOptionsInput = input<readonly DifficultyOption[]>([
+    { key: 'easy', xp: 100 },
+    { key: 'medium', xp: 250 },
+    { key: 'hard', xp: 500 },
+  ]);
+  /** PAR-13 retry ceiling of the cohort, or null when unknown. */
+  readonly maxRetries = input<number | null>(null);
+  /** PAR-20 default for an exam, already in minutes, or null when unknown. */
+  readonly defaultExamTimeLimitMinutes = input<number | null>(null);
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
@@ -395,6 +477,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly allowHtmlPage = input(true);
   /** Destination for an inline upload started from this drawer. */
   readonly courseCohortId = input<string | null>(null);
+  /** Saved node being edited; its edit history is read from here. Absent on a new node. */
+  readonly nodeId = input<string>();
   readonly courseSectionId = input<string>();
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
@@ -426,6 +510,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
 
@@ -471,6 +556,8 @@ export class EntityEditorDialogComponent implements OnInit {
   // Window and challenge limits: the fields keep the `datetime-local` text the teacher types, and
   // the counters their raw text, so an empty field stays empty instead of turning into a zero.
   readonly availableFromField = signal('');
+  /** «Now» as the field writes it, read once when the dialog opens. */
+  private readonly nowField = signal(dateTimeFieldValue(new Date()));
   readonly availableUntilField = signal('');
   readonly allowedRetriesField = signal('');
   readonly timeLimitField = signal('');
@@ -480,13 +567,19 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
+  /** Edit log of the node, read the first time the history tab opens. */
+  readonly editLog = signal<readonly NodeEditLogEntry[] | null>(null);
+  readonly editLogFailed = signal(false);
   /** Prefix `GenericTabs` derives the tab and panel ids from; the panels below repeat them. */
   protected readonly tabPrefix = TAB_PREFIX;
 
   // Filters of the challenge list: name, modality and difficulty.
   readonly challengeSearch = signal('');
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
-  readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
+  readonly challengeDifficultyFilter = signal<Difficulty>('ALL');
+  readonly challengeCreatedNotice = signal(false);
+  /** The handed-back challenge whose "created" notice was already raised. */
+  private noticedChallengeId: string | null = null;
 
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
@@ -505,6 +598,10 @@ export class EntityEditorDialogComponent implements OnInit {
   private resourcePublishedNoticeTimer: ReturnType<typeof setTimeout> | null = null;
   readonly fileAccept = CONTENT_FILE_ACCEPT;
   readonly externalModalOpen = signal(false);
+  /** Resource being edited in place: its URL is rewritten on the node, nothing is published. */
+  private readonly editingResource = signal<PublishedResource | null>(null);
+  /** File being replaced: the new upload takes its place and the old content is removed. */
+  private readonly replacingResource = signal<PublishedResource | null>(null);
   readonly externalResourceType = signal<ExternalResourceType>('LINK');
   readonly externalUrl = signal('');
   readonly externalError = signal('');
@@ -609,18 +706,6 @@ export class EntityEditorDialogComponent implements OnInit {
   );
   /** Set once the initial values are applied, so linking on the way back is not overwritten. */
   private readonly initialized = signal(false);
-
-  /**
-   * A new reading opened from «Añadir contenido → Actividad o recurso»: the menu already chose
-   * the type, so the dialog does not offer changing it.
-   */
-  readonly contentFromMenu = computed(
-    () =>
-      this.kind() === 'node' &&
-      this.isNew() &&
-      this.canAddResource() &&
-      this.initialNodeType() === 'theory',
-  );
 
   /** Offers every resource source when the hosting Courses section can publish it. */
   readonly offerResourceChoice = computed(
@@ -778,7 +863,10 @@ export class EntityEditorDialogComponent implements OnInit {
     const read = (title: string, body: string): string =>
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
-    if (!this.isChallengeType()) return '';
+    if (!this.supportsChallengeConfig()) return '';
+    if (this.challengeCreatedNotice()) {
+      return read('entityEditor.challengeCreatedTitle', 'entityEditor.challengeCreatedBody');
+    }
     switch (this.challengeCatalog().status) {
       case 'error':
         return read('challengePool.errorTitle', 'challengePool.errorKeep');
@@ -800,11 +888,15 @@ export class EntityEditorDialogComponent implements OnInit {
     const query = this.challengeSearch().trim().toLowerCase();
     const type = this.challengeTypeFilter();
     const difficulty = this.challengeDifficultyFilter();
+    // The one the node lost is not offered again: the pool does not say which are dados de baja,
+    // but this one is known to be (the node arrives flagged), and picking it would change nothing.
+    const lost = this.challengeUnavailable() ? this.initialChallengeId() : '';
     return this.challengeCatalog()
       .challenges.filter(
         c =>
+          c.challengeId !== lost &&
           (type === 'ALL' || c.type === type) &&
-          (difficulty === 'ALL' || c.difficulty === difficulty) &&
+          (difficulty === 'ALL' || c.difficulty.toUpperCase() === difficulty) &&
           (!query || c.title.toLowerCase().includes(query)),
       )
       .sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title));
@@ -818,16 +910,24 @@ export class EntityEditorDialogComponent implements OnInit {
     }));
   });
 
+  /**
+   * Difficulty filter of the picker: the keys of the cohort's PAR-01 catalogue plus the three base
+   * ones, so a custom key is listed too and no option appears twice.
+   */
   readonly challengeDifficultyOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    const keys = new Set<string>(['BASIC', 'MEDIUM', 'ADVANCED', ...this.difficultyKeys()]);
     return [
       { value: 'ALL', label: this.i18n.t('entityEditor.challengeList.allDifficulties') },
-      ...(['BASIC', 'MEDIUM', 'ADVANCED'] as const).map(value => ({
-        value,
-        label: this.i18n.t(`entityEditor.difficulties.${value}`),
-      })),
+      ...[...keys].map(value => ({ value, label: this.difficultyLabel(value) })),
     ];
   });
+
+  /** Keys the cohort's PAR-01 catalogue offers, normalized like the rest of the editor reads them. */
+  private readonly difficultyKeys = computed<readonly string[]>(() =>
+    // Uppercased so a cohort key never duplicates a base one; the filter compares that way too.
+    this.difficultyOptionsInput().map(option => option.key.toUpperCase()),
+  );
 
   /** Entries of the menu of a column title: the options of its filter, the first one clears it. */
   private filterItems(options: readonly GenericSelectOption[]): GenericMenuItem[] {
@@ -865,7 +965,9 @@ export class EntityEditorDialogComponent implements OnInit {
   );
 
   setChallengeDifficultyFilter(value: string): void {
-    if (value === 'ALL' || value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
+    // The list offers the base keys and the custom PAR-01 ones: any of the current options is
+    // accepted, or picking a custom key would filter nothing.
+    if (this.challengeDifficultyOptions().some(option => option.value === value)) {
       this.challengeDifficultyFilter.set(value);
     }
   }
@@ -894,7 +996,10 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly showChallengeSummary = computed(
     () =>
-      !!this.challengeId() && !this.archivedChallengeChosen() && !this.choosingAnotherChallenge(),
+      !!this.challengeId() &&
+      !this.archivedChallengeChosen() &&
+      !this.choosingAnotherChallenge() &&
+      !this.challengeSelectionOpen(),
   );
 
   readonly createdChallengeType = computed(() =>
@@ -948,12 +1053,11 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly challengeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
-      challenge => ({
-        value: challenge.challengeId,
-        label: challenge.title || this.i18n.t('entityEditor.challengeList.untitled'),
-      }),
-    );
+    const catalog = this.isExam() ? this.challengeCatalog() : this.challengePoolChoices();
+    const options: GenericSelectOption[] = catalog.challenges.map(challenge => ({
+      value: challenge.challengeId,
+      label: challenge.title || this.i18n.t('entityEditor.challengeList.untitled'),
+    }));
     // Only the challenge the node was saved with: a choice of the other modality is cleared by
     // changeNodeType, so it can never come back here.
     const current = this.challengeId();
@@ -982,6 +1086,9 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
+  /** A node that was never saved has no history, so the tab does not exist for it. */
+  readonly showHistory = computed(() => this.kind() === 'node' && !this.isNew() && !!this.nodeId());
+
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the
    * icon, the lives policy and the difficulty live with the rest of the node configuration.
@@ -989,12 +1096,81 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     const tabs: GenericTabItem[] = [
-      { id: 'identity', label: this.i18n.t('entityEditor.tabs.identity') },
-      { id: 'availability', label: this.i18n.t('entityEditor.tabs.availability') },
+      {
+        id: 'identity',
+        label: this.i18n.t('entityEditor.tabs.identity'),
+        icon: 'scroll',
+      },
+      {
+        id: 'availability',
+        // A resource node only configures when it opens: the rest is the challenge's business.
+        label: this.i18n.t(
+          this.supportsChallengeConfig()
+            ? 'entityEditor.tabs.availability'
+            : 'entityEditor.tabs.availabilityResource',
+        ),
+        icon: 'sliders',
+      },
     ];
-    if (this.showRules()) tabs.push({ id: 'rules', label: this.i18n.t('entityEditor.tabs.rules') });
+    if (this.showRules()) {
+      tabs.push({
+        id: 'rules',
+        label: this.i18n.t('entityEditor.tabs.rules'),
+        icon: 'key',
+        count: this.ruleLeafIds().length,
+      });
+    }
+    if (this.showHistory()) {
+      tabs.push({ id: 'history', label: this.i18n.t('entityEditor.tabs.history') });
+    }
     return tabs;
   });
+
+  /** Position of the current step among the tabs, or -1 for the panels without tabs. */
+  private readonly stepIndex = computed(() =>
+    this.tabs().findIndex(tab => tab.id === this.activeTab()),
+  );
+
+  /** First step of the wizard: nothing to go back to. */
+  readonly isFirstStep = computed(() => this.stepIndex() <= 0);
+
+  /** Last step: the only one that saves. A node without prerequisites ends on configuration. */
+  readonly isLastStep = computed(() => {
+    if (!this.showTabs()) return true;
+    const tabs = this.tabs();
+    return this.stepIndex() === tabs.length - 1;
+  });
+
+  /**
+   * Whether the current step can be left. Only the information tab gates the way forward: a node
+   * without a name cannot be saved, and saying it here saves the trip to the last step. The rest of
+   * the form is checked when it is saved, where the blocking error already covers every tab.
+   */
+  readonly canAdvance = computed(() => !this.titleError() && !!this.title().trim());
+
+  /** Moves to the next step, or says what the current one is missing. */
+  nextStep(): void {
+    if (this.isLastStep()) return;
+    if (!this.canAdvance()) {
+      this.submitted.set(true);
+      return;
+    }
+    const tabs = this.tabs();
+    const next = tabs[this.stepIndex() + 1];
+    if (next) this.activeTab.set(next.id as NodeEditorTab);
+  }
+
+  /** Moves to the previous step; the first one has nowhere to go. */
+  previousStep(): void {
+    if (this.isFirstStep()) return;
+    const previous = this.tabs()[this.stepIndex() - 1];
+    if (previous) this.activeTab.set(previous.id as NodeEditorTab);
+  }
+
+  /** Label of a tab by id, so a panel heading reads exactly like the tab that opened it. */
+  tabLabel(id: NodeEditorTab): string {
+    return this.tabs().find(tab => tab.id === id)?.label ?? '';
+  }
 
   /** `id` of the panel a tab controls; `GenericTabs` derives the tab's own id the same way. */
   tabPanelId(tab: NodeEditorTab): string {
@@ -1031,7 +1207,11 @@ export class EntityEditorDialogComponent implements OnInit {
     this.ruleIds.set([...this.initialRuleIds()]);
     this.ruleMode.set(this.initialRuleMode());
 
-    this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
+    this.difficulty.set(
+      this.initialDifficulty()
+        ? toNodeDifficulty(this.initialDifficulty())
+        : (this.difficultyOptionsInput()[0]?.key ?? 'medium'),
+    );
     if (this.isNew()) {
       // Every new node opens now and closes a week later; each bound is editable and a value
       // already provided by the host wins.
@@ -1052,11 +1232,19 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
+    // A node that never set a value of its own inherits the challenge's; one that did keeps it.
+    this.retriesOrigin.set(this.initialAllowedRetries() === undefined ? 'inherit' : 'own');
+    this.timeLimitOrigin.set(this.initialTimeLimitMinutes() === undefined ? 'inherit' : 'own');
+    this.difficultyOrigin.set(this.initialDifficulty() === undefined ? 'inherit' : 'own');
+    this.aiOrigin.set(this.initialUsesAi() ? 'own' : 'inherit');
     // No list means no override, which the Motor reads as every item allowed: a new challenge
     // and a node saved without one open with everything ticked. A saved or restored list (even an
     // empty one) is kept as it is.
     const initialEffects = this.initialItemEffects();
     this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
+    if (this.isExam() && !this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
+      this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
+    }
     this.initialized.set(true);
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -1065,6 +1253,18 @@ export class EntityEditorDialogComponent implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
+    });
+    effect(() => {
+      const nodeId = this.nodeId();
+      if (this.activeTab() !== 'history' || !this.showHistory() || !nodeId) return;
+      untracked(() => {
+        if (this.editLog() !== null) return;
+        this.editLogFailed.set(false);
+        this.port?.getNodeEditLog(nodeId).subscribe({
+          next: entries => this.editLog.set(entries),
+          error: () => this.editLogFailed.set(true),
+        });
+      });
     });
     effect(() => {
       if (!this.initialized() || this.kind() !== 'node' || !this.isChallengeType()) return;
@@ -1106,14 +1306,22 @@ export class EntityEditorDialogComponent implements OnInit {
       const difficulty = this.initialDifficulty();
       const aiEnabled = this.aiEnabled();
       const initialUsesAi = this.initialUsesAi();
-      const initialChallengeTitle = this.initialChallengeTitle()?.trim();
+      const challengeCreatedNotice = this.initialChallengeCreatedNotice();
+      const initialChallengeTitle = this.initialChallengeTitle().trim();
       if (!this.initialized()) return;
       untracked(() => {
+        // Once per challenge handed back: a later change of any other input must not bring the
+        // notice back after the user picked another challenge or dismissed it.
+        if (challengeCreatedNotice && challengeId !== this.noticedChallengeId) {
+          this.noticedChallengeId = challengeId;
+          this.challengeCreatedNotice.set(true);
+        }
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
         if (this.nodeType() !== nodeType) this.nodeType.set(nodeType);
         if (this.available() !== available) this.available.set(available);
-        if (difficulty !== undefined && this.difficulty() !== difficulty) {
-          this.difficulty.set(difficulty);
+        if (difficulty !== undefined) {
+          const normalized = toNodeDifficulty(difficulty);
+          if (this.difficulty() !== normalized) this.difficulty.set(normalized);
         }
         if (initialChallengeTitle && this.isNew() && !this.userEditedTitle) {
           this.title.set(initialChallengeTitle.slice(0, NAME_MAX_LENGTH));
@@ -1169,6 +1377,50 @@ export class EntityEditorDialogComponent implements OnInit {
       this.externalError.set('');
       this.externalModalOpen.set(true);
     }
+  }
+
+  /**
+   * A resource the teacher can open again to change it: the one the node has, and only when it is
+   * a written page (HTML/Markdown) or an external link/video. An uploaded file is replaced, not
+   * edited, so it offers no pencil.
+   */
+  canEditResource(resource: PublishedResource): boolean {
+    if (resource.id !== this.contentId()) return false;
+    // An external link/video is rewritten here; a written page reopens its editor. A file has no
+    // in-place edit: it is removed and another one uploaded.
+    return !!this.url().trim() || this.openRichContentFormat() !== null;
+  }
+
+  /**
+   * A file the node already has. A file has no in-place edit, so it is replaced: the new upload is
+   * linked and the previous content is removed once it is stored.
+   */
+  canReplaceResource(resource: PublishedResource): boolean {
+    if (resource.id !== this.contentId()) return false;
+    return !this.url().trim() && this.openRichContentFormat() === null;
+  }
+
+  /** Opens the upload flow to swap the file of the node. */
+  replaceResource(resource: PublishedResource): void {
+    if (!this.canReplaceResource(resource)) return;
+    this.replacingResource.set(resource);
+    this.selectedUploadFiles.set([]);
+    this.uploadError.set('');
+    this.uploadModalOpen.set(true);
+  }
+
+  /** Reopens the flow of the chosen resource: the URL form, or the page editor. */
+  editResource(resource: PublishedResource): void {
+    if (!this.canEditResource(resource)) return;
+    if (this.url().trim()) {
+      this.editingResource.set(resource);
+      this.externalResourceType.set('LINK');
+      this.externalUrl.set(this.url().trim());
+      this.externalError.set('');
+      this.externalModalOpen.set(true);
+      return;
+    }
+    this.openHtmlEditor(this.richContentFormat());
   }
 
   /** Replaces the drawer body with the HTML authoring workspace, preserving the node draft. */
@@ -1339,6 +1591,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.uploadModalOpen.set(false);
     this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
+    this.replacingResource.set(null);
     this.uploadError.set('');
     this.clearMaterialSourceSelection();
   }
@@ -1382,6 +1635,7 @@ export class EntityEditorDialogComponent implements OnInit {
   closeExternalModal(): void {
     if (this.uploadingResource()) return;
     this.externalModalOpen.set(false);
+    this.editingResource.set(null);
     this.clearMaterialSourceSelection();
   }
 
@@ -1391,6 +1645,18 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   submitExternalResource(): void {
+    // Editing the resource the node already has only rewrites its link; nothing new is published.
+    if (this.editingResource()) {
+      const edited = this.externalUrl().trim();
+      if (!this.isValidExternalUrl(edited)) {
+        this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
+        return;
+      }
+      this.url.set(edited);
+      this.externalError.set('');
+      this.closeExternalModal();
+      return;
+    }
     const cohortId = this.courseCohortId();
     const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const title = this.title().trim();
@@ -1470,8 +1736,22 @@ export class EntityEditorDialogComponent implements OnInit {
       .pipe(finalize(() => this.uploadingResource.set(false)))
       .subscribe({
         next: content => {
+          const replaced = this.replacingResource();
           this.contentId.set(content.id);
           this.recordPublishedResource(content.id, content.title);
+          // Replacing: the node already points at the new file, so the old one is dropped quietly.
+          if (replaced && replaced.id !== content.id) {
+            service.deleteContent(replaced.id).subscribe({
+              next: () => {
+                this.publishedResources.update(list =>
+                  list.filter(item => item.id !== replaced.id),
+                );
+                this.resourceUploaded.emit(content.title);
+              },
+              error: () => undefined,
+            });
+          }
+          this.replacingResource.set(null);
           // The success callback runs before `finalize` clears the busy flag, so close directly.
           this.uploadModalOpen.set(false);
           this.selectedUploadFiles.set([]);
@@ -1567,20 +1847,40 @@ export class EntityEditorDialogComponent implements OnInit {
     return isChallengeType(this.nodeType());
   }
 
+  /** Challenge or exam: both carry the node-level challenge configuration. */
+  supportsChallengeConfig(): boolean {
+    return this.isChallengeType() || this.nodeType() === 'boss';
+  }
+
+  /** An exam is the Motor exam flag over the linked challenge. */
+  isExam(): boolean {
+    return this.nodeType() === 'boss';
+  }
+
   /** Picks a challenge of the list; its modality becomes the node type. */
   selectChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
-    this.nodeType.set(
-      challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
-    );
+    if (this.challengeId() !== challenge.challengeId) {
+      this.challengeCreatedNotice.set(false);
+    }
+    // Picking another challenge of the list does not turn an exam back into a plain challenge:
+    // the exam is the same challenge with the exam flag on.
+    if (!this.isExam()) {
+      this.nodeType.set(
+        challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+      );
+    }
     this.challengeId.set(challenge.challengeId);
     // A pick from the list closes it: the choice shows as the summary row.
     this.choosingAnotherChallenge.set(false);
-    // The chosen challenge proposes its difficulty; the teacher can change it in the dialog.
+    // The chosen challenge proposes its difficulty, but only while the node inherits it: a node
+    // that set one of its own keeps it.
     const match = this.challengeCatalog().challenges.find(
       entry => entry.challengeId === challenge.challengeId,
     );
     if (match) {
-      this.difficulty.set(match.difficulty);
+      if (this.difficultyOrigin() === 'inherit') {
+        this.difficulty.set(toNodeDifficulty(match.difficulty));
+      }
       const slicedTitle = match.title ? match.title.trim().slice(0, NAME_MAX_LENGTH) : '';
       if (slicedTitle) this.title.set(slicedTitle);
       this.lastHandledChallengeId = challenge.challengeId;
@@ -1606,7 +1906,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!this.title().trim() || this.titleError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
-    if (this.isChallengeType()) return !!this.challengeId();
+    if (this.supportsChallengeConfig()) return !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
   });
 
@@ -1671,11 +1971,32 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.i18n.t('entityEditor.windowOrder');
   });
 
-  /** Attempts override typed by the teacher: a whole number of 0 or more, or nothing. */
-  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
+  /** Attempts override typed by the teacher: a whole number within PAR-13, or nothing. */
+  readonly retriesError = computed(() => {
+    const invalid = this.countError(this.allowedRetriesField());
+    if (invalid) return invalid;
+    const max = this.maxRetries();
+    const typed = countOf(this.allowedRetriesField());
+    if (max !== null && typed != null && typed > max) {
+      this.i18n.lang();
+      return this.i18n.t('entityEditor.retriesMax', { max });
+    }
+    return '';
+  });
 
-  /** Time limit typed by the teacher: a whole number of 0 or more, or nothing. */
-  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
+  /** Time limit typed by the teacher; an exam always needs one greater than zero. */
+  readonly timeLimitError = computed(() => {
+    const invalid = this.countError(this.timeLimitField());
+    if (invalid) return invalid;
+    if (this.isExam()) {
+      const minutes = countOf(this.timeLimitField());
+      if (minutes === null || minutes <= 0) {
+        this.i18n.lang();
+        return this.i18n.t('entityEditor.examTimeRequired');
+      }
+    }
+    return '';
+  });
 
   /**
    * Why the form still cannot be saved, for the footer: a field of any tab says it right next to
@@ -1690,7 +2011,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.windowError()) return this.windowError();
     if (this.retriesError()) return this.retriesError();
     if (this.timeLimitError()) return this.timeLimitError();
-    if (this.isChallengeType() && !this.challengeId()) {
+    if (this.supportsChallengeConfig() && !this.challengeId()) {
       return this.i18n.t('challengePool.required');
     }
     return '';
@@ -1704,6 +2025,12 @@ export class EntityEditorDialogComponent implements OnInit {
     this.nodeType.set(type);
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
+    if (type === 'boss') {
+      this.livesPolicy.set('STANDARD');
+      if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
+        this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
+      }
+    }
     // Another challenge (or none) now decides the retries the node can inherit.
     this.challengeSelected.emit(restoredId);
   }
@@ -1731,14 +2058,768 @@ export class EntityEditorDialogComponent implements OnInit {
     }));
   });
 
-  /** Node types the dialog can set. */
-  readonly nodeTypeOptions = computed<GenericSelectOption[]>(() => {
+  /** Whether the node options card offers the exam switch: only a node that carries a challenge. */
+  readonly showsExamOption = computed(
+    () => this.kind() === 'node' && this.supportsChallengeConfig(),
+  );
+
+  /** Whether the node is an exam right now (backend `EXAM`, the `boss` type in the front). */
+  readonly isExamChosen = computed(() => this.isExam());
+
+  /** Icon the header tile and the picker show: the chosen one, or the type's own. */
+  readonly effectiveIconKey = computed<IconKey>(
+    () => this.iconKey() ?? defaultIconKeyOf(this.nodeType()),
+  );
+
+  /** Whether the node options section is open; closed by default, its summary says the state. */
+  readonly nodeOptionsOpen = signal(false);
+
+  /** State of the node options while the section is closed: available, mandatory, exam. */
+  nodeOptionsSummary(): string {
     this.i18n.lang();
-    return this.nodeTypes.map(type => ({
-      value: type,
-      label: this.i18n.t(this.nodeTypeLabel[type]),
+    const parts = [
+      this.i18n.t(
+        this.available()
+          ? 'entityEditor.nodeOptions.summaryAvailable'
+          : 'entityEditor.nodeOptions.summaryUnavailable',
+      ),
+    ];
+    if (hasMandatoryChoice(this.nodeType())) {
+      parts.push(
+        this.i18n.t(
+          this.isMandatory()
+            ? 'entityEditor.nodeOptions.summaryMandatory'
+            : 'entityEditor.nodeOptions.summaryOptional',
+        ),
+      );
+    }
+    if (this.isExam()) parts.push(this.i18n.t('entityEditor.nodeOptions.summaryExam'));
+    return parts.join(' · ');
+  }
+
+  /** The two origins a group can have, as the segmented control names them. */
+  readonly originOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'own', label: this.i18n.t('entityEditor.overrides.own') },
+      { value: 'inherit', label: this.i18n.t('entityEditor.overrides.inherit') },
+    ];
+  });
+
+  /** Assistants of the node as the option cards bind them (a plain list of values). */
+  readonly aiRoleValues = computed<string[]>(() => [...this.aiRoles()]);
+
+  /** Stores the assistants the cards report, ignoring anything outside the catalogue. */
+  setAiRoles(values: readonly string[]): void {
+    this.aiRoles.set(AI_ROLES.filter(role => values.includes(role)));
+  }
+
+  /**
+   * Icon options of the compact select. The label is the dictionary name; the marker carries the
+   * glyph, which the kit only paints inside the open listbox.
+   */
+  readonly iconOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return ICON_KEYS.map(code => ({
+      value: code,
+      label: this.i18n.t(this.iconKeyLabel[code]),
+      marker: this.iconEmoji(code),
     }));
   });
+
+  /** Value of the icon select: the chosen icon, or the type's own while none was picked. */
+  get iconValue(): string {
+    return this.effectiveIconKey();
+  }
+
+  set iconValue(value: string) {
+    this.setIconKey(value);
+  }
+
+  /**
+   * Glyph the icon catalogue shows for a key. The tiles are a small, dense grid, so a plain emoji
+   * reads better there than the 3D render the map uses.
+   */
+  iconEmoji(key: string | undefined): string {
+    return ICON_EMOJI[key ?? ''] ?? ICON_EMOJI['generic_star'];
+  }
+
+  /** Stores the icon the picker reports, ignoring a value the catalogue does not know. */
+  setIconKey(value: string): void {
+    if ((ICON_KEYS as readonly string[]).includes(value)) this.iconKey.set(value as IconKey);
+  }
+
+  /** Glyph of the challenge card: what kind of challenge the node carries. */
+  readonly challengeGlyph = computed<GenericIconName>(() =>
+    this.isExam() ? 'medal' : this.createdChallengeType() === 'PRACTICAL' ? 'swords' : 'quiz',
+  );
+
+  /** Type of the node as the header badge names it. */
+  readonly nodeTypeLabelOf = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.nodeTypeLabel[this.nodeType()] ?? 'roadmapLabels.nodeType.theory');
+  });
+
+  /** Trail of the header: where the editor sits, then the kind of record it edits. */
+  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'editor', label: this.i18n.t('entityEditor.header.breadcrumbRoot') },
+      { id: 'node', label: this.i18n.t('entityEditor.header.breadcrumbNode') },
+    ];
+  });
+
+  /** Configuration groups the teacher opened; more than one can stay open at a time. */
+  readonly openConfigGroups = signal<readonly OverrideGroup[]>(['timeLimit']);
+
+  isGroupOpen(group: OverrideGroup): boolean {
+    return this.openConfigGroups().includes(group);
+  }
+
+  setGroupOpen(group: OverrideGroup, open: boolean): void {
+    this.openConfigGroups.update(groups =>
+      open ? [...new Set([...groups, group])] : groups.filter(item => item !== group),
+    );
+  }
+
+  /** One line the closed group shows, so its state is read without opening it. */
+  summaryOf(group: OverrideGroup): string {
+    this.i18n.lang();
+    const inherited = this.inherited();
+    switch (group) {
+      case 'timeLimit':
+        return this.timeLimitOrigin() === 'inherit'
+          ? inherited.timeLimitMinutes === null
+            ? this.i18n.t('entityEditor.overrides.noTimeLimit')
+            : this.i18n.t('entityEditor.overrides.inheritedMinutes', {
+                minutes: inherited.timeLimitMinutes,
+              })
+          : this.i18n.t('entityEditor.overrides.ownMinutes', { minutes: this.timeLimitField() });
+      case 'retries':
+        return this.retriesOrigin() === 'inherit'
+          ? inherited.retries === null
+            ? this.i18n.t('entityEditor.overrides.unlimitedRetries')
+            : this.i18n.t('entityEditor.overrides.inheritedRetries', {
+                retries: inherited.retries,
+              })
+          : this.i18n.t('entityEditor.overrides.ownRetries', {
+              retries: this.allowedRetriesField(),
+            });
+      case 'difficulty':
+        // A custom PAR-01 key has no entry in the dictionary: `difficultyLabel` humanises it.
+        return this.difficultyOrigin() === 'inherit'
+          ? this.i18n.t('entityEditor.overrides.inheritedDifficulty', {
+              value: this.difficultyLabel(this.difficulty()),
+              xp: this.difficultyXp(),
+            })
+          : this.i18n.t('entityEditor.overrides.ownDifficulty', {
+              value: this.difficultyLabel(this.difficulty()),
+              xp: this.difficultyXp(),
+            });
+      case 'lives':
+        return this.i18n.t('entityEditor.overrides.livesSummary', {
+          consume: this.i18n.t(
+            this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.no' : 'entityEditor.lives.yes',
+          ),
+          recovery: this.i18n.t(
+            this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.yes' : 'entityEditor.lives.no',
+          ),
+        });
+      case 'ai':
+        return this.aiOrigin() === 'inherit'
+          ? this.i18n.t('entityEditor.overrides.aiInherited')
+          : this.aiRoles().length === 0
+            ? this.i18n.t('entityEditor.overrides.aiOwnEmpty')
+            : this.i18n.t('entityEditor.overrides.aiOwn', {
+                roles: this.aiRoles()
+                  .map(role => this.i18n.t(`entityEditor.ai.roles.${role}.label`))
+                  .join(' · '),
+              });
+      case 'items':
+        return this.itemEffectsInherited()
+          ? this.i18n.t('entityEditor.overrides.itemsInherited')
+          : this.i18n.t('entityEditor.overrides.itemsOwn', {
+              count: this.itemEffects().length,
+              total: ITEM_EFFECTS.length,
+            });
+    }
+  }
+
+  /** Whether the group sets a value of its own, for its chip. */
+  isGroupOwn(group: OverrideGroup): boolean {
+    if (group === 'items') return !this.itemEffectsInherited();
+    if (group === 'lives') return true;
+    switch (group) {
+      case 'timeLimit':
+        return this.timeLimitOrigin() === 'own';
+      case 'retries':
+        return this.retriesOrigin() === 'own';
+      case 'difficulty':
+        return this.difficultyOrigin() === 'own';
+      case 'ai':
+        return this.aiOrigin() === 'own';
+    }
+  }
+
+  /**
+   * Turns the node into an exam or back into the challenge it points at. Unlike a type change it
+   * keeps the linked challenge: an exam is the same challenge with the Motor exam flag on, so
+   * losing it would force the teacher to pick it again. The lives policy and the exam time limit
+   * are the two settings the backend ties to that flag.
+   */
+  setExam(isExam: boolean): void {
+    const target: NodeType = isExam ? 'boss' : this.challengeModality();
+    if (this.nodeType() === target) return;
+    this.nodeType.set(target);
+    if (isExam) {
+      this.livesPolicy.set('STANDARD');
+      if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
+        this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
+      }
+    }
+  }
+
+  /** Modality of the linked challenge, or of the current type when nothing is linked yet. */
+  private challengeModality(): NodeType {
+    const id = this.challengeId();
+    const match = this.challengeCatalog().challenges.find(entry => entry.challengeId === id);
+    if (match) return match.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge';
+    return this.nodeType() === 'theory' ? 'practical-challenge' : this.nodeType();
+  }
+
+  // ------------------------------------------------------------------ inherited settings
+
+  /**
+   * What the linked challenge already carries in the Motor. `null` everywhere while no challenge
+   * is linked: then there is nothing to inherit and the fields stay empty.
+   */
+  readonly inherited = computed<MotorChallengeDefaults>(() => {
+    const provided = this.challengeDefaults();
+    if (provided) return provided;
+    // Hosts (and specs) that only know the retries of the Motor keep reporting those.
+    const retries = this.retriesFromMotor();
+    return {
+      retries,
+      timeLimitMinutes: null,
+      allowedItemEffects: null,
+      usesAi: null,
+      difficulty: null,
+    };
+  });
+
+  /** Where the time limit of the node comes from: the challenge, or this node only. */
+  readonly timeLimitOrigin = signal<SettingOrigin>('inherit');
+  /** Where the attempts of the node come from: the challenge, or this node only. */
+  readonly retriesOrigin = signal<SettingOrigin>('inherit');
+  /** Where the difficulty of the node comes from: the challenge, or this node only. */
+  readonly difficultyOrigin = signal<SettingOrigin>('inherit');
+  /** Whether the node uses the AI of its challenge, or turns it on for itself. */
+  readonly aiOrigin = signal<SettingOrigin>('inherit');
+  /** Assistants an AI-enabled node asks for; empty while it inherits the challenge's AI. */
+  readonly aiRoles = signal<readonly AiRole[]>([]);
+
+  /** Every assistant the node can turn on, as the cards of the AI section list them. */
+  readonly aiRoleChoices = computed<
+    readonly { value: AiRole; label: string; description: string }[]
+  >(() => {
+    this.i18n.lang();
+    return AI_ROLES.map(role => ({
+      value: role,
+      label: this.i18n.t(`entityEditor.ai.roles.${role}.label`),
+      description: this.i18n.t(`entityEditor.ai.roles.${role}.description`),
+    }));
+  });
+
+  /**
+   * The item effects the node allows. «No override» is the whole catalogue, which is exactly what
+   * the backend reads as no restriction, so an untouched node saves nothing and the chip can say
+   * it inherits the challenge.
+   */
+  readonly itemEffectsInherited = computed(() => this.itemEffects().length === ITEM_EFFECTS.length);
+
+  /** Which groups set a value of their own, for the counter of the configuration panel. */
+  readonly ownGroups = computed<readonly OverrideGroup[]>(() => {
+    if (!this.supportsChallengeConfig()) return [];
+    const groups: OverrideGroup[] = [];
+    if (this.timeLimitOrigin() === 'own') groups.push('timeLimit');
+    if (this.retriesOrigin() === 'own') groups.push('retries');
+    if (this.difficultyOrigin() === 'own') groups.push('difficulty');
+    if (this.aiOrigin() === 'own') groups.push('ai');
+    if (!this.itemEffectsInherited()) groups.push('items');
+    return groups;
+  });
+
+  /** The groups whose value comes from the challenge, in the panel's order. */
+  readonly inheritedGroups = computed<readonly OverrideGroup[]>(() => {
+    if (!this.supportsChallengeConfig()) return [];
+    const own = new Set(this.ownGroups());
+    return (['timeLimit', 'retries', 'difficulty', 'ai', 'items'] as const).filter(
+      group => !own.has(group),
+    );
+  });
+
+  /**
+   * Title of the group that holds the window. A challenge reads it together with the attempts it
+   * allows; a resource node has nothing else to configure there.
+   */
+  readonly windowGroupTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.supportsChallengeConfig()
+        ? 'entityEditor.overrides.groups.retries'
+        : 'entityEditor.overrides.groups.window',
+    );
+  });
+
+  /** One line of the window group while it is closed: the window for a resource, attempts for a challenge. */
+  readonly windowGroupSummary = computed(() =>
+    this.supportsChallengeConfig() ? this.summaryOf('retries') : this.windowSummary(),
+  );
+
+  /** Help of the window group, in the terms of the node that shows it. */
+  readonly windowGroupHelp = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.supportsChallengeConfig()
+        ? 'entityEditor.groupHelp.retries'
+        : 'entityEditor.groupHelp.window',
+    );
+  });
+
+  /**
+   * The window of a node that does not carry a challenge, said in one line: it is the only thing
+   * the configuration of a resource has.
+   */
+  private windowSummary(): string {
+    const from = this.availableFromField().trim();
+    const until = this.availableUntilField().trim();
+    if (!from && !until) return this.i18n.t('entityEditor.overrides.windowAlways');
+    if (from && until) return this.i18n.t('entityEditor.overrides.windowBetween', { from, until });
+    return from
+      ? this.i18n.t('entityEditor.overrides.windowFrom', { from })
+      : this.i18n.t('entityEditor.overrides.windowUntil', { until });
+  }
+
+  /** Human label of a group, for its chip and its summary line. */
+  groupLabel(group: OverrideGroup): string {
+    this.i18n.lang();
+    return this.i18n.t(`entityEditor.overrides.groups.${group}`);
+  }
+
+  /** Sets the time limit from the challenge or for this node only. */
+  setTimeLimitOrigin(origin: SettingOrigin): void {
+    this.timeLimitOrigin.set(origin);
+    if (origin === 'inherit') this.timeLimitField.set('');
+  }
+
+  /** Sets the attempts from the challenge or for this node only. */
+  setRetriesOrigin(origin: SettingOrigin): void {
+    this.retriesOrigin.set(origin);
+    if (origin === 'inherit') this.allowedRetriesField.set('');
+  }
+
+  /** Sets the difficulty from the challenge or for this node only. */
+  setDifficultyOrigin(origin: SettingOrigin): void {
+    this.difficultyOrigin.set(origin);
+    if (origin === 'inherit') {
+      const inherited = this.inherited().difficulty;
+      if (inherited) this.difficulty.set(toNodeDifficulty(inherited));
+    }
+  }
+
+  /** Turns the AI of the node on for itself, or back to whatever the challenge says. */
+  setAiOrigin(origin: SettingOrigin): void {
+    this.aiOrigin.set(origin);
+    if (origin === 'inherit') this.aiRoles.set([]);
+  }
+
+  /** Turns one assistant on or off for an AI-enabled node. */
+  toggleAiRole(role: AiRole): void {
+    this.aiRoles.update(roles =>
+      roles.includes(role) ? roles.filter(item => item !== role) : [...roles, role],
+    );
+  }
+
+  /** Whether the node asks that assistant for this node only. */
+  hasAiRole(role: AiRole): boolean {
+    return this.aiRoles().includes(role);
+  }
+
+  /**
+   * Editing a field is what makes a group the node's own: there is no toggle to flip first, so
+   * typing or picking a value moves it out of «inherited» on its own.
+   */
+  markOwn(group: OverrideGroup): void {
+    switch (group) {
+      case 'timeLimit':
+        this.timeLimitOrigin.set('own');
+        break;
+      case 'retries':
+        this.retriesOrigin.set('own');
+        break;
+      case 'difficulty':
+        this.difficultyOrigin.set('own');
+        break;
+      case 'ai':
+        this.aiOrigin.set('own');
+        break;
+      case 'items':
+      case 'lives':
+        break;
+    }
+  }
+
+  /** Gives one group back to the challenge; the group keeps working for the rest. */
+  resetGroup(group: OverrideGroup): void {
+    switch (group) {
+      case 'timeLimit':
+        this.setTimeLimitOrigin('inherit');
+        break;
+      case 'retries':
+        this.setRetriesOrigin('inherit');
+        break;
+      case 'difficulty':
+        this.setDifficultyOrigin('inherit');
+        break;
+      case 'ai':
+        this.setAiOrigin('inherit');
+        break;
+      case 'items':
+        this.itemEffects.set([...ITEM_EFFECTS]);
+        break;
+      case 'lives':
+        break;
+    }
+  }
+
+  /** Gives every overridable group back to the challenge, in one action. */
+  inheritEverything(): void {
+    this.setTimeLimitOrigin('inherit');
+    this.setRetriesOrigin('inherit');
+    this.setDifficultyOrigin('inherit');
+    this.setAiOrigin('inherit');
+    this.itemEffects.set([...ITEM_EFFECTS]);
+  }
+
+  // ------------------------------------------------------------------ challenge selection
+
+  /**
+   * Whether the challenge picker took over the panel. The pick is staged, not applied: leaving
+   * without confirming keeps the node's challenge as it was.
+   */
+  readonly challengeSelectionOpen = signal(false);
+  /** Challenge the teacher picked and did not confirm yet; empty while none is staged. */
+  readonly pendingChallengeId = signal('');
+  readonly pendingChallengeType = signal<ChallengePoolType | null>(null);
+
+  /** Whether the staged pick differs from the challenge the node has, so confirming changes it. */
+  readonly canConfirmChallenge = computed(
+    () => !!this.pendingChallengeId() && this.pendingChallengeId() !== this.challengeId(),
+  );
+
+  /** Challenge that owns the list's single tab stop, so the list is one Tab away. */
+  private readonly focusedChallengeId = signal<string | null>(null);
+
+  /**
+   * Whether this option is the list's tab stop (the focused one, else the first). The focused
+   * option may be filtered out by the search or a filter: the list still needs one tab stop, or
+   * Tab would skip every result.
+   */
+  protected isChallengeTabStop(challengeId: string): boolean {
+    const challenges = this.filteredChallenges();
+    const focused = this.focusedChallengeId();
+    if (focused && challenges.some(option => option.challengeId === focused)) {
+      return focused === challengeId;
+    }
+    return challenges[0]?.challengeId === challengeId;
+  }
+
+  /** Keeps the tab stop on the option the person is on. */
+  protected focusChallenge(challengeId: string): void {
+    this.focusedChallengeId.set(challengeId);
+  }
+
+  /**
+   * Keyboard walk of the listbox (APG): arrows move, Home/End jump, and the option under the
+   * focus is the only tab stop. Enter and Space are the button's own click.
+   * @param event key event of the option
+   * @param index position of the option in the filtered list
+   */
+  protected onChallengeKeydown(event: KeyboardEvent, index: number): void {
+    const challenges = this.filteredChallenges();
+    if (challenges.length === 0) return;
+    const last = challenges.length - 1;
+    const next = ((): number | null => {
+      switch (event.key) {
+        case 'ArrowDown':
+          return index === last ? 0 : index + 1;
+        case 'ArrowUp':
+          return index === 0 ? last : index - 1;
+        case 'Home':
+          return 0;
+        case 'End':
+          return last;
+        default:
+          return null;
+      }
+    })();
+    if (next === null) return;
+    event.preventDefault();
+    const target = challenges[next];
+    if (!target) return;
+    this.focusedChallengeId.set(target.challengeId);
+    const options = (event.currentTarget as HTMLElement)
+      .closest('[role="listbox"]')
+      ?.querySelectorAll<HTMLElement>('[role="option"]');
+    options?.[next]?.focus();
+  }
+
+  /** Opens the picker with the current challenge as the staged one. */
+  openChallengeSelection(): void {
+    // A picker opened again starts from its first result, whatever was focused last time.
+    this.focusedChallengeId.set(null);
+    this.pendingChallengeId.set(this.challengeId());
+    this.pendingChallengeType.set(this.challengeTypeOf(this.challengeId()));
+    this.challengeSelectionOpen.set(true);
+  }
+
+  /** Stages a pick from the list; nothing is applied until the teacher confirms. */
+  stageChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
+    this.pendingChallengeId.set(challenge.challengeId);
+    this.pendingChallengeType.set(challenge.type);
+  }
+
+  /** Leaves the picker without touching the node. */
+  cancelChallengeSelection(): void {
+    this.challengeSelectionOpen.set(false);
+    this.pendingChallengeId.set('');
+    this.pendingChallengeType.set(null);
+  }
+
+  /** Applies the staged pick: the node takes the challenge and its modality. */
+  confirmChallengeSelection(): void {
+    const id = this.pendingChallengeId();
+    const type = this.pendingChallengeType();
+    if (!id || !type) return;
+    this.selectChallenge({ challengeId: id, type });
+    this.challengeSelectionOpen.set(false);
+    this.pendingChallengeId.set('');
+    this.pendingChallengeType.set(null);
+  }
+
+  /** Modality of a challenge of the catalog, `null` when the catalog does not list it. */
+  private challengeTypeOf(challengeId: string): ChallengePoolType | null {
+    if (!challengeId) return null;
+    return (
+      this.challengeCatalog().challenges.find(entry => entry.challengeId === challengeId)?.type ??
+      null
+    );
+  }
+
+  /** Whether the staged challenge is the one the node already has. */
+  isPendingChallenge(challengeId: string): boolean {
+    return this.pendingChallengeId() === challengeId;
+  }
+
+  // ------------------------------------------------------------------ prerequisites filters
+
+  /** What the prerequisites tree searches for, by name. */
+  readonly prerequisiteSearch = signal('');
+  /** Unit the tree is filtered to; `all` lists every unit. */
+  readonly prerequisiteUnit = signal('all');
+  /** Kind of element the tree lists; `all` lists units, subsections and nodes. */
+  readonly prerequisiteKind = signal<PrerequisiteKindFilter>('all');
+
+  /** Units the tree can be filtered to, with the ones that hold something to require. */
+  readonly prerequisiteUnitOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const options: GenericSelectOption[] = [
+      { value: 'all', label: this.i18n.t('entityEditor.prerequisites.allUnits') },
+    ];
+    for (const section of this.rulePickerOptions().sections) {
+      options.push({ value: section.element.id, label: section.element.name });
+    }
+    return options;
+  });
+
+  /** Kinds of element of the tree, as the filter names them. */
+  readonly prerequisiteKindOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'all', label: this.i18n.t('entityEditor.prerequisites.allKinds') },
+      { value: 'unit', label: this.i18n.t('entityEditor.prerequisites.kinds.unit') },
+      { value: 'subsection', label: this.i18n.t('entityEditor.prerequisites.kinds.subsection') },
+      { value: 'node', label: this.i18n.t('entityEditor.prerequisites.kinds.node') },
+    ];
+  });
+
+  /** Groups of the tree the picker draws, narrowed by the search and the two filters. */
+  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() => {
+    const query = this.prerequisiteSearch().trim().toLowerCase();
+    const unit = this.prerequisiteUnit();
+    const kind = this.prerequisiteKind();
+    if (!query && unit === 'all' && kind === 'all') return this.rulePickerOptions().sections;
+    const keep = (section: PrerequisiteSection): PrerequisiteSection | null => {
+      const children = section.sections
+        .map(keep)
+        .filter((child): child is PrerequisiteSection => child !== null);
+      const nodes = section.nodes.filter(node => !query || node.name.toLowerCase().includes(query));
+      const matchesSelf = matchesPrerequisiteSection(section, query, kind);
+      if (!matchesSelf && children.length === 0 && nodes.length === 0) return null;
+      return {
+        element: section.element,
+        nodes: matchesSelf || children.length > 0 ? section.nodes : nodes,
+        sections: children,
+      };
+    };
+    const units =
+      unit === 'all'
+        ? this.rulePickerOptions().sections
+        : this.rulePickerOptions().sections.filter(section => section.element.id === unit);
+    return units.map(keep).filter((section): section is PrerequisiteSection => section !== null);
+  });
+
+  /** How many elements the current filters leave to pick, for the counter of the section. */
+  readonly visiblePrerequisiteCount = computed(() =>
+    countPrerequisiteElements(this.filteredPrerequisiteSections()),
+  );
+
+  /** Clears both filters and the search, back to the whole tree. */
+  clearPrerequisiteFilters(): void {
+    this.prerequisiteSearch.set('');
+    this.prerequisiteUnit.set('all');
+    this.prerequisiteKind.set('all');
+  }
+
+  setPrerequisiteUnit(value: string): void {
+    this.prerequisiteUnit.set(value || 'all');
+  }
+
+  setPrerequisiteKind(value: string): void {
+    if (value === 'all' || value === 'unit' || value === 'subsection' || value === 'node') {
+      this.prerequisiteKind.set(value);
+    }
+  }
+
+  // ------------------------------------------------------------------ unsaved changes
+
+  /**
+   * Whether the form differs from what the node had when it opened. Drives the header badge and
+   * nothing else: the dialog still saves with or without changes, as it always did.
+   */
+  readonly dirty = computed(() => {
+    // A new node has nothing to compare against: everything it holds is the form it starts with.
+    if (this.isNew()) return false;
+    const before = this.initialValues();
+    const after = this.currentValues();
+    return after.some((value, index) => value !== before[index]);
+  });
+
+  /** What the node had when it opened, in a fixed order that `currentValues` repeats. */
+  private readonly initialValues = computed<readonly unknown[]>(() => [
+    this.initialTitle().trim(),
+    this.initialDescription().trim(),
+    this.initialNodeType(),
+    this.initialChallengeId(),
+    this.initialIsMandatory(),
+    this.initialAvailable(),
+    this.initialIconKey() ?? '',
+    this.initialContentId() ?? NO_MATERIAL,
+    this.initialLivesPolicy(),
+    this.initialDifficulty() ?? '',
+    this.initialAllowedRetries() ?? null,
+    this.initialTimeLimitMinutes() ?? null,
+    this.initialAvailableFrom() ?? '',
+    this.initialAvailableUntil() ?? '',
+    this.initialUsesAi(),
+    this.initialItemEffects()?.slice().sort().join(',') ?? null,
+  ]);
+
+  /** What the form holds right now, in the same order as `initialValues`. */
+  private readonly currentValues = computed<readonly unknown[]>(() => [
+    this.title().trim(),
+    this.description().trim(),
+    this.nodeType(),
+    this.challengeId(),
+    this.isMandatory(),
+    this.available(),
+    this.iconKey() ?? '',
+    this.contentId(),
+    this.livesPolicy(),
+    this.difficultyOrigin() === 'own' ? this.difficulty() : '',
+    this.allowedRetriesField().trim() === '' ? null : (countOf(this.allowedRetriesField()) ?? null),
+    this.timeLimitField().trim() === '' ? null : (countOf(this.timeLimitField()) ?? null),
+    this.availableFromIso() ?? '',
+    this.availableUntilIso() ?? '',
+    this.usesAi(),
+    this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
+  ]);
+
+  /**
+   * The profile of the node, chosen in one place: consuming a life, recovering one, or an exam.
+   * The exam is a profile and not a separate switch, so picking it also leaves the node ready to be
+   * taken (its preset below).
+   */
+  readonly challengeProfile = computed<ChallengeProfile>(() =>
+    this.isExam() ? 'exam' : this.livesPolicy() === 'RECOVERY' ? 'recovery' : 'consume',
+  );
+
+  readonly challengeProfileOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'consume',
+        label: this.i18n.t('entityEditor.profiles.consume'),
+        disabled: this.recoveryOnly(),
+      },
+      { value: 'recovery', label: this.i18n.t('entityEditor.profiles.recovery') },
+      {
+        value: 'exam',
+        label: this.i18n.t('entityEditor.profiles.exam'),
+        disabled: this.recoveryOnly(),
+      },
+    ];
+  });
+
+  /** Switches the profile. The exam one also applies its preset; the other two change only the lives. */
+  setChallengeProfile(value: string): void {
+    if (this.recoveryOnly() && value !== 'recovery') return;
+    if (value === 'exam') {
+      this.applyExamProfile();
+      return;
+    }
+    this.setExam(false);
+    this.livesPolicy.set(value === 'recovery' ? 'RECOVERY' : 'STANDARD');
+  }
+
+  /**
+   * Preset of the exam profile: 90 minutes, a window from now to three hours later, no attempts,
+   * the highest difficulty, no AI and no items. Every value stays editable afterwards, and going
+   * back to another profile never undoes what the teacher changed.
+   */
+  private applyExamProfile(): void {
+    this.setExam(true);
+    const now = new Date();
+    this.timeLimitField.set(String(EXAM_PROFILE_MINUTES));
+    this.timeLimitOrigin.set('own');
+    this.availableFromField.set(dateTimeFieldValue(now));
+    this.availableUntilField.set(dateTimeFieldValue(now, EXAM_PROFILE_WINDOW_HOURS));
+    this.allowedRetriesField.set('0');
+    this.retriesOrigin.set('own');
+    this.difficultyOrigin.set('own');
+    this.difficulty.set(this.highestDifficulty());
+    this.aiOrigin.set('own');
+    this.usesAi.set(false);
+    this.aiRoles.set([]);
+    this.itemEffects.set([]);
+  }
+
+  /** The hardest difficulty of the cohort: `hard` when PAR-01 has it, otherwise its last key. */
+  private highestDifficulty(): Difficulty {
+    const keys = this.difficultyOptionsInput().map(option => toNodeDifficulty(option.key));
+    if (keys.includes('hard')) return 'hard';
+    return keys[keys.length - 1] ?? 'hard';
+  }
 
   /** Lives of a challenge node: consuming one per attempt, or recovering one. Never the LLM. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
@@ -1789,17 +2870,29 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Difficulty the teacher can change: it decides the XP the node awards. */
   readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (['BASIC', 'MEDIUM', 'ADVANCED'] as const).map(value => ({
-      value,
-      label: this.i18n.t(`entityEditor.difficulties.${value}`),
+    // The value is normalized like `difficulty()` keeps it, so the select matches the current key.
+    return this.difficultyOptionsInput().map(option => ({
+      value: toNodeDifficulty(option.key),
+      label: this.difficultyLabel(option.key),
     }));
   });
+
+  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  difficultyLabel(key: string): string {
+    const normalized =
+      key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
+    const base: readonly string[] = BASE_DIFFICULTIES;
+    if (base.includes(normalized)) return this.i18n.t(`entityEditor.difficulties.${normalized}`);
+    return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
+  }
 
   get difficultyValue(): string {
     return this.difficulty();
   }
   set difficultyValue(value: string) {
-    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') this.difficulty.set(value);
+    if (this.difficultyOptionsInput().some(option => option.key === value)) {
+      this.difficulty.set(value);
+    }
   }
 
   // `GenericSelect` binds a string; these bridges keep the unions in the signals and validate.
@@ -1817,14 +2910,6 @@ export class EntityEditorDialogComponent implements OnInit {
     this.type.set(
       this.types.includes(value as AttachmentType) ? (value as AttachmentType) : 'document',
     );
-  }
-
-  get nodeTypeValue(): string {
-    return this.nodeType();
-  }
-  set nodeTypeValue(value: string) {
-    const type = this.nodeTypes.includes(value as NodeType) ? (value as NodeType) : 'theory';
-    if (type !== this.nodeType()) this.changeNodeType(type);
   }
 
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
@@ -1956,23 +3041,10 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.ruleKinds().get(id) ?? 'node';
   }
 
-  startRuleSelection(): void {
-    this.startRulePicking();
-    this.selecting.set(true);
-    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionMode'));
-  }
-
-  toggleRuleSelection(): void {
-    if (this.selecting()) this.finishRuleSelection();
-    else this.startRuleSelection();
-  }
-
-  finishRuleSelection(): void {
-    if (!this.selecting()) return;
-    this.selecting.set(false);
-    this.ruleMarked.set([]);
-    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionKept'));
-  }
+  /**
+   * The tree is always pickable: the first pick opens the mode, and clearing the pick leaves it.
+   * There is no «start selecting» step any more, so the mode follows the picks themselves.
+   */
 
   toggleRuleLeaf(id: string): void {
     this.startRulePicking();
@@ -2129,15 +3201,18 @@ export class EntityEditorDialogComponent implements OnInit {
     this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
   }
 
-  /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
-  readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+  /** XP the node gives by the selected difficulty, or the base fallback while loading. */
+  readonly difficultyXp = computed(() => {
+    const option = this.difficultyOptionsInput().find(entry => entry.key === this.difficulty());
+    return option?.xp ?? FALLBACK_XP_BY_DIFFICULTY[this.difficulty()] ?? 0;
+  });
 
   /**
    * Hands the current choices to challenge creation without saving the node. A blank node name
    * leaves the challenge title blank even when the same-name option is checked.
    */
   readonly canAuthorChallenge = computed(
-    () => this.kind() === 'node' && this.isChallengeType() && this.canCreateChallenge(),
+    () => this.kind() === 'node' && this.supportsChallengeConfig() && this.canCreateChallenge(),
   );
 
   requestNewChallenge(): void {
@@ -2185,6 +3260,16 @@ export class EntityEditorDialogComponent implements OnInit {
     this.saveResult.emit(this.snapshot());
   }
 
+  /**
+   * Earliest date the availability window accepts: today. A saved start before it is kept (the
+   * field never invalidates what the node already has), but a new pick cannot go further back.
+   */
+  readonly earliestAvailableFrom = computed(() => {
+    const now = this.nowField();
+    const current = this.availableFromField();
+    return current && current < now ? current : now;
+  });
+
   /** What a count field says of a saved value: the number as text, or nothing when unset. */
   private textOfCount(value: number | undefined): string {
     return typeof value === 'number' ? String(value) : '';
@@ -2223,14 +3308,67 @@ export class EntityEditorDialogComponent implements OnInit {
       ruleIds: this.sendsRule() ? this.ruleLeafIds() : undefined,
       ruleMode: this.sendsRule() ? this.ruleModeOfSave() : undefined,
       rule: this.sendsRule() ? this.ruleTree() : undefined,
-      difficulty: this.isChallengeType() ? this.difficulty() : undefined,
+      // An inherited difficulty travels as «no value», which is what the backend reads as
+      // «the Motor decides»; a full replace clears the saved one with `null`.
+      difficulty: this.supportsChallengeConfig() ? this.sentDifficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),
-      allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
-      timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
-      allowedItemEffects: this.isChallengeType() ? [...this.itemEffects()] : undefined,
+      allowedRetries:
+        this.supportsChallengeConfig() && this.retriesOrigin() === 'own'
+          ? countOf(this.allowedRetriesField())
+          : undefined,
+      timeLimitMinutes:
+        this.supportsChallengeConfig() && this.timeLimitOrigin() === 'own'
+          ? countOf(this.timeLimitField())
+          : undefined,
+      // «No override» is the whole catalogue, which the backend already reads as no restriction.
+      allowedItemEffects: this.supportsChallengeConfig()
+        ? this.itemEffectsInherited()
+          ? undefined
+          : [...this.itemEffects()]
+        : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
-      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      usesAi: this.aiAllowed() ? (this.aiOrigin() === 'own' ? this.usesAi() : null) : false,
+      // Only when the node asks for assistants of its own. A backend that does not know `ai_roles`
+      // closes the node schema and rejects the whole create, and «absent» already means «the
+      // challenge's own assistants»: sending an empty list or a `null` there broke every save.
+      aiRoles:
+        this.supportsChallengeConfig() && this.aiRoles().length > 0
+          ? [...this.aiRoles()]
+          : undefined,
     };
   }
+
+  /**
+   * Difficulty as it travels: the chosen one when the node sets it, `null` when it has to give
+   * back the one it had saved, and `undefined` when the node never had one of its own.
+   */
+  private sentDifficulty(): Difficulty | null | undefined {
+    if (this.difficultyOrigin() === 'own') return this.difficulty();
+    return this.initialDifficulty() !== undefined ? null : undefined;
+  }
+}
+
+/** Whether a section of the tree survives the search and the kind filter, ignoring its children. */
+function matchesPrerequisiteSection(
+  section: PrerequisiteSection,
+  query: string,
+  kind: PrerequisiteKindFilter,
+): boolean {
+  const byKind =
+    kind === 'all' ||
+    (kind === 'unit' && section.element.path === '') ||
+    (kind === 'subsection' && section.element.path !== '') ||
+    kind === 'node';
+  if (!byKind) return false;
+  return !query || section.element.name.toLowerCase().includes(query);
+}
+
+/** Elements a filtered tree offers: its sections plus every node they list, nested ones included. */
+function countPrerequisiteElements(sections: readonly PrerequisiteSection[]): number {
+  return sections.reduce(
+    (total, section) =>
+      total + 1 + section.nodes.length + countPrerequisiteElements(section.sections),
+    0,
+  );
 }

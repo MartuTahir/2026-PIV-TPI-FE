@@ -99,6 +99,8 @@ import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { OpenAnswerTextPipe } from '../../ui/open-answer-text.pipe';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 
 /** HU121: the longest feedback the service keeps. */
 export const MAX_FEEDBACK_LENGTH = 2000;
@@ -213,6 +215,17 @@ interface GroupDeadline {
         >
           <app-help-hint titleAside [topic]="helpTopic" />
           <div class="page-actions" actions>
+            @if (courseId(); as cohort) {
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/challenges/theoretical/integrity']"
+                [queryParams]="{ cohortId: cohort }"
+              >
+                {{ 'theoryNav.integrity' | t }}
+              </a>
+            }
             @if (total() > 0) {
               <generic-badge tone="primary" appearance="outline">{{ totalLabel() }}</generic-badge>
             }
@@ -468,7 +481,7 @@ interface GroupDeadline {
                           @let points = acceptablePoints(answer.item);
                           @if (points || justificationOf(answer.item)) {
                             <div class="ai-actions">
-                              @if (points) {
+                              @if (points && canCorrect()) {
                                 <generic-button
                                   variant="secondary"
                                   [disabled]="submitting() !== null"
@@ -531,6 +544,7 @@ interface GroupDeadline {
                       [saving]="submitting() === answer.item.correctionId"
                       [busy]="submitting() !== null"
                       [historyAvailable]="historyAvailable"
+                      [canSettle]="canCorrect()"
                       (gradeChange)="type(answer.item.correctionId, $event)"
                       (feedbackChange)="typeFeedback(answer.item.correctionId, $event)"
                       (reasonChange)="typeReason(answer.item.correctionId, $event)"
@@ -1274,6 +1288,13 @@ export class ManualCorrectionPageComponent {
   private readonly i18n = inject(I18nPort);
   /** Cards or table for the list of challenges; the choice is remembered for the next visit. */
   protected readonly viewMode = signal<ViewMode>(savedCorrectionsView());
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  protected readonly canCorrect = computed(
+    () =>
+      this.permissions.can('correctTheoreticalAnswers') &&
+      (!this.cohortContext.cohort() || this.cohortContext.canWrite()),
+  );
 
   /**
    * The theoretical challenges menu (back to the catalog and the other tabs). The course
@@ -1444,14 +1465,20 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
-   * The queue's own path, without `?content=` (HU123).
-   * @returns e.g. "/challenges/theoretical/corrections"
+   * The course the queue is opened in, read from its route; empty under `/challenges`.
+   * @returns the cohort id of `/courses/<cohortId>/grades/corrections`, or ''
    */
+  protected courseId(): string {
+    return (
+      /^\/courses\/([^/]+)\/grades\/corrections$/.exec(this.router.url.split('?')[0])?.[1] ?? ''
+    );
+  }
+
   /**
    * Where the list goes back to. Inside a course the queue is reached from the gradebook, and its
    * route is the single segment `grades/corrections`, so the parent crumb would skip it. Under
    * `/challenges` the parent crumb (the theory challenges) redirects back to this list, so it goes
-   * one level up, to the challenge catalogue.
+   * one level up, to the courses.
    * @returns the destination and its name
    */
   protected listBack(): { readonly link: string; readonly labelKey: string } {
@@ -1459,7 +1486,7 @@ export class ManualCorrectionPageComponent {
     const suffix = '/grades/corrections';
     return path.startsWith('/courses/') && path.endsWith(suffix)
       ? { link: path.slice(0, -'/corrections'.length), labelKey: 'courses.routes.grades.title' }
-      : { link: '/challenges', labelKey: 'navbar.items.challenges' };
+      : { link: '/courses', labelKey: 'navbar.items.courses' };
   }
 
   protected backLink(): string {
@@ -1917,6 +1944,7 @@ export class ManualCorrectionPageComponent {
    * @param item the answer
    */
   protected replaceWithBase(item: PendingCorrection): void {
+    if (!this.canCorrect()) return;
     this.baseTarget.set(null);
     const justification = this.justificationOf(item);
     if (justification) {
@@ -1932,6 +1960,7 @@ export class ManualCorrectionPageComponent {
    * @param item the answer to grade
    */
   protected accept(item: PendingCorrection): void {
+    if (!this.canCorrect()) return;
     this.acceptTarget.set(item);
   }
 
@@ -1940,6 +1969,7 @@ export class ManualCorrectionPageComponent {
    * @param item the answer to grade
    */
   protected confirmAccept(item: PendingCorrection): void {
+    if (!this.canCorrect()) return;
     this.acceptTarget.set(null);
     this.startSaving(item);
     this.service
@@ -2035,6 +2065,7 @@ export class ManualCorrectionPageComponent {
    * @param item the answer to grade
    */
   protected settle(item: PendingCorrection): void {
+    if (!this.canCorrect()) return;
     const typed = this.typed()[item.correctionId] ?? '';
     const invalid = gradeError(this.i18n, typed, item);
     if (invalid) {

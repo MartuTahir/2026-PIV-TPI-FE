@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import { MyAttempt } from '../../data-access/my-attempts.models';
 import { LlmGradingCriterion } from '../../practical-challenges/data-access/llm-grading-rubric.models';
@@ -408,10 +408,11 @@ export type ReadFailure = 'unavailable' | 'conflict' | 'tooLarge' | 'serviceDown
 
 /**
  * Maps a failed read. 404 (not yours or unknown) and 403 look the same on purpose: the screen
- * must not reveal whether an attempt exists.
+ * must not reveal whether an attempt exists. The status is read from the `ApiError` the
+ * interceptor makes of every problem+json answer, or from the raw `HttpErrorResponse`.
  */
 export function readFailure(error: unknown): ReadFailure {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  const status = httpStatusOf(error);
   if (status === 404 || status === 403) return 'unavailable';
   if (status === 409) return 'conflict';
   if (status === 413) return 'tooLarge';

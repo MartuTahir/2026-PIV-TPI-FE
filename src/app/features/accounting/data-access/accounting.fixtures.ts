@@ -1,5 +1,16 @@
 import es from '../../../../assets/i18n/es.json';
+import type { BackendEquipmentRow } from './accounting-http/backend-accounting.dto';
 import { AccountingItem, CourseAccounting } from './accounting.models';
+
+/**
+ * An item as Accounting reports it EQUIPPED: every unit in `row`. Units without instance ids get
+ * the same made-up ids the backpack gives them (`unitIds`).
+ */
+function equippedIn(item: AccountingItem, row: BackendEquipmentRow): AccountingItem {
+  const ids =
+    item.instanceIds ?? Array.from({ length: item.quantity }, (_, i) => `${item.id}#${i}`);
+  return { ...item, instanceRows: Object.fromEntries(ids.map(id => [id, row])) };
+}
 
 const ANGULAR_ITEMS = {
   scroll: {
@@ -142,7 +153,11 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
       ANGULAR_ITEMS.checklist,
       ANGULAR_ITEMS.toolbox,
     ],
-    equippedItems: [ANGULAR_ITEMS.scroll, ANGULAR_ITEMS.clock, ANGULAR_ITEMS.medal],
+    equippedItems: [
+      equippedIn(ANGULAR_ITEMS.scroll, 'PRACTICAL'),
+      equippedIn(ANGULAR_ITEMS.clock, 'THEORETICAL'),
+      equippedIn(ANGULAR_ITEMS.medal, 'PRACTICAL'),
+    ],
     reservedItems: [ANGULAR_ITEMS.shield],
   },
   {
@@ -158,7 +173,7 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     levelXp: 600,
     backpack: { emblemText: 'JS' },
     unlockedItems: [NODE_ITEMS.fire, NODE_ITEMS.search],
-    equippedItems: [NODE_ITEMS.shield],
+    equippedItems: [equippedIn(NODE_ITEMS.shield, 'PRACTICAL')],
     reservedItems: [],
   },
   {
@@ -174,7 +189,10 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     levelXp: 500,
     backpack: { emblemIcon: 'check' },
     unlockedItems: [],
-    equippedItems: [QA_ITEMS.check, QA_ITEMS.bell],
+    equippedItems: [
+      equippedIn(QA_ITEMS.check, 'PRACTICAL'),
+      equippedIn(QA_ITEMS.bell, 'PRACTICAL'),
+    ],
     reservedItems: [],
   },
 ];

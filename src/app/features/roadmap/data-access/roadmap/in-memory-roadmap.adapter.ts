@@ -17,6 +17,8 @@ import {
   NodeMaterial,
   UnlockedNodeDetail,
   NodeRules,
+  CatalogRelationType,
+  NodeEditLogEntry,
   PrerequisiteMode,
   RuleGroup,
   Progress,
@@ -680,6 +682,19 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
+  /** The in-memory roadmap keeps no edit log. */
+  getNodeEditLog(_nodeId: string): Observable<NodeEditLogEntry[]> {
+    return of([]);
+  }
+
+  /** The in-memory roadmap keeps no hidden types: the call is accepted and changes nothing. */
+  setHiddenRelationTypes(
+    _courseCohortId: string,
+    _types: readonly CatalogRelationType[],
+  ): Observable<void> {
+    return of(void 0);
+  }
+
   /**
    * Mirrors the backend's `GraphService.updateRules`: validates every prerequisite first (same
    * roadmap → 400 `node.prerequisite-invalid`; no cycle → 409 `node.prerequisite-cycle`) and only
@@ -1167,7 +1182,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         ? (previous?.challengeId ?? `desafio-ext-${Date.now().toString(36)}`)
         : undefined,
       description: dto.description?.trim() ? dto.description.trim() : undefined,
-      difficulty: isChallenge ? (dto.difficulty ?? 'BASIC') : undefined,
+      difficulty: isChallenge ? (dto.difficulty ?? 'easy') : undefined,
       resourceUrl: isTheory && dto.resourceUrl?.trim() ? dto.resourceUrl.trim() : undefined,
       resourceType: isTheory ? (dto.resourceType ?? 'pdf') : undefined,
       livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,

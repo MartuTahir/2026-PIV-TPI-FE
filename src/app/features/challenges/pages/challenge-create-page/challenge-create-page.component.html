@@ -14,9 +14,20 @@
       <div class="loading-state" role="status"><generic-skeleton variant="card" /></div>
     }
   }
+  @if (archivedView()) {
+    <generic-empty-state
+      role="status"
+      [title]="'challengeForm.archivedTitle' | t"
+      [description]="'challengeForm.archivedDescription' | t"
+    >
+      <generic-button action variant="secondary" size="sm" (click)="requestCancel()">
+        {{ 'challengeForm.archivedBack' | t }}
+      </generic-button>
+    </generic-empty-state>
+  }
   <form
     class="create-challenge-form"
-    [hidden]="isEditing() && !isFormInitialized()"
+    [hidden]="(isEditing() && !isFormInitialized()) || archivedView()"
     [attr.aria-busy]="submitting()"
     (submit)="$event.preventDefault(); onSubmit()"
     novalidate
@@ -216,7 +227,7 @@
       [disabled]="submitting()"
       (click)="requestCancel()"
     >
-      {{ (isReadOnly() ? 'challengeForm.backToCatalog' : 'challengeForm.cancel') | t }}
+      {{ cancelButtonKey() | t }}
     </button>
     @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
       @if (canContinueToContent()) {

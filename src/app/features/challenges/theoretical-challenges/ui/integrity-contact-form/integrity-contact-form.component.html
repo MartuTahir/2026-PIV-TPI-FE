@@ -8,7 +8,7 @@
       <p class="contact-text">{{ 'integrityContactUi.resolved' | t }}</p>
     </generic-callout>
   }
-  @if (!expanded() && !resolved()) {
+  @if (canContact() && !expanded() && !resolved()) {
     <div class="contact-opener">
       <generic-button
         #contactOpener
@@ -21,7 +21,7 @@
         <span [id]="titleId()">{{ 'integrityContactUi.title' | t }}</span>
       </generic-button>
     </div>
-  } @else if (expanded()) {
+  } @else if (canContact() && expanded()) {
     <h4 [id]="titleId()" class="contact-title">{{ 'integrityContactUi.title' | t }}</h4>
     <p class="contact-text">{{ 'integrityContactUi.help' | t }}</p>
 
