@@ -17,6 +17,8 @@ import { DraftQuestion, DraftView } from '../../data-access/question-generator.m
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { QuestionImportService } from '../../data-access/question-import';
 import { DraftQuestionCardComponent } from '../../ui/draft-question-card/draft-question-card.component';
+import { ItemCategoryService } from '../../data-access/item-category.service';
+import { DraftCategoryMenuComponent } from '../../ui/draft-category-menu/draft-category-menu.component';
 import {
   DRAFT_REVIEW_VIEW_KEY,
   DraftReviewPageComponent,
@@ -89,6 +91,20 @@ const openReview = (fixture: ComponentFixture<DraftReviewPageComponent>): void =
   fixture.detectChanges();
 };
 
+const categoryService = {
+  categories: {
+    hasValue: (): boolean => true,
+    value: (): { id: number; name: string; itemCount: number }[] => [
+      { id: 1, name: 'Angular', itemCount: 2 },
+      { id: 2, name: 'Scrum', itemCount: 0 },
+    ],
+    isLoading: (): boolean => false,
+    error: (): undefined => undefined,
+  },
+  create: vi.fn(),
+  reload: vi.fn(),
+};
+
 describe('filterQuestions', () => {
   it('keeps the questions of the filter in position order', () => {
     const questions = [
@@ -143,6 +159,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
           useValue: { ...generator, draftResource: (): FakeDraftResource => resource },
         },
         { provide: QuestionImportService, useValue: { importItem } },
+        { provide: ItemCategoryService, useValue: categoryService },
         {
           provide: CohortContextFacade,
           useValue: { cohort, isLoading: cohortLoading, error: cohortError },
@@ -342,8 +359,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(text(fixture)).toContain('Añadir las preguntas al banco');
-    expect(host.querySelectorAll('.preview-statement')).toHaveLength(4);
-    expect(text(fixture)).toContain('y 1 más');
+    expect(host.querySelectorAll('.preview-statement')).toHaveLength(5);
     expect(cards(fixture)).toHaveLength(0);
 
     openReview(fixture);
@@ -602,6 +618,146 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(text(fixture)).toContain('1 nueva · 1 existente, no duplicada');
   });
 
+  describe('the categories of the questions on import', () => {
+    const approvedDraft = (): DraftView =>
+      draftOf(
+        [
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+        ],
+        { status: 'APPROVED' },
+      );
+
+    const importAll = (fixture: ComponentFixture<DraftReviewPageComponent>): void => {
+      click(fixture, 'Añadir');
+      answer(fixture, 'Añadir 2');
+    };
+
+    /** The menus of the card: the one for all first, then one per row. */
+    const menus = (
+      fixture: ComponentFixture<DraftReviewPageComponent>,
+    ): DraftCategoryMenuComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(DraftCategoryMenuComponent))
+        .map(menu => menu.componentInstance as DraftCategoryMenuComponent);
+
+    beforeEach(() => {
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      categoryService.create.mockReset();
+    });
+
+    it('numbers each row like the menu that names it', () => {
+      const fixture = render(approvedDraft());
+      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('.preview-statement');
+
+      expect(rows[1].querySelector('strong')?.textContent).toBe('2.');
+    });
+
+    it('offers one menu for all the questions and one in each row', () => {
+      const fixture = render(approvedDraft());
+
+      expect(menus(fixture).map(menu => menu.label())).toEqual([
+        'Categorías para todas las preguntas',
+        'Categorías de la pregunta 1',
+        'Categorías de la pregunta 2',
+      ]);
+    });
+
+    it('sends no category when none was chosen', () => {
+      const fixture = render(approvedDraft());
+
+      importAll(fixture);
+
+      expect(importItem.mock.calls[0][0]).not.toHaveProperty('categoryIds');
+    });
+
+    it('sends what each row chose', () => {
+      const fixture = render(approvedDraft());
+
+      menus(fixture)[2].toggled.emit({ id: 2, checked: true });
+      fixture.detectChanges();
+      importAll(fixture);
+
+      const requests = importItem.mock.calls.map(call => call[0] as object);
+      expect(requests[0]).not.toHaveProperty('categoryIds');
+      expect(requests[1]).toMatchObject({ categoryIds: [2] });
+    });
+
+    it('marks a category in every row from the menu for all', () => {
+      const fixture = render(approvedDraft());
+
+      menus(fixture)[0].toggled.emit({ id: 1, checked: true });
+      fixture.detectChanges();
+
+      expect(menus(fixture).map(menu => menu.selected())).toEqual([[1], [1], [1]]);
+    });
+
+    it('checks a category for all only while every row has it', () => {
+      const fixture = render(approvedDraft());
+
+      menus(fixture)[0].toggled.emit({ id: 1, checked: true });
+      menus(fixture)[1].toggled.emit({ id: 1, checked: false });
+      fixture.detectChanges();
+
+      expect(menus(fixture).map(menu => menu.selected())).toEqual([[], [], [1]]);
+    });
+
+    it('takes a category out of every row from the menu for all', () => {
+      const fixture = render(approvedDraft());
+
+      menus(fixture)[1].toggled.emit({ id: 1, checked: true });
+      menus(fixture)[0].toggled.emit({ id: 1, checked: false });
+      fixture.detectChanges();
+
+      expect(menus(fixture).map(menu => menu.selected())).toEqual([[], [], []]);
+    });
+
+    it('creates a category from a row and leaves it chosen in that row', () => {
+      categoryService.create.mockReturnValue(of({ id: 3, name: 'Testing', itemCount: 0 }));
+      const fixture = render(approvedDraft());
+
+      menus(fixture)[1].create.emit('Testing');
+      fixture.detectChanges();
+
+      expect(categoryService.create).toHaveBeenCalledWith('Testing');
+      expect(menus(fixture).map(menu => menu.selected())).toEqual([[], [3], []]);
+      expect(menus(fixture)[1].newName()).toBe('');
+    });
+
+    it('creates a category from the menu for all and leaves it chosen in every row', () => {
+      categoryService.create.mockReturnValue(of({ id: 3, name: 'Testing', itemCount: 0 }));
+      const fixture = render(approvedDraft());
+
+      menus(fixture)[0].create.emit('Testing');
+      fixture.detectChanges();
+
+      expect(
+        menus(fixture)
+          .slice(1)
+          .map(menu => menu.selected()),
+      ).toEqual([[3], [3]]);
+    });
+
+    it('says when the categories could not be added to a question already in the bank', () => {
+      importItem.mockReturnValue(
+        of({ item: { itemId: 10 }, created: false, categoriesApplied: false }),
+      );
+      const fixture = render(approvedDraft());
+
+      importAll(fixture);
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'No se pudieron añadir las categorías a 2 preguntas que ya estaban en el banco',
+      );
+    });
+
+    it('offers no categories while the version is still in review', () => {
+      const fixture = render(draftOf([question()]));
+
+      expect(menus(fixture)).toHaveLength(0);
+    });
+  });
+
   describe('AI correction of the open questions on import', () => {
     const openQuestion = (id: string, position: number): DraftQuestion =>
       question({
@@ -771,18 +927,6 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       click(fixture, 'Añadir');
       answer(fixture, 'Añadir 2');
     };
-
-    it('HU120 - imports without categories: they are chosen from the bank', () => {
-      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
-      const fixture = render(approvedDraft());
-
-      expect(text(fixture)).not.toContain('Categorías');
-      importAll(fixture);
-
-      for (const [request] of importItem.mock.calls as [object][]) {
-        expect(request).not.toHaveProperty('categoryIds');
-      }
-    });
 
     it('says which existing questions show in no course bank', () => {
       importItem

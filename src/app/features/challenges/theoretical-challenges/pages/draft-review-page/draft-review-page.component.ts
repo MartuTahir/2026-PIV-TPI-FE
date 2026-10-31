@@ -35,6 +35,12 @@ import {
 import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import {
+  CategoryToggle,
+  DraftCategoryMenuComponent,
+} from '../../ui/draft-category-menu/draft-category-menu.component';
+import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
@@ -66,6 +72,8 @@ import {
   summarizeImport,
   toImportedItem,
 } from '../../data-access/question-import';
+import { parseBackendError } from '../../data-access/theory-bank.models';
+import { errorCodeMessage } from '../../../../../core/http';
 import { GENERATOR_COURSE_PARAM, bankUrl } from '../../data-access/course-bank';
 import {
   DraftQuestionAction,
@@ -80,9 +88,6 @@ export type DraftFilter = 'ALL' | DraftQuestionReviewStatus;
 /** A bulk or irreversible action of the draft that asks before it runs. */
 export type DraftConfirmation =
   'approvePending' | 'approveSet' | 'forceApprove' | 'import' | 'discardSelected';
-
-/** How many questions the last step shows of those it adds. */
-const PREVIEW_QUESTIONS = 4;
 
 /** How far down the page goes before the back to top button shows. */
 const BACK_TO_TOP_FROM_PX = 600;
@@ -143,6 +148,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
+    DraftCategoryMenuComponent,
     GeneratorStepsComponent,
     HelpHintComponent,
   ],
@@ -245,6 +251,9 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     @if (summary.outsideCourse > 0) {
                       <li>{{ countText('outsideCourseCount', summary.outsideCourse) }}</li>
                     }
+                    @if (summary.categoriesNotApplied > 0) {
+                      <li>{{ countText('categoriesNotApplied', summary.categoriesNotApplied) }}</li>
+                    }
                     @for (failure of summary.failed; track failure.position) {
                       <li>
                         {{
@@ -308,19 +317,50 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 </ul>
               </div>
               <p class="hint">{{ 'theoretical.draftReview.bankNoDifficulty' | t }}</p>
+              <div class="categories-head">
+                <p class="hint">{{ 'theoretical.draftReview.categories.hint' | t }}</p>
+                <app-draft-category-menu
+                  emptyKey="theoretical.draftReview.categories.forAll"
+                  [categories]="categories()"
+                  [selected]="categoriesForAll()"
+                  [label]="'theoretical.draftReview.categories.forAllLabel' | t"
+                  [failed]="!!categoryService.categories.error()"
+                  [busy]="categoryBusy()"
+                  [createError]="categoryError()"
+                  [(newName)]="newCategoryName"
+                  (toggled)="toggleForAll($event)"
+                  (create)="createCategory($event)"
+                  (retry)="categoryService.reload()"
+                />
+              </div>
               <ul class="preview">
-                @for (question of previewQuestions(); track question.id) {
+                @for (question of importable(); track question.id) {
                   <li class="preview-row">
                     <span class="preview-type">{{ typeLabels[question.type] | t }}</span>
-                    <span class="preview-statement">{{ question.statement }}</span>
+                    <span class="preview-statement">
+                      <strong>{{ question.position }}.</strong>
+                      {{ question.statement }}
+                    </span>
+                    <app-draft-category-menu
+                      class="preview-categories"
+                      [categories]="categories()"
+                      [selected]="categoriesOf(question.id)"
+                      [label]="
+                        'theoretical.draftReview.categories.questionLabel'
+                          | t: { number: question.position }
+                      "
+                      [failed]="!!categoryService.categories.error()"
+                      [busy]="categoryBusy()"
+                      [createError]="categoryError()"
+                      [(newName)]="newCategoryName"
+                      (toggled)="toggleCategory(question.id, $event)"
+                      (create)="createCategory($event, question.id)"
+                      (retry)="categoryService.reload()"
+                    />
                   </li>
                 }
                 <li class="preview-row">
-                  <span class="preview-more">
-                    @if (hiddenPreview() > 0) {
-                      {{ 'theoretical.draftReview.andMore' | t: { count: hiddenPreview() } }}
-                    }
-                  </span>
+                  <span class="preview-more"></span>
                   <generic-button
                     variant="link"
                     size="sm"
@@ -651,12 +691,36 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
 
       .preview-row {
         display: grid;
-        grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr);
+        grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) minmax(8rem, 14rem);
         align-items: center;
         justify-items: start;
         gap: var(--space-1) var(--space-3);
         padding: var(--space-2) var(--space-3);
         border-block-start: 1px solid var(--tpi-border);
+      }
+
+      /* The name of the category takes its column; the panel it opens is free of the row. */
+      .preview-categories {
+        justify-self: end;
+      }
+
+      /* On a phone the row stacks, with its categories last. */
+      @media (max-width: 40rem) {
+        .preview-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .preview-categories {
+          justify-self: start;
+        }
+      }
+
+      .categories-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
       }
 
       .preview-row:first-child {
@@ -809,6 +873,7 @@ export class DraftReviewPageComponent {
   private readonly regional = inject(RegionalFormatService);
   private readonly generator = inject(QuestionGeneratorService);
   private readonly importer = inject(QuestionImportService);
+  protected readonly categoryService = inject(ItemCategoryService);
   private readonly course = inject(CohortContextFacade);
 
   /** The cohort of the request, from the route. */
@@ -900,14 +965,6 @@ export class DraftReviewPageComponent {
   protected readonly reviewOpen = signal(false);
 
   /** A sample of what goes to the bank. */
-  protected readonly previewQuestions = computed(() =>
-    this.importable().slice(0, PREVIEW_QUESTIONS),
-  );
-
-  protected readonly hiddenPreview = computed(() =>
-    Math.max(0, this.importable().length - PREVIEW_QUESTIONS),
-  );
-
   /** The version in review, as its badge says it. */
   protected readonly versionText = computed(() => {
     const current = this.draft();
@@ -950,6 +1007,9 @@ export class DraftReviewPageComponent {
           ...(summary.existing > 0 ? [this.countText('existingShort', summary.existing)] : []),
           ...(summary.outsideCourse > 0
             ? [this.countText('outsideCourseCount', summary.outsideCourse)]
+            : []),
+          ...(summary.categoriesNotApplied > 0
+            ? [this.countText('categoriesNotApplied', summary.categoriesNotApplied)]
             : []),
         ].join(' · ')
       : '';
@@ -1086,6 +1146,108 @@ export class DraftReviewPageComponent {
     source: () => this.draft()?.version,
     computation: () => new Set(),
   });
+
+  /** HU110: the professor's categories to choose from. */
+  protected readonly categories = computed((): readonly ItemCategory[] =>
+    this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
+  );
+
+  /**
+   * The categories of each question, by question id. Like the AI correction, the draft does not
+   * store them: a reload or another version of the draft starts over.
+   */
+  private readonly categoriesByQuestion = linkedSignal<
+    number | undefined,
+    ReadonlyMap<string, readonly number[]>
+  >({
+    source: () => this.draft()?.version,
+    computation: () => new Map(),
+  });
+
+  /** The categories every question to import has: the ones the menu for all shows as checked. */
+  protected readonly categoriesForAll = computed((): readonly number[] => {
+    const questions = this.importable();
+    return this.categories()
+      .map(category => category.id)
+      .filter(
+        id =>
+          questions.length > 0 &&
+          questions.every(question => this.categoriesOf(question.id).includes(id)),
+      );
+  });
+
+  protected readonly newCategoryName = signal('');
+  protected readonly categoryBusy = signal(false);
+  protected readonly categoryError = signal('');
+
+  protected categoriesOf(questionId: string): readonly number[] {
+    return this.categoriesByQuestion().get(questionId) ?? [];
+  }
+
+  /**
+   * Checks or unchecks a category in the rows given, which never go past what a question can hold.
+   * @param questionIds the rows
+   * @param change the category and whether it is checked
+   */
+  private applyCategory(questionIds: readonly string[], { id, checked }: CategoryToggle): void {
+    this.categoriesByQuestion.update(current => {
+      const next = new Map(current);
+      for (const questionId of questionIds) {
+        const own = next.get(questionId) ?? [];
+        if (!checked) {
+          next.set(
+            questionId,
+            own.filter(category => category !== id),
+          );
+        } else if (!own.includes(id) && own.length < MAX_CATEGORIES_PER_ITEM) {
+          next.set(questionId, [...own, id]);
+        }
+      }
+      return next;
+    });
+  }
+
+  protected toggleCategory(questionId: string, change: CategoryToggle): void {
+    this.applyCategory([questionId], change);
+  }
+
+  protected toggleForAll(change: CategoryToggle): void {
+    this.applyCategory(
+      this.importable().map(question => question.id),
+      change,
+    );
+  }
+
+  /**
+   * HU110: creates a category without leaving the page, already chosen where it was asked for.
+   * @param name the name of the category
+   * @param questionId the row it was created from; none is the menu for all
+   */
+  protected createCategory(name: string, questionId?: string): void {
+    this.categoryError.set('');
+    this.categoryBusy.set(true);
+    this.categoryService.create(name).subscribe({
+      next: created => {
+        this.categoryBusy.set(false);
+        this.newCategoryName.set('');
+        const change = { id: created.id, checked: true };
+        if (questionId) {
+          this.toggleCategory(questionId, change);
+        } else {
+          this.toggleForAll(change);
+        }
+        this.announcement.set(this.t('theoryBankUi.categories.created', { name: created.name }));
+      },
+      error: (error: unknown) => {
+        this.categoryBusy.set(false);
+        this.categoryError.set(
+          parseBackendError(this.i18n, error).fieldErrors['name'] ??
+            errorCodeMessage(error, this.i18n) ??
+            this.t('theoryBankUi.categories.saveFailed'),
+        );
+      },
+    });
+  }
 
   /**
    * Whether an open question is imported asking the AI correction: on unless the professor turned
@@ -1431,17 +1593,18 @@ export class DraftReviewPageComponent {
     from(questions)
       .pipe(
         concatMap(question => {
-          // The questions arrive without a category: the professor sorts them from the bank.
           const request = toImportedItem(question, generationRequestId, {
             courseCohortId,
+            categoryIds: this.categoriesOf(question.id),
             aiCorrection: courseHasAi && this.aiCorrectionOf(question.id),
           });
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request, courseCohortId).pipe(
-                map(({ created, outsideCourse }): ImportResult => ({
+                map(({ created, outsideCourse, categoriesApplied }): ImportResult => ({
                   position: question.position,
                   outcome: created ? 'created' : 'existing',
                   outsideCourse,
+                  categoriesNotApplied: categoriesApplied === false,
                 })),
                 catchError((error: unknown) =>
                   of<ImportResult>({

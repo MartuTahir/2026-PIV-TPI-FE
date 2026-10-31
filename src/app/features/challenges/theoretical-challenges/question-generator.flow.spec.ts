@@ -132,6 +132,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     try {
       // The regional format of the dates reads the settings of the platform, on its own.
       http.match(request => request.url.includes('system-settings'));
+      // The review asks for the categories as it opens; these scenarios choose none.
+      http.match(request => request.url.endsWith('/item-categories'));
       http.verify();
     } finally {
       vi.useRealTimers();
