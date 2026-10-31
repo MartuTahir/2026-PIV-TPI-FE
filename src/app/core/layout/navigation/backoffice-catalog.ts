@@ -77,7 +77,9 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'settings',
         labelKey: `${NAV}.settings`,
         route: '/admin/settings',
-        capability: 'manageSystemSettings',
+        // The screen serves both the SYS write and the organization Git grant; the page hides
+        // the sections each one may not change.
+        capability: 'openSystemSettings',
       },
       {
         id: 'legal-terms',

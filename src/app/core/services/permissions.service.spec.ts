@@ -132,6 +132,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readParameters',
     'manageParameters',
     'manageSystemSettings',
+    'openSystemSettings',
     'viewAlerts',
     'manageAlertThresholds',
     'viewPlatformKpis',
@@ -214,6 +215,92 @@ describe('PermissionsService · capability table', () => {
     expect(permissions.can('viewIaGovernanceAlerts')).toBe(false);
     expect(permissions.can('openBackoffice')).toBe(false);
     expect(permissions.can('readPlatformAccounts')).toBe(true);
+  });
+});
+
+describe('PermissionsService · organization Git integration', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows backoffice.git.write inside an organization, whatever the role', () => {
+    for (const role of ['ADMIN', 'GESTOR'] as const) {
+      expect(
+        permissionsFor(role, 'ready', ['backoffice.git.write']).can('manageOrganizationGit'),
+      ).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('stays closed without the code even for an ADMIN', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationGit')).toBe(false);
+  });
+
+  it('stays closed without an organization context or before the snapshot is ready', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.git.write'], null).can('manageOrganizationGit'),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'error', ['backoffice.git.write']).can('manageOrganizationGit'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · settings entry', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('opens the settings screen with either the SYS write or the organization Git grant', () => {
+    for (const code of ['backoffice.settings.write', 'backoffice.git.write']) {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can('openSystemSettings')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('keeps the settings screen closed without either code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('openSystemSettings')).toBe(false);
+  });
+
+  it('keeps the settings screen on the ADMIN role even with the Git code', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.git.write']).can('openSystemSettings'),
+    ).toBe(false);
+  });
+
+  it('keeps the capability scoped to an organization session', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.git.write'], null).can('openSystemSettings'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · Users platform git-link setting', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows users.platform-settings.write for a platform account', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write'], null).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(true);
+  });
+
+  it('stays closed inside an organization, even with the code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write']).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(false);
+  });
+
+  it('stays closed without the code or before the snapshot is ready', () => {
+    expect(permissionsFor('ADMIN', 'ready', [], null).can('managePlatformGitLinkSettings')).toBe(
+      false,
+    );
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'error', ['users.platform-settings.write'], null).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(false);
   });
 });
 
@@ -591,7 +678,6 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
-    ['readChallengePool', 'roadmap.challenge.read'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
@@ -620,6 +706,18 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
   ];
+
+  it('reads the challenge pool by role, because its code is not in the catalogue', () => {
+    // `roadmap.challenge.read` was dropped from the backend catalogue: a ready snapshot never
+    // grants it, so asking for the pool depended on a code nobody holds and no request left.
+    const admin = permissionsFor('ADMIN', 'ready', []);
+    expect(admin.can('readChallengePool')).toBe(true);
+  });
+
+  it('never lets a student read the challenge pool', () => {
+    const student = permissionsFor('STUDENT', 'ready', ['roadmap.graph.write']);
+    expect(student.can('readChallengePool')).toBe(false);
+  });
 
   for (const [capability, code] of MAPPED) {
     it(`${capability} follows ${code} once the snapshot is ready, whatever the role`, () => {

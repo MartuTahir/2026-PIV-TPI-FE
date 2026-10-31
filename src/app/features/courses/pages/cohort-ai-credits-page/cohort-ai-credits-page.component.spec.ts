@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, type ParamMap } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -9,6 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
@@ -17,6 +18,9 @@ import students from '../../testing/credits/professor-students.json';
 import student from '../../testing/credits/professor-student.json';
 import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
+@Component({ selector: 'app-course-ai-settings', template: '' })
+class SettingsStub {}
+
 describe('CohortAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CohortAiCreditsPageComponent>>;
   let http: HttpTestingController;
@@ -76,7 +80,12 @@ describe('CohortAiCreditsPageComponent', () => {
           useValue: { studentsRosterResource: (): typeof rosterResource => rosterResource },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(CohortAiCreditsPageComponent, {
+        remove: { imports: [CourseAiSettingsComponent] },
+        add: { imports: [SettingsStub] },
+      })
+      .compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
   });
@@ -140,6 +149,16 @@ describe('CohortAiCreditsPageComponent', () => {
       },
     };
   }
+  it('shows navigation and the disabled message without issuing credit requests', () => {
+    cohort.set({ id: summary.course_cohort_id, aiEnabled: false });
+    fixture.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(7);
+    expect(host.querySelector('app-course-ai-settings')).not.toBeNull();
+    expect(host.textContent).toContain('Este curso no tiene IA habilitada');
+    expect(http.match(() => true)).toEqual([]);
+  });
   it('retries a failed roster without rereading credits and restores its names', async () => {
     const loadedRoster = roster.value();
     roster.value.set(undefined);
@@ -261,8 +280,16 @@ describe('CohortAiCreditsPageComponent', () => {
       'Ayuda: Columnas de créditos por alumno',
     ]);
     const tabs = [...host.querySelectorAll<HTMLAnchorElement>('app-course-ai-section-nav a')];
-    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Consumo', 'Créditos']);
-    expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual([
+      'Proveedores LLM',
+      'Modelos LLM',
+      'Calibración',
+      'Rúbrica',
+      'Golden Set',
+      'Créditos',
+      'Consumo',
+    ]);
+    expect(tabs[5].getAttribute('aria-current')).toBe('page');
     // The student name is the only control that opens the detail (no row click).
     const link = [...host.querySelectorAll<HTMLAnchorElement>('a.student-link')].find(anchor =>
       anchor.textContent?.includes('Ana Pérez'),

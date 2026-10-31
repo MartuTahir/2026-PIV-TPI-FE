@@ -86,7 +86,7 @@ export const API = {
     `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
   adminTermsAudit: `${API_BASE}/api/users/admin/legal/terms-audit`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
-  adminGlobalGitIntegration: `${API_BASE}/api/backoffice/git-integrations/global-repository`,
+  adminOrganizationGitIntegration: `${API_BASE}/api/backoffice/git-integrations/organization-repository`,
   adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.

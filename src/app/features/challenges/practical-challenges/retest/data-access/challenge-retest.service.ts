@@ -1,0 +1,150 @@
+import { HttpContext } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { PRACTICAL_CHALLENGE_API_PATH } from '../../data-access/practical-challenges.service';
+
+import {
+  ConfirmRetestRequest,
+  CreateRetestRequest,
+  GradeReview,
+  RetestBatch,
+  RetestCandidatesResponse,
+} from './challenge-retest.models';
+
+/**
+ * Endpoint of the retest of a challenge.
+ * @param challengeId challenge identifier
+ * @returns the base endpoint of the retest routes of the challenge
+ */
+export const retestEndpoint = (challengeId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/challenges/${encodeURIComponent(challengeId)}`;
+
+/**
+ * Endpoint of the batches of a challenge.
+ * @param challengeId challenge identifier
+ * @returns the endpoint that asks for and lists the batches
+ */
+export const retestBatchesEndpoint = (challengeId: string): string =>
+  `${retestEndpoint(challengeId)}/retest-batches`;
+
+/**
+ * Endpoint that tells a student whether the grade of an attempt was revised.
+ * @param attemptId attempt identifier
+ * @returns the grade review endpoint
+ */
+export const gradeReviewEndpoint = (attemptId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(attemptId)}/grade-review`;
+
+/** Header the backend uses to answer the same batch to a repeated request. */
+export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
+
+/**
+ * Retest of the submitted attempts of a challenge after its professor changed the tests or the rubric (G05).
+ *
+ * Every call is an event-driven Observable: the screen decides when to read, so it can poll a running batch and
+ * stop. The backend answers the failures it explains (`409` a batch that is not ready, `404` a challenge that is
+ * not the caller's) and the screen shows them, so the generic error toast is skipped.
+ */
+@Injectable({ providedIn: 'root' })
+export class ChallengeRetestService {
+  private readonly httpService = inject(HttpGenericService);
+
+  /**
+   * Lists the submitted attempts of the challenge with what decides whether each can run again.
+   * @param challengeId challenge identifier
+   * @returns the attempts, oldest first
+   */
+  candidates(challengeId: string): Observable<RetestCandidatesResponse> {
+    return this.httpService.get<RetestCandidatesResponse>(
+      `${retestEndpoint(challengeId)}/retest-candidates`,
+      { context: this.ownErrors() },
+    );
+  }
+
+  /**
+   * Asks for a batch. A repeated call with the same key and body answers with the batch already created.
+   * @param challengeId challenge identifier
+   * @param request the attempts, the reason and what to do with the AI scores and the rubric
+   * @param idempotencyKey key of this intention, reused when the professor retries the same request
+   * @returns the batch that was queued, without its summary yet
+   */
+  request(
+    challengeId: string,
+    request: CreateRetestRequest,
+    idempotencyKey: string,
+  ): Observable<RetestBatch> {
+    return this.httpService.post<RetestBatch, CreateRetestRequest>(
+      retestBatchesEndpoint(challengeId),
+      request,
+      {
+        headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+        context: this.ownErrors(),
+      },
+    );
+  }
+
+  /**
+   * Reads a batch with its summary and the outcome of each attempt.
+   * @param challengeId challenge identifier
+   * @param batchId batch identifier
+   * @returns the batch
+   */
+  batch(challengeId: string, batchId: string): Observable<RetestBatch> {
+    return this.httpService.get<RetestBatch>(
+      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}`,
+      { context: this.ownErrors() },
+    );
+  }
+
+  /**
+   * Authorizes the spend of the AI evaluator for the attempts whose AI criteria must be scored again.
+   * @param challengeId challenge identifier
+   * @param batchId batch identifier
+   * @returns the batch with the state of each reinference
+   */
+  authorizeAi(challengeId: string, batchId: string): Observable<RetestBatch> {
+    return this.httpService.post<RetestBatch, Record<string, never>>(
+      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/authorize-ai`,
+      {},
+      { context: this.ownErrors() },
+    );
+  }
+
+  /**
+   * Confirms the batch once: every attempt with a new grade gets it as the next grade revision.
+   * @param challengeId challenge identifier
+   * @param batchId batch identifier
+   * @param request the attempts to leave out
+   * @returns the batch with the final state of each attempt
+   */
+  confirm(
+    challengeId: string,
+    batchId: string,
+    request: ConfirmRetestRequest,
+  ): Observable<RetestBatch> {
+    return this.httpService.post<RetestBatch, ConfirmRetestRequest>(
+      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/confirm`,
+      request,
+      { context: this.ownErrors() },
+    );
+  }
+
+  /**
+   * Tells a student, or the professor who teaches the attempt, whether the grade was revised by a retest.
+   * @param attemptId attempt identifier
+   * @returns whether, when, why and how many times; never who revised it
+   */
+  gradeReview(attemptId: string): Observable<GradeReview> {
+    return this.httpService.get<GradeReview>(gradeReviewEndpoint(attemptId), {
+      context: this.ownErrors(),
+    });
+  }
+
+  private ownErrors(): HttpContext {
+    return new HttpContext().set(SKIP_ERROR_TOAST, true);
+  }
+}

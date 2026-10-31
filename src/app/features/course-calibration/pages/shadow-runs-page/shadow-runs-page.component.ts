@@ -52,6 +52,7 @@ import {
   CourseRubricsService,
   IdempotencyKeys,
   mayRetry,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 
 const STATE_TONE: Record<ShadowState, Tone> = {
@@ -62,7 +63,7 @@ const STATE_TONE: Record<ShadowState, Tone> = {
 };
 
 /**
- * Shadow runs of a course (`/courses/:cohortId/settings/calibration/shadow-runs`).
+ * Shadow runs of a course (`/courses/:cohortId/ai-consumption/calibration/shadow-runs`).
  *
  * A candidate rubric grades the same cases as the active calibration (a Golden Set or a sample of
  * tutor conversations) without changing anything; the summary says how far apart they are and
@@ -100,7 +101,8 @@ export class ShadowRunsPageComponent {
   readonly canWrite = computed(() => this.facade.canWrite());
   readonly runs = this.shadow.runsResource(() => this.courseId());
   readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
-  readonly active = this.runsApi.activeResource(() => this.courseId());
+  /** A 404 is the "no active calibration" state the page explains. */
+  readonly active = this.runsApi.activeResource(() => this.courseId(), QUIET_WIRE);
   /** 404 means the course has no active calibration: nothing to compare with yet. */
   readonly noActive = computed(() => isNotFound(this.active.error()));
   readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());

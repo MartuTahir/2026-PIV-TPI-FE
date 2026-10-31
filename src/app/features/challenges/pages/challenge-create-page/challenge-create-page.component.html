@@ -92,26 +92,44 @@
           [hidePracticalFields]="isEditing()"
           [readOnly]="isReadOnly()"
           [titleError]="titleError()"
+          [titleFromNode]="
+            !isEditing() && !!authoringContext().nodeUnitId && !!authoringContext().title
+          "
           [descriptionError]="descriptionError()"
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"
-        />
-        @if (pendingType(); as replacement) {
-          <generic-callout tone="warning" [title]="'technologySelector.typeReplace.title' | t">
-            <p>
-              {{ 'technologySelector.typeReplace.body' | t: { type: typeLabel(replacement) } }}
-            </p>
-            <generic-button
-              action
-              variant="secondary"
-              size="sm"
-              type="button"
-              (click)="confirmTypeReplacement()"
+        >
+          @if (pendingType(); as replacement) {
+            <generic-callout
+              technology-confirmation
+              role="alert"
+              tone="warning"
+              [title]="'technologySelector.typeReplace.title' | t"
             >
-              {{ 'technologySelector.typeReplace.confirm' | t: { type: typeLabel(replacement) } }}
-            </generic-button>
-          </generic-callout>
-        }
+              <p>
+                {{ 'technologySelector.typeReplace.body' | t: { type: typeLabel(replacement) } }}
+              </p>
+              <generic-button
+                action
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="confirmTypeReplacement()"
+              >
+                {{ 'technologySelector.typeReplace.confirm' | t: { type: typeLabel(replacement) } }}
+              </generic-button>
+              <generic-button
+                action
+                variant="ghost"
+                size="sm"
+                type="button"
+                (click)="cancelTypeReplacement()"
+              >
+                {{ 'technologySelector.typeReplace.cancel' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+        </app-challenge-definition-card>
         @if (needsPracticalPreparation() && !teaching.loading() && !practicalDestination()) {
           <p class="create-blocked" role="alert">
             @if (teaching.error() || !teaching.enabled()) {
@@ -175,6 +193,21 @@
         </generic-button>
       }
     }
+    @if (titleCheckPending()) {
+      <p class="create-blocked" role="status">
+        {{
+          (ownChallengesResource.error()
+            ? 'challengeForm.titleCheck.failed'
+            : 'challengeForm.titleCheck.loading'
+          ) | t
+        }}
+      </p>
+      @if (ownChallengesResource.error()) {
+        <generic-button type="button" variant="ghost" size="sm" (click)="retryTitleCheck()">
+          {{ 'teacherCatalog.retry' | t }}
+        </generic-button>
+      }
+    }
     <button
       genericButton
       variant="ghost"
@@ -205,7 +238,7 @@
         class="btn btn-primary"
         type="button"
         data-testid="submit-challenge"
-        [disabled]="submitting()"
+        [disabled]="submitting() || titleBlocksCreate()"
         (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
       >
         {{

@@ -1,12 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -68,12 +70,11 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
-        @if (requestError()) {
-          <generic-callout tone="danger" [title]="'courses.professorAssignment.errorTitle' | t">
-            <p>{{ requestError() }}</p>
+        @if (loadError()) {
+          <generic-callout tone="danger" [title]="'courses.professorAssignment.loadErrorTitle' | t">
+            <p>{{ loadError() }}</p>
           </generic-callout>
         }
-
         <generic-table
           [columns]="candidateColumns()"
           [rows]="candidateRows()"
@@ -131,6 +132,17 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
           [value]="selectedRol()"
           (valueChange)="onRolChange($event)"
         />
+
+        <!-- Next to the buttons: the list above scrolls, and a failed assignment must stay in view. -->
+        @if (requestError()) {
+          <generic-callout
+            #requestErrorCallout
+            tone="danger"
+            [title]="'courses.professorAssignment.errorTitle' | t"
+          >
+            <p>{{ requestError() }}</p>
+          </generic-callout>
+        }
 
         <div class="actions">
           <generic-button
@@ -195,6 +207,9 @@ export class ProfessorAssignmentModalComponent {
   readonly candidates = input.required<ProfessorCandidate[]>();
   readonly submitting = input(false);
   readonly requestError = input('');
+  private readonly requestErrorCallout = viewChild('requestErrorCallout', { read: ElementRef });
+  /** Why the list of professors could not be loaded; separate from a failed assignment. */
+  readonly loadError = input('');
 
   /**
    * Ids of users already assigned as professors of the course cohort.
@@ -232,6 +247,12 @@ export class ProfessorAssignmentModalComponent {
   readonly selectedUserIds = signal<Set<string>>(new Set());
 
   constructor() {
+    // The drawer may not fit the table and the buttons: bring a failed assignment into view.
+    effect(() => {
+      const callout = this.requestErrorCallout()?.nativeElement as HTMLElement | undefined;
+      callout?.scrollIntoView?.({ block: 'nearest' });
+    });
+
     effect(() => {
       const initial = this.selectedIds();
       if (initial && initial.length > 0) {

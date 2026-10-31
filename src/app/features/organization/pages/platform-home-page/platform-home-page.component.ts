@@ -1,57 +1,45 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericContentCard,
+  GenericConfirmModal,
+  GenericDropdown,
   GenericEmptyState,
-  GenericPagination,
+  GenericFilterChips,
+  GenericSearchField,
   GenericSkeleton,
-  GenericViewToggle,
-  ViewMode,
+  GenericTable,
+  GenericTableCell,
+} from '@2026-p4-fe/ui';
+import type {
+  GenericMenuItem,
+  GenericFilterChipOption,
+  GenericTableColumn,
+  GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { latched } from '../../data-access/latched-permission';
 import { platformOrganizationErrorKind } from '../../data-access/platform-organizations.errors';
-import { PlatformOrganizationStatus } from '../../data-access/platform-organizations.models';
+import {
+  PlatformOrganization,
+  PlatformOrganizationStatus,
+} from '../../data-access/platform-organizations.models';
+import { isIncomplete } from '../../data-access/read-all-items';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
 
-const PAGE_SIZE_OPTIONS = [10, 20];
-const VIEW_PREFERENCE_KEY = 'tpi.view.organization.platform-organizations';
+/** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
+const PAGE_SIZE = 10;
 
-function readViewPreference(): ViewMode {
-  try {
-    const saved = globalThis.localStorage?.getItem(VIEW_PREFERENCE_KEY);
-    return saved === 'cards' || saved === 'list' ? saved : 'list';
-  } catch {
-    return 'list';
-  }
-}
-
-function writeViewPreference(mode: ViewMode): void {
-  try {
-    globalThis.localStorage?.setItem(VIEW_PREFERENCE_KEY, mode);
-  } catch {
-    // The view remains usable when the browser blocks local preferences.
-  }
-}
-
-/**
- * Platform organization directory. It defaults to the dense list view and remembers the user's
- * cards/list preference without storing authentication or invitation data.
- */
+/** Platform organization directory: a sortable table with a row menu and server-side paging. */
 @Component({
   selector: 'app-platform-home-page',
   standalone: true,
@@ -60,11 +48,16 @@ function writeViewPreference(mode: ViewMode): void {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericContentCard,
+    GenericConfirmModal,
+    GenericDropdown,
     GenericEmptyState,
-    GenericPagination,
+    GenericSearchField,
+    GenericFilterChips,
     GenericSkeleton,
-    GenericViewToggle,
+    GenericTable,
+    GenericTableCell,
+    LocalDateTimePipe,
+    PageComponent,
     RouterLink,
     TPipe,
   ],
@@ -74,54 +67,180 @@ function writeViewPreference(mode: ViewMode): void {
 })
 export class PlatformHomePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
   private readonly organizations = inject(PlatformOrganizationsService);
   protected readonly permissions = inject(PermissionsService);
 
-  readonly pageIndex = signal(0);
-  readonly pageSize = signal(20);
-  readonly view = signal<ViewMode>(readViewPreference());
-  readonly skeletonCards = [0, 1, 2, 3, 4, 5];
-  readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
-  readonly pageHeading = viewChild<ElementRef<HTMLHeadingElement>>('listHeading');
+  readonly pageSize = PAGE_SIZE;
+  readonly suspendTarget = signal<PlatformOrganization | null>(null);
+  readonly suspendConfirmationOpen = signal(false);
+  readonly mutatingId = signal<string | null>(null);
 
-  protected readonly canRead = computed(() => this.permissions.can('readPlatformOrganizations'));
-  protected readonly canCreate = computed(() => this.permissions.can('createPlatformOrganization'));
-  protected readonly page = this.organizations.page(() =>
-    this.canRead() ? { page: this.pageIndex(), size: this.pageSize() } : undefined,
+  protected readonly canRead = latched(() => this.permissions.can('readPlatformOrganizations'));
+  protected readonly canCreate = latched(() => this.permissions.can('createPlatformOrganization'));
+  protected readonly canSuspend = latched(() =>
+    this.permissions.can('suspendPlatformOrganization'),
   );
+  /** Editing branding is written with the same permission as creation. */
+  protected readonly canEdit = this.canCreate;
+  protected readonly page = this.organizations.all(() => this.canRead());
   protected readonly items = computed(() => this.page.value()?.items ?? []);
-  protected readonly totalItems = computed(() => this.page.value()?.totalElements ?? 0);
-  protected readonly totalPages = computed(() => this.page.value()?.totalPages ?? 0);
-  protected readonly pageSummary = computed(() => {
-    const total = this.totalItems();
-    const from = total === 0 ? 0 : this.pageIndex() * this.pageSize() + 1;
-    const to = Math.min(this.pageIndex() * this.pageSize() + this.items().length, total);
-    return this.i18n.t('common.pagination.summary', {
-      from,
-      to,
-      total,
-      noun: this.i18n.t('organization.platform.noun'),
-    });
+  /** More rows exist than the screen could read: it says so instead of showing a partial list as whole. */
+  protected readonly incomplete = computed(() => isIncomplete(this.page.value()));
+  protected readonly incompleteDescription = computed(() =>
+    this.i18n.t('organization.platform.incompleteDescription', {
+      shown: this.items().length,
+      total: this.page.value()?.totalElements ?? 0,
+    }),
+  );
+  protected readonly query = signal('');
+  protected readonly statusFilter = signal<string[]>([]);
+  protected readonly statusOptions = computed<GenericFilterChipOption[]>(() => [
+    { value: 'ACTIVE', label: this.i18n.t('organization.platform.filters.active') },
+    { value: 'SUSPENDED', label: this.i18n.t('organization.platform.filters.suspended') },
+  ]);
+  /** Search and status filter run here, over every row read: the API filters nothing. */
+  private readonly visibleItems = computed(() => {
+    const text = this.query().trim().toLowerCase();
+    const status = this.statusFilter();
+    return this.items().filter(
+      organization =>
+        (status.length === 0 || status.includes(organization.status)) &&
+        (!text || (organization.name + ' ' + organization.slug).toLowerCase().includes(text)),
+    );
   });
 
-  protected onViewChange(mode: ViewMode): void {
-    this.view.set(mode);
-    writeViewPreference(mode);
+  protected readonly columns = computed<GenericTableColumn[]>(() => [
+    {
+      key: 'name',
+      header: this.i18n.t('organization.platform.table.organization'),
+      sortable: true,
+    },
+    {
+      key: 'status',
+      header: this.i18n.t('organization.platform.table.status'),
+      sortable: true,
+    },
+    {
+      key: 'createdAt',
+      header: this.i18n.t('organization.platform.table.createdAt'),
+      sortable: true,
+      priority: 'secondary',
+    },
+    {
+      key: 'actions',
+      header: this.i18n.t('organization.permissions.table.actions'),
+      align: 'right',
+    },
+  ]);
+  protected readonly rows = computed<GenericTableRow[]>(() =>
+    this.visibleItems().map(organization => ({
+      id: organization.id,
+      name: organization.name,
+      slug: organization.slug,
+      status: this.statusLabel(organization.status),
+      active: organization.status === 'ACTIVE',
+      createdAt: organization.createdAt,
+      actions: '',
+    })),
+  );
+
+  protected organizationFromRow(row: GenericTableRow): PlatformOrganization | null {
+    const id = row['id'];
+    return this.items().find(organization => organization.id === id) ?? null;
   }
 
-  protected setPage(page: number): void {
-    this.pageIndex.set(page);
-    this.pageHeading()?.nativeElement.focus();
+  protected menuItems(organization: PlatformOrganization): GenericMenuItem[] {
+    const items: GenericMenuItem[] = [
+      { id: 'view', label: this.i18n.t('organization.platform.viewDetails') },
+    ];
+    if (this.canEdit()) {
+      items.push({ id: 'edit', label: this.i18n.t('organization.platform.detail.edit') });
+    }
+    if (this.canSuspend()) {
+      const active = organization.status === 'ACTIVE';
+      items.push({
+        id: 'status',
+        label: this.i18n.t(
+          active ? 'organization.platform.suspendAction' : 'organization.platform.reactivateAction',
+        ),
+        danger: active,
+        disabled: this.mutatingId() !== null,
+      });
+    }
+    return items;
   }
 
-  protected setPageSize(size: number): void {
-    if (!PAGE_SIZE_OPTIONS.includes(size)) return;
-    this.pageSize.set(size);
-    this.pageIndex.set(0);
+  protected menuLabel(organization: PlatformOrganization): string {
+    return this.i18n.t('organization.permissions.view.actionsFor', { name: organization.name });
   }
 
-  protected statusTone(status: PlatformOrganizationStatus): 'success' | 'neutral' {
-    return status === 'ACTIVE' ? 'success' : 'neutral';
+  protected runMenu(organization: PlatformOrganization, item: GenericMenuItem): void {
+    if (item.id === 'status') {
+      this.requestStatusChange(organization);
+      return;
+    }
+    void this.router.navigate(['/platform/organizations', organization.id], {
+      queryParams: item.id === 'edit' ? { edit: '1' } : {},
+    });
+  }
+
+  /** Suspending revokes every session of the organization, so it asks first. */
+  protected requestStatusChange(organization: PlatformOrganization): void {
+    if (organization.status !== 'ACTIVE') {
+      this.changeStatus(organization);
+      return;
+    }
+    this.suspendTarget.set(organization);
+    this.suspendConfirmationOpen.set(true);
+  }
+
+  protected confirmSuspend(): void {
+    const organization = this.suspendTarget();
+    this.suspendConfirmationOpen.set(false);
+    this.suspendTarget.set(null);
+    if (organization) this.changeStatus(organization);
+  }
+
+  protected readonly suspendTitle = computed(() =>
+    this.i18n.t('organization.platform.suspendConfirmTitle', {
+      name: this.suspendTarget()?.name ?? '',
+    }),
+  );
+
+  private changeStatus(organization: PlatformOrganization): void {
+    if (this.mutatingId() !== null || !this.canSuspend()) return;
+    const active = organization.status === 'ACTIVE';
+    this.mutatingId.set(organization.id);
+    const request = active
+      ? this.organizations.suspend(organization.id)
+      : this.organizations.reactivate(organization.id);
+    request.subscribe({
+      next: () => {
+        this.mutatingId.set(null);
+        this.toast.success(
+          this.i18n.t(
+            active
+              ? 'organization.platform.suspendSuccess'
+              : 'organization.platform.reactivateSuccess',
+          ),
+        );
+        this.page.reload();
+      },
+      error: (error: unknown) => {
+        this.mutatingId.set(null);
+        this.toast.error(
+          this.i18n.t(
+            this.errorKind(error) === 'forbidden'
+              ? 'organization.platform.forbiddenDescription'
+              : active
+                ? 'organization.platform.suspendError'
+                : 'organization.platform.reactivateError',
+          ),
+        );
+      },
+    });
   }
 
   protected statusLabel(status: PlatformOrganizationStatus): string {
@@ -136,11 +255,16 @@ export class PlatformHomePageComponent {
     return platformOrganizationErrorKind(error);
   }
 
-  protected retry(): void {
-    this.page.reload();
+  protected readonly hasFilters = computed(
+    () => this.query().trim() !== '' || this.statusFilter().length > 0,
+  );
+
+  protected clearFilters(): void {
+    this.query.set('');
+    this.statusFilter.set([]);
   }
 
-  protected goToFirstPage(): void {
-    this.setPage(0);
+  protected retry(): void {
+    this.page.reload();
   }
 }

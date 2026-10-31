@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 
 import {
+  GenericCallout,
+  GenericButton,
   GenericCarousel,
   GenericCarouselOption,
   GenericSegmented,
@@ -21,6 +23,7 @@ import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
+import { ChallengeType as PracticalChallengeType } from '../../practical-challenges/data-access/practical-challenges.models';
 import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyCompositionSummaryComponent } from '../../practical-challenges/ui/technology-composition-summary/technology-composition-summary.component';
 import { TechnologySelectorComponent } from '../../practical-challenges/ui/technology-selector/technology-selector.component';
@@ -29,6 +32,8 @@ import { TechnologySelectorComponent } from '../../practical-challenges/ui/techn
   selector: 'app-challenge-definition-card',
   standalone: true,
   imports: [
+    GenericCallout,
+    GenericButton,
     GenericCarousel,
     GenericSegmented,
     GenericSelect,
@@ -74,6 +79,8 @@ export class ChallengeDefinitionCardComponent {
   readonly hidePracticalFields = input(false);
   readonly readOnly = input(false);
   readonly titleError = input('');
+  /** Selects the hint for a title inherited from a roadmap node. */
+  readonly titleFromNode = input(false);
   readonly descriptionError = input('');
   readonly typeError = input('');
   readonly difficultyError = input('');
@@ -120,6 +127,53 @@ export class ChallengeDefinitionCardComponent {
   });
 
   readonly formatHidden = signal(false);
+  readonly pendingSql = signal<string | null>(null);
+
+  onTechnologyToggled(id: string, checked: boolean): void {
+    const option = this.selection.options().find(entry => entry.id === id);
+    if (checked && option?.kind === 'neutral' && this.opensStandaloneSql()) {
+      if (this.selection.selection().length > 0) this.pendingSql.set(id);
+      else this.applyStandaloneSql(id);
+      return;
+    }
+    this.pendingSql.set(null);
+    this.selection.toggle(id, checked);
+    if (!checked) this.dropPersistenceWithoutJava();
+  }
+
+  confirmSql(): void {
+    const id = this.pendingSql();
+    if (!id) return;
+    this.pendingSql.set(null);
+    this.applyStandaloneSql(id);
+  }
+
+  /** Whether ticking SQL starts a SQL-only exercise instead of the database of a Java project. */
+  private opensStandaloneSql(): boolean {
+    return (
+      !this.selection.singleTechnology() &&
+      this.practicalType() !== String(PracticalChallengeType.SqlQuery)
+    );
+  }
+
+  /** SQL on its own replaces whatever was ticked. */
+  private applyStandaloneSql(id: string): void {
+    this.selection.replace([]);
+    this.selection.toggle(id, true);
+  }
+
+  /** H2 only lives inside a Java app: unticking the last Java takes it out too. */
+  private dropPersistenceWithoutJava(): void {
+    const options = this.selection.options();
+    const picked = this.selection.selection();
+    const hasJava = options.some(o => o.language === 'JAVA' && picked.includes(o.id));
+    const h2 = options.find(o => o.kind === 'persistence' && picked.includes(o.id));
+    if (!hasJava && h2) this.selection.toggle(h2.id, false);
+  }
+
+  cancelSql(): void {
+    this.pendingSql.set(null);
+  }
   onModeChange(mode: string, editor: ChallengeRichTextFieldComponent): void {
     const nextMode = mode as 'rich' | 'manual';
     this.mode.set(nextMode);

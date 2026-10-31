@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { I18nPort } from '../../../core/i18n';
 import {
   ApiError,
@@ -143,22 +144,28 @@ export class RosterUploadService {
       return throwError(() => new Error('Falta el identificador del curso.'));
     }
     const endpoint = MANUAL_ENROLLMENT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
-    return this.httpService
-      .post<RawStudentRosterEntryDto, ManualEnrollmentRequest>(endpoint, payload)
-      .pipe(
-        map(() => addedResult()),
-        catchError(error => {
-          if (isDuplicateError(error)) {
-            return of(duplicateResult());
-          }
-          return throwError(
-            () =>
-              new RosterUploadError(
-                rosterUploadErrorMessage(error, this.i18n, 'courses.rosterErrors.addStudent'),
-              ),
-          );
-        }),
-      );
+    return (
+      this.httpService
+        // The upload modal and the import page show every failure (and a duplicate is not one),
+        // so no global toast.
+        .post<RawStudentRosterEntryDto, ManualEnrollmentRequest>(endpoint, payload, {
+          context: skipErrorToast(),
+        })
+        .pipe(
+          map(() => addedResult()),
+          catchError(error => {
+            if (isDuplicateError(error)) {
+              return of(duplicateResult());
+            }
+            return throwError(
+              () =>
+                new RosterUploadError(
+                  rosterUploadErrorMessage(error, this.i18n, 'courses.rosterErrors.addStudent'),
+                ),
+            );
+          }),
+        )
+    );
   }
 
   /**
@@ -177,16 +184,19 @@ export class RosterUploadService {
     const endpoint = CSV_IMPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const formData = new FormData();
     formData.append('file', file, file.name);
-    return this.httpService.post<RawStudentRosterUploadSummaryDto>(endpoint, formData).pipe(
-      map(raw => normalizeCsvImportResult(raw)),
-      catchError(error =>
-        throwError(
-          () =>
-            new RosterUploadError(
-              rosterUploadErrorMessage(error, this.i18n, 'courses.rosterErrors.processCsv'),
-            ),
+    // The upload modal and the import page show the failure, so no global toast.
+    return this.httpService
+      .post<RawStudentRosterUploadSummaryDto>(endpoint, formData, { context: skipErrorToast() })
+      .pipe(
+        map(raw => normalizeCsvImportResult(raw)),
+        catchError(error =>
+          throwError(
+            () =>
+              new RosterUploadError(
+                rosterUploadErrorMessage(error, this.i18n, 'courses.rosterErrors.processCsv'),
+              ),
+          ),
         ),
-      ),
-    );
+      );
   }
 }

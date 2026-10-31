@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
@@ -136,9 +137,9 @@ describe('cohortDashboardGuard', () => {
     expect(await resolve(routeOf('cohort-123'))).toBe(true);
   });
 
-  it('cohortDashboardGuard_membershipFailsToResolve_goesToAccessDenied', async () => {
+  it('cohortDashboardGuard_membershipRefused_goesToAccessDenied', async () => {
     // GIVEN
-    membershipService.response = throwError(() => new Error('403 Forbidden'));
+    membershipService.response = throwError(() => new HttpErrorResponse({ status: 403 }));
 
     // WHEN
     const result = await resolve(routeOf('cohort-123'));
@@ -146,6 +147,18 @@ describe('cohortDashboardGuard', () => {
     // THEN
     expect(result).toBe(router.redirect);
     expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
+  });
+
+  it('cohortDashboardGuard_membershipReadFails_goesToTheGeneralTab', async () => {
+    // GIVEN
+    membershipService.response = throwError(() => new HttpErrorResponse({ status: 503 }));
+
+    // WHEN
+    const result = await resolve(routeOf('cohort-123'));
+
+    // THEN
+    expect(result).toBe(router.redirect);
+    expect(router.lastParsedUrl).toBe('/courses/cohort-123/general');
   });
 
   it('cohortDashboardGuard_membershipAlreadyCachedForTheCohort_addsNoRequest', async () => {

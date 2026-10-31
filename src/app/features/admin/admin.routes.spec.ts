@@ -16,6 +16,7 @@ import {
   SUB_SCREENS,
   matchScreen,
 } from '../../core/layout/navigation/backoffice-catalog';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { AUTHENTICATED_SHELL_ROUTE } from '../../core/routing/authenticated-shell.routes';
 import { Role } from '../../core/models/auth.model';
 import { Capability } from '../../core/services/permissions.service';
@@ -246,6 +247,22 @@ describe('ADMIN_ROUTES', () => {
     expect(historyIndex).toBeLessThan(parametersIndex);
   });
 
+  it('asks before leaving a golden set case with unsaved changes', () => {
+    const caseRoute = BACKOFFICE_ROUTES.find(
+      route => route.path === 'llm/golden-set/cases/:versionId/cases/:caseId',
+    );
+
+    expect(caseRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
+  it('asks before leaving a rubric template with unsaved changes', () => {
+    const editorRoute = BACKOFFICE_ROUTES.find(
+      route => route.path === 'llm/golden-set/rubric-templates/:id',
+    );
+
+    expect(editorRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('redirects unknown sub-routes to the root admin path', () => {
     const wildcardRoute = BACKOFFICE_ROUTES.find(route => route.path === '**');
     expect(wildcardRoute).toBeDefined();
@@ -459,6 +476,27 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
+    it('lets an ADMIN holding only backoffice.git.write into settings', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.git.write']);
+
+      expect(runCanMatch('settings')).toEqual([true]);
+    });
+
+    it('lets an ADMIN holding only backoffice.settings.write into settings', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.settings.write']);
+
+      expect(runCanMatch('settings')).toEqual([true]);
+    });
+
+    it('keeps settings closed without the SYS write or the Git grant', () => {
+      signInWithPermissions(['ADMIN'], []);
+
+      const [result] = runCanMatch('settings');
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+
     // The panel checks the same reports permission as its endpoint; T02 handles cohort membership.
     for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
       it(`lets an ADMIN into "${path}"`, () => {
@@ -632,7 +670,7 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
 /** Routes whose `canMatch` guard must stay pinned (05-N3, guard specs). */
 const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
   { path: 'users/new', capability: 'createUsers' },
-  { path: 'settings', capability: 'manageSystemSettings' },
+  { path: 'settings', capability: 'openSystemSettings' },
   { path: 'parameters', capability: 'readParameters' },
   { path: 'parameters/:key/history', capability: 'readParameters' },
   { path: 'llm/providers', capability: 'viewAiProviders' },

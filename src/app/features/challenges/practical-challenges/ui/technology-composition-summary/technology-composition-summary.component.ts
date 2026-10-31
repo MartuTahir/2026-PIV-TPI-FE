@@ -44,6 +44,7 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
       >
         @switch (state()) {
           @case ('idle') {
+            <p class="title">{{ 'technologySelector.summary.resolved' | t }}</p>
             <p class="muted">{{ 'technologySelector.summary.idle' | t }}</p>
           }
           @case ('loading') {
@@ -135,6 +136,12 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
       gap: 0.5rem;
       overflow-wrap: anywhere;
     }
+    .summary {
+      padding: var(--space-3);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-md);
+      background: var(--tpi-surface-2);
+    }
     .answers {
       display: flex;
       flex-wrap: wrap;
@@ -161,6 +168,10 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
+      padding: var(--space-1) var(--space-2);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-md);
+      background: var(--tpi-surface);
     }
     .name {
       font-weight: 600;
@@ -180,6 +191,8 @@ export class TechnologyCompositionSummaryComponent {
   readonly asksFunction = input(false);
   /** The function the author chose; the backend's own answer shows while there is none. */
   readonly chosenFunction = input<ExecutionFunction | null>(null);
+  /** An inline challenge is solved in the browser, never run: each component says so instead of its role. */
+  readonly inline = input(false);
 
   readonly functionChosen = output<ExecutionFunction>();
   /** A catalog technology the author picked to answer a question (the backend that hosts a pick). */
@@ -223,6 +236,7 @@ export class TechnologyCompositionSummaryComponent {
 
   protected roleLabel(role: string): string {
     this.i18n.lang();
+    if (this.inline()) return this.i18n.t('technologySelector.role.INLINE');
     const key = `technologySelector.role.${role}`;
     return this.i18n.has(key) ? this.i18n.t(key) : role;
   }

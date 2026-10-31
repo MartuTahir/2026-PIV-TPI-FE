@@ -4,7 +4,9 @@
   min-width: 0;
 }
 
+/* The containing block of the stretched title link, so a click anywhere opens the detail. */
 generic-card {
+  position: relative;
   display: grid;
   height: 100%;
   border-radius: var(--radius-card);
@@ -46,11 +48,53 @@ generic-card {
   align-items: center;
 }
 
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Same tinted tile as the auction lot (ui/auction-card). */
+.chest-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  background: color-mix(in srgb, var(--accent-primary-fill) 14%, var(--bg-surface-alt));
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.identity-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .chest-title-link {
   display: block;
   min-width: 0;
   text-decoration: none;
   color: inherit;
+}
+
+/* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
+.chest-title-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.chest-title-link:focus-visible {
+  outline: none;
+}
+
+.chest-title-link:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .chest-title {
@@ -82,21 +126,27 @@ generic-card {
   color: var(--text-secondary);
 }
 
+/* Price and prizes side by side, each in its own tile like the auction figures. */
 .card-body {
-  display: flex;
-  gap: var(--space-4);
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--space-2) 0;
-  border-top: var(--border-width) solid var(--color-line);
-  border-bottom: var(--border-width) solid var(--color-line);
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
   min-width: 0;
 }
 
 .metric {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  align-content: start;
   gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-alt);
+  border-radius: var(--radius-control);
+}
+
+.metric dd {
+  margin: 0;
 }
 
 .metric-label {
@@ -109,15 +159,29 @@ generic-card {
   align-items: center;
   gap: var(--space-1);
   color: var(--color-gold);
-  font-size: var(--fs-ui);
+  font-size: var(--fs-lead);
 }
 
 .prizes-value {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1) var(--space-2);
   font-size: var(--fs-small);
   color: var(--text-primary);
+}
+
+.prize-icons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.more-prizes {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 700;
 }
 
 .card-footer {
@@ -130,6 +194,8 @@ generic-card {
 
 /* Up to four actions, like goal-card: they wrap instead of squeezing the labels. */
 .card-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
