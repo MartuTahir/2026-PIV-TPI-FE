@@ -14,6 +14,14 @@ const SIGNAL_KEYS: Readonly<Record<string, string>> = {
   PASTE_AFTER_FOCUS_LOSS: 'pasteAfterFocusLoss',
   SUDDEN_COMPLETION: 'suddenCompletion',
   TYPING_PACE_EXCEEDED: 'typingPaceExceeded',
+  EGRESS_TO_WATCHED_HOST: 'egressToWatchedHost',
+  LARGE_INSERTION: 'largeInsertion',
+  CUMULATIVE_EXTERNAL_PASTE: 'cumulativeExternalPaste',
+  SHARED_EXTERNAL_PASTE: 'sharedExternalPaste',
+  SHARED_DEVICE: 'sharedDevice',
+  LINEAR_AUTHORSHIP: 'linearAuthorship',
+  FIRST_RUN_SUCCESS: 'firstRunSuccess',
+  RETURN_THEN_BURST: 'returnThenBurst',
 };
 
 /**
@@ -28,7 +36,6 @@ const CODE_CATEGORIES: Readonly<Record<string, EvidenceSignalCategory>> = {
   IMAGE_DIGEST_MISMATCH: 'EVIDENCE_INTEGRITY',
   UNEXPLAINED_GAP: 'TECHNICAL_NOTE',
   CLOCK_SKEW: 'TECHNICAL_NOTE',
-  DEVICE_CHANGED: 'TECHNICAL_NOTE',
   EGRESS_BLOCKED: 'TECHNICAL_NOTE',
 };
 

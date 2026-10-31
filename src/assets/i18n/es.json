@@ -2016,6 +2016,46 @@
             "why": "Un ritmo sostenido tan alto sugiere que el texto no se está tipeando sino insertando.",
             "limit": "Un alumno muy rápido o el autocompletado pueden acercarse a ese ritmo. Mirá el contenido antes de concluir."
           },
+          "egressToWatchedHost": {
+            "what": "El entorno bloqueó un intento de conexión a un sitio de asistentes de IA o de publicación de código.",
+            "why": "Muestra que el programa intentó llegar a un sitio donde se puede conseguir ayuda externa.",
+            "limit": "Un intento bloqueado no es una consulta hecha: no se envió ni se recibió nada. Muchos programas intentan conectarse solos."
+          },
+          "largeInsertion": {
+            "what": "Un bloque grande de texto entró a un archivo sin el atajo de pegar: por ejemplo, arrastrado o pegado desde el menú.",
+            "why": "Los pegados con el atajo se registran aparte. Un bloque que entra por otra vía merece una mirada, porque no se explica con lo que se tipeó ni con un pegado registrado.",
+            "limit": "Arrastrar texto entre archivos propios o usar un comando del editor también lo genera. El texto no se guarda: solo su tamaño y una huella."
+          },
+          "cumulativeExternalPaste": {
+            "what": "Sumando todos los pegados y bloques insertados desde afuera del editor, el intento trae una cantidad grande de texto.",
+            "why": "Varios pegados chicos pasan desapercibidos de a uno. La suma muestra cuánto del trabajo vino de otro lugar.",
+            "limit": "Material propio, apuntes permitidos o fragmentos de la consigna también suman. No dice de dónde vino el texto."
+          },
+          "sharedExternalPaste": {
+            "what": "Otro alumno del mismo desafío y curso pegó, desde afuera del editor, exactamente el mismo texto.",
+            "why": "Dos personas que pegan el mismo bloque pueden haberlo sacado de la misma fuente.",
+            "limit": "No dice quién copió de quién. El texto puede venir de una fuente común, como la consigna o un material de la cátedra."
+          },
+          "sharedDevice": {
+            "what": "La clave del equipo con la que se firmó este intento también aparece en otro alumno del mismo desafío y curso.",
+            "why": "Sirve para saber que dos intentos se hicieron desde la misma instalación.",
+            "limit": "Dos alumnos pueden compartir una computadora de forma legítima. Que la clave sea distinta no prueba nada, porque se puede borrar."
+          },
+          "linearAuthorship": {
+            "what": "El intento agregó mucho código y casi no borró ni reescribió nada.",
+            "why": "Quien escribe una solución suele corregir y borrar en el camino; una escritura sin retrocesos puede venir de código ya escrito.",
+            "limit": "Es una heurística sin calibrar con intentos reales. Quien planifica la solución en papel también escribe de corrido."
+          },
+          "firstRunSuccess": {
+            "what": "Se escribió una cantidad grande de código antes de la primera ejecución, y esa ejecución terminó bien.",
+            "why": "Lo habitual es probar, fallar y corregir. Acertar de entrada con mucho código puede venir de una solución ya hecha.",
+            "limit": "Es una heurística sin calibrar. Se pudo probar en otra herramienta o razonar el código con cuidado."
+          },
+          "returnThenBurst": {
+            "what": "Al volver a la aplicación tras una ausencia larga, el alumno escribió mucho texto en poco tiempo sin pegar nada.",
+            "why": "Puede indicar que el código se preparó afuera y se tipeó de memoria al volver.",
+            "limit": "Es una heurística sin calibrar. Escribir rápido después de pensar o de una pausa es normal."
+          },
           "unexplainedDiffLines": {
             "what": "Una entrega trajo líneas de código que ninguna edición registrada en el editor explica.",
             "why": "El código pudo escribirse fuera de la aplicación y subirse sin pasar por el editor.",
@@ -2049,7 +2089,7 @@
           "deviceChanged": {
             "what": "El intento continuó desde otra instalación de la aplicación.",
             "why": "Sirve para saber que parte de los registros viene de otro equipo.",
-            "limit": "Reinstalar o cambiar de computadora es normal. No es una señal de copia."
+            "limit": "Reinstalar o cambiar de computadora es normal. Por sí solo no prueba que otra persona haya trabajado."
           },
           "egressBlocked": {
             "what": "El entorno bloqueó un intento de conexión a un sitio no permitido.",
@@ -2068,6 +2108,14 @@
           "pasteAfterFocusLoss": "Estuvo {{ absence }} s fuera de la aplicación y pegó {{ chars }} caracteres {{ after }} s después de volver.",
           "suddenCompletion": "Se agregaron {{ chars }} caracteres de una vez en {{ file }}.",
           "typingPaceExceeded": "{{ chars }} caracteres en {{ edits }} ediciones: {{ rate }} por minuto (el límite considerado es {{ max }}).",
+          "egressToWatchedHost": "{{ count }} intentos de conexión a {{ host }}.",
+          "largeInsertion": "Entraron {{ chars }} caracteres en {{ file }}.",
+          "cumulativeExternalPaste": "{{ total }} caracteres en {{ events }} pegados o inserciones.",
+          "sharedExternalPaste": "Pegó {{ chars }} caracteres; el mismo texto aparece en {{ others }} intento(s) más del curso.",
+          "sharedDevice": "El mismo equipo aparece en {{ others }} intento(s) más del curso.",
+          "linearAuthorship": "{{ added }} caracteres agregados y {{ removed }} borrados.",
+          "firstRunSuccess": "{{ added }} caracteres escritos antes de la primera ejecución.",
+          "returnThenBurst": "{{ chars }} caracteres en {{ window }} s tras una ausencia de {{ absence }} s.",
           "unexplainedDiffLines": "{{ added }} líneas agregadas y {{ removed }} eliminadas sin una edición que las explique.",
           "pushWithoutTelemetry": "No hubo actividad registrada en los {{ minutes }} min previos a la entrega.",
           "egressBlocked": "{{ count }} intentos de conexión a {{ host }}."
@@ -2086,6 +2134,14 @@
           "pasteAfterFocusLoss": "Pegado grande al volver de otra aplicación",
           "suddenCompletion": "Código agregado de golpe",
           "typingPaceExceeded": "Ritmo de escritura no humano",
+          "egressToWatchedHost": "Conexión bloqueada a un sitio de IA o de código",
+          "largeInsertion": "Bloque grande insertado sin el atajo de pegar",
+          "cumulativeExternalPaste": "Mucho texto pegado desde afuera en total",
+          "sharedExternalPaste": "Mismo texto pegado por otro alumno del curso",
+          "sharedDevice": "Mismo equipo usado por otro alumno del curso",
+          "linearAuthorship": "Mucho código agregado y casi nada borrado",
+          "firstRunSuccess": "Mucho código y la primera ejecución sale bien",
+          "returnThenBurst": "Tanda de escritura al volver de una ausencia larga",
           "unknown": "Otra señal para revisar"
         }
       },
@@ -2372,6 +2428,14 @@
         "gapVerdict": {
           "name": "Revisión de un período incompleto",
           "help": "Se registró una revisión del hueco. El contexto anterior y posterior no demuestra qué ocurrió dentro ni prueba una causa."
+        },
+        "editorInsertion": {
+          "name": "Texto insertado sin el atajo de pegar",
+          "help": "El agente informó que un bloque grande de texto entró a un archivo sin el atajo de pegar (por ejemplo, arrastrado). Solo se registran el tamaño y una huella: el texto no se guarda. Por sí solo no identifica el origen del texto ni demuestra un uso indebido."
+        },
+        "gitFetch": {
+          "name": "Descarga de Git",
+          "help": "El proxy de Git registró que el entorno descargó cambios del repositorio. Es actividad técnica habitual y por sí sola no indica ayuda externa."
         }
       },
       "values": {
@@ -2563,7 +2627,15 @@
         "externalPaste": "Se pegó un bloque grande que no venía del editor.",
         "pasteAfterFocusLoss": "Se pegó un bloque grande al volver de otra aplicación.",
         "suddenCompletion": "Se agregó mucho código de golpe sin un pegado que lo explique.",
-        "typingPaceExceeded": "Se escribió más rápido de lo que una persona puede tipear."
+        "typingPaceExceeded": "Se escribió más rápido de lo que una persona puede tipear.",
+        "egressToWatchedHost": "Se bloquearon intentos de conexión a un sitio de IA o de código.",
+        "largeInsertion": "Entró un bloque grande de texto sin usar el atajo de pegar.",
+        "cumulativeExternalPaste": "Entre todos los pegados desde afuera suman mucho texto.",
+        "sharedExternalPaste": "Otro alumno del curso pegó el mismo texto desde afuera.",
+        "sharedDevice": "Otro alumno del curso trabajó desde el mismo equipo.",
+        "linearAuthorship": "Se agregó mucho código sin borrar casi nada.",
+        "firstRunSuccess": "Mucho código escrito y la primera ejecución pasa sin fallos.",
+        "returnThenBurst": "Escribió mucho de corrido, sin pegar, al volver de una ausencia larga."
       }
     },
     "gaps": {

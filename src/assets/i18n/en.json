@@ -2016,6 +2016,46 @@
             "why": "A sustained pace that high suggests the text is not being typed but inserted.",
             "limit": "A very fast typist or autocomplete can approach that pace. Check the content before concluding."
           },
+          "egressToWatchedHost": {
+            "what": "The environment blocked a connection attempt to an AI assistant or code-publishing site.",
+            "why": "It shows the program tried to reach a site where outside help can be found.",
+            "limit": "A blocked attempt is not a query made: nothing was sent or received. Many programs try to connect on their own."
+          },
+          "largeInsertion": {
+            "what": "A large block of text entered a file without the paste shortcut: for example dragged in or pasted from the menu.",
+            "why": "Pastes made with the shortcut are recorded separately. A block that enters another way deserves a look, because neither typing nor a recorded paste explains it.",
+            "limit": "Dragging text between your own files or running an editor command also produces it. The text is not stored: only its size and a fingerprint."
+          },
+          "cumulativeExternalPaste": {
+            "what": "Adding up every paste and block inserted from outside the editor, the attempt brings a large amount of text.",
+            "why": "Several small pastes go unnoticed one by one. The total shows how much of the work came from elsewhere.",
+            "limit": "Your own material, allowed notes or pieces of the statement add up too. It does not say where the text came from."
+          },
+          "sharedExternalPaste": {
+            "what": "Another student of the same challenge and course pasted exactly the same text from outside the editor.",
+            "why": "Two people pasting the same block may have taken it from the same source.",
+            "limit": "It does not say who copied from whom. The text may come from a common source, such as the statement or course material."
+          },
+          "sharedDevice": {
+            "what": "The device key that signed this attempt also appears in another student of the same challenge and course.",
+            "why": "It shows that two attempts were made from the same installation.",
+            "limit": "Two students can legitimately share a computer. A different key proves nothing, because the key can be deleted."
+          },
+          "linearAuthorship": {
+            "what": "The attempt added a lot of code and hardly deleted or rewrote anything.",
+            "why": "Whoever writes a solution usually corrects and deletes along the way; writing straight through can come from code already written.",
+            "limit": "This is a heuristic not yet calibrated with real attempts. Someone who plans the solution on paper also writes straight through."
+          },
+          "firstRunSuccess": {
+            "what": "A large amount of code was written before the first run, and that run finished well.",
+            "why": "The usual pattern is to try, fail and fix. Getting a lot of code right on the first try can come from a ready-made solution.",
+            "limit": "This is a heuristic not yet calibrated. The code may have been tested in another tool or reasoned through carefully."
+          },
+          "returnThenBurst": {
+            "what": "After coming back to the app from a long absence, the student typed a lot of text in a short time without pasting anything.",
+            "why": "It may indicate the code was prepared elsewhere and typed from memory on return.",
+            "limit": "This is a heuristic not yet calibrated. Typing fast after thinking or a break is normal."
+          },
           "unexplainedDiffLines": {
             "what": "A submission brought lines of code that no edit recorded in the editor explains.",
             "why": "The code may have been written outside the application and uploaded without going through the editor.",
@@ -2049,7 +2089,7 @@
           "deviceChanged": {
             "what": "The attempt continued from another installation of the application.",
             "why": "It tells you part of the records comes from another computer.",
-            "limit": "Reinstalling or switching computers is normal. It is not a sign of copying."
+            "limit": "Reinstalling or changing computers is normal. On its own it does not prove that someone else worked."
           },
           "egressBlocked": {
             "what": "The environment blocked a connection attempt to a site that is not allowed.",
@@ -2068,6 +2108,14 @@
           "pasteAfterFocusLoss": "Was out of the application for {{ absence }} s and pasted {{ chars }} characters {{ after }} s after returning.",
           "suddenCompletion": "{{ chars }} characters were added at once in {{ file }}.",
           "typingPaceExceeded": "{{ chars }} characters in {{ edits }} edits: {{ rate }} per minute (the limit considered is {{ max }}).",
+          "egressToWatchedHost": "{{ count }} connection attempts to {{ host }}.",
+          "largeInsertion": "{{ chars }} characters entered {{ file }}.",
+          "cumulativeExternalPaste": "{{ total }} characters in {{ events }} pastes or insertions.",
+          "sharedExternalPaste": "Pasted {{ chars }} characters; the same text appears in {{ others }} more attempt(s) of the course.",
+          "sharedDevice": "The same device appears in {{ others }} more attempt(s) of the course.",
+          "linearAuthorship": "{{ added }} characters added and {{ removed }} deleted.",
+          "firstRunSuccess": "{{ added }} characters written before the first run.",
+          "returnThenBurst": "{{ chars }} characters in {{ window }} s after an absence of {{ absence }} s.",
           "unexplainedDiffLines": "{{ added }} lines added and {{ removed }} removed with no edit that explains them.",
           "pushWithoutTelemetry": "There was no recorded activity in the {{ minutes }} min before the submission.",
           "egressBlocked": "{{ count }} connection attempts to {{ host }}."
@@ -2086,6 +2134,14 @@
           "pasteAfterFocusLoss": "Large paste after returning from another application",
           "suddenCompletion": "Code added all at once",
           "typingPaceExceeded": "Non-human writing pace",
+          "egressToWatchedHost": "Connection blocked to an AI or code site",
+          "largeInsertion": "Large block inserted without the paste shortcut",
+          "cumulativeExternalPaste": "A lot of text pasted from outside in total",
+          "sharedExternalPaste": "Same text pasted by another student of the course",
+          "sharedDevice": "Same device used by another student of the course",
+          "linearAuthorship": "A lot of code added and almost nothing deleted",
+          "firstRunSuccess": "A lot of code and the first run succeeds",
+          "returnThenBurst": "Burst of writing after a long absence",
           "unknown": "Other review signal"
         }
       },
@@ -2372,6 +2428,14 @@
         "gapVerdict": {
           "name": "Incomplete period review",
           "help": "A gap review was recorded. Surrounding context does not establish what occurred inside it or prove a cause."
+        },
+        "editorInsertion": {
+          "name": "Text inserted without the paste shortcut",
+          "help": "The agent reported that a large block of text entered a file without the paste shortcut (for example, dragged in). Only the size and a fingerprint are recorded: the text is not stored. On its own it does not identify where the text came from or prove misuse."
+        },
+        "gitFetch": {
+          "name": "Git fetch",
+          "help": "The Git proxy recorded that the environment fetched changes from the repository. It is ordinary technical activity and on its own does not indicate outside help."
         }
       },
       "values": {
@@ -2563,7 +2627,15 @@
         "externalPaste": "A large block that did not come from the editor was pasted.",
         "pasteAfterFocusLoss": "A large block was pasted after returning from another application.",
         "suddenCompletion": "A lot of code was added at once with no paste to explain it.",
-        "typingPaceExceeded": "Code was written faster than a person can type."
+        "typingPaceExceeded": "Code was written faster than a person can type.",
+        "egressToWatchedHost": "Connection attempts to an AI or code site were blocked.",
+        "largeInsertion": "A large block of text entered without using the paste shortcut.",
+        "cumulativeExternalPaste": "All the pastes from outside add up to a lot of text.",
+        "sharedExternalPaste": "Another student of the course pasted the same text from outside.",
+        "sharedDevice": "Another student of the course worked from the same device.",
+        "linearAuthorship": "A lot of code was added with almost nothing deleted.",
+        "firstRunSuccess": "A lot of code written and the first run passes without failures.",
+        "returnThenBurst": "Typed a lot straight through, without pasting, after a long absence."
       }
     },
     "gaps": {
