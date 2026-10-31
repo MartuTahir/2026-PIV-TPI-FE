@@ -707,8 +707,17 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
     );
 
     expect(text()).toContain('Emparejamiento');
-    expect(text()).toContain('Pila → LIFO');
-    expect(text()).toContain('Cola → FIFO');
+    const rows = [...host().querySelectorAll('.pair')];
+    expect(rows.map(row => row.querySelector('.pair-left')?.textContent?.trim())).toEqual([
+      'Pila',
+      'Cola',
+    ]);
+    expect(rows.map(row => row.querySelector('.pair-right')?.textContent?.trim())).toEqual([
+      'LIFO',
+      'FIFO',
+    ]);
+    // The arrow is decoration: the relation between both sides is also said in words.
+    expect(rows[0].querySelector('.visually-hidden')?.textContent).toContain('se empareja con');
   });
 
   it('ORDERING shows the items in the right order as an ordered list', () => {
@@ -727,16 +736,25 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
       }),
     );
 
-    expect(text()).toContain('Apilar y ___ son básicas.');
-    expect(text()).toContain('Espacio 1');
+    const passage = host().querySelector('.passage');
+    expect(passage?.textContent).toContain('Apilar y');
+    expect(passage?.textContent).toContain('son básicas.');
+    expect(passage?.textContent).not.toContain('___');
+    expect(passage?.querySelectorAll('.gap-mark')).toHaveLength(1);
+    expect(passage?.querySelector('.gap-mark .visually-hidden')?.textContent).toContain(
+      'Espacio 1',
+    );
+    expect(host().querySelector('.gap-title')?.textContent).toContain('Espacio 1');
+    expect(host().querySelectorAll('li.correct')).toHaveLength(1);
     expect(host().querySelector('li.correct')?.textContent).toContain('desapilar');
-    expect(host().querySelector('li.correct')?.textContent).toContain('(correcta)');
+    expect(host().querySelector('li.correct')?.textContent).toContain('Correcta');
   });
 
   it('NUMERIC says the value and that it is exact without a margin', () => {
     render(material({ type: 'NUMERIC', expectedValue: 2, tolerance: 0 }));
 
-    expect(text()).toContain('Valor esperado: 2');
+    expect(host().querySelector('.stat-label')?.textContent).toContain('Valor esperado');
+    expect(host().querySelector('.stat-value')?.textContent?.trim()).toBe('2');
     expect(text()).toContain('Valor exacto, sin margen');
   });
 
@@ -752,11 +770,29 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
       }),
     );
 
+    expect(host().querySelectorAll('.passage .gap-mark')).toHaveLength(2);
+    expect(host().querySelector('.passage')?.textContent).not.toContain('___');
     expect(text()).toContain('Respuesta corta · Puntos: 1');
     expect(text()).toContain('redimensiona');
     expect(text()).toContain('Numérica · Puntos: 1.5');
     expect(text()).toContain('Margen: ± 0.05');
     expect(text()).toContain('Total de puntos: 2.5');
+  });
+
+  it('numbers every gap of the text, even one the question has no fields for', () => {
+    render(
+      material({
+        type: 'MISSING_WORD',
+        text: 'Uno ___ dos ___ tres.',
+        gaps: [{ options: ['a', 'b'], correctIndex: 0 }],
+      }),
+    );
+
+    const marks = [...host().querySelectorAll('.passage .gap-mark')];
+    expect(marks.map(mark => mark.querySelector('[aria-hidden]')?.textContent?.trim())).toEqual([
+      '1',
+      '2',
+    ]);
   });
 
   it('a failed question without its fields still renders', () => {

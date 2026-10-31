@@ -316,7 +316,7 @@ export const splitClozeText = (text: string): string[] => text.split(CLOZE_BLANK
  * `null_answer`, `_id` and `__init__` stay plain text. Only the editor reads this
  * pattern: the student and the service always get the canonical {@link CLOZE_BLANK}.
  */
-const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
+export const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
 
 /**
  * Number of blanks in a text as the professor typed it: each run of underscores
