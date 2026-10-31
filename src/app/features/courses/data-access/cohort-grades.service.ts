@@ -1,4 +1,4 @@
-import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable, ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
@@ -18,6 +18,7 @@ import {
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../core/models';
+import { httpStatusOf } from '../../../core/models/problem-details.model';
 import {
   COHORT_PARTICIPANTS_ENDPOINT,
   CohortParticipant,
@@ -156,10 +157,9 @@ export class CohortGradesService {
       .get<ApiResponse<GradebookRoadmapDto>>(endpoint, { context: this.quiet() })
       .pipe(
         map(response => gradebookColumns(response.data)),
+        // The interceptor rethrows a problem answer as an `ApiError`: read the status from either.
         catchError((error: unknown) =>
-          error instanceof HttpErrorResponse && error.status === 404
-            ? of([])
-            : throwError(() => error),
+          httpStatusOf(error) === 404 ? of([]) : throwError(() => error),
         ),
       );
   }

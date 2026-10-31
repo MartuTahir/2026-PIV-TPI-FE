@@ -1,9 +1,17 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpContext } from '@angular/common/http';
 import { of } from 'rxjs';
-import { Mock, describe, expect, it, vi } from 'vitest';
+import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+
+beforeEach(() =>
+  TestBed.configureTestingModule({
+    providers: [{ provide: CohortContextFacade, useValue: { cohort: () => null } }],
+  }),
+);
 import {
   ManualCorrectionService,
   PENDING_BY_CONTENT_PATH,
@@ -32,6 +40,20 @@ const serviceWithPost = (): { service: ManualCorrectionService; postSpy: Mock } 
 };
 
 describe('manual correction endpoints (HU36)', () => {
+  it('filtra la cola y su conteo por cohorte', () => {
+    TestBed.overrideProvider(CohortContextFacade, {
+      useValue: { cohort: () => ({ id: 'cohort-1' }) },
+    });
+    const resource = vi.fn((_request?: () => { url: string }) => ({ reload: vi.fn() }));
+    TestBed.configureTestingModule({
+      providers: [ManualCorrectionService, { provide: HttpGenericService, useValue: { resource } }],
+    });
+    TestBed.inject(ManualCorrectionService);
+    expect(resource.mock.calls[0]?.[0]?.().url).toContain('cohortId=cohort-1');
+    expect(resource.mock.calls[1]?.[0]?.().url).toBe(
+      `${PENDING_BY_CONTENT_PATH}?cohortId=cohort-1`,
+    );
+  });
   it('reads the queue and the counts from the professor-only paths', () => {
     expect(PENDING_CORRECTIONS_PATH).toBe('/theoretical-challenge/corrections/pending');
     expect(PENDING_BY_CONTENT_PATH).toBe('/theoretical-challenge/corrections/pending/count');
@@ -231,7 +253,12 @@ describe('ManualCorrectionService.history (HU34)', () => {
     let result: unknown;
     service.history('c-1').subscribe(res => (result = res));
 
-    expect(getSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1/history');
+    expect(getSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1/history',
+      expect.anything(),
+    );
+    const options = getSpy.mock.calls[0][1] as { context: HttpContext };
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(historyEntries);
   });
 });

@@ -13,14 +13,34 @@ export interface AuditErrorView {
  * Maps a failed `GET /backoffice/audit` to a message for the ADMIN.
  *
  * The Backoffice answers 400 for an invalid filter, 401 without a valid session and 403 without
- * the ADMIN role. It serves the history itself, so a 502 or 503 comes from the Gateway when the
+ * the ADMIN role, and 404 when the request carries no organization. It serves the history itself, so a 502 or 503 comes from the Gateway when the
  * Backoffice cannot answer. A 401 is not redirected here: the session flow of the app owns that.
  *
  * Only the status is read. The text of the answer is never shown: the Backoffice writes it in
  * English for its logs, and it may name internal fields or services.
  */
 export function describeAuditError(error: unknown, i18n: I18nPort): AuditErrorView {
-  const t = (key: string): string => i18n.t(`admin.backoffice.audit.errors.${key}`);
+  return describeByStatus(error, i18n, 'admin.backoffice.audit.errors');
+}
+
+/**
+ * Maps a failed `GET /api/users/admin/audit` to a message for the ADMIN. The statuses and the
+ * rules are the ones of {@link describeAuditError}; the wording is the users service's, because
+ * this tab is not served by the Backoffice and its 403 is about another permission.
+ */
+export function describeUsersAuditError(error: unknown, i18n: I18nPort): AuditErrorView {
+  return describeByStatus(error, i18n, 'admin.backoffice.audit.users.errors');
+}
+
+/**
+ * Reads the status of the failure and words it with the texts under `prefix`.
+ *
+ * @param error the failure
+ * @param i18n translations
+ * @param prefix i18n key that holds the eight texts (`invalidFilter`... `generic`)
+ */
+function describeByStatus(error: unknown, i18n: I18nPort, prefix: string): AuditErrorView {
+  const t = (key: string): string => i18n.t(`${prefix}.${key}`);
   switch (backofficeErrorStatus(error)) {
     case 400:
       return {
@@ -35,6 +55,11 @@ export function describeAuditError(error: unknown, i18n: I18nPort): AuditErrorVi
     case 403:
       return {
         message: t('forbidden'),
+        retryable: false,
+      };
+    case 404:
+      return {
+        message: t('notFound'),
         retryable: false,
       };
     case 0:

@@ -94,14 +94,16 @@ describe('BottomNavComponent', () => {
       expect(moreButton()?.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('closes the panel with Escape and returns the focus to the more button', () => {
+    it('closes the panel with Escape and returns the focus to the more button', async () => {
       document.body.appendChild(host);
+      host.style.display = 'block';
       moreButton()?.click();
       fixture.detectChanges();
       moreLinks()[0].focus();
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
+      await fixture.whenStable();
 
       expect(moreLinks()).toHaveLength(0);
       expect(document.activeElement).toBe(moreButton());
@@ -121,6 +123,56 @@ describe('BottomNavComponent', () => {
       fixture.detectChanges();
       expect(moreLinks()).toHaveLength(0);
       host.remove();
+    });
+  });
+
+  describe('with more primary items than the bar fits', () => {
+    const MANY: readonly NavItem[] = [
+      'dashboard',
+      'courses',
+      'marketplace',
+      'ranking',
+      'chat',
+      'notifications',
+      'admin',
+    ].map(name => ({
+      path: `/${name}`,
+      labelKey: `navbar.items.${name}`,
+      icon: 'home',
+    })) as unknown as readonly NavItem[];
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('items', MANY);
+      fixture.detectChanges();
+    });
+
+    it('keeps four tabs and moves the rest behind "more", so no label is cut to fit', () => {
+      expect(links().map(link => link.getAttribute('href'))).toEqual([
+        '/dashboard',
+        '/courses',
+        '/marketplace',
+        '/ranking',
+      ]);
+
+      host.querySelector<HTMLButtonElement>('button.item')?.click();
+      fixture.detectChanges();
+
+      expect(
+        Array.from(host.querySelectorAll('a.more-link')).map(link => link.getAttribute('href')),
+      ).toEqual(['/chat', '/notifications', '/admin']);
+    });
+
+    it('puts the moved items before the secondary ones', () => {
+      fixture.componentRef.setInput('secondary', [
+        { path: '/profile', labelKey: 'navbar.items.profile', icon: 'user' },
+      ]);
+      fixture.detectChanges();
+      host.querySelector<HTMLButtonElement>('button.item')?.click();
+      fixture.detectChanges();
+
+      expect(
+        Array.from(host.querySelectorAll('a.more-link')).map(link => link.getAttribute('href')),
+      ).toEqual(['/chat', '/notifications', '/admin', '/profile']);
     });
   });
 

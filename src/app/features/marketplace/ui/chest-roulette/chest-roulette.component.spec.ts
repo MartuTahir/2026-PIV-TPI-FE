@@ -1,0 +1,158 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ChestStudentPrize, OrderChestReward } from '../../data-access/chest.models';
+import {
+  ChestRouletteComponent,
+  ROULETTE_TILES,
+  ROULETTE_WINNER_INDEX,
+} from './chest-roulette.component';
+
+describe('ChestRouletteComponent', () => {
+  let fixture: ComponentFixture<ChestRouletteComponent>;
+  let component: ChestRouletteComponent;
+
+  const mockPrizes: readonly ChestStudentPrize[] = [
+    {
+      prizeId: 1,
+      rewardKind: 'ITEM',
+      rarity: 'COMMON',
+      itemType: 'SHIELD',
+      name: 'Escudo de Bronce',
+    },
+    {
+      prizeId: 2,
+      rewardKind: 'ITEM',
+      rarity: 'EPIC',
+      itemType: 'BOOST_XP',
+      name: 'Poción Mayor',
+    },
+  ];
+
+  const mockWinner: OrderChestReward = {
+    rewardId: 99,
+    chestId: 10,
+    chestName: 'Cofre',
+    rewardName: 'Espada Legendaria',
+    rarity: 'LEGENDARY',
+    itemType: 'SHIELD',
+    itemValue: 500,
+    iconShape: 3,
+    iconVariant: 'gold',
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ChestRouletteComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ChestRouletteComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('prizes', mockPrizes);
+    fixture.detectChanges();
+  });
+
+  it('generates a full strip of tiles on initialization', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const tiles = root.querySelectorAll('li.tile');
+    expect(tiles.length).toBe(ROULETTE_TILES);
+  });
+
+  it('places the drawn prize at the winner index when round is triggered', () => {
+    fixture.componentRef.setInput('round', { winner: mockWinner, nonce: 1 });
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const tiles = root.querySelectorAll('li.tile');
+    const winnerTile = tiles[ROULETTE_WINNER_INDEX];
+    expect(winnerTile.textContent).toContain('Espada Legendaria');
+    expect(winnerTile.classList.contains('rarity-legendary')).toBe(true);
+  });
+
+  it('loops the strip while the draw is pending and stops looping when the round arrives', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const roulette = root.querySelector('.roulette')!;
+
+    fixture.componentRef.setInput('waiting', true);
+    fixture.detectChanges();
+    expect(roulette.classList.contains('looping')).toBe(true);
+
+    fixture.componentRef.setInput('waiting', false);
+    fixture.componentRef.setInput('round', { winner: mockWinner, nonce: 4 });
+    fixture.detectChanges();
+    expect(roulette.classList.contains('looping')).toBe(false);
+    expect(roulette.classList.contains('spinning')).toBe(true);
+  });
+
+  it('stops looping without a result when the draw fails', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('waiting', true);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('waiting', false);
+    fixture.detectChanges();
+
+    expect(root.querySelector('.roulette')!.classList.contains('looping')).toBe(false);
+  });
+
+  it('skips animation and immediately resolves when prefers-reduced-motion is active', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    let stoppedPrize: OrderChestReward | ChestStudentPrize | null = null;
+    component.stopped.subscribe(prize => {
+      stoppedPrize = prize;
+    });
+
+    fixture.componentRef.setInput('round', { winner: mockWinner, nonce: 2 });
+    fixture.detectChanges();
+
+    expect<OrderChestReward | ChestStudentPrize | null>(stoppedPrize).toEqual(mockWinner);
+
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it('emits stopped event and resets spinning state on finish', () => {
+    let stoppedPrize: OrderChestReward | ChestStudentPrize | null = null;
+    component.stopped.subscribe(prize => {
+      stoppedPrize = prize;
+    });
+
+    fixture.componentRef.setInput('round', { winner: mockWinner, nonce: 3 });
+    fixture.detectChanges();
+
+    // Trigger transitionend on the strip
+    const root = fixture.nativeElement as HTMLElement;
+    const strip = root.querySelector('ol.strip')!;
+    strip.dispatchEvent(new Event('transitionend'));
+
+    expect<OrderChestReward | ChestStudentPrize | null>(stoppedPrize).toEqual(mockWinner);
+  });
+
+  it('keeps the winner on the strip when the same prizes are reloaded after the spin', () => {
+    fixture.componentRef.setInput('round', { winner: mockWinner, nonce: 5 });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector('ol.strip')!.dispatchEvent(new Event('transitionend'));
+    fixture.componentRef.setInput('round', null);
+    fixture.detectChanges();
+
+    // The chests reload after a win and bring the same prizes in a new array.
+    fixture.componentRef.setInput(
+      'prizes',
+      mockPrizes.map(prize => ({ ...prize })),
+    );
+    fixture.detectChanges();
+
+    const tiles = root.querySelectorAll('li.tile');
+    expect(tiles[ROULETTE_WINNER_INDEX].textContent).toContain('Espada Legendaria');
+  });
+});

@@ -8,6 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericInput, GenericRadioGroup, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
 
@@ -35,7 +38,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
   const service = {
-    pending: { value: pending, isLoading, error },
+    pending: { value: pending, hasValue: () => pending() !== undefined, isLoading, error },
     count: { value: signal(undefined) },
     resolve: vi.fn(),
     reload: vi.fn(),
@@ -48,6 +51,8 @@ describe('AppealQueuePageComponent (HU122)', () => {
     pending.set(items);
     fixture = TestBed.createComponent(AppealQueuePageComponent);
     fixture.detectChanges();
+    // Leaves out the reload of the visit, so each test sees only the ones of its resolutions.
+    service.reload.mockClear();
   };
   const choose = (value: string): void => {
     (
@@ -81,8 +86,23 @@ describe('AppealQueuePageComponent (HU122)', () => {
     isLoading.set(false);
     error.set(undefined);
     TestBed.configureTestingModule({
-      providers: [provideSpanishI18n(), { provide: AppealQueueService, useValue: service }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: AppealQueueService, useValue: service },
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
+      ],
     });
+  });
+
+  it('oculta la resolución al GESTOR', () => {
+    TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+    render([pendingAppeal()]);
+    expect(host().querySelector('form.resolution')).toBeNull();
   });
 
   it('shows the question, the answer, the appealed grade in the scale and the reason', () => {
@@ -96,18 +116,28 @@ describe('AppealQueuePageComponent (HU122)', () => {
     expect(text()).toContain('1 apelación pendiente');
   });
 
-  it('narrows the inbox to one content when it is embedded with a contentId', () => {
+  it('narrows the inbox to the contents of every version when it is embedded with contentIds', () => {
     pending.set([
       pendingAppeal({ appealId: 'ap-here', contentId: 'content-1' }),
+      pendingAppeal({ appealId: 'ap-old-version', contentId: 'content-0' }),
       pendingAppeal({ appealId: 'ap-elsewhere', contentId: 'content-9' }),
     ]);
     fixture = TestBed.createComponent(AppealQueuePageComponent);
-    fixture.componentRef.setInput('contentId', 'content-1');
+    fixture.componentRef.setInput('contentIds', ['content-0', 'content-1']);
     fixture.detectChanges();
 
     expect(host().querySelector('[data-appeal="ap-here"]')).not.toBeNull();
+    expect(host().querySelector('[data-appeal="ap-old-version"]')).not.toBeNull();
     expect(host().querySelector('[data-appeal="ap-elsewhere"]')).toBeNull();
-    expect(text()).toContain('1 apelación pendiente');
+    expect(text()).toContain('2 apelaciones pendientes');
+  });
+
+  it('reads the list again on every visit, since it outlives the page', () => {
+    service.reload.mockClear();
+    pending.set([]);
+    TestBed.createComponent(AppealQueuePageComponent);
+
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('never shows who appealed, even if the response carried it', () => {

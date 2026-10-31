@@ -41,12 +41,24 @@ export const GROUPS: readonly BackofficeGroup[] = [
     labelKey: 'admin.backoffice.groups.accounts',
     icon: 'users',
     sections: [
-      { id: 'users', labelKey: `${NAV}.users`, route: '/admin/users', capability: 'manageUsers' },
+      { id: 'users', labelKey: `${NAV}.users`, route: '/admin/users', capability: 'readUsers' },
       {
         id: 'whitelist',
         labelKey: `${NAV}.whitelist`,
         route: '/admin/whitelist',
         capability: 'manageWhitelist',
+      },
+      {
+        id: 'organization',
+        labelKey: `${NAV}.organization`,
+        route: '/admin/organization',
+        capability: 'readOrganizationEmailDomains',
+      },
+      {
+        id: 'permissions',
+        labelKey: `${NAV}.permissions`,
+        route: '/admin/permissions',
+        capability: 'readOrganizationPacks',
       },
     ],
   },
@@ -59,13 +71,15 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'parameters',
         labelKey: `${NAV}.parameters`,
         route: '/admin/parameters',
-        capability: 'editGlobalConfig',
+        capability: 'readParameters',
       },
       {
         id: 'settings',
         labelKey: `${NAV}.settings`,
         route: '/admin/settings',
-        capability: 'editGlobalConfig',
+        // The screen serves both the SYS write and the organization Git grant; the page hides
+        // the sections each one may not change.
+        capability: 'openSystemSettings',
       },
       {
         id: 'legal-terms',
@@ -84,20 +98,26 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'providers',
         labelKey: `${NAV}.providers`,
         route: '/admin/llm/providers',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiProviders',
       },
       {
         id: 'models',
         labelKey: `${NAV}.models`,
         route: '/admin/llm/models',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiModels',
+      },
+      {
+        id: 'golden-set-cases',
+        labelKey: 'admin.backoffice.screens.goldenSetCases',
+        route: '/admin/llm/golden-set/cases',
+        capability: 'viewInstitutionalGoldenSet',
       },
       {
         id: 'calibration',
         labelKey: `${NAV}.calibration`,
         route: '/admin/llm/golden-set/profile',
         match: '/admin/llm/golden-set',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiCalibration',
       },
     ],
   },
@@ -112,43 +132,43 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'ai-summary',
         labelKey: `${NAV}.aiSummary`,
         route: '/admin/ai-consumption',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiConsumption',
       },
       {
         id: 'ai-providers',
         labelKey: `${NAV}.aiProviders`,
         route: '/admin/ai-consumption/providers',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiConsumption',
       },
       {
         id: 'ai-domains',
         labelKey: `${NAV}.aiDomains`,
         route: '/admin/ai-consumption/domains',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiConsumption',
       },
       {
         id: 'ai-timeseries',
         labelKey: `${NAV}.aiTimeseries`,
         route: '/admin/ai-consumption/timeseries',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiConsumption',
       },
       {
         id: 'ai-users',
         labelKey: `${NAV}.aiUsers`,
         route: '/admin/ai-consumption/users',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiConsumption',
       },
       {
         id: 'ai-credits',
         labelKey: `${NAV}.aiCredits`,
         route: '/admin/ai-consumption/credits',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiConsumption',
       },
       {
         id: 'ai-systems',
         labelKey: `${NAV}.aiSystems`,
         route: '/admin/ai-consumption/systems',
-        capability: 'editGlobalConfig',
+        capability: 'viewAiConsumption',
       },
     ],
   },
@@ -161,7 +181,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'alerts',
         labelKey: `${NAV}.alerts`,
         route: '/admin/alerts',
-        capability: 'editGlobalConfig',
+        capability: 'manageAlertThresholds',
       },
       {
         // Outside the Backoffice shell (it is also the professor's console): the prefix keeps the
@@ -176,19 +196,21 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'ingestion',
         labelKey: `${NAV}.ingestion`,
         route: '/admin/ingestion',
-        capability: 'editGlobalConfig',
+        capability: 'followSourcesFreshness',
       },
       {
         id: 'teacher-panel',
         labelKey: `${NAV}.teacherPanel`,
         route: '/admin/reports/teacher',
-        capability: 'viewTeacherPanel',
+        // The panel of one course or the one of every course together: the same capability as the
+        // `reports/teacher` route, so the menu never offers a screen the route would turn away.
+        capability: 'openTeacherPanel',
       },
       {
         id: 'kpis',
         labelKey: `${NAV}.kpis`,
         route: '/admin/reports/kpis',
-        capability: 'editGlobalConfig',
+        capability: 'viewPlatformKpis',
       },
     ],
   },
@@ -201,13 +223,13 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'report-builder',
         labelKey: `${NAV}.reportBuilder`,
         route: '/admin/reports/builder',
-        capability: 'editGlobalConfig',
+        capability: 'useReportBuilder',
       },
       {
         id: 'audit',
         labelKey: `${NAV}.audit`,
         route: '/admin/audit',
-        capability: 'editGlobalConfig',
+        capability: 'readAdministrativeAudit',
       },
       {
         id: 'dashboards',
@@ -250,17 +272,17 @@ export const SUB_SCREENS: readonly {
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.goldenSetCases.version.title',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId', 'cases', ':caseId'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.goldenSetCases.case.title',
   },
   {
@@ -294,6 +316,11 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'users', ':id', 'role'],
     sectionId: 'users',
     labelKey: 'admin.backoffice.screens.userRole',
+  },
+  {
+    segments: ['admin', 'users', ':id', 'access'],
+    sectionId: 'users',
+    labelKey: 'organization.permissions.accountTitle',
   },
 ];
 

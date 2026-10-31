@@ -47,6 +47,24 @@ describe('onboardingGuard', () => {
     expect(String(result)).toBe('/dashboard');
   });
 
+  it('returns a completed organization account to its scoped dashboard', () => {
+    setup({ onb: false }, false);
+
+    const result = run('/o/tup/onboarding/github');
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(String(result)).toBe('/o/tup/dashboard');
+  });
+
+  it('returns a completed platform account to the platform home', () => {
+    setup({ onb: false }, false);
+
+    const result = run('/platform/onboarding');
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(String(result)).toBe('/platform');
+  });
+
   it('exempts the OAuth callback so a profile re-link can finish', () => {
     setup({ onb: false }, false);
 

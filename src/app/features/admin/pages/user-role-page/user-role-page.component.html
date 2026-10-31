@@ -38,6 +38,8 @@
     (valueChange)="onRoleChange($event)"
   />
 
+  <generic-callout tone="info">{{ 'admin.userRole.capabilitiesNotice' | t }}</generic-callout>
+
   @if (errorMessage()) {
     <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
   }
@@ -51,6 +53,6 @@
     [class.submit]="!embedded()"
     (click)="submit()"
   >
-    {{ loading() ? 'Guardando…' : 'Guardar rol' }}
+    {{ (loading() ? 'common.actions.saving' : 'admin.userRole.save') | t }}
   </generic-button>
 </ng-template>

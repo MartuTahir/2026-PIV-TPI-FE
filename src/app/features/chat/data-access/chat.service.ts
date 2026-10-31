@@ -31,10 +31,12 @@ import {
   CreateFriendGroupRequest,
   CreateMessageRequest,
   DirectoryRequest,
+  GlobalDirectoryPage,
   GroupInvitation,
   MessageRequestFolder,
   MessageRequestOutcome,
   MessageRequestPage,
+  SentMessageRequestPage,
   OpenConversationRequest,
   SendChatMessageRequest,
   normalizeCourseChannel,
@@ -60,6 +62,9 @@ function idempotentOptions(idempotencyKey?: string): RequestOptions {
 
 /** Most message requests the panel reads in one go; the folder total says if there are more. */
 const MESSAGE_REQUESTS_PAGE_SIZE = 50;
+
+/** Most people the panel search reads in one go; the server caps a page at 50. */
+export const DIRECTORY_SEARCH_PAGE_SIZE = 50;
 
 /** Campaigns the diffusion history reads per page. */
 export const BROADCAST_HISTORY_PAGE_SIZE = 20;
@@ -232,12 +237,35 @@ export class ChatService {
   }
 
   /**
+   * Searches every student and professor of the platform by name, the caller excluded
+   * (`GET /api/notifications/chat/directory?q=`). Each person says whether the caller already has a
+   * room or a request with them. Read for the panel's own sake, so a failure shows no toast.
+   */
+  searchDirectory(query: string): Observable<GlobalDirectoryPage> {
+    return this.http.get<GlobalDirectoryPage>(`${CHAT_API}/directory`, {
+      ...QUIET_FAILURE,
+      params: { q: query, size: DIRECTORY_SEARCH_PAGE_SIZE },
+    });
+  }
+
+  /**
    * Message requests the signed-in person received in one folder, newest first
    * (`GET /api/notifications/chat/requests?folder=`). Read for the panel's own sake.
    */
   messageRequests(folder: MessageRequestFolder): Observable<MessageRequestPage> {
     return this.http.get<MessageRequestPage>(
       `${CHAT_API}/requests?folder=${folder.toLowerCase()}&size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
+      QUIET_FAILURE,
+    );
+  }
+
+  /**
+   * Message requests the signed-in person sent and still waits for, newest first
+   * (`GET /api/notifications/chat/requests/sent`). Read for the panel's own sake.
+   */
+  sentMessageRequests(): Observable<SentMessageRequestPage> {
+    return this.http.get<SentMessageRequestPage>(
+      `${CHAT_API}/requests/sent?size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
       QUIET_FAILURE,
     );
   }
@@ -251,13 +279,16 @@ export class ChatService {
   }
 
   /**
-   * Asks someone the caller has never written to (`POST /api/notifications/chat/requests`).
-   * The room opens for both only after that person accepts.
+   * Writes to someone the caller has never written to (`POST /api/notifications/chat/requests`).
+   * The first message travels with the request; the room opens for both only after that person
+   * accepts.
    */
   createMessageRequest(request: CreateMessageRequest): Observable<MessageRequestOutcome> {
+    // The panel shows the refusal on its form, so the global toast would only repeat it.
     return this.http.post<MessageRequestOutcome, CreateMessageRequest>(
       `${CHAT_API}/requests`,
       request,
+      QUIET_FAILURE,
     );
   }
 

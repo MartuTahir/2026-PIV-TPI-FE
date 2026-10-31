@@ -45,6 +45,8 @@ export interface FilterMenu {
 export class InventoryFiltersComponent {
   private readonly i18n = inject(I18nPort);
 
+  /** The map menu keeps the available strip compact without the full filter toolbar. */
+  readonly compact = input(false);
   readonly filters = input.required<InventoryFilters>();
   readonly menus = input.required<FilterMenu[]>();
   readonly sortOptions = input.required<GenericSelectOption[]>();

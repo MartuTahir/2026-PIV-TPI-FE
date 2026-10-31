@@ -527,6 +527,36 @@ describe('NotificationsService', () => {
     expect(service.termsNotices()).toBe(2);
   });
 
+  it('counts the notices that tell a message request was declined', () => {
+    service.connectStream();
+    const arrive = (id: string, notificationType: string): void => {
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-09-29T12:00:00.000Z',
+          unread_count: 1,
+          notification: {
+            id,
+            user_id: 'user-1',
+            title: 'Bruno rechazó tu solicitud',
+            body: '',
+            is_read: false,
+            created_at: '2026-09-29T12:00:00.000Z',
+            target_url: '/chat',
+            notification_type: notificationType,
+          },
+        }),
+      );
+    };
+    expect(service.requestDeclinedNotices()).toBe(0);
+
+    arrive('n-1', 'CHAT_MESSAGE_REQUEST_DECLINED');
+    arrive('n-2', 'CHAT_MESSAGE_REQUEST');
+
+    expect(service.requestDeclinedNotices()).toBe(1);
+  });
+
   it('reads a snake_case stream event as camelCase', () => {
     service.connectStream();
     FakeEventSource.last?.emit(
@@ -887,18 +917,6 @@ describe('NotificationsService', () => {
       expect(http.calls.filter(call => call.endpoint.endsWith('/categories')).length).toBe(
         before + 1,
       );
-    });
-  });
-
-  describe('executeAction', () => {
-    it('calls POST /api/notifications/{id}/execute-action', () => {
-      service.executeAction('notif-123').subscribe();
-
-      const call = http.calls.find(
-        c => c.endpoint === '/api/notifications/notif-123/execute-action',
-      );
-      expect(call).toBeDefined();
-      expect(call?.method).toBe('POST');
     });
   });
 

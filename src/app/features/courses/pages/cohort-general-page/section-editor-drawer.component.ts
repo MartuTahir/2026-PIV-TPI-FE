@@ -135,8 +135,27 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
+  readonly settingsResource = this.sections.getSectionSettings(() => this.section().id);
+
+  readonly effectiveSection = computed<SectionResponse>(() => {
+    const s = this.section();
+    const settings = this.settingsResource.value();
+    if (!settings) return s;
+    return {
+      ...s,
+      settings: {
+        ...s.settings,
+        ...settings,
+        content: settings.content ?? s.settings.content,
+        presentation: settings.presentation ?? s.settings.presentation,
+        navigation: settings.navigation ?? s.settings.navigation,
+        studentExperience: settings.studentExperience ?? s.settings.studentExperience,
+      },
+    };
+  });
+
   /** Settings revision this drawer writes with; updated after each successful save. */
-  private readonly revision = linkedSignal(() => this.section().settings.revision);
+  private readonly revision = linkedSignal(() => this.effectiveSection().settings.revision);
 
   private readonly settingsEditor = viewChild<SectionSettingsEditorComponent>('sectionSettings');
 
@@ -284,7 +303,8 @@ export class SectionEditorDrawerComponent implements OnInit {
   ngOnInit(): void {
     this.groupResource.set(
       runInInjectionContext(this.injector, () =>
-        this.groups.listGroups(() => this.section().courseCohortId),
+        // Only fills a select: a failed load leaves "any group", so no global toast.
+        this.groups.listGroups(() => this.section().courseCohortId, { quiet: true }),
       ),
     );
     this.loadVisibility();
@@ -478,7 +498,9 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   readonly groupSelectOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const groups = this.groupResource()?.value() ?? [];
+    // `value()` throws while the resource is in error.
+    const resource = this.groupResource();
+    const groups = resource?.hasValue() ? (resource.value() ?? []) : [];
     return [
       { value: '', label: this.i18n.t('sectionDrawer.visibility.anyGroup') },
       ...groups.map(group => ({ value: group.id, label: group.name })),
@@ -537,6 +559,7 @@ export class SectionEditorDrawerComponent implements OnInit {
       .subscribe({
         next: () => {
           this.visibilityDirty.set(false);
+          this.settingsResource.reload();
           this.sections.invalidateListingCache();
           this.saved.emit();
           this.closed.emit();

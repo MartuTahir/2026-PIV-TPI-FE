@@ -45,7 +45,7 @@
                 <span class="conv-avatar">
                   <generic-avatar
                     size="md"
-                    [name]="person.name || person.userId"
+                    [name]="person.name || ('chat.panel.unknownPerson' | t)"
                     aria-hidden="true"
                   />
                   <app-presence-dot
@@ -123,6 +123,15 @@
                 @if (row.courseTag) {
                   <generic-badge tone="primary" appearance="soft" size="sm" class="conv-course">
                     {{ row.courseTag }}
+                  </generic-badge>
+                }
+                @if (row.requestStatus === 'PENDING') {
+                  <generic-badge tone="gold" appearance="soft" size="sm" class="conv-pending">
+                    {{ 'chat.panel.requestPending' | t }}
+                  </generic-badge>
+                } @else if (row.requestStatus === 'DECLINED') {
+                  <generic-badge tone="danger" appearance="soft" size="sm" class="conv-declined">
+                    {{ 'chat.panel.requestDeclined' | t }}
                   </generic-badge>
                 }
                 @if (row.muted) {

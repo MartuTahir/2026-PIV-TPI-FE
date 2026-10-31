@@ -16,12 +16,21 @@ import { catchError, throwError } from 'rxjs';
 import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+  isPlatformNamespace,
+  safeAuthReturnUrl,
+} from '../../../../core/auth/auth-navigation.util';
 import { SessionNoticeService } from '../../../../core/auth/session-notice.service';
 import { TPipe } from '../../../../core/i18n';
 import { isLoginChallenge } from '../../../../core/models/auth.model';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  errorStatusMessageKey,
+  httpStatusOf,
+} from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
-import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { GoogleLoginComponent } from '../../ui/google-login/google-login.component';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
@@ -78,6 +87,8 @@ export class LoginPageComponent {
   /** i18n key of the error to show. */
   protected readonly errorKey = signal<string | null>(null);
   protected readonly retryAfter = signal<number | null>(null);
+  protected readonly showPlatformOrganizationHelp = isPlatformNamespace(this.router);
+  protected readonly forgotPasswordUrl = authScopedPath(this.router, 'forgot-password');
   private readonly queryParams = toSignal(this.route.queryParamMap);
   protected readonly banner = computed(() => {
     // Without a reason in the URL (the login was opened directly), a session lost at boot still shows.
@@ -86,7 +97,7 @@ export class LoginPageComponent {
   });
 
   protected goToForgot(event: MouseEvent): void {
-    this.stage?.turnLink(event, () => void this.router.navigateByUrl('/forgot-password'));
+    this.stage?.turnLink(event, () => void this.router.navigateByUrl(this.forgotPasswordUrl));
   }
 
   submit(): void {
@@ -127,12 +138,15 @@ export class LoginPageComponent {
       )
       .subscribe({
         next: response => {
-          const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+          const returnUrl = safeAuthReturnUrl(
+            this.router,
+            this.route.snapshot.queryParamMap.get('returnUrl'),
+          );
           if (!isLoginChallenge(response)) {
             // A trusted-device cookie skipped the second factor: the session is already open.
             this.loginFlowState.clear();
             void this.router
-              .navigateByUrl(returnUrl ?? '/dashboard')
+              .navigateByUrl(returnUrl ?? defaultAuthenticatedPath(this.router))
               .finally(() => this.loading.set(false));
             return;
           }
@@ -149,7 +163,9 @@ export class LoginPageComponent {
             rememberDeviceAllowed: challenge.rememberDeviceAllowed ?? false,
           });
           const goToCode = (): void => {
-            void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));
+            void this.router
+              .navigateByUrl(authScopedPath(this.router, 'verify-code'))
+              .finally(() => this.loading.set(false));
           };
           if (this.stage) this.stage.turn(goToCode);
           else goToCode();
@@ -158,7 +174,15 @@ export class LoginPageComponent {
           this.loading.set(false);
           this.stage?.react('oops', OOPS_MS);
           if (!(error instanceof ApiError)) {
-            this.errorKey.set('auth.login.errors.network');
+            // No ProblemDetails: either no answer at all, or an error page the server answered with.
+            const status = httpStatusOf(error);
+            this.errorKey.set(
+              status === 0
+                ? 'auth.login.errors.network'
+                : status !== null && status >= 500
+                  ? errorStatusMessageKey(status)
+                  : 'auth.login.errors.generic',
+            );
             return;
           }
           switch (error.slug) {

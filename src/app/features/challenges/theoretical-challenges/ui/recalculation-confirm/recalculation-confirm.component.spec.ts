@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ImpactSummary } from '../../data-access/theory-bank.models';
+import { EditImpactPreview, ImpactSummary } from '../../data-access/theory-bank.models';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { RecalculationConfirmComponent } from './recalculation-confirm.component';
@@ -37,17 +37,12 @@ describe('RecalculationConfirmComponent (HU51)', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
-  it('is an alertdialog named by its title that reads the warning with the count (CI-66)', () => {
+  it('is a side panel named by its title that reads the warning with the count (CI-66)', () => {
     const host = render(IMPACT);
 
-    const dialog = host.querySelector('[role="alertdialog"]')!;
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(host.querySelector(`#${dialog.getAttribute('aria-labelledby')}`)?.textContent).toContain(
-      'Confirmar el recálculo',
-    );
-    expect(
-      host.querySelector(`#${dialog.getAttribute('aria-describedby')}`)?.textContent,
-    ).toContain('Esto recalcula 20 entregas; algunas notas pueden bajar.');
+    const dialog = host.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Confirmar el recálculo');
+    expect(dialog.textContent).toContain('Esto recalcula 20 entregas; algunas notas pueden bajar.');
   });
 
   it('says how many answers go back to the queue only when there are some', () => {
@@ -102,6 +97,7 @@ describe('RecalculationConfirmComponent (HU51)', () => {
     host = render(IMPACT);
     button(host, 'Cancelar').click();
     expect(events).toEqual(['cancelled']);
+    expect(fixture.componentInstance.open()).toBe(false);
   });
 
   it('keeps the reason the professor types', () => {
@@ -194,6 +190,92 @@ describe('RecalculationConfirmComponent (HU51)', () => {
         'Contenido 2 · curso sin identificar',
       ]);
       expect(host.textContent).not.toContain(other.slice(0, 8));
+    });
+  });
+
+  describe('deliveries the quiz edit changes (fase 5.3.6)', () => {
+    const preview = (overrides: Partial<EditImpactPreview> = {}): EditImpactPreview => ({
+      increased: 2,
+      decreased: 1,
+      unchanged: 4,
+      passedToFailed: null,
+      failedToPassed: null,
+      incompatibleCount: 0,
+      manualTotalCount: 0,
+      students: [],
+      ...overrides,
+    });
+
+    const renderWith = (
+      studentImpact: EditImpactPreview | null,
+      confirmKey?: string,
+    ): HTMLElement => {
+      fixture = TestBed.createComponent(RecalculationConfirmComponent);
+      fixture.componentRef.setInput('impact', IMPACT);
+      fixture.componentRef.setInput('studentImpact', studentImpact);
+      if (confirmKey) fixture.componentRef.setInput('confirmKey', confirmKey);
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('says how many deliveries go up, down and stay the same', () => {
+      const host = renderWith(preview());
+
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Suben 2 entregas.',
+      );
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Baja 1 entrega.',
+      );
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Quedan igual 4 entregas.',
+      );
+    });
+
+    it('counts apart the deliveries with a total grade set by hand', () => {
+      const host = renderWith(preview({ manualTotalCount: 1 }));
+
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        '1 entrega tiene la nota total fijada a mano',
+      );
+    });
+
+    it('shows the pass changes only when the request sent a passing grade', () => {
+      expect(renderWith(preview()).textContent).not.toContain('Pasan de');
+
+      const host = renderWith(preview({ passedToFailed: 1, failedToPassed: 0 }));
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Pasa de aprobado a desaprobado: 1.',
+      );
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Pasan de desaprobado a aprobado: 0.',
+      );
+    });
+
+    it('never lists a delivery or a student, only the totals', () => {
+      const host = renderWith(
+        preview({
+          students: [
+            { deliveryId: 'delivery-7f3a9c10-aaaa', previousGrade: 60, newGrade: 70, status: 'X' },
+          ],
+        }),
+      );
+
+      expect(host.querySelector('table')).toBeNull();
+      expect(host.textContent).not.toContain('delivery');
+    });
+
+    it('is absent when the page has no preview of the deliveries (question editor)', () => {
+      const host = renderWith(null);
+
+      expect(host.querySelector('.impact-students')).toBeNull();
+    });
+
+    it('names the confirm button by the key the page gives it', () => {
+      const host = renderWith(null, 'theoryBankUi.impact.confirmQuiz');
+
+      expect(button(host, 'Confirmar y recalcular')).toBeDefined();
     });
   });
 });

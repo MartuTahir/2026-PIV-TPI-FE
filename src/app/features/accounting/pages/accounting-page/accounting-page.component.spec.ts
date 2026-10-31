@@ -189,6 +189,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
       isLoading: signal(options.accounting?.loading ?? false),
       error: signal(failureOf(options.accounting)),
+      accountingError: signal(failureOf(options.accounting)),
+      noCourse: signal(false),
       reload: vi.fn<() => void>(),
       applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
       reloadItems: vi.fn<() => void>(),
@@ -267,6 +269,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
 }
 
 describe('AccountingPageComponent', () => {
+  // The page remembers its course in the tab: each test starts without one.
+  beforeEach(() => sessionStorage.clear());
+
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
     const crumb = (_host: HTMLElement): string =>
@@ -299,6 +304,22 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/accounting?course=nope');
 
       expect(crumb(host)).toContain(first.courseName);
+    });
+
+    it('reopens the course last seen in the tab when the URL names none', async () => {
+      const { harness } = await open(`/accounting?course=${third.courseId}`);
+      await harness.navigateByUrl('/accounting');
+      harness.detectChanges();
+
+      expect(crumb(harness.routeNativeElement!)).toContain(third.courseName);
+    });
+
+    it('lets the URL win over the course last seen in the tab', async () => {
+      const { harness } = await open(`/accounting?course=${third.courseId}`);
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+      harness.detectChanges();
+
+      expect(crumb(harness.routeNativeElement!)).toContain(second.courseName);
     });
 
     it('writes the course to the URL when the student picks another course', async () => {
@@ -394,7 +415,7 @@ describe('AccountingPageComponent', () => {
         ?.click();
       await settle(harness);
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/course', second.courseId]);
+      expect(navigate).toHaveBeenCalledWith(['/courses', second.courseId, 'market']);
     });
 
     it('clears the resource filter when the course changes, also through browser back and forward', async () => {
@@ -552,14 +573,19 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-economy-inventory')).toBeNull();
     });
 
-    it('keeps lives, coins and XP on top, then auctions with equipment and the movements', async () => {
+    it('keeps coins, reserved coins, lives and XP on top, then auctions with equipment and the movements', async () => {
       const { host } = await open('/accounting');
       const stats = Array.from(host.querySelectorAll('app-economy-stats'));
       const grid = host.querySelector('.wallet')!;
 
-      // One row of stats, the three resources together: the XP is not a card below any more.
+      // One row of stats, the four cells together: the XP is not a card below any more.
       expect(stats.length).toBe(1);
-      expect(stats[0].querySelectorAll('.res').length).toBe(3);
+      expect(Array.from(stats[0].querySelectorAll('.res')).map(cell => cell.classList[1])).toEqual([
+        'coins',
+        'reserved',
+        'lives',
+        'xp',
+      ]);
       expect(stats[0].querySelector('.res.xp .res-k')?.textContent).toContain('XP');
       expect(Array.from(grid.children).map(child => child.tagName.toLowerCase())).toEqual([
         'generic-section-card',
@@ -652,7 +678,7 @@ describe('AccountingPageComponent', () => {
       const link = auctions.querySelector<HTMLAnchorElement>('.card-foot a.auctions-action');
 
       expect(link?.textContent?.trim()).toBe('Ver subastas activas');
-      expect(link?.getAttribute('href')).toBe(`/marketplace/course/${first.courseId}/auctions`);
+      expect(link?.getAttribute('href')).toBe(`/courses/${first.courseId}/market/auctions`);
     });
 
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {

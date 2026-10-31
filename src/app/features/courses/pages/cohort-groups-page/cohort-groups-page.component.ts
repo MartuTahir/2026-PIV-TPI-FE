@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,6 +8,7 @@ import {
   input,
   linkedSignal,
   signal,
+  WritableSignal,
 } from '@angular/core';
 
 import { catchError, finalize, forkJoin, map, Observable, of } from 'rxjs';
@@ -27,6 +27,8 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -64,16 +66,19 @@ function groupErrorMessage(error: unknown, fallback: string, i18n: I18nPort): st
       return i18n.t('courses.groups.errors.forbidden');
     case 404:
       return i18n.t('courses.groups.errors.notFound');
-    case 409:
-      return i18n.t('courses.groups.errors.conflict');
     default:
       return userErrorMessage(error, i18n, i18n.t(fallback));
   }
 }
 
+/** A 409 when creating or renaming a group means its name is taken: it belongs to the field. */
+function isNameConflict(error: unknown): boolean {
+  return errorStatus(error) === 409;
+}
+
 interface MembershipChangeResult {
   participant?: CohortParticipant;
-  error?: HttpErrorResponse;
+  error?: unknown;
 }
 
 interface PendingMembershipMove {
@@ -103,6 +108,7 @@ const DELETE_GROUP_ACTION = 'delete';
     GenericIcon,
     GenericModal,
     GenericSkeleton,
+    ErrorStateComponent,
     OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
@@ -126,17 +132,6 @@ const DELETE_GROUP_ACTION = 'delete';
         }
       </app-course-tab-header>
 
-      @if (successMessage()) {
-        <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
-          <p>{{ successMessage() }}</p>
-        </generic-callout>
-      }
-      @if (actionError()) {
-        <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
-          <p>{{ actionError() }}</p>
-        </generic-callout>
-      }
-
       <p class="tpi-sr-only" role="status">
         {{ groupsResource.isLoading() ? ('courses.groups.loading' | t) : '' }}
       </p>
@@ -146,16 +141,12 @@ const DELETE_GROUP_ACTION = 'delete';
           <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
         </div>
       } @else if (groupsResource.error()) {
-        <generic-empty-state
-          role="status"
+        <app-error-state
           [title]="'courses.groups.loadErrorTitle' | t"
           [description]="'courses.groups.loadErrorBody' | t"
-        >
-          <generic-icon icon name="user" [size]="28" />
-          <generic-button action variant="ghost" size="sm" (click)="groupsResource.reload()">
-            {{ 'common.actions.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
+          [retryLabel]="'common.actions.retry' | t"
+          (retry)="groupsResource.reload()"
+        />
       } @else if (groups().length === 0) {
         <generic-empty-state
           [title]="'courses.groups.emptyTitle' | t"
@@ -192,21 +183,13 @@ const DELETE_GROUP_ACTION = 'delete';
                   <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
                 </div>
               } @else if (studentsResource.error()) {
-                <generic-empty-state
+                <app-error-state
                   class="workspace-state"
-                  role="status"
                   [title]="'courses.groups.studentsErrorTitle' | t"
                   [description]="'courses.groups.studentsErrorBody' | t"
-                >
-                  <generic-button
-                    action
-                    variant="ghost"
-                    size="sm"
-                    (click)="studentsResource.reload()"
-                  >
-                    {{ 'common.actions.retry' | t }}
-                  </generic-button>
-                </generic-empty-state>
+                  [retryLabel]="'common.actions.retry' | t"
+                  (retry)="studentsResource.reload()"
+                />
               } @else {
                 <app-cohort-group-members-manager
                   [group]="group"
@@ -252,6 +235,7 @@ const DELETE_GROUP_ACTION = 'delete';
       <app-cohort-group-create-modal
         [submitting]="isCreatingGroup()"
         [requestError]="createError()"
+        [nameError]="nameError()"
         (created)="createGroup($event)"
         (cancelled)="closeCreateModal()"
       />
@@ -262,6 +246,7 @@ const DELETE_GROUP_ACTION = 'delete';
         [group]="groupToEdit"
         [submitting]="isEditingGroup()"
         [requestError]="editError()"
+        [nameError]="nameError()"
         (saved)="updateGroup($event)"
         (cancelled)="closeEditModal()"
       />
@@ -411,6 +396,7 @@ export class CohortGroupsPageComponent {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
@@ -430,13 +416,19 @@ export class CohortGroupsPageComponent {
   readonly pageSize = PARTICIPANTS_PAGE_SIZE;
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
 
-  readonly groupsResource = this.service.listGroups(() => this.activeCohortId());
+  readonly groupsResource = this.service.listGroups(() => this.activeCohortId(), { quiet: true });
   readonly courseRoadmapsResource = this.courseRoadmaps.listResource(
     () => this.activeCohortId() ?? '',
   );
   readonly roadmapAssignmentGroup = signal<CohortGroup | null>(null);
   readonly previousGroups = signal<readonly CohortGroup[]>([]);
-  readonly groups = computed(() => this.groupsResource.value() ?? []);
+  // `value()` throws while a resource is in error; the page shows the error state instead.
+  readonly groups = computed(() =>
+    this.groupsResource.hasValue() ? (this.groupsResource.value() ?? []) : [],
+  );
+  private readonly studentsPage = computed(() =>
+    this.studentsResource.hasValue() ? this.studentsResource.value() : undefined,
+  );
   readonly selectedGroup = computed<CohortGroup | undefined>(() =>
     this.groups().find(group => group.id === this.selectedGroupId()),
   );
@@ -444,18 +436,19 @@ export class CohortGroupsPageComponent {
     () => (this.selectedGroupId() ? this.activeCohortId() : undefined),
     () => this.page(),
     () => this.appliedSearch(),
+    { quiet: true },
   );
   readonly participants = computed(() => {
     const overrides = this.participantOverrides();
-    return (this.studentsResource.value()?.content ?? []).map(participant =>
+    return (this.studentsPage()?.content ?? []).map(participant =>
       participant.id ? (overrides.get(participant.id) ?? participant) : participant,
     );
   });
-  readonly totalPages = computed(() => this.studentsResource.value()?.totalPages ?? 0);
+  readonly totalPages = computed(() => this.studentsPage()?.totalPages ?? 0);
   readonly totalElements = computed(
     () =>
-      this.studentsResource.value()?.totalElements ??
-      this.studentsResource.value()?.total ??
+      this.studentsPage()?.totalElements ??
+      this.studentsPage()?.total ??
       this.participants().length,
   );
 
@@ -471,7 +464,7 @@ export class CohortGroupsPageComponent {
     source: () => ({
       complete:
         !this.studentsResource.isLoading() &&
-        this.studentsResource.value() !== undefined &&
+        this.studentsPage() !== undefined &&
         this.search().trim() === '' &&
         this.totalPages() <= 1,
       groups: this.groups(),
@@ -502,6 +495,8 @@ export class CohortGroupsPageComponent {
   readonly isCreateModalOpen = signal(false);
   readonly isCreatingGroup = signal(false);
   readonly createError = signal('');
+  /** Name refused by the server, shown under the field of the open create or edit modal. */
+  readonly nameError = signal('');
   readonly editingGroup = signal<CohortGroup | null>(null);
   readonly isEditingGroup = signal(false);
   readonly editError = signal('');
@@ -511,8 +506,6 @@ export class CohortGroupsPageComponent {
   readonly isMutatingMembership = signal(false);
   readonly pendingMembershipMove = signal<PendingMembershipMove | null>(null);
   readonly moveConfirmOpen = signal(false);
-  readonly actionError = signal('');
-  readonly successMessage = signal('');
   readonly moveConfirmMessage = computed(() => {
     const pending = this.pendingMembershipMove();
     if (!pending) return '';
@@ -547,13 +540,12 @@ export class CohortGroupsPageComponent {
     this.selectedGroupId.set(groupId);
     this.search.set('');
     this.page.set(0);
-    this.actionError.set('');
-    this.successMessage.set('');
   }
 
   openCreateModal(): void {
     if (!this.canWrite()) return;
     this.createError.set('');
+    this.nameError.set('');
     this.isCreateModalOpen.set(true);
   }
 
@@ -568,6 +560,7 @@ export class CohortGroupsPageComponent {
 
     this.isCreatingGroup.set(true);
     this.createError.set('');
+    this.nameError.set('');
     this.service
       .createGroup(cohortId, { name })
       .pipe(finalize(() => this.isCreatingGroup.set(false)))
@@ -576,7 +569,7 @@ export class CohortGroupsPageComponent {
           this.isCreateModalOpen.set(false);
           this.selectedGroupId.set(group.id);
           this.pendingCreatedGroupId.set(group.id);
-          this.successMessage.set(this.i18n.t('courses.groups.created', { name: group.name }));
+          this.toast.success(this.i18n.t('courses.groups.created', { name: group.name }));
           this.groupsResource.reload();
           if (
             this.canWrite() &&
@@ -588,8 +581,7 @@ export class CohortGroupsPageComponent {
             this.roadmapAssignmentGroup.set(group);
           }
         },
-        error: (error: HttpErrorResponse) =>
-          this.createError.set(groupErrorMessage(error, 'courses.groups.createError', this.i18n)),
+        error: (error: unknown) => this.showGroupFormError(error, this.createError, 'createError'),
       });
   }
 
@@ -601,6 +593,7 @@ export class CohortGroupsPageComponent {
   openEditModal(group: CohortGroup): void {
     if (!this.canWrite()) return;
     this.editError.set('');
+    this.nameError.set('');
     this.editingGroup.set(group);
   }
 
@@ -615,19 +608,34 @@ export class CohortGroupsPageComponent {
 
     this.isEditingGroup.set(true);
     this.editError.set('');
+    this.nameError.set('');
     this.service
       .updateGroup(cohortId, group.id, { name })
       .pipe(finalize(() => this.isEditingGroup.set(false)))
       .subscribe({
         next: updated => {
           this.editingGroup.set(null);
-          this.successMessage.set(this.i18n.t('courses.groups.edited', { name: updated.name }));
+          this.toast.success(this.i18n.t('courses.groups.edited', { name: updated.name }));
           this.groupsResource.reload();
           this.studentsResource.reload();
         },
-        error: (error: HttpErrorResponse) =>
-          this.editError.set(groupErrorMessage(error, 'courses.groups.editError', this.i18n)),
+        error: (error: unknown) => this.showGroupFormError(error, this.editError, 'editError'),
       });
+  }
+
+  /** A taken name goes under the field; any other failure above the form of the modal. */
+  private showGroupFormError(
+    error: unknown,
+    target: WritableSignal<string>,
+    fallbackKey: 'createError' | 'editError',
+  ): void {
+    if (isNameConflict(error)) {
+      this.nameError.set(
+        courseCodeMessage(error, this.i18n) ?? this.i18n.t('courses.groups.errors.conflict'),
+      );
+      return;
+    }
+    target.set(groupErrorMessage(error, `courses.groups.${fallbackKey}`, this.i18n));
   }
 
   /** Students still in the group being deleted; they must be moved before it can go. */
@@ -668,7 +676,7 @@ export class CohortGroupsPageComponent {
         next: () => {
           const wasSelected = this.selectedGroupId() === group.id;
           this.deletingGroup.set(null);
-          this.successMessage.set(this.i18n.t('courses.groups.deleted'));
+          this.toast.success(this.i18n.t('courses.groups.deleted'));
           if (wasSelected) {
             const nextGroup = this.groups().find(g => g.id !== group.id);
             this.selectedGroupId.set(nextGroup?.id ?? '');
@@ -787,8 +795,6 @@ export class CohortGroupsPageComponent {
     }
 
     this.isMutatingMembership.set(true);
-    this.actionError.set('');
-    this.successMessage.set('');
     const requests: Observable<MembershipChangeResult>[] = participantIds.map(participantId => {
       const request = add
         ? moveParticipantIds.has(participantId)
@@ -797,15 +803,16 @@ export class CohortGroupsPageComponent {
         : this.service.removeStudentFromGroup(cohortId, participantId, group.id);
       return request.pipe(
         map<CohortParticipant, MembershipChangeResult>(participant => ({ participant })),
-        catchError((error: HttpErrorResponse) => of<MembershipChangeResult>({ error })),
+        catchError((error: unknown) => of<MembershipChangeResult>({ error })),
       );
     });
 
+    // One request per student, all of them quiet: the result is one success and one error toast.
     forkJoin(requests)
       .pipe(finalize(() => this.isMutatingMembership.set(false)))
       .subscribe(results => {
         const updatedParticipants: CohortParticipant[] = [];
-        const errors: HttpErrorResponse[] = [];
+        const errors: unknown[] = [];
         results.forEach(result => {
           if (result.participant?.id) updatedParticipants.push(result.participant);
           if (result.error) errors.push(result.error);
@@ -816,7 +823,7 @@ export class CohortGroupsPageComponent {
             updatedParticipants.forEach(participant => updated.set(participant.id!, participant));
             return updated;
           });
-          this.successMessage.set(
+          this.toast.success(
             this.i18n.t('courses.groups.updated', {
               count: updatedParticipants.length,
               noun: this.studentNoun(updatedParticipants.length),
@@ -825,9 +832,7 @@ export class CohortGroupsPageComponent {
           );
         }
         if (errors.length > 0) {
-          this.actionError.set(
-            groupErrorMessage(errors[0], 'courses.groups.updateError', this.i18n),
-          );
+          this.toast.error(groupErrorMessage(errors[0], 'courses.groups.updateError', this.i18n));
         }
       });
   }

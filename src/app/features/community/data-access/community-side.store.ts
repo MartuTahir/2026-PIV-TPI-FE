@@ -4,7 +4,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { I18nPort } from '../../../core/i18n';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
-import { FeedPage, FeedTab, FeedTag } from './feed.models';
+import { FeedAuthorScope, FeedPage, FeedTab, FeedTag } from './feed.models';
 import { relativeTime } from './feed-view';
 
 /** A post of the side column: a link to its thread with a second line (forum · how long ago). */
@@ -32,7 +32,7 @@ const PREVIEW_SIZE = 3;
 
 /**
  * Community-wide blocks of the side column: popular tags, unanswered posts and featured posts.
- * Each one comes from its own resource keyed by the cohort; a failure only empties its block, the
+ * Each one comes from its own resource keyed by the cohort; a failure only affects its block, the
  * feed never waits for them. They are not reloaded after a publish, a vote or a feature: they are a
  * starting point, not a live view. Provided by the community page.
  */
@@ -47,7 +47,10 @@ export class CommunitySideStore {
 
   private readonly tagsResource = this.service.popularTags(this.cohortId);
   private readonly statsResource = this.service.stats(this.cohortId);
-  private readonly unansweredResource = this.service.postsPreview(() => this.preview('unanswered'));
+  // «Help your peers» lists questions students can answer, so staff-written posts are left out.
+  private readonly unansweredResource = this.service.postsPreview(() =>
+    this.preview('unanswered', 'students'),
+  );
   private readonly featuredResource = this.service.postsPreview(() => this.preview('featured'));
 
   readonly tags = computed(() =>
@@ -82,11 +85,21 @@ export class CommunitySideStore {
 
   readonly unanswered = computed(() => this.toSidePosts(valueOf(this.unansweredResource)));
 
+  readonly unansweredFailed = computed(() => !!this.unansweredResource.error());
+
   readonly featured = computed(() => this.toSidePosts(valueOf(this.featuredResource)));
 
-  private preview(tab: FeedTab): { cohortId: string; tab: FeedTab; size: number } | undefined {
+  readonly featuredFailed = computed(() => !!this.featuredResource.error());
+
+  private preview(
+    tab: FeedTab,
+    authorScope?: FeedAuthorScope,
+  ): { cohortId: string; tab: FeedTab; size: number; authorScope?: FeedAuthorScope } | undefined {
     const cohortId = this.cohortId();
-    return cohortId ? { cohortId, tab, size: PREVIEW_SIZE } : undefined;
+    if (!cohortId) return undefined;
+    return authorScope
+      ? { cohortId, tab, size: PREVIEW_SIZE, authorScope }
+      : { cohortId, tab, size: PREVIEW_SIZE };
   }
 
   private toSidePosts(page: FeedPage | undefined): SidePost[] {

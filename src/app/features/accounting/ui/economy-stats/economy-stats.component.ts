@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericIcon,
   GenericItemIcon,
   GenericProgress,
@@ -17,20 +19,24 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
-/** Cells the strip shows: lives and coins, only the XP, or all three. */
+/** Cells the strip shows: all of them, or only Accounting's (`balance`, without the XP). */
 export type EconomyStatsParts = 'all' | 'balance';
 
 /**
  * One row with the lives, coins and XP of the student in one course (`parts="balance"` leaves the
  * XP out). The three double as the filter of the movements: the cell of the active filter is
- * marked and its action clears it. The XP is Roadmap's and the other two are Accounting's, but
- * the student reads them together, so they share the row and the list they filter.
+ * marked and its action clears it. Next to the coins, the reserved ones (held by auction bids or
+ * purchases in progress) link to the auctions of the course. The XP is Roadmap's and the rest is
+ * Accounting's, but the student reads them together, so they share the row and the list they
+ * filter.
  */
 @Component({
   selector: 'app-economy-stats',
   imports: [
     TPipe,
+    RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericIcon,
     GenericItemIcon,
     GenericProgress,
@@ -39,6 +45,43 @@ export type EconomyStatsParts = 'all' | 'balance';
   ],
   template: `
     <section class="strip" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
+      <article class="res coins" [class.active]="active() === 'coins'">
+        <span class="res-ico" aria-hidden="true">
+          <generic-item-icon kind="coin" [size]="26" />
+        </span>
+        <div class="res-top">
+          <div class="res-name">
+            <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
+            <app-help-hint [topic]="help.coins" />
+          </div>
+          <generic-button variant="link" size="sm" (click)="toggle('coins')">
+            {{ filterLabel('coins') | t }}
+          </generic-button>
+        </div>
+        <p class="res-num">{{ coins() }}</p>
+      </article>
+
+      <article class="res reserved">
+        <span class="res-ico" aria-hidden="true">
+          <generic-icon name="lock" [size]="22" />
+        </span>
+        <div class="res-top">
+          <div class="res-name">
+            <h3 class="res-k">{{ 'accounting.stats.reservedCoins' | t }}</h3>
+            <app-help-hint [topic]="help.auctionCoins" />
+          </div>
+          <a
+            genericButton
+            variant="link"
+            size="sm"
+            [routerLink]="['/courses', course().courseId, 'market', 'auctions']"
+          >
+            {{ 'accounting.stats.myAuctions' | t }}
+          </a>
+        </div>
+        <p class="res-num">{{ reservedCoins() }}</p>
+      </article>
+
       <article class="res lives" [class.active]="active() === 'lives'">
         <span class="res-ico" aria-hidden="true">
           <generic-item-icon kind="heart" [size]="26" />
@@ -62,22 +105,6 @@ export type EconomyStatsParts = 'all' | 'balance';
           />
           <span class="res-num">{{ course().lives }}/{{ course().maxLives }}</span>
         </div>
-      </article>
-
-      <article class="res coins" [class.active]="active() === 'coins'">
-        <span class="res-ico" aria-hidden="true">
-          <generic-item-icon kind="coin" [size]="26" />
-        </span>
-        <div class="res-top">
-          <div class="res-name">
-            <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
-            <app-help-hint [topic]="help.coins" />
-          </div>
-          <generic-button variant="link" size="sm" (click)="toggle('coins')">
-            {{ filterLabel('coins') | t }}
-          </generic-button>
-        </div>
-        <p class="res-num">{{ coins() }}</p>
       </article>
 
       @if (parts() !== 'balance') {
@@ -132,7 +159,7 @@ export class EconomyStatsComponent {
   /** Emitted with the resource to filter the movements by, or `all` to clear the filter. */
   readonly filter = output<MovementResourceFilter>();
 
-  /** Help of lives and coins. XP has none: Accounting does not handle it. */
+  /** Help of coins, reserved coins and lives. XP has none: Accounting does not handle it. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
@@ -140,6 +167,9 @@ export class EconomyStatsComponent {
   private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
 
   protected readonly coins = computed(() => this.number().format(this.course().coins));
+  protected readonly reservedCoins = computed(() =>
+    this.number().format(this.course().reservedCoins),
+  );
   protected readonly totalXp = computed(() => this.number().format(this.course().totalXp));
   protected readonly missingXp = computed(() =>
     this.number().format(Math.max(this.course().levelXp - this.course().currentXp, 0)),

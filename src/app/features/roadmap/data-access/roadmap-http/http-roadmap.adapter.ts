@@ -284,8 +284,8 @@ function fieldErrorsOf(raw: unknown): RoadmapFieldError[] {
 
 /**
  * HTTP implementation of `RoadmapDataPort` against `tpi-roadmap`.
- * Inactive until the providers switch (one line in `roadmap.providers.ts`);
- * the mock stays the default. Name translation lives in `roadmap-mapper.ts`.
+ * Registered by the production providers in `roadmap.providers.ts`. In-memory data is limited
+ * to explicitly configured tests/demos. Name translation lives in `roadmap-mapper.ts`.
  */
 @Injectable()
 export class HttpRoadmapAdapter extends RoadmapDataPort {
@@ -336,15 +336,6 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             error instanceof RoadmapApiError ? error : toRoadmapApiError(operation, error),
           ),
         ),
-      );
-  }
-
-  override initFromTemplate(courseCohortId: string): Observable<void> {
-    return this.http
-      .post<unknown>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/init-mvp`, {})
-      .pipe(
-        map(() => undefined),
-        this.fail('initFromTemplate'),
       );
   }
 

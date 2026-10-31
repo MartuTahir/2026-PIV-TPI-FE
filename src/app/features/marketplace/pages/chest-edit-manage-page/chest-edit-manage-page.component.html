@@ -1,0 +1,76 @@
+@if (forbidden()) {
+  <app-manage-forbidden-state />
+} @else {
+  <app-page
+    [title]="'marketplace.chests.manage.editTitle' | t"
+    [subtitle]="'marketplace.chests.manage.editSubtitle' | t"
+    [backLink]="link(courseId(), 'chests', chestId())"
+    [backLabel]="'marketplace.chests.manage.detail.titleFallback' | t"
+  >
+    @if (isConflict()) {
+      <generic-callout tone="danger" [title]="'marketplace.chests.manage.form.conflictTitle' | t">
+        <p>{{ 'marketplace.chests.manage.form.conflictMessage' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="reloadChest()">
+          {{ 'marketplace.chests.manage.form.reload' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (errorDetail(); as message) {
+      <generic-callout tone="danger" [title]="'marketplace.chests.manage.editFailedTitle' | t">
+        <p>{{ message }}</p>
+      </generic-callout>
+    }
+
+    @if (closed()) {
+      <app-course-closed-notice audience="professor" />
+    } @else if (professorReadOnly()) {
+      <generic-callout tone="info" [title]="'marketplace.chests.manage.readOnlyTitle' | t">
+        {{ 'marketplace.chests.manage.readOnlyEdit' | t }}
+      </generic-callout>
+    } @else if (chestResource.isLoading() || offersResource.isLoading()) {
+      <div class="loading-state">
+        <generic-skeleton variant="card" />
+      </div>
+    } @else if (loadErrorMessage(); as message) {
+      <app-error-state
+        [title]="'marketplace.chests.manage.loadFailedTitle' | t"
+        [description]="message"
+        [retryLabel]="'marketplace.manage.retry' | t"
+        (retry)="reloadAll()"
+      />
+    } @else if (chestResource.value(); as chest) {
+      @if (useWizard()) {
+        <app-chest-editor
+          [courseId]="courseId()"
+          [initialChest]="chest"
+          [serverErrors]="serverErrors()"
+          (cancelled)="goBack()"
+        />
+      } @else {
+        <app-chest-form
+          [courseId]="courseId()"
+          [initialChest]="chest"
+          [availableOffers]="availableOffers()"
+          [createOfferLink]="createOfferLink()"
+          [serverErrors]="serverErrors()"
+          [serverWarnings]="serverWarnings()"
+          [submitting]="isSubmitting()"
+          (save)="onSubmit($event)"
+          (cancelled)="goBack()"
+        />
+      }
+    }
+  </app-page>
+}
+
+@if (leave.pendingUrl()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'marketplace.unsavedLeave.title' | t"
+    [message]="'marketplace.unsavedLeave.message' | t"
+    [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+    [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+    (confirmed)="leave.confirm()"
+    (cancelled)="leave.stay()"
+  />
+}

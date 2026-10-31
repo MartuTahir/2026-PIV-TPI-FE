@@ -19,14 +19,13 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { DiscordMarkComponent } from '../discord-mark/discord-mark.component';
 import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component';
 
 export type GuideTopic = 'channels' | 'invitations';
-export type GuideTabId = 'join' | 'send' | 'telegram' | 'discord' | 'personal' | 'alerts';
+export type GuideTabId = 'join' | 'send' | 'telegram' | 'personal' | 'alerts';
 
 interface GuideStepIcon {
-  readonly mark: 'telegram' | 'discord' | 'icon';
+  readonly mark: 'telegram' | 'icon';
   readonly icon: GenericIconName;
 }
 
@@ -37,16 +36,9 @@ const STEP_ICONS: Record<GuideTabId, readonly GuideStepIcon[]> = {
     { mark: 'icon', icon: 'link' },
     { mark: 'icon', icon: 'users' },
   ],
-  discord: [
-    { mark: 'discord', icon: 'chat' },
-    { mark: 'icon', icon: 'bot' },
-    { mark: 'icon', icon: 'folder' },
-    { mark: 'icon', icon: 'link' },
-  ],
   personal: [
     { mark: 'icon', icon: 'lock' },
     { mark: 'telegram', icon: 'chat' },
-    { mark: 'discord', icon: 'chat' },
     { mark: 'icon', icon: 'check' },
   ],
   alerts: [
@@ -57,7 +49,6 @@ const STEP_ICONS: Record<GuideTabId, readonly GuideStepIcon[]> = {
   join: [
     { mark: 'icon', icon: 'inbox' },
     { mark: 'telegram', icon: 'chat' },
-    { mark: 'discord', icon: 'chat' },
     { mark: 'icon', icon: 'lock' },
   ],
   send: [
@@ -83,7 +74,6 @@ export interface GuideStepView {
   selector: 'app-notification-guide-drawer',
   standalone: true,
   imports: [
-    DiscordMarkComponent,
     GenericButtonStyle,
     GenericIcon,
     GenericModal,
@@ -145,7 +135,6 @@ export class NotificationGuideDrawerComponent {
     if (this.forProfessor()) {
       return [
         { id: 'telegram', label: this.i18n.t('notifications.guide.tabs.telegram') },
-        { id: 'discord', label: this.i18n.t('notifications.guide.tabs.discord') },
         { id: 'personal', label: this.i18n.t('notifications.guide.tabs.personal') },
         { id: 'alerts', label: this.i18n.t('notifications.guide.tabs.alerts') },
       ];
@@ -204,11 +193,6 @@ export class NotificationGuideDrawerComponent {
 
 function isGuideTab(id: string | undefined): id is GuideTabId {
   return (
-    id === 'join' ||
-    id === 'send' ||
-    id === 'telegram' ||
-    id === 'discord' ||
-    id === 'personal' ||
-    id === 'alerts'
+    id === 'join' || id === 'send' || id === 'telegram' || id === 'personal' || id === 'alerts'
   );
 }

@@ -16,7 +16,14 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterStudent } from '../../data-access/roster.models';
+import { CsvImportResult } from '../../data-access/csv-import.models';
+import {
+  ManualEnrollmentRequest,
+  ManualEnrollmentResult,
+} from '../../data-access/roster-upload.models';
+import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortRosterPageComponent } from './cohort-roster-page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 /** The `ApiError` the auth interceptor builds for this answer. */
 function interceptedProblem(problem: ProblemDetails): ApiError {
@@ -56,6 +63,39 @@ class CoursesServiceStub {
 
 class CohortContextFacadeStub {
   readonly canWrite = signal(true);
+}
+
+class RosterUploadServiceStub {
+  lastCohortId = '';
+  lastManualEmail = '';
+  lastImportedFile: File | null = null;
+
+  enrollManually(
+    cohortId: string,
+    payload: ManualEnrollmentRequest,
+  ): Observable<ManualEnrollmentResult> {
+    this.lastCohortId = cohortId;
+    this.lastManualEmail = payload.institutionalEmail;
+    return of({
+      processedCount: 1,
+      addedCount: 1,
+      duplicateCount: 0,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
+
+  importCsv(cohortId: string, file: File): Observable<CsvImportResult> {
+    this.lastCohortId = cohortId;
+    this.lastImportedFile = file;
+    return of({
+      processedCount: 1,
+      addedCount: 1,
+      duplicateCount: 0,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
 }
 
 class RosterFacadeStub {
@@ -104,6 +144,13 @@ class RosterFacadeStub {
   }
 }
 
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
+}
+
 describe('CohortRosterPageComponent', () => {
   let component: CohortRosterPageComponent;
   let fixture: ComponentFixture<CohortRosterPageComponent>;
@@ -111,12 +158,14 @@ describe('CohortRosterPageComponent', () => {
   let facade: RosterFacadeStub;
   let cohortFacade: CohortContextFacadeStub;
   let coursesService: CoursesServiceStub;
+  let uploadService: RosterUploadServiceStub;
   let saveSpy: ReturnType<typeof vi.fn>;
   let router: Router;
 
   beforeEach(async () => {
     facade = new RosterFacadeStub();
     cohortFacade = new CohortContextFacadeStub();
+    uploadService = new RosterUploadServiceStub();
     coursesService = new CoursesServiceStub();
     saveSpy = vi.fn();
 
@@ -127,6 +176,7 @@ describe('CohortRosterPageComponent', () => {
         provideRouter([]),
         { provide: RosterFacade, useValue: facade },
         { provide: CohortContextFacade, useValue: cohortFacade },
+        { provide: RosterUploadService, useValue: uploadService },
         { provide: CoursesService, useValue: coursesService },
         { provide: ExportService, useValue: { saveBlob: saveSpy } },
       ],
@@ -297,6 +347,57 @@ describe('CohortRosterPageComponent', () => {
     expect(navigatedUrl).toEqual([]);
   });
 
+  it('enrolls the email the modal submitted and refreshes the roster', () => {
+    component.isUploadModalOpen.set(true);
+
+    component.submitManual('alumno@academia.utn.edu.ar');
+
+    expect(uploadService.lastCohortId).toBe('cohort-101');
+    expect(uploadService.lastManualEmail).toBe('alumno@academia.utn.edu.ar');
+    expect(facade.reloadCalled).toBe(true);
+    expect(component.isUploadModalOpen()).toBe(false);
+    expect(toastMessages().join(' ')).toContain('alumno@academia.utn.edu.ar');
+  });
+
+  it('imports the file the modal submitted and refreshes the roster', () => {
+    const file = new File(['x'], 'padron.csv', { type: 'text/csv' });
+
+    component.submitCsv(file);
+
+    expect(uploadService.lastCohortId).toBe('cohort-101');
+    expect(uploadService.lastImportedFile).toBe(file);
+    expect(facade.reloadCalled).toBe(true);
+  });
+
+  it('clears the CSV feedback when the modal reports a new file', () => {
+    component.isUploadModalOpen.set(true);
+    component.upload.csvSuccess.set('Se procesaron 4 filas.');
+    component.upload.csvError.set('El servicio no está respondiendo bien.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('fileChanged', undefined);
+
+    expect(component.upload.csvSuccess()).toBe('');
+    expect(component.upload.csvError()).toBe('');
+    expect(component.upload.csvSummary()).toBeNull();
+  });
+
+  it('resets the upload state when the modal is cancelled', () => {
+    component.isUploadModalOpen.set(true);
+    component.upload.manualSuccess.set('alumno@academia.utn.edu.ar se agregó al padrón.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('cancelled', undefined);
+    fixture.detectChanges();
+
+    expect(component.isUploadModalOpen()).toBe(false);
+    expect(component.upload.manualSuccess()).toBe('');
+  });
+
   it('exports the full roster as a CSV file when "Exportar" is clicked', () => {
     fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))
@@ -310,15 +411,16 @@ describe('CohortRosterPageComponent', () => {
     expect(blob.type).toContain('text/csv');
   });
 
-  it('surfaces an error callout when the CSV export fails', () => {
+  it('toasts a failed CSV export once', () => {
     coursesService.blobResponse = throwError(() => new Error('Backend offline'));
 
     component.exportRoster();
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="danger"]');
-    expect(callout?.textContent).toContain('No se pudo exportar el padrón');
+    // A one-off action: one toast.
+    const toast = toastMessages().join(' ');
+    expect(toast).toContain('No se pudo exportar el padrón');
   });
 
   it('hides the import and export buttons when canWrite is false', () => {
@@ -339,11 +441,10 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="danger"]');
-    expect(callout?.textContent).toContain(
-      'No se pudo generar el CSV del padrón. Intentalo nuevamente.',
-    );
-    expect(callout?.textContent).not.toContain('roster query failed');
+    // A one-off action: one toast.
+    const toast = toastMessages().join(' ');
+    expect(toast).toContain('No se pudo generar el CSV del padrón. Intentalo nuevamente.');
+    expect(toast).not.toContain('roster query failed');
   });
 
   it('shows the agreed text of the error type when the CSV export is forbidden', () => {
@@ -353,8 +454,9 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="danger"]');
-    expect(callout?.textContent).toContain('No tenés permisos para realizar esta acción.');
-    expect(callout?.textContent).not.toContain('not a member');
+    // A one-off action: one toast.
+    const toast = toastMessages().join(' ');
+    expect(toast).toContain('No tenés permisos para realizar esta acción.');
+    expect(toast).not.toContain('not a member');
   });
 });

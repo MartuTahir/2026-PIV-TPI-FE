@@ -14,9 +14,20 @@
       <div class="loading-state" role="status"><generic-skeleton variant="card" /></div>
     }
   }
+  @if (archivedView()) {
+    <generic-empty-state
+      role="status"
+      [title]="'challengeForm.archivedTitle' | t"
+      [description]="'challengeForm.archivedDescription' | t"
+    >
+      <generic-button action variant="secondary" size="sm" (click)="requestCancel()">
+        {{ 'challengeForm.archivedBack' | t }}
+      </generic-button>
+    </generic-empty-state>
+  }
   <form
     class="create-challenge-form"
-    [hidden]="isEditing() && !isFormInitialized()"
+    [hidden]="(isEditing() && !isFormInitialized()) || archivedView()"
     [attr.aria-busy]="submitting()"
     (submit)="$event.preventDefault(); onSubmit()"
     novalidate
@@ -28,6 +39,18 @@
         role="alert"
       >
         <p>{{ errorMessage() }}</p>
+        @if (gitAuthoringError()) {
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            href="/profile"
+            target="_blank"
+            rel="noopener"
+          >
+            {{ 'practicalAuthoringV2.linkGit' | t }}
+          </a>
+        }
       </generic-callout>
     }
     <p class="tpi-sr-only" role="status">
@@ -75,16 +98,49 @@
           [(programmingLanguage)]="programmingLanguage"
           [(frontendKind)]="frontendKind"
           [practicalTypeOptions]="practicalTypeOptions()"
-          [languageOptions]="languageOptions()"
           [disabled]="fieldsDisabled()"
           [isTypeLocked]="isEditing() || isTypeLocked()"
           [hidePracticalFields]="isEditing()"
           [readOnly]="isReadOnly()"
           [titleError]="titleError()"
+          [titleFromNode]="
+            !isEditing() && !!authoringContext().nodeUnitId && !!authoringContext().title
+          "
           [descriptionError]="descriptionError()"
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"
-        />
+        >
+          @if (pendingType(); as replacement) {
+            <generic-callout
+              technology-confirmation
+              role="alert"
+              tone="warning"
+              [title]="'technologySelector.typeReplace.title' | t"
+            >
+              <p>
+                {{ 'technologySelector.typeReplace.body' | t: { type: typeLabel(replacement) } }}
+              </p>
+              <generic-button
+                action
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="confirmTypeReplacement()"
+              >
+                {{ 'technologySelector.typeReplace.confirm' | t: { type: typeLabel(replacement) } }}
+              </generic-button>
+              <generic-button
+                action
+                variant="ghost"
+                size="sm"
+                type="button"
+                (click)="cancelTypeReplacement()"
+              >
+                {{ 'technologySelector.typeReplace.cancel' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+        </app-challenge-definition-card>
         @if (needsPracticalPreparation() && !teaching.loading() && !practicalDestination()) {
           <p class="create-blocked" role="alert">
             @if (teaching.error() || !teaching.enabled()) {
@@ -117,10 +173,10 @@
           [validationErrors]="{
             approvalThreshold: approvalThresholdError(),
             retries: retriesError(),
+            itemsAllowed: itemsRefusalMessage(),
           }"
           [aiPermission]="aiPermission()"
           [aiHidden]="aiHidden()"
-          [aiLocked]="isEditing()"
           [(aiEvaluator)]="aiEvaluator"
           [evaluatorAvailable]="evaluatorAvailable()"
           [evaluatorReason]="evaluatorReason()"
@@ -148,6 +204,21 @@
         </generic-button>
       }
     }
+    @if (titleCheckPending()) {
+      <p class="create-blocked" role="status">
+        {{
+          (ownChallengesResource.error()
+            ? 'challengeForm.titleCheck.failed'
+            : 'challengeForm.titleCheck.loading'
+          ) | t
+        }}
+      </p>
+      @if (ownChallengesResource.error()) {
+        <generic-button type="button" variant="ghost" size="sm" (click)="retryTitleCheck()">
+          {{ 'teacherCatalog.retry' | t }}
+        </generic-button>
+      }
+    }
     <button
       genericButton
       variant="ghost"
@@ -156,16 +227,30 @@
       [disabled]="submitting()"
       (click)="requestCancel()"
     >
-      {{ (isReadOnly() ? 'challengeForm.backToCatalog' : 'challengeForm.cancel') | t }}
+      {{ cancelButtonKey() | t }}
     </button>
     @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
+      @if (canContinueToContent()) {
+        <button
+          genericButton
+          variant="secondary"
+          class="btn"
+          type="button"
+          data-testid="save-and-return"
+          [disabled]="submitting()"
+          (click)="submitEdit(false)"
+        >
+          {{ 'challengeForm.saveAndReturn' | t }}
+        </button>
+      }
       <button
         genericButton
         variant="primary"
         class="btn btn-primary"
         type="button"
-        [disabled]="submitting()"
-        (click)="onSubmit()"
+        data-testid="submit-challenge"
+        [disabled]="submitting() || titleBlocksCreate()"
+        (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
       >
         {{
           (submitting()
@@ -177,7 +262,9 @@
             : createdChallenge()
               ? 'challengeForm.practical.retry'
               : isEditing()
-                ? 'challengeForm.save'
+                ? canContinueToContent()
+                  ? 'challengeForm.saveAndContinue'
+                  : 'challengeForm.save'
                 : 'challengeCreate.ui.page.continue'
           ) | t
         }}

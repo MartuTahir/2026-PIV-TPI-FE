@@ -5,9 +5,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
@@ -15,6 +16,10 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PracticalReviewPageComponent } from './practical-review-page.component';
 
 const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
@@ -182,8 +187,18 @@ describe('PracticalReviewPageComponent', () => {
             'core.helpHint',
             'practicalReview.gradingFeedback',
             'practicalReview.refactoring',
+            'navbar.items',
+            'courses.routes.grades',
+            'myAttempts',
           ),
         ),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: (): Observable<{ id: string; courseBaseName: string }> =>
+              of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
+          },
+        },
         provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -238,6 +253,9 @@ describe('PracticalReviewPageComponent', () => {
     await open();
     http.expectOne(REVIEW('a1')).flush(body);
     await answerList(rows);
+    await tick();
+    const firstRow = fixture.componentInstance.breakdown()?.rows[0];
+    if (firstRow) fixture.componentInstance.syncSelectedCriterion(firstRow.id);
     await tick();
   };
 
@@ -585,6 +603,23 @@ describe('PracticalReviewPageComponent', () => {
     expect(root.querySelector('app-evidence-panel-page')).toBeNull();
   });
 
+  it('opens Delivery review when the compact result card is activated', async () => {
+    await openReady();
+
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({});
+    http.expectOne(STUDENT_REVIEWS).flush({ published: [] });
+    await tick();
+
+    expect(fixture.componentInstance.activeTab()).toBe('review');
+    expect(root.querySelector<HTMLElement>('#student-review-panel-review')?.hidden).toBe(false);
+  });
+
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
     await open();
     http.expectOne(REVIEW('a1')).flush(review());
@@ -752,7 +787,9 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(3);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(6);
+    expect(host.querySelectorAll('.tab-intro p').length).toBe(0);
+    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(3);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
@@ -783,7 +820,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(3);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(6);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -2116,6 +2153,9 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     // A new result brings its own history and progress reads.
     await answerList([listRow('a1', 1, 4), listRow('a2', 2, 9)]);
+    const secondAttemptRow = fixture.componentInstance.breakdown()?.rows[0];
+    if (secondAttemptRow) fixture.componentInstance.syncSelectedCriterion(secondAttemptRow.id);
+    await tick();
 
     http
       .expectOne(PRACTICAL('a2', 'submission'))
@@ -2127,6 +2167,9 @@ describe('PracticalReviewPageComponent', () => {
     attemptParam.next(convertToParamMap({ attemptId: 'a1' }));
     await tick();
     expect(fixture.componentInstance.current()?.attemptId).toBe('a1');
+    const firstAttemptRow = fixture.componentInstance.breakdown()?.rows[0];
+    if (firstAttemptRow) fixture.componentInstance.syncSelectedCriterion(firstAttemptRow.id);
+    await tick();
     expect(text()).toContain('practicalReview.resultBreakdown.found');
     http
       .expectOne(PRACTICAL('a1', 'review-mark'))
@@ -2217,6 +2260,9 @@ describe('PracticalReviewPageComponent', () => {
       fixture.componentInstance.reloadCorrection();
       await tick();
       http.expectOne(REVIEW('a1')).flush(review());
+      await tick();
+      const correctedRow = fixture.componentInstance.breakdown()?.rows[0];
+      if (correctedRow) fixture.componentInstance.syncSelectedCriterion(correctedRow.id);
       await tick();
       expect(text()).not.toContain('practicalReview.technical.failed');
       expect(text()).toContain('practicalReview.resultBreakdown.found');
@@ -2314,6 +2360,30 @@ describe('PracticalReviewPageComponent', () => {
     it('does not ask for the counted attempt of an attempt opened without a node', async () => {
       await openReady();
       http.expectNone(req => req.url.includes('/counted-attempt'));
+      await drain();
+    });
+
+    it("reads the counted attempt of the reviewed student in teacher mode, never the teacher's own", async () => {
+      await openTeacher({ ...DELIVERED, node_id: 'n1' });
+      http.expectNone(COUNTED('n1'));
+      http
+        .expectOne(
+          '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
+        )
+        .flush({ state: 'COUNTED', counted_attempt_id: 'a1' });
+      await drain();
+    });
+
+    it('asks Practical for the AI evaluation in teacher mode too, once the details are open', async () => {
+      await openTeacher();
+      http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
+      fixture.componentInstance.detailsOpen.set(true);
+      await tick();
+      http
+        .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await tick();
+      expect(text()).toContain('practicalReview.aiEvaluation.title');
       await drain();
     });
 
@@ -2948,6 +3018,102 @@ describe('PracticalReviewPageComponent', () => {
       });
       expect(fixture.componentInstance.feedbackBusy()).toBe(false);
       await answerReload();
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    let boundParentFactory: (() => ParentCrumb) | undefined;
+
+    beforeEach(() => {
+      boundParentFactory = undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        boundParentFactory = factory;
+      });
+    });
+
+    it('provides course hierarchy with student breakdown crumb without catalog reference', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', studentId: 'student-1' },
+        { reviewMode: 'teacher' },
+      );
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerTeacherReads();
+      await answerDelivery();
+      await answerSummary();
+      await answerName([{ userId: 'student-1', fullName: 'Ana Gómez' }]);
+
+      await tick();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Ana Gómez', path: '/courses/cohort-1/grades?studentId=student-1&challengeId=c1' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+
+    it('provides course hierarchy with tracking crumb without catalog reference', async () => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerTeacherReads();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        {
+          label: 'practicalReview.teacher.crumbTracking',
+          path: '/challenges/c1/tracking?cohortId=cohort-1',
+        },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('"/challenges"');
+    });
+
+    it('provides course hierarchy with student my-attempts crumb for student from course', async () => {
+      await open({ courseId: 'cohort-1' });
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: 'cohort-1' }));
+      await answerList();
+      await answerDelivery();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+      ]);
+    });
+
+    it('returns null for student without course to keep default my-attempts route crumb', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: null }));
+      await answerList();
+      await answerDelivery();
+
+      expect(boundParentFactory).toBeDefined();
+      expect(boundParentFactory?.()).toBeNull();
+    });
+
+    it('provides Cursos crumb as fallback when no cohort is known, never referencing catalog', async () => {
+      await open({}, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: null }));
+      await tick();
+      await answerDelivery();
+      http
+        .expectOne(req => req.url.endsWith('/evidence/summary'))
+        .flush({ ...summaryBody(), courseCohortId: null });
+      await tick();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([{ label: 'Cursos', path: '/courses' }]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });
