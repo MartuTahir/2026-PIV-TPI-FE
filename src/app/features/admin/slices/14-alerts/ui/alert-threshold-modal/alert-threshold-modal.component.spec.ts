@@ -245,6 +245,25 @@ describe('AlertThresholdModalComponent', () => {
       // THEN
       expect(component.courseId()).toBe('c-redes');
       expect(component.showErrors()).toBe(true);
+      expect(component.globalError()).toBeNull();
+    });
+
+    it('noLimitError_isOnlyShownAfterAttemptingSave', () => {
+      // GIVEN
+      component.minValue.set(null);
+      component.maxValue.set(null);
+      component.onCourseIdChange('c-redes');
+
+      // WHEN - before saving
+      expect(component.globalError()).toBeNull();
+
+      // WHEN - after saving attempt
+      component.onSave();
+
+      // THEN
+      expect(component.globalError()).toBe(
+        'Debés especificar al menos un límite (mínimo o máximo).',
+      );
     });
 
     it('course_pickingTheWholePlatformSavesAGlobalThreshold', () => {

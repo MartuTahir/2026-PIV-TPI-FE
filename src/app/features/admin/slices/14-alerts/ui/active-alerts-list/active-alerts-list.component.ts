@@ -148,7 +148,7 @@ export class ActiveAlertsListComponent {
   readonly courseFilter = signal('');
 
   /** Status picked in the filter. */
-  readonly statusFilter = signal<AlertStatusFilter>(ALL_STATUSES);
+  readonly statusFilter = signal<AlertStatusFilter>('ACTIVE');
 
   /** Cards or table, remembered for this screen. */
   readonly mode = signal<ViewMode>(savedView());
@@ -189,7 +189,7 @@ export class ActiveAlertsListComponent {
   /** Whether any filter is narrowing the list. */
   readonly hasFilters = computed(() => {
     const { query, course, status } = this.filters();
-    return query !== '' || course !== '' || status !== ALL_STATUSES;
+    return query !== '' || course !== '' || status !== 'ACTIVE';
   });
 
   /** Filters reset the window; refreshing data keeps the page being read. */
@@ -312,7 +312,7 @@ export class ActiveAlertsListComponent {
   clearFilters(): void {
     this.searchName.set('');
     this.courseFilter.set('');
-    this.statusFilter.set(ALL_STATUSES);
+    this.statusFilter.set('ACTIVE');
   }
 
   /** Only an active alert of a course, not notified yet, offers "Notificar Alumnos". */
