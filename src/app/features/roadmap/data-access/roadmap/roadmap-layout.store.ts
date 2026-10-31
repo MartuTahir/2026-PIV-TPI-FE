@@ -4,8 +4,11 @@ import { firstValueFrom } from 'rxjs';
 import type { EdgeCustomRoute, EdgeSide } from '../../domain/map-layout/edge-custom-route';
 import type { RegionOffset } from '../../domain/map-layout/manual-map-layout';
 import {
+  edgeGeometry,
   layoutDocument,
   layoutMaps,
+  mergeLayoutDocuments,
+  type EdgeGeometry,
   type LayoutEdgeIdentity,
   type RoadmapLayoutDocument,
 } from '../../domain/roadmap-layout.models';
@@ -19,6 +22,12 @@ export class RoadmapLayoutStore {
   readonly regionOffsets = signal<ReadonlyMap<string, RegionOffset>>(new Map());
   readonly edgeRoutes = signal<ReadonlyMap<string, EdgeCustomRoute>>(new Map());
   private identities: ReadonlyMap<string, LayoutEdgeIdentity> = new Map();
+  /** Drawn geometry of the routes, as the canvas last reported it. */
+  private geometries = new Map<string, EdgeGeometry>();
+  /** Geometry that came with the saved document, for routes not on screen right now. */
+  private savedGeometries = new Map<string, EdgeGeometry>();
+  /** The document this editor last read or saved: what a merge after a 412 compares against. */
+  private base: RoadmapLayoutDocument | null = null;
   private roadmapId = '';
   private key = '';
   private canWrite = false;
@@ -34,7 +43,14 @@ export class RoadmapLayoutStore {
 
   constructor() {
     this.destroy.onDestroy(() => {
+      const pending = !!this.timer || this.saving;
       if (this.timer) clearTimeout(this.timer);
+      // Leaving inside the debounce window must not lose the edit: keep a local copy and send it
+      // now (the request outlives the component). A save already in flight only gets the copy.
+      if (pending && this.remote && this.canWrite) {
+        this.writeLocal();
+        if (!this.saving) void this.save(this.generation);
+      }
       this.generation++;
     });
   }
@@ -61,6 +77,7 @@ export class RoadmapLayoutStore {
     this.roadmapId = id;
     this.key = key;
     this.etag = null;
+    this.base = null;
     this.remote = false;
     this.missing = false;
     this.revision = 0;
@@ -107,6 +124,8 @@ export class RoadmapLayoutStore {
       if (result) {
         this.etag = result.etag;
         this.remote = true;
+        this.base = result.document;
+        this.savedGeometries = new Map(result.document.edges.map(e => [e.key, edgeGeometry(e)]));
         if (this.revision === 0) {
           const maps = layoutMaps(result.document);
           this.regionOffsets.set(maps.offsets);
@@ -123,7 +142,14 @@ export class RoadmapLayoutStore {
   }
 
   private document(): RoadmapLayoutDocument {
-    return layoutDocument(this.regionOffsets(), this.edgeRoutes(), this.identities);
+    const known = new Map(this.savedGeometries);
+    for (const [key, geometry] of this.geometries) known.set(key, geometry);
+    return layoutDocument(this.regionOffsets(), this.edgeRoutes(), this.identities, known);
+  }
+
+  /** The canvas reports the drawn path and end rectangles of each route it shows. */
+  setGeometries(geometries: ReadonlyMap<string, EdgeGeometry>): void {
+    for (const [key, geometry] of geometries) this.geometries.set(key, geometry);
   }
 
   private async migrate(generation: number): Promise<void> {
@@ -207,9 +233,15 @@ export class RoadmapLayoutStore {
           throw error;
         const latest = await firstValueFrom(this.port.loadLayout(this.roadmapId));
         if (!latest || generation !== this.generation) throw error;
-        result = await firstValueFrom(this.port.saveLayout(this.roadmapId, document, latest.etag));
+        // Someone else saved first: keep their changes and apply only ours on top.
+        const merged = mergeLayoutDocuments(this.base, document, latest.document);
+        result = await firstValueFrom(this.port.saveLayout(this.roadmapId, merged, latest.etag));
+        if (generation === this.generation) this.adopt(result.document);
       }
-      if (generation === this.generation) this.etag = result.etag;
+      if (generation === this.generation) {
+        this.etag = result.etag;
+        this.base = result.document;
+      }
     } catch {
       if (generation === this.generation) {
         this.remote = false;
@@ -220,6 +252,14 @@ export class RoadmapLayoutStore {
       if (generation === this.generation && this.remote && revision !== this.revision)
         this.schedule();
     }
+  }
+  /** Takes in what another editor saved, keeping the local routes the document cannot carry. */
+  private adopt(document: RoadmapLayoutDocument): void {
+    const maps = layoutMaps(document);
+    this.regionOffsets.set(maps.offsets);
+    const routes = new Map(maps.routes);
+    for (const [key, route] of this.edgeRoutes()) if (!routes.has(key)) routes.set(key, route);
+    this.edgeRoutes.set(routes);
   }
   async reset(): Promise<void> {
     if (!this.canWrite) return;
@@ -246,6 +286,7 @@ export class RoadmapLayoutStore {
         if (generation === this.generation) {
           this.remote = false;
           this.etag = null;
+          this.base = null;
           this.missing = true;
           this.clearLocal();
         }

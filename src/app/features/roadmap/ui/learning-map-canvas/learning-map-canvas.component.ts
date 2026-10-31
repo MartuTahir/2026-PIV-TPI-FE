@@ -28,7 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RoadmapLayoutStore } from '../../data-access/roadmap/roadmap-layout.store';
-import type { LayoutEdgeIdentity } from '../../domain/roadmap-layout.models';
+import type { EdgeGeometry, LayoutEdgeIdentity } from '../../domain/roadmap-layout.models';
 import {
   buildCustomEdgeRoute,
   nearestEdgeAnchor,
@@ -1250,6 +1250,18 @@ export class LearningMapCanvasComponent {
         });
       }
       untracked(() => this.layoutStore.configure(id, key, canWrite, identities));
+    });
+    effect(() => {
+      const geometries = new Map<string, EdgeGeometry>();
+      for (const item of this.drawn()) {
+        if (item.members.length !== 1) continue;
+        geometries.set(item.relation.key, {
+          points: item.route.points,
+          source: item.routeInput.source,
+          target: item.routeInput.target,
+        });
+      }
+      untracked(() => this.layoutStore.setGeometries(geometries));
     });
     // Without ResizeObserver (some test environments) the size comes only from the first render.
     const observer =
