@@ -47,10 +47,6 @@ legend {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.ai-group {
-  justify-items: start;
-}
-
 .legend-row {
   display: flex;
   align-items: center;

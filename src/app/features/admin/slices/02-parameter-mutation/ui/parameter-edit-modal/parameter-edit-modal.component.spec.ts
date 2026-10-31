@@ -1084,7 +1084,7 @@ describe('ParameterEditModalComponent', () => {
     });
   });
 
-  describe('parameter metadata display and consumers', () => {
+  describe('parameter metadata editing and consumer display', () => {
     it('renders read-only key and formatted affected consumer microservices', () => {
       openParameter({
         key: 'PAR-13',
@@ -1104,63 +1104,101 @@ describe('ParameterEditModalComponent', () => {
       expect(chips).toContain('Desafíos de Código (T03)');
     });
 
-    // The backend only persists the value and the reason today (tpi-backoffice
-    // GlobalParameterServiceImpl.update), so name and description are shown but not editable.
-    describe('name and description', () => {
-      const withMetadata = {
+    it('preloads name and description into form fields', () => {
+      openParameter({
         key: 'PAR-13',
         value: 3,
         version: 1,
         name: 'Vidas iniciales',
         description: 'Vidas asignadas a los alumnos',
-      };
-
-      it('shows them as read-only text, not as editable fields', () => {
-        openParameter(withMetadata);
-
-        expect(host.querySelector('.metadata-fields input')).toBeNull();
-        expect(host.querySelector('.metadata-fields textarea')).toBeNull();
-        const shown = host.querySelector('.metadata-fields')?.textContent ?? '';
-        expect(shown).toContain('Vidas iniciales');
-        expect(shown).toContain('Vidas asignadas a los alumnos');
       });
 
-      it('explains that only the value can be changed', () => {
-        openParameter(withMetadata);
+      const nameInput = host.querySelector<HTMLInputElement>(
+        '.metadata-fields generic-input input',
+      )!;
+      const descTextarea = host.querySelector<HTMLTextAreaElement>(
+        '.metadata-fields generic-textarea textarea',
+      )!;
 
-        expect(host.querySelector('.metadata-fields')?.textContent).toContain(
-          'solo se puede cambiar el valor',
-        );
+      expect(nameInput.value).toBe('Vidas iniciales');
+      expect(descTextarea.value).toBe('Vidas asignadas a los alumnos');
+    });
+
+    it('emits updated name and description when submitted', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Vidas asignadas a los alumnos',
       });
 
-      it('keeps Save disabled while the value is untouched', () => {
-        openParameter(withMetadata);
+      const nameInput = host.querySelector<HTMLInputElement>(
+        '.metadata-fields generic-input input',
+      )!;
+      const descTextarea = host.querySelector<HTMLTextAreaElement>(
+        '.metadata-fields generic-textarea textarea',
+      )!;
 
-        expect(buttonWithText('Guardar cambio').disabled).toBe(true);
-        submitForm();
-        expect(confirmed).toEqual([]);
+      typeInto(nameInput, 'Vidas del alumno actualizadas');
+      typeInto(descTextarea, 'Nueva descripción funcional detallada');
+      typeInto(reasonField(), validReason);
+
+      submitForm();
+
+      expect(confirmed).toEqual([
+        {
+          value: 3,
+          reason: validReason,
+          name: 'Vidas del alumno actualizadas',
+          description: 'Nueva descripción funcional detallada',
+        },
+      ]);
+    });
+
+    it('validates name cannot be cleared when parameter already had a name', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
       });
 
-      it('sends only the value and the reason when the value changes', () => {
-        openParameter(withMetadata);
+      const nameInput = host.querySelector<HTMLInputElement>(
+        '.metadata-fields generic-input input',
+      )!;
+      typeInto(nameInput, '');
+      submitForm();
 
-        typeInto(scalarField(), '4');
-        typeInto(reasonField(), validReason);
-        submitForm();
+      expect(renderedErrors()).toContain('El nombre no puede estar vacío.');
+      expect(confirmed).toEqual([]);
+    });
 
-        expect(confirmed).toEqual([{ value: 4, reason: validReason }]);
-        expect('name' in confirmed[0]).toBe(false);
-        expect('description' in confirmed[0]).toBe(false);
+    it('emits empty string for description when cleared from existing description', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Descripción anterior',
       });
 
-      it('closes without asking to discard, since there is nothing editable but the value', () => {
-        openParameter(withMetadata);
+      const descTextarea = host.querySelector<HTMLTextAreaElement>(
+        '.metadata-fields generic-textarea textarea',
+      )!;
+      typeInto(descTextarea, '');
+      typeInto(reasonField(), validReason);
 
-        fixture.componentInstance.requestClose();
+      submitForm();
 
-        expect(cancelledCount).toBe(1);
-        expect(fixture.componentInstance.dialog()).toBeNull();
-      });
+      expect(confirmed).toEqual([
+        {
+          value: 3,
+          reason: validReason,
+          name: 'Vidas iniciales',
+          description: '',
+        },
+      ]);
     });
   });
 });

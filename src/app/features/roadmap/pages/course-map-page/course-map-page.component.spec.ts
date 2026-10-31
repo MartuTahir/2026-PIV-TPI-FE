@@ -30,6 +30,9 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { RecoveryNodeService } from '../../data-access/recovery/recovery-node.service';
+import { BASE_DIFFICULTY_OPTIONS } from '../../data-access/course-parameters/course-parameters.models';
+import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import type {
   BackendGraphNodeType,
   BackendGraphView,
@@ -51,6 +54,9 @@ const WIRE_NODE_TYPE: Record<NodeType, BackendGraphNodeType> = {
   boss: 'EXAM',
   milestone: 'UNIT',
 };
+
+/** Pool read the page asks for when the node editor opens; cleared before every test. */
+const enableChallengePool = vi.fn();
 
 /** Nodes and edges the wire answers instead of the ones the roadmap holds, for one test. */
 let wireNodes: BackendGraphViewNode[] | null = null;
@@ -160,6 +166,7 @@ class FakeRoadmapGraphViewService {
 describe('CourseMapPageComponent (teacher map in nodes)', () => {
   beforeEach(() => {
     localStorage.clear();
+    enableChallengePool.mockClear();
     wireNodes = null;
     wireEdges = null;
     wireSections = null;
@@ -204,7 +211,22 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         },
         {
           provide: ChallengePoolStore,
-          useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
+          useValue: {
+            catalog: signal(emptyChallengePoolCatalog()),
+            reload: (): void => undefined,
+            enable: enableChallengePool,
+          },
+        },
+        RecoveryNodeService,
+        {
+          provide: CourseParametersStore,
+          useValue: {
+            difficultyOptions: signal(BASE_DIFFICULTY_OPTIONS),
+            maxRetries: signal(5),
+            examTimeLimitMinutes: signal(60),
+            xpOf: (key: string): number | null =>
+              BASE_DIFFICULTY_OPTIONS.find(option => option.key === key)?.xp ?? null,
+          },
         },
       ],
     }).compileComponents();
@@ -237,6 +259,22 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
+  });
+
+  it('puts the hidden types from the legend switch and reads the graph again', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const put = vi
+      .spyOn(TestBed.inject(RoadmapDataPort), 'setHiddenRelationTypes')
+      .mockReturnValue(of(void 0));
+    const reads = graphReads;
+
+    component.toggleHiddenType('REQUIRES', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(put).toHaveBeenCalledWith(COURSE_SEED_ID, ['REQUIRES']);
+    expect(graphReads).toBeGreaterThan(reads);
   });
 
   it('publishes uploaded content in the page container and returns the confirmed content', async () => {
@@ -314,6 +352,18 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     fixture.detectChanges();
 
     expect(root.querySelector('a[data-testid="open-graph-editor"]')).toBeNull();
+  });
+
+  it('reads the challenge pool only once the node editor opens', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    expect(enableChallengePool).not.toHaveBeenCalled();
+
+    component.openNewNode(component.sections()[0]?.id ?? '');
+    fixture.detectChanges();
+
+    // Opening the editor that offers challenges is what asks the Motor for its catalogues.
+    expect(enableChallengePool).toHaveBeenCalled();
   });
 
   it('creates a node inside a section with the chosen type', async () => {

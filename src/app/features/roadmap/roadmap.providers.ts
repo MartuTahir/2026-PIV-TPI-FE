@@ -3,6 +3,7 @@ import type { Provider } from '@angular/core';
 import { BadgesDataPort } from './data-access/badges/badges-data.port';
 import { HttpBadgesAdapter } from './data-access/badges-http/http-badges.adapter';
 import { ChallengePoolStore } from './data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from './data-access/course-parameters/course-parameters.store';
 import { GroupProgressDataPort } from './data-access/group-progress/group-progress-data.port';
 import { HttpGroupProgressAdapter } from './data-access/group-progress/http-group-progress.adapter';
 import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
@@ -11,6 +12,7 @@ import { HttpRoadmapAdapter } from './data-access/roadmap-http/http-roadmap.adap
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from './data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from './data-access/roadmap/roadmap.store';
+import { RecoveryNodeService } from './data-access/recovery/recovery-node.service';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -62,4 +64,6 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   ...ROADMAP_DATA_PROVIDERS,
   RoadmapStore,
   ChallengePoolStore,
+  CourseParametersStore,
+  RecoveryNodeService,
 ];

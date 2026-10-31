@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -38,6 +38,7 @@ describe('ExternalGroupsPanelComponent', () => {
   let component: ExternalGroupsPanelComponent;
   const view = signal<ExternalGroupView | undefined>(readyView);
   let readFailure: unknown = undefined;
+  const reading = signal(false);
   const bind: TelegramBindCodeResponse = {
     deep_link: 'https://t.me/tpi_bot?start=abc',
     expires_at: '2026-10-08T12:00:00Z',
@@ -71,6 +72,7 @@ describe('ExternalGroupsPanelComponent', () => {
   beforeEach(async () => {
     view.set(readyView);
     readFailure = undefined;
+    reading.set(false);
     reloadSpy = vi.fn();
     closeCampaignSpy = vi.fn().mockReturnValue(of(closedView));
     reopenCampaignSpy = vi.fn().mockReturnValue(of(readyView));
@@ -109,7 +111,7 @@ describe('ExternalGroupsPanelComponent', () => {
                 return view();
               },
               hasValue: (): boolean => !readFailure && view() !== undefined,
-              isLoading: (): boolean => false,
+              isLoading: (): boolean => reading(),
               error: (): unknown => readFailure,
               reload: (): void => {
                 reloadSpy();
@@ -169,12 +171,9 @@ describe('ExternalGroupsPanelComponent', () => {
     await create(true);
 
     expect(host().textContent).toContain('Bot de Telegram');
-    expect(host().textContent).toContain('Bot de Discord');
     expect(host().textContent).toContain('Enlace para que entren los alumnos');
     expect(host().textContent).toContain('Tema de avisos');
-    expect(host().textContent).toContain('Hilo de avisos');
     expect(host().textContent).toContain('Configurar los bots del curso');
-    expect(host().textContent).toContain('Invitar bot a Discord');
     expect(host().textContent).toContain('Guardar grupos');
     expect(host().textContent).toContain('Actualizar estado');
 
@@ -193,7 +192,7 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(deepLink?.getAttribute('target')).toBeNull();
   });
 
-  it('sends the six docente fields when the form is saved', async () => {
+  it('sends the Telegram fields when the form is saved', async () => {
     let payload: UpdateExternalGroupRequest | undefined;
     const service = TestBed.inject(ExternalGroupsService);
     service.save = (courseId, update): Observable<ExternalGroupView> => {
@@ -210,11 +209,35 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(payload).toEqual({
       telegram_invite_url: 'https://t.me/piv',
       telegram_thread_id: null,
-      discord_invite_url: 'https://discord.gg/piv',
-      discord_thread_id: null,
-      discord_thread_name: null,
-      discord_channel_id: null,
     });
+  });
+
+  it('tells a failed save once, in a callout next to the form', async () => {
+    const service = TestBed.inject(ExternalGroupsService);
+    service.save = (): Observable<ExternalGroupView> => throwError(() => new Error('down'));
+
+    await create(true);
+    host().querySelector('form')?.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const callout = host().querySelector('generic-callout[tone="danger"]:last-of-type');
+    expect(host().textContent).toContain('No se pudieron guardar los grupos.');
+    expect(callout).not.toBeNull();
+    expect(toastSpy.show).not.toHaveBeenCalled();
+    expect(component.saving()).toBe(false);
+  });
+
+  it('keeps the form, and what is typed in it, while the groups are read again', async () => {
+    await create(true);
+    const form = (): Element | null => host().querySelector('app-external-groups-form');
+    expect(form()).not.toBeNull();
+
+    reading.set(true);
+    fixture.detectChanges();
+
+    expect(form()).not.toBeNull();
+    expect(form()?.getAttribute('aria-busy')).toBe('true');
+    expect(host().querySelector('generic-spinner')).toBeNull();
   });
 
   it('renders ACTIVE badge when campaign is active and CLOSED badge when closed', async () => {

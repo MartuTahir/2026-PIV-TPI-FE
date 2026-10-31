@@ -11,9 +11,10 @@ import {
   untracked,
 } from '@angular/core';
 
+import { rxResource } from '@angular/core/rxjs-interop';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -31,6 +32,13 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 import {
   EMPTY_ANSWER,
@@ -540,6 +548,35 @@ export class PracticalAttemptPageComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   /**
    * Detail of the attempt, which says how it is solved. It replaces the old
@@ -626,7 +663,10 @@ export class PracticalAttemptPageComponent {
   });
   private readonly resultPolls = signal(0);
 
-  /** A result read follows the current attempt and is cancelled when its id changes. */
+  /**
+   * A result read follows the current attempt and is cancelled when its id changes. Quiet: its
+   * failure is the "result failed" callout with Retry.
+   */
   readonly resultResource = this.api.resultResource(() => {
     const id = this.attemptId();
     const attempt = this.view();
@@ -641,7 +681,7 @@ export class PracticalAttemptPageComponent {
     return attempt.status === 'SUBMITTED' || this.timeUp() || this.saveState() === 'closed'
       ? id
       : undefined;
-  });
+  }, true);
 
   /** Grade belonging to this attempt, from submission or the authoritative result resource. */
   readonly result = computed(() => {
@@ -728,6 +768,7 @@ export class PracticalAttemptPageComponent {
   private attemptRequests = new Subscription();
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.saveTimer);
       this.attemptRequests.unsubscribe();
@@ -912,7 +953,7 @@ export class PracticalAttemptPageComponent {
     this.submitError.set(undefined);
     const send = (): void => {
       this.attemptRequests.add(
-        this.api.submit(id).subscribe({
+        this.api.submit(id, true).subscribe({
           next: graded => {
             if (id !== this.attemptId()) return;
             this.submitting.set(false);
@@ -1004,7 +1045,7 @@ export class PracticalAttemptPageComponent {
     this.saveInFlight = true;
     this.saveState.set('saving');
     this.attemptRequests.add(
-      this.api.saveAnswer(id, this.revision(), this.answer()).subscribe({
+      this.api.saveAnswer(id, this.revision(), this.answer(), true).subscribe({
         next: saved => {
           if (id !== this.attemptId()) return;
           this.saveInFlight = false;

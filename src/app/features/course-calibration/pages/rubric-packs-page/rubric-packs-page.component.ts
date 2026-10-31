@@ -27,7 +27,7 @@ import { PACK_NAME_MAX } from '../../data-access/catalogs.models';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
- * Rubric packs of a course (`/courses/:cohortId/settings/calibration/rubric-packs`).
+ * Rubric packs of a course (`/courses/:cohortId/ai-consumption/calibration/rubric-packs`).
  *
  * A pack is a rubric with the teacher's own dimensions instead of the five institutional ones.
  * The list shows every version of every pack (by name, newest version first); a new pack starts
@@ -64,7 +64,7 @@ export class RubricPacksPageComponent {
   readonly list = this.packs.packsResource(() => this.courseId());
   readonly items = computed(() => this.list.value()?.items ?? []);
   readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
+    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration?tab=rubric`,
   );
 
   /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
@@ -79,7 +79,7 @@ export class RubricPacksPageComponent {
     return [
       '/courses',
       this.courseId() ?? '',
-      'settings',
+      'ai-consumption',
       'calibration',
       'rubric-packs',
       versionId,

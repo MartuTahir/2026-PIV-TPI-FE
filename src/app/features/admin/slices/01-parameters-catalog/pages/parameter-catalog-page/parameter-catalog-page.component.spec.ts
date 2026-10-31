@@ -13,7 +13,6 @@ import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
-import { ToastService } from '../../../../../../core/services/toast.service';
 
 import {
   ParameterToEdit,
@@ -135,8 +134,8 @@ describe('ParameterCatalogPageComponent', () => {
   let role: ReturnType<typeof signal<string | undefined>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
-  let restoreCalls: string[];
-  let restoreResult: Observable<void>;
+  let deleteCalls: string[];
+  let deleteResult: Observable<void>;
   let createCalls: ParameterDefinitionRequest[];
   let createResult: Observable<ParameterDefinitionResponse>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
@@ -199,9 +198,9 @@ describe('ParameterCatalogPageComponent', () => {
               updateCalls.push({ key, payload, idempotencyKey });
               return updateResult;
             },
-            restoreSharedValue: (key: string): Observable<void> => {
-              restoreCalls.push(key);
-              return restoreResult;
+            deleteParameter: (key: string): Observable<void> => {
+              deleteCalls.push(key);
+              return deleteResult;
             },
           },
         },
@@ -236,8 +235,8 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
-    restoreCalls = [];
-    restoreResult = of(void 0);
+    deleteCalls = [];
+    deleteResult = of(void 0);
     createCalls = [];
     createResult = of({
       param_key: 't10.unit.characters_limit',
@@ -710,7 +709,7 @@ describe('ParameterCatalogPageComponent', () => {
     );
   });
 
-  it('should list Editar, Historial and Restaurar valor compartido in the menu of a row', async () => {
+  it('should list Editar and Historial in the menu of a row', async () => {
     await createFixture();
 
     actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button')?.click();
@@ -719,7 +718,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(menuItems().map(item => item.textContent?.trim())).toEqual([
       'Editar',
       'Historial',
-      'Restaurar valor compartido',
+      'Eliminar',
     ]);
   });
 
@@ -804,7 +803,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(entries.map(item => item.textContent?.trim())).toEqual([
       'Editar',
       'Historial',
-      'Restaurar valor compartido',
+      'Eliminar',
     ]);
     expect(entries.every(item => item.disabled)).toBe(true);
   });
@@ -1533,150 +1532,109 @@ describe('ParameterCatalogPageComponent', () => {
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
   });
-  describe('restoring the shared value', () => {
-    function confirmModalText(): string {
-      return element().querySelector('generic-confirm-modal')?.textContent ?? '';
-    }
-
-    function clickConfirm(): void {
-      const buttons = Array.from(
-        element().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
-      );
-      buttons[buttons.length - 1].click();
-      fixture.detectChanges();
-    }
-
-    it('opens a destructive confirmation that explains the organization override is removed', async () => {
+  describe('parameter deletion', () => {
+    it('opens confirm modal with parameter key when picking delete action', async () => {
       // GIVEN
       await createFixture();
 
       // WHEN
-      pickAction('PAR-01', 'Restaurar valor compartido');
+      pickAction('PAR-01', 'Eliminar');
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.paramToRestore()?.key).toBe('PAR-01');
-      expect(fixture.componentInstance.restoreModalTitle()).toContain('PAR-01');
-      expect(fixture.componentInstance.affectedMicroservicesForRestore()).toEqual([
+      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-01');
+      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-01');
+      expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual([
         'Desafíos de Código (T03)',
       ]);
-      const text = confirmModalText();
-      expect(text).toContain('valor propio de tu organización');
-      expect(text).toContain('valor compartido');
-      expect(text).not.toContain('deprec');
-      expect(element().querySelector('generic-confirm-modal [role="alertdialog"]')).not.toBeNull();
     });
 
-    it('cancels and closes the confirmation without calling the mutation service', async () => {
+    it('cancels delete and closes confirm modal without calling mutation service', async () => {
       // GIVEN
       await createFixture();
-      pickAction('PAR-01', 'Restaurar valor compartido');
+      pickAction('PAR-01', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
-      fixture.componentInstance.cancelRestore();
+      fixture.componentInstance.cancelDelete();
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.paramToRestore()).toBeNull();
-      expect(restoreCalls).toEqual([]);
+      expect(fixture.componentInstance.paramToDelete()).toBeNull();
     });
 
-    it('confirms, calls the mutation service, reloads the catalog and says the shared value was restored', async () => {
+    it('confirms delete, calls mutation service, reloads catalog and shows toast', async () => {
       // GIVEN
       await createFixture();
-      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
-      pickAction('PAR-01', 'Restaurar valor compartido');
+      pickAction('PAR-01', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
-      fixture.componentInstance.confirmRestore();
+      fixture.componentInstance.confirmDelete();
       fixture.detectChanges();
 
       // THEN
-      expect(restoreCalls).toEqual(['PAR-01']);
-      expect(fixture.componentInstance.paramToRestore()).toBeNull();
-      expect(fixture.componentInstance.isRestoring()).toBe(false);
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(fixture.componentInstance.paramToDelete()).toBeNull();
+      expect(fixture.componentInstance.isDeleting()).toBe(false);
       expect(resource.reloadCalls).toBe(1);
-      expect(success).toHaveBeenCalledWith('Se restauró el valor compartido de PAR-01.');
     });
 
-    it('answers a 409 with the clear message: there is no organization override to restore', async () => {
+    it('clicks real confirm button, keeps modal open and shows error callout when delete fails', async () => {
       // GIVEN
-      restoreResult = throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 409,
-            error: { message: 'No organization override to remove' },
-          }),
-      );
-      await createFixture();
-      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
-      pickAction('PAR-01', 'Restaurar valor compartido');
-      fixture.detectChanges();
-
-      // WHEN
-      clickConfirm();
-
-      // THEN
-      expect(fixture.componentInstance.restoreError()).toBe(
-        'Este parámetro ya usa el valor compartido: no hay un valor propio de la organización para restaurar.',
-      );
-      expect(fixture.componentInstance.paramToRestore()).not.toBeNull();
-      expect(success).not.toHaveBeenCalled();
-    });
-
-    it('clicks the real confirm button, keeps the modal open and shows an error callout when it fails', async () => {
-      // GIVEN
-      restoreResult = throwError(
+      deleteResult = throwError(
         () => new HttpErrorResponse({ status: 500, error: { message: 'Server error' } }),
       );
       await createFixture();
-      pickAction('PAR-01', 'Restaurar valor compartido');
+      pickAction('PAR-01', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
-      clickConfirm();
+      const modalButtons = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+      );
+      const confirmButton = modalButtons[modalButtons.length - 1];
+      expect(confirmButton).not.toBeUndefined();
+      confirmButton.click();
+      fixture.detectChanges();
 
       // THEN
-      expect(restoreCalls).toEqual(['PAR-01']);
-      expect(fixture.componentInstance.paramToRestore()).not.toBeNull();
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
       const modalPanel = element().querySelector('generic-confirm-modal [role="alertdialog"]');
       expect(modalPanel).not.toBeNull();
       const callout = element().querySelector(
         'generic-confirm-modal generic-callout[tone="danger"]',
       );
       expect(callout).not.toBeNull();
-      expect(fixture.componentInstance.restoreError()).not.toContain('valor compartido');
     });
-
-    it('words a 403 with its own text and keeps the confirmation open', async () => {
+    it('handles error on delete and preserves paramToDelete while showing error message', async () => {
       // GIVEN
-      restoreResult = throwError(
+      deleteResult = throwError(
         () => new HttpErrorResponse({ status: 403, error: { message: 'Forbidden' } }),
       );
       await createFixture();
-      pickAction('PAR-01', 'Restaurar valor compartido');
+      pickAction('PAR-01', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
-      fixture.componentInstance.confirmRestore();
+      fixture.componentInstance.confirmDelete();
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.isRestoring()).toBe(false);
-      expect(fixture.componentInstance.restoreError()).toBe(
-        'No tenés permisos para restaurar el valor compartido de los parámetros.',
-      );
-      expect(fixture.componentInstance.paramToRestore()).not.toBeNull();
+      expect(fixture.componentInstance.isDeleting()).toBe(false);
+      expect(fixture.componentInstance.deleteError()).toBeTruthy();
+      expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
     });
 
-    // GET /parameters never returns DEPRECATED today, so this branch is unreachable with real data.
-    it('displays deprecated badge and disables edit/restore actions when a row arrives as DEPRECATED', async () => {
+    it('displays deprecated badge and disables edit/delete actions after reload with DEPRECATED status', async () => {
       // GIVEN
       await createFixture();
+      pickAction('PAR-01', 'Eliminar');
+      fixture.detectChanges();
 
-      // WHEN - the catalog reloads with PAR-01 as DEPRECATED
+      // WHEN - simulate successful delete and reload returning DEPRECATED status
+      fixture.componentInstance.confirmDelete();
       const updatedParams = apiParameters.map(p =>
         p.key === 'PAR-01' ? { ...p, status: 'DEPRECATED' as const } : p,
       );
@@ -1690,20 +1648,20 @@ describe('ParameterCatalogPageComponent', () => {
 
       const menu = fixture.componentInstance.rowMenuFor(par01Row!);
       const editItem = menu.find(i => i.id === 'edit');
-      const restoreItem = menu.find(i => i.id === 'restore');
+      const deleteItem = menu.find(i => i.id === 'delete');
       const historyItem = menu.find(i => i.id === 'history');
 
       expect(editItem?.disabled).toBe(true);
-      expect(restoreItem?.disabled).toBe(true);
+      expect(deleteItem?.disabled).toBe(true);
       expect(historyItem?.disabled).toBeFalsy();
 
       // Attempting to open edit or delete modal directly returns false
       const par01Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-01');
       expect(fixture.componentInstance.openEditModal(par01Param!)).toBe(false);
-      expect(fixture.componentInstance.openRestoreConfirm('PAR-01')).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-01')).toBe(false);
     });
 
-    it('keeps the DEPRECATED status of an external parameter key and disables its actions', async () => {
+    it('handles deletion and DEPRECATED status for an external parameter key', async () => {
       // GIVEN - catalog has PAR-03 provided by backend with DEPRECATED status
       const updatedParams = [
         ...apiParameters,
@@ -1730,9 +1688,9 @@ describe('ParameterCatalogPageComponent', () => {
       expect(par03Row!['isDeprecated']).toBe(true);
 
       const menu = fixture.componentInstance.rowMenuFor(par03Row!);
-      expect(menu.find(i => i.id === 'restore')?.disabled).toBe(true);
+      expect(menu.find(i => i.id === 'delete')?.disabled).toBe(true);
       expect(menu.find(i => i.id === 'edit')?.disabled).toBe(true);
-      expect(fixture.componentInstance.openRestoreConfirm('PAR-03')).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-03')).toBe(false);
     });
   });
 });

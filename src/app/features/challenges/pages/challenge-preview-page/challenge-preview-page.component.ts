@@ -196,10 +196,10 @@ export class ChallengePreviewPageComponent {
 
   readonly preview = this.challenges.getChallengePreviewResource(() => this.challengeId());
 
-  /** Roadmap is the way back for the map and the 3D world; the catalog is the fallback. */
+  /** Roadmap is the way back for the map and the 3D world; the courses are the fallback. */
   protected readonly backUrl = computed(() => {
     const returnUrl = this.query().get('returnUrl') ?? '';
-    return returnUrl.startsWith('/roadmap') ? returnUrl : '/challenges';
+    return returnUrl.startsWith('/roadmap') ? returnUrl : '/courses';
   });
 
   protected readonly backLabelKey = computed(() =>

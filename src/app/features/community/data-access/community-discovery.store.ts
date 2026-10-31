@@ -73,7 +73,7 @@ export class CommunityDiscoveryStore {
     const cohortId = this.community.currentCohortId();
     if (!cohortId || !this.feed.isDiscovery()) return undefined;
     // No forum selected is the «All forums» view: the sections cover the whole community.
-    const forumId = this.community.selectedForum()?.id;
+    const forumId = this.community.selectedForumKey() ?? undefined;
     return { cohortId, tab, size: SECTION_SIZE, forumId };
   }
 
