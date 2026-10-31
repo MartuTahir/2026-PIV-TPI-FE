@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { GenericButton, GenericCallout, GenericDrawer, GenericSelect, GenericSelectOption, GenericTabs, GenericTabItem, GenericInput } from '@2026-p4-fe/ui';
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 export interface GitLocalAuthorization {
   readonly status?: string;
@@ -29,13 +29,15 @@ export class GitLocalCloneComponent {
   readonly generate = output<string>();
   readonly closed = output<void>();
   readonly copied = output<string>();
+  private readonly i18n = inject(I18nPort);
   readonly deviceLabel = signal('');
+  readonly feedback = signal<'success' | 'error' | null>(null);
   readonly platform = signal<'windows' | 'bash'>('windows');
   readonly tab = signal<'short' | 'long'>('short');
-  readonly options: GenericSelectOption[] = [
-    { value: 'windows', label: 'Windows PowerShell' },
-    { value: 'bash', label: 'macOS / Linux (Bash)' },
-  ];
+  readonly options = computed<GenericSelectOption[]>(() => [
+    { value: 'windows', label: this.i18n.t('gitLocalClone.windows') },
+    { value: 'bash', label: this.i18n.t('gitLocalClone.bash') },
+  ]);
   readonly tabs: GenericTabItem[] = [
     { id: 'short', label: 'gitLocalClone.tabs.short' },
     { id: 'long', label: 'gitLocalClone.tabs.long' },
@@ -54,8 +56,7 @@ export class GitLocalCloneComponent {
   async copy(): Promise<void> {
     const value = this.command();
     if (!value) return;
-    await navigator.clipboard.writeText(value);
-    this.copied.emit(value);
+    try { await navigator.clipboard.writeText(value); this.feedback.set('success'); this.copied.emit(value); } catch { this.feedback.set('error'); }
   }
   onOpenChange(open: boolean): void { if (!open) this.closed.emit(); }
 }

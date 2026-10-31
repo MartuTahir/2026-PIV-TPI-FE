@@ -8,7 +8,10 @@
       <generic-tabs [items]="tabs" [activeId]="tab()" (activeIdChange)="tab.set($event === 'long' ? 'long' : 'short')" />
       @if (command(); as value) { <pre class="command" tabindex="0" [attr.aria-label]="'gitLocalClone.commandLabel' | t">{{ tab() === 'short' ? value : (platform() === 'windows' ? (authorization()?.command || value) : (authorization()?.bash_command || value)) }}</pre> }
       @else { <generic-callout tone="warning" [title]="'gitLocalClone.noCommand' | t" /> }
+      <p class="explanation">{{ 'gitLocalClone.explanation' | t }}</p>
       <generic-button variant="secondary" [disabled]="!command()" (click)="copy()">{{ 'gitLocalClone.copy' | t }}</generic-button>
+      @if (feedback() === 'success') { <p role="status" aria-live="polite">{{ 'gitLocalClone.copied' | t }}</p> }
+      @if (feedback() === 'error') { <generic-callout tone="danger" [title]="'gitLocalClone.copyError' | t" /> }
       @if (authorization()?.expires_at) { <p>{{ 'gitLocalClone.expires' | t: { expiresAt: authorization()?.expires_at } }}</p> }
     }
     @if (error(); as message) { <generic-callout tone="danger" [title]="'gitLocalClone.error' | t">{{ message }}</generic-callout> }

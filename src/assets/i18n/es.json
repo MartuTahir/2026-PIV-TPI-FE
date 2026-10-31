@@ -32089,6 +32089,11 @@
     "tabs": {
       "short": "Comando rápido",
       "long": "Comando completo"
-    }
+    },
+    "windows": "Windows PowerShell",
+    "bash": "macOS / Linux (Bash)",
+    "explanation": "Usá el comando completo sólo en tu terminal. El script efímero configura el acceso y expira cuando vence la autorización.",
+    "copied": "Comando copiado.",
+    "copyError": "No se pudo copiar el comando."
   }
 }
