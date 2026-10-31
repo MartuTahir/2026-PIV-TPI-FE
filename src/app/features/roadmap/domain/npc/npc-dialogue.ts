@@ -273,7 +273,7 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
     return {
       text: t(i18n, noAttempts ? 'quizFailedNoAttempts' : 'quizFailed', { title }),
       options: [
-        ...(noAttempts ? [] : [{ id: 'go' as const, label: t(i18n, 'toQuiz') }]),
+        { id: 'go' as const, label: t(i18n, 'toQuiz') },
         { id: 'attempts', label: t(i18n, 'viewAttempts') },
         bye(i18n),
       ],
@@ -311,7 +311,7 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
           ...(ctx.hasRealChallenge
             ? [{ id: 'attempts' as const, label: t(i18n, 'viewAttempts') }]
             : []),
-          ...(ctx.attemptsLeft === 0 ? [] : [{ id: 'go' as const, label: t(i18n, 'retry') }]),
+          { id: 'go' as const, label: t(i18n, 'retry') },
           bye(i18n),
         ],
       }

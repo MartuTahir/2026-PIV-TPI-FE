@@ -686,22 +686,18 @@
             >
               {{ 'hexWorld.viewAttempts' | t }}
             </generic-button>
+            <generic-button
+              block
+              variant="primary"
+              size="sm"
+              class="hud-btn"
+              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
+              (click)="openChallenge(nearTower()!)"
+            >
+              {{ 'hexWorld.repeat' | t }}
+            </generic-button>
             @if (attemptsLeft(nearTower()!) === 0) {
-              <generic-button block class="hud-btn" size="sm" [disabled]="true">
-                {{ 'hexWorld.challengeBtn' | t }}
-              </generic-button>
               <p class="hud-hint">{{ 'hexWorld.noAttemptsLeft' | t }}</p>
-            } @else {
-              <generic-button
-                block
-                variant="primary"
-                size="sm"
-                class="hud-btn"
-                [disabled]="isChallengeLocked(nearTower()!.moduleId)"
-                (click)="openChallenge(nearTower()!)"
-              >
-                {{ 'hexWorld.repeat' | t }}
-              </generic-button>
             }
           } @else {
             <generic-button
@@ -730,17 +726,15 @@
               >
                 {{ 'hexWorld.feedback.title' | t }}
               </generic-button>
-              @if (attemptsLeft(nearTower()!) !== 0) {
-                <generic-button
-                  block
-                  variant="gold"
-                  size="sm"
-                  class="hud-btn"
-                  (click)="openChallenge(nearTower()!)"
-                >
-                  {{ 'hexWorld.repeat' | t }}
-                </generic-button>
-              }
+              <generic-button
+                block
+                variant="gold"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallenge(nearTower()!)"
+              >
+                {{ 'hexWorld.repeat' | t }}
+              </generic-button>
             } @else if (
               activity.type === 'theoretical-challenge' &&
               activity.challengeId &&
@@ -771,20 +765,16 @@
                   {{ 'hexWorld.viewAttempts' | t }}
                 </generic-button>
               }
-              @if (attemptsLeft(nearTower()!) !== 0) {
-                <generic-button
-                  block
-                  variant="gold"
-                  size="sm"
-                  class="hud-btn"
-                  (click)="openChallenge(nearTower()!)"
-                >
-                  {{ 'hexWorld.repeat' | t }}
-                </generic-button>
-              } @else {
-                <generic-button block class="hud-btn" size="sm" [disabled]="true">
-                  {{ 'hexWorld.repeat' | t }}
-                </generic-button>
+              <generic-button
+                block
+                variant="gold"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallenge(nearTower()!)"
+              >
+                {{ 'hexWorld.repeat' | t }}
+              </generic-button>
+              @if (attemptsLeft(nearTower()!) === 0) {
                 <p class="hud-hint">{{ 'hexWorld.noAttemptsLeft' | t }}</p>
               }
             } @else {

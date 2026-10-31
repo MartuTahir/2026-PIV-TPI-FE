@@ -99,6 +99,20 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
       const score = attempt.countedScore;
       const retries = attempt.attemptsLeft;
 
+      // No retries left: the next attempt is still allowed but risks a life.
+      if (retries === 0) {
+        return {
+          kind: 'redo',
+          labelKey:
+            score != null
+              ? 'studentNodeStatus.redoRiskLifeWithGrade'
+              : 'studentNodeStatus.redoRiskLife',
+          ...(score != null ? { labelParams: { score } } : {}),
+          tone: 'danger',
+          icon: 'alert',
+        };
+      }
+
       if (score != null && retries != null) {
         return {
           kind: 'redo',

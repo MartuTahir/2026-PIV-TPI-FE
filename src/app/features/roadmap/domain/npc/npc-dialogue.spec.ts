@@ -162,7 +162,7 @@ describe('challengeTalk', () => {
     expect(last.options.map(option => option.id)).toEqual(['attempts', 'bye']);
   });
 
-  it('reports a failed challenge and never offers to go when no attempts remain', () => {
+  it('reports a failed challenge and still offers to go and warns about the life risk when no retries remain', () => {
     const last = challengeTalk(
       i18n,
       ctx({
@@ -172,8 +172,8 @@ describe('challengeTalk', () => {
         attemptsLeft: 0,
       }),
     ).at(-1)!;
-    expect(last.text).toContain('ya no te quedan intentos');
-    expect(last.options.map(option => option.id)).toEqual(['attempts', 'bye']);
+    expect(last.text).toContain('arriesga una vida');
+    expect(last.options.map(option => option.id)).toEqual(['go', 'attempts', 'bye']);
   });
 
   it('offers a theoretical review and attempts for a Motor-passed challenge', () => {

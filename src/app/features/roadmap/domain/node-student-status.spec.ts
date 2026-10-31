@@ -84,6 +84,21 @@ describe('resolveStudentNodeStatus', () => {
       });
     });
 
+    it('returns the life-risk redo badge when no retries are left', () => {
+      expect(
+        resolveStudentNodeStatus({
+          nodeType: 'practical-challenge',
+          countedAttempt: { verdict: 'FAILED', countedScore: 4, attemptsLeft: 0 },
+        }),
+      ).toEqual({
+        kind: 'redo',
+        labelKey: 'studentNodeStatus.redoRiskLifeWithGrade',
+        labelParams: { score: 4 },
+        tone: 'danger',
+        icon: 'alert',
+      });
+    });
+
     it('returns redo badge with grade and plural retries', () => {
       expect(
         resolveStudentNodeStatus({
