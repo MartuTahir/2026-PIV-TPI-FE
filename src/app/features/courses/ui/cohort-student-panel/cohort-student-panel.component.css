@@ -4,6 +4,7 @@
 
 .student-hud-panel {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1.25rem;
   padding: 0.75rem 1.15rem;
@@ -86,7 +87,7 @@
   gap: 0.4rem;
 }
 
-/* The kit button draws the look; this only keeps both links the same width and on one line. */
+/* The kit button draws the look; this only keeps the controls the same width and on one line. */
 .hud-inventory-link {
   justify-content: center;
   white-space: nowrap;

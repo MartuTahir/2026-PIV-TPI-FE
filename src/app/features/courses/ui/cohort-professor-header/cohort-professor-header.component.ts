@@ -32,6 +32,7 @@ import { StudentCourseStats } from '../../data-access/student-courses.models';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortStudentPanelComponent } from '../cohort-student-panel/cohort-student-panel.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
+import { PracticalEnvironmentButtonComponent } from '../practical-environment-button/practical-environment-button.component';
 
 interface StatusConfig {
   /** i18n key of the status label. */
@@ -76,6 +77,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     CohortStudentPanelComponent,
     CourseTeamChipsComponent,
     HelpHintComponent,
+    PracticalEnvironmentButtonComponent,
     TPipe,
   ],
   templateUrl: './cohort-professor-header.component.html',
@@ -91,6 +93,8 @@ export class CohortProfessorHeaderComponent {
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
   readonly roleLabel = input<string>('');
+  /** The cohort has a Git organization, so the student panel offers the practical environment. */
+  readonly hasGitOrganization = input<boolean>(false);
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();

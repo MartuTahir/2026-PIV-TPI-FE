@@ -1,4 +1,5 @@
 import {
+  DrawRule,
   LevelKind,
   NavigationMode,
   PresentationMode,
@@ -19,6 +20,8 @@ export interface PreservedQuizSettings {
   levelKind: LevelKind;
   gradeScale?: GradeScale;
   quizMode?: QuizMode;
+  /** Question pool: the composer cannot author it, so saving would otherwise turn it into a fixed quiz. */
+  drawRules?: DrawRule[];
 }
 
 /** The composer's starting point when it opens a quiz that was already saved. */
@@ -53,6 +56,7 @@ export function quizEditSeed(content: TeacherContent): QuizEditSeed {
       item: savedQuestion(question),
       pointsInput: formatCents(toScaleCents(question.points, scale)),
       locked: true,
+      ...(question.drawRule === undefined ? {} : { drawRule: question.drawRule }),
     })),
     navigation: content.navigation ?? 'FREE',
     randomOrder: content.shuffleQuestions ?? false,
@@ -61,6 +65,7 @@ export function quizEditSeed(content: TeacherContent): QuizEditSeed {
       levelKind: content.levelKind ?? 'WALKWAY',
       ...(content.gradeScale === undefined ? {} : { gradeScale: content.gradeScale }),
       ...(content.quizMode === undefined ? {} : { quizMode: content.quizMode }),
+      ...(content.drawRules?.length ? { drawRules: content.drawRules } : {}),
     },
   };
 }

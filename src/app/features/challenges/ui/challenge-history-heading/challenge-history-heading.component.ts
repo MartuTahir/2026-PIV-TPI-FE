@@ -34,5 +34,5 @@ export class ChallengeHistoryHeadingComponent {
   readonly challengeTitle = input('');
   readonly version = input('');
   readonly challengeType = input('');
-  readonly backHref = input('/challenges');
+  readonly backHref = input('/courses');
 }

@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpResourceRef } from '@angular/common/http';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../testing/dom.testing';
+import { SafeResource } from '../../../../core/http';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { TermsService } from '../../data-access/terms.service';
@@ -12,6 +12,7 @@ interface FakeResource<T> {
   value: () => T | undefined;
   isLoading: () => boolean;
   error: () => unknown;
+  reload: () => boolean;
 }
 
 const DOC: TermsOfServiceDocument = {
@@ -37,6 +38,7 @@ function fakeResource(state: {
     value: () => state.value,
     isLoading: () => state.isLoading ?? false,
     error: () => state.error,
+    reload: vi.fn(() => true),
   };
 }
 
@@ -50,8 +52,8 @@ async function createFixture(
       {
         provide: TermsService,
         useValue: {
-          currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
-            resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+          currentTermsResource: (): SafeResource<TermsOfServiceDocument> =>
+            resource as unknown as SafeResource<TermsOfServiceDocument>,
         },
       },
     ],
@@ -79,6 +81,18 @@ describe('TermsAcceptanceComponent', () => {
     fixture.detectChanges();
     expect(elementOf(fixture).querySelector('generic-callout')).toBeTruthy();
     expect(elementOf(fixture).querySelector('generic-checkbox')).toBeFalsy();
+  });
+
+  it('reads the current version again from its error', async () => {
+    const resource = fakeResource({ error: new Error('boom') });
+    const fixture = await createFixture(resource);
+    let resolved: string | null | undefined = 'untouched';
+    fixture.componentInstance.versionResolved.subscribe(value => (resolved = value));
+    fixture.detectChanges();
+    expect(resolved).toBeNull();
+
+    elementOf(fixture).querySelector<HTMLButtonElement>('generic-callout button')?.click();
+    expect(resource.reload).toHaveBeenCalledOnce();
   });
 
   it('keeps the full text out of the page until the terms are opened, and never shows the change summary at registration', async () => {

@@ -218,9 +218,26 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
     const summaryRow = host.querySelector('.summary-row');
     expect(summaryRow).not.toBeNull();
-    const button = summaryRow?.querySelector('generic-button');
-    expect(button?.textContent).toContain('Rectificar respuestas');
+    const button = Array.from(summaryRow?.querySelectorAll('generic-button') ?? []).find(
+      candidate => candidate.textContent?.includes('Rectificar respuestas'),
+    );
+    expect(button).toBeDefined();
     expect(button?.getAttribute('variant')).toBe('primary');
+  });
+
+  it('abre la revisión de integridad del desafío en este curso, con las dos cosas en la URL', () => {
+    const fixture = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const host = fixture.nativeElement as HTMLElement;
+    const button = Array.from(host.querySelectorAll('.summary-row generic-button')).find(
+      candidate => candidate.textContent?.includes('Revisión de integridad'),
+    );
+    expect(button).toBeDefined();
+
+    fixture.componentInstance.openIntegrity();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/integrity'], {
+      queryParams: { cohortId: 'cohort-1', challengeId: 'challenge-1' },
+    });
   });
 
   it('muestra los 6 contadores de resumen compactos con sus etiquetas y valores correspondientes', () => {
@@ -297,6 +314,11 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(appealsStat.textContent).toContain('—');
     expect(appealsStat.getAttribute('aria-label')).toContain('Sin cuestionario asociado');
     expect(appealsServiceMock.resource.mock.calls[0]?.[0]()).toBeUndefined();
+  });
+
+  it('cuenta las apelaciones por desafío, para sumar las de todas sus versiones', () => {
+    render();
+    expect(appealsServiceMock.resource.mock.calls[0]?.[0]()).toBe('challenge-1');
   });
 
   it('incluye tooltip y texto accesible con la descripción de apelaciones pendientes', () => {

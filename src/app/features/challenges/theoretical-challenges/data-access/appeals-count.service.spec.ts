@@ -26,12 +26,12 @@ describe('AppealsCountService', () => {
 
   afterEach(() => http.verify());
 
-  it('consulta la URL exacta con content_id y mapea pending', async () => {
+  it('consulta la URL exacta con challengeId y mapea pending', async () => {
     const contentId = signal<string | undefined>('uuid-1234');
     const resource = TestBed.runInInjectionContext(() => service.resource(contentId));
     TestBed.tick();
 
-    const req = http.expectOne(`/api${APPEALS_COUNT_PATH}?content_id=uuid-1234`);
+    const req = http.expectOne(`/api${APPEALS_COUNT_PATH}?challengeId=uuid-1234`);
     expect(req.request.method).toBe('GET');
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
@@ -43,7 +43,21 @@ describe('AppealsCountService', () => {
     expect(resource.value()?.pending).toBe(7);
   });
 
-  it('no realiza ninguna petición si content_id es undefined o vacío', () => {
+  it('manda la cohorte junto con challengeId', () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.resource(
+        () => 'content-1',
+        () => 'cohort-1',
+      ),
+    );
+    TestBed.tick();
+    http
+      .expectOne(`/api${APPEALS_COUNT_PATH}?challengeId=content-1&cohortId=cohort-1`)
+      .flush({ pending: 0 });
+    expect(resource).toBeDefined();
+  });
+
+  it('no realiza ninguna petición si challengeId es undefined o vacío', () => {
     const contentId = signal<string | undefined>(undefined);
     const resource = TestBed.runInInjectionContext(() => service.resource(contentId));
     TestBed.tick();
@@ -61,7 +75,7 @@ describe('AppealsCountService', () => {
     const resource = TestBed.runInInjectionContext(() => service.resource(contentId));
     TestBed.tick();
 
-    const req = http.expectOne(`/api${APPEALS_COUNT_PATH}?content_id=uuid-zero`);
+    const req = http.expectOne(`/api${APPEALS_COUNT_PATH}?challengeId=uuid-zero`);
     req.flush({ pending: 0 });
     await Promise.resolve();
     TestBed.tick();

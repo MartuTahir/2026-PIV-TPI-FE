@@ -127,6 +127,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_NOT_FOUND": "We couldn't find that message. It may have been deleted; refresh the conversation.",
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "This message is under retention and can't be edited or deleted. Ask an administrator if you need to change it.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Your message request is still waiting for the other person's reply. You can't write more until they accept it.",
+      "NOTIFICATIONS_CHAT_REQUEST_DECLINED": "The message could not be sent because the person declined your request.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "We couldn't find that message request. It may already be resolved; refresh the list.",
       "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "That request was already accepted, so it can't be declined. If you don't want messages from that person, you can block them.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "We couldn't find that person. Check the name or student ID and try again.",
@@ -693,6 +694,38 @@
     "authErrorTitle": "Session expired or forbidden",
     "authErrorBody": "You do not have permission to view these attempts or your session has expired. Please sign in again.",
     "relogin": "Sign in"
+  },
+  "practicalEnvironment": {
+    "open": "IDE",
+    "tooltip": "Install the IDE to solve this course's practical challenges.",
+    "title": "Practical environment",
+    "subtitle": "The IDE for practical challenges is downloaded as a Docker image. It is the same image for every challenge in the course.",
+    "tabs": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    },
+    "prerequisitesTitle": "Before you start",
+    "prerequisites": {
+      "windowsDocker": "Docker Desktop installed with the WSL 2 backend, and running.",
+      "windowsTerminal": "A PowerShell terminal.",
+      "macDocker": "Docker Desktop installed and running.",
+      "macAppleSilicon": "On Apple Silicon, enable linux/amd64 image emulation in Docker Desktop.",
+      "linuxDocker": "Docker Engine installed and running.",
+      "linuxGroup": "Your user has to be in the docker group, or run the command with sudo."
+    },
+    "steps": "Paste it in the terminal and wait for it to finish: the first time may take a few minutes.",
+    "terminal": {
+      "powershell": "PowerShell",
+      "terminal": "Terminal"
+    },
+    "version": "Version pinned by digest: {{ image }} · {{ digest }}",
+    "copyFailed": "We could not copy the command. Select it and copy it by hand.",
+    "missingTitle": "The environment image is not published yet",
+    "missingBody": "The teaching team has not published the IDE image yet. Ask them before trying a practical challenge.",
+    "localImageBody": "The configured image is already on this computer: there is nothing to download.",
+    "errorTitle": "We could not read the environment",
+    "errorBody": "Something went wrong for a moment. Check your connection and try again."
   },
   "practicalReview": {
     "sql": {
@@ -1400,6 +1433,10 @@
     }
   },
   "challengeForm": {
+    "titleCheck": {
+      "loading": "Checking that the title is not taken…",
+      "failed": "We could not check whether the title already exists."
+    },
     "practical": {
       "title": "Practical challenge settings",
       "preparing": "Preparing content…",
@@ -1415,19 +1452,23 @@
     },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
+    "inheritedTitleHint": "It comes from the node name. If you change it, the node takes this title when you return.",
     "editTitle": "Challenge editing",
     "editSubtitle": "Review the details and save your challenge changes.",
     "viewTitle": "Challenge details",
     "viewSubtitle": "Review this challenge without changing it.",
     "viewNoticeTitle": "Read only",
     "viewNotice": "The challenge details cannot be changed from this view.",
+    "archivedTitle": "This challenge was retired",
+    "archivedDescription": "It is no longer available, so its data is not shown. The submissions it had are kept.",
+    "archivedBack": "Back",
     "editError": "We couldn't save the challenge changes",
     "definition": "Challenge information",
     "settings": "Settings",
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
-    "backToCatalog": "Back to catalog",
     "backToCourse": "Back to course",
+    "courseCrumb": "Course",
     "backToList": "Back to list",
     "close": "Close",
     "cancel": "Cancel",
@@ -1497,6 +1538,7 @@
       "opensAfterDeadline": "The opening must be before the deadline.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
+      "titleDuplicate": "A challenge with this title already exists. Choose another one.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",
       "typeRequired": "Select a valid challenge type.",
       "difficultyRequired": "Select a valid difficulty.",
@@ -1618,6 +1660,11 @@
         "requested": "Requested work",
         "currentStatement": "Currently available instructions",
         "statementScope": "Current instructions; they may differ from those available during this attempt.",
+        "statementScopeFrozen": "Instructions the student had when this attempt started.",
+        "statementNotRecorded": {
+          "title": "Instructions not recorded",
+          "body": "This attempt predates the recording of the instructions: what you see is the current text, not necessarily the one the student had."
+        },
         "noStatement": "No instructions are available.",
         "contextError": "Challenge could not be read",
         "contextErrorBody": "Instructions are unavailable or could not be loaded. Retry without losing the rest of the review.",
@@ -1636,6 +1683,21 @@
         "pending": "No result published",
         "rubricScope": "Criteria stored with this correction, not the current challenge configuration",
         "statementRegion": "Challenge statement"
+      },
+      "similarity": {
+        "tab": "Comparison",
+        "title": "Similar submissions",
+        "description": "Compare this attempt with the submissions of other students of the same challenge and course."
+      },
+      "origin": {
+        "tab": "Origin and process",
+        "title": "Where the code came from and how it changed",
+        "description": "An estimate of how the code appeared and the sequence of changes, file by file."
+      },
+      "defense": {
+        "tab": "Oral defense",
+        "title": "Points to ask about",
+        "description": "Pieces of the code worth asking the student to explain."
       }
     },
     "help": {
@@ -2016,6 +2078,46 @@
             "why": "A sustained pace that high suggests the text is not being typed but inserted.",
             "limit": "A very fast typist or autocomplete can approach that pace. Check the content before concluding."
           },
+          "egressToWatchedHost": {
+            "what": "The environment blocked a connection attempt to an AI assistant or code-publishing site.",
+            "why": "It shows the program tried to reach a site where outside help can be found.",
+            "limit": "A blocked attempt is not a query made: nothing was sent or received. Many programs try to connect on their own."
+          },
+          "largeInsertion": {
+            "what": "A large block of text entered a file without the paste shortcut: for example dragged in or pasted from the menu.",
+            "why": "Pastes made with the shortcut are recorded separately. A block that enters another way deserves a look, because neither typing nor a recorded paste explains it.",
+            "limit": "Dragging text between your own files or running an editor command also produces it. The text is not stored: only its size and a fingerprint."
+          },
+          "cumulativeExternalPaste": {
+            "what": "Adding up every paste and block inserted from outside the editor, the attempt brings a large amount of text.",
+            "why": "Several small pastes go unnoticed one by one. The total shows how much of the work came from elsewhere.",
+            "limit": "Your own material, allowed notes or pieces of the statement add up too. It does not say where the text came from."
+          },
+          "sharedExternalPaste": {
+            "what": "Another student of the same challenge and course pasted exactly the same text from outside the editor.",
+            "why": "Two people pasting the same block may have taken it from the same source.",
+            "limit": "It does not say who copied from whom. The text may come from a common source, such as the statement or course material."
+          },
+          "sharedDevice": {
+            "what": "The device key that signed this attempt also appears in another student of the same challenge and course.",
+            "why": "It shows that two attempts were made from the same installation.",
+            "limit": "Two students can legitimately share a computer. A different key proves nothing, because the key can be deleted."
+          },
+          "linearAuthorship": {
+            "what": "The attempt added a lot of code and hardly deleted or rewrote anything.",
+            "why": "Whoever writes a solution usually corrects and deletes along the way; writing straight through can come from code already written.",
+            "limit": "This is a heuristic not yet calibrated with real attempts. Someone who plans the solution on paper also writes straight through."
+          },
+          "firstRunSuccess": {
+            "what": "A large amount of code was written before the first run, and that run finished well.",
+            "why": "The usual pattern is to try, fail and fix. Getting a lot of code right on the first try can come from a ready-made solution.",
+            "limit": "This is a heuristic not yet calibrated. The code may have been tested in another tool or reasoned through carefully."
+          },
+          "returnThenBurst": {
+            "what": "After coming back to the app from a long absence, the student typed a lot of text in a short time without pasting anything.",
+            "why": "It may indicate the code was prepared elsewhere and typed from memory on return.",
+            "limit": "This is a heuristic not yet calibrated. Typing fast after thinking or a break is normal."
+          },
           "unexplainedDiffLines": {
             "what": "A submission brought lines of code that no edit recorded in the editor explains.",
             "why": "The code may have been written outside the application and uploaded without going through the editor.",
@@ -2049,7 +2151,7 @@
           "deviceChanged": {
             "what": "The attempt continued from another installation of the application.",
             "why": "It tells you part of the records comes from another computer.",
-            "limit": "Reinstalling or switching computers is normal. It is not a sign of copying."
+            "limit": "Reinstalling or changing computers is normal. On its own it does not prove that someone else worked."
           },
           "egressBlocked": {
             "what": "The environment blocked a connection attempt to a site that is not allowed.",
@@ -2068,6 +2170,14 @@
           "pasteAfterFocusLoss": "Was out of the application for {{ absence }} s and pasted {{ chars }} characters {{ after }} s after returning.",
           "suddenCompletion": "{{ chars }} characters were added at once in {{ file }}.",
           "typingPaceExceeded": "{{ chars }} characters in {{ edits }} edits: {{ rate }} per minute (the limit considered is {{ max }}).",
+          "egressToWatchedHost": "{{ count }} connection attempts to {{ host }}.",
+          "largeInsertion": "{{ chars }} characters entered {{ file }}.",
+          "cumulativeExternalPaste": "{{ total }} characters in {{ events }} pastes or insertions.",
+          "sharedExternalPaste": "Pasted {{ chars }} characters; the same text appears in {{ others }} more attempt(s) of the course.",
+          "sharedDevice": "The same device appears in {{ others }} more attempt(s) of the course.",
+          "linearAuthorship": "{{ added }} characters added and {{ removed }} deleted.",
+          "firstRunSuccess": "{{ added }} characters written before the first run.",
+          "returnThenBurst": "{{ chars }} characters in {{ window }} s after an absence of {{ absence }} s.",
           "unexplainedDiffLines": "{{ added }} lines added and {{ removed }} removed with no edit that explains them.",
           "pushWithoutTelemetry": "There was no recorded activity in the {{ minutes }} min before the submission.",
           "egressBlocked": "{{ count }} connection attempts to {{ host }}."
@@ -2086,6 +2196,14 @@
           "pasteAfterFocusLoss": "Large paste after returning from another application",
           "suddenCompletion": "Code added all at once",
           "typingPaceExceeded": "Non-human writing pace",
+          "egressToWatchedHost": "Connection blocked to an AI or code site",
+          "largeInsertion": "Large block inserted without the paste shortcut",
+          "cumulativeExternalPaste": "A lot of text pasted from outside in total",
+          "sharedExternalPaste": "Same text pasted by another student of the course",
+          "sharedDevice": "Same device used by another student of the course",
+          "linearAuthorship": "A lot of code added and almost nothing deleted",
+          "firstRunSuccess": "A lot of code and the first run succeeds",
+          "returnThenBurst": "Burst of writing after a long absence",
           "unknown": "Other review signal"
         }
       },
@@ -2372,6 +2490,14 @@
         "gapVerdict": {
           "name": "Incomplete period review",
           "help": "A gap review was recorded. Surrounding context does not establish what occurred inside it or prove a cause."
+        },
+        "editorInsertion": {
+          "name": "Text inserted without the paste shortcut",
+          "help": "The agent reported that a large block of text entered a file without the paste shortcut (for example, dragged in). Only the size and a fingerprint are recorded: the text is not stored. On its own it does not identify where the text came from or prove misuse."
+        },
+        "gitFetch": {
+          "name": "Git fetch",
+          "help": "The Git proxy recorded that the environment fetched changes from the repository. It is ordinary technical activity and on its own does not indicate outside help."
         }
       },
       "values": {
@@ -2490,10 +2616,6 @@
       "integrityLimit": "Chain continuity does not prove the authenticity of each action or the student's intent.",
       "reviewDetails": "View flags and incomplete periods",
       "reviewCount": "{{ count }} observations",
-      "anchors": {
-        "title": "Daily anchors",
-        "empty": "This attempt does not have published daily anchors yet."
-      },
       "sessions": {
         "title": "Sessions",
         "empty": "This attempt does not have assessment sessions.",
@@ -2563,7 +2685,15 @@
         "externalPaste": "A large block that did not come from the editor was pasted.",
         "pasteAfterFocusLoss": "A large block was pasted after returning from another application.",
         "suddenCompletion": "A lot of code was added at once with no paste to explain it.",
-        "typingPaceExceeded": "Code was written faster than a person can type."
+        "typingPaceExceeded": "Code was written faster than a person can type.",
+        "egressToWatchedHost": "Connection attempts to an AI or code site were blocked.",
+        "largeInsertion": "A large block of text entered without using the paste shortcut.",
+        "cumulativeExternalPaste": "All the pastes from outside add up to a lot of text.",
+        "sharedExternalPaste": "Another student of the course pasted the same text from outside.",
+        "sharedDevice": "Another student of the course worked from the same device.",
+        "linearAuthorship": "A lot of code was added with almost nothing deleted.",
+        "firstRunSuccess": "A lot of code written and the first run passes without failures.",
+        "returnThenBurst": "Typed a lot straight through, without pasting, after a long absence."
       }
     },
     "gaps": {
@@ -2677,7 +2807,12 @@
         "openHint": "The content of this event loads only when you ask for it."
       },
       "signalsNote": "Signals guide the review; they do not prove misconduct.",
-      "timeZone": "Local time · {{ zone }}"
+      "timeZone": "Local time · {{ zone }}",
+      "technical": {
+        "label": "Show technical events",
+        "hidden": "{{ count }} system events are hidden (heartbeats, file copies, automatic pushes). They remain in the evidence.",
+        "shown": "The {{ count }} system events are shown; they are not student actions."
+      }
     },
     "detail": {
       "unclassifiedContent": "A content view is not yet available for this record type. Uninterpreted technical fields are not displayed.",
@@ -2903,6 +3038,130 @@
         "title": "The student's trail",
         "description": "Follow the sequence and select an event to see its evidence.",
         "scope": "Whole attempt · {{ date }}"
+      }
+    },
+    "integrity": {
+      "loadError": {
+        "title": "This information could not be loaded",
+        "description": "Try again in a few seconds. The rest of the panel is still available."
+      },
+      "similarity": {
+        "notice": "This is a comparison to read, not an alert: small challenges converge to similar solutions. Only submissions of the same challenge and course are compared, and it never proves who copied from whom.",
+        "status": {
+          "notRegistered": {
+            "title": "This attempt has not been compared yet",
+            "description": "The comparison is computed after delivery. If the attempt has not been delivered, or was delivered before this feature existed, there is no result."
+          },
+          "pending": {
+            "title": "The comparison is in progress",
+            "description": "It is computed in the background after delivery. Check again in a few minutes."
+          },
+          "skipped": {
+            "title": "This attempt could not be compared",
+            "description": "It has too little code of its own, or no files (for example an online challenge). No result says nothing about the work."
+          },
+          "failed": {
+            "title": "The comparison failed",
+            "description": "It could not be computed. No result does not mean there are no similar submissions."
+          }
+        },
+        "empty": {
+          "title": "No similar submissions found",
+          "description": "No submission of the course reaches the minimum similarity. An empty result does not prove the work is the student's own."
+        },
+        "pair": {
+          "student": "Student {{ student }}",
+          "score": "{{ percent }}% similarity",
+          "computed": "Computed on {{ date }}",
+          "fragments": "{{ count }} matching fragments",
+          "thisAttempt": "This attempt",
+          "otherAttempt": "The other attempt",
+          "noText": "The text of this fragment is not available.",
+          "lines": "{{ file }}, lines {{ from }} to {{ to }}"
+        }
+      },
+      "provenance": {
+        "title": "Origin of the code",
+        "estimate": "Estimate",
+        "note": "Each change is attributed, by closeness in time, to what happened next to it. It says how the text appeared, not who wrote it.",
+        "value": "{{ chars }} characters ({{ percent }}%)",
+        "notEstimated": "The backend did not mark this figure as an estimate. Treat it with caution.",
+        "empty": {
+          "title": "No changes to attribute",
+          "description": "The attempt recorded no code edits."
+        },
+        "origins": {
+          "typed": {
+            "label": "Typed",
+            "help": "Text that appeared as typing, including text moved inside the editor."
+          },
+          "pasted": {
+            "label": "Pasted from outside",
+            "help": "Text that appeared next to a paste or insertion from outside the editor."
+          },
+          "aiSimilar": {
+            "label": "Pasted, similar to the tutor",
+            "help": "Text that appeared next to a paste that resembles a response of the AI tutor."
+          },
+          "unexplained": {
+            "label": "Unexplained",
+            "help": "A large block that no recorded paste explains. It may come from autocomplete, formatting or a tool."
+          }
+        }
+      },
+      "replay": {
+        "title": "Code replay",
+        "note": "Each step shows the whole file after the change. A step marked partial was cut at the limit of what is recorded: its content is incomplete.",
+        "empty": {
+          "title": "No changes recorded",
+          "description": "The attempt recorded no file edits."
+        },
+        "barLabel": "Replay steps",
+        "counter": "Step {{ current }} of {{ loaded }} loaded ({{ total }} in total)",
+        "previous": "Previous step",
+        "next": "Next step",
+        "loadMore": "Load more steps",
+        "pageFailed": "The next page of steps could not be loaded. You can retry with \"Load more steps\".",
+        "partial": "Partial",
+        "partialNote": "This step is partial: the recorded text was cut and the file you see is incomplete.",
+        "erased": "The content of this step was erased.",
+        "noContent": "This step did not record the content of the file.",
+        "step": "Step {{ index }}: {{ file }}, {{ time }} ({{ op }})"
+      },
+      "defense": {
+        "note": "These are reasons to ask, not accusations. Ask the student to explain each piece in their own words.",
+        "empty": {
+          "title": "No points to suggest",
+          "description": "No signal points to a specific piece of this attempt."
+        },
+        "chars": "{{ chars }} characters",
+        "file": "File: {{ file }}",
+        "noFragment": "The text of this point was not recorded; look at the event that cites it.",
+        "goToEvent": "See the event"
+      },
+      "work": {
+        "title": "How the code was built up",
+        "note": "It shows when the code changed and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
+        "chartDescription": "Number of lines of the code over time, with pastes marked by vertical lines and absences from the app shaded.",
+        "legend": "Dashed line: a paste or a block inserted at once. Shaded band: the app was not in the foreground. Both are listed below.",
+        "lines": "Lines",
+        "paste": "Paste",
+        "insertion": "Inserted block",
+        "absence": "Away from the app",
+        "summary": "Away from the app in total: {{ away }} over {{ absences }} departures. Pastes or inserted blocks: {{ insertions }}.",
+        "absencesTitle": "Departures from the app",
+        "insertionsTitle": "Pastes and inserted blocks",
+        "duration": "{{ minutes }} min {{ seconds }} s",
+        "absenceLine": "{{ time }}: {{ duration }} away from the app",
+        "absenceOpen": "{{ time }}: {{ duration }} away from the app, up to the last event read",
+        "pasteLine": "{{ time }}: paste into {{ file }}",
+        "insertionLine": "{{ time }}: block inserted at once into {{ file }}",
+        "unknownFile": "an unidentified file",
+        "truncated": "Only part of the events was read: the totals may be incomplete.",
+        "empty": {
+          "title": "No code changes or departures from the app",
+          "description": "This attempt recorded no file changes, pastes or focus changes."
+        }
       }
     }
   },
@@ -4287,6 +4546,12 @@
         "currentIncorrect": "The current password is incorrect.",
         "policy": "The new password does not meet the required policy.",
         "generic": "We couldn't change the password. Please try again."
+      },
+      "signOut": "Sign out",
+      "signOutConfirm": {
+        "title": "Sign out without changing your password?",
+        "text": "You'll leave your account. We'll ask you to change it the next time you sign in.",
+        "confirm": "Sign out"
       }
     },
     "gates": {
@@ -5014,7 +5279,111 @@
     "missing": "{{ xp }} XP left to level {{ next }}",
     "missingOne": "1 XP left to level {{ next }}"
   },
+  "quizHistory": {
+    "title": "Quiz history",
+    "action": "History",
+    "loading": "Loading history",
+    "loadFailed": "Could not load the history",
+    "retry": "Retry",
+    "empty": "No changes have been recorded yet",
+    "version": "Version {{ number }}",
+    "actor": "Changed by: {{ actor }} · role: {{ role }}",
+    "actorNoRole": "Changed by: {{ actor }}",
+    "actorUnknown": "A course teacher",
+    "roles": {
+      "PROFESSOR": "Professor",
+      "GESTOR": "Manager"
+    },
+    "pointChange": "Question {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "and {{ count }} more questions",
+    "createDetail": "The quiz was created with {{ count }} questions.",
+    "createDetailOne": "The quiz was created with 1 question.",
+    "questionsAdded": "{{ count }} questions were added; there are now {{ total }}.",
+    "questionsAddedOne": "1 question was added; there are now {{ total }}.",
+    "questionsRemoved": "{{ count }} questions were removed; there are now {{ total }}.",
+    "questionsRemovedOne": "1 question was removed; there are now {{ total }}.",
+    "questionsSameCount": "The order changed or a question was replaced; there are {{ count }}.",
+    "textDetail": "The text of {{ count }} questions was edited.",
+    "textDetailOne": "The text of 1 question was edited.",
+    "configDetail": "Settings: {{ changes }}.",
+    "restoreDetail": "Version {{ number }} was restored.",
+    "restoreDetailUnknown": "An earlier version was restored.",
+    "config": {
+      "yes": "yes",
+      "no": "no",
+      "fields": {
+        "gradeScale": "Grade scale",
+        "quizMode": "Mode",
+        "presentationMode": "View",
+        "navigation": "Navigation",
+        "levelKind": "Level shape",
+        "shuffleQuestions": "Random order"
+      },
+      "values": {
+        "STANDARD": "Classic",
+        "WIZARD": "Wizard",
+        "CLASSIC": "Classic",
+        "ARCADE": "Arcade",
+        "FREE": "Free",
+        "FORWARD_ONLY": "Sequential",
+        "WALKWAY": "Walkway",
+        "TOWER": "Tower"
+      }
+    },
+    "viewVersion": "View this version",
+    "restore": "Restore this version",
+    "confirmTitle": "Restore version",
+    "confirmMessage": "A new version will be created from version {{ number }}. Earlier submissions will keep their version.",
+    "cancel": "Cancel",
+    "actionFailed": "The action could not be completed",
+    "restoreFailed": "Could not restore this version. Reload the history and try again.",
+    "deactivated": "The challenge was permanently deactivated.",
+    "pointsDetail": "Scores changed; {{ count }} submissions were queued for recalculation.",
+    "questionDetail": "The quiz now has {{ count }} questions.",
+    "changeDetail": "The quiz was changed.",
+    "operations": {
+      "CREATE": "Created",
+      "EDIT_QUESTIONS": "Questions changed",
+      "EDIT_QUESTION_TEXT": "Question edited",
+      "EDIT_POINTS": "Scores changed",
+      "EDIT_CONFIG": "Settings changed",
+      "RESTORE": "Restored",
+      "DEACTIVATE": "Permanently deactivated"
+    }
+  },
   "myQuiz": {
+    "readOnly": {
+      "title": "Read-only quiz",
+      "description": "You can view this version and its history, but cannot change the challenge."
+    },
+    "deactivation": {
+      "action": "Deactivate",
+      "blockedTitle": "Cannot deactivate",
+      "blocked": "There are {{ open }} active attempts, {{ corrections }} pending corrections and {{ appeals }} pending appeals. Resolve them before continuing.",
+      "reasons": {
+        "OPEN_ATTEMPTS": "There are {{ count }} active attempts.",
+        "PENDING_CORRECTIONS": "There are {{ count }} pending corrections.",
+        "PENDING_APPEALS": "There are {{ count }} pending appeals.",
+        "DEACTIVATED": "This challenge was already deactivated.",
+        "UNKNOWN": "This challenge cannot be deactivated now. Try again later."
+      },
+      "checkFailed": "Could not check whether this challenge can be deactivated. Retry.",
+      "confirmTitle": "Deactivate challenge",
+      "confirmMessage": "Deactivation is permanent. Existing submissions remain, but no new attempts can start.",
+      "confirm": "Deactivate permanently",
+      "cancel": "Cancel",
+      "failed": "Could not deactivate the challenge. Retry."
+    },
+    "conflicts": {
+      "title": "Scores to rectify",
+      "points": "Current score: {{ obtained }}. New maximum: {{ max }}.",
+      "rectify": "Rectify",
+      "newPoints": "New score (maximum {{ max }})",
+      "reason": "Reason for rectification",
+      "save": "Save rectification",
+      "invalid": "Enter a valid score within the maximum and explain the reason.",
+      "failed": "Could not rectify this answer. Retry."
+    },
     "composer": {
       "lockShort": "Fix",
       "unlockShort": "Release",
@@ -5163,7 +5532,7 @@
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
-      "backToCatalog": "Back to the challenges",
+      "backToChallenge": "Back to challenge editing",
       "submittedCount": "This quiz has {{ count }} submissions.",
       "submittedCountOne": "This quiz has 1 submission.",
       "openCount": "{{ count }} open attempts keep the questions and points they started with.",
@@ -6113,7 +6482,14 @@
       "chestsDescription": "Open chests with your coins and find out which items you get.",
       "comingSoon": "Coming soon",
       "viewGoals": "View goals",
-      "viewAuctions": "View auctions"
+      "viewAuctions": "View auctions",
+      "viewChests": "View chests",
+      "loading": "Loading…",
+      "closes": "Closes {{ date }}",
+      "auctionBid": "Current bid: {{ amount }}",
+      "auctionBase": "From {{ amount }}",
+      "goalProgress": "{{ confirmed }} of {{ target }} ({{ percent }}%)",
+      "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
       "title": "Course auctions",
@@ -7674,6 +8050,10 @@
       "emptyDescription": "There are no messages in this conversation yet.",
       "readOnlyTitle": "Read only",
       "readOnlyNotice": "You cannot send messages in this conversation.",
+      "requestPendingTitle": "Request pending",
+      "requestPendingNotice": "They have not accepted your request yet. You can write once they do.",
+      "requestDeclinedTitle": "Request declined",
+      "requestDeclinedNotice": "The person declined your request, so you cannot send them more messages.",
       "sendError": "Could not send the message.",
       "inputLabel": "Message",
       "placeholder": "Type a message…",
@@ -7715,6 +8095,8 @@
         "admin": "Administrator"
       },
       "unknownPerson": "Person",
+      "requestPending": "Pending",
+      "requestDeclined": "Declined",
       "loading": "Loading conversations…",
       "error": {
         "title": "We could not load your chats",
@@ -7854,6 +8236,9 @@
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
       "empty": "No participants match that name.",
+      "hint": "Select the people you want to add to the group. To message just one person, use Write.",
+      "selected": "Selected ({{ count }})",
+      "remove": "Remove {{ name }}",
       "searching": "Searching people…"
     },
     "firstMessage": {
@@ -8838,10 +9223,29 @@
     "savedStyleChecks": "Style checks"
   },
   "technologySelector": {
+    "sqlConfirm": {
+      "title": "Switch to SQL only",
+      "body": "Switching to SQL only unticks the other technologies. Nothing already entered is lost.",
+      "confirm": "Switch to SQL only",
+      "cancel": "Cancel"
+    },
+    "sqlName": "SQL queries",
+    "sqlRole": "SQL-only exercise",
+    "sqlRoleWithJava": "Project database",
+    "sqlExclusive": "SQL is chosen on its own. Untick it to use other technologies.",
+    "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
+    "h2Name": "H2 database in the app",
+    "h2Role": "With Java",
+    "h2Description": "The student's Java app uses an in-memory H2 database loaded from your schema.sql and data.sql.",
+    "h2NeedsJava": "H2 runs inside a Java app: select Java first.",
     "legend": "Technologies",
-    "hint": "Tick every technology the challenge uses. The platform checks the combination for you.",
+    "hint": "Choose what the student works with. Dimmed options are unavailable in this environment.",
     "singleHint": "A challenge of this type shows one file: pick a single language.",
     "group": {
+      "application": "Application",
+      "applicationHint": "Languages and frameworks the student works with.",
+      "database": "Database",
+      "databaseHint": "A SQL-only exercise, or the database of the Java app.",
       "languages": "Languages and frameworks",
       "query": "SQL query and persistence",
       "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost.",
@@ -8886,9 +9290,9 @@
     },
     "summary": {
       "title": "Technology composition",
-      "idle": "Pick at least one technology to see how the challenge will run.",
+      "idle": "Choose at least one technology.",
       "loading": "Checking the combination…",
-      "resolved": "This is how the challenge will run:",
+      "resolved": "It will run like this",
       "needsTitle": "One more choice",
       "unsupportedTitle": "This combination cannot be created",
       "failed": "The combination could not be checked",
@@ -8897,6 +9301,7 @@
     },
     "notResolved": "Pick the technologies and wait for the combination to be confirmed before creating the challenge.",
     "typeReplace": {
+      "cancel": "Cancel",
       "title": "The modality has to change",
       "body": "The technologies you picked do not offer the current modality. Nothing was changed yet: switch to {{ type }} or change the technologies.",
       "confirm": "Switch to {{ type }}"
@@ -9361,6 +9766,8 @@
         "loadingLabel": "Identifying affected students…",
         "loadingDescription": "Identifying students at risk in the course…",
         "studentsListAria": "List of affected students",
+        "studentsLoadErrorTitle": "Could not load the affected students",
+        "studentsLoadError": "Without the list we cannot tell whom to notify, and the notification would reach every active student of the cohort. Retry before sending it.",
         "noIndividualStudents": "No individual students were identified with a threshold breach. Active cohort students will be notified.",
         "reasonLabel": "Pedagogical reason or message (optional)",
         "reasonPlaceholder": "E.g., We are reaching out to remind you about tutoring channels and submission deadlines...",
@@ -10092,6 +10499,7 @@
     "userRole": {
       "updated": "Role updated",
       "pick": "Choose the new role for this user.",
+      "save": "Save role",
       "errors": {
         "lastAdmin": "The ADMIN role cannot be removed from the last administrator.",
         "invalidTransition": "That role change is not allowed.",
@@ -11512,6 +11920,7 @@
           },
           "noMatch": "No parameter matches the search.",
           "readOnlyHint": "Only ADMIN can edit parameters",
+          "notInRegistry": "No value in the registry",
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
@@ -11528,6 +11937,7 @@
           "button": "Create parameter",
           "title": "New parameter",
           "subtitle": "Choose a setting and the value it will start with.",
+          "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
           "errorTitle": "Could not create parameter",
           "forbidden": "You do not have permissions to create parameter definitions.",
           "conflict": "A parameter definition with this key already exists.",
@@ -12646,6 +13056,11 @@
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
         "discard": "Discard",
+        "discardConfirm": {
+          "title": "Discard the unsaved changes?",
+          "message": "The models you picked are lost and the function keeps the ones it has saved.",
+          "stay": "Keep editing"
+        },
         "save": "Save",
         "saveReindex": "Save and reindex",
         "saving": "Saving…",
@@ -13197,7 +13612,17 @@
         "publishing": "Publishing…",
         "creatingNext": "Creating the new version…",
         "saved": "Draft saved.",
-        "published": "Template published."
+        "published": "Template published.",
+        "publishConfirm": {
+          "title": "Publish this template?",
+          "body": "A published version cannot be edited nor deleted. The rubrics courses create from now on use it; the ones they already created keep their copy."
+        },
+        "leave": {
+          "title": "Leave without saving the template?",
+          "message": "The changes you did not save in the draft will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        }
       }
     },
     "settings": {
@@ -13214,7 +13639,16 @@
         "formats": "Formats",
         "reports": "Report period",
         "gitLink": "Repository linking",
-        "trustedDevices": "Trusted devices"
+        "trustedDevices": "Trusted devices",
+        "descriptions": {
+          "organization": "Customize your institution's visual identity and the allowed domains.",
+          "organizationGit": "Connect your GitHub organization to sync repositories.",
+          "gitLink": "Define whether linking a repository provider is required during onboarding.",
+          "trustedDevices": "Define how many trusted devices each user can have; 0 turns it off.",
+          "region": "Set the platform's default language and time zone.",
+          "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
+          "reports": "Set the range of days shown by default in reports."
+        }
       },
       "fields": {
         "organizationLogo": {
@@ -13329,6 +13763,9 @@
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
         "globalGitUnlinked": "Not linked",
+        "brandCaption": "Educational platform",
+        "faviconTab": "Browser tab",
+        "description": "This is how the settings will look on the platform.",
         "organizationGit": "GitHub connection",
         "organizationGitLinked": "Linked",
         "organizationGitUnlinked": "Not linked"
@@ -13384,6 +13821,10 @@
         "to": "After: {{ value }}",
         "cancel": "Keep editing",
         "apply": "Apply to the whole platform"
+      },
+      "discardConfirm": {
+        "title": "Discard the unsaved changes?",
+        "description": "The fields go back to the saved values and what you changed is lost."
       },
       "leave": {
         "title": "Leave without saving the settings?",
@@ -13554,7 +13995,13 @@
         "back": "Back to the version",
         "title": "Institutional golden set case",
         "intro": "Load the conversation between the student and the tutor, and the reference score of each of the five institutional dimensions.",
-        "readOnlyBody": "This version is already published. To change a case, create the next version."
+        "readOnlyBody": "This version is already published. To change a case, create the next version.",
+        "leave": {
+          "title": "Leave without saving the case?",
+          "message": "The conversation, the scores and their justifications you did not save will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        }
       },
       "help": {
         "institutionalGoldenSet": {
@@ -14570,7 +15017,9 @@
     "stats": {
       "ariaLabel": "Course summary",
       "lives": "Lives",
-      "coins": "Coins",
+      "coins": "Available coins",
+      "reservedCoins": "Reserved coins",
+      "myAuctions": "See my auctions",
       "xp": "XP",
       "filterMovements": "See movements",
       "clearFilter": "Clear filter",
@@ -14769,6 +15218,11 @@
         "step2": "You earn coins by passing challenges and spend them on Market purchases.",
         "step3": "If you have a purchase in progress, those coins are reserved: you cannot spend them and they are not counted in the number you see."
       },
+      "auctionCoins": {
+        "title": "Reserved coins",
+        "step1": "These are the coins of your open auction bids, plus those of purchases in progress. They are reserved: you cannot spend them and they are not counted in your available coins.",
+        "step2": "If you win the auction, they are charged. If another bid beats yours, if you withdraw yours or if the auction is cancelled, they go back to your available coins."
+      },
       "lives": {
         "title": "Lives",
         "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
@@ -14809,21 +15263,21 @@
     "carousel": {}
   },
   "challengePool": {
-    "label": "Engine challenge",
+    "label": "Challenge",
     "placeholder": "Pick the challenge…",
-    "loading": "Loading the Engine challenges",
+    "loading": "Loading the challenges",
     "errorTitle": "The challenges could not be loaded",
     "errorKeep": "We could not connect to the challenges service. The linked challenge will not change until the connection is back.",
     "errorRetry": "The challenges service did not answer. Try again to pick a challenge.",
     "retry": "Retry",
     "emptyTitle": "No challenges available",
-    "emptyBody": "The Engine catalog has no challenges of this type. Create one in the Engine and search again.",
+    "emptyBody": "The catalog has no challenges of this type. Create one and search again.",
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived in the catalog",
     "untitled": "Untitled challenge",
-    "required": "The Engine challenge is required.",
-    "blocked": "Pick an Engine challenge to continue.",
+    "required": "The challenge is required.",
+    "blocked": "Pick a challenge to continue.",
     "toggle": "Toggle challenges list",
     "emptyFilter": "No challenges found matching the search",
     "clear": "Clear the search"
@@ -15823,11 +16277,29 @@
       "aiConsumption": "AI",
       "market": "Market",
       "parameters": "Parameters",
-      "community": "Community"
+      "community": "Community",
+      "integrity": "Integrity"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
       "count": "{{ count }} challenges with attempts",
+      "cards": {
+        "ariaLabel": "Attempts by challenge",
+        "bestScore": "Best score",
+        "viewAttempts": "Attempt history"
+      },
+      "table": {
+        "challenge": "Challenge",
+        "status": "Status",
+        "score": "Score",
+        "attempts": "Attempts",
+        "lastSubmission": "Last submission",
+        "actions": "Actions",
+        "caption": "Course challenges with their status, grade and attempts",
+        "ariaLabel": "Attempts by challenge table",
+        "noSubmission": "No submissions",
+        "viewAttempts": "View attempt history for {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "challenges",
       "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
@@ -15944,6 +16416,10 @@
       "calibrationOverlay": {
         "title": "Challenge rubric editor",
         "description": "Dimensions, weights and publishing of the own rubric of a challenge"
+      },
+      "integrity": {
+        "title": "Submission integrity",
+        "description": "Which attempts are worth opening first in a challenge of the course."
       }
     },
     "archiveErrors": {
@@ -16034,7 +16510,6 @@
         "conflict": "The course cannot be removed in its current status: only Draft courses can be removed.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
       },
-      "aiKeysLink": "Course AI keys and models",
       "saveBar": {
         "aria": "Save the settings",
         "none": "No changes",
@@ -16087,13 +16562,7 @@
           "many": "{{ count }} connected services"
         },
         "ai": {
-          "title": "Artificial intelligence",
-          "on": "AI: enabled",
-          "off": "AI: disabled",
-          "pending": "AI request pending",
-          "authoringOn": "Authoring: enabled",
-          "authoringOff": "Authoring: disabled",
-          "authoringNeedsAi": "Authoring: requires AI"
+          "title": "Artificial intelligence"
         },
         "advanced": {
           "title": "Advanced settings",
@@ -17596,6 +18065,9 @@
             "clear": "Clear the search"
           }
         },
+        "tokenUnavailableTitle": "The QR is unavailable",
+        "tokenUnavailableBody": "We could not obtain a valid code. Try again or record attendance manually from the panel.",
+        "tokenLoading": "Getting a valid QR…",
         "wifiNotice": "To register your attendance, use the university wifi.",
         "loadErrorRetryBody": "It may be a dropped connection or a brief server problem. Try again in a few seconds.",
         "renewFailedTitle": "The QR code is not being renewed",
@@ -17604,8 +18076,11 @@
         "reopenedToast": "Class reopened. The code works again."
       },
       "scan": {
+        "invalidCode": "The QR link is incomplete or invalid. Scan the QR on the projector again.",
+        "missingOrganization": "We could not identify the institution for this link. Scan the current QR on the projector.",
+        "manualFallback": "If you cannot complete the scan, ask your teacher to record your attendance manually.",
         "title": "Attendance",
-        "claiming": "Confirming your attendance…",
+        "claiming": "Validating the scanned code…",
         "loginBody": "Sign in to confirm your attendance to this class.",
         "login": "Sign in",
         "account": "You are about to register the attendance of {{ name }}.",
@@ -17614,7 +18089,7 @@
         "notYou": "Not {{ name }}? Sign out",
         "loggingOut": "Signing out…",
         "registered": "Attendance registered",
-        "expired": "The code expired",
+        "expired": "Scan the QR again",
         "expiredBody": "Scan the QR on the projector again.",
         "errorTitle": "We could not register your attendance"
       },
@@ -17976,10 +18451,6 @@
         "activated": "Your key is on",
         "stopped": "Back to the platform AI",
         "modelsLoading": "Loading the models of your keys…"
-      },
-      "tabs": {
-        "providers": "LLM providers",
-        "models": "LLM models"
       },
       "functions": {
         "title": "Course models",
@@ -18592,11 +19063,6 @@
       "aiStatusLink": "AI calibration status",
       "aiAlertsLink": "AI alerts",
       "aiLinksAria": "AI governance of the course",
-      "tabs": {
-        "calibration": "Calibration",
-        "rubric": "Rubric",
-        "goldenSet": "Golden Set"
-      },
       "active": {
         "title": "Active calibration",
         "badge": "Active",
@@ -18793,10 +19259,8 @@
         "emptyTitle": "No runs yet",
         "emptyBody": "When you start a calibration, its runs show up here.",
         "filterLabel": "Filter runs by state",
-        "filterHint": "The filter applies to the page on screen ({{ page }} of {{ pages }}, {{ total }} runs in all).",
         "noMatchTitle": "No results on this page",
         "noMatchBody": "No run on this page has that state.",
-        "noMatchOtherPages": "No run on this page has that state. The history has {{ pages }} pages: the others may have such runs.",
         "caption": "Calibration runs of the course",
         "open": "View detail",
         "noun": "runs",
@@ -19238,6 +19702,12 @@
           "createInvalid": "The server rejected the challenge rubric. Check the details and try again.",
           "createFailed": "Could not create the challenge rubric. Try again in a few minutes."
         }
+      },
+      "leave": {
+        "title": "Leave without saving your changes?",
+        "body": "The changes you did not save on this page will be lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     },
     "groupEdit": {
@@ -19448,6 +19918,11 @@
       }
     },
     "aiSections": {
+      "providers": "LLM providers",
+      "models": "LLM models",
+      "calibration": "Calibration",
+      "rubric": "Rubric",
+      "goldenSet": "Golden Set",
       "label": "Course AI sections",
       "consumption": "Consumption",
       "credits": "Credits"
@@ -19569,6 +20044,53 @@
     },
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
+    },
+    "integrity": {
+      "title": "Submission integrity",
+      "notice": "It orders the attempts by how many signals to review they have. It is not a score or a verdict: a signal is a reason to look, and having none does not prove the work is the student's own.",
+      "challenge": "Challenge",
+      "choose": "Choose a challenge",
+      "pick": {
+        "title": "Choose a challenge",
+        "description": "The attempts of the challenge you choose are listed, ordered by what is worth opening first."
+      },
+      "noChallenges": {
+        "title": "This course has no practical challenges",
+        "description": "When there is a practical challenge with attempts you will be able to review it here."
+      },
+      "error": {
+        "title": "The board could not be loaded",
+        "description": "Try again in a few seconds."
+      },
+      "empty": {
+        "title": "No attempts to show",
+        "description": "Nobody in the course has started this challenge yet, or the search found nothing."
+      },
+      "count": "{{ count }} attempts loaded",
+      "caption": "Attempts of the challenge, ordered by what is worth opening first",
+      "search": "Search by student",
+      "actions": "Actions",
+      "open": "Open the attempt",
+      "loadMore": "Load more attempts",
+      "pageFailed": "The next page could not be loaded. You can retry with \"Load more attempts\".",
+      "columns": {
+        "student": "Student",
+        "priority": "To review",
+        "review": "Behavior signals",
+        "integrity": "Evidence signals",
+        "similarity": "Highest similarity (%)",
+        "origin": "Where it ran",
+        "status": "Status"
+      },
+      "origin": {
+        "environment": "In the assessment environment",
+        "legacy": "Outside the environment",
+        "unknown": "Undetermined"
+      },
+      "status": {
+        "submitted": "Submitted",
+        "inProgress": "In progress"
+      }
     }
   },
   "attemptLaunch": {
@@ -21342,8 +21864,8 @@
     },
     "typeDesc": {
       "theory": "Reading material with an external link, with no assessment or XP.",
-      "theoretical-challenge": "Theoretical questions; it needs a challenge from the Engine catalog.",
-      "practical-challenge": "Practical exercise; it needs a challenge from the Engine catalog.",
+      "theoretical-challenge": "Theoretical questions; it needs a challenge from the catalog.",
+      "practical-challenge": "Practical exercise; it needs a challenge from the catalog.",
       "boss": "Closing challenge (not selectable in the assistant).",
       "milestone": "Progress mark (not selectable in the assistant)."
     },
@@ -21365,7 +21887,7 @@
     "backSection": "← Unit",
     "nextDetail": "Next: detail →",
     "detailIntro": "Tell us about the node",
-    "name": "Name",
+    "name": "Node name",
     "namePlaceholder": "Visible name (2 to 80 characters)…",
     "nameRange": "Between {{ min }} and {{ max }} characters.",
     "description": "Description",
@@ -21472,7 +21994,7 @@
     "mandatoryNode": "Mandatory",
     "optionalNode": "Optional",
     "challengeUnavailable": "Challenge archived",
-    "challengeUnavailableHint": "The Engine archived the challenge of this node and students can no longer take it. Edit it, pick another challenge and mark it as available again.",
+    "challengeUnavailableHint": "This challenge was archived and students can no longer take it. Edit it, pick another challenge and mark it as available again.",
     "nodesCount": "{{ n }} nodes",
     "visitedCount": "{{ n }} visited",
     "edit": "Edit",
@@ -21639,6 +22161,8 @@
     "moveRejected": "The node cannot be moved: {{ reason }}."
   },
   "entityEditor": {
+    "challengeCreatedTitle": "Challenge created successfully",
+    "challengeCreatedBody": "The challenge was created successfully and has been selected for this activity.",
     "challengeSource": "Challenge source",
     "challengeTabs": {
       "existing": "Existing challenge",
@@ -21706,6 +22230,9 @@
     },
     "defaultHeading": "Edit",
     "title": "Title",
+    "nodeName": "Node name",
+    "nodeNameHint": "Students see this name on the roadmap map.",
+    "linkedChallengeNameHint": "Takes the challenge title when linked; you can change it.",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "titleRequired": "Enter a title to be able to save.",
@@ -23375,14 +23902,7 @@
       "incompatible": "{{ count }} submissions cannot be recalculated.",
       "incompatibleOne": "1 submission cannot be recalculated.",
       "manualTotal": "{{ count }} submissions have a total grade set by hand: it is kept and left for you to decide.",
-      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide.",
-      "studentsCaption": "Grades per submission",
-      "studentsDelivery": "Submission",
-      "studentsPrevious": "Previous grade",
-      "studentsNext": "New grade",
-      "studentsNoGrade": "No grade",
-      "studentsManualTotal": "Manual grade kept",
-      "studentsMore": "{{ count }} more, not listed."
+      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide."
     },
     "categories": {
       "manage": "Categories",
@@ -23934,8 +24454,7 @@
       "label": "Starting point",
       "placeholder": "Choose a starting point",
       "option": "{{ name }}",
-      "custom": "Custom",
-      "hint": "Load a ready-made level and adjust it. If you change anything, it becomes Custom."
+      "custom": "Custom"
     },
     "dimensions": {
       "correctness": "Correctness",
@@ -23953,11 +24472,51 @@
     "saveError": "The rubric could not be saved. Check the values and try again.",
     "conflict": "The rubric changed while you were editing it. We loaded the current version: review it and save again.",
     "dimensionHints": {
-      "correctness": "How much it matters that the solution passes the tests.",
-      "performance": "How much efficiency (time and memory) matters.",
-      "complexity": "How much avoiding tangled or over-nested code matters.",
-      "style": "How much readability and good practices matter.",
-      "customCriteria": "How much the quality criteria you pick below matter."
+      "correctness": "Whether the solution meets the statement and passes the automated tests.",
+      "performance": "How long the solution takes and how much memory it uses.",
+      "complexity": "Whether the code is organised, without excess nesting or tangling.",
+      "style": "Whether the code reads well and follows the naming and structure conventions.",
+      "customCriteria": "The quality criteria you turn on below: its weight is divided among them by importance."
+    },
+    "dimensionDetails": {
+      "labels": {
+        "example": "Example"
+      },
+      "correctness": {
+        "lead": "Measures whether the solution solves the statement and passes the challenge's automated tests.",
+        "point1": "The system runs the tests against the submitted code and counts how many finish successfully.",
+        "point2": "The score of the area grows with the proportion of tests that pass.",
+        "point3": "It is the main dimension: when it does not reach the threshold, the other areas add nothing.",
+        "example": "With 60 % in Correctness, six out of every ten points depend on the tests passing; if it does not reach the threshold, the remaining 40 % is not added either."
+      },
+      "performance": {
+        "lead": "Measures the execution cost: how long the solution takes and how much memory it uses.",
+        "point1": "The system records the time and memory of every test case.",
+        "point2": "A case that goes over the maximum allowed time counts as not finished.",
+        "point3": "It does not judge the shape of the code, but the effect of its algorithmic decisions as data grows.",
+        "example": "Walking the collection inside another loop multiplies the operations and raises the time on the big cases: it may pass the tests and still lower the score."
+      },
+      "complexity": {
+        "lead": "Measures how much effort it takes to understand and change the code.",
+        "point1": "It counts the decisions of each method (cyclomatic complexity) and the nesting depth.",
+        "point2": "It also adds the complexity findings reported by the analysis tools.",
+        "point3": "A high value points to a structure that should be split into smaller units.",
+        "example": "A conditional inside a loop inside another loop is harder to read and maintain than three methods with a single loop each."
+      },
+      "style": {
+        "lead": "Measures compliance with the language's readability conventions.",
+        "point1": "It applies the rules enabled below: names, method length, repeated literals and the other criteria.",
+        "point2": "Every finding takes off the points its criterion defines.",
+        "point3": "It judges the form of the code, not what it does: a correct solution can lose points here.",
+        "example": "A variable named tmp or data is a finding of «Naming» and takes 10 points off the area."
+      },
+      "customCriteria": {
+        "lead": "Groups the optional quality criteria you pick from the institutional catalog.",
+        "point1": "Each criterion is evaluated with static analysis.",
+        "point2": "The area weight is shared according to the importance of each criterion.",
+        "point3": "The criterion parameters (for example, maximum statements) decide when it is met.",
+        "example": "With «Short functions» at 25 statements, a 40-statement method is reported as a finding; with 50 at most, it meets the criterion."
+      }
     },
     "split": {
       "title": "Split the system applies (adds up to 100%)",
@@ -24655,7 +25214,6 @@
     "pendingChange": "{{ count }} change pending save.",
     "pendingChanges": "{{ count }} changes pending save.",
     "unchanged": "No changes",
-    "backToChallenges": "Back",
     "cancel": "Cancel",
     "saving": "Saving…",
     "save": "Save changes",
@@ -24783,8 +25341,8 @@
     "exitCourse": "Back to course",
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
-    "exitChallenges": "Back to challenges",
-    "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first."
+    "exitChallenges": "Back to editing",
+    "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -25707,7 +26265,7 @@
       }
     },
     "invitations": {
-      "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",
+      "lead": "Invitations to the Telegram groups of your courses. Each group is accepted or declined on its own.",
       "what": "What an invitation is",
       "telegramTitle": "Telegram group of {{ course }}",
       "discordTitle": "Discord server of {{ course }}",
@@ -25924,11 +26482,11 @@
         },
         "send": {
           "step1Title": "1. Pick the course",
-          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group and the Discord server are ready.",
+          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group is ready.",
           "step2Title": "2. Save the link",
           "step2Desc": "When you paste a new link and tap Save groups, we tell the students of that course.",
           "step3Title": "3. Each person answers",
-          "step3Desc": "Each student gets their own invitation. Accept opens Telegram or Discord. Decline keeps them out of the group.",
+          "step3Desc": "Each student gets their own invitation. Accept opens Telegram. Decline keeps them out of the group.",
           "step4Title": "4. Grades do not go to the group",
           "step4Desc": "Joining the group does not send grades or private messages. Those reach the personal chat, if they linked it in Channel settings."
         }
@@ -25973,10 +26531,8 @@
         "step1Desc": "Every student can read the course group. Here you link a chat that is only yours: grades, messages and the rest reach you, not the group.",
         "step2Title": "2. Telegram",
         "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
-        "step3Title": "3. Discord",
-        "step3Desc": "Tap Link Discord, authorize your account and paste the address of the page Discord redirected you to.",
-        "step4Title": "4. Choose what you want to receive",
-        "step4Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
+        "step3Title": "3. Choose what you want to receive",
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
       },
       "alerts": {
         "step1Title": "1. Notices when the course goes quiet",
@@ -26022,8 +26578,24 @@
       "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
     }
   },
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Node name",
+        "step1": "The node name is what your students see on this course’s roadmap map.",
+        "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
+        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
+      }
+    }
+  },
   "challenges": {
     "help": {
+      "challengeTitle": {
+        "title": "Challenge title",
+        "step1": "The challenge title is its name in the challenge catalog.",
+        "step2": "The same challenge can be used in several nodes and courses, and each node has its own name.",
+        "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name."
+      },
       "catalog": {
         "title": "Challenge catalog",
         "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
@@ -26630,7 +27202,9 @@
     "suggestionRole": "Course assistant",
     "sources": {
       "title": "Sources",
-      "page": "p. {{ page }}"
+      "page": "p. {{ page }}",
+      "toggleAria": "View source excerpts",
+      "tooltip": "View sources"
     },
     "chat": {
       "thinking": "The agent is preparing an answer…",
@@ -27666,6 +28240,7 @@
       },
       "errors": {
         "submitFailed": "Could not post your answer. Please try again later.",
+        "answerAttachmentsFailed": "Your answer was published, but we could not upload: {{ filenames }}.",
         "acceptFailed": "Could not update the solution status. Please try again later.",
         "locked": "This post is locked.",
         "readOnly": "The community is in read-only mode.",
@@ -27971,13 +28546,16 @@
     },
     "side": {
       "tags": {
-        "title": "Popular tags"
+        "title": "Popular tags",
+        "error": "We could not load the tags."
       },
       "unanswered": {
-        "title": "Help a classmate"
+        "title": "Help a classmate",
+        "error": "We could not load the unanswered questions."
       },
       "featured": {
-        "title": "Featured"
+        "title": "Featured",
+        "error": "We could not load the featured posts."
       }
     },
     "management": {
@@ -28302,6 +28880,7 @@
   },
   "integrity": {
     "title": "Integrity review",
+    "backToList": "Back to the integrity review",
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
     "detailTitleShort": "Integrity detail",
@@ -29716,7 +30295,8 @@
       "urlLabel": "Link address",
       "addLink": "Add",
       "invalidUrl": "Use an address that starts with https://",
-      "titleLabel": "Title",
+      "titleLabel": "Challenge title",
+      "challengeTitleHint": "This names the challenge in the Motor catalog; it can be reused in other nodes or courses.",
       "descriptionLabel": "Description",
       "titlePlaceholder": "Challenge title",
       "descriptionPlaceholder": "Description (optional): what is practiced, steps, links…",
@@ -30815,7 +31395,7 @@
   "challengePreview": {
     "title": "Challenge preview",
     "subtitle": "Read-only content. It does not start attempts or consume lives, coins or items.",
-    "back": "Back to Challenges",
+    "back": "Back to Courses",
     "loading": "Loading the preview…",
     "errorTitle": "We could not load the preview",
     "errorDescription": "Check your connection and try again.",

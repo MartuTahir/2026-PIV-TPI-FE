@@ -835,6 +835,9 @@ export class CohortGeneralPageComponent {
     }
     if (targetAction === 'add-resource' || targetAction === 'add-challenge') {
       this.assistantOpen.set(true);
+      // The action is a one-shot intent. Left in the URL, it reopens the assistant on the next
+      // visit to the same address: a reload, the history, or the redirect back from sign-in.
+      this.clearIntentParams();
     }
 
     effect(() => {
@@ -1140,6 +1143,19 @@ export class CohortGeneralPageComponent {
   closeAssistant(): void {
     this.assistantOpen.set(false);
     this.assistantSaving.set(false);
+  }
+
+  /**
+   * Consumes the one-shot intent of the address (`?sectionId=…&action=…`) once it was applied, so
+   * the assistant and the expanded units do not come back on the next visit to the same URL.
+   */
+  private clearIntentParams(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { action: null, sectionId: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** Saves the assistant node once, in the unit chosen in the stepper; a second click is ignored. */
