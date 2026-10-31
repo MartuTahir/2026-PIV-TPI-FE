@@ -96,6 +96,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
     'readCohortAiConsumption',
+    'readCohortGradesSummary',
+    'readCohortPracticalSummary',
   ],
   GESTOR: [
     'editRoadmap',
@@ -127,6 +129,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCourseStats',
     'readCohortCommunityStats',
     'readCohortAiConsumption',
+    'readCohortGradesSummary',
+    'readCohortPracticalSummary',
   ],
   ADMIN: [
     'editRoadmap',
@@ -179,6 +183,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
     'readCohortAiConsumption',
+    'readCohortGradesSummary',
+    'readCohortPracticalSummary',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
     'editUsers',
@@ -767,6 +773,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
+    ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
+    ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
   ];
 
   it('follows the challenge-pool code once the snapshot is ready', () => {
@@ -1145,6 +1153,8 @@ describe('PermissionsService · cohort summary blocks', () => {
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
+    ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
+    ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
   ];
 
   for (const [capability, code] of BLOCKS) {
@@ -1184,5 +1194,18 @@ describe('PermissionsService · cohort summary blocks', () => {
     expect(
       permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']).can('readCohortRiskSummary'),
     ).toBe(true);
+  });
+
+  it('offers the grades and practical blocks to every staff role, and never to a student', () => {
+    // Motor (`grade-roster.read`) and Prácticos (`course-attempt-summary.read`) answer
+    // `legacyRoles = {"PROFESSOR", "ADMIN", "GESTOR"}`, so a GESTOR is not left with a 403 block.
+    for (const capability of ['readCohortGradesSummary', 'readCohortPracticalSummary'] as const) {
+      for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+        expect(permissionsFor(role, 'error').can(capability)).toBe(true);
+        TestBed.resetTestingModule();
+      }
+      expect(permissionsFor('STUDENT', 'error').can(capability)).toBe(false);
+      TestBed.resetTestingModule();
+    }
   });
 });
