@@ -106,46 +106,52 @@ describe('AssetCacheService', () => {
       assets.dispose();
     },
   );
-  it('rejects an obsolete western load instead of returning a clone after disposal', async () => {
-    let finish!: (value: GLTF) => void;
-    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
-      new Promise<GLTF>(resolve => {
-        finish = resolve;
-      }),
-    );
-    const assets = new AssetCacheService();
-    const pending = assets.loadDesertBuilding('/western.glb');
-    const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
-    assets.dispose();
-    const obsolete = createGltf('obsolete');
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
-    obsolete.scene.add(mesh);
-    const geometryDisposed = vi.spyOn(mesh.geometry, 'dispose');
-    const materialDisposed = vi.spyOn(mesh.material, 'dispose');
-    finish(obsolete);
-    await cancelled;
-    expect(geometryDisposed).toHaveBeenCalledTimes(1);
-    expect(materialDisposed).toHaveBeenCalledTimes(1);
-  });
-  it('shares batched western geometry between concurrent loads and releases it once', async () => {
-    const scene = new THREE.Group();
-    const geometry = new THREE.BoxGeometry();
-    const material = new THREE.MeshStandardMaterial();
-    scene.add(new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material));
-    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF);
-    const assets = new AssetCacheService();
-    const [a, b] = await Promise.all([
-      assets.loadDesertBuilding('/western.glb'),
-      assets.loadDesertBuilding('/western.glb'),
-    ]);
-    const first = a.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
-    const second = b.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
-    expect(first.geometry).toBe(second.geometry);
-    expect(first.geometry).not.toBe(geometry);
-    const dispose = vi.spyOn(first.geometry, 'dispose');
-    assets.dispose();
-    expect(dispose).toHaveBeenCalledTimes(1);
-  });
+  it.each(['loadDesertBuilding', 'loadStaticBuilding'] as const)(
+    'rejects an obsolete %s load after disposal',
+    async method => {
+      let finish!: (value: GLTF) => void;
+      vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
+        new Promise<GLTF>(resolve => {
+          finish = resolve;
+        }),
+      );
+      const assets = new AssetCacheService();
+      const pending = assets[method]('/building.glb');
+      const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      assets.dispose();
+      const obsolete = createGltf('obsolete');
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+      obsolete.scene.add(mesh);
+      const geometryDisposed = vi.spyOn(mesh.geometry, 'dispose');
+      const materialDisposed = vi.spyOn(mesh.material, 'dispose');
+      finish(obsolete);
+      await cancelled;
+      expect(geometryDisposed).toHaveBeenCalledTimes(1);
+      expect(materialDisposed).toHaveBeenCalledTimes(1);
+    },
+  );
+  it.each(['loadDesertBuilding', 'loadStaticBuilding'] as const)(
+    'shares %s geometry between concurrent loads and releases it once',
+    async method => {
+      const scene = new THREE.Group();
+      const geometry = new THREE.BoxGeometry();
+      const material = new THREE.MeshStandardMaterial();
+      scene.add(new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material));
+      vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF);
+      const assets = new AssetCacheService();
+      const [a, b] = await Promise.all([
+        assets[method]('/building.glb'),
+        assets[method]('/building.glb'),
+      ]);
+      const first = a.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+      const second = b.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+      expect(first.geometry).toBe(second.geometry);
+      expect(first.geometry).not.toBe(geometry);
+      const dispose = vi.spyOn(first.geometry, 'dispose');
+      assets.dispose();
+      expect(dispose).toHaveBeenCalledTimes(1);
+    },
+  );
   let previousThreeCacheEnabled: boolean;
 
   beforeEach(() => {

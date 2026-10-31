@@ -11,7 +11,7 @@
     (input)="onInput($index, $event)"
     (keydown)="onKeydown($index, $event)"
     (paste)="onPaste($event)"
-    [attr.aria-label]="'Dígito ' + ($index + 1)"
+    [attr.aria-label]="'admin.otp.digit' | t: { position: $index + 1, total: boxes.length }"
   />
   }
 </div>

@@ -1,3 +1,4 @@
+import { DEMO_LIFE_POLICY } from './mock-life-policy';
 import type { InventoryItemView, InventoryView } from '../inventory/inventory.models';
 
 /** Stable instance ids so equipping an item survives a reload of the mock. */
@@ -87,8 +88,8 @@ const ITEM_SEED: readonly InventoryItemView[] = [
   },
 ];
 
-/** Max lives per PAR-12, already assumed by `LivesComponent` and `BankDataPort`. */
-export const MAX_LIVES = 3;
+/** Initial balance of this demo fixture; not the effective maximum of a real course. */
+export const DEMO_INITIAL_LIVES = DEMO_LIFE_POLICY.initialLives;
 
 /**
  * Initial inventory of a student in a course-cohort: 3 lives, 1 reserved by an open
@@ -98,9 +99,13 @@ export const MAX_LIVES = 3;
  * THIS seed, not a ruling about `BankDataPort.getLives()`, which remains a live and
  * unreconciled source of lives; see open question 3 in `inventory.models.ts`.
  */
-export function inventorySeed(courseId: string, studentId: string): InventoryView {
-  const currentLives = MAX_LIVES;
-  const reservedLives = 1;
+export function inventorySeed(
+  courseId: string,
+  studentId: string,
+  initialLives: number = DEMO_INITIAL_LIVES,
+): InventoryView {
+  const currentLives = Number.isFinite(initialLives) ? Math.max(0, Math.trunc(initialLives)) : 0;
+  const reservedLives = Math.min(1, currentLives);
   return {
     courseId,
     studentId,

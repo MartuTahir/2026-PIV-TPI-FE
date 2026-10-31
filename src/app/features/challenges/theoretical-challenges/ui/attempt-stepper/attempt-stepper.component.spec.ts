@@ -87,6 +87,26 @@ describe('AttemptStepperComponent (HU74)', () => {
     expect(events).toEqual(['back', 'next', 'deliver']);
   });
 
+  it('disables "Entregar" when the page says it cannot deliver yet, and never emits from it', () => {
+    fixture = TestBed.createComponent(AttemptStepperComponent);
+    fixture.componentRef.setInput('question', question);
+    fixture.componentRef.setInput('position', 1);
+    fixture.componentRef.setInput('total', 3);
+    fixture.componentRef.setInput('canDeliver', false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const events: string[] = [];
+    fixture.componentInstance.deliver.subscribe(() => events.push('deliver'));
+
+    host.querySelector<HTMLElement>('.slot-submit')?.click();
+
+    expect(bar(host)[2]).toMatchObject({
+      label: 'theoretical.attempt.stepper.submit',
+      disabled: true,
+    });
+    expect(events).toEqual([]);
+  });
+
   it('asks for nothing from a disabled button, even if the click reaches the host', () => {
     const host = render({ position: 3, total: 3, canGoBack: false });
     const events: string[] = [];

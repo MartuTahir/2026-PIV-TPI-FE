@@ -156,6 +156,22 @@ export class CommunityPostCardComponent {
 
   protected readonly statusTone = computed(() => STATUS_TONE[this.card().status]);
 
+  protected readonly lifecycleStatus = computed(() => this.card().lifecycleStatus ?? null);
+
+  protected readonly lifecycleTone = computed<'danger' | 'neutral'>(() =>
+    this.lifecycleStatus() === 'LOCKED' ? 'danger' : 'neutral',
+  );
+
+  protected readonly lifecycleKey = computed(() => {
+    const status = this.lifecycleStatus();
+    return status ? `community.thread.status.${status}` : '';
+  });
+
+  protected readonly lifecycleExplanationKey = computed(() => {
+    const status = this.lifecycleStatus();
+    return status ? `community.feedLifecycleExplanation.${status}` : '';
+  });
+
   protected readonly tags = computed(() =>
     this.card().tags.map(label => ({ label, tone: tagTone(label) })),
   );

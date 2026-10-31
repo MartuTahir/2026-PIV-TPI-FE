@@ -147,7 +147,7 @@ describe('PresetsPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
-      'settings',
+      'ai-consumption',
       'calibration',
       'rubric-packs',
       'pack-1',

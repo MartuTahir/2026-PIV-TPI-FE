@@ -53,3 +53,31 @@ export interface CohortSummary {
   /** Moment Courses read the numbers (ISO-8601, UTC). */
   generatedAt: string;
 }
+
+/**
+ * CSAT / NPS KPI data of a cohort from Backoffice (`GET /api/backoffice/reports/courses/{id}/kpis`).
+ * When answers are below PAR-18 or the survey is still open, scores are hidden (null) and
+ * `insufficientSample` or `availableAfterCourseClose` indicates why.
+ */
+export interface CohortSurveyKpi {
+  courseId: string;
+  distribution: Partial<Record<number, number>>;
+  responses: number;
+  abstentions: number | null;
+  satisfiedPct: number | null;
+  detractorPct: number | null;
+  insufficientSample: boolean;
+  availableAfterCourseClose: boolean;
+  freshness?: unknown;
+}
+
+/**
+ * Risk metrics of a cohort for the teacher dashboard view from Backoffice
+ * (`GET /api/backoffice/reports/courses/{id}/teacher`).
+ */
+export interface CohortRiskSummary {
+  courseId: string;
+  riskDistribution?: Partial<Record<string, number>> | null;
+  courseApprovalRate?: number | null;
+  freshness?: unknown;
+}

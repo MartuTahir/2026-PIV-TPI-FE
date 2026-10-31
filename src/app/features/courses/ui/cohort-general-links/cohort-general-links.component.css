@@ -64,13 +64,6 @@
   color: var(--tpi-primary, #0284c7);
 }
 
-.form-error {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--tpi-danger, #ef4444);
-  font-weight: 600;
-}
-
 .form-fields {
   display: grid;
   gap: 0.65rem;

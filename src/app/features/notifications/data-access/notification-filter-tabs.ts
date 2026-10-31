@@ -31,6 +31,14 @@ export function tabForCategory(code: string | null | undefined): NotificationFil
   return TAB_BY_CODE.get(key) ?? CATEGORY_ALIAS[key] ?? 'SYSTEM';
 }
 
+/** Like {@link tabForCategory} but returns `null` for unknown or absent codes instead of defaulting to `'SYSTEM'`. */
+export function tabForCategoryOrNull(
+  code: string | null | undefined,
+): NotificationFilterTabId | null {
+  const key = (code ?? '').toUpperCase().trim();
+  return TAB_BY_CODE.get(key) ?? CATEGORY_ALIAS[key] ?? null;
+}
+
 /**
  * Same colours as the dots on "Preferencias por categoría", in that row order:
  * Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Sistema.

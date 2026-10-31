@@ -14,7 +14,7 @@ import { provideTransloco } from '@jsverse/transloco';
 
 import { DEFAULT_LANG, HTML_LANG, SUPPORTED_LANGS } from './i18n.models';
 import { I18nPort } from './i18n.port';
-import { readStoredLang, storeLang } from './lang-preference';
+import { readStoredLang } from './lang-preference';
 import { TranslocoHttpLoader } from './transloco-http.loader';
 import { TranslocoI18nAdapter } from './transloco-i18n.adapter';
 
@@ -40,18 +40,15 @@ export function provideI18n(): EnvironmentProviders {
       loader: TranslocoHttpLoader,
     }),
     { provide: I18nPort, useClass: TranslocoI18nAdapter },
-    // Restores the saved language (default otherwise) before the first render,
-    // then keeps <html lang> in sync and remembers later user choices.
+    // Restores the saved language (default otherwise) before the first render, then keeps
+    // <html lang> in sync. Only `I18nPort.selectLang()` remembers a language: the ones the app
+    // applies on its own (SYS-01, the settings preview) must not become the person's choice.
     provideAppInitializer(() => {
       const i18n = inject(I18nPort);
       const document = inject(DOCUMENT);
-      let firstRun = true;
 
       effect(() => {
-        const lang = i18n.lang();
-        document.documentElement.lang = HTML_LANG[lang];
-        if (!firstRun) storeLang(lang);
-        firstRun = false;
+        document.documentElement.lang = HTML_LANG[i18n.lang()];
       });
 
       return i18n.setLang(readStoredLang() ?? DEFAULT_LANG);

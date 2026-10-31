@@ -11,10 +11,31 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
-import { EMPTY, defer, expand, interval, retry, switchMap, timer } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  Observable,
+  catchError,
+  defer,
+  expand,
+  interval,
+  map,
+  retry,
+  startWith,
+  switchMap,
+  throwError,
+  timer,
+} from 'rxjs';
 
-import { GenericCallout, GenericProgress, GenericQrCode } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericProgress,
+  GenericQrCode,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
+import { errorStatus } from '../../../../../core/http/user-error-message';
 import { TPipe } from '../../../../../core/i18n';
 import { organizationSlugFromUrl } from '../../../../../core/organization/organization-slug.util';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
@@ -24,6 +45,8 @@ import { attendanceScanPath, attendanceScanSlug } from '../attendance-scan-path'
 
 /** Wait before asking again for a token that could not be fetched. */
 const RETRY_DELAY_MS = 2000;
+/** Failed fetches in a row after which the projector says the code is not being renewed. */
+const FAILURES_BEFORE_WARNING = 3;
 /** Lowest wait before asking for the next token, so a window that reports 0 seconds cannot loop. */
 const MIN_REFETCH_MS = 1000;
 
@@ -37,25 +60,57 @@ const COUNTDOWN_TICK_MS = 100;
 @Component({
   selector: 'app-attendance-qr-projector',
   standalone: true,
-  imports: [GenericCallout, GenericProgress, GenericQrCode, TPipe],
+  imports: [GenericButton, GenericCallout, GenericProgress, GenericQrCode, GenericSkeleton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="projector">
-      <div class="code-box">
+      <div class="code-box" [attr.aria-busy]="isLoading()">
+        @if (renewalFailing() && isLoading()) {
+          <!-- The old code has expired: say so, instead of a countdown stuck at zero. -->
+          <generic-callout tone="warning" [title]="'courses.attendance.qr.renewFailedTitle' | t">
+            <p>{{ 'courses.attendance.qr.renewFailedBody' | t }}</p>
+          </generic-callout>
+        }
         @if (scanUrl(); as url) {
           <generic-qr-code
             size="fill"
             [value]="url"
             [label]="'courses.attendance.qr.codeAlt' | t"
           />
+        } @else if (!organizationSlug()) {
+          <generic-callout
+            tone="warning"
+            [title]="'courses.attendance.qr.tokenUnavailableTitle' | t"
+          >
+            <p>{{ 'courses.attendance.scan.missingOrganization' | t }}</p>
+          </generic-callout>
+        } @else {
+          <div aria-live="polite">
+            @if (loadFailed()) {
+              <generic-callout
+                tone="danger"
+                [title]="'courses.attendance.qr.tokenUnavailableTitle' | t"
+              >
+                <p>{{ 'courses.attendance.qr.tokenUnavailableBody' | t }}</p>
+                <generic-button variant="secondary" [disabled]="isLoading()" (click)="retryToken()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            } @else {
+              <p>{{ 'courses.attendance.qr.tokenLoading' | t }}</p>
+              <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
+            }
+          </div>
         }
-        <generic-progress
-          class="countdown"
-          size="sm"
-          [value]="remainingSeconds()"
-          [max]="windowSeconds()"
-          [label]="'courses.attendance.qr.countdown' | t"
-        />
+        @if (scanUrl()) {
+          <generic-progress
+            class="countdown"
+            size="sm"
+            [value]="remainingSeconds()"
+            [max]="windowSeconds()"
+            [label]="'courses.attendance.qr.countdown' | t"
+          />
+        }
       </div>
       <div class="side">
         <div class="counter" aria-live="polite">
@@ -70,20 +125,9 @@ const COUNTDOWN_TICK_MS = 100;
     </div>
   `,
   styles: `
-    /* The bar slides between two ticks, so it reads as continuous. */
-    :host ::ng-deep .countdown .tpi-bar > span {
-      transition: width 100ms linear;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      :host ::ng-deep .countdown .tpi-bar > span {
-        transition: none;
-      }
-    }
-
     .projector {
       display: grid;
-      grid-template-columns: minmax(16rem, 28rem) 1fr;
+      grid-template-columns: minmax(0, 28rem) 1fr;
       gap: 2rem;
       align-items: center;
       justify-items: center;
@@ -116,7 +160,7 @@ const COUNTDOWN_TICK_MS = 100;
     }
 
     .number {
-      font-size: 8rem;
+      font-size: var(--fs-display);
       font-weight: 800;
       line-height: 1;
     }
@@ -147,19 +191,29 @@ export class AttendanceQrProjectorComponent {
   readonly total = input<number>(0);
 
   private readonly token = signal('');
+  private readonly tokenClassId = signal('');
+  private readonly retryRequests = new Subject<void>();
+  protected readonly isLoading = signal(true);
+  protected readonly loadFailed = signal(false);
   private readonly expiresAtMs = signal(0);
+  /** Warns while the bounded automatic retries are still in progress. */
+  protected readonly renewalFailing = signal(false);
   protected readonly windowSeconds = signal(1);
   protected readonly remainingSeconds = signal(0);
+
+  protected readonly organizationSlug = computed(() =>
+    attendanceScanSlug(
+      organizationSlugFromUrl(this.router.url),
+      this.tokenStore.organizationSlug(),
+    ),
+  );
 
   /** The QR carries the data in the fragment, so it is neither logged nor sent in a request. */
   protected readonly scanUrl = computed(() => {
     const token = this.token();
-    if (!token) return '';
+    if (!token || this.tokenClassId() !== this.classId() || this.remainingSeconds() <= 0) return '';
     const origin = this.document.location.origin;
-    const slug = attendanceScanSlug(
-      organizationSlugFromUrl(this.router.url),
-      this.tokenStore.organizationSlug(),
-    );
+    const slug = this.organizationSlug();
     if (!slug) return '';
     return `${origin}${attendanceScanPath(slug)}#c=${encodeURIComponent(this.classId())}&t=${encodeURIComponent(token)}`;
   });
@@ -167,11 +221,31 @@ export class AttendanceQrProjectorComponent {
   constructor() {
     toObservable(this.classId)
       .pipe(
-        switchMap(id => this.tokens(id)),
+        switchMap(id =>
+          this.retryRequests.pipe(
+            startWith(undefined),
+            switchMap(() => {
+              this.token.set('');
+              this.remainingSeconds.set(0);
+              this.loadFailed.set(false);
+              this.renewalFailing.set(false);
+              if (!this.organizationSlug()) {
+                this.isLoading.set(false);
+                return EMPTY;
+              }
+              return this.tokens(id);
+            }),
+          ),
+        ),
         takeUntilDestroyed(inject(DestroyRef)),
       )
       .subscribe(next => {
+        this.tokenClassId.set(this.classId());
+        this.renewalFailing.set(false);
         this.token.set(next.token);
+        this.isLoading.set(false);
+        this.loadFailed.set(false);
+        this.remainingSeconds.set(next.expiresInSeconds);
         this.windowSeconds.set(Math.max(1, next.expiresInSeconds));
         this.expiresAtMs.set(Date.now() + next.expiresInSeconds * 1000);
       });
@@ -187,16 +261,49 @@ export class AttendanceQrProjectorComponent {
       );
   }
 
-  /** Fetches a token and, once its time is up, the next one; a failed fetch is retried. */
-  private tokens(classId: string) {
-    const fetchToken = () =>
-      defer(() => this.service.qrToken(classId)).pipe(retry({ delay: RETRY_DELAY_MS }));
+  protected retryToken(): void {
+    if (this.isLoading()) return;
+    this.retryRequests.next();
+  }
+
+  /** Retries transient failures three times; a rejected request waits for a manual retry. */
+  private tokens(classId: string): Observable<AttendanceQrToken> {
+    const fetchToken = (): Observable<AttendanceQrToken> =>
+      defer(() => {
+        this.isLoading.set(true);
+        return this.service.qrToken(classId);
+      }).pipe(
+        map(next => {
+          if (
+            !next.token?.trim() ||
+            !Number.isFinite(next.expiresInSeconds) ||
+            next.expiresInSeconds <= 0
+          ) {
+            throw new Error('Invalid attendance QR response');
+          }
+          return next;
+        }),
+        retry({
+          count: 3,
+          delay: (error: unknown, retryCount: number) => {
+            if (retryCount >= FAILURES_BEFORE_WARNING) this.renewalFailing.set(true);
+            this.loadFailed.set(true);
+            const status = errorStatus(error);
+            return status === 0 || status >= 500 ? timer(RETRY_DELAY_MS) : throwError(() => error);
+          },
+        }),
+      );
     return fetchToken().pipe(
       expand((current: AttendanceQrToken) =>
         timer(Math.max(MIN_REFETCH_MS, current.expiresInSeconds * 1000)).pipe(
           switchMap(() => fetchToken()),
         ),
       ),
+      catchError(() => {
+        this.isLoading.set(false);
+        this.loadFailed.set(true);
+        return EMPTY;
+      }),
     );
   }
 }

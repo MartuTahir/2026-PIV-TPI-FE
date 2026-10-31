@@ -30,6 +30,7 @@ describe('CourseChestsStudentPageComponent', () => {
   let errorSignal: WritableSignal<unknown>;
 
   let mockWallet: CourseWallet | null;
+  let mockLives: { currentLives: number; maxLives: number } | undefined;
   let reloadAccountSpy: () => void;
   let reloadChestsSpy: () => void;
 
@@ -108,6 +109,7 @@ describe('CourseChestsStudentPageComponent', () => {
     errorSignal = signal(undefined);
 
     mockWallet = { available: 300, reserved: 0 };
+    mockLives = undefined;
     reloadAccountSpy = vi.fn();
     reloadChestsSpy = vi.fn();
 
@@ -139,6 +141,7 @@ describe('CourseChestsStudentPageComponent', () => {
 
     const mockHeaderData = {
       walletOf: vi.fn().mockImplementation(() => mockWallet),
+      accountOf: vi.fn().mockImplementation(() => mockLives),
       reloadAccount: reloadAccountSpy,
       openAccount: vi.fn(),
       assigned: { isLoading: signal(false) },
@@ -176,6 +179,8 @@ describe('CourseChestsStudentPageComponent', () => {
             'No tenés monedas suficientes (precio: {{ price }}, disponible: {{ balance }})',
           'marketplace.chests.student.limitReached': 'Alcanzaste el límite de compras permitido.',
           'marketplace.chests.student.youWon': '¡Obtuviste: {{ name }}!',
+          'marketplace.chests.student.lifeNotCredited':
+            'Te tocó {{ name }}, pero no se pudo acreditar: ya tenés el máximo de vidas.',
           'marketplace.chests.student.spinning': 'Sorteando recompensa...',
           'marketplace.chests.student.announcementWon':
             '¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.',
@@ -315,6 +320,20 @@ describe('CourseChestsStudentPageComponent', () => {
 
     expect(reloadAccountSpy).toHaveBeenCalled();
     expect(reloadChestsSpy).toHaveBeenCalled();
+  });
+
+  it('says a drawn life was not credited when the student already had every life', () => {
+    mockLives = { currentLives: 3, maxLives: 3 };
+    const life = { ...mockDrawnPrize, itemType: 'LIFE' as const, rewardName: 'Vidilla' };
+    component.selectChest(mockChests[0]);
+    component.openChest(mockChests[0]);
+    component.onRouletteStopped(life);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('ya tenés el máximo de vidas');
+    expect(root.textContent).not.toContain('¡Obtuviste: Vidilla!');
+    expect(component.announcement()).toContain('no se pudo acreditar');
   });
 
   it('uses refreshed limits and prices for the selected chest after an opening', () => {

@@ -36,17 +36,31 @@
       <div class="panel-tabs-row">
         <div class="panel-tabs" role="group" [attr.aria-label]="'chat.panel.tabs.aria' | t">
           @for (option of tabOptions(); track option.value) {
-            <button
-              genericButton
-              size="sm"
-              type="button"
-              class="panel-tab panel-outlined"
-              [variant]="option.value === state.tab() ? 'primary' : 'ghost'"
-              [attr.aria-pressed]="option.value === state.tab()"
-              (click)="selectTab(option.value)"
-            >
-              {{ option.label }}
-            </button>
+            <span class="panel-tab-slot">
+              <button
+                genericButton
+                size="sm"
+                type="button"
+                class="panel-tab panel-outlined"
+                [variant]="option.value === state.tab() ? 'primary' : 'ghost'"
+                [attr.aria-pressed]="option.value === state.tab()"
+                [attr.aria-label]="option.count > 0 ? option.label + ', ' + option.count : null"
+                (click)="selectTab(option.value)"
+              >
+                {{ option.label }}
+              </button>
+              @if (option.count > 0) {
+                <generic-badge
+                  tone="danger"
+                  size="sm"
+                  appCountBubble
+                  corner
+                  class="panel-tab-count"
+                >
+                  <span aria-hidden="true">{{ option.count }}</span>
+                </generic-badge>
+              }
+            </span>
           }
         </div>
         <button
@@ -83,7 +97,7 @@
     } @else if (newGroupOpen()) {
       <app-chat-compose-list
         [people]="composePeople()"
-        [query]="trimmedQuery()"
+        [loading]="searchLoading()"
         [busy]="creatingGroup() || opening()"
         [error]="newGroupError()"
         (write)="writeTo($event)"
@@ -242,17 +256,31 @@
           <div class="panel-tabs-row">
             <div class="panel-tabs" role="group" [attr.aria-label]="'chat.panel.tabs.aria' | t">
               @for (option of expandedTabOptions(); track option.value) {
-                <button
-                  genericButton
-                  size="sm"
-                  type="button"
-                  class="panel-tab panel-outlined"
-                  [variant]="option.value === expandedTab() ? 'primary' : 'ghost'"
-                  [attr.aria-pressed]="option.value === expandedTab()"
-                  (click)="selectExpandedTab(option.value)"
-                >
-                  {{ option.label }}
-                </button>
+                <span class="panel-tab-slot">
+                  <button
+                    genericButton
+                    size="sm"
+                    type="button"
+                    class="panel-tab panel-outlined"
+                    [variant]="option.value === expandedTab() ? 'primary' : 'ghost'"
+                    [attr.aria-pressed]="option.value === expandedTab()"
+                    [attr.aria-label]="option.count > 0 ? option.label + ', ' + option.count : null"
+                    (click)="selectExpandedTab(option.value)"
+                  >
+                    {{ option.label }}
+                  </button>
+                  @if (option.count > 0) {
+                    <generic-badge
+                      tone="danger"
+                      size="sm"
+                      appCountBubble
+                      corner
+                      class="panel-tab-count"
+                    >
+                      <span aria-hidden="true">{{ option.count }}</span>
+                    </generic-badge>
+                  }
+                </span>
               }
             </div>
             <button
@@ -284,7 +312,7 @@
         } @else if (newGroupOpen()) {
           <app-chat-compose-list
             [people]="composePeople()"
-            [query]="trimmedQuery()"
+            [loading]="searchLoading()"
             [busy]="creatingGroup() || opening()"
             [error]="newGroupError()"
             (write)="writeTo($event)"

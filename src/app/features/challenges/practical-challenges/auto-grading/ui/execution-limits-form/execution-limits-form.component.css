@@ -22,12 +22,14 @@
 .limit-row {
   display: flex;
   align-items: flex-end;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--space-2, 0.5rem);
 }
 
 .limit-row > generic-input {
-  width: 7rem;
+  flex: 0 1 7rem;
+  min-width: 5rem;
+  max-width: 100%;
 }
 
 .limit-max {

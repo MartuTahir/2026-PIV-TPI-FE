@@ -1,5 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { Observable } from 'rxjs';
 
@@ -14,6 +15,10 @@ import {
   UpdatePlatformOrganizationBrandingRequest,
 } from './platform-organizations.models';
 import { UpdateOrganizationEmailDomainsRequest } from './organization-domains.models';
+import { readAllItems } from './read-all-items';
+
+/** Rows asked per request when the whole directory is read. */
+const READ_SIZE = 100;
 
 /**
  * Options of a request whose failure the screen shows itself, so the global toast is skipped.
@@ -43,6 +48,19 @@ export class PlatformOrganizationsService {
         url: `${API.platformOrganizations}?page=${value.page}&size=${value.size}`,
         ...quiet(),
       };
+    });
+  }
+
+  /** Every organization, read page by page: the API filters nothing, so the screen searches the set. */
+  all(enabled: () => boolean): ResourceRef<PlatformOrganizationPage | undefined> {
+    return rxResource({
+      params: () => (enabled() ? true : undefined),
+      stream: () =>
+        readAllItems<PlatformOrganization>(page =>
+          this.http.get<PlatformOrganizationPage>(
+            `${API.platformOrganizations}?page=${page}&size=${READ_SIZE}`,
+          ),
+        ),
     });
   }
 

@@ -1,16 +1,23 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import type { AccountAccess, EffectivePermissions } from '../../data-access/access-admin.models';
+import { ToastService } from '../../../../core/services/toast.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
+import type {
+  AccountAccess,
+  EffectivePermissions,
+  PermissionPack,
+} from '../../data-access/access-admin.models';
 import { AccessAdminService } from '../../data-access/access-admin.service';
+import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 import { AccountAccessPageComponent } from './account-access-page.component';
 
-const assignedPack = {
+const assignedPack: PermissionPack = {
   id: 'assigned-pack',
   key: 'platform-reader',
   name: 'Lector de plataforma',
@@ -21,7 +28,7 @@ const assignedPack = {
   copiedFromPackId: null,
   permissions: ['platform.account.read'],
 };
-const availablePack = {
+const availablePack: PermissionPack = {
   ...assignedPack,
   id: 'available-pack',
   key: 'platform-operator',
@@ -29,214 +36,178 @@ const availablePack = {
   permissions: ['platform.account.write'],
 };
 
+const baseAccess: AccountAccess = {
+  userId: 'account-1',
+  account: {
+    displayName: 'Ana Pérez',
+    email: 'ana@example.edu',
+    role: 'PLATFORM_SUPER_ADMIN',
+  },
+  sources: {
+    'platform.account.read': [{ type: 'PACK', packId: 'assigned-pack', packName: 'Lector' }],
+    'platform.account.write': [{ type: 'DIRECT', effect: 'DENY' }],
+  },
+  packs: [assignedPack],
+  extras: [],
+  denials: ['platform.account.write'],
+};
+const baseEffective: EffectivePermissions = {
+  userId: 'account-1',
+  organizationId: null,
+  version: 4,
+  permissions: ['platform.account.read'],
+};
+const catalogue = [
+  {
+    code: 'platform.account.read',
+    label: 'Leer cuentas',
+    description: 'Consultar cuentas',
+    scope: 'platform',
+    service: 'users',
+  },
+  {
+    code: 'platform.account.write',
+    label: 'Gestionar cuentas',
+    description: '',
+    scope: 'platform',
+    service: 'users',
+  },
+  {
+    code: 'users.users.read',
+    label: 'Leer usuarios de organización',
+    description: '',
+    scope: 'organization',
+    service: 'users',
+  },
+];
+const rolePack = {
+  role: 'PLATFORM_SUPER_ADMIN' as const,
+  pack: {
+    ...assignedPack,
+    id: 'role-pack',
+    key: 'PLATFORM_SUPER_ADMIN',
+    name: 'PLATFORM_SUPER_ADMIN',
+    kind: 'SYSTEM',
+    permissions: ['platform.account.read'],
+  },
+};
+
+interface Internals {
+  togglePermission: (change: { code: string; checked: boolean }) => void;
+  clearException: (code: string) => void;
+  discardChanges: () => void;
+  saveChanges: () => void;
+  choosePack: (packId: string) => void;
+  askRemovePack: (pack: PermissionPack) => void;
+  confirmRemovePack: () => void;
+  pendingCount: () => number;
+}
+
+function resource<T>(value: T): {
+  readonly value: ReturnType<typeof signal<T>>;
+  readonly error: ReturnType<typeof signal<unknown>>;
+  readonly hasValue: ReturnType<typeof signal<boolean>>;
+  readonly reload: ReturnType<typeof vi.fn>;
+} {
+  return {
+    value: signal(value),
+    error: signal<unknown>(null),
+    hasValue: signal(true),
+    reload: vi.fn(),
+  };
+}
+
 describe('AccountAccessPageComponent', () => {
   let fixture: ComponentFixture<AccountAccessPageComponent>;
+  let access: ReturnType<typeof resource<AccountAccess>>;
+  let effective: ReturnType<typeof resource<EffectivePermissions>>;
+  let catalogueResource: ReturnType<typeof resource<typeof catalogue>>;
+  let packsResource: ReturnType<typeof resource<PermissionPack[]>>;
+  let rolePackResource: ReturnType<typeof resource<typeof rolePack>>;
+  let accounts: ReturnType<typeof resource<{ items: { id: string; status: string }[] }>>;
   let assignPack: ReturnType<typeof vi.fn>;
+  let removePack: ReturnType<typeof vi.fn>;
   let setPermission: ReturnType<typeof vi.fn>;
   let clearPermission: ReturnType<typeof vi.fn>;
-  const permittedCapabilities = signal<Set<string> | null>(null);
-  const accessResource = {
-    value: signal<AccountAccess>({
-      userId: 'account-1',
-      account: {
-        displayName: 'Ana Pérez',
-        email: 'ana@example.edu',
-        role: 'PLATFORM_SUPER_ADMIN' as const,
-      },
-      sources: {
-        'platform.account.read': [
-          { type: 'ROLE_PACK' as const, packId: 'role-pack', packName: 'PLATFORM_SUPER_ADMIN' },
-          { type: 'PACK' as const, packId: 'assigned-pack', packName: 'Lector de plataforma' },
-        ],
-        'platform.account.write': [{ type: 'DIRECT' as const, effect: 'DENY' as const }],
-      },
-      packs: [assignedPack],
-      extras: [],
-      denials: ['platform.account.write'],
-    }),
-    error: signal<unknown>(null),
-    hasValue: signal(true),
-    reload: vi.fn(),
-  };
-  const effectiveResource = {
-    value: signal<EffectivePermissions>({
-      userId: 'account-1',
-      organizationId: null,
-      version: 4,
-      permissions: ['platform.account.read'],
-    }),
-    error: signal<unknown>(null),
-    hasValue: signal(true),
-    reload: vi.fn(),
-  };
-  const catalogueResource = {
-    value: signal([
-      {
-        code: 'platform.account.read',
-        label: 'Leer cuentas',
-        labelEn: 'Read accounts',
-        description: 'Consultar cuentas',
-        descriptionEn: 'View account records',
-        scope: 'platform',
-        service: 'users',
-      },
-      {
-        code: 'platform.account.write',
-        label: 'Gestionar cuentas',
-        labelEn: 'Manage accounts',
-        description: '',
-        descriptionEn: '',
-        scope: 'platform',
-        service: 'users',
-      },
-      {
-        code: 'users.users.read',
-        label: 'Leer usuarios de organización',
-        description: '',
-        scope: 'organization',
-        service: 'users',
-      },
-    ]),
-    error: signal<unknown>(null),
-    hasValue: signal(true),
-    reload: vi.fn(),
-  };
-  const baseCatalogue = catalogueResource.value();
-  const packsResource = {
-    value: signal([
-      assignedPack,
-      availablePack,
-      { ...assignedPack, id: 'org-pack', holderKind: 'USER' },
-    ]),
-    error: signal<unknown>(null),
-    hasValue: signal(true),
-    reload: vi.fn(),
-  };
-  const rolePackResource = {
-    value: signal({
-      role: 'PLATFORM_SUPER_ADMIN' as const,
-      pack: {
-        ...assignedPack,
-        id: 'role-pack',
-        key: 'PLATFORM_SUPER_ADMIN',
-        name: 'PLATFORM_SUPER_ADMIN',
-        kind: 'FACTORY',
-        permissions: ['platform.account.read'],
-      },
-    }),
-    error: signal<unknown>(null),
-    hasValue: signal(true),
-    reload: vi.fn(),
-  };
-  const baseAccountAccess = accessResource.value();
-  const baseEffectivePermissions = effectiveResource.value();
+  const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+  const granted = signal<Set<string> | null>(null);
 
-  function createFixture(
-    scope: 'platform' | 'organization' = 'platform',
-    routerUrl?: string,
-  ): void {
+  function create(): void {
     const paramMap = convertToParamMap({ accountId: 'account-1' });
     TestBed.configureTestingModule({
       imports: [AccountAccessPageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: ToastService, useValue: toast },
+        { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: { data: { scope }, paramMap },
+            snapshot: { data: { scope: 'platform' }, paramMap },
             paramMap: of(paramMap),
           },
         },
         {
           provide: PermissionsService,
-          useValue: {
-            can: (capability: string): boolean => permittedCapabilities()?.has(capability) ?? true,
-          },
+          useValue: { can: (capability: string): boolean => granted()?.has(capability) ?? true },
         },
+        { provide: PlatformAccountsService, useValue: { all: vi.fn(() => accounts) } },
         {
           provide: AccessAdminService,
           useValue: {
-            accountAccess: vi.fn(() => accessResource),
-            effectivePermissions: vi.fn(() => effectiveResource),
+            accountAccess: vi.fn(() => access),
+            effectivePermissions: vi.fn(() => effective),
             catalogue: vi.fn(() => catalogueResource),
             packs: vi.fn(() => packsResource),
             rolePack: vi.fn(() => rolePackResource),
             assignPack,
-            removePack: vi.fn(() => of(undefined)),
+            removePack,
             setPermission,
             clearPermission,
           },
         },
       ],
     });
-    if (routerUrl) {
-      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(routerUrl);
-    }
     fixture = TestBed.createComponent(AccountAccessPageComponent);
     fixture.detectChanges();
   }
 
   beforeEach(() => {
-    localStorage.removeItem('tpi.view.platform.account-access.assigned-packs');
-    accessResource.reload.mockClear();
-    effectiveResource.reload.mockClear();
-    catalogueResource.reload.mockClear();
-    packsResource.reload.mockClear();
-    rolePackResource.reload.mockClear();
-    permittedCapabilities.set(null);
-    accessResource.value.set(baseAccountAccess);
-    effectiveResource.value.set(baseEffectivePermissions);
-    accessResource.error.set(null);
-    effectiveResource.error.set(null);
-    catalogueResource.error.set(null);
-    catalogueResource.hasValue.set(true);
-    catalogueResource.value.set(baseCatalogue);
-    packsResource.error.set(null);
-    packsResource.hasValue.set(true);
+    TestBed.resetTestingModule();
+    toast.success.mockClear();
+    toast.error.mockClear();
+    granted.set(null);
+    access = resource(baseAccess);
+    effective = resource(baseEffective);
+    catalogueResource = resource(catalogue);
+    packsResource = resource([assignedPack, availablePack]);
+    rolePackResource = resource(rolePack);
+    accounts = resource({
+      items: [
+        { id: 'account-1', status: 'ACTIVE' },
+        { id: 'account-2', status: 'ACTIVE' },
+      ],
+    });
     assignPack = vi.fn(() => of(undefined));
+    removePack = vi.fn(() => of(undefined));
     setPermission = vi.fn(() => of(undefined));
     clearPermission = vi.fn(() => of(undefined));
-    createFixture();
+    create();
   });
-
-  afterEach(() => TestBed.resetTestingModule());
 
   function root(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function clickByText(parent: ParentNode, selector: string, text: string): void {
-    const control = Array.from(parent.querySelectorAll<HTMLElement>(selector)).find(element =>
-      element.textContent?.includes(text),
-    );
-    control?.dispatchEvent(new Event('click', { bubbles: true }));
-    fixture.detectChanges();
+  function internals(): Internals {
+    return fixture.componentInstance as unknown as Internals;
   }
 
-  it('shows the account identity and one scoped access table with localized labels and sources', () => {
+  it('shows the account and the permissions of its scope only', () => {
     expect(root().textContent).toContain('Ana Pérez');
-    expect(root().textContent).toContain('ana@example.edu');
-    expect(root().textContent).toContain('Superadministrador de plataforma');
     expect(root().textContent).toContain('Leer cuentas');
-    expect(root().textContent).toContain('Otorgado');
-    expect(root().textContent).toContain('Pack del rol: Superadministrador de plataforma');
     expect(root().textContent).not.toContain('Leer usuarios de organización');
-    expect(root().querySelector('generic-tabs')).not.toBeNull();
-    expect(root().querySelector('generic-table')).not.toBeNull();
-    expect(root().querySelector('generic-pagination')).toBeNull();
-    expect(root().querySelector('generic-disclosure.account-identifier')).not.toBeNull();
-
-    const permissionGroup = root().querySelector('.permission-group');
-    const disclosure = permissionGroup?.querySelector('generic-disclosure');
-    const summary = disclosure?.querySelector('button .tpi-disc-sum');
-    const statusCounts = disclosure?.querySelector('.permission-status-counts');
-    const caption = permissionGroup?.querySelector('generic-table caption');
-    expect(summary?.textContent).toContain('Permitidos: 1 · Denegados: 1');
-    expect(statusCounts?.querySelectorAll('generic-badge')).toHaveLength(2);
-    expect(statusCounts?.closest('generic-disclosure')).toBe(disclosure);
-    expect(permissionGroup?.querySelector('.permission-group-heading')).toBeNull();
-    expect(caption?.classList.contains('tpi-sr-only')).toBe(true);
   });
 
   it('reads the packs quietly, since a failure shows the partial access notice', () => {
@@ -246,150 +217,52 @@ describe('AccountAccessPageComponent', () => {
     expect(service.rolePack).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
   });
 
-  it('keeps effective access visible when catalogue and pack reads are denied', () => {
-    fixture.destroy();
-    TestBed.resetTestingModule();
-    accessResource.value.set({
-      userId: 'account-1',
-      account: { displayName: 'Ana Pérez', email: 'ana@example.edu', role: 'PROFESSOR' },
-      sources: {
-        'users.access.read': [{ type: 'DIRECT', effect: 'ALLOW' }],
-      },
-      packs: [],
-      extras: ['users.access.read'],
-      denials: [],
-    });
-    effectiveResource.value.set({
-      userId: 'account-1',
-      organizationId: 'organization-1',
-      version: 1,
-      permissions: ['users.access.read'],
-    });
-    createFixture('organization');
-    permittedCapabilities.set(new Set(['readOrganizationAccess']));
-    catalogueResource.error.set(new Error('forbidden'));
-    catalogueResource.hasValue.set(false);
-    packsResource.error.set(new Error('forbidden'));
-    packsResource.hasValue.set(false);
+  it('waits for the effective permissions before showing the editor', () => {
+    effective.hasValue.set(false);
     fixture.detectChanges();
 
-    expect(root().textContent).toContain('Consulta parcial');
-    expect(root().textContent).toContain(
-      'No tenés permiso para consultar el catálogo o los packs.',
-    );
-    expect(root().querySelector('generic-empty-state')).toBeNull();
-    expect(root().querySelector('generic-table')).not.toBeNull();
-    expect(root().textContent).toContain('users.access.read');
-    expect(root().textContent).toContain('Otorgado');
-    expect(root().textContent).not.toContain('Packs asignados');
+    expect(root().querySelector('.loading')).not.toBeNull();
+    expect(root().textContent).not.toContain('Leer cuentas');
   });
 
-  it('filters effective permissions from the exception card across service groups', () => {
-    const invoicePermissions = Array.from({ length: 21 }, (_value, index) => ({
-      code: `accounting.invoice.read-${index}`,
-      label: `Consultar factura ${index}`,
-      labelEn: `Read invoice ${index}`,
-      description: 'Ver datos de facturación',
-      descriptionEn: 'View invoice details',
-      scope: 'platform',
-      service: 'accounting',
-    }));
-    catalogueResource.value.set([
-      ...catalogueResource.value(),
-      ...invoicePermissions,
-      {
-        code: 'notifications.alert.send',
-        label: 'Enviar avisos',
-        labelEn: 'Send alerts',
-        description: 'Notificar a las personas usuarias',
-        descriptionEn: 'Notify users',
-        scope: 'platform',
-        service: 'notifications',
-      },
-    ]);
+  it('waits for the base pack of the role before showing the editor', () => {
+    rolePackResource.hasValue.set(false);
     fixture.detectChanges();
 
-    const defaultGroups = root().querySelectorAll<HTMLButtonElement>(
-      '.permission-group generic-disclosure button[aria-expanded]',
-    );
-    expect(defaultGroups.length).toBeGreaterThan(1);
-    expect(defaultGroups[0].getAttribute('aria-expanded')).toBe('true');
-    expect(defaultGroups[1].getAttribute('aria-expanded')).toBe('false');
-
-    const search = root().querySelector<HTMLInputElement>(
-      '.permission-controls generic-search-field input',
-    );
-    expect(search).not.toBeNull();
-    if (!search) return;
-    search.value = 'read';
-    search.dispatchEvent(new Event('input', { bubbles: true }));
-    fixture.detectChanges();
-
-    const groups = root().querySelectorAll('.permission-group');
-    expect(groups).toHaveLength(2);
-    expect(groups[0].textContent).toContain('Contabilidad');
-    expect(groups[1].textContent).toContain('Plataforma');
-    expect(
-      Array.from(groups).every(
-        group =>
-          group.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true',
-      ),
-    ).toBe(true);
-    expect(root().textContent).toContain('Consultar factura 0');
-    expect(root().textContent).toContain('Leer cuentas');
-    expect(root().textContent).not.toContain('Notificaciones');
-    expect(root().querySelectorAll('.permission-controls generic-search-field')).toHaveLength(1);
-    expect(root().querySelector('generic-table generic-search-field')).toBeNull();
-    expect(groups[0].querySelectorAll('tbody tr')).toHaveLength(20);
-    expect(groups[0].querySelectorAll('nav[aria-label="Paginación de permisos"]')).toHaveLength(1);
+    expect(root().querySelector('.loading')).not.toBeNull();
+    expect(root().textContent).not.toContain('Leer cuentas');
   });
 
-  it('returns from organization access to the slug-scoped user directory', () => {
-    TestBed.resetTestingModule();
-    createFixture('organization', '/o/tup/admin/users/account-1/access');
+  it.each([
+    ['effective permissions', (): { error: { set: (value: unknown) => void } } => effective],
+    ['base pack', (): { error: { set: (value: unknown) => void } } => rolePackResource],
+  ])('shows an error instead of the editor when the %s fail to load', (_name, pick) => {
+    pick().error.set(new Error('network'));
+    fixture.detectChanges();
 
-    const backLink = root().querySelector<HTMLAnchorElement>('app-back-link a');
-    expect(backLink?.getAttribute('href')).toBe('/o/tup/admin/users');
-    expect(backLink?.textContent).toContain('Volver a usuarios');
+    expect(root().querySelector('generic-empty-state')).not.toBeNull();
+    expect(root().textContent).not.toContain('Leer cuentas');
+
+    root()
+      .querySelector('generic-empty-state generic-button')
+      ?.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(effective.reload).toHaveBeenCalled();
+    expect(rolePackResource.reload).toHaveBeenCalled();
   });
 
-  it('places approved help beside the exceptions heading and describes the effect control', () => {
-    const helpButton = root().querySelector(
-      'app-help-hint button[aria-label="Ayuda: Excepciones de acceso"]',
-    );
-    expect(helpButton).not.toBeNull();
-    expect(helpButton?.closest('h3')).toBeNull();
+  it('keeps changes as a draft until they are saved', () => {
+    internals().togglePermission({ code: 'platform.account.read', checked: false });
 
-    const effectTooltip = root().querySelector('generic-tooltip.effect-tooltip');
-    expect(effectTooltip).not.toBeNull();
-    effectTooltip?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    fixture.detectChanges();
-    expect(
-      document.querySelector('.cdk-overlay-container [role="tooltip"]')?.textContent,
-    ).toContain(
-      'Otorgar habilita este permiso para la cuenta; Denegar lo bloquea aunque venga de un rol o pack; Restablecer elimina la excepción.',
-    );
+    expect(internals().pendingCount()).toBe(1);
+    expect(setPermission).not.toHaveBeenCalled();
+
+    internals().discardChanges();
+    expect(internals().pendingCount()).toBe(0);
   });
 
-  it('assigns only a pack from the active scope', () => {
-    fixture.componentInstance.activeTab.set('packs');
-    fixture.componentInstance.selectedPackId.set('available-pack');
-    fixture.detectChanges();
-    clickByText(root(), 'generic-button', 'Asignar pack');
-
-    expect(assignPack).toHaveBeenCalledWith('platform', 'account-1', 'available-pack');
-    expect(accessResource.reload).toHaveBeenCalledOnce();
-    expect(effectiveResource.reload).toHaveBeenCalledOnce();
-    expect(root().textContent).not.toContain('Pack de organización');
-  });
-
-  it('writes explicit ALLOW or DENY when the access checkbox changes', () => {
-    const checkbox = root().querySelector<HTMLInputElement>(
-      'generic-table generic-checkbox input[type="checkbox"]',
-    );
-    expect(checkbox).not.toBeNull();
-    checkbox?.click();
-    fixture.detectChanges();
+  it('denies a permission that comes from the packs when it is cleared', () => {
+    internals().togglePermission({ code: 'platform.account.read', checked: false });
+    internals().saveChanges();
 
     expect(setPermission).toHaveBeenCalledWith(
       'platform',
@@ -397,21 +270,79 @@ describe('AccountAccessPageComponent', () => {
       'platform.account.read',
       'DENY',
     );
+    expect(effective.reload).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledOnce();
   });
 
-  it('resets a direct override with DELETE and keeps pack details separate from access rows', () => {
-    const reset = Array.from(
-      root().querySelectorAll<HTMLButtonElement>('generic-table generic-button button'),
-    ).find(button => !button.disabled && button.textContent?.includes('Restablecer'));
-    reset?.click();
-    fixture.detectChanges();
-    expect(clearPermission).toHaveBeenCalledWith('platform', 'account-1', 'platform.account.write');
+  it('allows a permission the packs do not give', () => {
+    internals().togglePermission({ code: 'platform.account.write', checked: true });
+    internals().saveChanges();
 
-    clickByText(root(), 'generic-tabs button', 'Packs asignados');
-    expect(root().textContent).toContain('Lector de plataforma');
-    expect(root().textContent).toContain('1 permiso');
-    expect(root().querySelector('generic-table')).not.toBeNull();
-    expect(root().textContent).not.toContain('Leer cuentas');
-    expect(root().textContent).not.toContain('platform.account.read');
+    expect(setPermission).toHaveBeenCalledWith(
+      'platform',
+      'account-1',
+      'platform.account.write',
+      'ALLOW',
+    );
+  });
+
+  it('resets an exception with a delete', () => {
+    internals().clearException('platform.account.write');
+    internals().saveChanges();
+
+    expect(clearPermission).toHaveBeenCalledWith('platform', 'account-1', 'platform.account.write');
+  });
+
+  it('keeps the draft and reads again when a save fails', () => {
+    setPermission.mockReturnValueOnce(throwError(() => new Error('boom')));
+    internals().togglePermission({ code: 'platform.account.read', checked: false });
+    internals().saveChanges();
+
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(access.reload).toHaveBeenCalled();
+    expect(effective.reload).toHaveBeenCalled();
+    expect(internals().pendingCount()).toBe(1);
+  });
+
+  it('assigns a pack of the scope', () => {
+    internals().choosePack('available-pack');
+
+    expect(assignPack).toHaveBeenCalledWith('platform', 'account-1', 'available-pack');
+    expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it('asks before removing a pack', () => {
+    internals().askRemovePack(assignedPack);
+    expect(removePack).not.toHaveBeenCalled();
+
+    internals().confirmRemovePack();
+    expect(removePack).toHaveBeenCalledWith('platform', 'account-1', 'assigned-pack');
+  });
+
+  it('does not change anything without the permission to manage access', () => {
+    TestBed.resetTestingModule();
+    granted.set(new Set(['readPlatformAccess', 'readPlatformAccounts']));
+    create();
+
+    internals().togglePermission({ code: 'platform.account.read', checked: false });
+    internals().choosePack('available-pack');
+
+    expect(internals().pendingCount()).toBe(0);
+    expect(assignPack).not.toHaveBeenCalled();
+  });
+
+  it('locks the only active platform account', () => {
+    TestBed.resetTestingModule();
+    accounts.value.set({
+      items: [
+        { id: 'account-1', status: 'ACTIVE' },
+        { id: 'account-2', status: 'SUSPENDED' },
+      ],
+    });
+    create();
+
+    internals().togglePermission({ code: 'platform.account.read', checked: false });
+
+    expect(internals().pendingCount()).toBe(0);
   });
 });

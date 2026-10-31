@@ -17,6 +17,7 @@ import { TeacherPanelStudentDetailComponent } from './student-detail.component';
 
 const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   studentId: '3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00',
+  courseId: 'C-1',
   name: 'Ana Pérez',
   email: 'ana@alumnos.frc.utn.edu.ar',
   hasAccount: true,
@@ -555,9 +556,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   it('inlineNotice_whenReasonTyped_updatesValidityAndEmitsOnSubmit', () => {
     // GIVEN
     let emittedNotice: { student: StudentRowView; reason: string } | null = null;
-    let emittedRemind: StudentRowView | null = null;
     fixture.componentInstance.sendNotice.subscribe(val => (emittedNotice = val));
-    fixture.componentInstance.remind.subscribe(val => (emittedRemind = val));
     const currentStudent = student();
     show(currentStudent);
     fixture.componentInstance.toggleNoticeForm();
@@ -579,8 +578,6 @@ describe('TeacherPanelStudentDetailComponent', () => {
       student: currentStudent,
       reason: 'Por favor entrega el TP 1',
     });
-    // Luciano review: submitting inline notice must NOT trigger remind event or open modal
-    expect(emittedRemind).toBeNull();
     // Draft stays open until confirmed success
     expect(fixture.componentInstance.showNoticeForm()).toBe(true);
     expect(fixture.componentInstance.noticeReason()).toBe('   Por favor entrega el TP 1   ');

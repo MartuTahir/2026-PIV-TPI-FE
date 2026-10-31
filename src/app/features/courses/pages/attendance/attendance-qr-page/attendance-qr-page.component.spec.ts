@@ -523,6 +523,7 @@ describe('AttendanceQrPageComponent', () => {
     await advance(0);
 
     expect(page.marks()['s2'].tagIds).toEqual([]);
+    // The page tells why: the request skips the global toast.
     expect(failed).toHaveBeenCalledTimes(1);
 
     page.onMarkChange({ studentId: 's2', mark: { present: true, tagIds: [], observation: '' } });

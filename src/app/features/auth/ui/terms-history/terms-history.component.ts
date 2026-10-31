@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { valueOr } from '../../../../core/http';
 import { TPipe } from '../../../../core/i18n';
 import { Role } from '../../../../core/models/auth.model';
 import { TermsSectionChangeComponent } from '../terms-section-change/terms-section-change.component';
@@ -81,20 +82,24 @@ export class TermsHistoryComponent {
   protected readonly page = signal(0);
   protected readonly historyResource = this.termsService.historyResource(this.page, this.pageSize);
   protected readonly currentTerms = this.termsService.currentTermsResource();
+  /** The page of retired versions; undefined while it loads or when it failed (see its callout). */
+  protected readonly historyPage = computed(() => valueOr(this.historyResource, undefined));
 
   /** Every version the person can open: the retired ones plus the current one. */
   protected readonly totalVersions = computed(
-    () => (this.historyResource.value()?.totalElements ?? 0) + (this.currentTerms.value() ? 1 : 0),
+    () => (this.historyPage()?.totalElements ?? 0) + (this.currentTerms.value() ? 1 : 0),
   );
 
   protected readonly currentOpen = signal(false);
   /** The newest retired version, the one the current one replaced; read when the current opens. */
   private readonly previousCode = computed(() =>
-    this.page() === 0 ? (this.historyResource.value()?.content[0]?.versionCode ?? null) : null,
+    this.page() === 0 ? (this.historyPage()?.content[0]?.versionCode ?? null) : null,
   );
   protected readonly previousResource = this.termsService.versionResource(() =>
     this.currentOpen() ? this.previousCode() : null,
   );
+  /** What the current version is compared with; a failed read only leaves out the comparison. */
+  protected readonly previousDoc = computed(() => valueOr(this.previousResource, undefined));
   protected readonly openVersionCode = signal<string | null>(null);
   protected readonly versionResource = this.termsService.versionResource(this.openVersionCode);
 

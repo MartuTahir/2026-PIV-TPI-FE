@@ -1,4 +1,9 @@
-<app-auth-shell [title]="'invitation.page.title' | t">
+@if (showSteps()) {
+  <app-auth-steps flow="student" current="invitation" />
+}
+<app-auth-card-head titleId="invitation-title" [title]="'invitation.page.title' | t" />
+
+<div class="step">
   @switch (status()) {
     @case ('ready') {
       <div class="notice">
@@ -71,7 +76,7 @@
       </generic-button>
     }
   }
-</app-auth-shell>
+</div>
 
 <generic-confirm-modal
   [(open)]="logoutConfirmOpen"
