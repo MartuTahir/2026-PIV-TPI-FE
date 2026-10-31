@@ -16379,7 +16379,6 @@
         "conflict": "Não é possível desativar o curso no estado atual: só são desativados os cursos em Rascunho.",
         "generic": "Não foi possível desativar o curso. Tente de novo em alguns minutos."
       },
-      "aiKeysLink": "Chaves e modelos de IA do curso",
       "saveBar": {
         "aria": "Salvar configurações",
         "none": "Sem alterações",
@@ -16432,13 +16431,7 @@
           "many": "{{ count }} serviços conectados"
         },
         "ai": {
-          "title": "Inteligência artificial",
-          "on": "IA: habilitada",
-          "off": "IA: desabilitada",
-          "pending": "Pedido de IA pendente",
-          "authoringOn": "Autoria: habilitada",
-          "authoringOff": "Autoria: desabilitada",
-          "authoringNeedsAi": "Autoria: requer IA"
+          "title": "Inteligência artificial"
         },
         "advanced": {
           "title": "Configurações avançadas",
@@ -18328,10 +18321,6 @@
         "stopped": "Voltou à IA da plataforma",
         "modelsLoading": "Carregando os modelos das suas keys…"
       },
-      "tabs": {
-        "providers": "Fornecedores LLM",
-        "models": "Modelos LLM"
-      },
       "functions": {
         "title": "Modelos do curso",
         "lede": "Qual modelo cada função de IA usa neste curso. Só a administração os altera. No Tutor e no Gerador teóricos você pode usar sua própria key, e o que gastar com ela não conta contra o orçamento do curso.",
@@ -18943,11 +18932,6 @@
       "aiStatusLink": "Status da calibração de IA",
       "aiAlertsLink": "Alertas de IA",
       "aiLinksAria": "Governança de IA do curso",
-      "tabs": {
-        "calibration": "Calibração",
-        "rubric": "Rubrica",
-        "goldenSet": "Golden Set"
-      },
       "active": {
         "title": "Calibração ativa",
         "badge": "Ativo",
@@ -19803,6 +19787,11 @@
       }
     },
     "aiSections": {
+      "providers": "Provedores LLM",
+      "models": "Modelos LLM",
+      "calibration": "Calibração",
+      "rubric": "Rubrica",
+      "goldenSet": "Golden Set",
       "label": "Seções de IA do curso",
       "consumption": "Consumo",
       "credits": "Créditos"

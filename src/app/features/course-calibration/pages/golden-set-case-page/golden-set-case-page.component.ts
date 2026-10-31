@@ -80,7 +80,8 @@ export class GoldenSetCasePageComponent extends GoldenSetCaseEditor implements L
     () => this.facade.canWrite() && this.detail.value()?.state === 'DRAFT',
   );
   readonly goldenSetHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration/golden-sets/${this.versionId()}`,
+    () =>
+      `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/golden-sets/${this.versionId()}`,
   );
 
   /** A new case keeps its Idempotency-Key while a retry of the same body may repeat it. */
