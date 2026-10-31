@@ -30,6 +30,7 @@ import { readChallengeAuthoringContext } from '../../../utils/challenge-authorin
 import { CohortParticipant } from '../../../../courses/data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
+import { QUIZ_RETURNS, quizReturnUrl } from '../../data-access/quiz-links';
 import { formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 
@@ -106,6 +107,7 @@ function personName(person: CohortParticipant): string {
                   genericButton
                   variant="secondary"
                   [routerLink]="['/challenges/theoretical/quizzes', entry.contentId, 'preview']"
+                  [queryParams]="previewQuery()"
                 >
                   {{ 'quizHistory.viewVersion' | t }}
                 </a>
@@ -151,6 +153,8 @@ export class QuizHistoryPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly participants = inject(CohortParticipantsService);
+  /** What the entry link carried: the preview of a version hands it back to this screen. */
+  private readonly entryContext = readChallengeAuthoringContext(this.route.snapshot.queryParamMap);
   readonly challengeId = input.required<string>();
   readonly courseCohortId = input<string>();
   private readonly catalog = inject(ContentCatalogService);
@@ -190,6 +194,12 @@ export class QuizHistoryPageComponent implements OnInit {
           .filter(([, name]) => name !== ''),
       ),
   );
+  /** The query of the link to a version's preview: where it came from, and which quiz and course. */
+  protected readonly previewQuery = computed(() => ({
+    from: 'history',
+    challengeId: this.challengeId(),
+    ...this.entryContext,
+  }));
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
   readonly error = signal<string | null>(null);
@@ -199,12 +209,10 @@ export class QuizHistoryPageComponent implements OnInit {
     // the theory area, which has no screen of its own.
     inject(BreadcrumbService).bindParentCrumb(() => {
       this.i18n.lang();
-      const context = readChallengeAuthoringContext(this.route.snapshot.queryParamMap);
-      const editor = this.router.createUrlTree(
-        ['/challenges/theoretical/authoring', this.challengeId()],
-        { queryParams: { edit: 1, ...context } },
-      );
-      return { label: this.i18n.t('myQuiz.title'), path: this.router.serializeUrl(editor) };
+      return {
+        label: this.i18n.t(QUIZ_RETURNS.editor.labelKey),
+        path: quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
+      };
     });
   }
 

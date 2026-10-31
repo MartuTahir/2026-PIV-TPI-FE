@@ -377,6 +377,12 @@ export class ComposeQuizPageComponent {
     this.route?.snapshot.queryParamMap ?? null,
   );
   readonly authoringCohortId = this.authoringContext.courseCohortId;
+  /** The query of the link to the preview of this version: it comes back to this editor. */
+  readonly previewQuery = computed(() => ({
+    from: 'editor',
+    challengeId: this.challengeId(),
+    ...this.authoringContext,
+  }));
   readonly challenge = this.challenges.getChallengeResource(() => this.challengeId()?.trim());
   private readonly authoredChallenges = this.challenges.getCatalogResource(
     () => ({ type: 'THEORETICAL', includeArchived: true, size: 50 }),

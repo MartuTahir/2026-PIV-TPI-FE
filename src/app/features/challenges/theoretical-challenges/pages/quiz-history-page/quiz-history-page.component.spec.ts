@@ -241,4 +241,13 @@ describe('QuizHistoryPageComponent', () => {
       'y 2 preguntas más',
     ]);
   });
+
+  it('links each version to its preview saying it comes from the history of this quiz', () => {
+    const page = render([entry]);
+
+    const href = page.querySelector('a[href*="preview"]')?.getAttribute('href') ?? '';
+    expect(href).toContain('/challenges/theoretical/quizzes/content-1/preview');
+    expect(href).toContain('from=history');
+    expect(href).toContain('challengeId=challenge-1');
+  });
 });

@@ -76,6 +76,7 @@
           genericButton
           variant="secondary"
           [routerLink]="['/challenges/theoretical/quizzes', contentId, 'preview']"
+          [queryParams]="previewQuery()"
         >
           {{ 'quizHistory.viewVersion' | t }}
         </a>
