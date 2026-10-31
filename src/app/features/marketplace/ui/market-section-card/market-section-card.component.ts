@@ -18,6 +18,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericIcon,
   GenericIconName,
@@ -66,6 +67,7 @@ const MIN_SCALE = 0.9;
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericCard,
     GenericIcon,
     GenericItemIcon,
@@ -129,12 +131,12 @@ const MIN_SCALE = 0.9;
                   />
                 }
               } @else if (error()) {
-                <div class="load-failed" role="alert">
+                <generic-callout tone="danger" density="compact">
                   <p>{{ 'marketplace.dashboard.loadFailed' | t }}</p>
                   <generic-button variant="ghost" size="sm" (click)="retryClicked()">
                     {{ 'common.actions.retry' | t }}
                   </generic-button>
-                </div>
+                </generic-callout>
               } @else {
                 <p>{{ description() }}</p>
               }
