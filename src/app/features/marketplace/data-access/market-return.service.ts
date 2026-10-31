@@ -1,8 +1,12 @@
 import { Injectable, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, UrlTree } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../core/organization/organization-route.util';
 import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 
 /** Query parameter the 3D world adds when it opens a course market (#1369). */
@@ -11,6 +15,9 @@ export const MARKET_RETURN_PARAM = 'returnTo';
 /** A 3D world unit: `/roadmap/play/:courseId` or `/roadmap/play/:courseId/:sectionId`, with its query. */
 const WORLD_URL = /^\/roadmap\/play\/[^/?#]+(\/[^/?#]+)?(\?[^#]*)?$/;
 
+/** The organization segment a scoped route starts with (`/o/:slug`). */
+const ORGANIZATION_PREFIX = /^\/o\/[^/?#]+(?=[/?#]|$)/;
+
 interface MarketReturn {
   readonly courseId: string;
   readonly url: string;
@@ -18,13 +25,16 @@ interface MarketReturn {
 
 /**
  * The 3D world unit a course market was opened from, if any. `returnTo` travels in the query
- * string, so only a local world URL is accepted (no open redirect).
+ * string, so only a local world URL is accepted (no open redirect). The world may come with the
+ * organization of its route (`/o/:slug/roadmap/play/...`): the way back always stays in the
+ * organization of the market, never the one the query names.
  * @param raw value of the `returnTo` query parameter
+ * @param prefix organization prefix of the market route (`/o/:slug`), empty when unscoped
  * @returns the world URL, or null when it is missing or not a world unit
  */
-export function worldReturnUrl(raw: string | null | undefined): string | null {
-  const url = safeReturnUrl(raw ?? null);
-  return url && WORLD_URL.test(url) ? url : null;
+export function worldReturnUrl(raw: string | null | undefined, prefix = ''): string | null {
+  const url = safeReturnUrl(raw ?? null)?.replace(ORGANIZATION_PREFIX, '');
+  return url && WORLD_URL.test(url) ? scopeOrganizationPath(prefix, url) : null;
 }
 
 /**
@@ -44,7 +54,7 @@ export class MarketReturnService {
   );
   private readonly remembered = linkedSignal<string, MarketReturn | null>({
     source: this.url,
-    computation: (url, previous) => this.follow(this.router.parseUrl(url), previous?.value ?? null),
+    computation: (url, previous) => this.follow(url, previous?.value ?? null),
   });
 
   /**
@@ -57,12 +67,14 @@ export class MarketReturnService {
     return remembered?.courseId === courseId ? remembered.url : null;
   }
 
-  private follow(tree: UrlTree, previous: MarketReturn | null): MarketReturn | null {
-    const [feature, scope, courseId] = (tree.root.children['primary']?.segments ?? []).map(
-      segment => segment.path,
-    );
+  private follow(rawUrl: string, previous: MarketReturn | null): MarketReturn | null {
+    const tree = this.router.parseUrl(rawUrl);
+    const prefix = organizationPathPrefix(rawUrl);
+    const segments = (tree.root.children['primary']?.segments ?? []).map(segment => segment.path);
+    // A route scoped to an organization starts with `o/:slug`: the market comes after it.
+    const [feature, scope, courseId] = prefix ? segments.slice(2) : segments;
     if (feature !== 'marketplace' || scope !== 'course' || !courseId) return null;
-    const url = worldReturnUrl(tree.queryParamMap.get(MARKET_RETURN_PARAM));
+    const url = worldReturnUrl(tree.queryParamMap.get(MARKET_RETURN_PARAM), prefix);
     if (url) return { courseId, url };
     return previous?.courseId === courseId ? previous : null;
   }

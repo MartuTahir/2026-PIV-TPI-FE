@@ -32,6 +32,23 @@ describe('worldReturnUrl', () => {
   ])('rejects %s, which is not a local world unit', raw => {
     expect(worldReturnUrl(raw)).toBeNull();
   });
+
+  it.each([
+    ['/o/tup/roadmap/play/COURSE_1/u1', '/o/tup', '/o/tup/roadmap/play/COURSE_1/u1'],
+    ['/roadmap/play/COURSE_1/u1', '/o/tup', '/o/tup/roadmap/play/COURSE_1/u1'],
+    ['/o/other/roadmap/play/COURSE_1?unit=u2', '/o/tup', '/o/tup/roadmap/play/COURSE_1?unit=u2'],
+    ['/o/tup/roadmap/play/COURSE_1/u1', '', '/roadmap/play/COURSE_1/u1'],
+  ])(
+    'keeps the way back from %s in the organization of the market (%s)',
+    (raw, prefix, expected) => {
+      expect(worldReturnUrl(raw, prefix)).toBe(expected);
+    },
+  );
+
+  it('rejects an organization route that is not a world unit', () => {
+    expect(worldReturnUrl('/o/tup/courses/COURSE_1', '/o/tup')).toBeNull();
+    expect(worldReturnUrl('/o/tup', '/o/tup')).toBeNull();
+  });
 });
 
 describe('MarketReturnService', () => {
@@ -71,6 +88,20 @@ describe('MarketReturnService', () => {
     await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
     await go('/courses/COURSE_1');
     await go('/marketplace/course/COURSE_1');
+    expect(service.returnUrlFor('COURSE_1')).toBeNull();
+  });
+
+  it('remembers it in a market scoped to the organization of the student', async () => {
+    const scopedWorld = `/o/tup${WORLD}`;
+    const service = TestBed.inject(MarketReturnService);
+
+    await go(`/o/tup/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(scopedWorld)}`);
+    expect(service.returnUrlFor('COURSE_1')).toBe(scopedWorld);
+
+    await go('/o/tup/marketplace/course/COURSE_1/catalog');
+    expect(service.returnUrlFor('COURSE_1')).toBe(scopedWorld);
+
+    await go('/o/tup/courses/COURSE_1');
     expect(service.returnUrlFor('COURSE_1')).toBeNull();
   });
 

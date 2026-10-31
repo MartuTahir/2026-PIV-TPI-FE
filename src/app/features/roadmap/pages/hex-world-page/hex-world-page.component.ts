@@ -53,6 +53,10 @@ import {
   consumeReturnPosition,
   saveReturnPosition,
 } from '../../data-access/roadmap/return-position';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { MARKET_RETURN_PARAM } from '../../../marketplace/data-access/market-return.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import {
@@ -2318,8 +2322,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.world3d.finishReading();
     const courseId = this.aid();
+    // The market opens inside the organization of the route (`/o/:slug`), like the way back.
+    const market = scopeOrganizationPath(organizationPathPrefix(this.router.url), MARKET_ROUTE);
     if (!courseId) {
-      void this.router.navigate([MARKET_ROUTE]);
+      void this.router.navigate([market]);
       return;
     }
     // #1369: like the other exits of the world, keep the pose so coming back places the student
@@ -2328,7 +2334,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (pose) saveReturnPosition(courseId, this.activeUnitId(), pose);
     // The world belongs to one course: its shop opens that course's market showcase, not the
     // list of every course's showcase.
-    void this.router.navigate([MARKET_ROUTE, 'course', courseId], {
+    void this.router.navigate([market, 'course', courseId], {
       queryParams: { [MARKET_RETURN_PARAM]: this.router.url },
     });
   }

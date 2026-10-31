@@ -2326,6 +2326,20 @@ describe('PlayComponent', () => {
       });
     });
 
+    it('opens the market inside the organization of the route, with the way back', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const world = `/o/tup/roadmap/play/${COURSE_SEED_ID}/u1`;
+      vi.spyOn(router, 'url', 'get').mockReturnValue(world);
+
+      fixture.componentInstance.goToMarket();
+
+      expect(navigate).toHaveBeenCalledWith(['/o/tup/marketplace', 'course', COURSE_SEED_ID], {
+        queryParams: { returnTo: world },
+      });
+    });
+
     it('keeps the pose before opening the market so the student comes back where they stood (#1369)', async () => {
       sessionStorage.clear();
       const fixture = await openSection('u1');
