@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericTooltip } from '@2026-p4-fe/ui';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -42,6 +44,19 @@ describe('GenerationRequestListComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     fixture = TestBed.createComponent(GenerationRequestListComponent);
+  });
+
+  it('says a text that may be cut in a tooltip that also opens with the keyboard', () => {
+    const host = render({ focusTopic: 'Ceremonias de Scrum', documents: ids('d-1') });
+    const tips = fixture.debugElement
+      .queryAll(By.directive(GenericTooltip))
+      .map(tip => (tip.componentInstance as GenericTooltip).text());
+
+    expect(tips).toEqual(['Ceremonias de Scrum', 'scrum_manager.pdf']);
+    for (const selector of ['.reference', '.material']) {
+      expect(host.querySelector(selector)?.getAttribute('tabindex')).toBe('0');
+      expect(host.querySelector(selector)?.hasAttribute('title')).toBe(false);
+    }
   });
 
   it('names a request by the topic asked for, with its material below', () => {

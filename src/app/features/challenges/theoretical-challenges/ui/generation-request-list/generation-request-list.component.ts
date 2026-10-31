@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, ViewMode } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericTooltip, ViewMode } from '@2026-p4-fe/ui';
 
 import { LocalDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -37,7 +37,7 @@ export const GENERATION_STATUS_TONES: Record<
  */
 @Component({
   selector: 'app-generation-request-list',
-  imports: [GenericBadge, GenericButton, LocalDateTimePipe, TPipe],
+  imports: [GenericBadge, GenericButton, GenericTooltip, LocalDateTimePipe, TPipe],
   template: `
     <ul
       class="requests"
@@ -48,7 +48,10 @@ export const GENERATION_STATUS_TONES: Record<
         <li class="request" [class.followed]="request.id === followedId()">
           @let about = aboutOf(request);
           @if (about.title) {
-            <p class="reference" [title]="about.title">{{ about.title }}</p>
+            <!-- It can be cut: the whole text opens by focus too, for the keyboard and touch. -->
+            <generic-tooltip class="whole-text" [text]="about.title">
+              <p class="reference" tabindex="0">{{ about.title }}</p>
+            </generic-tooltip>
           }
           <div class="summary">
             <span class="title">
@@ -69,9 +72,11 @@ export const GENERATION_STATUS_TONES: Record<
             </generic-badge>
           </div>
           @if (about.material) {
-            <p class="material" [title]="about.material">
-              {{ 'theoretical.generator.list.material' | t: { names: about.material } }}
-            </p>
+            <generic-tooltip class="whole-text" [text]="about.material">
+              <p class="material" tabindex="0">
+                {{ 'theoretical.generator.list.material' | t: { names: about.material } }}
+              </p>
+            </generic-tooltip>
           }
           @if (request.status === 'FAILED') {
             <p class="failure" [attr.tabindex]="view() === 'cards' ? 0 : null">
@@ -161,6 +166,12 @@ export const GENERATION_STATUS_TONES: Record<
       .failure {
         margin: 0;
         color: var(--tpi-text-secondary);
+      }
+
+      /* The host takes the width of the row, so the text inside it can be cut. */
+      .whole-text {
+        display: block;
+        min-width: 0;
       }
 
       .reference,
