@@ -55,6 +55,8 @@ export class IntegrityContactFormComponent {
   readonly flag = input.required<IntegrityContactFlag>();
   /** A request is in flight: the form is locked until it answers. */
   readonly sending = input(false);
+  /** Whether the person may write to the student; read-only roles still see the history. */
+  readonly canContact = input(true);
   /** i18n key of the failure to show next to the message, or null when the last attempt did not fail. */
   readonly errorKey = input<string | null>(null);
   /** The last acknowledgement from the back, to say whether the notification left. */

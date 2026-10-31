@@ -30,7 +30,6 @@ import {
   ModerationAuditQuery,
   PostComment,
   PostDetail,
-  TagResponse,
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
@@ -39,6 +38,9 @@ import { MODERATION_AUDIT_BACKEND_PAGE } from './moderation-audit.fixtures';
 
 /** Arguments HttpGenericService.post / patch receive. */
 type MutationCall = [string, unknown, { context: HttpContext }];
+
+/** Any context; the `error ownership` tests check what each request gets. */
+const ANY_CONTEXT = expect.any(HttpContext) as HttpContext;
 
 describe('CommunityService', () => {
   let service: CommunityService;
@@ -136,9 +138,9 @@ describe('CommunityService', () => {
       expect(data).toEqual(mockCommunity);
     });
 
-    const [url, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe(`/community/cohorts/${mockCohortId}`);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}`, {
+      context: ANY_CONTEXT,
+    });
   });
 
   it('fetches me contextual permissions by cohortId', () => {
@@ -148,9 +150,9 @@ describe('CommunityService', () => {
       expect(data).toEqual(mockMe);
     });
 
-    const [url, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe(`/community/cohorts/${mockCohortId}/me`);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}/me`, {
+      context: ANY_CONTEXT,
+    });
   });
 
   it('fetches forums list by cohortId', () => {
@@ -160,9 +162,9 @@ describe('CommunityService', () => {
       expect(data).toEqual(mockForums);
     });
 
-    const [url, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe(`/community/cohorts/${mockCohortId}/forums`);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}/forums`, {
+      context: ANY_CONTEXT,
+    });
   });
 
   it('loads entire cohort data via forkJoin', () => {
@@ -228,27 +230,6 @@ describe('CommunityService', () => {
     );
   });
 
-  it('suggests tags with GET on the cohort tags collection with optional query', () => {
-    const mockTags: TagResponse[] = [
-      { id: 't-1', name: 'java', normalizedName: 'java', usageCount: 5 },
-      { id: 't-2', name: 'spring', normalizedName: 'spring', usageCount: 3 },
-    ];
-    httpMock.get.mockReturnValue(of(mockTags));
-
-    let result: TagResponse[] | undefined;
-    service.getTags(mockCohortId, 'ja').subscribe(tags => (result = tags));
-
-    expect(result).toEqual(mockTags);
-    expect(httpMock.get).toHaveBeenCalledTimes(1);
-    const [url, options] = httpMock.get.mock.calls[0] as [
-      string,
-      { params: HttpParams; context: HttpContext },
-    ];
-    expect(url).toBe(`/community/cohorts/${mockCohortId}/tags`);
-    expect(options.params.get('q')).toBe('ja');
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
   it('creates a forum with POST on the cohort forums collection', () => {
     httpMock.post.mockReturnValue(of(mockForums[0]));
     const request = { title: 'General', description: 'Dudas', displayOrder: 2 };
@@ -280,6 +261,20 @@ describe('CommunityService', () => {
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('deletes a forum with DELETE on the forum resource and silences the global toast', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+    let completed = false;
+
+    service.deleteForum('f-1').subscribe(() => (completed = true));
+
+    expect(completed).toBe(true);
+    expect(httpMock.delete).toHaveBeenCalledTimes(1);
+    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe('/community/forums/f-1');
+    // The page explains the failure, so the global toast must not fire as well
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('calls PUT /community/posts/{postId}/vote with expected value', () => {
     const mockVoteResponse: VoteResponse = {
       score: 1,
@@ -294,10 +289,11 @@ describe('CommunityService', () => {
       response = res;
     });
 
-    const [url, body, options] = httpMock.put.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/posts/post-123/vote');
-    expect(body).toEqual({ value: 1 });
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.put).toHaveBeenCalledWith(
+      '/community/posts/post-123/vote',
+      { value: 1 },
+      { context: ANY_CONTEXT },
+    );
     expect(response).toEqual(mockVoteResponse);
   });
 
@@ -315,10 +311,11 @@ describe('CommunityService', () => {
       response = res;
     });
 
-    const [url, body, options] = httpMock.put.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/answers/answer-456/vote');
-    expect(body).toEqual({ value: -1 });
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.put).toHaveBeenCalledWith(
+      '/community/answers/answer-456/vote',
+      { value: -1 },
+      { context: ANY_CONTEXT },
+    );
     expect(response?.myVote).toBe(-1);
   });
 
@@ -362,13 +359,10 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    const [url, options] = httpMock.get.mock.calls[0] as [
-      string,
-      { params: unknown; context: HttpContext },
-    ];
-    expect(url).toBe('/community/posts/p-1');
-    expect(options.params).toEqual({ page: 1, size: 20 });
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.get).toHaveBeenCalledWith('/community/posts/p-1', {
+      params: { page: 1, size: 20 },
+      context: ANY_CONTEXT,
+    });
     expect(result).toEqual(mockPostDetail);
   });
 
@@ -416,10 +410,13 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/posts/p-1/answers');
-    expect(body).toEqual({ contentMarkdown: mockAnswer.contentMarkdown });
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.post).toHaveBeenCalledWith(
+      '/community/posts/p-1/answers',
+      {
+        contentMarkdown: mockAnswer.contentMarkdown,
+      },
+      { context: ANY_CONTEXT },
+    );
     expect(result).toEqual(mockAnswer);
   });
 
@@ -435,15 +432,10 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    const [url, body, options] = httpMock.post.mock.calls[0] as [
-      string,
-      null,
-      { params: unknown; context: HttpContext },
-    ];
-    expect(url).toBe('/community/answers/a-1/accept');
-    expect(body).toBeNull();
-    expect(options.params).toEqual({ page: 0, size: 50 });
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/accept', null, {
+      params: { page: 0, size: 50 },
+      context: ANY_CONTEXT,
+    });
     expect(result?.status).toBe('SOLVED');
   });
 
@@ -459,9 +451,9 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    const [url, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe('/community/attachments/att-1/download-url');
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.get).toHaveBeenCalledWith('/community/attachments/att-1/download-url', {
+      context: ANY_CONTEXT,
+    });
     expect(result).toEqual(mockDownloadUrl);
   });
 
@@ -475,9 +467,9 @@ describe('CommunityService', () => {
       },
     });
 
-    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe('/community/attachments/att-1');
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/attachments/att-1', {
+      context: ANY_CONTEXT,
+    });
     expect(completed).toBe(true);
   });
 
@@ -716,53 +708,6 @@ describe('CommunityService', () => {
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('requests and confirms comment attachments on /community/comments/:id/attachments', () => {
-    const uploadRequest: AttachmentUploadUrlRequest = {
-      filename: 'note.png',
-      contentType: 'image/png',
-      size: 200,
-    };
-    const uploadResponse: AttachmentUploadUrl = {
-      uploadId: 'up-comm-1',
-      uploadUrl: 'https://garage.example.com/comm/up',
-      contentType: 'image/png',
-      expiresAt: '2026-10-29T15:00:00Z',
-    };
-    httpMock.post.mockReturnValue(of(uploadResponse));
-
-    service.requestCommentAttachmentUploadUrl('comm-1', uploadRequest).subscribe(result => {
-      expect(result).toEqual(uploadResponse);
-    });
-
-    let [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/comments/comm-1/attachments/upload-url');
-    expect(body).toEqual(uploadRequest);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
-
-    const attachment: PostAttachment = {
-      id: 'att-comm-1',
-      commentId: 'comm-1',
-      filename: 'note.png',
-      fileSize: 200,
-      contentType: 'image/png',
-      uploadedByUserId: 'user-1',
-    };
-    httpMock.post.mockReturnValue(of(attachment));
-    const confirmReq: ConfirmAttachmentUploadRequest = {
-      uploadId: 'up-comm-1',
-      filename: 'note.png',
-    };
-
-    service.confirmCommentAttachmentUpload('comm-1', confirmReq).subscribe(result => {
-      expect(result).toEqual(attachment);
-    });
-
-    [url, body, options] = httpMock.post.mock.calls[1] as MutationCall;
-    expect(url).toBe('/community/comments/comm-1/attachments');
-    expect(body).toEqual(confirmReq);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
   it('updates a post via PATCH /community/posts/:id', () => {
     const mockUpdatedPost: Partial<PostDetail> = {
       id: 'p-1',
@@ -782,10 +727,9 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    const [url, body, options] = httpMock.patch.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/posts/p-1');
-    expect(body).toEqual(request);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.patch).toHaveBeenCalledWith('/community/posts/p-1', request, {
+      context: ANY_CONTEXT,
+    });
     expect(result).toEqual(mockUpdatedPost);
   });
 
@@ -799,9 +743,9 @@ describe('CommunityService', () => {
       },
     });
 
-    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe('/community/posts/p-1');
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1', {
+      context: ANY_CONTEXT,
+    });
     expect(completed).toBe(true);
   });
 
@@ -822,10 +766,9 @@ describe('CommunityService', () => {
       result = res;
     });
 
-    const [url, body, options] = httpMock.patch.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/answers/a-1');
-    expect(body).toEqual(request);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.patch).toHaveBeenCalledWith('/community/answers/a-1', request, {
+      context: ANY_CONTEXT,
+    });
     expect(result).toEqual(mockUpdatedAnswer);
   });
 
@@ -839,9 +782,9 @@ describe('CommunityService', () => {
       },
     });
 
-    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe('/community/answers/a-1');
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1', {
+      context: ANY_CONTEXT,
+    });
     expect(completed).toBe(true);
   });
 
@@ -913,10 +856,9 @@ describe('CommunityService', () => {
       },
     });
 
-    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/posts/p-1/validation');
-    expect(body).toEqual(null);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/validation', null, {
+      context: ANY_CONTEXT,
+    });
     expect(completed).toBe(true);
   });
 
@@ -930,9 +872,9 @@ describe('CommunityService', () => {
       },
     });
 
-    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe('/community/posts/p-1/validation');
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1/validation', {
+      context: ANY_CONTEXT,
+    });
     expect(completed).toBe(true);
   });
 
@@ -946,10 +888,9 @@ describe('CommunityService', () => {
       },
     });
 
-    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/answers/a-1/validation');
-    expect(body).toEqual(null);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/validation', null, {
+      context: ANY_CONTEXT,
+    });
     expect(completed).toBe(true);
   });
 
@@ -963,9 +904,9 @@ describe('CommunityService', () => {
       },
     });
 
-    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
-    expect(url).toBe('/community/answers/a-1/validation');
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1/validation', {
+      context: ANY_CONTEXT,
+    });
     expect(completed).toBe(true);
   });
 
@@ -1117,6 +1058,102 @@ describe('CommunityService', () => {
         isDelegated: true,
         action: 'EDIT_TITLE',
       });
+    });
+  });
+
+  describe('error ownership', () => {
+    const BODY = {} as never;
+    const cohort = (): string => mockCohortId;
+    const pageQuery = (): never => ({ cohortId: mockCohortId, page: 0, size: 20 }) as never;
+    const previewQuery = (): never => ({ cohortId: mockCohortId, size: 3 }) as never;
+
+    // Combine other methods or use raw XHR, so they add no interceptor request of their own.
+    const COMPOSED = [
+      'loadCohortData',
+      'uploadAnswerAttachment',
+      'uploadAttachment',
+      'uploadAttachmentBytes',
+    ];
+
+    // One entry per public method that sends a request. A new method must be added here.
+    const REQUESTS: Record<string, () => unknown> = {
+      getCommunity: () => service.getCommunity(mockCohortId),
+      getMe: () => service.getMe(mockCohortId),
+      getForums: () => service.getForums(mockCohortId),
+      createForum: () => service.createForum(mockCohortId, BODY),
+      updateForum: () => service.updateForum('f-1', BODY),
+      deleteForum: () => service.deleteForum('f-1'),
+      reportPage: () => service.reportPage(pageQuery),
+      moderationAuditPage: () => service.moderationAuditPage(pageQuery),
+      stats: () => service.stats(cohort),
+      popularTags: () => service.popularTags(cohort),
+      postsPreview: () => service.postsPreview(previewQuery),
+      createReport: () => service.createReport(mockCohortId, BODY),
+      moderate: () => service.moderate('POST', 'p-1', BODY),
+      resolveReport: () => service.resolveReport('r-1', BODY),
+      createPost: () => service.createPost('f-1', BODY),
+      votePost: () => service.votePost('p-1', 1),
+      voteAnswer: () => service.voteAnswer('a-1', 1),
+      searchPosts: () => service.searchPosts(mockCohortId, 'text'),
+      getPostThread: () => service.getPostThread('p-1'),
+      createAnswer: () => service.createAnswer('p-1', 'text'),
+      acceptAnswer: () => service.acceptAnswer('a-1'),
+      getAttachmentDownloadUrl: () => service.getAttachmentDownloadUrl('att-1'),
+      deleteAttachment: () => service.deleteAttachment('att-1'),
+      validatePost: () => service.validatePost('p-1'),
+      invalidatePost: () => service.invalidatePost('p-1'),
+      validateAnswer: () => service.validateAnswer('a-1'),
+      invalidateAnswer: () => service.invalidateAnswer('a-1'),
+      requestAttachmentUploadUrl: () => service.requestAttachmentUploadUrl('p-1', BODY),
+      confirmAttachmentUpload: () => service.confirmAttachmentUpload('p-1', BODY),
+      requestAnswerAttachmentUploadUrl: () => service.requestAnswerAttachmentUploadUrl('a-1', BODY),
+      confirmAnswerAttachmentUpload: () => service.confirmAnswerAttachmentUpload('a-1', BODY),
+      updatePost: () => service.updatePost('p-1', BODY),
+      deletePost: () => service.deletePost('p-1'),
+      updateAnswer: () => service.updateAnswer('a-1', BODY),
+      deleteAnswer: () => service.deleteAnswer('a-1'),
+      commentPost: () => service.commentPost('p-1', 'text'),
+      commentAnswer: () => service.commentAnswer('a-1', 'text'),
+      deleteComment: () => service.deleteComment('c-1'),
+    };
+
+    /** The context of the last request, reading the request function of a resource. */
+    const lastContext = (): HttpContext | undefined => {
+      const { get, put, post, patch, delete: remove, resource } = httpMock;
+      const calls = [get, put, post, patch, remove, resource].flatMap(mock =>
+        mock.mock.calls.map((args, index) => ({
+          args,
+          isResource: mock === resource,
+          order: mock.mock.invocationCallOrder[index],
+        })),
+      );
+      const last = calls.sort((a, b) => b.order - a.order)[0];
+      const options = last.isResource
+        ? (last.args[0] as () => { context?: HttpContext })()
+        : (last.args.at(-1) as { context?: HttpContext } | undefined);
+      return options?.context;
+    };
+
+    it('declares every public method', () => {
+      const methods = Object.getOwnPropertyNames(CommunityService.prototype).filter(
+        name => name !== 'constructor',
+      );
+
+      expect(methods.sort()).toEqual([...Object.keys(REQUESTS), ...COMPOSED].sort());
+    });
+
+    it.each(Object.keys(REQUESTS))('%s leaves the failure to the screen', name => {
+      REQUESTS[name]();
+
+      expect(lastContext()?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it.each(Object.keys(REQUESTS))('%s gives each request its own context', name => {
+      REQUESTS[name]();
+      const first = lastContext();
+      REQUESTS[name]();
+
+      expect(lastContext()).not.toBe(first);
     });
   });
 });

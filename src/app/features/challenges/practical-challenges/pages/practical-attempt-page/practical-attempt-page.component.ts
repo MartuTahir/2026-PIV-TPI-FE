@@ -11,9 +11,10 @@ import {
   untracked,
 } from '@angular/core';
 
+import { rxResource } from '@angular/core/rxjs-interop';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -31,6 +32,13 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 import {
   EMPTY_ANSWER,
@@ -56,6 +64,7 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 
 /**
  * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
@@ -110,6 +119,7 @@ interface CodeSegment {
   host: { '[attr.data-editor-viewport]': 'view() && !isSql() ? "" : null' },
   imports: [
     AttemptEntryComponent,
+    GradeReviewNoticeComponent,
     CdkDrag,
     CdkDropList,
     CodeLinePickerComponent,
@@ -133,6 +143,7 @@ interface CodeSegment {
       [title]="'inlineAttempt.loading' | t"
       [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
     />
+    <tpi-grade-review-notice [attemptId]="attemptId()" />
     @if (attemptResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
@@ -537,6 +548,35 @@ export class PracticalAttemptPageComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   /**
    * Detail of the attempt, which says how it is solved. It replaces the old
@@ -728,6 +768,7 @@ export class PracticalAttemptPageComponent {
   private attemptRequests = new Subscription();
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.saveTimer);
       this.attemptRequests.unsubscribe();

@@ -1,9 +1,9 @@
-import { HttpContext, HttpParams, HttpResourceRef } from '@angular/common/http';
+import { HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { forkJoin, Observable, switchMap, tap } from 'rxjs';
 
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
-import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import {
   AttachmentDownloadUrl,
   AttachmentUploadProgress,
@@ -40,7 +40,6 @@ import {
   UpdatePostRequest,
   VoteRequest,
   VoteResponse,
-  TagResponse,
   VoteValue,
 } from './community.models';
 import { toModerationAuditPage } from './moderation-audit';
@@ -57,19 +56,11 @@ const TARGET_SEGMENT: Record<ReportTargetType, string> = {
 };
 
 /**
- * Failures of the report and moderation calls are rendered by the calling screen, so the
- * auth interceptor must not raise its own toast on top of that message.
- */
-const INLINE_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
-
-/**
- * Forum mutations report their failure inline (field errors, read-only notice), so the global
- * error toast of the auth interceptor would only duplicate it.
- */
-const forumMutationContext = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
-
-/**
  * Service providing HTTP operations for the cohort community feature.
+ *
+ * The screen owns every failure: it shows the error or decides to leave it out, so no call raises
+ * the global error toast. Each request gets its own `skipErrorToast()` context because the
+ * interceptor writes to it. A new method must be added to `REQUESTS` in the spec.
  */
 @Injectable({
   providedIn: 'root',
@@ -115,7 +106,7 @@ export class CommunityService {
     return this.http.post<Forum, CreateForumRequest>(
       `${COMMUNITY_BASE}/cohorts/${cohortId}/forums`,
       request,
-      { context: forumMutationContext() },
+      { context: skipErrorToast() },
     );
   }
 
@@ -126,8 +117,18 @@ export class CommunityService {
     return this.http.patch<Forum, UpdateForumRequest>(
       `${COMMUNITY_BASE}/forums/${forumId}`,
       request,
-      { context: forumMutationContext() },
+      { context: skipErrorToast() },
     );
+  }
+
+  /**
+   * Deletes a forum that has no posts. The backend answers 409 `conflict` if it still has any, and
+   * the forum then can only be archived.
+   */
+  deleteForum(forumId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/forums/${forumId}`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -163,8 +164,7 @@ export class CommunityService {
       return {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/reports`,
         params,
-        // The tray renders its own message for every failure; no global toast on top.
-        context: INLINE_FAILURE.context,
+        context: skipErrorToast(),
       };
     });
   }
@@ -191,7 +191,7 @@ export class CommunityService {
         return {
           url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
           params,
-          context: INLINE_FAILURE.context,
+          context: skipErrorToast(),
         };
       },
       { parse: toModerationAuditPage },
@@ -199,7 +199,7 @@ export class CommunityService {
   }
 
   /**
-   * Activity numbers of a cohort (`/summary`, open to any member). The side block shows its own failure, so there is no global toast.
+   * Activity numbers of a cohort (`/summary`, open to any member).
    *
    * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
    * @returns Resource with the stats.
@@ -211,14 +211,14 @@ export class CommunityService {
       return {
         url: `${COMMUNITY_BASE}/cohorts/${current}/summary`,
         params: new HttpParams(),
-        context: INLINE_FAILURE.context,
+        context: skipErrorToast(),
       };
     });
   }
 
   /**
-   * The most used tags of a cohort (the backend sends at most 20, by usage). The side column hides
-   * the block when it fails, so there is no global toast.
+   * The most used tags of a cohort (the backend sends at most 20, by usage). The side column shows
+   * the failure in that block.
    *
    * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
    * @returns Resource with the tags.
@@ -230,14 +230,14 @@ export class CommunityService {
       return {
         url: `${COMMUNITY_BASE}/cohorts/${current}/tags`,
         params: new HttpParams(),
-        context: INLINE_FAILURE.context,
+        context: skipErrorToast(),
       };
     });
   }
 
   /**
-   * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
-   * block when it fails, so there is no global toast.
+   * A few posts of the whole community (no forum) for one tab, for the side column. Each block shows
+   * its own failure.
    *
    * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle. It may add
    *   a forum and an `authorScope` of `'students'`, which drops the posts written by staff.
@@ -264,7 +264,7 @@ export class CommunityService {
       return {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/posts`,
         params,
-        context: INLINE_FAILURE.context,
+        context: skipErrorToast(),
       };
     });
   }
@@ -277,11 +277,9 @@ export class CommunityService {
    * @returns The created report in `PENDING` state.
    */
   createReport(cohortId: string, body: CreateReportRequest): Observable<ReportResponse> {
-    return this.http.post<ReportResponse>(
-      `${COMMUNITY_BASE}/cohorts/${cohortId}/reports`,
-      body,
-      INLINE_FAILURE,
-    );
+    return this.http.post<ReportResponse>(`${COMMUNITY_BASE}/cohorts/${cohortId}/reports`, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -303,7 +301,7 @@ export class CommunityService {
     return this.http.post<ModerationActionResponse>(
       `${COMMUNITY_BASE}/${segment}/${targetId}/moderation`,
       reason ? { ...body, reason } : { ...body, reason: undefined },
-      INLINE_FAILURE,
+      { context: skipErrorToast() },
     );
   }
 
@@ -315,11 +313,9 @@ export class CommunityService {
    * @returns The resolved report as the tray shows it.
    */
   resolveReport(reportId: string, body: ResolveReportRequest): Observable<ReportItem> {
-    return this.http.patch<ReportItem>(
-      `${COMMUNITY_BASE}/reports/${reportId}`,
-      body,
-      INLINE_FAILURE,
-    );
+    return this.http.patch<ReportItem>(`${COMMUNITY_BASE}/reports/${reportId}`, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -329,26 +325,11 @@ export class CommunityService {
    * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
    * @returns Newly created post.
    */
-  /**
-   * Suggests popular tags in the cohort matching an optional prefix, ordered by usage.
-   * Calls GET /api/community/cohorts/{cohortId}/tags?q={query}.
-   */
-  getTags(cohortId: string, query?: string): Observable<TagResponse[]> {
-    let params = new HttpParams();
-    if (query?.trim()) {
-      params = params.set('q', query.trim());
-    }
-    return this.http.get<TagResponse[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/tags`, {
-      params,
-      ...INLINE_FAILURE,
-    });
-  }
-
   createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
     return this.http.post<PostResponse, CreatePostRequest>(
       `${COMMUNITY_BASE}/forums/${forumId}/posts`,
       body,
-      INLINE_FAILURE,
+      { context: skipErrorToast() },
     );
   }
 
@@ -389,30 +370,7 @@ export class CommunityService {
   searchPosts(cohortId: string, query: string, size = 8): Observable<FeedPage> {
     return this.http.get<FeedPage>(`${COMMUNITY_BASE}/cohorts/${cohortId}/posts`, {
       params: { q: query, size },
-      ...INLINE_FAILURE,
-    });
-  }
-
-  /**
-   * Reactive resource tracking the thread of a post, automatically reloading when the
-   * query signal changes and preventing response races.
-   *
-   * @param query Signal returning the postId and optional page/size, or undefined when idle.
-   * @returns Resource exposing value, status, isLoading and error signals.
-   */
-  postThreadResource(
-    query: () => { postId: string; page?: number; size?: number } | undefined,
-  ): HttpResourceRef<PostDetail | undefined> {
-    return this.http.resource<PostDetail>(() => {
-      const current = query();
-      if (!current?.postId) return undefined;
-      let params = new HttpParams();
-      if (current.page !== undefined) params = params.set('page', current.page);
-      if (current.size !== undefined) params = params.set('size', current.size);
-      return {
-        url: `${COMMUNITY_BASE}/posts/${current.postId}`,
-        params,
-      };
+      context: skipErrorToast(),
     });
   }
 
@@ -525,7 +483,7 @@ export class CommunityService {
     return this.http.post<AttachmentUploadUrl, AttachmentUploadUrlRequest>(
       `${COMMUNITY_BASE}/posts/${postId}/attachments/upload-url`,
       request,
-      INLINE_FAILURE,
+      { context: skipErrorToast() },
     );
   }
 
@@ -608,7 +566,7 @@ export class CommunityService {
     return this.http.post<PostAttachment, ConfirmAttachmentUploadRequest>(
       `${COMMUNITY_BASE}/posts/${postId}/attachments`,
       request,
-      INLINE_FAILURE,
+      { context: skipErrorToast() },
     );
   }
 
@@ -641,10 +599,6 @@ export class CommunityService {
   }
 
   /**
-   * Partially updates a community post (title, tags, markdown content, and optional reason). The
-   * thread explains a refusal, so there is no global toast.
-   */
-  /**
    * Requests a one-minute Garage URL for an answer attachment.
    */
   requestAnswerAttachmentUploadUrl(
@@ -654,7 +608,7 @@ export class CommunityService {
     return this.http.post<AttachmentUploadUrl, AttachmentUploadUrlRequest>(
       `${COMMUNITY_BASE}/answers/${answerId}/attachments/upload-url`,
       request,
-      INLINE_FAILURE,
+      { context: skipErrorToast() },
     );
   }
 
@@ -668,7 +622,7 @@ export class CommunityService {
     return this.http.post<PostAttachment, ConfirmAttachmentUploadRequest>(
       `${COMMUNITY_BASE}/answers/${answerId}/attachments`,
       request,
-      INLINE_FAILURE,
+      { context: skipErrorToast() },
     );
   }
 
@@ -703,63 +657,8 @@ export class CommunityService {
   }
 
   /**
-   * Requests a one-minute Garage URL for a comment attachment.
+   * Partially updates a community post (title, tags, markdown content, and optional reason).
    */
-  requestCommentAttachmentUploadUrl(
-    commentId: string,
-    request: AttachmentUploadUrlRequest,
-  ): Observable<AttachmentUploadUrl> {
-    return this.http.post<AttachmentUploadUrl, AttachmentUploadUrlRequest>(
-      `${COMMUNITY_BASE}/comments/${commentId}/attachments/upload-url`,
-      request,
-      INLINE_FAILURE,
-    );
-  }
-
-  /**
-   * Confirms that Garage accepted the bytes and registers the object as a comment attachment.
-   */
-  confirmCommentAttachmentUpload(
-    commentId: string,
-    request: ConfirmAttachmentUploadRequest,
-  ): Observable<PostAttachment> {
-    return this.http.post<PostAttachment, ConfirmAttachmentUploadRequest>(
-      `${COMMUNITY_BASE}/comments/${commentId}/attachments`,
-      request,
-      INLINE_FAILURE,
-    );
-  }
-
-  /**
-   * Requests, transfers, and confirms one comment attachment while reporting byte progress.
-   */
-  uploadCommentAttachment(
-    commentId: string,
-    file: File,
-    request: AttachmentUploadUrlRequest,
-    onProgress: (progress: AttachmentUploadProgress) => void,
-  ): Observable<PostAttachment> {
-    return this.requestCommentAttachmentUploadUrl(commentId, request).pipe(
-      switchMap(upload => {
-        const headers: Record<string, string> = {
-          'Content-Type': upload.contentType,
-          ...(upload.requiredHeaders ?? {}),
-        };
-        return this.uploadAttachmentBytes(upload.uploadUrl, file, headers, percent =>
-          onProgress({ phase: 'uploading', percent }),
-        ).pipe(
-          tap(() => onProgress({ phase: 'confirming', percent: 100 })),
-          switchMap(() =>
-            this.confirmCommentAttachmentUpload(commentId, {
-              uploadId: upload.uploadId,
-              filename: file.name,
-            }),
-          ),
-        );
-      }),
-    );
-  }
-
   updatePost(postId: string, request: UpdatePostRequest): Observable<PostDetail> {
     return this.http.patch<PostDetail, UpdatePostRequest>(
       `${COMMUNITY_BASE}/posts/${postId}`,
@@ -799,7 +698,7 @@ export class CommunityService {
   }
 
   /**
-   * Comments a question. The composer renders the failure, so no global toast is raised.
+   * Comments a question. The composer renders the failure.
    *
    * @param postId Commented question.
    * @param contentText Plain text, 1 to 1000 characters.
@@ -809,12 +708,12 @@ export class CommunityService {
     return this.http.post<PostComment, CreateCommentRequest>(
       `${COMMUNITY_BASE}/posts/${postId}/comments`,
       { contentText },
-      INLINE_FAILURE,
+      { context: skipErrorToast() },
     );
   }
 
   /**
-   * Comments an answer. The composer renders the failure, so no global toast is raised.
+   * Comments an answer. The composer renders the failure.
    *
    * @param answerId Commented answer.
    * @param contentText Plain text, 1 to 1000 characters.
@@ -824,7 +723,7 @@ export class CommunityService {
     return this.http.post<PostComment, CreateCommentRequest>(
       `${COMMUNITY_BASE}/answers/${answerId}/comments`,
       { contentText },
-      INLINE_FAILURE,
+      { context: skipErrorToast() },
     );
   }
 
@@ -834,6 +733,8 @@ export class CommunityService {
    * @param commentId Comment to delete.
    */
   deleteComment(commentId: string): Observable<void> {
-    return this.http.delete<void>(`${COMMUNITY_BASE}/comments/${commentId}`, INLINE_FAILURE);
+    return this.http.delete<void>(`${COMMUNITY_BASE}/comments/${commentId}`, {
+      context: skipErrorToast(),
+    });
   }
 }

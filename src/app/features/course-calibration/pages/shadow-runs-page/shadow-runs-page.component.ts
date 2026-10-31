@@ -63,7 +63,7 @@ const STATE_TONE: Record<ShadowState, Tone> = {
 };
 
 /**
- * Shadow runs of a course (`/courses/:cohortId/settings/calibration/shadow-runs`).
+ * Shadow runs of a course (`/courses/:cohortId/ai-consumption/calibration/shadow-runs`).
  *
  * A candidate rubric grades the same cases as the active calibration (a Golden Set or a sample of
  * tutor conversations) without changing anything; the summary says how far apart they are and

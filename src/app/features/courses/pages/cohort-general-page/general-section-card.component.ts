@@ -137,19 +137,19 @@ export class GeneralSectionCardComponent {
    * Courses section where a new reading waits for the teacher, back from uploading its resource.
    * Read once: the draft is taken as soon as the node editor of that section shows up.
    */
-  private readonly waitingDraftSectionId = inject(NodeDraftStorage).waitingCourseSectionId();
+  private readonly waitingDraftSectionIds = inject(NodeDraftStorage).waitingSectionIds();
 
   /**
    * Whether this section, or one of its subsections at any depth, holds the waiting reading: it
    * opens on its own, since its node editor (which reopens the dialog) only exists while open.
    */
   private readonly holdsWaitingDraft = computed(() => {
-    const waiting = this.waitingDraftSectionId;
-    if (!waiting) return false;
+    const waiting = this.waitingDraftSectionIds;
+    if (waiting.length === 0) return false;
     const pending = [this.section().id];
     while (pending.length > 0) {
       const id = pending.pop()!;
-      if (id === waiting) return true;
+      if (waiting.includes(id)) return true;
       pending.push(...this.subsectionsByParent()(id).map(child => child.id));
     }
     return false;
@@ -157,7 +157,12 @@ export class GeneralSectionCardComponent {
 
   /** HTML or plain text body for the expanded section body. */
   readonly sectionContent = computed(() => {
-    return this.section().settings.content.html || this.section().description || '';
+    const html = this.section().settings.content.html?.trim() || '';
+    const desc = this.section().description?.trim() || '';
+    if (!html || html === desc || html.replace(/<[^>]*>/g, '').trim() === desc) {
+      return '';
+    }
+    return html;
   });
 
   readonly sectionExpanded = linkedSignal({

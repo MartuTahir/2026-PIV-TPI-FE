@@ -128,6 +128,43 @@ describe('DirectConversationViewComponent', () => {
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   });
 
+  it('closes the composer and says the request is pending while the person has not answered', () => {
+    fixture.componentRef.setInput('requestStatus', 'PENDING');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
+    expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    expect(element.textContent).toContain('Solicitud pendiente');
+    expect(element.textContent).toContain('Todavía no aceptaron tu solicitud');
+    expect(element.textContent).not.toContain('Solicitud rechazada');
+  });
+
+  it('closes the composer and says the person declined the request', () => {
+    fixture.componentRef.setInput('requestStatus', 'DECLINED');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
+    expect(element.textContent).toContain('Solicitud rechazada');
+    expect(element.textContent).toContain('La persona rechazó tu solicitud');
+    expect(element.textContent).not.toContain('Solicitud pendiente');
+  });
+
+  it('leaves the composer open when the room has no unanswered request', () => {
+    fixture.componentRef.setInput('requestStatus', null);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      false,
+    );
+  });
+
   it('shows the mute control with the state of the conversation', () => {
     fixture.componentRef.setInput('muted', true);
     fixture.detectChanges();

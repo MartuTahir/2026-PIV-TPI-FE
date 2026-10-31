@@ -174,7 +174,7 @@
         @if (stale()) {
           <a
             class="link"
-            [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
+            [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration']"
             [queryParams]="{ tab: 'calibration' }"
           >
             {{ 'courses.calibration.wizard.backToCourse' | t }}

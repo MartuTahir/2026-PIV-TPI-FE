@@ -17,7 +17,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import {
   Observable,
@@ -198,6 +198,7 @@ import {
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
@@ -208,10 +209,14 @@ import { canWriteCohort } from '../../../../courses/data-access/cohort-context.f
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { CHALLENGE_VARIANTS_ENABLED } from '../../data-access/challenge-variants.flag';
+import { addVariantBlock } from '../../data-access/challenge-variants.rules';
+import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
+import { ChallengeVariantsPanelComponent } from '../../ui/challenge-variants-panel/challenge-variants-panel.component';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { isCohortAuthoringAvailable } from '../../../../courses/data-access/course-cohort.models';
 
-type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution';
+type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'variants';
 
 /** One confirmed save: its frozen commit message and the challenge/token it was started for. */
 interface SaveRequest {
@@ -267,9 +272,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     '[attr.data-shell-fullbleed]': "''",
   },
   imports: [
+    RetestNoticeComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    RouterLink,
     GenericBadge,
     GenericDisclosure,
     GenericPageLoading,
@@ -296,6 +303,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     MonacoDiffEditorComponent,
     ProvisioningBannersComponent,
     PracticalAuthoringPanelComponent,
+    ChallengeVariantsPanelComponent,
   ],
   template: `
     <div class="ide-shell template-authoring-v2-screen">
@@ -640,6 +648,25 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (tabChange)="selectTab($event.id)"
           />
         </header>
+        <tpi-retest-notice [challengeId]="challengeId()" />
+        @if (inheritsEvaluation()) {
+          <generic-callout tone="info" [title]="'challengeVariants.inherited.title' | t">
+            <p>{{ 'challengeVariants.inherited.body' | t }}</p>
+            @if (baseEditorLink(); as link) {
+              <a genericButton variant="link" size="sm" [routerLink]="link">
+                {{ 'challengeVariants.inherited.openBase' | t }}
+              </a>
+            }
+          </generic-callout>
+        }
+        @if (poolUnreadable()) {
+          <generic-callout tone="warning" [title]="'challengeVariants.unreadable.title' | t">
+            <p>{{ 'challengeVariants.unreadable.body' | t }}</p>
+            <generic-button variant="secondary" size="sm" type="button" (click)="variants.reload()">
+              {{ 'challengeVariants.unreadable.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (saveError(); as error) {
           <generic-callout
             role="alert"
@@ -1155,7 +1182,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             </generic-disclosure>
           }
         </div>
-        @if (permissions.can('configureAutoGrading')) {
+        @if (executionTabVisible()) {
           <section
             class="tab-panel execution-panel"
             role="tabpanel"
@@ -1181,7 +1208,31 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             }
           </section>
         }
-        @if (rubricVisited()) {
+        @if (variantsTabVisible()) {
+          <section
+            class="tab-panel variants-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'variants'"
+            [id]="authoringTabs.panelId('variants')"
+            [attr.aria-labelledby]="authoringTabs.tabId('variants')"
+          >
+            <app-challenge-variants-panel
+              [rows]="variants.rows()"
+              [loadState]="variants.loadState()"
+              [addBlock]="variantsAddBlock()"
+              [creating]="variants.creating()"
+              [retryingId]="variants.retryingId()"
+              [actionError]="variants.actionError()"
+              [focusRowId]="variants.focusRowId()"
+              [canRecalculate]="variantsRecalculateAllowed()"
+              (addRequested)="variants.createVariant($event)"
+              (retryRequested)="variants.retryVariant($event)"
+              (reloadRequested)="variants.reload()"
+              (recalculateRequested)="openGradeRecalculation($event)"
+            />
+          </section>
+        }
+        @if (rubricVisited() && evaluationEditable()) {
           <section
             class="tab-panel rubric-panel"
             role="tabpanel"
@@ -1193,6 +1244,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [challengeId]="challengeId()"
               [aiEnabled]="rubricAiEnabled()"
               [language]="language().code"
+              [challengeType]="challengeType()"
               [evaluatorIntention]="evaluatorIntention()"
             />
           </section>
@@ -1316,6 +1368,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
   readonly templatePaths = computed(() => authoringTemplatePaths(this.language()));
+  readonly challengeType = computed(() => {
+    const challenge = this.service.challenge.hasValue() ? this.service.challenge.value() : null;
+    return challenge?.type ? String(challenge.type) : undefined;
+  });
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -1366,15 +1422,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     nodeHandBackState(this.authoringContext(), this.challengeId()),
   );
 
-  /** Back destination: the safe course return URL, or the catalog standalone. */
+  /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
-    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+    if (returnUrl) return this.router.parseUrl(returnUrl);
+    const id = this.challengeId();
+    return id ? ['/challenges', id, 'edit'] : ['/courses'];
   });
 
   /**
    * What the exit button says and promises, from where it leaves to: the course that opened the
-   * editor (the safe return URL) or, opened on its own, the list of challenges. The button closes
+   * editor (the safe return URL) or, opened on its own, the basic data of the challenge. The button closes
    * the editor, and with unsaved changes the confirmation is asked first.
    */
   readonly exitLabel = computed(() => {
@@ -1464,15 +1522,99 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const tabs: GenericTabItem[] = [
       { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
     ];
+    if (this.variantsTabVisible()) {
+      tabs.push({ id: 'variants', label: this.i18n.t('challengeVariants.tab') });
+    }
     if (this.previewTabEnabled()) {
       tabs.push({ id: 'preview', label: this.i18n.t('practicalAuthoringV2.statementPreviewTab') });
     }
-    if (this.permissions.can('configureAutoGrading')) {
+    if (this.executionTabVisible()) {
       tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
     }
-    tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    if (this.evaluationEditable()) {
+      tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    }
     return tabs;
   });
+
+  /**
+   * A variant only changes the content: its evaluation (rubric) and its limits are the base's, so
+   * the editor of a variant hides those tabs.
+   */
+  readonly inheritsEvaluation = computed(() => this.variants.isVariantSelected());
+  /**
+   * Whether the pool already said if this challenge is a variant. The backend does not stop a variant
+   * from being edited, so the evaluation tabs wait for that answer instead of showing while the pool
+   * loads or when its read fails. Without the variants feature or the read capability there is no pool
+   * to ask, and a challenge missing from it (404) is not a variant.
+   */
+  readonly poolAnswered = computed(() => {
+    if (!this.variantsFlag || !this.permissions.can('readChallengeVariants')) return true;
+    const state = this.variants.loadState();
+    return state === 'ready' || state === 'not-found';
+  });
+  /** Whether the pool read failed, so the page cannot tell if this is a variant and keeps the tabs hidden. */
+  readonly poolUnreadable = computed(
+    () =>
+      this.variantsFlag &&
+      this.permissions.can('readChallengeVariants') &&
+      this.variants.loadState() === 'error',
+  );
+  /** The rubric and the limits can be edited here: the pool confirmed it is not a variant. */
+  readonly evaluationEditable = computed(() => this.poolAnswered() && !this.inheritsEvaluation());
+  /** Leaves an evaluation tab that stops being available (a variant, or a pool that cannot be read). */
+  private readonly keepActiveTabAvailable = effect(() => {
+    if (this.evaluationEditable()) return;
+    untracked(() => {
+      if (this.activeTab() === 'rubric' || this.activeTab() === 'execution') {
+        this.activeTab.set('content');
+        this.shownTab.set('content');
+      }
+    });
+  });
+  /** Where the evaluation of a variant is configured: the editor of its base. */
+  readonly baseEditorLink = computed(() => {
+    const base = this.variants.baseRow();
+    return base ? ['/challenges/practical/edit', base.id] : null;
+  });
+  readonly executionTabVisible = computed(
+    () => this.permissions.can('configureAutoGrading') && this.evaluationEditable(),
+  );
+
+  /** Variant pool flag: the variants tab exists only when it is on. */
+  private readonly variantsFlag = inject(CHALLENGE_VARIANTS_ENABLED);
+  /** The variant pool of the selected challenge, read and written through its own service. */
+  readonly variants = inject(ChallengeVariantsService);
+  /**
+   * The variants tab shows for a base challenge only: the flag, the read capability, and a pool whose
+   * base row is the selected challenge. A variant's own editor reads the same pool, but it is not the base.
+   */
+  readonly variantsTabVisible = computed(
+    () =>
+      this.variantsFlag &&
+      this.permissions.can('readChallengeVariants') &&
+      this.variants.isBaseSelected(),
+  );
+  /**
+   * Why a variant cannot be added now. Adding needs the manage capability and the cohort write role
+   * ({@link calibrationCanWrite}, which is the same cohort rule), so a read-only teacher only reads.
+   */
+  readonly variantsAddBlock = computed(() =>
+    addVariantBlock({
+      baseStatus: this.variants.baseRow()?.provisioningStatus,
+      canManage: this.permissions.can('manageChallengeVariants') && this.calibrationCanWrite(),
+      supportsVariants: this.challengeType() !== ChallengeType.SokobanCodeGates,
+    }),
+  );
+  /** Recalculating grades needs the capability and the cohort write role, like adding a variant. */
+  readonly variantsRecalculateAllowed = computed(
+    () => this.permissions.can('recalculateGrades') && this.calibrationCanWrite(),
+  );
+
+  /** Opens the grade recalculation screen of a row of the pool (the base or one of its variants). */
+  openGradeRecalculation(rowId: string): void {
+    void this.router.navigate(['/challenges/practical/recalculation', rowId]);
+  }
 
   /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
   readonly calibrationCourseId = computed(() => {
@@ -1688,9 +1830,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return read;
   }
 
-  /** The course whose permission the copilot needs, once it has been opened. */
+  /** The course whose permission the copilot or the variants tab needs, once either is in use. */
   private readonly calibrationPermissionCourse = computed(() =>
-    this.copilotOpen() ? (this.calibrationCourseId() ?? undefined) : undefined,
+    this.copilotOpen() || this.variantsTabVisible()
+      ? (this.calibrationCourseId() ?? undefined)
+      : undefined,
   );
   /**
    * The teacher's own membership in that course, read for it. The shared course context is not
@@ -2200,7 +2344,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly refactoringBaselineForbidden = computed(
     () => httpStatus(this.service.refactoringBaseline.error()) === 403,
   );
-  /** Whether the saved run was computed for other commits than the editor is showing. */
+  /** Whether the saved run was computed for another saved starter than the one on screen. */
   readonly refactoringBaselineStale = computed(() => {
     if (this.awaitingRefactoringBaseline()) return false;
     const baseline = this.service.refactoringBaseline.hasValue()
@@ -2213,6 +2357,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       baseline.templateCommitSha === this.expectedRefactoringTemplateCommit()
     ) {
       return false;
+    }
+    const savedHash = this.savedRefactoringSourceHash();
+    if (baseline.sourceHash && savedHash) {
+      const testsCommit = this.templateTestsSha();
+      return (
+        baseline.sourceHash !== savedHash ||
+        (!!testsCommit && baseline.testsCommitSha !== testsCommit)
+      );
     }
     return !refactoringBaselineMatchesCommits(
       baseline,
@@ -2285,6 +2437,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly expectedRefactoringTemplateCommit = signal<string | undefined>(undefined);
   /** Source hash of the saved template, computed from the same files the backend identities. */
   private readonly expectedRefactoringSourceHash = signal<string | null>(null);
+  /** Identity hash of the saved template, kept current so a reused baseline is not marked stale. */
+  private readonly savedRefactoringSourceHash = signal<string | null>(null);
+  private savedRefactoringHashToken = 0;
 
   /** The heading never shows the challenge id: a localized text stands in until there is a title. */
   readonly challengeTitle = computed(() => {
@@ -2505,10 +2660,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const courseId = this.calibrationCourseId();
       const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
       if (!courseId || course?.id !== courseId) return null;
-      return {
-        label: cohortDisplayName(course),
-        path: this.authoringContext().returnUrl ?? `/courses/${courseId}/general`,
-      };
+      const returnPath = this.authoringContext().returnUrl ?? `/courses/${courseId}/general`;
+      return [
+        {
+          label: this.i18n.t('navbar.items.courses'),
+          path: '/courses',
+        },
+        {
+          label: cohortDisplayName(course),
+          path: returnPath,
+        },
+      ];
     });
 
     effect(onCleanup => {
@@ -2594,9 +2756,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // A pending create/decision must not touch the shared root proposal or the draft
     // after this page is gone; the backend operation is not cancelled (no endpoint).
     inject(DestroyRef).onDestroy(() => this.resetCopilot());
+    inject(DestroyRef).onDestroy(() => this.variants.select(undefined));
     effect(() => {
       const id = this.challengeId();
       this.service.select(id);
+      this.variants.select(this.variantsFlag ? id : undefined);
       if (this.preSeedResetFor !== id) {
         this.preSeedResetFor = id;
         this.savePromptOpen.set(false);
@@ -2700,6 +2864,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           .filter(file => !file.path.endsWith('/.gitkeep'))
           .sort((a, b) => a.path.localeCompare(b.path))[0];
       if (first) this.selectFile(first.path);
+    });
+    effect(() => {
+      const files = this.filesResource.hasValue() ? this.filesResource.value() : [];
+      const language = this.language();
+      const refactoring = this.isRefactoring();
+      const token = ++this.savedRefactoringHashToken;
+      if (!refactoring || !files || files.length === 0) {
+        this.savedRefactoringSourceHash.set(null);
+        return;
+      }
+      void refactoringSourceHash(files, language).then(hash => {
+        if (token === this.savedRefactoringHashToken) this.savedRefactoringSourceHash.set(hash);
+      });
     });
     effect(() => {
       const id = this.challengeId();
@@ -3665,11 +3842,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric') {
+    if (id === 'content' || (id === 'rubric' && this.evaluationEditable())) {
       this.activeTab.set(id);
     } else if (id === 'preview' && this.previewTabEnabled()) {
       this.activeTab.set(id);
-    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+    } else if (id === 'execution' && this.executionTabVisible()) {
+      this.activeTab.set(id);
+    } else if (id === 'variants' && this.variantsTabVisible()) {
       this.activeTab.set(id);
     }
     if (id === 'rubric') this.rubricVisited.set(true);
@@ -4333,9 +4512,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   retryStoredRefactoringBaseline(): void {
     if (!this.canPreviewRefactoring()) return;
+    const status = this.refactoringBaseline()?.status;
     if (
       this.rerunningRefactoringBaseline() ||
-      (this.refactoringBaseline()?.status !== 'FAILED' && !this.refactoringBaselineSlow())
+      (status !== 'FAILED' && status !== 'INVALID' && !this.refactoringBaselineSlow())
     ) {
       return;
     }

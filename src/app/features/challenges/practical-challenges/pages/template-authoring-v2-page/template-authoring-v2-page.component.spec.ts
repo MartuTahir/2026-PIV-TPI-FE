@@ -42,6 +42,8 @@ import { ScaffoldPreviewWire } from '../../data-access/component-add.wire';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { sha256Hex } from '../../data-access/sha256-hex';
+import { languageDefinition } from '../../data-access/language-registry';
+import { refactoringSourceHash } from '../../data-access/refactoring-source-hash';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -88,6 +90,7 @@ import { RubricDocument } from '../../data-access/rubric-document.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -96,6 +99,9 @@ import {
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
+import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
+import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
@@ -598,6 +604,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
         { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
         { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
         { provide: PracticalAuthoringService, useValue: copilotApi },
@@ -616,6 +623,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
+        provideChallengeRetestStub(),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -1200,7 +1208,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
   });
 
-  it('exits a clean standalone editor to the challenges list without a back link', async () => {
+  it('exits a clean standalone editor to the basic data of the challenge without a back link', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
@@ -1212,13 +1220,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(host.querySelector('.challenge-heading a')).toBeNull();
     expect(exit.disabled).toBe(false);
-    expect(exit.textContent?.trim()).toBe('Volver a desafíos');
-    expect(fixture.componentInstance.exitHint()).toContain('listado de desafíos');
+    expect(exit.textContent?.trim()).toBe('Volver a la edición');
+    expect(fixture.componentInstance.exitHint()).toContain('datos básicos');
 
     exit.click();
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
   });
 
   it('exits a clean course editor through its return URL with the node hand-back state', async () => {
@@ -2775,6 +2785,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(previewButton()?.disabled).toBe(true);
     });
 
+    it('keeps a reused baseline current after a documentation-only save', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({
+        status: 'READY',
+        templateCommitSha: 'old-sha',
+        sourceHash,
+      });
+      api.templateResourceRefs.mockReturnValue([
+        { ref: 'refs/heads/main', sha: 'doc-only-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
+      fixture.destroy();
+    });
+
+    it('keeps the preview enabled after an unsaved source edit', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY', sourceHash });
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(previewButton()?.disabled).toBe(false);
+
+      fixture.componentInstance.editContent('class Main { int a; }');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false);
+      expect(previewButton()?.disabled).toBe(false);
+      fixture.destroy();
+    });
+
     it('tells about the refactoring policy when the save is refused as incomplete', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
@@ -2857,6 +2913,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('retries a failed starter validation', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'FAILED' });
+      renderRefactoring();
+
+      fixture.componentInstance.retryStoredRefactoringBaseline();
+
+      expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
+    });
+
+    it('retries an invalid starter validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'INVALID' });
       renderRefactoring();
 
       fixture.componentInstance.retryStoredRefactoringBaseline();
@@ -3350,7 +3416,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.cancelHeader();
     await fixture.whenStable();
     expect(page.discardTarget()).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
     navigate.mockClear();
 
     page.editContent('main edited');
@@ -3377,7 +3445,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
     expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
     expect(api.syncTemplate).not.toHaveBeenCalled();
   });
 
@@ -3656,7 +3726,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+        state: undefined,
+      });
     });
 
     it('keeps the content actions on the content tab', () => {
@@ -4017,7 +4089,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.rubricDirty()).toBe(false);
         expect(statusText(host)).toContain('Sin cambios');
         expect(navigate).toHaveBeenCalledTimes(1);
-        expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+          state: undefined,
+        });
       });
     });
 
@@ -4427,6 +4501,76 @@ describe('TemplateAuthoringV2PageComponent', () => {
     canConfigureAutoGrading.set(true);
     const tabIdsWith = fixture.componentInstance.tabItems().map(tab => tab.id);
     expect(tabIdsWith).toEqual(['content', 'execution', 'rubric']);
+  });
+
+  it('hides the execution and rubric tabs in a variant, which inherits them from its base', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.baseRow.set({ id: 'base-1' } as ChallengeVariantRow);
+    variants.isVariantSelected.set(true);
+
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+    page.selectTab('rubric');
+    page.selectTab('execution');
+    expect(page.activeTab()).toBe('content');
+    expect(page.baseEditorLink()).toEqual(['/challenges/practical/edit', 'base-1']);
+  });
+
+  it('keeps the evaluation tabs hidden until the pool says the challenge is not a variant', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.loadState.set('loading');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+
+    variants.loadState.set('ready');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content', 'execution', 'rubric']);
+  });
+
+  it('keeps them hidden and offers a retry when the pool cannot be read', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.loadState.set('error');
+    fixture.detectChanges();
+
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+    expect(page.poolUnreadable()).toBe(true);
+    page.selectTab('rubric');
+    expect(page.activeTab()).toBe('content');
+  });
+
+  it('leaves the rubric tab when the pool turns out to say it is a variant', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+    page.selectTab('rubric');
+    expect(page.activeTab()).toBe('rubric');
+
+    variants.baseRow.set({ id: 'base-1' } as ChallengeVariantRow);
+    variants.isVariantSelected.set(true);
+    fixture.detectChanges();
+
+    expect(page.activeTab()).toBe('content');
   });
 
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
@@ -5583,6 +5727,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           provideFakeLanguageCatalog(),
           { provide: ToastService, useValue: toast },
           { provide: ChallengeAuthoringService, useValue: api },
+          { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
           { provide: RubricAuthoringService, useValue: rubricApi },
           { provide: LlmGradingRubricService, useValue: llmRubricApi },
           { provide: ChallengeCalibrationService, useValue: calibrationApi },
@@ -5597,6 +5742,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           provideSpanishI18n(),
+          provideChallengeRetestStub(),
           {
             provide: ActivatedRoute,
             useValue: {

@@ -16,7 +16,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { LanguageDescriptor } from '../../data-access/language-registry';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
@@ -78,7 +77,6 @@ interface SummaryIssue {
     GenericCallout,
     GenericConfirmModal,
     GenericSelect,
-    HelpHintComponent,
     PlanAreaPanelComponent,
     PlanNavComponent,
     PlanTotalComponent,
@@ -104,26 +102,26 @@ interface SummaryIssue {
       <div class="plan-main">
         <header class="rubric-heading">
           <h2>{{ 'rubricAuthoring.title' | t }}</h2>
-          <app-help-hint
-            [title]="'rubricAuthoring.title' | t"
-            [steps]="['rubricAuthoring.intro' | t]"
-          />
           <div class="preset">
-            <generic-select
-              [label]="'rubricAuthoring.preset.label' | t"
-              [placeholder]="'rubricAuthoring.preset.placeholder' | t"
-              [options]="presetOptions()"
-              [(value)]="presetChoice"
-              [disabled]="saving()"
-              [inline]="true"
-              (valueChange)="requestPreset($event)"
-            />
-            <app-help-hint
-              [title]="'rubricAuthoring.preset.label' | t"
-              [steps]="['rubricAuthoring.preset.hint' | t]"
-            />
+            <div class="preset-controls">
+              <generic-select
+                [label]="'rubricAuthoring.preset.label' | t"
+                [placeholder]="'rubricAuthoring.preset.placeholder' | t"
+                [options]="presetOptions()"
+                [(value)]="presetChoice"
+                [disabled]="saving()"
+                [inline]="true"
+                (valueChange)="requestPreset($event)"
+              />
+            </div>
+            <!-- What the level on screen is for, in the backend's own words: a name alone says nothing. -->
+            @if (presetDescription(); as description) {
+              <p class="preset-description">{{ description }}</p>
+            }
           </div>
         </header>
+
+        <p class="rubric-intro">{{ 'rubricAuthoring.intro' | t }}</p>
 
         @if (summaryIssues().length > 0) {
           <generic-callout tone="danger" [title]="'rubricAuthoring.validation.summaryTitle' | t">
@@ -351,6 +349,14 @@ export class RubricEditorComponent {
     () =>
       this.presetDrafts().find(preset => sameRubric(preset.draft, this.draft(), this.applicable()))
         ?.id ?? CUSTOM_PRESET_KEY,
+  );
+
+  /**
+   * What the level on screen is for, as the catalog describes it. Empty for the custom one: once
+   * the professor changes something there is no ready-made level left to explain.
+   */
+  readonly presetDescription = computed(
+    () => this.presets().find(preset => preset.id === this.presetKey())?.description ?? '',
   );
 
   /** Correctness threshold: owned by the base of the rubric and read-only. */

@@ -1,18 +1,19 @@
-<main class="page" aria-labelledby="organization-domains-title">
-  <header class="page-header">
-    <h1 id="organization-domains-title">{{ 'organization.domains.title' | t }}</h1>
-    <p>{{ 'organization.domains.description' | t }}</p>
-  </header>
-
+<section class="page" aria-labelledby="organization-domains-title">
   @if (!canRead()) {
+    <h1 id="organization-domains-title" class="visually-hidden">
+      {{ 'organization.domains.title' | t }}
+    </h1>
     <generic-empty-state
       [title]="'organization.domains.deniedTitle' | t"
       [description]="'organization.domains.deniedDescription' | t"
     />
   } @else if (organizationDomains.error()) {
+    <h1 id="organization-domains-title" class="visually-hidden">
+      {{ 'organization.domains.title' | t }}
+    </h1>
     <generic-empty-state
       [title]="'organization.domains.errorTitle' | t"
-      [description]="errorDescription()"
+      [description]="'organization.domains.errorDescription' | t"
     >
       <generic-button action variant="ghost" size="sm" (click)="retry()">
         {{ 'common.actions.retry' | t }}
@@ -25,164 +26,67 @@
       <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
     </div>
   } @else {
-    <generic-card>
-      <section class="domain-policy" aria-labelledby="allowed-domain-list-title">
-        <div class="section-heading">
-          <div>
-            <h2 id="allowed-domain-list-title">{{ 'organization.domains.allowedTitle' | t }}</h2>
-            <p>{{ 'organization.domains.policyDescription' | t }}</p>
-          </div>
-          @if (canWrite()) {
-            <generic-badge tone="neutral">
-              {{ 'organization.domains.writer' | t }}
-            </generic-badge>
-          }
-        </div>
+    <section class="policy" aria-labelledby="organization-domains-title">
+      <div class="heading">
+        <h1 id="organization-domains-title">{{ 'organization.domains.allowedTitle' | t }}</h1>
+        <app-help-hint
+          [title]="'organization.domains.allowedTitle' | t"
+          [steps]="['organization.domains.policyDescription' | t]"
+        />
+        <generic-badge [tone]="domains().length > 0 ? 'primary' : 'neutral'">
+          {{
+            domains().length > 0
+              ? ('organization.domains.statusRestricted' | t: { count: domains().length })
+              : ('organization.domains.statusOpen' | t)
+          }}
+        </generic-badge>
+      </div>
 
-        @if (domains().length === 0) {
-          <generic-callout tone="info" [title]="'organization.domains.unrestrictedTitle' | t">
-            {{ 'organization.domains.unrestrictedDescription' | t }}
-          </generic-callout>
-        }
-
-        @if (canWrite()) {
-          <section class="editor" aria-labelledby="domain-editor-title">
-            <h3 id="domain-editor-title">{{ 'organization.domains.editTitle' | t }}</h3>
-            <generic-textarea
+      @if (canWrite()) {
+        <form class="add" (submit)="submit($event)">
+          <div class="field">
+            <generic-input
+              class="add-input"
               name="allowedEmailDomains"
               [label]="'organization.domains.inputLabel' | t"
-              [hint]="'organization.domains.inputHint' | t"
-              [error]="domainFieldError()"
+              [placeholder]="'organization.domains.inputPlaceholder' | t"
               [value]="domainInput()"
               (valueChange)="domainInput.set($event)"
-              [disabled]="saving() || impactLoading()"
-              [rows]="3"
+              [error]="shows('allowedEmailDomains') ? domainInputError() : ''"
+              (focusout)="touch('allowedEmailDomains')"
+              [disabled]="saving()"
             />
-            <div class="editor-actions">
-              <generic-button
-                variant="secondary"
-                [disabled]="saving() || impactLoading() || !domainInput().trim()"
-                (click)="addDomains()"
-              >
-                {{ 'organization.domains.add' | t }}
-              </generic-button>
-            </div>
+            <app-help-hint
+              class="hint"
+              appHelpHintBesideTitle="label"
+              [title]="'organization.domains.inputLabel' | t"
+              [steps]="['organization.domains.inputHint' | t]"
+            />
+          </div>
+          <generic-button
+            type="submit"
+            variant="primary"
+            [disabled]="saving() || !domainInput().trim()"
+          >
+            {{ 'organization.domains.addShort' | t }}
+          </generic-button>
+        </form>
+      }
 
-            @if (domains().length > 0) {
-              <app-allowed-domain-list
-                [domains]="domains()"
-                [listLabel]="'organization.domains.allowedTitle' | t"
-                [editable]="true"
-                [disabled]="saving() || impactLoading()"
-                (removed)="removeDomain($event)"
-              />
-            } @else {
-              <p class="empty-note">{{ 'organization.domains.noDomains' | t }}</p>
-            }
-
-            @if (mutationError(); as errorText) {
-              <generic-callout tone="danger" [title]="'organization.domains.saveErrorTitle' | t">
-                {{ errorText }}
-              </generic-callout>
-            }
-            @if (impactError(); as errorText) {
-              <generic-callout tone="warning" [title]="'organization.domains.impactErrorTitle' | t">
-                {{ errorText }}
-              </generic-callout>
-            }
-            @if (hasChanges() && !impactIsCurrent()) {
-              <p class="preview-required">{{ 'organization.domains.previewRequired' | t }}</p>
-            }
-
-            @if (impact(); as preview) {
-              @if (impactDomains()?.join('\n') === domains().join('\n')) {
-                <generic-callout tone="info" [title]="'organization.domains.impactTitle' | t">
-                  @if (preview.accountsOutside !== undefined) {
-                    <p>
-                      {{
-                        'organization.domains.accountsOutside'
-                          | t: { count: preview.accountsOutside }
-                      }}
-                    </p>
-                  }
-                  @if (preview.accountsTotal !== undefined) {
-                    <p>
-                      {{
-                        'organization.domains.accountsTotal' | t: { count: preview.accountsTotal }
-                      }}
-                    </p>
-                  }
-                  @for (entry of otherOrganizationUsage(); track entry.domain) {
-                    <p>
-                      {{
-                        'organization.domains.otherOrganizationsUse'
-                          | t: { domain: entry.domain, count: entry.count }
-                      }}
-                    </p>
-                  }
-                  @if (
-                    preview.accountsOutside === undefined &&
-                    preview.accountsTotal === undefined &&
-                    otherOrganizationUsage().length === 0
-                  ) {
-                    <p>{{ 'organization.domains.impactUnavailable' | t }}</p>
-                  }
-                </generic-callout>
-              }
-            }
-
-            <div class="editor-actions save-actions">
-              <generic-button
-                variant="secondary"
-                [disabled]="saving() || impactLoading()"
-                (click)="previewImpact()"
-              >
-                {{
-                  (impactLoading()
-                    ? 'organization.domains.previewing'
-                    : 'organization.domains.preview'
-                  ) | t
-                }}
-              </generic-button>
-              <generic-button
-                variant="primary"
-                [disabled]="saving() || impactLoading() || !hasChanges() || !impactIsCurrent()"
-                (click)="saveDomains()"
-              >
-                {{
-                  (saving()
-                    ? 'organization.domains.saving'
-                    : impactLoading()
-                      ? 'organization.domains.previewing'
-                      : 'organization.domains.save'
-                  ) | t
-                }}
-              </generic-button>
-            </div>
-          </section>
-        } @else if (domains().length > 0) {
-          <app-allowed-domain-list
-            [domains]="domains()"
-            [listLabel]="'organization.domains.allowedTitle' | t"
-          />
-          <p class="read-only">{{ 'organization.domains.readOnly' | t }}</p>
+      @if (domains().length > 0) {
+        <app-allowed-domain-list
+          [domains]="domains()"
+          [listLabel]="'organization.domains.allowedTitle' | t"
+          [editable]="canWrite()"
+          [disabled]="saving()"
+          (removed)="removeDomain($event)"
+        />
+        @if (!canWrite()) {
+          <p class="meta">{{ 'organization.domains.readOnly' | t }}</p>
         }
-      </section>
-    </generic-card>
+      } @else {
+        <p class="meta">{{ 'organization.domains.unrestrictedDescription' | t }}</p>
+      }
+    </section>
   }
-
-  @if (impactConfirmationOpen()) {
-    <generic-confirm-modal
-      [(open)]="impactConfirmationOpen"
-      [title]="'organization.domains.confirmTitle' | t"
-      [message]="
-        'organization.domains.confirmDescription' | t: { count: impact()?.accountsOutside ?? 0 }
-      "
-      [confirmLabel]="
-        (saving() ? 'organization.domains.saving' : 'organization.domains.confirmSave') | t
-      "
-      [cancelLabel]="'common.actions.cancel' | t"
-      (confirmed)="confirmSave()"
-    />
-  }
-</main>
+</section>

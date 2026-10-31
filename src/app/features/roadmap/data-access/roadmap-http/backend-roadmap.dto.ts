@@ -243,11 +243,6 @@ export interface BackendContentLinkRequest {
   contentId: string | null;
 }
 
-/** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */
-export interface BackendPrerequisiteModeRequest {
-  mode: PrerequisiteMode;
-}
-
 /** A node required by a rule tree (`element_id` on the wire). */
 export interface BackendRuleLeaf {
   elementId: string;

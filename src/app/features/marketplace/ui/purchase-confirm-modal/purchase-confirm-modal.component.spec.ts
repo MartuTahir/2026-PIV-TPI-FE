@@ -98,6 +98,16 @@ describe('PurchaseConfirmModalComponent', () => {
     return row?.querySelector('dd')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   }
 
+  it('rains the coins from inside the dialog, so they fall in front of it', () => {
+    open();
+    expect(host.querySelector('.coin-rain')).toBeNull();
+
+    fixture.componentInstance.success.set({ name: 'Escudo Rúnico' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="dialog"] .coin-rain')).not.toBeNull();
+  });
+
   it('is titled "Confirmar compra" and can be closed', () => {
     open();
 

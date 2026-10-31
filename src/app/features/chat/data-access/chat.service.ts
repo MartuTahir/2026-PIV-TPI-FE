@@ -36,6 +36,7 @@ import {
   MessageRequestFolder,
   MessageRequestOutcome,
   MessageRequestPage,
+  SentMessageRequestPage,
   OpenConversationRequest,
   SendChatMessageRequest,
   normalizeCourseChannel,
@@ -273,6 +274,17 @@ export class ChatService {
   messageRequests(folder: MessageRequestFolder): Observable<MessageRequestPage> {
     return this.http.get<MessageRequestPage>(
       `${CHAT_API}/requests?folder=${folder.toLowerCase()}&size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
+      QUIET_FAILURE,
+    );
+  }
+
+  /**
+   * Message requests the signed-in person sent and still waits for, newest first
+   * (`GET /api/notifications/chat/requests/sent`). Read for the panel's own sake.
+   */
+  sentMessageRequests(): Observable<SentMessageRequestPage> {
+    return this.http.get<SentMessageRequestPage>(
+      `${CHAT_API}/requests/sent?size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
       QUIET_FAILURE,
     );
   }

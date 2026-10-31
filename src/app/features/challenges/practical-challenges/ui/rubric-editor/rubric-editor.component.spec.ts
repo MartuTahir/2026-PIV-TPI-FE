@@ -60,11 +60,12 @@ describe('RubricEditorComponent', () => {
     expect(host().textContent).toContain('Si la solución no llega, las otras áreas no suman.');
   });
 
-  it('puts the starting point in the heading row, with its help, not in the sidebar', () => {
+  it('puts the starting point in the heading row, not in the sidebar, with no help popover', () => {
     render();
 
     expect(host().querySelector('.rubric-heading .preset generic-select')).not.toBeNull();
-    expect(host().querySelector('.rubric-heading .preset app-help-hint')).not.toBeNull();
+    expect(host().querySelector('.rubric-heading app-help-hint')).toBeNull();
+    expect(host().querySelector('.rubric-heading .preset app-help-hint')).toBeNull();
     expect(host().querySelector('app-plan-nav generic-select')).toBeNull();
   });
 
@@ -159,6 +160,23 @@ describe('RubricEditorComponent', () => {
     editor().reset();
 
     expect(editor().pendingChanges()).toBe(0);
+  });
+
+  it('explains the starting point on screen in its own words, and hides it once it is custom', () => {
+    render(TEST_DOCUMENT);
+    expect(host().querySelector('.preset-description')).toBeNull();
+
+    editor().choosePreset('introductory');
+    fixture.detectChanges();
+
+    expect(host().querySelector('.preset-description')?.textContent).toContain(
+      TEST_PRESET.description,
+    );
+
+    editor().changeArea('correctness', 10);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.preset-description')).toBeNull();
   });
 
   it('shows an area the language cannot evaluate off, with the reason', () => {

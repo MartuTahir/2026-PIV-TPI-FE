@@ -52,6 +52,7 @@ import {
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
@@ -85,6 +86,7 @@ import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thre
 import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
+import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
@@ -104,6 +106,13 @@ import { ReportButtonComponent } from '../../ui/report-button/report-button.comp
 import { tagTone } from '../../ui/community-post-card/community-post-card.component';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
+
+/** Status the backend always leaves after these actions; UNLOCK restores a previous one, so it refreshes. */
+const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>> = {
+  CLOSE: 'CLOSED',
+  REOPEN: 'OPEN',
+  LOCK: 'LOCKED',
+};
 
 /**
  * Container page displaying a complete community question thread,
@@ -154,6 +163,7 @@ import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 })
 export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   readonly store = inject(CommunityStore);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly communityService = inject(CommunityService);
   private readonly cohortChallenges = inject(CohortChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -840,7 +850,12 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
             isDuplicate ? 'community.duplicate.toast' : `community.postModeration.toast.${action}`,
           ),
         );
-        this.refreshPostState(post.id);
+        const status = STATUS_AFTER_ACTION[action];
+        if (status) {
+          this.post.update(p => (p ? { ...p, status } : p));
+        } else {
+          this.refreshPostState(post.id);
+        }
         this.focusPostHeading();
       },
       is409 => {
@@ -1086,6 +1101,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   });
 
   constructor() {
+    bindCohortCrumb();
     // The breadcrumb is the way back (no back link): Comunidad, then the post once it loads.
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const community = {
@@ -1360,6 +1376,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     pending: AttachmentUploadItem[],
     index: number,
     uploaded: PostAttachment[],
+    failed: string[] = [],
   ): void {
     if (index >= pending.length) {
       const finalAnswer: ThreadAnswer = {
@@ -1368,6 +1385,14 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       };
       this.answerAttachmentUploads.set([]);
       this.finishAnswerCreation(finalAnswer, this.answerText().trim());
+      if (failed.length > 0) {
+        this.showPageToast(
+          'error',
+          this.i18n.t('community.thread.errors.answerAttachmentsFailed', {
+            filenames: failed.join(', '),
+          }),
+        );
+      }
       return;
     }
 
@@ -1387,10 +1412,13 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       .subscribe({
         next: att => {
           this.loadUploadedAttachmentPreview(att);
-          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att]);
+          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att], failed);
         },
         error: () => {
-          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded);
+          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded, [
+            ...failed,
+            item.file.name,
+          ]);
         },
       });
   }
@@ -1418,6 +1446,16 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       },
       { injector: this.injector },
     );
+  }
+
+  /** Loads the cohort again. The button leaves the page, so focus moves to the post. */
+  retryCohort(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    this.cohortLoader.retry(cohortId, null);
+    afterNextRender(() => this.document.getElementById('thread-main')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /**

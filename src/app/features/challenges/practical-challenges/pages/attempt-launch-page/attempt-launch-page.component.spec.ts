@@ -35,6 +35,7 @@ import {
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
+import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
 import {
   AttemptLaunchPageComponent,
@@ -180,6 +181,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         provideFakeLanguageCatalog(),
         provideSpanishI18n(),
         provideRouter([]),
+        provideChallengeRetestStub(),
         {
           provide: AssessmentPairingService,
           useValue: {

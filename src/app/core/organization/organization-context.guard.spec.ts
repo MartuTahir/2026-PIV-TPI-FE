@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -159,6 +160,14 @@ describe('organizationContextGuard', () => {
       'reset',
     ]);
     expect(parsed.fragment).toBe('reset-token');
+  });
+
+  it('keeps a QR token in the fragment instead of copying it into the recovery query', async () => {
+    load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const tree = (await activate('/o/tup/attendance/scan?source=qr#c=class-1&t=secret')) as UrlTree;
+    expect(tree.queryParams['returnUrl']).toBe('/o/tup/attendance/scan?source=qr');
+    expect(JSON.stringify(tree.queryParams)).not.toContain('secret');
+    expect(tree.fragment).toBe('c=class-1&t=secret');
   });
 
   it('maps a missing slug to the neutral not-found route without user enumeration', async () => {

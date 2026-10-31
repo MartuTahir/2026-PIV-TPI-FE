@@ -165,6 +165,8 @@ class MockChatBlockService {
 
 class MockChatPanelDataService {
   readonly refreshUnread = vi.fn();
+  readonly requestStatus = signal<'PENDING' | 'DECLINED' | null>(null);
+  readonly sentRequestStatus = vi.fn(() => this.requestStatus());
   readonly allPeople = vi.fn(() => [
     { userId: 'student-2', name: 'Bea', role: 'STUDENT', courseTag: 'PIV' },
     { userId: 'student-9', name: 'Ciro', role: 'STUDENT', courseTag: 'PIV' },
@@ -274,6 +276,29 @@ describe('DirectConversationPageComponent', () => {
     fixture.destroy();
 
     expect(channelState.leaveChannel).toHaveBeenCalledWith(ROOM_ID);
+  });
+
+  it('closes the composer and says why while the request of the caller waits for an answer', () => {
+    panelData.requestStatus.set('PENDING');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
+    expect(element.textContent).toContain('Solicitud pendiente');
+    expect(panelData.sentRequestStatus).toHaveBeenCalledWith(ROOM_ID);
+  });
+
+  it('closes the composer and says the person declined the request', () => {
+    panelData.requestStatus.set('DECLINED');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
+    expect(element.textContent).toContain('La persona rechazó tu solicitud');
   });
 
   it('shows the mute control with the state the access answer carries', () => {

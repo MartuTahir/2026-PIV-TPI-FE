@@ -20,6 +20,7 @@ import {
   provideFakeLanguageCatalog,
 } from '../../data-access/language-catalog-testing';
 import { JAVA_LANGUAGE } from '../../data-access/language-registry';
+import { TEST_PRESET } from '../../data-access/rubric-document-testing';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent', () => {
@@ -197,6 +198,28 @@ describe('GradingPlanTabComponent', () => {
     tab().confirmPreset();
     expect(choose).toHaveBeenCalledWith('preset-a');
     expect(tab().pendingPreset()).toBeNull();
+  });
+
+  it('explains the built-in level of the starting point, and says nothing for Personalizada', () => {
+    service['presets'].mockReturnValue(resource({ language: 'JAVA', presets: [TEST_PRESET] }));
+    render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(tab().presetDescription()).toBe('');
+    expect(host.querySelector('.preset-description')).toBeNull();
+
+    tab().choosePreset('introductory');
+    fixture.detectChanges();
+
+    expect(tab().presetDescription()).toBe(TEST_PRESET.description);
+    expect(host.querySelector('.preset-description')?.textContent).toContain(
+      TEST_PRESET.description,
+    );
+
+    tab().changeThreshold('80');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.preset-description')).toBeNull();
   });
 
   it('keeps the saved plan visible but locked and unsavable while the language catalog failed', () => {
@@ -727,6 +750,53 @@ describe('GradingPlanTabComponent', () => {
         .map(issue => `${issue.field}:${issue.key}`),
     ).toEqual(['param:max_statements:paramRange']);
     expect(tab().canSaveChanges()).toBe(false);
+  });
+
+  it('uses the refactoring rubric metadata for a refactoring plan', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([
+      {
+        ...JAVA_LANGUAGE,
+        refactoring: {
+          applicableDimensions: ['correctness', 'complexity', 'style'],
+          availableStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+          defaultStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+        },
+      },
+    ]);
+    render(stateOf(documentOf([item('correctness', 100)])));
+    fixture.componentRef.setInput('challengeType', 'REFACTORING');
+    fixture.detectChanges();
+
+    expect(
+      tab()
+        .dimensionChoices()
+        .filter(choice => choice.value === 'COMPLEXITY' || choice.value === 'STYLE')
+        .map(choice => choice.blocked),
+    ).toEqual([null, null]);
+  });
+
+  it('keeps static dimensions blocked for an algorithms plan', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([
+      {
+        ...JAVA_LANGUAGE,
+        applicableDimensions: ['correctness'],
+        refactoring: {
+          applicableDimensions: ['correctness', 'complexity', 'style'],
+          availableStyleChecks: ['NAMING'],
+          defaultStyleChecks: ['NAMING'],
+        },
+      },
+    ]);
+    render(stateOf(documentOf([item('correctness', 100)])));
+
+    expect(
+      tab()
+        .dimensionChoices()
+        .filter(choice => choice.value === 'COMPLEXITY' || choice.value === 'STYLE')
+        .map(choice => choice.blocked),
+    ).toEqual(['notApplicable', 'notApplicable']);
   });
 
   it('offers a criterion the language cannot grade disabled, with its reason', () => {

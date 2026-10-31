@@ -21,7 +21,7 @@
     (openResource)="openFileById($event)"
     (resourceUploaded)="contentsResource.reload()"
     (openChallenge)="viewChallenge($event)"
-    (removeResource)="askRemoveResource($event)"
+    (removeResource)="removeResource($event)"
     [resourceDetail]="repositoryTree"
   />
   <!-- The folders of a repository, drawn by the roadmap under the row of its reading. -->
@@ -33,6 +33,13 @@
       [label]="'courses.repositoryTree.aria' | t: { title: resource.title }"
     />
   </ng-template>
+  @if (repositoryDrawerOpen()) {
+    <!-- «Repositorio de GitHub» of a unit of its own roadmap: a side sheet over this page. -->
+    <app-repository-selection-drawer
+      [cohortId]="courseCohortId()"
+      (finished)="onRepositoryFinished()"
+    />
+  }
 } @else {
   @if (challengeNodes().length) {
     <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
@@ -153,14 +160,3 @@
     />
   }
 }
-
-<generic-confirm-modal
-  [open]="resourceToRemove() !== null"
-  [title]="'courses.resources.confirmDelete.title' | t"
-  [message]="'courses.resources.confirmDelete.body' | t: { title: resourceToRemoveTitle() }"
-  [confirmLabel]="'courses.resources.confirmDelete.confirm' | t"
-  [cancelLabel]="'courses.common.cancel' | t"
-  [destructive]="true"
-  (confirmed)="confirmRemoveResource()"
-  (cancelled)="resourceToRemove.set(null)"
-/>

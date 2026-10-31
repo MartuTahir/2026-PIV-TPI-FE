@@ -92,10 +92,10 @@ describe('ChallengeDefinitionCardComponent', () => {
       combinations: [],
       ...overrides,
     });
-    const boxes = (): HTMLInputElement[] =>
+    const boxes = (): HTMLButtonElement[] =>
       Array.from(
-        elementOf(fixture).querySelectorAll<HTMLInputElement>(
-          'app-technology-selector input[type="checkbox"]',
+        elementOf(fixture).querySelectorAll<HTMLButtonElement>(
+          'app-technology-selector button.technology-card',
         ),
       );
 
@@ -107,6 +107,14 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(root.querySelector('#language')).toBeNull();
       expect(root.querySelector('#frontendKind')).toBeNull();
       expect(root.querySelector('app-technology-selector fieldset legend')).not.toBeNull();
+      const selector = root.querySelector('app-technology-selector');
+      const summary = selector?.querySelector('app-technology-composition-summary');
+      const group = selector?.querySelector('.group');
+      expect(summary).not.toBeNull();
+      if (!summary || !group) throw new Error('Technology summary or group is missing');
+      expect(
+        summary.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(boxes().length).toBe(2);
     });
 
@@ -120,7 +128,7 @@ describe('ChallengeDefinitionCardComponent', () => {
       fixture.detectChanges();
 
       expect(store.selection()).toEqual(['java', 'angular']);
-      expect(boxes().every(box => box.checked)).toBe(true);
+      expect(boxes().every(box => box.getAttribute('aria-pressed') === 'true')).toBe(true);
     });
 
     it('keeps difficulty, modality and the full-width technologies together on one practical card', () => {
@@ -162,8 +170,67 @@ describe('ChallengeDefinitionCardComponent', () => {
       fakeLanguageCatalog().options.set([option('java'), option('sql', { kind: 'neutral' })]);
       fixture.detectChanges();
 
-      const group = elementOf(fixture).querySelector('app-technology-selector .query-group');
-      expect(group?.querySelector('input[type="checkbox"]')).not.toBeNull();
+      const group = elementOf(fixture).querySelectorAll('app-technology-selector .group')[1];
+      expect(group?.querySelector('button.technology-card')).not.toBeNull();
+    });
+
+    it('picks SQL on its own right away when nothing is ticked', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
+      fixture.detectChanges();
+      boxes()[1]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual(['sql-query']);
+      expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
+    });
+
+    it('asks inline before SQL alone replaces the pick and keeps only SQL once confirmed', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
+      store.toggle('java', true);
+      fixture.detectChanges();
+      boxes()[1]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual(['java']);
+      const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
+      expect(alert?.textContent).toContain('Pasar a solo SQL');
+      alert?.querySelectorAll('button')[0]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual(['sql-query']);
+      expect(boxes()[0]?.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('cancels the SQL switch without changing selection', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
+      store.toggle('java', true);
+      fixture.detectChanges();
+      boxes()[1]?.click();
+      fixture.detectChanges();
+      const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
+      alert?.querySelectorAll('button')[1]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual(['java']);
+      expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
+    });
+
+    it('uses SQL as the H2 database of a Java project and drops it when Java is unticked', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA' }),
+        option('sql-query', { kind: 'neutral' }),
+        option('h2', { kind: 'persistence' }),
+      ]);
+      store.toggle('java', true);
+      fixture.detectChanges();
+      expect(boxes().length).toBe(2);
+      boxes()[1]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual(['java', 'h2']);
+      expect(boxes()[1]?.getAttribute('aria-pressed')).toBe('true');
+      boxes()[0]?.click();
+      fixture.detectChanges();
+      expect(store.selection()).toEqual([]);
     });
 
     it('shows an unavailable technology disabled with the reason the catalog published', () => {
@@ -173,8 +240,61 @@ describe('ChallengeDefinitionCardComponent', () => {
       ]);
       fixture.detectChanges();
 
-      expect(boxes()[1]?.disabled).toBe(true);
-      expect(elementOf(fixture).textContent).toContain('No disponible: No toolchain');
+      expect(boxes()[1]?.getAttribute('aria-disabled')).toBe('true');
+      boxes()[1]?.focus();
+      fixture.detectChanges();
+      expect(elementOf(fixture).querySelector('.feedback')?.textContent).toContain('No toolchain');
+    });
+
+    describe('under a type that shows one file', () => {
+      const LANGUAGES = [
+        option('java', { name: 'Java', language: 'JAVA' }),
+        option('angular', {
+          name: 'Angular',
+          language: 'TYPESCRIPT',
+          framework: 'angular',
+          kind: 'frontend',
+        }),
+      ];
+      it('picks one language with pressed cards, blocks a framework and says the challenge is solved in the browser', () => {
+        const store = TestBed.inject(TechnologySelectionStore);
+        fakeLanguageCatalog().options.set(LANGUAGES);
+        store.challengeType.set('BUG_HUNTING');
+        fixture.detectChanges();
+
+        expect(boxes().length).toBe(2);
+        expect(boxes()[1]?.getAttribute('aria-disabled')).toBe('true');
+        expect(
+          elementOf(fixture)
+            .querySelectorAll('app-technology-selector li')[1]
+            ?.querySelector('.card-role')
+            ?.textContent?.trim(),
+        ).toBe('No disponible');
+        const summary = fixture.debugElement.query(
+          debug => debug.name === 'app-technology-composition-summary',
+        ).componentInstance as { inline: () => boolean };
+        expect(summary.inline()).toBe(true);
+      });
+
+      it('says which technologies it removed when the type takes a single language', () => {
+        const store = TestBed.inject(TechnologySelectionStore);
+        fakeLanguageCatalog().options.set(LANGUAGES);
+        store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+        store.toggle('java', true);
+        store.toggle('angular', true);
+        fixture.detectChanges();
+        expect(elementOf(fixture).querySelector('generic-callout')).toBeNull();
+
+        store.challengeType.set('CODE_COMPLETION');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(store.selection()).toEqual(['java']);
+        expect(elementOf(fixture).querySelector('generic-callout')?.textContent).toContain(
+          'Se quitó Angular',
+        );
+      });
     });
 
     it('does not fall back to a language of its own when the catalog is empty', () => {

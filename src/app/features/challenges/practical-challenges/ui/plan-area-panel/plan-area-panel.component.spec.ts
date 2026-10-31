@@ -70,9 +70,30 @@ describe('PlanAreaPanelComponent', () => {
     const view = root(render('correctness'));
 
     expect(view.querySelector('.head .desc')).toBeNull();
-    expect(view.querySelector('generic-disclosure')?.textContent).toContain(
-      'Qué tanto pesa que la solución pase las pruebas.',
+    expect(view.querySelector('generic-disclosure app-dimension-explanation')).not.toBeNull();
+  });
+
+  it('explains the area in a lead, three points and an example, with no hint labels', () => {
+    const view = root(render('correctness'));
+    const explanation = view.querySelector('app-dimension-explanation');
+
+    expect(explanation?.querySelector('.lead')?.textContent).toContain('pruebas automáticas');
+    expect(explanation?.querySelectorAll('.points li').length).toBe(3);
+    expect(explanation?.querySelector('.points')?.textContent).toContain(
+      'cuenta cuántas finalizan correctamente',
     );
+    expect(explanation?.querySelector('.example')?.textContent).toContain('Ejemplo');
+    expect(explanation?.querySelector('.example')?.textContent).toContain(
+      'seis de cada diez puntos',
+    );
+  });
+
+  it('leaves the explanation out for an area the language cannot weigh', () => {
+    const view = root(render('complexity', { applicable: false }));
+    const explanation = view.querySelector('app-dimension-explanation')?.textContent ?? '';
+
+    expect(explanation).not.toContain('Cómo se mide');
+    expect(explanation).toContain('Este lenguaje no evalúa esta dimensión');
   });
 
   it('style lists its criteria in place and reports a new choice', () => {
@@ -107,8 +128,10 @@ describe('PlanAreaPanelComponent', () => {
 
     expect(view.querySelector('app-rubric-criteria-panel')).not.toBeNull();
     expect(view.textContent).toContain('1 de 2 criterios activos');
-    const disclosures = view.querySelectorAll('.panel > generic-disclosure');
-    expect(disclosures[0]?.querySelector('p.line')).toBeNull();
+    // The area is explained above the panel: what it weighs, how it is measured and an example.
+    expect(view.querySelector('app-dimension-explanation')?.textContent).toContain(
+      'catálogo institucional',
+    );
     expect(view.querySelector('.criteria-policy')).not.toBeNull();
   });
 

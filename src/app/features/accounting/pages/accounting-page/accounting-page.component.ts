@@ -60,6 +60,8 @@ import type {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
+import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { courseSwitcherNames } from './course-switcher-names';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
@@ -75,8 +77,10 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import {
   CourseSwitcherComponent,
   SwitchableCourse,
@@ -90,6 +94,17 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
  * `truncatedAt` tell the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
+
+/**
+ * XP movements requested in one page: the most Roadmap serves (it clamps a larger size). Its
+ * history takes no time window, so the whole page is read and narrowed to the period here; when
+ * it holds more, `truncatedAt` says the totals are partial, as it does for the two ledgers.
+ */
+const XP_PAGE_SIZE = 200;
+
+/** Session storage entry of the last course seen on the page (see `selected`). */
+const COURSE_STORAGE_FEATURE = 'accounting';
+const COURSE_STORAGE_KEY = 'course';
 
 /** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
 const RECENT_COUNT = 5;
@@ -170,11 +185,13 @@ export class AccountingPageComponent {
   private readonly api = inject(AccountingApiService);
   private readonly movementItems = inject(MovementItemService);
   private readonly movementChallenges = inject(MovementChallengeService);
+  private readonly roadmapXp = inject(RoadmapXpApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
+  private readonly storage = inject(OrganizationScopedStorageService);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -238,6 +255,13 @@ export class AccountingPageComponent {
     // The effects run after construction, once the errors below are defined.
     effect(() => this.logLoadError('courses', this.coursesError()));
     effect(() => this.logLoadError('course', this.courseError()));
+    // Coming back without `?course=` (the menu, a reload of the bare page) reopens this course.
+    effect(() => {
+      const courseId = this.courseId();
+      if (!courseId) return;
+      this.rememberedCourse.set(courseId);
+      this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
+    });
 
     // One page draws the three views, so the window keeps the scroll of the view left behind
     // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
@@ -330,10 +354,25 @@ export class AccountingPageComponent {
     { initialValue: null },
   );
 
-  /** The course named by the URL, or the first one while none is named (or it disappeared). */
+  /**
+   * Course last seen on this page in the tab, kept per organization and account. A signal, not a
+   * one-time read: the menu link to the bare page reuses this component.
+   */
+  private readonly rememberedCourse = signal(
+    this.storage.getSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY),
+  );
+
+  /**
+   * The course named by the URL; without one (or if it disappeared), the one last seen in the tab,
+   * and only then the first one.
+   */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
-    return courses.find(c => c.courseId === this.courseParam()) ?? courses[0];
+    return (
+      courses.find(c => c.courseId === this.courseParam()) ??
+      courses.find(c => c.courseId === this.rememberedCourse()) ??
+      courses[0]
+    );
   });
 
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
@@ -421,14 +460,42 @@ export class AccountingPageComponent {
   private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
 
   /**
+   * The own XP movements, from Roadmap. Its history takes no period, so the whole page is read
+   * once per course and narrowed here. A failure leaves the XP out of the list instead of breaking
+   * it: the two ledgers are Accounting's.
+   */
+  private readonly xpResource = this.roadmapXp.myXpHistoryResource(() => {
+    const courseId = this.courseId();
+    return courseId ? { courseId, size: XP_PAGE_SIZE } : undefined;
+  });
+
+  /** XP movements of the period: Roadmap cannot narrow them, so the window is applied here. */
+  private readonly xpMovements = computed((): readonly BackendXpMovement[] => {
+    const window = this.movementsWindow();
+    // `valueOr`, not `value()`: a failed read would throw here and take the ledgers down with it.
+    const rows = valueOr(this.xpResource, undefined)?.data ?? [];
+    if (!window) {
+      return [];
+    }
+    // A fixed period is open-ended ("from" alone); only a custom range closes it with a "to".
+    const from = Date.parse(window.from);
+    const to = 'to' in window ? Date.parse(window.to) : undefined;
+    return rows.filter(entry => {
+      const at = Date.parse(entry.recordedAt);
+      return !Number.isNaN(at) && at >= from && (to === undefined || at < to);
+    });
+  });
+
+  /**
    * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
-   * keep the attempt id and no name. Its failure answers an empty page, so the movements keep
-   * the name of their kind.
+   * and the XP history keep the attempt id and no name. Its failure answers an empty page, so the
+   * movements keep the name of their kind.
    */
   private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
     hasChallengeMovements(
-      this.coinsResource.value()?.content ?? [],
-      this.livesResource.value()?.content ?? [],
+      valueOr(this.coinsResource, undefined)?.content ?? [],
+      valueOr(this.livesResource, undefined)?.content ?? [],
+      this.xpMovements(),
     ),
   );
   private readonly challengeTitles = computed(() =>
@@ -437,10 +504,11 @@ export class AccountingPageComponent {
 
   protected readonly movements = computed(() =>
     toWalletMovements(
-      this.coinsResource.value()?.content ?? [],
-      this.livesResource.value()?.content ?? [],
+      valueOr(this.coinsResource, undefined)?.content ?? [],
+      valueOr(this.livesResource, undefined)?.content ?? [],
       (key, params) => this.label(key, params),
       this.challengeTitles(),
+      this.xpMovements(),
     ),
   );
   /** Movements of the full list: every one, or only the auctions won. */
@@ -460,22 +528,35 @@ export class AccountingPageComponent {
         month: 'short',
         hour: '2-digit',
         minute: '2-digit',
+        // A 24-hour clock in every language: no AM/PM anywhere in the app.
+        hour12: false,
       }),
   );
 
-  /** The count received when either ledger was cut, so the list states how many were shown. */
+  /**
+   * The count received when a ledger or the XP history was cut, so the list states how many were
+   * shown. The XP page says its total in the envelope instead of a `totalElements`.
+   */
   protected readonly truncatedAt = computed(() => {
-    const coins = this.coinsResource.value();
-    const lives = this.livesResource.value();
+    const coins = valueOr(this.coinsResource, undefined);
+    const lives = valueOr(this.livesResource, undefined);
+    const xp = valueOr(this.xpResource, undefined);
+    const xpCut = xp && xp.pagination.totalItems > xp.data.length ? xp.data.length : 0;
     const cuts = [
       isCut(coins) ? coins!.content.length : 0,
       isCut(lives) ? lives!.content.length : 0,
+      xpCut,
     ].filter(len => len > 0);
     return cuts.length > 0 ? Math.max(...cuts) : null;
   });
+  /** The XP is not waited for: it loads beside the ledgers and the list grows when it lands. */
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
   );
+  /**
+   * Only the two ledgers can break the list. A failed XP read is not an error of this screen:
+   * Roadmap owns the XP and the wallet keeps working without it.
+   */
   protected readonly movementsError = computed(
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
   );
@@ -541,6 +622,10 @@ export class AccountingPageComponent {
 
   /** Unit written after the amount of a movement, in singular or plural. */
   protected movementUnit(movement: WalletMovement): string {
+    // XP is XP, one or many; the other two have a singular and a plural.
+    if (movement.resource === 'xp') {
+      return this.label('accounting.movements.units.xp');
+    }
     const one = Math.abs(movement.amount) === 1;
     const unit = movement.resource === 'lives' ? 'life' : 'coin';
     return this.label(`accounting.movements.units.${unit}${one ? 'One' : 'Other'}`);
@@ -556,7 +641,7 @@ export class AccountingPageComponent {
   protected goToMarket(): void {
     const courseId = this.courseId();
     if (courseId) {
-      void this.router.navigate(['/marketplace/course', courseId]);
+      void this.router.navigate(['/courses', courseId, 'market']);
     }
   }
 

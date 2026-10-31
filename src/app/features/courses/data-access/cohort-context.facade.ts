@@ -54,6 +54,14 @@ export class CohortContextFacade {
   /** Error message if the last custom invitation code request failed. */
   readonly saveCodeError = signal<string>('');
 
+  /** Reactive counter incremented when participants/professors are mutated to notify views. */
+  readonly participantsRefreshTrigger = signal<number>(0);
+
+  /** Notifies all views (such as participants tab) to reload their participants list. */
+  notifyParticipantsChanged(): void {
+    this.participantsRefreshTrigger.update(count => count + 1);
+  }
+
   /** Whether a cohort is currently loaded in context. */
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
@@ -192,6 +200,11 @@ export class CohortContextFacade {
    * both travel with the AI flag.
    */
   applyConfiguration(updated: CourseCohortDetail): void {
+    if (this.inFlightCohortId === updated.id) {
+      this.cancelLoad();
+      this.inFlightCohortId = null;
+      this.isLoading.set(false);
+    }
     this.cohort.update(current =>
       current?.id === updated.id
         ? {
@@ -216,6 +229,36 @@ export class CohortContextFacade {
     if (currentId) {
       this.loadCohort(currentId, true);
     }
+  }
+
+  /**
+   * Silently refreshes the currently active cohort without side effects on error or isLoading.
+   * If retrieval fails, the existing cohort is preserved and error/isLoading are untouched.
+   */
+  refresh(): void {
+    const currentId = this.cohort()?.id;
+    if (!currentId) {
+      return;
+    }
+
+    this.cancelLoad();
+    this.inFlightCohortId = currentId;
+
+    this.loadSubscription = this.coursesService
+      .getCohortById(currentId, { quiet: true })
+      .pipe(
+        tap(detail => {
+          this.cohort.set(detail);
+        }),
+        catchError(() => of(null)),
+        finalize(() => {
+          if (this.inFlightCohortId === currentId) {
+            this.inFlightCohortId = null;
+          }
+          this.loadSubscription = null;
+        }),
+      )
+      .subscribe();
   }
 
   /** Clears the active cohort context. */

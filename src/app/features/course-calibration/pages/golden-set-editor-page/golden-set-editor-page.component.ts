@@ -45,7 +45,7 @@ import { GoldenSetRunsPanelComponent } from '../golden-set-runs-panel/golden-set
 import { GoldenSetVersionView } from './golden-set-version-view';
 
 /**
- * Golden Set editor (`/courses/:cohortId/settings/calibration/golden-sets/:versionId`).
+ * Golden Set editor (`/courses/:cohortId/ai-consumption/calibration/golden-sets/:versionId`).
  *
  * Lists the version's cases with whether each one has every human score, and lets the teacher add,
  * edit or remove cases while it is a draft. Publishing needs 3 to 5 complete cases; a published
@@ -109,14 +109,14 @@ export class GoldenSetEditorPageComponent extends GoldenSetVersionView {
   private readonly nextKeys = new IdempotencyKeys();
 
   readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=golden-set`,
+    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration?tab=golden-set`,
   );
 
   /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
   readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
   readonly casesBase = computed(
     () =>
-      `/courses/${this.courseId() ?? ''}/settings/calibration/golden-sets/${this.versionId()}/cases`,
+      `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/golden-sets/${this.versionId()}/cases`,
   );
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.facade.canWrite() && this.state() === 'PUBLISHED');
@@ -270,7 +270,7 @@ export class GoldenSetEditorPageComponent extends GoldenSetVersionView {
           void this.router.navigate([
             '/courses',
             courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'golden-sets',
             created.id,
