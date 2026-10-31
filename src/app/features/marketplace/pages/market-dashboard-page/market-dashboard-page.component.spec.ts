@@ -420,7 +420,7 @@ describe('MarketDashboardPageComponent', () => {
     expect(element().querySelectorAll('[role="status"]').length).toBe(1);
   });
 
-  it('reads a zoneless auction deadline as UTC and falls back to the template id', () => {
+  it('reads a zoneless auction deadline as UTC and names a blank lot by its fallback label', () => {
     const utc = (offsetMs: number): string =>
       new Date(Date.now() + offsetMs).toISOString().slice(0, 19);
     const hour = 3_600_000;
@@ -432,7 +432,22 @@ describe('MarketDashboardPageComponent', () => {
     fixture.detectChanges();
 
     const [auction] = Array.from(element().querySelectorAll('app-market-section-card'));
-    expect(auction.querySelector('.featured-name')?.textContent?.trim()).toBe('tpl-1');
+    expect(auction.querySelector('.featured-name')?.textContent?.trim()).toBe('Lote sin nombre');
+  });
+
+  it('never shows the template id for a whitespace-only lot name', () => {
+    auctionsValue.set([
+      {
+        id: 'blank',
+        status: 'OPEN',
+        endsAt: '2099-01-01T12:00:00',
+        lot: { name: '   ', templateId: 'tpl-1', itemType: 'SHIELD' },
+      },
+    ] as StudentAuctionItem[]);
+    fixture.detectChanges();
+
+    const [auction] = Array.from(element().querySelectorAll('app-market-section-card'));
+    expect(auction.querySelector('.featured-name')?.textContent?.trim()).toBe('Escudo');
   });
 
   it('shows the resources bar with the lives, shields and items values', () => {

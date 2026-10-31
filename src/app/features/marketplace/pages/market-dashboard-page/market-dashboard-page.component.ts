@@ -22,7 +22,7 @@ import {
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChestStudentService } from '../../data-access/chest-student.service';
-import { auctionItemKind } from '../../data-access/auction-manage-view';
+import { auctionItemKind, auctionLotName } from '../../data-access/auction-manage-view';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
@@ -218,10 +218,9 @@ export class MarketDashboardPageComponent {
     const next = (this.auctions.value() ?? [])
       .filter(a => a.status === 'OPEN' && endsAt(a) > now)
       .sort((a, b) => endsAt(a) - endsAt(b))[0];
-    // An empty name (not just a missing one) falls back to the template id.
-    const name = [next?.lot?.name, next?.lot?.templateId].find(Boolean);
-    if (!next || !name) return null;
+    if (!next) return null;
     const { lot } = next;
+    const name = auctionLotName(this.i18n, lot);
     const icon = itemIconOf(lot?.itemType, lot, lot?.configuration);
     // The best bid is hidden in a blind auction or phase: then the starting amount is shown.
     const bid =
