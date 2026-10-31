@@ -32074,5 +32074,21 @@
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
       "action": "Retest attempts"
     }
+  },
+  "gitLocalClone": {
+    "title": "Clone on my PC",
+    "deviceLabel": "Device name",
+    "platform": "Operating system",
+    "generate": "Generate command",
+    "generating": "Generating…",
+    "copy": "Copy command",
+    "commandLabel": "Command to copy",
+    "noCommand": "No command is available yet.",
+    "expires": "Expires: {{ expiresAt }}",
+    "error": "Could not generate the command",
+    "tabs": {
+      "short": "Quick command",
+      "long": "Full command"
+    }
   }
 }

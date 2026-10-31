@@ -32074,5 +32074,21 @@
       "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
       "action": "Reavaliar tentativas"
     }
+  },
+  "gitLocalClone": {
+    "title": "Clonar no meu PC",
+    "deviceLabel": "Nome do dispositivo",
+    "platform": "Sistema operacional",
+    "generate": "Gerar comando",
+    "generating": "Gerando…",
+    "copy": "Copiar comando",
+    "commandLabel": "Comando para copiar",
+    "noCommand": "Nenhum comando disponível ainda.",
+    "expires": "Expira: {{ expiresAt }}",
+    "error": "Não foi possível gerar o comando",
+    "tabs": {
+      "short": "Comando rápido",
+      "long": "Comando completo"
+    }
   }
 }
