@@ -63,7 +63,14 @@ describe('ADMIN course budget workflow', () => {
         provideHttpClientTesting(),
         provideFakeI18n(),
         provideRouter([]),
-        { provide: PermissionsService, useValue: { can: () => allowed() } },
+        {
+          provide: PermissionsService,
+          // Only the course budget capability opens the editor, never another admin one.
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'manageCourseAiBudget' && allowed(),
+          },
+        },
         { provide: ToastService, useValue: toast },
         {
           provide: ActivatedRoute,

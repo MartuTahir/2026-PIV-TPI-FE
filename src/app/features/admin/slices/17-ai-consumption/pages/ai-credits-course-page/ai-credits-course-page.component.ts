@@ -230,7 +230,7 @@ export class AiCreditsCoursePageComponent {
     () =>
       this.budgetBusy() ||
       ['confirming', 'uncertain'].includes(this.budgetPhase()) ||
-      !this.permissions.can('editGlobalConfig'),
+      !this.permissions.can('manageCourseAiBudget'),
   );
   readonly budgetCourseLabel = computed(() => {
     this.i18n.lang();
@@ -241,7 +241,7 @@ export class AiCreditsCoursePageComponent {
   });
   readonly budgetWritable = computed(
     () =>
-      this.permissions.can('editGlobalConfig') &&
+      this.permissions.can('manageCourseAiBudget') &&
       !!this.budgetCourseLabel() &&
       this.catalog.state() === 'ready',
   );
