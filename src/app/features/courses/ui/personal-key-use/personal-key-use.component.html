@@ -24,14 +24,13 @@
 
   @if (keysFailed()) {
     <generic-callout
-      role="alert"
       tone="danger"
       density="compact"
       [title]="'courses.aiSettings.personal.keysLoadError' | t"
     >
       <p>{{ 'courses.aiSettings.personal.keysLoadErrorBody' | t }}</p>
       <generic-button action variant="ghost" size="sm" (click)="retryKeys.emit()">
-        {{ 'admin.llm.common.retry' | t }}
+        {{ 'common.actions.retry' | t }}
       </generic-button>
     </generic-callout>
   } @else if (!hasKeys()) {

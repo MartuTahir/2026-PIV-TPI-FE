@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { CommunityFeedStore } from './community-feed.store';
 import { ToastService } from '../../../core/services/toast.service';
@@ -144,7 +145,7 @@ describe('CommunityFeedStore', () => {
       expect(params.get('forum_id')).toBe(FORUM);
       expect(params.get('tab')).toBe('recent');
       expect(params.get('page')).toBe('0');
-      expect(params.get('size')).toBe('20');
+      expect(params.get('size')).toBe('12');
       expect(params.has('q')).toBe(false);
       expect(params.has('tag')).toBe(false);
     });
@@ -173,6 +174,12 @@ describe('CommunityFeedStore', () => {
   });
 
   describe('failure', () => {
+    it('leaves the list failure to the feed', async () => {
+      await createStore();
+
+      expect(feedRequest().request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
     it('a failed request leaves no cards and no total instead of breaking the page', async () => {
       const store = await createStore();
 

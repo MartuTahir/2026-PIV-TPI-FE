@@ -8,8 +8,8 @@
           (itemClick)="openCurrent()"
         />
       }
-      @if (historyResource.value(); as historyPage) {
-        @for (entry of historyPage.content; track entry.versionCode) {
+      @if (historyPage(); as retired) {
+        @for (entry of retired.content; track entry.versionCode) {
           <generic-list-item
             [title]="'termsHistory.entryTitle' | t: { version: entry.versionCode }"
             [clickable]="true"
@@ -21,11 +21,16 @@
     @if (historyResource.isLoading()) {
       <generic-spinner size="sm" [label]="'termsHistory.loading' | t" />
     } @else if (historyResource.error()) {
-      <generic-callout tone="danger">{{ 'termsHistory.loadError' | t }}</generic-callout>
-    } @else if (historyResource.value(); as historyPage) {
-      @if (historyPage.content.length === 0 && !currentTerms.value()) {
+      <generic-callout tone="danger">
+        {{ 'termsHistory.loadError' | t }}
+        <generic-button action variant="ghost" size="sm" (click)="historyResource.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (historyPage(); as retired) {
+      @if (retired.content.length === 0 && !currentTerms.value()) {
         <generic-empty-state [description]="'termsHistory.empty' | t" />
-      } @else if (historyPage.totalElements > pageSize) {
+      } @else if (retired.totalElements > pageSize) {
         <generic-pagination
           [navLabel]="'kit.pagination.nav' | t"
           [previousLabel]="'kit.pagination.previous' | t"
@@ -36,7 +41,7 @@
           appAnnouncePagination
           [page]="page()"
           (pageChange)="page.set($event)"
-          [total]="historyPage.totalElements"
+          [total]="retired.totalElements"
           [pageSize]="pageSize"
           [pageSizeOptions]="[]"
           [noun]="'termsHistory.noun' | t"
@@ -45,8 +50,8 @@
               | t
                 : {
                     from: rangeFrom(),
-                    to: rangeTo(historyPage.totalElements),
-                    total: historyPage.totalElements,
+                    to: rangeTo(retired.totalElements),
+                    total: retired.totalElements,
                   }
           "
         />
@@ -78,7 +83,7 @@
       (closed)="closeCurrent()"
     >
       <p class="change-summary">{{ current.changeSummary }}</p>
-      <app-terms-section-change [role]="role()" [from]="previousResource.value()" [to]="current" />
+      <app-terms-section-change [role]="role()" [from]="previousDoc()" [to]="current" />
       <div class="terms-text">{{ current.sections[role()] }}</div>
       <div footer class="actions">
         @if (acceptable()) {
@@ -122,7 +127,12 @@
     @if (versionResource.isLoading()) {
       <generic-spinner size="sm" [label]="'termsHistory.loading' | t" />
     } @else if (versionResource.error()) {
-      <generic-callout tone="danger">{{ 'termsHistory.loadError' | t }}</generic-callout>
+      <generic-callout tone="danger">
+        {{ 'termsHistory.loadError' | t }}
+        <generic-button action variant="ghost" size="sm" (click)="versionResource.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else if (versionResource.value(); as full) {
       <p class="change-summary">{{ full.changeSummary }}</p>
       <div class="terms-text">{{ full.sections[role()] }}</div>

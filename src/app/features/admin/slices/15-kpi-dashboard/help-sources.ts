@@ -24,6 +24,10 @@ const KPI_FORMAT = '2026-PIV-TPI-FE@2bbec9659:src/app/features/admin/utils/kpi-f
 /** The definitions were written and approved by the owner of the screen. */
 const OWNER = 'defined by Joaquín Cortez (Group 06, Backoffice), 2026-10-21, revised 2026-10-22';
 
+/** The anonymity wording of the third step replaced the notice that sat above the cards. */
+const ANONYMITY_OWNER =
+  'anonymity wording defined by Damián Baigorria (Group 06, Backoffice), 2026-10-28';
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
@@ -34,12 +38,13 @@ export const KPI_DASHBOARD_HELP_SOURCES: Readonly<
   Record<keyof typeof KPI_DASHBOARD_HELP_TOPICS, HelpSources>
 > = {
   satisfactionKpis: [
-    `${CSAT_DOC} (L58-71, L94-104, L124, L135-137)`,
+    `${CSAT_DOC} (L13-17, L23-31, L58-71, L94-104, L124, L135-137)`,
     `${PAR18_SEED} (L37)`,
     `${PLATFORM_AGGREGATOR} (L19-23, L41-44)`,
     `${PAGE_HTML} (L134-152)`,
     `${KPI_FORMAT} (L1-12)`,
     OWNER,
+    ANONYMITY_OWNER,
   ],
   starDistribution: [`${CSAT_DOC} (L104)`, `${PAGE_HTML} (L155-176)`, OWNER],
 };

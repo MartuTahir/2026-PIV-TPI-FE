@@ -7,6 +7,7 @@ const KEYS = 'admin.alerts.alertDescription';
 
 const MANUAL_RESOLUTION_SPLIT = /\s*\|\s*Alert resolved manually by administrator/i;
 const MANUAL_RESOLUTION_STANDALONE = /^Alert resolved manually by administrator$/i;
+// i18n-exempt: a legacy backend sentence matched to show its translation, never shown as is.
 const KNOWN_SPANISH_BREACH_DETAILS = new Set(['la tasa de reprobación superó el límite fijado.']);
 const RESTORED_PATTERN =
   /restored to acceptable boundaries\s*\(\s*min:\s*([^,]+),\s*max:\s*([^)]+)\)/i;

@@ -173,7 +173,7 @@
       (pageChange)="onPageChange($event)"
       [pageSize]="query().size"
       (pageSizeChange)="pageSizeChange.emit($event)"
-      [pageSizeOptions]="pageSizes"
+      [pageSizeOptions]="[]"
       [total]="total()"
       [summaryText]="'community.feed.summary' | t: range()"
       [noun]="'community.feed.noun' | t"

@@ -15,6 +15,7 @@ interface FakeResource<T> {
   hasValue(): boolean;
   reload: ReturnType<typeof vi.fn>;
   set(value: T | undefined): void;
+  update(fn: (current: T | undefined) => T | undefined): void;
 }
 
 /**
@@ -35,6 +36,7 @@ function fakeResource<T>(initial?: T): FakeResource<T> {
     hasValue: () => error() === undefined && value() !== undefined,
     reload: vi.fn(),
     set: next => value.set(next),
+    update: fn => value.update(fn),
   };
 }
 
@@ -221,6 +223,97 @@ describe('ModerationQueueStore', () => {
       pageResource.set(page([report('report-1')], 21));
       TestBed.tick();
       expect(store.page()).toBe(2);
+    });
+  });
+
+  describe('applyDecision', () => {
+    const withTarget = (
+      id: string,
+      targetId: string,
+      status: ReportItem['status'] = 'PENDING',
+    ): ReportItem => ({ ...report(id, status), targetId });
+
+    const open = (items: ReportItem[], total: number, pageIndex = 0): ModerationQueueStore => {
+      pageResource = fakeResource<ReportPage>(page(items, total));
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      if (pageIndex > 0) store.selectPage(pageIndex);
+      return store;
+    };
+
+    const siblings = (): ReportItem[] => [
+      withTarget('r1', 'target-a'),
+      withTarget('r2', 'target-a'),
+      withTarget('r3', 'target-b'),
+    ];
+
+    it('removes the decided report without requesting the page again', () => {
+      const [r1, r2, r3] = siblings();
+      const store = open([r1, r2, r3], 5);
+
+      store.applyDecision(r3, 'RESOLVED', true);
+
+      expect(store.reports().map(item => item.id)).toEqual(['r1', 'r2']);
+      expect(store.total()).toBe(4);
+      expect(pageResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('removes the other pending reports of the same target', () => {
+      const [r1, r2, r3] = siblings();
+      const store = open([r1, r2, r3], 3);
+
+      store.applyDecision(r1, 'RESOLVED', true);
+
+      expect(store.reports().map(item => item.id)).toEqual(['r3']);
+      expect(store.total()).toBe(1);
+    });
+
+    it('only patches the hidden flag when the report stays in the current tab', () => {
+      const x = withTarget('x', 'target-a', 'RESOLVED');
+      const y = withTarget('y', 'target-a', 'RESOLVED');
+      const z = withTarget('z', 'target-b', 'RESOLVED');
+      const store = open([x, y, z], 3);
+      store.selectStatus('RESOLVED');
+
+      store.applyDecision(x, 'RESOLVED', false);
+
+      expect(store.reports().map(item => item.id)).toEqual(['x', 'y', 'z']);
+      expect(store.reports().map(item => item.targetHidden)).toEqual([false, false, true]);
+      expect(store.total()).toBe(3);
+    });
+
+    it('does nothing while the page has no value', () => {
+      const store = open([], 0);
+      pageResource.set(undefined);
+
+      store.applyDecision(report('r1'), 'RESOLVED', true);
+
+      expect(store.reports()).toEqual([]);
+      expect(pageResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('reloads when the first page empties but reports remain', () => {
+      const only = withTarget('r1', 'target-a');
+      const store = open([only], 11);
+
+      store.applyDecision(only, 'RESOLVED', true);
+      TestBed.tick();
+
+      expect(store.total()).toBe(10);
+      expect(store.page()).toBe(0);
+      expect(pageResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets the page effect move back instead of reloading', () => {
+      const only = withTarget('r1', 'target-a');
+      const store = open([only], 11, 1);
+
+      store.applyDecision(only, 'RESOLVED', true);
+      TestBed.tick();
+
+      expect(pageResource.reload).not.toHaveBeenCalled();
+      expect(store.page()).toBe(0);
     });
   });
 

@@ -7,12 +7,12 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -42,6 +42,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunitySideStore } from '../../data-access/community-side.store';
@@ -155,6 +156,7 @@ export class CommunityPageComponent {
   readonly side = inject(CommunitySideStore);
   readonly discovery = inject(CommunityDiscoveryStore);
   private readonly communityService = inject(CommunityService);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
@@ -265,12 +267,7 @@ export class CommunityPageComponent {
   readonly status = computed(() => statusOfQuery(this.feed.query()));
 
   /** The viewer's recent searches in this community, newest first (kept in this browser only). */
-  readonly recentSearches = signal<string[]>([]);
-
-  private readonly restoreRecentSearches = effect(() => {
-    const cohortId = this.cohortId();
-    untracked(() => this.recentSearches.set(loadRecentSearches(cohortId)));
-  });
+  readonly recentSearches = linkedSignal(() => loadRecentSearches(this.cohortId()));
 
   /** A search that reached the URL is worth remembering; typing that never settles is not. */
   private readonly rememberSearch = effect(() => {
@@ -617,11 +614,11 @@ export class CommunityPageComponent {
     this.requestCloseQuestionDrawer();
   }
 
-  /** The editor already toasts; the list and the discovery sections reload to show the new post. */
+  /** The editor already toasts; only the visible view reloads and the URL stays. */
   onQuestionPublished(): void {
     this.isQuestionDrawerOpen.set(false);
-    this.feed.reload();
-    this.discovery.reloadAll();
+    if (this.feed.isDiscovery()) this.discovery.reloadAll();
+    else this.feed.reload();
   }
 
   /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */
@@ -636,24 +633,7 @@ export class CommunityPageComponent {
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
-
-    this.store.setLoading(true);
-    this.store.setError(null);
-
-    this.communityService.loadCohortData(cohortId).subscribe({
-      next: data => {
-        this.store.applyCohortData(data, this.forumParam());
-        this.store.setLoading(false);
-      },
-      error: (err: unknown) => {
-        this.store.setLoading(false);
-        if (err instanceof HttpErrorResponse && err.status === 403) {
-          void this.router.navigate(['/courses', cohortId, 'community', 'access-denied']);
-        } else {
-          this.store.setError('community.errorState');
-        }
-      },
-    });
+    this.cohortLoader.retry(cohortId, this.forumParam());
   }
 
   private changeArchivedState(forum: Forum, isArchived: boolean): void {

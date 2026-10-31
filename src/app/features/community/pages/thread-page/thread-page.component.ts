@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,6 +14,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
@@ -34,35 +36,32 @@ import {
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { addedAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { ThreadAttachmentsCoordinator } from '../../data-access/thread-attachments';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
-  classifyAttachmentUploadError,
   communityAttachmentContentType,
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
-  AGENT_NOTE_STATUSES,
   AgentNote,
   PostAttachment,
-  FeedItem,
   PostComment,
   PostDetail,
   PostStatus,
   ThreadAnswer,
-  UpdateAnswerRequest,
   VoteValue,
-  getAttachmentDisplayName,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { feedContextParams } from '../../data-access/feed-filters';
@@ -80,9 +79,11 @@ import {
   canEditPost,
   canReport,
 } from '../../data-access/thread-permissions';
-import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moderation';
+import { acceptsAnswers } from '../../data-access/post-moderation';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
-import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
+import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thread-agent';
+import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
+import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
@@ -104,8 +105,12 @@ import { tagTone } from '../../ui/community-post-card/community-post-card.compon
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 
-/** Most reads while waiting for the agent: two minutes at the default poll interval. */
-export const AGENT_MAX_CHECKS = 24;
+/** Status the backend always leaves after these actions; UNLOCK restores a previous one, so it refreshes. */
+const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>> = {
+  CLOSE: 'CLOSED',
+  REOPEN: 'OPEN',
+  LOCK: 'LOCKED',
+};
 
 /**
  * Container page displaying a complete community question thread,
@@ -114,6 +119,12 @@ export const AGENT_MAX_CHECKS = 24;
 @Component({
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    ThreadAttachmentsCoordinator,
+    ThreadReactionsCoordinator,
+    ThreadAgentCoordinator,
+    ThreadModerationCoordinator,
+  ],
   imports: [
     AppDateTimePipe,
     RouterLink,
@@ -150,6 +161,7 @@ export const AGENT_MAX_CHECKS = 24;
 })
 export class ThreadPageComponent implements OnInit {
   readonly store = inject(CommunityStore);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly communityService = inject(CommunityService);
   private readonly cohortChallenges = inject(CohortChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -159,8 +171,8 @@ export class ThreadPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly titleService = inject(Title);
   private readonly injector = inject(Injector);
-  private readonly logger = inject(LoggerService);
 
   readonly helpTopics = COMMUNITY_HELP_TOPICS;
 
@@ -201,20 +213,25 @@ export class ThreadPageComponent implements OnInit {
   /** Ordered list of answers for the thread. */
   readonly answers = signal<ThreadAnswer[]>([]);
 
+  /** Visible answers that have not been deleted. */
+  readonly visibleAnswers = computed(() => this.answers().filter(a => !a.isDeleted));
+
   /** Map of preview URLs for attachments, keeping view-state out of the domain model. */
   /** Kit tone of a tag, the same one the feed cards give it. */
   readonly tagTone = tagTone;
 
+  readonly attachments = inject(ThreadAttachmentsCoordinator);
+
   /** Signed download URLs already obtained, keyed by attachment id, reused by «Descargar». */
-  readonly attachmentUrls = signal<Map<string, string>>(new Map());
+  readonly attachmentUrls = this.attachments.attachmentUrls;
 
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
-  readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
+  readonly attachmentUploads = this.attachments.attachmentUploads;
+  readonly answerAttachmentUploads = signal<AttachmentUploadItem[]>([]);
+  private nextAttachmentUploadId = 0;
 
   /** Prevents concurrent upload batches from starting in the same thread. */
-  readonly isUploadingAttachments = signal(false);
-
-  private nextAttachmentUploadId = 0;
+  readonly isUploadingAttachments = this.attachments.isUploadingAttachments;
   private readonly pageToastIds = new Set<string>();
 
   /** Loading state flag for initial thread load. */
@@ -238,54 +255,65 @@ export class ThreadPageComponent implements OnInit {
     return cause ? `community.errorState.${cause}` : 'community.errorState';
   });
 
+  readonly reactions = inject(ThreadReactionsCoordinator);
+
   /** Double-click guard for accepting an answer. */
-  readonly isAcceptingAnswer = signal(false);
+  readonly isAcceptingAnswer = this.reactions.isAcceptingAnswer;
 
   /** Bound value for the new answer textarea. Backed by a signal for zoneless support. */
   readonly answerText = signal('');
 
+  readonly agent = inject(ThreadAgentCoordinator);
+
   /** Notes of the course @agente in the thread, under the post or the answer that asked. */
-  readonly agentNotes = computed(() =>
-    (this.post()?.agentNotes ?? []).filter(note => !note.isHidden),
-  );
+  readonly agentNotes = computed(() => this.agent.filterVisibleNotes(this.post()?.agentNotes));
 
   /** Notes of the agent that answer the post itself or its comments. */
-  readonly postAgentNotes = computed(() => this.agentNotes().filter(note => !note.answerId));
+  readonly postAgentNotes = computed(() => this.agent.postAgentNotes(this.post()?.agentNotes));
 
   /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
-  readonly canMentionAgent = computed(() => {
-    const p = this.post();
-    return !!p && p.postType !== 'CHALLENGE_RESOLUTION';
-  });
+  readonly canMentionAgent = computed(
+    () => this.agent.canMentionAgent(this.post()) && this.agentAvailable(),
+  );
 
   /**
    * What the one live region of the page says about the agent: that it is writing, that its note
    * arrived or why it did not answer. The notes themselves are not live regions, so a long answer
    * is never read out whole.
    */
-  readonly agentAnnouncement = signal('');
+  readonly agentAnnouncement = this.agent.agentAnnouncement;
 
-  /** Reads left while waiting for the agent, so a note that never arrives stops the polling. */
-  private readonly agentChecksLeft = signal(0);
+  /**
+   * The reads ran out with a note still pending: the notes say the agent is taking longer and
+   * offer to keep waiting. The backend fails a note that never gets an answer later on.
+   */
+  readonly agentTimedOut = this.agent.agentTimedOut;
+
+  /**
+   * The reads ran out and the note of a mention never showed up, so there is no note to hang the
+   * "keep waiting" action on: the page offers it by itself.
+   */
+  readonly agentNoteMissing = this.agent.agentNoteMissing;
+
   /** True while the notes are being read again. */
-  private readonly refreshingAgent = signal(false);
-  /** Answer that just mentioned the agent: its note may not exist yet on the first reads. */
-  private expectedAgentTrigger: string | null = null;
+  private readonly refreshingAgent = this.agent.refreshingAgent;
+  /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
+  private readonly waitingForAgent = this.agent.waitingForAgent;
 
   /** Validation error for the new answer textarea. */
   readonly answerError = signal('');
 
   /** Tracks in-flight vote on the main post. */
-  readonly isVotingPost = signal(false);
+  readonly isVotingPost = this.reactions.isVotingPost;
 
   /** Tracks in-flight votes on answers by their ID. */
-  readonly votingAnswerIds = signal<Set<string>>(new Set());
+  readonly votingAnswerIds = this.reactions.votingAnswerIds;
 
   /** Double-click guard for validating the main post. */
-  readonly isValidatingPost = signal(false);
+  readonly isValidatingPost = this.reactions.isValidatingPost;
 
   /** Tracks in-flight validations on answers by their ID. */
-  readonly validatingAnswerIds = signal<Set<string>>(new Set());
+  readonly validatingAnswerIds = this.reactions.validatingAnswerIds;
 
   /** Whether the user has permission to validate content officially in this cohort. */
   readonly canValidateOfficially = computed(() => {
@@ -306,6 +334,11 @@ export class ThreadPageComponent implements OnInit {
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       this.route.snapshot.paramMap.get('cohortId') ??
       '',
+  );
+
+  /** Whether the teacher left the course @agente on, so the thread offers it. */
+  private readonly agentAvailable = inject(AgentAvailabilityService).availability(
+    () => this.cohortId() || undefined,
   );
 
   /** Current post UUID from route params. */
@@ -420,18 +453,19 @@ export class ThreadPageComponent implements OnInit {
     return buildAnswerMenuItems(answer, this.post(), this.viewerContext(), key => this.i18n.t(key));
   }
 
+  readonly moderation = inject(ThreadModerationCoordinator);
   /** ID of answer currently being edited inline, or null. */
-  readonly editingAnswerId = signal<string | null>(null);
+  readonly editingAnswerId = this.moderation.editingAnswerId;
 
   /** Form fields for editing answer. */
-  readonly editAnswerContent = signal('');
-  readonly editAnswerReason = signal('');
+  readonly editAnswerContent = this.moderation.editAnswerContent;
+  readonly editAnswerReason = this.moderation.editAnswerReason;
 
   /** Tracks whether submit was attempted for answer edit form. */
-  readonly editAnswerSubmitted = signal(false);
+  readonly editAnswerSubmitted = this.moderation.editAnswerSubmitted;
 
   /** Whether answer update request is in flight. */
-  readonly isUpdatingAnswer = signal(false);
+  readonly isUpdatingAnswer = this.moderation.isUpdatingAnswer;
 
   /** The answer entity currently being edited. */
   readonly currentEditingAnswer = computed(() => {
@@ -480,19 +514,26 @@ export class ThreadPageComponent implements OnInit {
   });
 
   /** Target being confirmed for deletion. */
-  readonly deleteTarget = signal<{ type: 'post' | 'answer'; id: string } | null>(null);
+  readonly deleteTarget = this.moderation.deleteTarget;
 
   /** Whether the confirm modal is open. */
-  readonly isDeleteConfirmOpen = signal(false);
+  readonly isDeleteConfirmOpen = this.moderation.isDeleteConfirmOpen;
 
   /** ID of the comment whose inline delete confirmation is open (one at a time). */
-  readonly confirmingCommentId = signal('');
+  readonly confirmingCommentId = this.moderation.confirmingCommentId;
 
   /** Failure of the last comment delete attempt, shown in that comment. */
-  readonly commentDeleteFailure = signal<{ commentId: string; message: string } | null>(null);
+  readonly commentDeleteFailure = this.moderation.commentDeleteFailure;
 
   /** Whether deletion request is in flight. */
-  readonly isDeleting = signal(false);
+  readonly isDeleting = this.moderation.isDeleting;
+
+  readonly moderationAction = this.moderation.moderationAction;
+  readonly isModerating = this.moderation.isModerating;
+  readonly moderationErrorKey = this.moderation.moderationErrorKey;
+  readonly duplicateResults = this.moderation.duplicateResults;
+  readonly isSearchingDuplicates = this.moderation.isSearchingDuplicates;
+  readonly duplicateSearchFailed = this.moderation.duplicateSearchFailed;
 
   /** Title of the deletion confirm modal. */
   readonly deleteConfirmTitle = computed(() => {
@@ -524,10 +565,21 @@ export class ThreadPageComponent implements OnInit {
   /** Comments of the question that are still visible. */
   readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
 
+  /** Total count of non-deleted answers. */
+  readonly totalAnswersCount = computed(() => {
+    const p = this.post();
+    const visibleCount = this.visibleAnswers().length;
+    if (!p) return visibleCount;
+    const deletedCount = this.answers().filter(a => a.isDeleted).length;
+    const serverTotal = p.totalAnswers ?? p.answersCount ?? visibleCount;
+    if (visibleCount === 0 && (p.totalPages ?? 1) <= 1) {
+      return 0;
+    }
+    return Math.max(visibleCount, serverTotal - deletedCount);
+  });
+
   /** Size of the conversation: the answers plus the visible comments of the post itself. */
-  readonly conversationSize = computed(
-    () => (this.post()?.totalAnswers ?? 0) + this.postCommentCount(),
-  );
+  readonly conversationSize = computed(() => this.totalAnswersCount() + this.postCommentCount());
 
   /**
    * Whether the viewer can comment the question. Only a locked thread or a read-only community
@@ -562,14 +614,8 @@ export class ThreadPageComponent implements OnInit {
   }
 
   private readonly answerEditTriggers = new Map<string, HTMLElement | null>();
-
   isAnswerEditDirty(): boolean {
-    const answerId = this.editingAnswerId();
-    if (!answerId) return false;
-    const answer = this.answers().find(a => a.id === answerId);
-    if (!answer) return false;
-    const originalContent = answer.contentMarkdown ?? '';
-    return this.editAnswerContent() !== originalContent || this.editAnswerReason().trim() !== '';
+    return this.moderation.isAnswerEditDirty(this.currentEditingAnswer());
   }
 
   private restorePostFocus(): void {
@@ -585,19 +631,12 @@ export class ThreadPageComponent implements OnInit {
   }
 
   startEditAnswer(answer: ThreadAnswer): void {
-    if (this.editingAnswerId() === answer.id) return;
-
-    if (this.isAnswerEditDirty() && this.editingAnswerId() !== answer.id) {
+    const started = this.moderation.startEditAnswer(answer, false, this.isAnswerEditDirty(), () => {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
-      return;
-    }
+    });
+    if (!started) return;
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
-    this.editingAnswerId.set(answer.id);
-    this.editAnswerContent.set(answer.contentMarkdown ?? '');
-    this.editAnswerReason.set('');
-    this.editAnswerSubmitted.set(false);
-
     afterNextRender(
       () => {
         const textarea =
@@ -616,7 +655,7 @@ export class ThreadPageComponent implements OnInit {
 
   cancelEditAnswer(): void {
     const id = this.editingAnswerId();
-    this.editingAnswerId.set(null);
+    this.moderation.cancelEditAnswer();
     if (id) {
       this.restoreAnswerFocus(id);
     }
@@ -638,49 +677,38 @@ export class ThreadPageComponent implements OnInit {
   submitEditAnswer(): void {
     this.editAnswerSubmitted.set(true);
     const issues = this.editAnswerIssues();
-    if (Object.keys(issues).length > 0) {
-      return;
-    }
+    if (Object.keys(issues).length > 0) return;
 
     const answerId = this.editingAnswerId();
     if (!answerId) return;
 
-    this.isUpdatingAnswer.set(true);
-    const request: UpdateAnswerRequest = {
-      contentMarkdown: this.editAnswerContent().trim(),
-    };
-    if (this.isAnswerReasonRequired()) {
-      request.reason = this.editAnswerReason().trim();
-    }
-
-    this.communityService
-      .updateAnswer(answerId, request)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.answers.update(list =>
-            list.map(a => (a.id === answerId ? { ...a, ...updated } : a)),
-          );
-          this.editingAnswerId.set(null);
-          this.isUpdatingAnswer.set(false);
-          this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
-          this.restoreAnswerFocus(answerId);
-        },
-        error: err => {
-          this.isUpdatingAnswer.set(false);
-          this.showPageToast('error', this.resolveEditError(err));
-        },
-      });
+    const previousText = this.answers().find(a => a.id === answerId)?.contentMarkdown ?? '';
+    this.moderation.submitEditAnswer(
+      answerId,
+      this.isAnswerReasonRequired(),
+      updated => {
+        this.answers.update(list => list.map(a => (a.id === answerId ? { ...a, ...updated } : a)));
+        this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
+        this.restoreAnswerFocus(answerId);
+        if (
+          this.canMentionAgent() &&
+          addedAgentMention(previousText, updated.contentMarkdown ?? '')
+        ) {
+          this.waitForAgent(answerId);
+        }
+      },
+      msg => {
+        this.showPageToast('error', msg);
+      },
+    );
   }
 
   requestDeletePost(post: PostDetail): void {
-    this.deleteTarget.set({ type: 'post', id: post.id });
-    this.isDeleteConfirmOpen.set(true);
+    this.moderation.requestDeletePost(post);
   }
 
   requestDeleteAnswer(answer: ThreadAnswer): void {
-    this.deleteTarget.set({ type: 'answer', id: answer.id });
-    this.isDeleteConfirmOpen.set(true);
+    this.moderation.requestDeleteAnswer(answer);
   }
 
   /** Opens the inline confirmation of a comment, closing any other one. */
@@ -727,185 +755,78 @@ export class ThreadPageComponent implements OnInit {
   }
 
   cancelDelete(): void {
-    this.isDeleteConfirmOpen.set(false);
-    this.deleteTarget.set(null);
+    this.moderation.cancelDelete();
   }
 
   confirmDelete(): void {
-    const target = this.deleteTarget();
-    if (!target || this.isDeleting()) return;
-
-    this.isDeleting.set(true);
-
-    if (target.type === 'post') {
-      this.communityService
-        .deletePost(target.id)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => {
-            this.isDeleting.set(false);
-            this.isDeleteConfirmOpen.set(false);
-            this.deleteTarget.set(null);
-            // Untracked toast: it must outlive the thread, which is left for the forum feed.
-            this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
-            void this.router.navigate(['/courses', this.cohortId(), 'community'], {
-              queryParams: { foro: this.post()?.forumId ?? null },
-            });
-          },
-          error: err => {
-            this.isDeleting.set(false);
-            this.showPageToast('error', this.i18n.t(postDeleteErrorKey(err)));
-          },
+    this.moderation.confirmDelete(
+      _id => {
+        // Untracked toast: it must outlive the thread, which is left for the forum feed.
+        this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
+        void this.router.navigate(['/courses', this.cohortId(), 'community'], {
+          queryParams: { foro: this.post()?.forumId ?? null },
         });
-    } else {
-      this.communityService
-        .deleteAnswer(target.id)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => {
-            this.isDeleting.set(false);
-            this.isDeleteConfirmOpen.set(false);
-            this.deleteTarget.set(null);
-            this.answers.update(list =>
-              list.map(a =>
-                a.id === target.id ? { ...a, isDeleted: true, contentMarkdown: null } : a,
-              ),
-            );
-            this.showPageToast(
-              'success',
-              this.i18n.t('community.thread.deleteConfirm.successAnswer'),
-            );
-          },
-          error: err => {
-            this.isDeleting.set(false);
-            this.showPageToast('error', this.i18n.t(postDeleteErrorKey(err)));
-          },
-        });
-    }
+      },
+      id => {
+        this.answers.update(list => list.filter(a => a.id !== id));
+        this.post.update(p =>
+          p
+            ? {
+                ...p,
+                answersCount: Math.max(0, (p.answersCount ?? 1) - 1),
+                totalAnswers: Math.max(0, (p.totalAnswers ?? 1) - 1),
+              }
+            : null,
+        );
+        this.showPageToast('success', this.i18n.t('community.thread.deleteConfirm.successAnswer'));
+      },
+      msg => {
+        this.showPageToast('error', msg);
+      },
+    );
   }
 
-  /** Moderation action waiting for its reason, or `null` while the panel is closed. */
-  readonly moderationAction = signal<PostModerationPanelAction | null>(null);
-
-  /** Whether the moderation action is being sent. */
-  readonly isModerating = signal(false);
-
-  /** i18n key of the failure the last moderation action answered, or `null`. */
-  readonly moderationErrorKey = signal<string | null>(null);
-
-  /** Questions the last duplicate search found, without the post being marked. */
-  readonly duplicateResults = signal<FeedItem[]>([]);
-
-  /** Whether a duplicate search is running. */
-  readonly isSearchingDuplicates = signal(false);
-
-  /** Whether the last duplicate search failed. */
-  readonly duplicateSearchFailed = signal(false);
-
-  /** Search in flight; a newer query replaces it. */
-  private duplicateSearch: Subscription | null = null;
-
-  /** Opens the inline panel of an action, always from an empty state. */
   private openModerationPanel(action: PostModerationPanelAction): void {
-    this.forgetDuplicateSearch();
-    this.moderationErrorKey.set(null);
-    this.moderationAction.set(action);
+    this.moderation.openModerationPanel(action);
   }
 
-  /** Closes the panel without running the action and gives the focus back to the ⋮ menu. */
   cancelModeration(): void {
-    if (this.isModerating()) return;
-    this.closeModerationPanel();
+    this.moderation.cancelModeration();
     this.restorePostFocus();
   }
 
-  private closeModerationPanel(): void {
-    this.forgetDuplicateSearch();
-    this.moderationAction.set(null);
-    this.moderationErrorKey.set(null);
-  }
-
-  private forgetDuplicateSearch(): void {
-    this.duplicateSearch?.unsubscribe();
-    this.duplicateResults.set([]);
-    this.isSearchingDuplicates.set(false);
-    this.duplicateSearchFailed.set(false);
-  }
-
-  /** Looks for the original question among the cohort's; `''` clears the results. */
   onDuplicateSearch(query: string): void {
-    this.duplicateSearch?.unsubscribe();
-    this.duplicateSearchFailed.set(false);
-    if (!query) {
-      this.duplicateResults.set([]);
-      this.isSearchingDuplicates.set(false);
-      return;
-    }
-    this.isSearchingDuplicates.set(true);
-    this.duplicateSearch = this.communityService
-      .searchPosts(this.cohortId(), query)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: page => {
-          const currentId = this.post()?.id;
-          this.duplicateResults.set(
-            page.items.filter(item => item.id !== currentId && item.status !== 'DUPLICATE'),
-          );
-          this.isSearchingDuplicates.set(false);
-        },
-        error: () => {
-          this.duplicateResults.set([]);
-          this.duplicateSearchFailed.set(true);
-          this.isSearchingDuplicates.set(false);
-        },
-      });
+    this.moderation.onDuplicateSearch(this.cohortId(), query, this.post()?.id);
   }
 
-  /** Runs the pending action with what the moderator wrote in the panel. */
   confirmModeration(submission: ModerationSubmission): void {
-    const action = this.moderationAction();
     const post = this.post();
-    if (!action || !post || this.isModerating()) return;
-
-    this.isModerating.set(true);
-    this.moderationErrorKey.set(null);
-    const isDuplicate = action === 'DUPLICATE';
-    this.communityService
-      .moderate('POST', post.id, {
-        action: action === 'UNFEATURE' ? 'FEATURE' : action,
-        reason: submission.reason,
-        reportId: null,
-        ...(isDuplicate && { canonicalPostId: submission.canonicalPostId }),
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.isModerating.set(false);
-          this.closeModerationPanel();
-          this.toastService.success(
-            this.i18n.t(
-              isDuplicate
-                ? 'community.duplicate.toast'
-                : `community.postModeration.toast.${action}`,
-            ),
-          );
+    if (!post) return;
+    this.moderation.confirmModeration(
+      post,
+      submission,
+      (action, isDuplicate) => {
+        this.toastService.success(
+          this.i18n.t(
+            isDuplicate ? 'community.duplicate.toast' : `community.postModeration.toast.${action}`,
+          ),
+        );
+        const status = STATUS_AFTER_ACTION[action];
+        if (status) {
+          this.post.update(p => (p ? { ...p, status } : p));
+        } else {
           this.refreshPostState(post.id);
-          this.focusPostHeading();
-        },
-        error: err => {
-          this.isModerating.set(false);
-          const base = isDuplicate
-            ? 'community.duplicate.errors.'
-            : 'community.postModeration.errors.';
-          this.moderationErrorKey.set(moderationErrorKey(err, base));
-          if (err instanceof ApiError && err.problem.status === 409) {
-            this.refreshPostState(post.id);
-          }
-        },
-      });
+        }
+        this.focusPostHeading();
+      },
+      is409 => {
+        if (is409) {
+          this.refreshPostState(post.id);
+        }
+      },
+    );
   }
 
-  /** Moves the focus to the title of the question, where the result of the action shows. */
   private focusPostHeading(): void {
     // The page header renders the title focusable (tabindex -1).
     afterNextRender(
@@ -916,7 +837,6 @@ export class ThreadPageComponent implements OnInit {
     );
   }
 
-  /** Re-reads the post and keeps only the fields a moderation action can change. */
   private refreshPostState(id: string): void {
     this.communityService
       .getPostThread(id, 0, 1)
@@ -976,6 +896,9 @@ export class ThreadPageComponent implements OnInit {
         this.commentComposerTarget.set(null);
         this.toastService.success(this.i18n.t('community.thread.comments.success'));
         this.focusComment(created.id);
+        if (this.canMentionAgent() && mentionsAgent(text)) {
+          this.waitForAgent(created.id);
+        }
       },
       error: err => {
         this.isCommenting.set(false);
@@ -1001,11 +924,13 @@ export class ThreadPageComponent implements OnInit {
   }
 
   private markCommentDeleted(commentId: string): void {
-    const mark = (comment: PostComment): PostComment =>
-      comment.id === commentId ? { ...comment, isDeleted: true, contentText: null } : comment;
-    this.post.update(p => (p ? { ...p, comments: (p.comments ?? []).map(mark) } : p));
+    this.post.update(p =>
+      p ? { ...p, comments: (p.comments ?? []).filter(c => c.id !== commentId) } : p,
+    );
     this.answers.update(list =>
-      list.map(a => (a.comments ? { ...a, comments: a.comments.map(mark) } : a)),
+      list.map(a =>
+        a.comments ? { ...a, comments: a.comments.filter(c => c.id !== commentId) } : a,
+      ),
     );
   }
 
@@ -1146,9 +1071,19 @@ export class ThreadPageComponent implements OnInit {
       const title = this.post()?.title;
       return title ? [community, { label: title }] : [community];
     });
+    effect(() => {
+      this.i18n.lang();
+      const postTitle = this.post()?.title;
+      const communityLabel = this.i18n.t('community.title');
+      this.titleService.setTitle(postTitle ? `${postTitle} · ${communityLabel}` : communityLabel);
+    });
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);
       this.pageToastIds.clear();
+      this.moderation.reset();
+      this.reactions.reset();
+      this.agent.reset();
+      this.attachments.reset();
     });
     // The tick does nothing unless a note of the agent may still arrive.
     pollEvery(
@@ -1214,88 +1149,36 @@ export class ThreadPageComponent implements OnInit {
   });
 
   /** Whether there are more answers to paginate. */
-  readonly hasMoreAnswers = computed(() => {
-    const p = this.post();
-    return p ? this.answers().length < p.totalAnswers : false;
-  });
-
-  /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
-  private readonly waitingForAgent = computed(() => this.agentChecksLeft() > 0);
+  readonly hasMoreAnswers = computed(() => this.visibleAnswers().length < this.totalAnswersCount());
 
   /** Notes of the agent under one answer. */
   agentNotesOf(answerId: string): AgentNote[] {
-    return this.agentNotes().filter(note => note.answerId === answerId);
+    return this.agent.agentNotesOf(this.post()?.agentNotes, answerId);
   }
 
   /** Adds "@agente" to the new answer, so the agent answers it with the course material. */
   insertAgentMention(): void {
-    this.answerText.update(appendAgentMention);
+    this.answerText.update(text => this.agent.insertAgentMention(text));
   }
 
   /**
    * Reads the thread again while a note of the agent is being written, keeping the answers the
-   * person already paged in. It stops when no note is pending, or after {@link AGENT_MAX_CHECKS}
-   * reads counted from the load or from the mention, so a note that never resolves stops too.
+   * person already paged in.
    */
   refreshAgentNotes(): void {
-    const id = this.postId();
-    if (!id || this.agentChecksLeft() === 0) {
-      return;
-    }
-    this.agentChecksLeft.update(left => left - 1);
-    this.refreshingAgent.set(true);
-    this.communityService
-      .getPostThread(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: data => {
-          this.refreshingAgent.set(false);
-          const notes = data.agentNotes ?? [];
-          this.announceResolvedNotes(notes);
-          this.post.update(p => (p ? { ...p, agentNotes: notes } : p));
-          const expected = this.expectedAgentTrigger;
-          const noteCreated = !expected || notes.some(note => note.triggerId === expected);
-          if (noteCreated && !notes.some(note => note.status === 'PENDING')) {
-            this.agentChecksLeft.set(0);
-            this.expectedAgentTrigger = null;
-          }
-        },
-        error: (error: unknown) => {
-          this.refreshingAgent.set(false);
-          this.logger.warn('Could not read the notes of the agent again', error);
-        },
-      });
+    this.agent.refreshAgentNotes(this.postId(), this.agentNotes(), notes => {
+      this.post.update(p => (p ? { ...p, agentNotes: notes } : p));
+    });
+  }
+
+  /** Waits for the agent again after the reads ran out, from the note that is taking longer. */
+  keepWaitingForAgent(): void {
+    this.agent.keepWaiting();
   }
 
   /** Starts waiting for a note of the agent and says so in the live region. */
   private waitForAgent(triggerId: string | null = null): void {
-    this.expectedAgentTrigger = triggerId;
-    this.agentChecksLeft.set(AGENT_MAX_CHECKS);
-    this.agentAnnouncement.set(this.i18n.t('community.agentNote.status.PENDING'));
-  }
-
-  /** Announces the notes that were being written and are not anymore. */
-  private announceResolvedNotes(notes: readonly AgentNote[]): void {
-    const wasPending = new Set(
-      this.agentNotes()
-        .filter(note => note.status === 'PENDING')
-        .map(note => note.id),
-    );
-    const expected = this.expectedAgentTrigger;
-    const resolved = notes.find(
-      note => note.status !== 'PENDING' && (wasPending.has(note.id) || note.triggerId === expected),
-    );
-    if (!resolved) {
-      return;
-    }
-    const status = AGENT_NOTE_STATUSES.find(known => known === resolved.status) ?? 'FAILED';
-    this.agentAnnouncement.set(
-      this.i18n.t(
-        status === 'READY' && resolved.contentMarkdown?.trim()
-          ? 'community.agentNote.announce.ready'
-          : `community.agentNote.status.${status}`,
-      ),
-    );
+    this.agent.waitForAgent(triggerId);
   }
 
   ngOnInit(): void {
@@ -1305,6 +1188,10 @@ export class ThreadPageComponent implements OnInit {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
       if (id) {
+        this.moderation.reset();
+        this.reactions.reset();
+        this.agent.reset();
+        this.attachments.reset();
         this.postId.set(id);
         this.loadThread(id);
       } else {
@@ -1315,6 +1202,23 @@ export class ThreadPageComponent implements OnInit {
   }
 
   private threadLoadSub?: Subscription;
+
+  private normalizeThreadData(data: PostDetail): { post: PostDetail; answers: ThreadAnswer[] } {
+    const rawAnswers = data.answers ?? [];
+    const visibleCount = rawAnswers.filter(a => !a.isDeleted).length;
+    const deletedCount = rawAnswers.filter(a => a.isDeleted).length;
+    const serverTotal = data.totalAnswers ?? data.answersCount ?? visibleCount;
+    const adjustedTotal =
+      visibleCount === 0 && (data.totalPages ?? 1) <= 1
+        ? 0
+        : Math.max(visibleCount, serverTotal - deletedCount);
+    const post: PostDetail = {
+      ...data,
+      answersCount: adjustedTotal,
+      totalAnswers: adjustedTotal,
+    };
+    return { post, answers: rawAnswers };
+  }
 
   /**
    * Loads the thread data and its answers from the backend, cancelling any in-flight request
@@ -1339,8 +1243,9 @@ export class ThreadPageComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: data => {
-          this.post.set(data);
-          this.answers.set(data.answers ?? []);
+          const normalized = this.normalizeThreadData(data);
+          this.post.set(normalized.post);
+          this.answers.set(normalized.answers);
           this.isLoading.set(false);
           if ((data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
             this.waitForAgent();
@@ -1401,28 +1306,12 @@ export class ThreadPageComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: created => {
-          this.answers.update(list => [...list, created]);
-          this.answerText.set('');
-          if (this.canMentionAgent() && mentionsAgent(content)) {
-            this.waitForAgent(created.id);
+          const queued = this.answerAttachmentUploads().filter(item => item.status === 'queued');
+          if (queued.length > 0) {
+            this.uploadAnswerAttachments(created, queued, 0, []);
+          } else {
+            this.finishAnswerCreation(created, content);
           }
-          this.isSubmitting.set(false);
-          this.post.update(p =>
-            p
-              ? {
-                  ...p,
-                  answersCount: p.answersCount + 1,
-                  totalAnswers: p.totalAnswers + 1,
-                }
-              : null,
-          );
-          afterNextRender(
-            () => {
-              const el = this.document.getElementById(`answer-${created.id}`);
-              el?.focus();
-            },
-            { injector: this.injector },
-          );
         },
         error: err => {
           this.isSubmitting.set(false);
@@ -1431,110 +1320,127 @@ export class ThreadPageComponent implements OnInit {
       });
   }
 
+  private uploadAnswerAttachments(
+    answer: ThreadAnswer,
+    pending: AttachmentUploadItem[],
+    index: number,
+    uploaded: PostAttachment[],
+    failed: string[] = [],
+  ): void {
+    if (index >= pending.length) {
+      const finalAnswer: ThreadAnswer = {
+        ...answer,
+        attachments: [...(answer.attachments ?? []), ...uploaded],
+      };
+      this.answerAttachmentUploads.set([]);
+      this.finishAnswerCreation(finalAnswer, this.answerText().trim());
+      if (failed.length > 0) {
+        this.showPageToast(
+          'error',
+          this.i18n.t('community.thread.errors.answerAttachmentsFailed', {
+            filenames: failed.join(', '),
+          }),
+        );
+      }
+      return;
+    }
+
+    const item = pending[index];
+    this.communityService
+      .uploadAnswerAttachment(
+        answer.id,
+        item.file,
+        {
+          filename: item.file.name,
+          contentType: communityAttachmentContentType(item.file),
+          size: item.file.size,
+        },
+        () => undefined,
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: att => {
+          this.loadUploadedAttachmentPreview(att);
+          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att], failed);
+        },
+        error: () => {
+          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded, [
+            ...failed,
+            item.file.name,
+          ]);
+        },
+      });
+  }
+
+  private finishAnswerCreation(created: ThreadAnswer, content: string): void {
+    this.answers.update(list => [...list, created]);
+    this.answerText.set('');
+    if (this.canMentionAgent() && mentionsAgent(content)) {
+      this.waitForAgent(created.id);
+    }
+    this.isSubmitting.set(false);
+    this.post.update(p =>
+      p
+        ? {
+            ...p,
+            answersCount: p.answersCount + 1,
+            totalAnswers: p.totalAnswers + 1,
+          }
+        : null,
+    );
+    afterNextRender(
+      () => {
+        const el = this.document.getElementById(`answer-${created.id}`);
+        el?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Loads the cohort again. The button leaves the page, so focus moves to the post. */
+  retryCohort(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    this.cohortLoader.retry(cohortId, null);
+    afterNextRender(() => this.document.getElementById('thread-main')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
   /**
    * Toggles the accepted state of an answer as solution with double-click guard.
    */
   onToggleAccept(answer: ThreadAnswer): void {
-    if (this.isAcceptingAnswer()) {
-      return;
-    }
-
-    this.isAcceptingAnswer.set(true);
-    this.communityService
-      .acceptAnswer(answer.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updatedThread => {
-          this.isAcceptingAnswer.set(false);
-          this.post.set(updatedThread);
-          this.answers.set(updatedThread.answers ?? []);
-        },
-        error: err => {
-          this.isAcceptingAnswer.set(false);
-          this.showPageToast('error', this.resolveAcceptError(err));
-        },
-      });
+    this.reactions.onToggleAccept(answer, updatedThread => {
+      const normalized = this.normalizeThreadData(updatedThread);
+      this.post.set(normalized.post);
+      this.answers.set(normalized.answers);
+    });
   }
 
   /**
    * Returns whether a vote request is currently in flight for a given answer ID.
    */
   isVotingAnswer(answerId: string): boolean {
-    return this.votingAnswerIds().has(answerId);
+    return this.reactions.isVotingAnswer(answerId);
   }
 
   /**
    * Orchestrates voting on the main post with optimistic update and rollback.
    */
   onVotePost(value: VoteValue): void {
-    const post = this.post();
-    if (!post || this.isVotingPost() || !this.canVote()) {
-      return;
-    }
-
-    const previous: VoteState = { score: post.score, myVote: post.myVote };
-    const next = applyVote(previous, value);
-
-    this.post.update(p => (p ? { ...p, ...next } : null));
-    this.isVotingPost.set(true);
-
-    this.communityService
-      .votePost(post.id, value)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.post.update(p => (p ? { ...p, score: res.score, myVote: res.myVote } : null));
-          this.isVotingPost.set(false);
-        },
-        error: err => {
-          this.post.update(p => (p ? { ...p, ...previous } : null));
-          this.isVotingPost.set(false);
-          this.showPageToast('error', this.i18n.t(voteErrorKey(err)));
-        },
-      });
+    this.reactions.onVotePost(this.post(), this.canVote(), value, patch => {
+      this.post.update(p => (p ? { ...p, ...patch } : null));
+    });
   }
 
   /**
    * Orchestrates voting on an answer with optimistic update and rollback.
    */
   onVoteAnswer(answerId: string, value: VoteValue): void {
-    const answer = this.answers().find(a => a.id === answerId);
-    if (!answer || this.isVotingAnswer(answerId) || !this.canVote()) {
-      return;
-    }
-
-    const previous: VoteState = { score: answer.score, myVote: answer.myVote };
-    const next = applyVote(previous, value);
-
-    this.answers.update(list => list.map(a => (a.id === answerId ? { ...a, ...next } : a)));
-    this.votingAnswerIds.update(ids => new Set(ids).add(answerId));
-
-    this.communityService
-      .voteAnswer(answerId, value)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.answers.update(list =>
-            list.map(a => (a.id === answerId ? { ...a, score: res.score, myVote: res.myVote } : a)),
-          );
-          this.votingAnswerIds.update(ids => {
-            const next = new Set(ids);
-            next.delete(answerId);
-            return next;
-          });
-        },
-        error: err => {
-          this.answers.update(list =>
-            list.map(a => (a.id === answerId ? { ...a, ...previous } : a)),
-          );
-          this.votingAnswerIds.update(ids => {
-            const next = new Set(ids);
-            next.delete(answerId);
-            return next;
-          });
-          this.showPageToast('error', this.i18n.t(voteErrorKey(err)));
-        },
-      });
+    this.reactions.onVoteAnswer(answerId, this.answers(), this.canVote(), value, (id, patch) => {
+      this.answers.update(list => list.map(a => (a.id === id ? { ...a, ...patch } : a)));
+    });
   }
 
   /**
@@ -1562,34 +1468,15 @@ export class ThreadPageComponent implements OnInit {
    * Returns whether a validation request is currently in flight for a given answer ID.
    */
   isValidatingAnswer(answerId: string): boolean {
-    return this.validatingAnswerIds().has(answerId);
+    return this.reactions.isValidatingAnswer(answerId);
   }
 
   /**
    * Toggles the teacher validation state of the main post with double-click guard.
    */
   onToggleValidatePost(): void {
-    const post = this.post();
-    if (!post || this.isValidatingPost() || !this.canValidatePost()) {
-      return;
-    }
-
-    const nextState = !post.isTeacherValidated;
-    this.isValidatingPost.set(true);
-
-    const call$ = nextState
-      ? this.communityService.validatePost(post.id)
-      : this.communityService.invalidatePost(post.id);
-
-    call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.isValidatingPost.set(false);
-        this.post.update(p => (p ? { ...p, isTeacherValidated: nextState } : null));
-      },
-      error: err => {
-        this.isValidatingPost.set(false);
-        this.toastService.error(this.resolveValidateError(err));
-      },
+    this.reactions.onToggleValidatePost(this.post(), this.canValidatePost(), isValidated => {
+      this.post.update(p => (p ? { ...p, isTeacherValidated: isValidated } : null));
     });
   }
 
@@ -1597,102 +1484,15 @@ export class ThreadPageComponent implements OnInit {
    * Toggles the teacher validation state of an answer with double-click guard.
    */
   onToggleValidateAnswer(answer: ThreadAnswer): void {
-    if (this.isValidatingAnswer(answer.id) || !this.canValidateOfficially()) {
-      return;
-    }
-
-    const nextState = !answer.isTeacherValidated;
-    this.validatingAnswerIds.update(ids => new Set(ids).add(answer.id));
-
-    const call$ = nextState
-      ? this.communityService.validateAnswer(answer.id)
-      : this.communityService.invalidateAnswer(answer.id);
-
-    call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.validatingAnswerIds.update(ids => {
-          const next = new Set(ids);
-          next.delete(answer.id);
-          return next;
-        });
+    this.reactions.onToggleValidateAnswer(
+      answer,
+      this.canValidateOfficially(),
+      (id, isValidated) => {
         this.answers.update(list =>
-          list.map(a => (a.id === answer.id ? { ...a, isTeacherValidated: nextState } : a)),
+          list.map(a => (a.id === id ? { ...a, isTeacherValidated: isValidated } : a)),
         );
       },
-      error: err => {
-        this.validatingAnswerIds.update(ids => {
-          const next = new Set(ids);
-          next.delete(answer.id);
-          return next;
-        });
-        this.toastService.error(this.resolveValidateError(err));
-      },
-    });
-  }
-
-  /**
-   * Resolves a user-facing error message for failed teacher validation operations.
-   */
-  private resolveValidateError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.accessDenied');
-      }
-    }
-    return this.i18n.t('community.thread.errors.validateFailed');
-  }
-
-  /**
-   * Resolves a user-facing error message for failed solution acceptance.
-   */
-  private resolveAcceptError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.notAuthor');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-    }
-    return this.i18n.t('community.thread.errors.acceptFailed');
-  }
-
-  /**
-   * Resolves a user-facing error message for failed inline edit operations.
-   */
-  private resolveEditError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = error.slug ?? type.split('/').pop() ?? '';
-      if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
-        return this.i18n.t('community.thread.edit.errors.validationFailed');
-      }
-      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.accessDenied');
-      }
-    }
-    return this.i18n.t('community.thread.edit.error');
+    );
   }
 
   /**
@@ -1719,207 +1519,149 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
+  /**
    * The upload answer carries no preview URL, so a just-uploaded image or text file gets one from
    * the download endpoint (signed the same way). The detail sends it for everything else.
    */
   private loadUploadedAttachmentPreview(attachment: PostAttachment): void {
-    if (attachment.previewUrl || attachmentPreviewKind(attachment.filename) === 'none') return;
-    this.communityService
-      .getAttachmentDownloadUrl(attachment.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.attachmentUrls.update(map => new Map(map).set(attachment.id, res.url));
-          this.post.update(post =>
-            post
+    if (
+      attachment.previewUrl ||
+      !attachment.filename ||
+      attachmentPreviewKind(attachment.filename) === 'none'
+    )
+      return;
+    this.attachments.loadUploadedAttachmentPreview(attachment, url => {
+      this.post.update(post =>
+        post
+          ? {
+              ...post,
+              attachments: post.attachments.map(item =>
+                item.id === attachment.id ? { ...item, previewUrl: url } : item,
+              ),
+            }
+          : post,
+      );
+      if (attachment.answerId) {
+        this.answers.update(answers =>
+          answers.map(ans =>
+            ans.id === attachment.answerId
               ? {
-                  ...post,
-                  attachments: post.attachments.map(item =>
-                    item.id === attachment.id ? { ...item, previewUrl: res.url } : item,
+                  ...ans,
+                  attachments: ans.attachments?.map(item =>
+                    item.id === attachment.id ? { ...item, previewUrl: url } : item,
                   ),
                 }
-              : post,
-          );
-        },
-        // Without a URL the file stays a download chip.
-        error: () => undefined,
-      });
+              : ans,
+          ),
+        );
+      }
+    });
   }
-
   /**
    * Handles download request from the attachments component.
    */
   onDownloadAttachment(attachment: PostAttachment): void {
-    const filename = getAttachmentDisplayName(attachment);
-    const cachedUrl = this.attachmentUrls().get(attachment.id);
-    if (cachedUrl) {
-      this.triggerBrowserDownload(cachedUrl, filename);
-      return;
-    }
-
-    this.communityService
-      .getAttachmentDownloadUrl(attachment.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.attachmentUrls.update(map => new Map(map).set(attachment.id, res.url));
-          this.triggerBrowserDownload(res.url, filename);
-        },
-        error: () => {
-          this.showPageToast('error', this.i18n.t('community.thread.attachments.downloadError'));
-        },
-      });
-  }
-
-  /**
-   * Triggers browser download by dynamically creating and clicking an anchor element.
-   */
-  triggerBrowserDownload(url: string, filename: string): void {
-    const anchor = this.document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    anchor.target = '_blank';
-    anchor.rel = 'noopener noreferrer';
-    this.document.body.appendChild(anchor);
-    anchor.click();
-    this.document.body.removeChild(anchor);
+    this.attachments.onDownloadAttachment(attachment);
   }
 
   /**
    * Handles attachment deletion confirmed by the author.
    */
   onDeleteAttachment(attachment: PostAttachment): void {
-    this.communityService
-      .deleteAttachment(attachment.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.post.update(p => {
-            if (!p) return null;
-            return {
-              ...p,
-              attachments: p.attachments.filter(a => a.id !== attachment.id),
-            };
-          });
-          this.attachmentUrls.update(map => {
-            const next = new Map(map);
-            next.delete(attachment.id);
-            return next;
-          });
-          this.showPageToast('success', this.i18n.t('community.thread.attachments.deleteSuccess'));
-        },
-        error: () => {
-          this.showPageToast('error', this.i18n.t('community.thread.attachments.deleteError'));
-        },
+    this.attachments.onDeleteAttachment(attachment, deletedId => {
+      this.post.update(p => {
+        if (!p) return null;
+        return {
+          ...p,
+          attachments: p.attachments.filter(a => a.id !== deletedId),
+        };
       });
+      this.answers.update(answers =>
+        answers.map(ans => ({
+          ...ans,
+          attachments: ans.attachments?.filter(a => a.id !== deletedId),
+          comments: ans.comments?.map(c => ({
+            ...c,
+            attachments: c.attachments?.filter(a => a.id !== deletedId),
+          })),
+        })),
+      );
+    });
   }
 
   /** Adds selected files to the thread queue after checking author, lock, and read-only rules. */
-  onAttachmentFilesSelected(files: File[]): void {
-    if (!this.canUploadAttachments()) return;
+  onAnswerAttachmentFilesSelected(files: File[]): void {
+    if (this.isReadOnly() || this.post()?.status === 'LOCKED') return;
     const selected = files.map(file =>
-      createAttachmentUploadItem(file, `thread-attachment-${++this.nextAttachmentUploadId}`),
+      createAttachmentUploadItem(file, `answer-attachment-${++this.nextAttachmentUploadId}`),
     );
-    this.attachmentUploads.update(items =>
-      revalidateAttachmentQueue([...items, ...selected], this.post()?.attachments.length ?? 0),
+    this.answerAttachmentUploads.update(items =>
+      revalidateAttachmentQueue([...items, ...selected], 0),
+    );
+  }
+
+  onAnswerAttachmentUploadRemoved(id: string): void {
+    this.answerAttachmentUploads.update(items =>
+      revalidateAttachmentQueue(
+        items.filter(item => item.id !== id),
+        0,
+      ),
+    );
+  }
+
+  onAttachmentFilesSelected(files: File[]): void {
+    this.attachments.onAttachmentFilesSelected(
+      files,
+      this.canUploadAttachments(),
+      this.post()?.attachments.length ?? 0,
     );
   }
 
   /** Removes a queued file and recalculates any capacity errors for the remaining files. */
   onAttachmentUploadRemoved(id: string): void {
-    this.attachmentUploads.update(items =>
-      revalidateAttachmentQueue(
-        items.filter(item => item.id !== id),
-        this.post()?.attachments.length ?? 0,
-      ),
+    this.attachments.onAttachmentUploadRemoved(id, this.post()?.attachments.length ?? 0);
+  }
+
+  private appendUploadedAttachment(attachment: PostAttachment): void {
+    this.post.update(post => {
+      if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
+        return post;
+      }
+      return { ...post, attachments: [...post.attachments, attachment] };
+    });
+  }
+
+  private updateAttachmentPreviewUrl(attachmentId: string, previewUrl: string | null): void {
+    this.post.update(post =>
+      post
+        ? {
+            ...post,
+            attachments: post.attachments.map(item =>
+              item.id === attachmentId ? { ...item, previewUrl } : item,
+            ),
+          }
+        : post,
     );
   }
 
   /** Starts all valid queued files in order, leaving individual failures available for retry. */
   onUploadAttachments(): void {
-    if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
-    const queued = this.attachmentUploads().filter(item => item.status === 'queued');
-    if (queued.length) this.uploadNextAttachment(queued, 0, 0);
+    this.attachments.onUploadAttachments(
+      this.postId(),
+      this.canUploadAttachments(),
+      att => this.appendUploadedAttachment(att),
+      (id, url) => this.updateAttachmentPreviewUrl(id, url),
+    );
   }
 
   /** Retries only the selected failed file. */
   onRetryAttachmentUpload(id: string): void {
-    if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
-    const item = this.attachmentUploads().find(entry => entry.id === id);
-    if (item?.status !== 'failed' || item.retryable === false) return;
-    this.updateAttachmentUpload(id, { status: 'queued', errorKey: null, progress: 0 });
-    this.uploadNextAttachment([{ ...item, status: 'queued', errorKey: null, progress: 0 }], 0, 0);
-  }
-
-  /** Performs direct transfer and confirmation one file at a time to keep progress attributable. */
-  private uploadNextAttachment(
-    pending: AttachmentUploadItem[],
-    index: number,
-    completedCount: number,
-  ): void {
-    if (index === 0) this.isUploadingAttachments.set(true);
-    if (index >= pending.length) {
-      this.isUploadingAttachments.set(false);
-      if (completedCount > 0) {
-        this.showPageToast('success', this.i18n.t('community.attachments.success'));
-      }
-      return;
-    }
-
-    const item = pending[index];
-    this.updateAttachmentUpload(item.id, {
-      status: 'uploading',
-      progress: 0,
-      errorKey: null,
-    });
-    this.communityService
-      .uploadAttachment(
-        this.postId(),
-        item.file,
-        {
-          filename: item.file.name,
-          contentType: communityAttachmentContentType(item.file),
-          size: item.file.size,
-        },
-        progress =>
-          this.updateAttachmentUpload(item.id, {
-            status: progress.phase,
-            progress: progress.percent,
-            errorKey: null,
-          }),
-      )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: attachment => {
-          this.post.update(post => {
-            if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
-              return post;
-            }
-            return { ...post, attachments: [...post.attachments, attachment] };
-          });
-          this.attachmentUploads.update(items => items.filter(entry => entry.id !== item.id));
-          this.loadUploadedAttachmentPreview(attachment);
-          this.uploadNextAttachment(pending, index + 1, completedCount + 1);
-        },
-        error: (err: unknown) => {
-          const failure = classifyAttachmentUploadError(err);
-          this.updateAttachmentUpload(item.id, {
-            status: 'failed',
-            errorKey: failure.errorKey,
-            retryable: failure.retryable,
-          });
-          this.uploadNextAttachment(pending, index + 1, completedCount);
-        },
-      });
-  }
-
-  /** Applies a typed state transition to one visible upload item. */
-  private updateAttachmentUpload(
-    id: string,
-    patch: Partial<Pick<AttachmentUploadItem, 'status' | 'progress' | 'errorKey' | 'retryable'>>,
-  ): void {
-    this.attachmentUploads.update(items =>
-      items.map(item => (item.id === id ? { ...item, ...patch } : item)),
+    this.attachments.onRetryAttachmentUpload(
+      id,
+      this.postId(),
+      this.canUploadAttachments(),
+      att => this.appendUploadedAttachment(att),
+      (id, url) => this.updateAttachmentPreviewUrl(id, url),
     );
   }
 
@@ -1928,3 +1670,5 @@ export class ThreadPageComponent implements OnInit {
     this.pageToastIds.add(this.toastService[kind](message));
   }
 }
+
+export { AGENT_MAX_CHECKS };

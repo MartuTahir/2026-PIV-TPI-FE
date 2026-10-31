@@ -12,7 +12,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, of } from 'rxjs';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { finalize } from 'rxjs';
 import {
   GenericBadge,
@@ -30,18 +39,20 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { errorBody } from '../../../../../core/http';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengesService } from '../../../data-access/challenges.service';
-import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
-import { reasonError } from '../../data-access/correction-grading';
+import { correctionFailure, reasonError } from '../../data-access/correction-grading';
+import { isCorrectionExpired } from '../../data-access/correction-deadline';
 import { gradeError, typedCents } from '../../data-access/grade-input';
 import { formatInScale, toStoredCents } from '../../data-access/grade-scale';
 import {
   bulkGradeError,
+  bulkBatchError,
   bulkReasonError,
   calculateBulkImpact,
   hasDivergentMaxPoints,
@@ -93,13 +104,58 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
 })
 export class RectifyAnswersPageComponent {
   private readonly service = inject(SettledCorrectionsService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
   private readonly route = inject(ActivatedRoute);
+  /** The course the answers are rectified in, from the link: the context singleton may hold another one. */
+  private readonly cohortId = this.route.snapshot.queryParamMap.get('cohortId') ?? undefined;
+  readonly canCorrect = computed(() => {
+    if (!this.permissions.can('correctTheoreticalAnswers')) return false;
+    if (!this.cohortId) return !this.cohortContext.cohort() || this.cohortContext.canWrite();
+    return this.cohortContext.cohort()?.id === this.cohortId && this.cohortContext.canWrite();
+  });
   private readonly router = inject(Router);
   private readonly challenges = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(() => this.query().get('cohortId'));
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const cohortId = this.courseCohortId();
+    const challengeId = this.challengeId();
+    if (cohortId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(cohortId)}/general`,
+        });
+      }
+      if (challengeId) {
+        crumbs.push({
+          label: this.i18n.t('submissionTracking.title'),
+          path: `/challenges/${encodeURIComponent(challengeId)}/tracking?cohortId=${encodeURIComponent(cohortId)}`,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -119,7 +175,7 @@ export class RectifyAnswersPageComponent {
       queryParams: { cohortId: this.query().get('cohortId') },
     }),
   );
-  readonly resource = this.service.resource(this.contentId);
+  readonly resource = this.service.resource(this.contentId, () => this.cohortId);
   readonly items = computed(() => this.resource.value() ?? []);
   readonly filters = computed(() =>
     readSettledCorrectionFilters(
@@ -132,9 +188,17 @@ export class RectifyAnswersPageComponent {
     ),
   );
   readonly filteredItems = computed(() => filterSettledCorrections(this.items(), this.filters()));
-  /** `appealed` swaps the settled answers for the appeals still waiting in this content (HU122). */
+  /** `appealed` swaps the settled answers for the appeals still waiting in any version of this challenge (HU122). */
   readonly status = computed<'' | 'appealed'>(() =>
     this.query().get('status') === 'appealed' ? 'appealed' : '',
+  );
+  /** The answer filters only make sense once the settled answers of the current quiz are on screen. */
+  readonly showsAnswerFilters = computed(
+    () =>
+      this.status() !== 'appealed' &&
+      !!this.contentId() &&
+      !this.resource.isLoading() &&
+      !this.resource.error(),
   );
   readonly statusOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },
@@ -178,6 +242,7 @@ export class RectifyAnswersPageComponent {
   readonly notice = signal(false);
   readonly expired = signal(false);
   readonly failed = signal(false);
+  readonly failureMessage = signal('');
   private readonly expiredNotice = viewChild<ElementRef<HTMLElement>>('expiredNotice');
 
   // State of the bulk action
@@ -274,6 +339,8 @@ export class RectifyAnswersPageComponent {
   });
 
   constructor() {
+    if (this.cohortId) this.cohortContext.loadCohort(this.cohortId);
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.challengeId();
       this.selected.set(null);
@@ -352,6 +419,7 @@ export class RectifyAnswersPageComponent {
   }
 
   settle(item: SettledCorrectionAnswer): void {
+    if (!this.canCorrect()) return;
     if (this.submitting() !== null) return;
     const challengeId = this.challengeId();
     const typed = this.typed()[item.correctionId] ?? this.score(item.currentScore, item);
@@ -392,19 +460,25 @@ export class RectifyAnswersPageComponent {
         },
         error: (error: unknown) => {
           if (challengeId !== this.challengeId()) return;
-          if (challengeErrorStatus(error) === 409) {
+          if (isCorrectionExpired(error)) {
             this.expired.set(true);
             afterNextRender(() => this.expiredNotice()?.nativeElement.focus(), {
               injector: this.injector,
             });
           } else {
-            this.failed.set(true);
+            const failure = correctionFailure(this.i18n, error);
+            const { reason, points } = failure;
+            if (reason) this.reasonErrors.update(all => ({ ...all, [item.correctionId]: reason }));
+            if (points) this.errors.update(all => ({ ...all, [item.correctionId]: points }));
+            this.failureMessage.set(failure.message);
+            this.failed.set(!failure.reason && !failure.points);
           }
         },
       });
   }
 
   openBulkDrawer(): void {
+    if (!this.canCorrect()) return;
     if (this.bulkDisabled()) return;
     this.bulkDrawerOpen.set(true);
     this.bulkMode.set('FULL_SCORE');
@@ -482,6 +556,7 @@ export class RectifyAnswersPageComponent {
 
   /** Sends the bulk rectification once the professor confirmed it. */
   submitBulk(): void {
+    if (!this.canCorrect()) return;
     this.bulkConfirmOpen.set(false);
     const contentId = this.contentId();
     const questionId = this.selectedQuestionId();
@@ -538,18 +613,7 @@ export class RectifyAnswersPageComponent {
    * @returns the text for the professor
    */
   private bulkErrorText(cause: unknown): string {
-    const body = errorBody(cause);
-    const said = [body?.['code'], body?.['detail'], body?.['message']]
-      .filter((part): part is string => typeof part === 'string')
-      .join(' ');
-    if (said.includes('too_large')) {
-      return this.i18n.t('rectifyAnswers.bulk.batchErrorTooLarge');
-    }
-    return this.i18n.t(
-      challengeErrorStatus(cause) === 400
-        ? 'rectifyAnswers.bulk.batchErrorRejected'
-        : 'rectifyAnswers.bulk.batchNetworkError',
-    );
+    return bulkBatchError(cause, this.i18n);
   }
 
   private executeBulk(

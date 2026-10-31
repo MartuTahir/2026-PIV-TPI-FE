@@ -43,7 +43,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { errorCodeMessage } from '../../../../../core/http';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
@@ -247,11 +249,17 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId(); as course) {
             <!-- HU108: questions can also be imported from a file, into this course's bank. -->
-            <a genericButton variant="secondary" size="sm" [routerLink]="importQuestionsLink()">
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="importQuestionsLink()"
+              queryParamsHandling="preserve"
+            >
               {{ 'theoryBankUi.import.open' | t }}
             </a>
             <!-- HU120: with AI, a new question is written by hand or generated; without it, only by hand. -->
-            @if (generatorEnabled && courseHasAi()) {
+            @if (offersGenerator()) {
               <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
               <generic-dropdown
                 align="right"
@@ -362,7 +370,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 {{ 'common.actions.clearFilters' | t }}
               </generic-button>
             } @else if (cohortId()) {
-              @if (generatorEnabled && courseHasAi()) {
+              @if (offersGenerator()) {
                 <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
                 <generic-dropdown
                   action
@@ -753,6 +761,16 @@ export class TheoryBankPageComponent implements OnInit {
    */
   protected readonly courseHasAi = computed(
     () => cohortContextAiPermission(this.cohortId(), this.course) === 'allowed',
+  );
+
+  private readonly permissions = inject(PermissionsService);
+
+  /**
+   * The generator is offered only where its route would let the session in: enabled, in a course
+   * with AI, and with the capability its `permissionGuard` asks for.
+   */
+  protected readonly offersGenerator = computed(
+    () => this.generatorEnabled && this.courseHasAi() && this.permissions.can('generateQuestions'),
   );
 
   /** HU120: how a new question can be made in a course with AI. */
@@ -1315,8 +1333,7 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         this.categoryStatus.set(
-          parseBackendError(this.i18n, err).generalError ??
-            this.i18n.t('theoryBankUi.categories.deleteFailed'),
+          errorCodeMessage(err, this.i18n) ?? this.i18n.t('theoryBankUi.categories.deleteFailed'),
         );
         this.manager()?.focusList();
       },
@@ -1456,7 +1473,7 @@ export class TheoryBankPageComponent implements OnInit {
         // check with the copy of its own dictionary.
         this.assignError.set(
           parsed.fieldErrors['category_ids'] ??
-            parsed.generalError ??
+            errorCodeMessage(err, this.i18n) ??
             this.i18n.t('theoryBankUi.categories.assignFailedDetail'),
         );
       },
@@ -1472,7 +1489,7 @@ export class TheoryBankPageComponent implements OnInit {
     const parsed = parseBackendError(this.i18n, err);
     return (
       parsed.fieldErrors['name'] ??
-      parsed.generalError ??
+      errorCodeMessage(err, this.i18n) ??
       this.i18n.t('theoryBankUi.categories.saveFailed')
     );
   }

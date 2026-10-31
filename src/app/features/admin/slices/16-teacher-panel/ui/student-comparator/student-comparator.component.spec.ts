@@ -18,6 +18,7 @@ describe('TeacherPanelStudentComparatorComponent', () => {
     overrides: Partial<StudentRowView> = {},
   ): StudentRowView => ({
     studentId: id,
+    courseId: 'C-1',
     name,
     email: `${id}@example.com`,
     hasAccount: true,

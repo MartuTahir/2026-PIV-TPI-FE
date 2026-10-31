@@ -85,4 +85,24 @@ describe('PresentationModePickerComponent', () => {
       .componentInstance as ArcadeWalkwayComponent;
     expect(walkway.world()).toBe('SNOW');
   });
+
+  it('disables the arcade card and shows why when the quiz cannot be played there (D-D)', () => {
+    fixture = TestBed.createComponent(PresentationModePickerComponent);
+    fixture.componentRef.setInput('blockedReason', 'Solo modo Clásico');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(radio(host, 'ARCADE').disabled).toBe(true);
+    expect(radio(host, 'CLASSIC').disabled).toBe(false);
+    expect(host.querySelector('.mode-option.blocked .mode-description')?.textContent).toContain(
+      'Solo modo Clásico',
+    );
+  });
+
+  it('keeps the arcade card enabled when no reason is given', () => {
+    const host = render();
+
+    expect(radio(host, 'ARCADE').disabled).toBe(false);
+    expect(host.querySelector('.mode-option.blocked')).toBeNull();
+  });
 });

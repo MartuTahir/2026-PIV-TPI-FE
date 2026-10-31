@@ -31,9 +31,15 @@ export class TranslocoI18nAdapter extends I18nPort {
       .subscribe(() => this.dictionaryVersion.update(version => version + 1));
   }
 
+  /** Number of the latest `setLang()` call, so the last call wins whatever the load order. */
+  private latestRequest = 0;
+
   async setLang(lang: LangCode): Promise<void> {
+    const request = ++this.latestRequest;
     await firstValueFrom(this.transloco.load(lang));
-    this.transloco.setActiveLang(lang);
+    // A later call (the person's pick, SYS-01 arriving) may have finished loading first:
+    // activating this one now would bring an outdated language back.
+    if (request === this.latestRequest) this.transloco.setActiveLang(lang);
   }
 
   t(key: string, params?: I18nParams): string {

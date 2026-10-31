@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../core/services/export.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   InvitationRosterPageResponse,
@@ -19,6 +20,13 @@ import {
 } from '../../data-access/cohort-invitations.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortInvitationsPageComponent } from './cohort-invitations-page.component';
+
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
+}
 
 class CoursesServiceStub {
   readonly rosterValue: WritableSignal<InvitationRosterPageResponse | undefined> =
@@ -372,7 +380,7 @@ describe('CohortInvitationsPageComponent', () => {
     fixture.detectChanges();
 
     expect(service.resendCalls).toEqual([['entry-1']]);
-    expect(host.textContent).toContain('Se generó y envió un link nuevo');
+    expect(toastMessages().join(' ')).toContain('Se generó y envió un link nuevo');
     expect(service.reloadCalls).toBeGreaterThan(0);
   });
 
@@ -407,7 +415,7 @@ describe('CohortInvitationsPageComponent', () => {
     fixture.detectChanges();
 
     expect(service.sendCalls).toBe(1);
-    expect(host.textContent).toContain('Se pidieron 3 invitaciones');
+    expect(toastMessages().join(' ')).toContain('Se pidieron 3 invitaciones');
   });
 
   it('exports the not-delivered CSV through the blob saver, named by course and day', () => {
@@ -472,8 +480,8 @@ describe('CohortInvitationsPageComponent', () => {
     expect(service.reloadCalls).toBeGreaterThan(0);
   });
 
-  it('reports a failed bulk send without crashing', () => {
-    const { fixture, host } = setup();
+  it('leaves a failed bulk send to the global toast and frees the actions', () => {
+    const { fixture, host, component } = setup();
     service.sendResult = throwError(() => new Error('boom'));
 
     buttonByText(host, 'Enviar pendientes')?.click();
@@ -481,11 +489,11 @@ describe('CohortInvitationsPageComponent', () => {
     buttonByText(host, 'Confirmar envío')?.click();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('No pudimos enviar las invitaciones');
+    expect(component.isLoadingActions()).toBe(false);
   });
 
-  it('reports a resend rejected by the backend', () => {
-    const { fixture, host, component } = setup();
+  it('reports a resend rejected by the backend with the screen text, not its reason', () => {
+    const { fixture, component } = setup();
     service.rosterValue.set(roster());
     service.resendResult = of({
       resent: 0,
@@ -496,7 +504,7 @@ describe('CohortInvitationsPageComponent', () => {
     component.resend(component.tableRows()[0]);
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('La fila no admite reenvío');
+    expect(toastMessages()).toEqual(['No se reenvió. La invitación no se puede reenviar.']);
   });
 
   it('keeps the page size and cohort id wiring of the resource', () => {

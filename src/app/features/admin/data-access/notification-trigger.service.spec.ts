@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 
@@ -14,6 +14,7 @@ import { NotificationTriggerService } from './notification-trigger.service';
 
 class HttpGenericServiceStub {
   resourceEndpoint = '';
+  resourceContext: HttpContext | undefined;
   reloadCalled = false;
   postEndpoint = '';
   postBody: unknown = null;
@@ -22,9 +23,12 @@ class HttpGenericServiceStub {
   patchBody: unknown = null;
   patchContext: HttpContext | undefined;
 
-  resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
-    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    this.resourceEndpoint = typeof res === 'string' ? res : (res?.url ?? '');
+    this.resourceContext = typeof res === 'string' ? undefined : res?.context;
     const valSignal = signal<T | undefined>(undefined);
 
     return {
@@ -71,6 +75,10 @@ describe('NotificationTriggerService', () => {
 
   it('configures resource pointing to /notifications/admin/notification-triggers', () => {
     expect(httpStub.resourceEndpoint).toBe('/notifications/admin/notification-triggers');
+  });
+
+  it('reads the catalog without a global toast, the page shows the failure', () => {
+    expect(httpStub.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('delegates reload() to triggersResource.reload()', () => {
