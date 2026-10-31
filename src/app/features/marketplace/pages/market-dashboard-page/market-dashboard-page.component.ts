@@ -259,7 +259,11 @@ export class MarketDashboardPageComponent {
       },
       facts: [{ text: progress, coins: true }, { text: this.closes(goal.closesAt) }],
       progress: Math.min(100, goal.progressPercent),
-      progressLabel: `${goal.title}: ${progress}`,
+      progressValueText: this.i18n.t('marketplace.goals.student.progressValue', {
+        confirmed: this.coins(goal.confirmedAmount),
+        target: this.coins(goal.targetAmount),
+        percent: goal.progressPercent,
+      }),
     };
   });
 

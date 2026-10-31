@@ -43,8 +43,8 @@ export interface MarketFeaturedItem {
   readonly facts: readonly { readonly text: string; readonly coins?: boolean }[];
   /** Completion from 0 to 100; draws a bar under the facts. */
   readonly progress?: number;
-  /** Accessible name of the bar; falls back to the item name. */
-  readonly progressLabel?: string;
+  /** Spoken value of the bar, e.g. "800 de 1.000 monedas (80%)". */
+  readonly progressValueText?: string;
 }
 
 /** Smallest zoom of the content: below it the text would no longer be readable. */
@@ -121,7 +121,8 @@ const MIN_SCALE = 0.9;
                     tone="gold"
                     [value]="item.progress"
                     [max]="100"
-                    [ariaLabel]="item.progressLabel ?? item.name"
+                    [label]="'marketplace.goals.student.progressLabel' | t"
+                    [valueText]="item.progressValueText ?? null"
                   />
                 }
               } @else if (error()) {
