@@ -2574,10 +2574,6 @@
       "integrityLimit": "Chain continuity does not prove the authenticity of each action or the student's intent.",
       "reviewDetails": "View flags and incomplete periods",
       "reviewCount": "{{ count }} observations",
-      "anchors": {
-        "title": "Daily anchors",
-        "empty": "This attempt does not have published daily anchors yet."
-      },
       "sessions": {
         "title": "Sessions",
         "empty": "This attempt does not have assessment sessions.",

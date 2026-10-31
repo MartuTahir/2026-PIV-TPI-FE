@@ -2574,10 +2574,6 @@
       "integrityLimit": "A continuidade da cadeia não demonstra a autenticidade de cada ação nem a intenção do aluno.",
       "reviewDetails": "Ver sinais e períodos incompletos",
       "reviewCount": "{{ count }} observações",
-      "anchors": {
-        "title": "Âncoras por dia",
-        "empty": "Esta tentativa ainda não tem âncoras diárias publicadas."
-      },
       "sessions": {
         "title": "Sessões",
         "empty": "Esta tentativa não possui sessões de avaliação.",
