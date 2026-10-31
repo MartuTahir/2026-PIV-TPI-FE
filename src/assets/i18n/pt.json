@@ -1461,6 +1461,9 @@
     "viewSubtitle": "Consulte os dados deste desafio sem modificá-los.",
     "viewNoticeTitle": "Somente leitura",
     "viewNotice": "Os dados deste desafio não podem ser modificados nesta visão.",
+    "archivedTitle": "Este desafio foi desativado",
+    "archivedDescription": "Ele não está mais disponível, portanto seus dados não são exibidos. As entregas que teve são conservadas.",
+    "archivedBack": "Voltar",
     "editError": "Não foi possível salvar as alterações do desafio",
     "definition": "Informações do desafio",
     "settings": "Configurações",
@@ -5278,7 +5281,112 @@
     "missing": "Faltam {{ xp }} XP para o nível {{ next }}",
     "missingOne": "Falta 1 XP para o nível {{ next }}"
   },
+  "quizHistory": {
+    "title": "Histórico do questionário",
+    "action": "Histórico",
+    "loading": "Carregando histórico",
+    "loadFailed": "Não foi possível carregar o histórico",
+    "retry": "Tentar novamente",
+    "empty": "Ainda não há mudanças registradas",
+    "version": "Versão {{ number }}",
+    "actor": "Alterou: {{ actor }} · função: {{ role }}",
+    "actorNoRole": "Alterou: {{ actor }}",
+    "actorUnknown": "Um docente do curso",
+    "roles": {
+      "PROFESSOR": "Professor",
+      "GESTOR": "Gestor"
+    },
+    "pointChange": "Pergunta {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "e mais {{ count }} perguntas",
+    "createDetail": "O questionário foi criado com {{ count }} perguntas.",
+    "createDetailOne": "O questionário foi criado com 1 pergunta.",
+    "questionsAdded": "Foram adicionadas {{ count }} perguntas; agora há {{ total }}.",
+    "questionsAddedOne": "Foi adicionada 1 pergunta; agora há {{ total }}.",
+    "questionsRemoved": "Foram removidas {{ count }} perguntas; agora há {{ total }}.",
+    "questionsRemovedOne": "Foi removida 1 pergunta; agora há {{ total }}.",
+    "questionsSameCount": "A ordem mudou ou alguma pergunta foi substituída; há {{ count }}.",
+    "textDetail": "O texto de {{ count }} perguntas foi editado.",
+    "textDetailOne": "O texto de 1 pergunta foi editado.",
+    "configDetail": "Configuração: {{ changes }}.",
+    "restoreDetail": "A versão {{ number }} foi restaurada.",
+    "restoreDetailUnknown": "Uma versão anterior foi restaurada.",
+    "config": {
+      "yes": "sim",
+      "no": "não",
+      "fields": {
+        "gradeScale": "Escala de nota",
+        "quizMode": "Modo",
+        "presentationMode": "Visão",
+        "navigation": "Navegação",
+        "levelKind": "Forma do nível",
+        "shuffleQuestions": "Ordem aleatória"
+      },
+      "values": {
+        "STANDARD": "Clássico",
+        "WIZARD": "Mago",
+        "CLASSIC": "Clássica",
+        "ARCADE": "Arcade",
+        "FREE": "Livre",
+        "FORWARD_ONLY": "Sequencial",
+        "WALKWAY": "Passarela",
+        "TOWER": "Torre"
+      }
+    },
+    "viewVersion": "Ver esta versão",
+    "restore": "Restaurar esta versão",
+    "confirmTitle": "Restaurar versão",
+    "confirmMessage": "Uma versão nova será criada a partir da versão {{ number }}. As entregas anteriores conservarão sua versão.",
+    "cancel": "Cancelar",
+    "actionFailed": "Não foi possível concluir a ação",
+    "restoreFailed": "Não foi possível restaurar a versão. Atualize o histórico e tente novamente.",
+    "deactivated": "O desafio foi desativado definitivamente.",
+    "pointsDetail": "As pontuações foram alteradas; {{ count }} entregas foram enviadas para recálculo.",
+    "questionDetail": "O questionário ficou com {{ count }} perguntas.",
+    "changeDetail": "O questionário foi alterado.",
+    "operations": {
+      "CREATE": "Criação",
+      "EDIT_QUESTIONS": "Mudança de perguntas",
+      "EDIT_QUESTION_TEXT": "Edição de uma pergunta",
+      "EDIT_POINTS": "Mudança de pontuações",
+      "EDIT_CONFIG": "Mudança de configuração",
+      "RESTORE": "Restauração",
+      "DEACTIVATE": "Desativação definitiva"
+    }
+  },
+
   "myQuiz": {
+    "readOnly": {
+      "title": "Questionário somente leitura",
+      "description": "Você pode consultar esta versão e o histórico, mas não modificar o desafio."
+    },
+    "deactivation": {
+      "action": "Desativar",
+      "blockedTitle": "Não é possível desativar",
+      "blocked": "Restam {{ open }} tentativas em andamento, {{ corrections }} correções e {{ appeals }} apelações pendentes. Resolva-as antes de continuar.",
+      "reasons": {
+        "OPEN_ATTEMPTS": "Há {{ count }} tentativas em andamento.",
+        "PENDING_CORRECTIONS": "Há {{ count }} correções pendentes.",
+        "PENDING_APPEALS": "Há {{ count }} apelações pendentes.",
+        "DEACTIVATED": "O desafio já foi desativado.",
+        "UNKNOWN": "O desafio não pode ser desativado agora. Tente novamente mais tarde."
+      },
+      "checkFailed": "Não foi possível verificar se o desafio pode ser desativado. Tente novamente.",
+      "confirmTitle": "Desativar o desafio",
+      "confirmMessage": "A desativação é definitiva. As entregas feitas serão conservadas, mas ninguém poderá abrir novas tentativas.",
+      "confirm": "Desativar definitivamente",
+      "cancel": "Cancelar",
+      "failed": "Não foi possível desativar o desafio. Tente novamente."
+    },
+    "conflicts": {
+      "title": "Pontuações para retificar",
+      "points": "Pontuação conservada: {{ obtained }}. Novo máximo: {{ max }}.",
+      "rectify": "Retificar",
+      "newPoints": "Nova pontuação (máximo {{ max }})",
+      "reason": "Motivo da retificação",
+      "save": "Salvar retificação",
+      "invalid": "Informe uma pontuação válida dentro do máximo e explique o motivo.",
+      "failed": "Não foi possível retificar esta resposta. Tente novamente."
+    },
     "composer": {
       "lockShort": "Fixar",
       "unlockShort": "Liberar",
@@ -22228,6 +22336,7 @@
       "aiInherited": "Herdado do desafio",
       "aiOwn": "Somente este nó · {{ roles }}",
       "aiOwnEmpty": "Somente este nó · nenhum assistente escolhido",
+      "aiCorrectorNoRubric": "Corretor sem rubrica no desafio",
       "itemsInherited": "Sem restrição · todos os itens",
       "itemsOwn": "{{ count }} de {{ total }} permitidos",
       "groups": {
@@ -22259,7 +22368,16 @@
           "description": "Avalia a entrega e propõe um retorno quando o aluno termina."
         }
       },
-      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre."
+      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre.",
+      "correctorRubric": {
+        "trigger": "Corretor sem rubrica: ver opções",
+        "missingShort": "Corretor sem rubrica",
+        "title": "Este desafio ainda não tem rubrica",
+        "body": "O corretor com IA precisa de uma rubrica aprovada. Você pode configurá-la no desafio e voltar, ou continuar editando o nó: a tentativa abre igual e a correção é feita sem IA.",
+        "openRubric": "Ir para a rubrica do desafio",
+        "keepEditing": "Continuar editando",
+        "recheck": "Verificar novamente"
+      }
     },
     "prerequisites": {
       "heading": "Pré-requisitos para desbloquear",
@@ -23565,6 +23683,8 @@
     "commandBody": "Quando sua tentativa estiver pronta, aqui aparece o comando para abrir o app de avaliação no seu computador.",
     "commandLoading": "Esperando pelo comando",
     "failedTitle": "Não foi possível abrir a tentativa",
+    "aiUnavailableTitle": "Esta tentativa abre sem o assistente",
+    "aiUnavailableBody": "O curso ou o nó não habilitam a IA para este desafio, então o tutor não estará disponível durante a tentativa.",
     "retry": "Tentar novamente",
     "opening": "Abrindo o desafio…",
     "toCourses": "Ir para meus cursos",
