@@ -65,11 +65,7 @@ describe('NotificationGuideDrawerComponent', () => {
     await fixture.whenStable();
 
     expect(host().textContent).toContain('Estás viendo lo que te toca como docente');
-    expect(component.tabs().map(tab => tab.id)).toEqual([
-      'telegram',
-      'personal',
-      'alerts',
-    ]);
+    expect(component.tabs().map(tab => tab.id)).toEqual(['telegram', 'personal', 'alerts']);
     expect(component.activeTab()).toBe('telegram');
     expect(host().textContent).toContain('Agregá el bot de la facultad');
 
