@@ -753,9 +753,10 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
   it('NUMERIC says the value and that it is exact without a margin', () => {
     render(material({ type: 'NUMERIC', expectedValue: 2, tolerance: 0 }));
 
-    expect(host().querySelector('.stat-label')?.textContent).toContain('Valor esperado');
-    expect(host().querySelector('.stat-value')?.textContent?.trim()).toBe('2');
-    expect(text()).toContain('Valor exacto, sin margen');
+    const stat = host().querySelector('generic-stat');
+    expect(stat?.textContent).toContain('Valor esperado');
+    expect(stat?.textContent).toContain('2');
+    expect(stat?.textContent).toContain('Valor exacto, sin margen');
   });
 
   it('CLOZE shows each blank with its type, its points and the total', () => {

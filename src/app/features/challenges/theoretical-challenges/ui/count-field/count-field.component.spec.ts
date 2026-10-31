@@ -144,12 +144,12 @@ describe('CountFieldComponent (HU120)', () => {
   it('draws the stepper buttons alike: the same box and icons of one size', () => {
     const decrease = host().querySelector<HTMLButtonElement>('.stepper button:first-child')!;
     const increase = host().querySelector<HTMLButtonElement>('.stepper button:last-child')!;
-    const plus = fixture.debugElement.query(By.directive(GenericIcon))
-      .componentInstance as GenericIcon;
+    const icons = fixture.debugElement
+      .queryAll(By.directive(GenericIcon))
+      .map(icon => icon.componentInstance as GenericIcon);
 
     expect(decrease.textContent?.trim()).toBe('');
-    expect(decrease.querySelector('svg')?.getAttribute('width')).toBe('16');
-    expect(plus.size()).toBe(16);
+    expect(icons.map(icon => icon.size())).toEqual([16, 16]);
     expect(decrease.classList.contains('tpi-sm')).toBe(false);
     expect(increase.classList.contains('tpi-sm')).toBe(false);
   });
@@ -163,5 +163,14 @@ describe('CountFieldComponent (HU120)', () => {
 
     expect(pieces).toEqual(['button', 'generic-input', 'button']);
     expect(field.chars()).toBeUndefined();
+  });
+
+  it('draws the steps with the icons of the kit', () => {
+    const icons = fixture.debugElement
+      .queryAll(By.directive(GenericIcon))
+      .map(icon => (icon.componentInstance as GenericIcon).name());
+
+    expect(icons).toContain('minus');
+    expect(icons).toContain('plus');
   });
 });

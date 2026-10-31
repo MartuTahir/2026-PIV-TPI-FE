@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon, GenericStat } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -19,7 +19,7 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
  */
 @Component({
   selector: 'app-draft-answer-view',
-  imports: [GenericBadge, GenericIcon, NgTemplateOutlet, TPipe],
+  imports: [GenericBadge, GenericIcon, GenericStat, NgTemplateOutlet, TPipe],
   template: `
     <!-- The text of the question, with each gap as a numbered mark. -->
     <ng-template #passage let-text>
@@ -82,9 +82,9 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
       @case ('ORDERING') {
         @if (q.orderedItems?.length) {
           <h4 class="eyebrow">{{ 'theoretical.draftQuestion.orderLabel' | t }}</h4>
-          <ol class="rows steps">
+          <ol class="rows ordered">
             @for (item of q.orderedItems; track $index) {
-              <li class="step">{{ item }}</li>
+              <li class="ordered-item">{{ item }}</li>
             }
           </ol>
         }
@@ -112,21 +112,15 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
       }
       @case ('NUMERIC') {
         @if (q.expectedValue !== undefined) {
-          <div class="panel stat">
-            <div class="stat-main">
-              <span class="stat-label">
-                {{ 'theoretical.draftQuestion.expectedValueLabel' | t }}
-              </span>
-              <strong class="stat-value">{{ q.expectedValue }}</strong>
-            </div>
-            <generic-badge tone="neutral" appearance="soft" size="sm">
-              @if (q.tolerance) {
-                {{ 'theoretical.draftQuestion.toleranceLabel' | t: { value: q.tolerance } }}
-              } @else {
-                {{ 'theoretical.draftQuestion.exact' | t }}
-              }
-            </generic-badge>
-          </div>
+          <generic-stat
+            [label]="'theoretical.draftQuestion.expectedValueLabel' | t"
+            [value]="q.expectedValue"
+            [hint]="
+              q.tolerance
+                ? ('theoretical.draftQuestion.toleranceLabel' | t: { value: q.tolerance })
+                : ('theoretical.draftQuestion.exact' | t)
+            "
+          />
         }
       }
       @case ('CLOZE') {
@@ -220,7 +214,7 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
       /* The same surface as the options and the guide of the other types of question. */
       .panel,
       .pair,
-      .step {
+      .ordered-item {
         padding: var(--space-2) var(--space-3);
         border: 1px solid var(--tpi-border);
         border-radius: var(--radius-control);
@@ -253,7 +247,7 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
 
       .pair-left,
       .pair-right,
-      .step,
+      .ordered-item,
       .choice-text,
       .passage {
         overflow-wrap: anywhere;
@@ -268,19 +262,19 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
       }
 
       /* The number comes from the list: the order is said once, and stays a real ordered list. */
-      .steps {
-        counter-reset: step;
+      .ordered {
+        counter-reset: position;
       }
 
-      .step {
+      .ordered-item {
         display: flex;
         align-items: baseline;
         gap: var(--space-3);
-        counter-increment: step;
+        counter-increment: position;
       }
 
-      .step::before {
-        content: counter(step);
+      .ordered-item::before {
+        content: counter(position);
         flex: none;
         font-weight: 600;
         color: var(--tpi-primary);
@@ -338,24 +332,6 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
 
       .choice-text {
         min-width: 0;
-      }
-
-      .stat {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2) var(--space-4);
-      }
-
-      .stat-main {
-        display: grid;
-        gap: var(--space-1);
-      }
-
-      .stat-value {
-        font-size: var(--fs-h3);
-        line-height: 1.2;
       }
 
       .answer {

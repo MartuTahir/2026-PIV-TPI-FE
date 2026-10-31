@@ -39,7 +39,6 @@ let nextId = 0;
         }
       </div>
       <div class="stepper">
-        <!-- TODO(ui-kit#K6): the kit has no minus icon; this one matches the bar of its plus. -->
         <button
           genericIconButton
           type="button"
@@ -47,9 +46,7 @@ let nextId = 0;
           [disabled]="disabled() || !(value() > 0)"
           (click)="step(-1)"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M4 11h16v2H4z" />
-          </svg>
+          <generic-icon name="minus" [size]="16" />
         </button>
         <generic-input
           class="field"
