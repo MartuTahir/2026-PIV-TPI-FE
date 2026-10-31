@@ -84,6 +84,25 @@ describe('resolveStudentNodeStatus', () => {
       });
     });
 
+    it('warns that the next attempt risks a life when one attempt is left', () => {
+      expect(
+        resolveStudentNodeStatus({
+          nodeType: 'practical-challenge',
+          countedAttempt: { verdict: 'FAILED', countedScore: null, attemptsLeft: 1 },
+        }),
+      ).toMatchObject({ kind: 'redo', labelKey: 'studentNodeStatus.redoRiskLife' });
+    });
+
+    it('never warns about a life on a recovery node with no retries left', () => {
+      expect(
+        resolveStudentNodeStatus({
+          nodeType: 'practical-challenge',
+          livesPolicy: 'RECOVERY',
+          countedAttempt: { verdict: 'FAILED', countedScore: null, attemptsLeft: 0 },
+        }),
+      ).toMatchObject({ labelKey: 'studentNodeStatus.redoWithRetries' });
+    });
+
     it('returns the life-risk redo badge when no retries are left', () => {
       expect(
         resolveStudentNodeStatus({
@@ -118,7 +137,7 @@ describe('resolveStudentNodeStatus', () => {
       });
     });
 
-    it('returns redo badge with grade and 1 retry', () => {
+    it('returns redo badge with grade and 1 retry on a recovery node', () => {
       expect(
         resolveStudentNodeStatus({
           nodeType: 'practical-challenge',
@@ -127,6 +146,7 @@ describe('resolveStudentNodeStatus', () => {
             countedScore: 5,
             attemptsLeft: 1,
           },
+          livesPolicy: 'RECOVERY',
         }),
       ).toEqual({
         kind: 'redo',
@@ -175,7 +195,7 @@ describe('resolveStudentNodeStatus', () => {
       });
     });
 
-    it('returns redo badge with 1 retry only', () => {
+    it('returns redo badge with 1 retry only on a recovery node', () => {
       expect(
         resolveStudentNodeStatus({
           nodeType: 'practical-challenge',
@@ -184,6 +204,7 @@ describe('resolveStudentNodeStatus', () => {
             countedScore: null,
             attemptsLeft: 1,
           },
+          livesPolicy: 'RECOVERY',
         }),
       ).toEqual({
         kind: 'redo',

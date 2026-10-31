@@ -176,6 +176,21 @@ describe('challengeTalk', () => {
     expect(last.options.map(option => option.id)).toEqual(['go', 'attempts', 'bye']);
   });
 
+  it('warns about the life risk when retrying a passed challenge on its last attempt', () => {
+    const base = {
+      hasRealChallenge: true,
+      passed: true,
+      attemptState: 'COUNTED',
+      attemptVerdict: 'PASSED',
+      attemptsLeft: 1,
+    };
+    const risky = challengeTalk(i18n, ctx(base)).at(-1)!;
+    expect(risky.text).toContain('arriesga una vida');
+    expect(risky.options.map(option => option.id)).toContain('go');
+    const recovery = challengeTalk(i18n, ctx({ ...base, livesPolicy: 'RECOVERY' })).at(-1)!;
+    expect(recovery.text).not.toContain('arriesga una vida');
+  });
+
   it('offers a theoretical review and attempts for a Motor-passed challenge', () => {
     const last = challengeTalk(
       i18n,

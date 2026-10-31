@@ -3234,6 +3234,9 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
           attemptsLeft: 0,
         }),
       );
+      const open = vi
+        .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+        .mockImplementation(() => undefined);
 
       comp.nearTower.set(tower);
       fixture.detectChanges();
@@ -3246,6 +3249,8 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         button.textContent?.includes('Repetir'),
       );
       expect(retry?.querySelector('button')?.disabled).toBe(false);
+      retry?.querySelector('button')?.click();
+      expect(open).toHaveBeenCalled();
     });
 
     it('retries a theoretical counted failure while attempts remain', async () => {

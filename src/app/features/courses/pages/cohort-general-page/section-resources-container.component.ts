@@ -241,6 +241,7 @@ export class SectionResourcesContainerComponent {
       nodeType: node.type ?? '',
       progressStatus: progress?.status ?? (this.isCompleted(node) ? 'completed' : 'enabled'),
       countedAttempt: counted,
+      livesPolicy: node.livesPolicy,
       isVisited,
     });
   }

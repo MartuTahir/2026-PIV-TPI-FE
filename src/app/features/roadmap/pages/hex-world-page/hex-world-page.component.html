@@ -696,8 +696,8 @@
             >
               {{ 'hexWorld.repeat' | t }}
             </generic-button>
-            @if (attemptsLeft(nearTower()!) === 0) {
-              <p class="hud-hint">{{ 'hexWorld.noAttemptsLeft' | t }}</p>
+            @if (nextAttemptRisksLife(nearTower()!)) {
+              <p class="hud-hint">{{ 'hexWorld.nextAttemptRisksLife' | t }}</p>
             }
           } @else {
             <generic-button
@@ -735,6 +735,9 @@
               >
                 {{ 'hexWorld.repeat' | t }}
               </generic-button>
+              @if (nextAttemptRisksLife(nearTower()!)) {
+                <p class="hud-hint">{{ 'hexWorld.nextAttemptRisksLife' | t }}</p>
+              }
             } @else if (
               activity.type === 'theoretical-challenge' &&
               activity.challengeId &&
@@ -774,8 +777,8 @@
               >
                 {{ 'hexWorld.repeat' | t }}
               </generic-button>
-              @if (attemptsLeft(nearTower()!) === 0) {
-                <p class="hud-hint">{{ 'hexWorld.noAttemptsLeft' | t }}</p>
+              @if (nextAttemptRisksLife(nearTower()!)) {
+                <p class="hud-hint">{{ 'hexWorld.nextAttemptRisksLife' | t }}</p>
               }
             } @else {
               <generic-button

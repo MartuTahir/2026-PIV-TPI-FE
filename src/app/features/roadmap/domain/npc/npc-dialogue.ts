@@ -4,6 +4,8 @@
 // the dictionary through the translation port.
 
 import type { I18nPort } from '../../../../core/i18n';
+import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challenge-attempt.models';
+import type { LivesPolicy } from '../../data-access/roadmap/roadmap.models';
 
 /**
  * Model family: decides scale and clip names in the 3D engine. The kit ones come from the space
@@ -169,6 +171,8 @@ export interface NpcChallengeContext {
   attemptState?: string | null;
   attemptVerdict?: string | null;
   attemptsLeft?: number | null;
+  /** Node lives policy; only STANDARD (absent) attempts risk a life. */
+  livesPolicy?: LivesPolicy;
   countedAttemptId?: string | null;
   /** Annexes of this challenge's stretch: they unlock it. */
   annexes: NpcAnnex[];
@@ -269,9 +273,9 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
     };
   }
   if (ctx.hasRealChallenge && ctx.attemptState === 'COUNTED' && ctx.attemptVerdict === 'FAILED') {
-    const noAttempts = ctx.attemptsLeft === 0;
+    const risksLife = nextAttemptRisksLife(ctx.attemptsLeft, ctx.livesPolicy);
     return {
-      text: t(i18n, noAttempts ? 'quizFailedNoAttempts' : 'quizFailed', { title }),
+      text: t(i18n, risksLife ? 'quizFailedRisksLife' : 'quizFailed', { title }),
       options: [
         { id: 'go' as const, label: t(i18n, 'toQuiz') },
         { id: 'attempts', label: t(i18n, 'viewAttempts') },
@@ -303,7 +307,12 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
   }
   return ctx.passed
     ? {
-        text: t(i18n, 'quizPassed'),
+        text: t(
+          i18n,
+          ctx.hasRealChallenge && nextAttemptRisksLife(ctx.attemptsLeft, ctx.livesPolicy)
+            ? 'quizPassedRisksLife'
+            : 'quizPassed',
+        ),
         options: [
           ...(ctx.hasRealChallenge && ctx.countedAttemptId
             ? [{ id: 'review' as const, label: t(i18n, 'viewReview') }]

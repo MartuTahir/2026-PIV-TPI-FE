@@ -1,5 +1,8 @@
 import type { GenericIconName } from '@2026-p4-fe/ui';
 
+import { nextAttemptRisksLife } from '../data-access/challenge-attempt/challenge-attempt.models';
+import type { LivesPolicy } from '../data-access/roadmap/roadmap.models';
+
 export type StudentNodeStateKind =
   'viewed' | 'redo' | 'passed' | 'toGrade' | 'pendingReading' | 'read';
 
@@ -29,6 +32,8 @@ export interface StudentNodeStatusInput {
     readonly verdict?: string | null;
     readonly attemptsLeft?: number | null;
   } | null;
+  /** Node lives policy; absent reads as STANDARD. */
+  readonly livesPolicy?: LivesPolicy;
   /** Whether student opened/entered the node */
   readonly isVisited?: boolean;
 }
@@ -99,8 +104,8 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
       const score = attempt.countedScore;
       const retries = attempt.attemptsLeft;
 
-      // No retries left: the next attempt is still allowed but risks a life.
-      if (retries === 0) {
+      // Last attempt allowed: the next one is still allowed but risks a life.
+      if (nextAttemptRisksLife(retries, input.livesPolicy)) {
         return {
           kind: 'redo',
           labelKey:

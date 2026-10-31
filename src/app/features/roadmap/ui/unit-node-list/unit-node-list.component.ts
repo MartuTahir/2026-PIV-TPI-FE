@@ -480,6 +480,7 @@ export class UnitNodeListComponent {
       isRead: isDone(node),
       progressStatus: node.status,
       countedAttempt: counted,
+      livesPolicy: node.livesPolicy,
       isVisited,
     });
     if (badge) {
