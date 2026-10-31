@@ -413,6 +413,20 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'integrity',
+        title: titleOf('courses.routes.integrity.title'),
+        canMatch: [permissionGuard('viewAttemptEvidence')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-integrity-page/cohort-integrity-page.component').then(
+            m => m.CohortIntegrityPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.integrity.title',
+          description: 'courses.routes.integrity.description',
+        },
+      },
+      {
         // TEMPORARY, while the challenges screen is retired: the professor's manual correction
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',

@@ -16011,7 +16011,8 @@
       "aiConsumption": "AI",
       "market": "Market",
       "parameters": "Parameters",
-      "community": "Community"
+      "community": "Community",
+      "integrity": "Integrity"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
@@ -16132,6 +16133,10 @@
       "calibrationOverlay": {
         "title": "Challenge rubric editor",
         "description": "Dimensions, weights and publishing of the own rubric of a challenge"
+      },
+      "integrity": {
+        "title": "Submission integrity",
+        "description": "Which attempts are worth opening first in a challenge of the course."
       }
     },
     "archiveErrors": {
@@ -19757,6 +19762,53 @@
     },
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
+    },
+    "integrity": {
+      "title": "Submission integrity",
+      "notice": "It orders the attempts by how many signals to review they have. It is not a score or a verdict: a signal is a reason to look, and having none does not prove the work is the student's own.",
+      "challenge": "Challenge",
+      "choose": "Choose a challenge",
+      "pick": {
+        "title": "Choose a challenge",
+        "description": "The attempts of the challenge you choose are listed, ordered by what is worth opening first."
+      },
+      "noChallenges": {
+        "title": "This course has no practical challenges",
+        "description": "When there is a practical challenge with attempts you will be able to review it here."
+      },
+      "error": {
+        "title": "The board could not be loaded",
+        "description": "Try again in a few seconds."
+      },
+      "empty": {
+        "title": "No attempts to show",
+        "description": "Nobody in the course has started this challenge yet, or the search found nothing."
+      },
+      "count": "{{ count }} attempts loaded",
+      "caption": "Attempts of the challenge, ordered by what is worth opening first",
+      "search": "Search by student",
+      "actions": "Actions",
+      "open": "Open the attempt",
+      "loadMore": "Load more attempts",
+      "pageFailed": "The next page could not be loaded. You can retry with \"Load more attempts\".",
+      "columns": {
+        "student": "Student",
+        "priority": "To review",
+        "review": "Behavior signals",
+        "integrity": "Evidence signals",
+        "similarity": "Highest similarity (%)",
+        "origin": "Where it ran",
+        "status": "Status"
+      },
+      "origin": {
+        "environment": "In the assessment environment",
+        "legacy": "Outside the environment",
+        "unknown": "Undetermined"
+      },
+      "status": {
+        "submitted": "Submitted",
+        "inProgress": "In progress"
+      }
     }
   },
   "attemptLaunch": {

@@ -15952,7 +15952,8 @@
       "aiConsumption": "IA",
       "market": "Mercado",
       "parameters": "Parâmetros",
-      "community": "Comunidade"
+      "community": "Comunidade",
+      "integrity": "Integridade"
     },
     "attempts": {
       "description": "Revise suas tentativas deste curso e abra o retorno para cada desafio corrigido.",
@@ -16073,6 +16074,10 @@
       "calibrationOverlay": {
         "title": "Editor de rubrica do desafio",
         "description": "Dimensões, pesos e publicação da rubrica de um desafio"
+      },
+      "integrity": {
+        "title": "Integridade das entregas",
+        "description": "Quais tentativas vale abrir primeiro em um desafio da turma."
       }
     },
     "archiveErrors": {
@@ -19698,6 +19703,53 @@
     },
     "repositoryTree": {
       "aria": "Pastas e arquivos de {{ title }}"
+    },
+    "integrity": {
+      "title": "Integridade das entregas",
+      "notice": "Ordena as tentativas por quantos sinais para revisar elas têm. Não é uma nota nem um veredicto: um sinal é um motivo para olhar, e não haver nenhum não prova que o trabalho seja próprio.",
+      "challenge": "Desafio",
+      "choose": "Escolha um desafio",
+      "pick": {
+        "title": "Escolha um desafio",
+        "description": "São listadas as tentativas do desafio que você escolher, ordenadas pelo que vale abrir primeiro."
+      },
+      "noChallenges": {
+        "title": "Esta turma não tem desafios práticos",
+        "description": "Quando houver um desafio prático com tentativas, você poderá revisá-lo aqui."
+      },
+      "error": {
+        "title": "Não foi possível carregar o quadro",
+        "description": "Tente de novo em alguns segundos."
+      },
+      "empty": {
+        "title": "Não há tentativas para mostrar",
+        "description": "Ninguém da turma começou este desafio ainda, ou a busca não encontrou nada."
+      },
+      "count": "{{ count }} tentativas carregadas",
+      "caption": "Tentativas do desafio, ordenadas pelo que vale abrir primeiro",
+      "search": "Buscar por aluno",
+      "actions": "Ações",
+      "open": "Abrir a tentativa",
+      "loadMore": "Carregar mais tentativas",
+      "pageFailed": "Não foi possível carregar a próxima página. Você pode tentar de novo com \"Carregar mais tentativas\".",
+      "columns": {
+        "student": "Aluno",
+        "priority": "Para revisar",
+        "review": "Sinais de comportamento",
+        "integrity": "Sinais da evidência",
+        "similarity": "Similaridade máxima (%)",
+        "origin": "Onde foi feito",
+        "status": "Estado"
+      },
+      "origin": {
+        "environment": "No ambiente de avaliação",
+        "legacy": "Fora do ambiente",
+        "unknown": "Indeterminado"
+      },
+      "status": {
+        "submitted": "Entregue",
+        "inProgress": "Em andamento"
+      }
     }
   },
   "attemptLaunch": {
