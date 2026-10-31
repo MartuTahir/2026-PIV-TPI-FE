@@ -9,10 +9,21 @@ import {
   untracked,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { EMPTY, Subscription, catchError, exhaustMap, forkJoin, map, of, take, timer } from 'rxjs';
+import {
+  EMPTY,
+  Subscription,
+  catchError,
+  exhaustMap,
+  filter,
+  forkJoin,
+  map,
+  of,
+  take,
+  timer,
+} from 'rxjs';
 
 import { ThemeService as UiThemeService } from '@2026-p4-fe/ui';
 
@@ -26,6 +37,7 @@ import {
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { BadgeAwardAnnouncer } from '../../data-access/badges/badge-award-announcer';
+import { BadgeSpotlight } from '../../data-access/badges/badge-spotlight';
 import { readSeen, seenKey, writeSeen } from '../../data-access/badges/badge-celebration';
 import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
 import type { BadgeNodeRef } from '../../data-access/badges/badge-text';
@@ -53,6 +65,18 @@ function nodeRefsOf(sections: readonly Section[]): Map<string, BadgeNodeRef> {
   );
 }
 
+/**
+ * Which look the celebration takes: the game-style one in the 3D roadmap, the plain one in the
+ * simplified views. Other screens (a challenge attempt, the dashboard...) say nothing and keep
+ * the look of the last view the student was in.
+ */
+function viewOf(url: string): 'neon' | 'simple' | null {
+  const path = url.split(/[?#]/)[0];
+  if (/\/roadmap\/(student\/)?play(\/|$)/.test(path)) return 'neon';
+  if (/\/(courses|dashboard)(\/|$)|\/roadmap\/badges(\/|$)/.test(path)) return 'simple';
+  return null;
+}
+
 /** Shows the badge celebration as soon as a content read or a finished challenge grants one. */
 @Component({
   selector: 'app-badge-award-celebration-host',
@@ -64,6 +88,7 @@ function nodeRefsOf(sections: readonly Section[]): Map<string, BadgeNodeRef> {
   template: `
     <app-badge-celebration
       [open]="open()"
+      [variant]="view()"
       (openChange)="onOpenChange($event)"
       [badges]="items()"
       (viewBadges)="viewBadges()"
@@ -73,6 +98,7 @@ function nodeRefsOf(sections: readonly Section[]): Map<string, BadgeNodeRef> {
 })
 export class BadgeAwardCelebrationHostComponent {
   private readonly announcer = inject(BadgeAwardAnnouncer);
+  private readonly spotlight = inject(BadgeSpotlight);
   private readonly syncChannel = inject(SyncChannelService);
   private readonly badgesData = inject(BadgesDataPort);
   private readonly roadmapData = inject(RoadmapDataPort);
@@ -87,11 +113,14 @@ export class BadgeAwardCelebrationHostComponent {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private challengeWatch: Subscription | undefined;
+  /** The last 3D roadmap screen the student was in, to take them back there. */
+  private worldUrl: string | null = viewOf(this.router.url) === 'neon' ? this.router.url : null;
   private readonly courseId = signal<string | null>(null);
   private readonly celebrated = signal<StudentBadge[]>([]);
   private readonly nodes = signal<ReadonlyMap<string, BadgeNodeRef>>(new Map());
 
   protected readonly open = signal(false);
+  protected readonly view = signal<'neon' | 'simple'>(viewOf(this.router.url) ?? 'simple');
   protected readonly items = computed(() => {
     this.i18n.lang();
     const themeKey = [
@@ -107,6 +136,7 @@ export class BadgeAwardCelebrationHostComponent {
         { ...badge, node: badge.nodeId ? this.nodes().get(badge.nodeId) : undefined },
         true,
         insignia3dImageOf(badge.code, themeKey, badge.iconTier),
+        false,
       ),
     );
   });
@@ -116,6 +146,16 @@ export class BadgeAwardCelebrationHostComponent {
       const award = this.announcer.latest();
       if (award) untracked(() => this.celebrate(award.courseId, award.badgeIds));
     });
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(event => {
+        const next = viewOf(event.urlAfterRedirects);
+        if (next) this.view.set(next);
+        if (next === 'neon') this.worldUrl = event.urlAfterRedirects;
+      });
     // A finished challenge reaches the roadmap through Kafka, so its badges are not in the
     // submit response: look for them for a few seconds in the course the student is playing.
     this.syncChannel.events$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(message => {
@@ -210,11 +250,18 @@ export class BadgeAwardCelebrationHostComponent {
   protected viewBadges(): void {
     const courseId = this.courseId();
     if (!courseId) return;
+    // «Mis insignias» points these out: it scrolls to them and flies each one to its card.
+    this.spotlight.show(
+      courseId,
+      this.celebrated().map(badge => badge.badgeId),
+    );
     this.onOpenChange(false);
     const path = scopeOrganizationPath(
       organizationPathPrefix(this.router.url),
       `/roadmap/badges/${courseId}`,
     );
-    void this.router.navigateByUrl(path);
+    // From the 3D roadmap the way back in «Mis insignias» leads to the 3D roadmap, not the course.
+    const url = this.view() === 'neon' && this.worldUrl ? this.worldUrl : null;
+    void this.router.navigateByUrl(url ? `${path}?returnUrl=${encodeURIComponent(url)}` : path);
   }
 }

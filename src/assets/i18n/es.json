@@ -3634,6 +3634,8 @@
       "sortShort": "Orden"
     },
     "mine": {
+      "newPill": "Nueva",
+      "backToRoadmap": "Roadmap",
       "backLabel": "Curso",
       "help": {
         "title": "Para qué sirven las insignias",
@@ -3709,9 +3711,13 @@
     "celebration": {
       "titleOne": "¡Ganaste una insignia!",
       "titleMany": "¡Ganaste {{ n }} insignias!",
-      "subtitle": "Mirá lo que lograste desde la última vez.",
+      "eyebrow": "Logro desbloqueado",
       "view": "Ver mis insignias",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "saved": "Ya está en Mis insignias",
+      "position": "Insignia {{ n }} de {{ total }}",
+      "previous": "Anterior",
+      "next": "Siguiente"
     },
     "system": {
       "badge_first_steps": {

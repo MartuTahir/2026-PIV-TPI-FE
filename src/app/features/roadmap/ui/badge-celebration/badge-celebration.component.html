@@ -1,35 +1,178 @@
-<generic-modal
-  [open]="open()"
-  (openChange)="openChange.emit($event)"
-  [size]="badges().length === 1 ? 'sm' : 'md'"
-  [title]="
-    badges().length === 1
-      ? ('badges.celebration.titleOne' | t)
-      : ('badges.celebration.titleMany' | t: { n: badges().length })
-  "
-  [subtitle]="'badges.celebration.subtitle' | t"
-  [closeLabel]="'badges.celebration.close' | t"
->
-  <div class="celebration celebration-confetti" aria-hidden="true">
-    @for (piece of confetti; track piece) {
-      <span class="confetti" [style.--i]="piece"></span>
+@let title =
+  badges().length === 1
+    ? ('badges.celebration.titleOne' | t)
+    : ('badges.celebration.titleMany' | t: { n: badges().length });
+
+@if (variant() === 'neon') {
+  @if (open() && current(); as badge) {
+    <div class="backdrop" role="presentation" (click)="onBackdrop($event)">
+      <section
+        class="panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="badge-celebration-title"
+        aria-describedby="badge-celebration-how"
+        tabindex="-1"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
+        [style.--accent]="badge.color ?? 'var(--tpi-primary)'"
+        (keydown.escape)="close()"
+      >
+        <i class="corner corner-tl" aria-hidden="true"></i>
+        <i class="corner corner-tr" aria-hidden="true"></i>
+        <i class="corner corner-bl" aria-hidden="true"></i>
+        <i class="corner corner-br" aria-hidden="true"></i>
+
+        <generic-button
+          class="panel-close"
+          variant="quiet"
+          size="sm"
+          [iconOnly]="true"
+          [ariaLabel]="'badges.celebration.close' | t"
+          (click)="close()"
+        >
+          <generic-icon name="close" [size]="16" />
+        </generic-button>
+
+        <p class="eyebrow" aria-hidden="true">{{ 'badges.celebration.eyebrow' | t }}</p>
+        <h2 class="title" id="badge-celebration-title" [attr.data-text]="title">{{ title }}</h2>
+
+        <div class="stage" aria-hidden="true">
+          <span class="rays"></span>
+          <span class="sparks">
+            @for (spark of sparks; track spark) {
+              <i class="spark" [style.--i]="spark"></i>
+            }
+          </span>
+          <span class="slot">
+            <i class="slot-corner slot-corner-tl"></i>
+            <i class="slot-corner slot-corner-tr"></i>
+            <i class="slot-corner slot-corner-bl"></i>
+            <i class="slot-corner slot-corner-br"></i>
+            <span class="hero">
+              @if (badge.imageUrl) {
+                <img class="hero-image" [src]="badge.imageUrl" alt="" />
+              } @else if (badge.art) {
+                <generic-insignia-icon [kind]="badge.art" [color]="badge.color ?? ''" [size]="96" />
+              }
+              <span class="shine"></span>
+            </span>
+          </span>
+        </div>
+
+        <div class="text" aria-live="polite">
+          @if (hasMany()) {
+            <p class="position">
+              {{ 'badges.celebration.position' | t: { n: position() + 1, total: badges().length } }}
+            </p>
+          }
+          <h3 class="name">{{ badge.label }}</h3>
+          @if (badge.description) {
+            <p class="how" id="badge-celebration-how">{{ badge.description }}</p>
+          }
+          <p class="saved">
+            <span class="saved-dot" aria-hidden="true"></span>
+            {{ 'badges.celebration.saved' | t }}
+          </p>
+        </div>
+
+        @if (hasMany()) {
+          <div class="carousel">
+            <generic-button variant="ghost" size="sm" type="button" (click)="go(-1)">
+              {{ 'badges.celebration.previous' | t }}
+            </generic-button>
+            <span class="dots" aria-hidden="true">
+              @for (item of badges(); track item.id; let i = $index) {
+                <i class="dot" [class.dot-current]="i === position()"></i>
+              }
+            </span>
+            <generic-button variant="ghost" size="sm" type="button" (click)="go(1)">
+              {{ 'badges.celebration.next' | t }}
+            </generic-button>
+          </div>
+        }
+
+        <div class="actions">
+          <generic-button class="action" variant="ghost" size="md" type="button" (click)="close()">
+            {{ 'badges.celebration.close' | t }}
+          </generic-button>
+          <generic-button
+            class="action action-main"
+            variant="primary"
+            size="md"
+            type="button"
+            (click)="viewBadges.emit()"
+          >
+            {{ 'badges.celebration.view' | t }}
+          </generic-button>
+        </div>
+      </section>
+    </div>
+  }
+} @else {
+  <generic-modal
+    [open]="open()"
+    (openChange)="openChange.emit($event)"
+    [size]="'sm'"
+    [title]="title"
+    [closeLabel]="'badges.celebration.close' | t"
+  >
+    @if (current(); as badge) {
+      <div class="simple" [style.--accent]="badge.color ?? 'var(--tpi-primary)'">
+        <div class="simple-confetti" aria-hidden="true">
+          @for (piece of confetti; track piece) {
+            <span class="simple-piece" [style.--i]="piece"></span>
+          }
+        </div>
+
+        <div class="simple-stage" aria-hidden="true">
+          <span class="simple-halo"></span>
+          <span class="simple-ring"></span>
+          <span class="simple-hero">
+            @if (badge.imageUrl) {
+              <img class="simple-image" [src]="badge.imageUrl" alt="" />
+            } @else if (badge.art) {
+              <generic-insignia-icon [kind]="badge.art" [color]="badge.color ?? ''" [size]="112" />
+            }
+          </span>
+        </div>
+
+        <div class="simple-text" aria-live="polite">
+          @if (hasMany()) {
+            <p class="simple-position">
+              {{ 'badges.celebration.position' | t: { n: position() + 1, total: badges().length } }}
+            </p>
+          }
+          <h3 class="simple-name">{{ badge.label }}</h3>
+          @if (badge.description) {
+            <p class="simple-how">{{ badge.description }}</p>
+          }
+        </div>
+
+        @if (hasMany()) {
+          <div class="simple-nav">
+            <generic-button variant="ghost" size="sm" type="button" (click)="go(-1)">
+              {{ 'badges.celebration.previous' | t }}
+            </generic-button>
+            <span class="simple-dots" aria-hidden="true">
+              @for (item of badges(); track item.id; let i = $index) {
+                <i class="simple-dot" [class.simple-dot-current]="i === position()"></i>
+              }
+            </span>
+            <generic-button variant="ghost" size="sm" type="button" (click)="go(1)">
+              {{ 'badges.celebration.next' | t }}
+            </generic-button>
+          </div>
+        }
+      </div>
     }
-  </div>
-  <div class="celebration-badges" [class.single-badge]="badges().length === 1">
-    <generic-badge-showcase
-      [badges]="badges()"
-      [interactive]="false"
-      [earnedLabel]="'badges.mine.earnedLabel' | t"
-      [lockedLabel]="'badges.mine.lockedLabel' | t"
-      [badgeLabel]="'badges.mine.badgeLabel' | t"
-    />
-  </div>
-  <div footer class="celebration-footer">
-    <generic-button variant="ghost" size="md" type="button" (click)="openChange.emit(false)">
-      {{ 'badges.celebration.close' | t }}
-    </generic-button>
-    <generic-button variant="primary" size="md" type="button" (click)="viewBadges.emit()">
-      {{ 'badges.celebration.view' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+    <div footer class="simple-footer">
+      <generic-button variant="ghost" size="md" type="button" (click)="close()">
+        {{ 'badges.celebration.close' | t }}
+      </generic-button>
+      <generic-button variant="primary" size="md" type="button" (click)="viewBadges.emit()">
+        {{ 'badges.celebration.view' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}

@@ -3634,6 +3634,8 @@
       "sortShort": "Order"
     },
     "mine": {
+      "newPill": "New",
+      "backToRoadmap": "Roadmap",
       "backLabel": "Course",
       "help": {
         "title": "What badges are for",
@@ -3709,9 +3711,13 @@
     "celebration": {
       "titleOne": "You earned a badge!",
       "titleMany": "You earned {{ n }} badges!",
-      "subtitle": "Look at what you achieved since last time.",
+      "eyebrow": "Achievement unlocked",
       "view": "See my badges",
-      "close": "Close"
+      "close": "Close",
+      "saved": "It is already in My badges",
+      "position": "Badge {{ n }} of {{ total }}",
+      "previous": "Previous",
+      "next": "Next"
     },
     "system": {
       "badge_first_steps": {

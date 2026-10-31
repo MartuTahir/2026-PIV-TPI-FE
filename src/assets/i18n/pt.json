@@ -3634,6 +3634,8 @@
       "sortShort": "Ordem"
     },
     "mine": {
+      "newPill": "Nova",
+      "backToRoadmap": "Roadmap",
       "backLabel": "Curso",
       "help": {
         "title": "Para que servem as insígnias",
@@ -3709,9 +3711,13 @@
     "celebration": {
       "titleOne": "Você ganhou uma insígnia!",
       "titleMany": "Você ganhou {{ n }} insígnias!",
-      "subtitle": "Veja o que você conquistou desde a última vez.",
+      "eyebrow": "Conquista desbloqueada",
       "view": "Ver minhas insígnias",
-      "close": "Fechar"
+      "close": "Fechar",
+      "saved": "Já está em Minhas insígnias",
+      "position": "Insígnia {{ n }} de {{ total }}",
+      "previous": "Anterior",
+      "next": "Próxima"
     },
     "system": {
       "badge_first_steps": {

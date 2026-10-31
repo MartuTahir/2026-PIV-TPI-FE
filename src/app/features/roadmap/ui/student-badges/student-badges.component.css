@@ -51,11 +51,6 @@
   overflow-wrap: anywhere;
 }
 
-.mine-toolbar {
-  display: flex;
-  justify-content: flex-end;
-}
-
 /* The name in the list opens the detail; it reads as the name, not as a button. */
 .row-name {
   display: flex;
@@ -97,4 +92,21 @@
   color: inherit;
   text-decoration: none;
   background: transparent;
+}
+
+/* «New» mark on the corner of the card of a badge just earned. */
+.new-pill {
+  position: absolute;
+  z-index: 1;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--tpi-warning);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tpi-warning) 70%, transparent);
+  color: black;
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  transform: translate(-0.5rem, -0.5rem);
 }

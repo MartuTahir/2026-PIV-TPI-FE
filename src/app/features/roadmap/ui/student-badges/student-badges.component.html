@@ -13,18 +13,6 @@
     </generic-button>
   </generic-empty-state>
 } @else {
-  <div class="mine-toolbar">
-    <generic-view-toggle
-      size="control"
-      [groupLabel]="'badges.mine.viewLabel' | t"
-      [cardsLabel]="'badges.mine.viewCards' | t"
-      [cardsTitle]="'badges.mine.viewCardsTitle' | t"
-      [listLabel]="'badges.mine.viewList' | t"
-      [listTitle]="'badges.mine.viewListTitle' | t"
-      [mode]="view()"
-      (modeChange)="onViewChange($event)"
-    />
-  </div>
   <section #earnedSection class="mine-section" aria-labelledby="mine-earned" tabindex="-1">
     <generic-subtitle id="mine-earned">
       {{ 'badges.mine.earnedCount' | t: { n: earned().length } }}
@@ -75,6 +63,11 @@
         [title]="'badges.mine.emptyTitle' | t"
         [description]="'badges.mine.emptyDescription' | t"
       />
+    }
+    @for (pill of newPills(); track pill.id) {
+      <span class="new-pill" [style.top.px]="pill.top" [style.right.px]="pill.right">
+        {{ 'badges.mine.newPill' | t }}
+      </span>
     }
   </section>
 
