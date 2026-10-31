@@ -2046,11 +2046,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private componentAddRequest: Subscription | null = null;
   private componentAddGeneration = 0;
   readonly componentAddDiagnostics = signal<readonly ComponentAddDiagnostic[]>([]);
-  /** Why no component can be added now, in the author's language; null when one can. */
+  /**
+   * Why no component can be added now, in the author's language; null when one can. It reads the live readiness of
+   * the repository, not the template headers of the first load: a repository that becomes ready while the dialog is
+   * open unblocks it once its baseline was verified, without reloading the page.
+   */
   readonly componentAddUnavailable = computed<string | null>(() => {
     this.i18n.lang();
     const prefix = 'practicalAuthoringV2.componentAdd.unavailable.';
-    if (this.service.templateSource() === 'SNAPSHOT') return this.i18n.t(`${prefix}provisioning`);
+    if (this.verifyFailed()) return this.i18n.t(`${prefix}verificationFailed`);
+    if (
+      this.isRepositoryPending(this.challengeId()) ||
+      this.seededSource() !== 'REPOSITORY' ||
+      this.verifyingBaseline()
+    ) {
+      return this.i18n.t(`${prefix}provisioning`);
+    }
     const block = this.componentAdd.block();
     return block ? this.i18n.t(`${prefix}${block}`) : null;
   });
