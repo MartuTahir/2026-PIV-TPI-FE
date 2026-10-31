@@ -1400,6 +1400,10 @@
     }
   },
   "challengeForm": {
+    "titleCheck": {
+      "loading": "Comprobando que el título no se repita…",
+      "failed": "No pudimos comprobar si el título ya existe."
+    },
     "practical": {
       "title": "Configuración del práctico",
       "preparing": "Preparando contenido…",
@@ -1415,6 +1419,7 @@
     },
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
+    "inheritedTitleHint": "Viene del nombre del nodo. Si lo cambiás, el nodo toma este título al volver.",
     "editTitle": "Edición de desafío",
     "editSubtitle": "Revisá los datos y guardá los cambios del desafío.",
     "viewTitle": "Detalle de desafío",
@@ -1497,6 +1502,7 @@
       "opensAfterDeadline": "La apertura tiene que ser anterior a la fecha límite.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
+      "titleDuplicate": "Ya existe un desafío con este título. Elegí otro.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
       "typeRequired": "Seleccioná un tipo de desafío válido.",
       "difficultyRequired": "Seleccioná una dificultad válida.",
@@ -21365,7 +21371,7 @@
     "backSection": "← Unidad",
     "nextDetail": "Siguiente: detalle →",
     "detailIntro": "Contanos del nodo",
-    "name": "Nombre",
+    "name": "Nombre del nodo",
     "namePlaceholder": "Nombre visible (2 a 80 caracteres)…",
     "nameRange": "Entre {{ min }} y {{ max }} caracteres.",
     "description": "Descripción",
@@ -21706,6 +21712,9 @@
     },
     "defaultHeading": "Editar",
     "title": "Título",
+    "nodeName": "Nombre del nodo",
+    "nodeNameHint": "Es el nombre que ven los estudiantes en el mapa del roadmap.",
+    "linkedChallengeNameHint": "Toma el título del desafío al enlazarlo; podés cambiarlo.",
     "titlePlaceholder": "Nombre o título...",
     "titleLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "titleRequired": "Escribí un título para poder guardar.",
@@ -26022,8 +26031,24 @@
       "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
     }
   },
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Nombre del nodo",
+        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del roadmap de este curso.",
+        "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
+        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
+      }
+    }
+  },
   "challenges": {
     "help": {
+      "challengeTitle": {
+        "title": "Título del desafío",
+        "step1": "El título del desafío es su nombre en el catálogo de desafíos.",
+        "step2": "Un mismo desafío puede usarse en varios nodos y cursos, y cada nodo tiene su propio nombre.",
+        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre."
+      },
       "catalog": {
         "title": "Catálogo de desafíos",
         "step1": "El catálogo de desafíos reúne los desafíos teóricos y prácticos que gestionás, junto con sus reglas, recompensas y estado.",
@@ -29716,7 +29741,8 @@
       "urlLabel": "Dirección del enlace",
       "addLink": "Agregar",
       "invalidUrl": "Usá una dirección que empiece con https://",
-      "titleLabel": "Título",
+      "titleLabel": "Título del desafío",
+      "challengeTitleHint": "Es el nombre del desafío en el catálogo del Motor; podés reutilizarlo en otros nodos o cursos.",
       "descriptionLabel": "Descripción",
       "titlePlaceholder": "Título del desafío",
       "descriptionPlaceholder": "Descripción (opcional): qué se practica, pasos, enlaces…",

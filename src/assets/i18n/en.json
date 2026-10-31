@@ -1400,6 +1400,10 @@
     }
   },
   "challengeForm": {
+    "titleCheck": {
+      "loading": "Checking that the title is not taken…",
+      "failed": "We could not check whether the title already exists."
+    },
     "practical": {
       "title": "Practical challenge settings",
       "preparing": "Preparing content…",
@@ -1415,6 +1419,7 @@
     },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
+    "inheritedTitleHint": "It comes from the node name. If you change it, the node takes this title when you return.",
     "editTitle": "Challenge editing",
     "editSubtitle": "Review the details and save your challenge changes.",
     "viewTitle": "Challenge details",
@@ -1497,6 +1502,7 @@
       "opensAfterDeadline": "The opening must be before the deadline.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
+      "titleDuplicate": "A challenge with this title already exists. Choose another one.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",
       "typeRequired": "Select a valid challenge type.",
       "difficultyRequired": "Select a valid difficulty.",
@@ -21365,7 +21371,7 @@
     "backSection": "← Unit",
     "nextDetail": "Next: detail →",
     "detailIntro": "Tell us about the node",
-    "name": "Name",
+    "name": "Node name",
     "namePlaceholder": "Visible name (2 to 80 characters)…",
     "nameRange": "Between {{ min }} and {{ max }} characters.",
     "description": "Description",
@@ -21706,6 +21712,9 @@
     },
     "defaultHeading": "Edit",
     "title": "Title",
+    "nodeName": "Node name",
+    "nodeNameHint": "Students see this name on the roadmap map.",
+    "linkedChallengeNameHint": "Takes the challenge title when linked; you can change it.",
     "titlePlaceholder": "Name or title...",
     "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "titleRequired": "Enter a title to be able to save.",
@@ -26022,8 +26031,24 @@
       "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
     }
   },
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Node name",
+        "step1": "The node name is what your students see on this course’s roadmap map.",
+        "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
+        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
+      }
+    }
+  },
   "challenges": {
     "help": {
+      "challengeTitle": {
+        "title": "Challenge title",
+        "step1": "The challenge title is its name in the challenge catalog.",
+        "step2": "The same challenge can be used in several nodes and courses, and each node has its own name.",
+        "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name."
+      },
       "catalog": {
         "title": "Challenge catalog",
         "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
@@ -29716,7 +29741,8 @@
       "urlLabel": "Link address",
       "addLink": "Add",
       "invalidUrl": "Use an address that starts with https://",
-      "titleLabel": "Title",
+      "titleLabel": "Challenge title",
+      "challengeTitleHint": "This names the challenge in the Motor catalog; it can be reused in other nodes or courses.",
       "descriptionLabel": "Description",
       "titlePlaceholder": "Challenge title",
       "descriptionPlaceholder": "Description (optional): what is practiced, steps, links…",
