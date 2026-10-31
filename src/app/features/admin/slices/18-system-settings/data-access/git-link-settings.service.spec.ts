@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 import { GitLinkSettingsService } from './git-link-settings.service';
@@ -49,7 +50,10 @@ describe('GitLinkSettingsService', () => {
     enabled.set(true);
     TestBed.tick();
 
-    http.expectOne(ENDPOINT).flush(wire(true));
+    // The settings screen shows a failure beside the switch, so the read is never toasted.
+    const req = http.expectOne(ENDPOINT);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(wire(true));
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()).toEqual({
       gitLinkRequired: true,
@@ -90,6 +94,8 @@ describe('GitLinkSettingsService', () => {
     const req = http.expectOne(ENDPOINT);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ git_link_required: false });
+    // The settings screen shows the failure next to the switch and in its save summary.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(wire(false));
     expect(result).toEqual({
       gitLinkRequired: false,

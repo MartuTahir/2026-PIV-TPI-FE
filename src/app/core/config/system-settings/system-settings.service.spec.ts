@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
+import { SKIP_ERROR_TOAST } from '../../http';
 import { caseConverterInterceptor } from '../../interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../services/token-store.service';
 import { DEFAULT_SYSTEM_SETTINGS } from './system-settings.models';
@@ -104,7 +105,10 @@ describe('SystemSettingsService', () => {
   it('keeps the defaults when the request fails', async () => {
     TestBed.tick();
     expect(service.isLoading()).toBe(true);
-    httpMock.expectOne(URL).flush(null, { status: 500, statusText: 'Server Error' });
+    const request = httpMock.expectOne(URL);
+    // A background read: the person did not ask for it, so a failure is not toasted.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 500, statusText: 'Server Error' });
     await settle();
 
     expect(service.settings()).toEqual(DEFAULT_SYSTEM_SETTINGS);
@@ -124,6 +128,8 @@ describe('SystemSettingsService', () => {
 
     const request = httpMock.expectOne(`${URL}/SYS-05`);
     expect(request.request.method).toBe('PUT');
+    // The settings page shows a failure next to its field: no global toast or banner.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       value: { min_days: 7, default_days: 14, max_days: 180 },
     });

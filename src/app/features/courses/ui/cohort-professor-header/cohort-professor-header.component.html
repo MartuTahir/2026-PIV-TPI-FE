@@ -34,6 +34,10 @@
         <generic-icon name="star" [size]="14" />
         {{ 'courses.card.roadmap' | t }}
       </generic-button>
+      @if (!isStudent() && hasGitOrganization()) {
+        <!-- The teacher checks the same download the students need; the student HUD has its own. -->
+        <app-practical-environment-button />
+      }
       @if (showAdminMenu()) {
         <generic-dropdown
           [label]="'courses.header.adminMenu' | t"
@@ -113,7 +117,11 @@
     </div>
 
     @if (isStudent()) {
-      <app-cohort-student-panel [stats]="studentStats()" [courseId]="cohort().id" />
+      <app-cohort-student-panel
+        [stats]="studentStats()"
+        [courseId]="cohort().id"
+        [hasGitOrganization]="hasGitOrganization()"
+      />
     }
   </div>
 </header>

@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import type { CohortParticipant } from '../../courses/data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../courses/data-access/cohort-participants.service';
 import { CohortModeratorsService } from './cohort-moderators.service';
@@ -56,6 +57,7 @@ export class CohortModeratorsStore {
   private readonly service = inject(CohortModeratorsService);
   private readonly communityStore = inject(CommunityStore);
   private readonly participants = inject(CohortParticipantsService);
+  private readonly auth = inject(AuthService);
 
   private readonly cohortId = this.communityStore.currentCohortId;
   private readonly assignments = signal<readonly CohortModerator[]>([]);
@@ -248,8 +250,8 @@ export class CohortModeratorsStore {
   /**
    * Makes a student a moderator.
    *
-   * @returns `true` once the call and the refresh were issued; `false` when it failed, with
-   *     the error in {@link fieldErrors} or {@link actionError}.
+   * @returns `true` once the call succeeded and the history accounts for the new assignment;
+   *     `false` when it failed, with the error in {@link fieldErrors} or {@link actionError}.
    */
   assign(request: AssignModeratorRequest): Promise<boolean> {
     return this.run(
@@ -263,13 +265,15 @@ export class CohortModeratorsStore {
         return key === 'community.errors.assign.conflict' ? { student: key } : null;
       },
       'assign',
+      created => this.addAssignment(created),
     );
   }
 
   /**
    * Ends the active assignment of a student.
    *
-   * @returns `true` once the call and the refresh were issued; `false` when it failed.
+   * @returns `true` once the call succeeded and the history accounts for the revocation;
+   *     `false` when it failed.
    */
   revoke(studentUserId: string, revocationReason: string): Promise<boolean> {
     return this.run(
@@ -278,6 +282,56 @@ export class CohortModeratorsStore {
       // failure is not about that field and shows as the action callout.
       (error, key) => (fieldOfKey(key) !== null ? { revocationReason: key } : null),
       'revoke',
+      () => this.markRevoked(studentUserId, revocationReason),
+    );
+  }
+
+  /**
+   * Accounts for a new assignment without listing again when the page on screen shows where it
+   * lands: the first page, newest first, without a search. The backend matches the search and
+   * orders the other columns, so any other view lists that page again.
+   */
+  private addAssignment(created: CohortModerator): void {
+    this.activeIds.update(ids => new Set(ids).add(created.studentUserId));
+    const { status, search, sort, direction, page, size } = untracked(this.query);
+    // A history of revoked or expired assignments has no place for an active one.
+    if (status === 'REVOKED' || status === 'EXPIRED') return;
+    if (search || sort !== 'ASSIGNED_AT' || direction !== 'DESC' || page !== 0) {
+      this.load();
+      return;
+    }
+    this.totalState.update(total => total + 1);
+    this.assignments.update(list =>
+      [created, ...list.filter(m => m.id !== created.id)].slice(0, size),
+    );
+  }
+
+  /**
+   * Accounts for a revocation without listing again when the row keeps its place: every status,
+   * without a search and not ordered by status. An expired-only history never held the row; any
+   * other view lists that page again, because the row leaves it or moves inside it.
+   */
+  private markRevoked(studentUserId: string, revocationReason: string): void {
+    this.activeIds.update(ids => {
+      const next = new Set(ids);
+      next.delete(studentUserId);
+      return next;
+    });
+    const { status, search, sort } = untracked(this.query);
+    if (status === 'EXPIRED') return;
+    if (status || search || sort === 'STATUS') {
+      this.load();
+      return;
+    }
+    // The response is empty, so the row is patched by hand; the history shows who revoked.
+    const patch = {
+      active: false,
+      revokedAt: new Date().toISOString(),
+      revokedByUserId: this.auth.currentUser()?.id ?? null,
+      revocationReason,
+    };
+    this.assignments.update(list =>
+      list.map(m => (m.studentUserId === studentUserId && m.active ? { ...m, ...patch } : m)),
     );
   }
 
@@ -287,18 +341,20 @@ export class CohortModeratorsStore {
     this.actionErrorState.set(null);
   }
 
-  private async run(
-    call: (cohortId: string) => Observable<unknown>,
+  private async run<T>(
+    call: (cohortId: string) => Observable<T>,
     toFields: (error: unknown, key: string) => ModeratorFieldErrors | null,
     action: 'assign' | 'revoke',
+    onSuccess: (result: T) => void,
   ): Promise<boolean> {
     const cohortId = this.cohortId();
     // A double click lands before the disabled button is rendered: one change, one request.
     if (!cohortId || !this.canAssign() || this.saving()) return false;
     this.clearFieldErrors();
     this.saving.set(true);
+    let result: T;
     try {
-      await firstValueFrom(call(cohortId), { defaultValue: undefined });
+      result = (await firstValueFrom(call(cohortId), { defaultValue: undefined })) as T;
     } catch (error) {
       const key = describeCommunityFailure(error, action);
       const fields = toFields(error, key);
@@ -308,7 +364,7 @@ export class CohortModeratorsStore {
     } finally {
       this.saving.set(false);
     }
-    this.load();
+    onSuccess(result);
     return true;
   }
 }

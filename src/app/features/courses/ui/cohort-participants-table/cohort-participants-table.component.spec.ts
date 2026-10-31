@@ -110,6 +110,7 @@ describe('CohortParticipantsTableComponent', () => {
     const headers = Array.from(element.querySelectorAll('thead th')).map(
       th => th.textContent?.trim() ?? '',
     );
+    // The first column is the bulk selection checkbox, without text.
     expect(headers).toEqual([
       '',
       'Participante',

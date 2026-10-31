@@ -18,6 +18,18 @@ export function attemptKindOf(livesPolicy: LivesPolicy | undefined): AttemptKind
 }
 
 /**
+ * Whether the next attempt puts a life at stake (same rule as the Motor's `lifeAtStake`: the
+ * attempt number reaches `1 + retries`, i.e. one attempt is left). Only NORMAL attempts risk a
+ * life; RECOVERY and LLM nodes never do.
+ */
+export function nextAttemptRisksLife(
+  attemptsLeft: number | null | undefined,
+  livesPolicy: LivesPolicy | undefined,
+): boolean {
+  return attemptKindOf(livesPolicy) === 'NORMAL' && attemptsLeft != null && attemptsLeft <= 1;
+}
+
+/**
  * Why the gate blocks opening an attempt (mirror of the backend's `GateReason`, v3 vocabulary).
  * A value the front does not know yet is read as `unknown` instead of breaking the screen.
  */

@@ -29,6 +29,8 @@ export interface CourseRoadmap {
   readonly visibleToAll?: boolean;
   /** Courses groups that see it when it is not for everyone. Empty or missing when it is. */
   readonly groupIds?: readonly string[];
+  /** Hidden from students (the teacher still sees it). Missing from an older backend: visible. */
+  readonly isHidden?: boolean;
 }
 
 /** Whether only some groups see the roadmap; a backend without HU-61 means everyone. */
@@ -60,6 +62,8 @@ export interface CourseRoadmapPatch {
   /** Only `true`: the primary roadmap changes by picking another one. */
   readonly isPrimary?: true;
   readonly progressScope?: ProgressScope;
+  /** Hides it from students (`true`) or shows it again (`false`); the primary cannot be hidden. */
+  readonly isHidden?: boolean;
 }
 
 /**
@@ -93,6 +97,10 @@ const KNOWN_ERRORS: Readonly<Record<string, string>> = {
   ROADMAP_NAME_REQUIRED: 'nameRequired',
   'roadmap.primary-own': 'primaryOwn',
   ROADMAP_PRIMARY_OWN: 'primaryOwn',
+  'roadmap.primary-archive': 'primaryArchive',
+  ROADMAP_PRIMARY_ARCHIVE: 'primaryArchive',
+  'roadmap.primary-hidden': 'primaryHidden',
+  ROADMAP_PRIMARY_HIDDEN: 'primaryHidden',
   'roadmap.primary-unset': 'primaryUnset',
   ROADMAP_PRIMARY_UNSET: 'primaryUnset',
   'course.archived': 'courseArchived',

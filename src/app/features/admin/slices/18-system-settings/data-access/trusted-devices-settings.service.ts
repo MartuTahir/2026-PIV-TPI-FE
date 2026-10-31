@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 import type { ParameterScope } from '../../01-parameters-catalog/data-access/global-parameter.model';
@@ -53,6 +53,7 @@ export class TrustedDevicesSettingsService {
 
   /**
    * Skips the case converter like the rest of the parameters: only single-word fields are read.
+   * The settings screen shows a failed read beside the field, with a retry: no global toast.
    * `enabled` keeps the request off a session that may not edit the SYS settings (for example a
    * person who only holds the organization Git grant).
    */
@@ -66,7 +67,7 @@ export class TrustedDevicesSettingsService {
         return enabled()
           ? {
               url: `${PARAMETERS_ENDPOINT}/${encodeURIComponent(TRUSTED_DEVICES_PARAMETER_KEY)}`,
-              context: skipCaseConversion(),
+              context: skipErrorToast(skipCaseConversion()),
             }
           : undefined;
       },

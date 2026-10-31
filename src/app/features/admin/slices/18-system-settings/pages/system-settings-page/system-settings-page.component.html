@@ -52,8 +52,24 @@
       (domainBlur)="onDomainBlur()"
       (domainsChange)="onDomainsChange($event)"
       (save)="save()"
-      (discard)="discard()"
+      (discard)="requestDiscard()"
     />
+
+    <!-- Discarding drops every unsaved change: `destructive`, so the focus starts on
+         «Seguir editando». -->
+    <generic-confirm-modal
+      class="discard-confirmation"
+      destructive
+      [open]="confirmingDiscard()"
+      [title]="'admin.settings.discardConfirm.title' | t"
+      [message]="'admin.settings.discardConfirm.description' | t"
+      [confirmLabel]="'admin.settings.actions.discard' | t"
+      [cancelLabel]="'admin.settings.leave.stay' | t"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="cancelDiscard()"
+    >
+      <p class="leave-pending">{{ pendingSummary() }}</p>
+    </generic-confirm-modal>
 
     @if (canManageSystemSettings()) {
       <!-- Asked outside the preview, so the preview never scrolls on its own. Cancelling steps back

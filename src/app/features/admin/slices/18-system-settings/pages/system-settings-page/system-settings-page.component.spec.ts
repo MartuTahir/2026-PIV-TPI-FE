@@ -278,7 +278,45 @@ describe('SystemSettingsPageComponent', () => {
       Array.from(element.querySelectorAll<HTMLElement>('.logo-placeholder')).map(placeholder =>
         placeholder.textContent?.trim(),
       ),
-    ).toEqual(['Plataforma', 'Plataforma']);
+    ).toEqual(['Plataforma', 'Plataforma', 'Plataforma']);
+  });
+
+  it('keeps the first groups beside the preview and formats and reports below them', () => {
+    const ids = (selector: string): (string | null)[] =>
+      Array.from(element.querySelectorAll(selector)).map(group =>
+        group.getAttribute('aria-labelledby'),
+      );
+    // Repository linking is platform-only: without that capability the group is not rendered.
+    expect(ids('.groups:not(.groups-wide) > fieldset')).toEqual([
+      'h-settings-organization',
+      'h-settings-organization-git',
+      'h-settings-trusted-devices',
+      'h-settings-region',
+    ]);
+    expect(ids('.groups-wide > fieldset')).toEqual(['h-settings-formats', 'h-settings-reports']);
+    expect(element.querySelector('.summary .preview-brand')?.textContent).toContain(
+      'Plataforma educativa',
+    );
+    expect(
+      Array.from(element.querySelectorAll('.group-description')).every(p => p.textContent?.trim()),
+    ).toBe(true);
+  });
+
+  it('puts the actions after every field in the DOM, so the keyboard reaches Save last', () => {
+    const follows = (anchor: Element, other: Element): boolean =>
+      Boolean(anchor.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const summary = element.querySelector('.summary')!;
+    const actions = element.querySelector('.summary .actions')!;
+
+    expect(follows(element.querySelector('.groups:not(.groups-wide)')!, summary)).toBe(true);
+    expect(follows(element.querySelector('.groups-wide')!, summary)).toBe(true);
+    // The sticky preview needs its own stretched block: a grid area alone does not bound it.
+    expect(summary.parentElement?.classList.contains('summary-column')).toBe(true);
+
+    const fieldsAfterActions = Array.from(
+      element.querySelectorAll<HTMLElement>('input, select, textarea, button'),
+    ).filter(control => follows(actions, control) && !summary.contains(control));
+    expect(fieldsAfterActions).toEqual([]);
   });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
@@ -323,6 +361,19 @@ describe('SystemSettingsPageComponent', () => {
   /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
     element.querySelector('generic-confirm-modal.save-confirmation [role="alertdialog"]');
+  /** Presses «Descartar cambios» and confirms it in the question that asks first. */
+  const discardChanges = (): void => {
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+    Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal.discard-confirmation button',
+      ),
+    )
+      .find(b => b.textContent?.includes('Descartar cambios'))!
+      .click();
+    fixture.detectChanges();
+  };
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -373,8 +424,8 @@ describe('SystemSettingsPageComponent', () => {
       'es',
       'America/Argentina/Cordoba',
       'dd/MM/yyyy HH:mm',
-      'es-AR',
       '24h',
+      'es-AR',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -383,7 +434,7 @@ describe('SystemSettingsPageComponent', () => {
       'GMT-03:00 · Córdoba (Argentina)',
     );
     expect(selects()[2].selectedOptions[0].textContent).toContain('25/10/2026 14:45');
-    expect(selects()[3].selectedOptions[0].textContent).toContain(
+    expect(selects()[4].selectedOptions[0].textContent).toContain(
       'Español (Argentina) · 1.234.567,89',
     );
     expect(element.textContent).toContain('No hay cambios sin guardar.');
@@ -403,7 +454,7 @@ describe('SystemSettingsPageComponent', () => {
   describe('time cycle', () => {
     // Selects in page order: language, time zone, date format, number locale, then the cycle.
     const dateFormatSelect = (): HTMLSelectElement => selects()[2];
-    const timeCycleSelect = (): HTMLSelectElement => selects()[4];
+    const timeCycleSelect = (): HTMLSelectElement => selects()[3];
 
     it('starts on the 24-hour clock', () => {
       expect(timeCycleSelect().value).toBe('24h');
@@ -438,7 +489,7 @@ describe('SystemSettingsPageComponent', () => {
 
   it('saves only the changed settings, confirms it and keeps a saved note', async () => {
     const update = vi.spyOn(settings, 'update');
-    choose(selects()[3], 'en-US');
+    choose(selects()[4], 'en-US');
     type(limitInputs()[1], '14');
 
     await submit();
@@ -788,11 +839,32 @@ describe('SystemSettingsPageComponent', () => {
 
   it('discards the changes back to the saved settings', () => {
     choose(selects()[0], 'en');
-    button('Descartar cambios').click();
-    fixture.detectChanges();
+    discardChanges();
 
     expect(selects()[0].value).toBe('es');
     expect(button('Guardar cambios').disabled).toBe(true);
+  });
+
+  it('asks before discarding, and keeps the changes when the admin goes back', () => {
+    choose(selects()[0], 'en');
+
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('¿Descartar los cambios sin guardar?');
+    expect(selects()[0].value).toBe('en');
+
+    Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal.discard-confirmation button',
+      ),
+    )
+      .find(b => b.textContent?.includes('Seguir editando'))!
+      .click();
+    fixture.detectChanges();
+
+    expect(selects()[0].value).toBe('en');
+    expect(button('Guardar cambios').disabled).toBe(false);
   });
 
   it('holds a navigation back while there are unsaved changes', async () => {
@@ -829,7 +901,7 @@ describe('SystemSettingsPageComponent', () => {
     settings.settings.update(saved => ({ ...saved, numberLocale: 'en-US', language: 'en' }));
     fixture.detectChanges();
 
-    expect(selects()[3].value).toBe('en-US');
+    expect(selects()[4].value).toBe('en-US');
     expect(selects()[0].value).toBe('en');
     expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
 
@@ -1258,7 +1330,7 @@ describe('SystemSettingsPageComponent', () => {
       const update = vi.spyOn(settings, 'update');
       show();
       toggleGitLink();
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
 
       expect(element.textContent).toContain(
         'Sin guardar: Formato de números y Vinculación de repositorios.',
@@ -1273,8 +1345,7 @@ describe('SystemSettingsPageComponent', () => {
     it('goes back to the stored value when the changes are discarded', () => {
       show();
       toggleGitLink();
-      button('Descartar cambios').click();
-      fixture.detectChanges();
+      discardChanges();
 
       expect(gitLinkSwitch().checked).toBe(true);
       expect(button('Guardar cambios').disabled).toBe(true);
@@ -1421,7 +1492,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('saves it together with the system settings that changed, each with its own PUT', async () => {
       const update = vi.spyOn(settings, 'update');
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(trustedDevicesInput(), '2');
 
       await submit();
@@ -1431,7 +1502,7 @@ describe('SystemSettingsPageComponent', () => {
     });
 
     it('does not send the maximum when only another setting changed', async () => {
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
 
       await submit();
 
@@ -1508,7 +1579,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('reports a partial save when the settings are saved but the maximum is rejected', async () => {
       trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(trustedDevicesInput(), '4');
 
       await submit();
@@ -1554,8 +1625,7 @@ describe('SystemSettingsPageComponent', () => {
       type(trustedDevicesInput(), '11');
       leave(trustedDevicesInput());
 
-      button('Descartar cambios').click();
-      fixture.detectChanges();
+      discardChanges();
 
       expect(trustedDevicesInput().value).toBe('5');
       expect(trustedDevicesInput().getAttribute('aria-invalid')).toBeNull();
@@ -1673,7 +1743,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('follows the draft as the admin changes it', () => {
       choose(selects()[2], 'yyyy-MM-dd HH:mm');
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(limitInputs()[1], '45');
 
       expect(preview()).toContain('2026-10-25 14:45');

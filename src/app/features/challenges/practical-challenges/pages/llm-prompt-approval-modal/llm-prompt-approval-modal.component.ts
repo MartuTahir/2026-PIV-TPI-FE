@@ -72,6 +72,7 @@ const FINGERPRINT_PREVIEW_LENGTH = 12;
     <generic-modal
       size="xl"
       [(open)]="open"
+      [dismissable]="!approving()"
       [title]="'llmPromptApproval.title' | t"
       [subtitle]="'llmPromptApproval.subtitle' | t"
       [closeLabel]="'llmPromptApproval.close' | t"

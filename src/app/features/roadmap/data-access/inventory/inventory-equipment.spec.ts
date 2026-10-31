@@ -35,6 +35,8 @@ function fresh(
     status,
     maxCharges: 1,
     remainingUses: 1,
+    // Accounting keeps a row for every EQUIPPED unit; a general one is in Prácticos by default.
+    ...(status === 'EQUIPPED' ? { equippedRow: 'PRACTICAL' as const } : {}),
     ...over,
   };
 }
@@ -126,7 +128,7 @@ describe('inventory equipment', () => {
         ids('a', 'b'),
       );
 
-      expect([...result.ids].sort()).toEqual(['a', 'b', 'elsewhere']);
+      expect(result.items.map(item => item.itemInstanceId).sort()).toEqual(['a', 'b', 'elsewhere']);
       expect(result.fits).toBe(true);
     });
 
@@ -137,13 +139,13 @@ describe('inventory equipment', () => {
         ids('a'),
       );
 
-      expect([...result.ids].sort()).toEqual(['a', 'elsewhere']);
+      expect(result.items.map(item => item.itemInstanceId).sort()).toEqual(['a', 'elsewhere']);
     });
 
     it('asks for what the student added even when Accounting does not list it as equipped', () => {
       const result = onTopOfEquipped([fresh('b', 'AVAILABLE')], ids(), ids('b'));
 
-      expect(result.ids).toEqual(['b']);
+      expect(result.items).toEqual([{ itemInstanceId: 'b', row: 'PRACTICAL' }]);
     });
 
     it('does not send an added unit Accounting no longer lists as pickable, and counts it', () => {
@@ -158,7 +160,7 @@ describe('inventory equipment', () => {
         ids('a', 'b', 'reserved', 'consumed', 'unknown'),
       );
 
-      expect([...result.ids].sort()).toEqual(['a', 'b']);
+      expect(result.items.map(item => item.itemInstanceId).sort()).toEqual(['a', 'b']);
       expect(result.gone).toBe(3);
       expect(result.fits).toBe(true);
     });
@@ -170,18 +172,48 @@ describe('inventory equipment', () => {
     });
 
     it('does not fit when what was equipped elsewhere leaves no room for what was added', () => {
-      const nine = Array.from({ length: 9 }, (_, i) => fresh(`e${i}`, 'EQUIPPED'));
-      const result = onTopOfEquipped([...nine, fresh('b', 'AVAILABLE')], ids(), ids('b'));
+      const practical = Array.from({ length: 3 }, (_, i) => fresh(`p${i}`, 'EQUIPPED'));
+      const theoretical = Array.from({ length: 3 }, (_, i) =>
+        fresh(`t${i}`, 'EQUIPPED', { equippedRow: 'THEORETICAL' }),
+      );
+      const result = onTopOfEquipped(
+        [...practical, ...theoretical, fresh('b', 'AVAILABLE')],
+        ids(),
+        ids('b'),
+      );
 
-      expect(result.ids).toHaveLength(10);
+      expect(result.items).toEqual([]);
       expect(result.fits).toBe(false);
+    });
+
+    it('puts an added general unit in Teóricos when Prácticos is full, never in the third row', () => {
+      const practical = Array.from({ length: 3 }, (_, i) => fresh(`p${i}`, 'EQUIPPED'));
+      const result = onTopOfEquipped([...practical, fresh('b', 'AVAILABLE')], ids(), ids('b'));
+
+      expect(result.items.find(item => item.itemInstanceId === 'b')).toEqual({
+        itemInstanceId: 'b',
+        row: 'THEORETICAL',
+      });
+    });
+
+    it('keeps the row of what was already equipped when it saves', () => {
+      const result = onTopOfEquipped(
+        [fresh('t', 'EQUIPPED', { equippedRow: 'THEORETICAL' }), fresh('b', 'AVAILABLE')],
+        ids('t'),
+        ids('t', 'b'),
+      );
+
+      expect(result.items).toEqual([
+        { itemInstanceId: 't', row: 'THEORETICAL' },
+        { itemInstanceId: 'b', row: 'PRACTICAL' },
+      ]);
     });
 
     it('always fits a save that only takes units out, even over nine', () => {
       const ten = Array.from({ length: 10 }, (_, i) => fresh(`e${i}`, 'EQUIPPED'));
       const result = onTopOfEquipped(ten, ids('e0'), ids());
 
-      expect(result.ids).toHaveLength(9);
+      expect(result.items).toHaveLength(9);
       expect(result.fits).toBe(true);
     });
 
@@ -194,7 +226,7 @@ describe('inventory equipment', () => {
       });
       const result = onTopOfEquipped([...eight, odd, fresh('b', 'AVAILABLE')], ids(), ids('b'));
 
-      expect(result.ids).toHaveLength(10);
+      expect(result.items).toHaveLength(10);
       expect(result.fits).toBe(true);
     });
   });
@@ -374,17 +406,23 @@ describe('inventory equipment', () => {
         unit('c', { status: 'EQUIPPED' }),
       ];
 
-      expect(withEquipped(items, ['a', 'b']).map(item => item.status)).toEqual([
-        'EQUIPPED',
-        'EQUIPPED',
-        'AVAILABLE',
-      ]);
+      expect(
+        withEquipped(items, [
+          { itemInstanceId: 'a', row: 'PRACTICAL' },
+          { itemInstanceId: 'b', row: 'THEORETICAL' },
+        ]).map(item => item.status),
+      ).toEqual(['EQUIPPED', 'EQUIPPED', 'AVAILABLE']);
     });
 
     it('does not touch a unit in an attempt or a spent one', () => {
       const items = [unit('r', { status: 'RESERVED' }), unit('s', { status: 'CONSUMED' })];
 
-      expect(withEquipped(items, ['r', 's'])).toEqual(items);
+      expect(
+        withEquipped(items, [
+          { itemInstanceId: 'r', row: 'PRACTICAL' },
+          { itemInstanceId: 's', row: 'PRACTICAL' },
+        ]),
+      ).toEqual(items);
     });
   });
 });

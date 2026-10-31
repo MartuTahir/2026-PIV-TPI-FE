@@ -12,6 +12,8 @@ import { ChallengeAuthoringService } from '../../data-access/challenge-authoring
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
+import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent statement preview', () => {
@@ -121,6 +123,7 @@ describe('TemplateAuthoringV2PageComponent statement preview', () => {
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: DRAFT_STORAGE, useValue: new MemoryDraftStorage() },
         provideRouter([]),

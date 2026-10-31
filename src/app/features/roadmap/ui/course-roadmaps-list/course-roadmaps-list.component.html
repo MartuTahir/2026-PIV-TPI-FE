@@ -40,8 +40,39 @@
           {{ 'courseRoadmaps.actions.makePrimary' | t }}
         </generic-button>
       }
+      @if (roadmap.isHidden || !roadmap.isPrimary) {
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [ariaLabel]="
+            (roadmap.isHidden ? 'courseRoadmaps.actions.showOf' : 'courseRoadmaps.actions.hideOf')
+              | t: { name: roadmap.name }
+          "
+          (click)="toggleHidden.emit(roadmap)"
+        >
+          {{
+            (roadmap.isHidden ? 'courseRoadmaps.actions.show' : 'courseRoadmaps.actions.hide') | t
+          }}
+        </generic-button>
+      }
+      @if (!roadmap.isPrimary) {
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [ariaLabel]="'courseRoadmaps.actions.archiveOf' | t: { name: roadmap.name }"
+          (click)="archive.emit(roadmap)"
+        >
+          {{ 'courseRoadmaps.actions.archive' | t }}
+        </generic-button>
+      }
     }
   </div>
+</ng-template>
+
+<ng-template #hiddenBadge>
+  <generic-badge tone="neutral" size="sm">
+    {{ 'courseRoadmaps.actions.hiddenBadge' | t }}
+  </generic-badge>
 </ng-template>
 
 <ng-template #primaryBadge>
@@ -60,6 +91,12 @@
     <ng-template genericTableCell="primary" let-row>
       @if (row['primary']) {
         <ng-container [ngTemplateOutlet]="primaryBadge" />
+      }
+    </ng-template>
+    <ng-template genericTableCell="name" let-row>
+      {{ row['name'] }}
+      @if (row['hidden']) {
+        <ng-container [ngTemplateOutlet]="hiddenBadge" />
       }
     </ng-template>
     <ng-template genericTableCell="progressScope" let-row>
@@ -84,6 +121,9 @@
             <h3 class="card-title">{{ roadmap.name }}</h3>
             @if (roadmap.isPrimary) {
               <ng-container [ngTemplateOutlet]="primaryBadge" />
+            }
+            @if (roadmap.isHidden) {
+              <ng-container [ngTemplateOutlet]="hiddenBadge" />
             }
           </div>
           <p class="card-scope">

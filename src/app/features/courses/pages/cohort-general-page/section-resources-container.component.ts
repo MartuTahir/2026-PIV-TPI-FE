@@ -31,6 +31,7 @@ import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
+import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import {
   contentDetails,
   contentIconName,
@@ -101,6 +102,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     GenericIcon,
     PrerequisiteChipsComponent,
     RepositoryFolderTreeComponent,
+    RepositorySelectionDrawerComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
@@ -239,6 +241,7 @@ export class SectionResourcesContainerComponent {
       nodeType: node.type ?? '',
       progressStatus: progress?.status ?? (this.isCompleted(node) ? 'completed' : 'enabled'),
       countedAttempt: counted,
+      livesPolicy: node.livesPolicy,
       isVisited,
     });
   }
@@ -580,6 +583,19 @@ export class SectionResourcesContainerComponent {
     return this.nodes()?.addContent() ?? false;
   }
 
+  /** Whether the repository side sheet of a unit of its own roadmap is open. */
+  readonly repositoryDrawerOpen = signal(false);
+
+  /**
+   * The repository side sheet published, saved or was discarded: the node dialog opens again with
+   * its draft, and the repository published meanwhile gets linked to the new reading.
+   */
+  onRepositoryFinished(): void {
+    this.repositoryDrawerOpen.set(false);
+    this.contentsResource.reload();
+    this.nodes()?.resumeAfterResource();
+  }
+
   /** «Añadir contenido → Repositorio de GitHub» in a unit of its own roadmap. */
   addRepository(): void {
     this.nodes()?.addRepository();
@@ -596,11 +612,18 @@ export class SectionResourcesContainerComponent {
       return;
     }
     if (this.roadmapOnly()) {
-      // Only a unit of its own roadmap asks for a repository here; it is published for the course.
-      const page = target === 'repository' ? ['repository'] : ['resources', 'new'];
-      void this.router.navigate(['/courses', this.courseCohortId(), 'general', ...page], {
-        queryParams: { returnUrl: this.router.url },
-      });
+      // Only a unit of its own roadmap asks for a repository here; it is published for the course,
+      // in a side sheet over this page.
+      if (target === 'repository') {
+        this.repositoryDrawerOpen.set(true);
+        return;
+      }
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
+        {
+          queryParams: { returnUrl: this.router.url },
+        },
+      );
       return;
     }
     void this.router.navigate(
@@ -636,7 +659,28 @@ export class SectionResourcesContainerComponent {
   /** Opens a file the roadmap nodes list points at by its content id. */
   openFileById(contentId: string): void {
     const content = this.contents().find(item => item.id === contentId);
-    if (content) this.openFile(content);
+    if (content) {
+      this.openFile(content);
+      return;
+    }
+
+    // The roadmap can emit the click just before the contents resource finishes refreshing. Rich
+    // resources already carry enough metadata to keep Markdown/HTML navigation responsive.
+    const resource = this.resources().find(item => item.id === contentId);
+    if (!resource?.richContentFormat) return;
+    if (resource.richContentFormat === 'html') {
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'pages', contentId],
+        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+      );
+      return;
+    }
+    void this.router.navigate(['/courses', this.courseCohortId(), 'files', contentId], {
+      queryParams: {
+        sectionId: resource.courseSectionId ?? undefined,
+        returnUrl: this.router.url,
+      },
+    });
   }
 
   constructor() {
@@ -674,8 +718,9 @@ export class SectionResourcesContainerComponent {
       });
       return;
     }
+    const previewKind = contentPreviewKindOf(content);
     // External links render as anchors that open themselves: opening them here too would double up.
-    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
+    if (content.type !== 'FILE' && previewKind !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
       void this.router.navigate(

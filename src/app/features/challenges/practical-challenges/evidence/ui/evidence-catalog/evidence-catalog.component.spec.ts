@@ -14,9 +14,13 @@ describe('EvidenceCatalogComponent', () => {
     const fixture = TestBed.createComponent(EvidenceCatalogComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
+    // The title carries the count of the group, so adding an event must not break this spec.
+    const connectionCount = Object.values(EVIDENCE_EVENT_CATALOG).filter(
+      entry => entry.group === 'connection',
+    ).length;
     expect(root.querySelectorAll('generic-disclosure').length).toBe(5);
     expect(root.querySelector('.tpi-count')).toBeNull();
-    expect(disclosureToggle(root)?.textContent).toContain('Conexión · 8');
+    expect(disclosureToggle(root)?.textContent).toContain(`Conexión · ${connectionCount}`);
     expect(root.querySelectorAll('app-evidence-event-help').length).toBe(
       Object.keys(EVIDENCE_EVENT_CATALOG).length,
     );

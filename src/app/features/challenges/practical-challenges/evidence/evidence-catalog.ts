@@ -37,6 +37,7 @@ export const EVIDENCE_EVENT_CATALOG: Readonly<
   CAPTURE_RESUMED: { key: 'captureResumed', group: 'quality' },
   EDITOR_COPY: { key: 'editorCopy', group: 'workspace' },
   EDITOR_PASTE: { key: 'editorPaste', group: 'workspace' },
+  EDITOR_INSERTION: { key: 'editorInsertion', group: 'workspace' },
   PREVIEW_WINDOW_OPENED: { key: 'previewWindowOpened', group: 'workspace' },
   PREVIEW_WINDOW_CLOSED: { key: 'previewWindowClosed', group: 'workspace' },
   DEVTOOLS_OPENED: { key: 'devtoolsOpened', group: 'workspace' },
@@ -62,6 +63,7 @@ export const EVIDENCE_EVENT_CATALOG: Readonly<
   GAP_VERDICT: { key: 'gapVerdict', group: 'quality' },
   RUN_OBSERVED: { key: 'runObserved', group: 'execution' },
   PUSH_ACCEPTED: { key: 'pushAccepted', group: 'execution' },
+  GIT_FETCH: { key: 'gitFetch', group: 'execution' },
   TUTOR_INTERACTION: { key: 'tutorInteraction', group: 'ai' },
   INGESTION_REJECTED: { key: 'ingestionRejected', group: 'quality' },
 };
@@ -84,6 +86,7 @@ const TRAIL_CATEGORY_TYPES: Readonly<
     'GIT_PUSH_ACCEPTED',
     'GIT_PUSH_REJECTED',
     'PUSH_ACCEPTED',
+    'GIT_FETCH',
   ],
 };
 

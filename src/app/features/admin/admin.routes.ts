@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 
 import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
 import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
 
@@ -124,6 +125,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/golden-set/cases/:versionId/cases/:caseId',
         canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component').then(
             m => m.GoldenSetCasePageComponent,
@@ -160,6 +162,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/golden-set/rubric-templates/:id',
         canMatch: [permissionGuard('viewAiRubricTemplates')],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
             m => m.RubricTemplateEditorPageComponent,

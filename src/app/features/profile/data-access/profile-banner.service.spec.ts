@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { MeResponse } from '../../../core/models/auth.model';
 import { ProfileService } from './profile.service';
@@ -66,6 +67,8 @@ describe('ProfileService banner upload', () => {
 
     const request = http.expectOne(r => r.url.endsWith('/api/users/me/banner'));
     expect(request.request.method).toBe('DELETE');
+    // The profile explains every banner failure next to the banner.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(null);
   });
 
