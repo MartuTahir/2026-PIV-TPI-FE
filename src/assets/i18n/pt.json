@@ -8497,6 +8497,7 @@
       "approveSelected": "Aprovar selecionadas ({{ count }})",
       "discardSelected": "Descartar selecionadas ({{ count }})",
       "restoreSelected": "Voltar para pendente ({{ count }})",
+      "toEnd": "Ir para o final",
       "backToTop": "Voltar ao topo",
       "dismissImport": "Fechar o resumo",
       "addPageTitle": "Adicionar as perguntas ao banco",
@@ -8625,6 +8626,13 @@
       "courseNotAllowed": "Você não pode gerar perguntas neste curso",
       "courseNotAllowedHint": "O gerador está disponível nos cursos em que você é professor responsável, não somente leitura.",
       "noCourse": "Abra o gerador de um curso",
+      "view": {
+        "label": "Visualização da lista",
+        "cards": "Grade",
+        "cardsTitle": "Ver em grade",
+        "list": "Lista",
+        "listTitle": "Ver em lista"
+      },
       "noCourseHint": "O gerador funciona com o material de um curso: entre no banco de perguntas do curso e toque em «Gerar com IA».",
       "goToCourses": "Ir para meus cursos",
       "newRequest": "Novo pedido",
@@ -8662,6 +8670,8 @@
         "count": "{{ count }} perguntas",
         "oneQuestion": "1 pergunta",
         "date": "Pedido em {{ date }}",
+        "material": "Material: {{ names }}",
+        "moreDocuments": "{{ name }} e mais {{ count }}",
         "follow": "Acompanhar o pedido de {{ date }}",
         "following": "Seguindo",
         "showStatus": "Ver status"

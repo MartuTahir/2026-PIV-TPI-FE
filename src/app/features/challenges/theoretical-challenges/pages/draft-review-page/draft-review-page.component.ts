@@ -8,6 +8,7 @@ import {
   linkedSignal,
   signal,
   viewChild,
+  afterEveryRender,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
@@ -27,6 +28,8 @@ import {
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
@@ -34,6 +37,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
@@ -51,6 +55,8 @@ import {
   GENERATED_QUESTION_TYPE_LABELS,
 } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
+import { bindCourseBankCrumbs } from '../../data-access/course-bank';
+import { saveViewMode, savedViewMode } from '../../data-access/saved-view';
 import { httpFailureOf } from '../../data-access/question-generator.rules';
 import {
   ImportResult,
@@ -82,6 +88,9 @@ const PREVIEW_QUESTIONS = 4;
 const BACK_TO_TOP_FROM_PX = 600;
 
 /** What is announced once several questions are reviewed, by the status they got. */
+/** UI preference: the view of the questions the professor chose last (`list-views` skill). */
+export const DRAFT_REVIEW_VIEW_KEY = 'tpi.view.challenges.draftReview';
+
 const REVIEWED_COUNT_KEY: Record<DraftQuestionReviewStatus, string> = {
   APPROVED: 'approvedCount',
   DISCARDED: 'discardedCount',
@@ -130,6 +139,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     GenericIcon,
     GenericIconButton,
     GenericSegmented,
+    GenericViewToggle,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
@@ -362,8 +372,8 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 [value]="filter()"
                 (valueChange)="setFilter($event)"
               />
-              @if (current.status === 'IN_REVIEW') {
-                <div class="filter-actions">
+              <div class="filter-actions">
+                @if (current.status === 'IN_REVIEW') {
                   @if (approvablePending().length > 0) {
                     <generic-button
                       variant="ghost"
@@ -387,8 +397,17 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                       ) | t
                     }}
                   </generic-button>
-                </div>
-              }
+                }
+                <generic-view-toggle
+                  [mode]="viewMode()"
+                  [groupLabel]="'theoretical.generator.view.label' | t"
+                  [cardsLabel]="'theoretical.generator.view.cards' | t"
+                  [cardsTitle]="'theoretical.generator.view.cardsTitle' | t"
+                  [listLabel]="'theoretical.generator.view.list' | t"
+                  [listTitle]="'theoretical.generator.view.listTitle' | t"
+                  (modeChange)="setViewMode($event)"
+                />
+              </div>
             </div>
             <div class="filter-panel">
               @if (shown().length === 0) {
@@ -451,11 +470,12 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     </generic-button>
                   </div>
                 }
-                <ul class="question-list">
+                <ul class="question-list" [class.cards]="viewMode() === 'cards'">
                   @for (question of shown(); track question.id) {
                     <li>
                       <app-draft-question-card
                         [question]="question"
+                        [contained]="viewMode() === 'cards'"
                         [editable]="current.status === 'IN_REVIEW'"
                         [selectable]="current.status === 'IN_REVIEW' && selecting()"
                         [selected]="selectedIds().has(question.id)"
@@ -484,6 +504,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   </p>
                 }
                 <generic-button
+                  block
                   variant="primary"
                   [ariaDescribedBy]="draftApprovable() ? '' : 'approve-set-hint'"
                   [disabled]="working() || !draftApprovable()"
@@ -498,16 +519,19 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         }
       }
 
-      @if (scrolledFar()) {
-        <!-- HU120: a long review goes back to the top in one step; the focus goes with it. -->
+      @if (scrolledFar() || canGoToEnd()) {
+        <!-- HU120: a long review goes to its other end in one step; going up, the focus goes with it. -->
         <button
           genericIconButton
           type="button"
           class="back-to-top"
-          [attr.aria-label]="'theoretical.draftReview.backToTop' | t"
-          (click)="backToTop()"
+          [attr.aria-label]="
+            (scrolledFar() ? 'theoretical.draftReview.backToTop' : 'theoretical.draftReview.toEnd')
+              | t
+          "
+          (click)="scrolledFar() ? backToTop() : goToEnd()"
         >
-          <generic-icon name="arrow-up" />
+          <generic-icon [name]="scrolledFar() ? 'arrow-up' : 'arrow-down'" />
         </button>
       }
 
@@ -669,7 +693,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
 
       .approve-set {
         display: grid;
-        justify-items: center;
         gap: var(--space-2);
         text-align: center;
       }
@@ -716,6 +739,17 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
       .hint {
         margin: 0;
         color: var(--tpi-text-secondary);
+      }
+
+      /* All the cards measure the same; what does not fit scrolls inside the card. */
+      .question-list.cards {
+        grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr));
+        grid-auto-rows: 26rem;
+      }
+
+      .question-list.cards > li {
+        min-width: 0;
+        min-height: 0;
       }
 
       .question-list,
@@ -852,6 +886,14 @@ export class DraftReviewPageComponent {
     ];
   });
 
+  /** List or grid; the list is the default, since each question is long to read. */
+  protected readonly viewMode = signal<ViewMode>(savedViewMode(DRAFT_REVIEW_VIEW_KEY));
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    saveViewMode(DRAFT_REVIEW_VIEW_KEY, mode);
+  }
+
   protected readonly typeLabels = GENERATED_QUESTION_TYPE_LABELS;
 
   /** On the last step the list stays folded behind "Ver todas en la revisión". */
@@ -922,8 +964,29 @@ export class DraftReviewPageComponent {
   /** HU120: whether the page went down far enough to offer the way back to the top. */
   protected readonly scrolledFar = signal(false);
 
+  /** Whether the page has more below and is still near its start: the way down is offered. */
+  protected readonly canGoToEnd = signal(false);
+
+  /** The questions load and fold without a scroll: what the button offers is measured again. */
+  private readonly measureScroll = afterEveryRender(() => this.onScroll());
+
+  constructor() {
+    bindCourseBankCrumbs(
+      () => this.cohortId(),
+      () => {
+        const cohort = this.course.cohort();
+        return cohort?.id === this.cohortId() ? cohortDisplayName(cohort) : undefined;
+      },
+    );
+  }
+
   protected onScroll(): void {
-    this.scrolledFar.set(window.scrollY > BACK_TO_TOP_FROM_PX);
+    const height = document.documentElement.scrollHeight;
+    const scrollable = height > window.innerHeight;
+    const atEnd = scrollable && window.scrollY + window.innerHeight >= height - 1;
+    const goesUp = window.scrollY > BACK_TO_TOP_FROM_PX || atEnd;
+    this.scrolledFar.set(goesUp);
+    this.canGoToEnd.set(scrollable && !goesUp);
   }
 
   /** Closes the summary of the import; the focus goes to the top of the page, just above it. */
@@ -937,6 +1000,15 @@ export class DraftReviewPageComponent {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
     this.pageHeader()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** To the end of the page, without motion when the professor asked for less of it. */
+  protected goToEnd(): void {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: reduced ? 'auto' : 'smooth',
+    });
   }
 
   /** HU120: the questions picked for an action on several at once. */

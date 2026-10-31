@@ -8498,6 +8498,7 @@
       "approveSelected": "Approve selected ({{ count }})",
       "discardSelected": "Discard selected ({{ count }})",
       "restoreSelected": "Back to pending ({{ count }})",
+      "toEnd": "Go to the end",
       "backToTop": "Back to top",
       "dismissImport": "Close the summary",
       "addPageTitle": "Add the questions to the bank",
@@ -8626,6 +8627,13 @@
       "courseNotAllowed": "You cannot generate questions in this course",
       "courseNotAllowedHint": "The generator is available in courses where you are a full professor, with editing access.",
       "noCourse": "Open the generator from a course",
+      "view": {
+        "label": "List view",
+        "cards": "Grid",
+        "cardsTitle": "Show as a grid",
+        "list": "List",
+        "listTitle": "Show as a list"
+      },
       "noCourseHint": "The generator works with the material of one course: go to the course's question bank and select \"Generate with AI\".",
       "goToCourses": "Go to my courses",
       "newRequest": "New request",
@@ -8663,6 +8671,8 @@
         "count": "{{ count }} questions",
         "oneQuestion": "1 question",
         "date": "Requested on {{ date }}",
+        "material": "Material: {{ names }}",
+        "moreDocuments": "{{ name }} and {{ count }} more",
         "follow": "Follow the request from {{ date }}",
         "following": "Following",
         "showStatus": "View status"

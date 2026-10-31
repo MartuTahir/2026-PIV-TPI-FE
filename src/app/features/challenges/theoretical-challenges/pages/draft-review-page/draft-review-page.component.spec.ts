@@ -8,15 +8,20 @@ import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
-import { GenericButton, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericButton, GenericSwitch, GenericViewToggle } from '@2026-p4-fe/ui';
 
 import { DraftQuestion, DraftView } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { QuestionImportService } from '../../data-access/question-import';
 import { DraftQuestionCardComponent } from '../../ui/draft-question-card/draft-question-card.component';
-import { DraftReviewPageComponent, filterQuestions } from './draft-review-page.component';
+import {
+  DRAFT_REVIEW_VIEW_KEY,
+  DraftReviewPageComponent,
+  filterQuestions,
+} from './draft-review-page.component';
 
 interface FakeDraftResource {
   value: WritableSignal<DraftView | undefined>;
@@ -1022,6 +1027,55 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       );
     });
 
+    describe('going to the end from the start', () => {
+      const tallPage = (height: number): void => {
+        Object.defineProperty(document.documentElement, 'scrollHeight', {
+          value: height,
+          configurable: true,
+        });
+      };
+      const endButton = (
+        fixture: ComponentFixture<DraftReviewPageComponent>,
+      ): HTMLButtonElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('button[aria-label="Ir al final"]');
+
+      afterEach(() => {
+        delete (document.documentElement as unknown as Record<string, unknown>)['scrollHeight'];
+      });
+
+      it('offers the end at the start of a long page, and the same button goes back later', () => {
+        tallPage(5000);
+        const fixture = render(draftOf([question()]));
+        fixture.detectChanges();
+        const button = endButton(fixture);
+
+        button!.click();
+        expect(window.scrollTo).toHaveBeenCalledWith({ top: 5000, behavior: 'smooth' });
+
+        scrollDown(fixture, 700);
+        expect(endButton(fixture)).toBeNull();
+        expect(backButton(fixture)).toBe(button);
+      });
+
+      it('goes back from the end of a page too short to pass the distance of the button', () => {
+        tallPage(window.innerHeight + 200);
+        const fixture = render(draftOf([question()]));
+
+        scrollDown(fixture, 200);
+
+        expect(backButton(fixture)).not.toBeNull();
+      });
+
+      it('offers nothing on a page that does not scroll', () => {
+        tallPage(window.innerHeight);
+        const fixture = render(draftOf([question()]));
+        fixture.detectChanges();
+
+        expect(endButton(fixture)).toBeNull();
+        expect(backButton(fixture)).toBeNull();
+      });
+    });
+
     it('goes back without motion when less of it was asked for', () => {
       window.matchMedia = vi.fn().mockReturnValue({ matches: true });
       const fixture = render(draftOf([question()]));
@@ -1031,6 +1085,28 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
       expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
     });
+  });
+
+  it('says in its trail that it hangs from the bank of the course', () => {
+    render(draftOf([question()]));
+
+    const labels = TestBed.inject(BreadcrumbService)
+      .items()
+      .map(item => item.label);
+
+    expect(labels[0]).toBe('Cursos');
+    expect(labels.at(-1)).toBe('Banco de preguntas');
+  });
+
+  it('makes approving the set as wide as the column of the page', () => {
+    const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+    const approve = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .find(element =>
+        (element.nativeElement as HTMLElement).textContent?.includes('Aprobar el conjunto'),
+      )?.componentInstance as GenericButton;
+
+    expect(approve.block()).toBe(true);
   });
 
   it('approving the set freezes the draft and opens the import', () => {
@@ -1152,5 +1228,29 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('todavía no está listo para revisar');
+  });
+
+  describe('the view of the questions', () => {
+    afterEach(() => localStorage.removeItem(DRAFT_REVIEW_VIEW_KEY));
+
+    const list = (fixture: ComponentFixture<DraftReviewPageComponent>): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector('.question-list')!;
+    const toggle = (fixture: ComponentFixture<DraftReviewPageComponent>): GenericViewToggle =>
+      fixture.debugElement.query(By.directive(GenericViewToggle))
+        .componentInstance as GenericViewToggle;
+
+    it('starts on the list, shows the grid when asked and remembers it', () => {
+      const fixture = render(draftOf([question()]));
+      expect(toggle(fixture).mode()).toBe('list');
+      expect(list(fixture).classList.contains('cards')).toBe(false);
+
+      toggle(fixture).mode.set('cards');
+      fixture.detectChanges();
+
+      expect(list(fixture).classList.contains('cards')).toBe(true);
+      expect(cards(fixture)[0]?.contained()).toBe(true);
+      expect(localStorage.getItem(DRAFT_REVIEW_VIEW_KEY)).toBe('cards');
+      expect(toggle(render(draftOf([question()]))).mode()).toBe('cards');
+    });
   });
 });

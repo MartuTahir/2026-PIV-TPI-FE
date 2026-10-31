@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, ViewMode } from '@2026-p4-fe/ui';
 
 import { LocalDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
+  GenerationMaterialDocument,
   GenerationRequest,
   GenerationRequestStatus,
 } from '../../data-access/question-generator.models';
@@ -38,9 +39,17 @@ export const GENERATION_STATUS_TONES: Record<
   selector: 'app-generation-request-list',
   imports: [GenericBadge, GenericButton, LocalDateTimePipe, TPipe],
   template: `
-    <ul class="requests" [attr.aria-label]="'theoretical.generator.list.label' | t">
+    <ul
+      class="requests"
+      [class.cards]="view() === 'cards'"
+      [attr.aria-label]="'theoretical.generator.list.label' | t"
+    >
       @for (request of requests(); track request.id) {
         <li class="request" [class.followed]="request.id === followedId()">
+          @let about = aboutOf(request);
+          @if (about.title) {
+            <p class="reference" [title]="about.title">{{ about.title }}</p>
+          }
           <div class="summary">
             <span class="title">
               {{
@@ -59,8 +68,15 @@ export const GENERATION_STATUS_TONES: Record<
               {{ labels[request.status] | t }}
             </generic-badge>
           </div>
+          @if (about.material) {
+            <p class="material" [title]="about.material">
+              {{ 'theoretical.generator.list.material' | t: { names: about.material } }}
+            </p>
+          }
           @if (request.status === 'FAILED') {
-            <p class="failure">{{ failure(request.failureCode) }}</p>
+            <p class="failure" [attr.tabindex]="view() === 'cards' ? 0 : null">
+              {{ failure(request.failureCode) }}
+            </p>
           }
           <div class="actions">
             @if (request.status === 'READY') {
@@ -98,8 +114,27 @@ export const GENERATION_STATUS_TONES: Record<
         list-style: none;
       }
 
+      /* All the cards measure the same; a long failure scrolls inside the card. */
+      .requests.cards {
+        grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+        grid-auto-rows: 12rem;
+      }
+
+      .requests.cards .failure {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+      }
+
+      .requests.cards .failure:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: -2px;
+      }
+
       .request {
-        display: grid;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
         gap: 0.5rem;
         padding: 0.75rem 1rem;
         border: 1px solid var(--tpi-border);
@@ -128,7 +163,26 @@ export const GENERATION_STATUS_TONES: Record<
         color: var(--tpi-text-secondary);
       }
 
+      .reference,
+      .material {
+        overflow: hidden;
+        margin: 0;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .reference {
+        font-weight: 600;
+        color: var(--tpi-text);
+      }
+
+      .material {
+        color: var(--tpi-text-secondary);
+      }
+
+      /* Pinned to the bottom, so the actions of a row of cards line up. */
       .actions {
+        margin-block-start: auto;
         display: flex;
         flex-wrap: wrap;
         justify-content: flex-end;
@@ -143,6 +197,10 @@ export class GenerationRequestListComponent {
 
   /** The professor's requests, newest first. */
   readonly requests = input.required<GenerationRequest[]>();
+  /** The material of the course, which names the documents of a request. */
+  readonly documents = input<GenerationMaterialDocument[]>([]);
+  /** As rows or as a grid of cards. */
+  readonly view = input<ViewMode>('list');
   /** The request whose status the page is following, if any. */
   readonly followedId = input<string | undefined>(undefined);
   /** The professor wants to follow a request. */
@@ -152,6 +210,27 @@ export class GenerationRequestListComponent {
 
   protected readonly labels = GENERATION_STATUS_LABELS;
   protected readonly tones = GENERATION_STATUS_TONES;
+
+  /**
+   * What a request was about: the topic asked for and otherwise its documents, the ones the
+   * material still has. Nothing when the service does not return what was asked for.
+   */
+  protected aboutOf(request: GenerationRequest): { title?: string; material?: string } {
+    const names = (request.parameters?.documents ?? []).flatMap(({ documentId }) =>
+      this.documents()
+        .filter(document => document.id === documentId)
+        .map(document => document.name),
+    );
+    const material =
+      names.length > 1
+        ? this.i18n.t('theoretical.generator.list.moreDocuments', {
+            name: names[0],
+            count: names.length - 1,
+          })
+        : names[0];
+    const topic = request.parameters?.focusTopic?.trim();
+    return topic ? { title: topic, material } : { title: material };
+  }
 
   protected failure(code: string | undefined): string {
     return failureMessage(code, (key, params) => this.i18n.t(key, params));

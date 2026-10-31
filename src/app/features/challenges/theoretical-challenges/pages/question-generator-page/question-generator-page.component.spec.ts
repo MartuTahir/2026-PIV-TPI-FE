@@ -22,7 +22,12 @@ import {
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
+import { GenericViewToggle } from '@2026-p4-fe/ui';
+
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+
 import { GenerationRequestListComponent } from '../../ui/generation-request-list/generation-request-list.component';
+import { REQUESTS_VIEW_KEY } from './question-generator-page.component';
 import {
   QuestionGeneratorPageComponent,
   generationMood,
@@ -507,6 +512,55 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     const fixture = render();
 
     expect(text(fixture)).toContain('No pudimos cargar tus cursos');
+  });
+
+  it('says in its trail that it hangs from the bank of the course', () => {
+    render();
+
+    const labels = TestBed.inject(BreadcrumbService)
+      .items()
+      .map(item => item.label);
+
+    expect(labels[0]).toBe('Cursos');
+    expect(labels.at(-1)).toBe('Banco de preguntas');
+    expect(labels).toHaveLength(3);
+  });
+
+  describe('the view of the requests', () => {
+    afterEach(() => localStorage.removeItem(REQUESTS_VIEW_KEY));
+
+    it('starts on the list, shows the grid when asked and remembers it', () => {
+      requests.value.set({ items: [request({ status: 'READY' })] });
+      const fixture = render();
+      const list = historyList(fixture);
+      const toggle = fixture.debugElement.query(By.directive(GenericViewToggle))
+        .componentInstance as GenericViewToggle;
+      expect(list.view()).toBe('list');
+
+      toggle.mode.set('cards');
+      fixture.detectChanges();
+
+      expect(list.view()).toBe('cards');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.requests.cards'),
+      ).not.toBeNull();
+      expect(localStorage.getItem(REQUESTS_VIEW_KEY)).toBe('cards');
+    });
+
+    it('offers no view without requests to show', () => {
+      requests.value.set({ items: [] });
+      const fixture = render();
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '[role="tab"]',
+        ),
+      ]
+        .find(candidate => candidate.textContent?.includes('Tus pedidos'))
+        ?.click();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.directive(GenericViewToggle))).toBeNull();
+    });
   });
 
   it('HU86 - a ready request opens its review', () => {
