@@ -26665,7 +26665,9 @@
     "suggestionRole": "Course assistant",
     "sources": {
       "title": "Sources",
-      "page": "p. {{ page }}"
+      "page": "p. {{ page }}",
+      "toggleAria": "View source excerpts",
+      "tooltip": "View sources"
     },
     "chat": {
       "thinking": "The agent is preparing an answer…",
