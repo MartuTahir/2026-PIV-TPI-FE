@@ -61,7 +61,7 @@
             {{ 'myQuiz.edit.retry' | t }}
           </generic-button>
           <generic-button variant="ghost" size="sm" (click)="leaveEdit()">
-            {{ 'myQuiz.edit.backToCatalog' | t }}
+            {{ 'myQuiz.edit.backToChallenge' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -95,6 +95,11 @@
               >
                 {{ 'myQuiz.composer.bankToggle' | t }}
               </generic-button>
+              @if (canCreateAiQuiz()) {
+                <generic-button variant="secondary" (click)="aiQuizOpen.set(true)">
+                  {{ 'myQuiz.composer.aiQuiz' | t }}
+                </generic-button>
+              }
               <generic-button variant="primary" (click)="openNewQuestion()">
                 {{ 'myQuiz.composer.newQuestion' | t }}
               </generic-button>
@@ -187,6 +192,18 @@
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
+      @if (aiNotice(); as notice) {
+        <generic-callout tone="info" [title]="'theoretical.aiQuiz.done.title' | t">
+          <p>
+            {{
+              (notice.missing > 0
+                ? 'theoretical.aiQuiz.done.partial'
+                : 'theoretical.aiQuiz.done.added'
+              ) | t: { count: notice.count, missing: notice.missing }
+            }}
+          </p>
+        </generic-callout>
+      }
       <app-quiz-review-step
         [rows]="questionRows()"
         [navigationLabel]="navigationLabel()"
@@ -368,5 +385,15 @@
     [(reason)]="reason"
     (confirmed)="confirmRecalculation()"
     (cancelled)="cancelRecalculation()"
+  />
+}
+
+<!-- "Crear con IA": asks for a whole quiz and brings its questions here, ready to review. It lives only while open. -->
+@if (aiQuizOpen() && aiQuizCohortId(); as aiCohortId) {
+  <app-ai-quiz-dialog
+    [cohortId]="aiCohortId"
+    [(open)]="aiQuizOpen"
+    (completed)="onAiQuizCompleted($event)"
+    (reviewDraft)="onAiQuizReviewDraft($event)"
   />
 }

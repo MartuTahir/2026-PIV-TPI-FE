@@ -13,6 +13,10 @@ import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
 import { ChallengesService } from '../../../data-access/challenges.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
@@ -211,6 +215,7 @@ describe('RectifyAnswersPageComponent', () => {
     queryParams.next(convertToParamMap({ question: '7', result: 'partial', graded_by: 'AI' }));
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('manualCorrection.');
     expect(
       [...host.querySelectorAll('[data-correction]')].map(card =>
         card.getAttribute('data-correction'),
@@ -502,7 +507,15 @@ describe('RectifyAnswersPageComponent', () => {
   });
 
   it('avisa cuando vence el plazo y enfoca el aviso con role=alert', async () => {
-    service.settle.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    service.settle.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'THEORY_CORRECTION_DEADLINE_PASSED' },
+          }),
+      ),
+    );
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
     const page = fixture.componentInstance;
@@ -528,8 +541,30 @@ describe('RectifyAnswersPageComponent', () => {
     page.typeReason('random-z', 'Motivo suficiente');
     page.settle(answer());
     fixture.detectChanges();
-    expect(host.textContent).toContain('No se pudo asentar la nota.');
+    expect(host.textContent).toContain('No se pudo completar la solicitud de corrección.');
     expect(page.failed()).toBe(true);
+  });
+
+  it('keeps the grade and reason after a generic conflict without claiming expiry', () => {
+    service.settle.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'CONFLICT', detail: 'vencio el plazo de correccion' },
+          }),
+      ),
+    );
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.type('random-z', '25');
+    page.typeReason('random-z', 'Motivo suficiente');
+    page.settle(answer());
+    fixture.detectChanges();
+    expect(page.expired()).toBe(false);
+    expect(page.failureMessage()).toContain('estado actual');
+    expect(page.typed()['random-z']).toBe('25');
+    expect(page.reasons()['random-z']).toBe('Motivo suficiente');
   });
 
   it('ignora la respuesta de una mutación anterior si cambia el desafío', () => {
@@ -563,6 +598,31 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.querySelector('app-error-state')).not.toBeNull();
     host.querySelector('app-error-state generic-button')?.dispatchEvent(new Event('click'));
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('retries a history query with its own title without reporting a failed rectification', () => {
+    historyError.set(new Error('Internal history diagnostic'));
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const historyButton = [...host.querySelectorAll('button')].find(button =>
+      button.textContent?.includes('Historial'),
+    );
+    expect(historyButton).toBeTruthy();
+    historyButton?.click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('No pudimos cargar el historial');
+    expect(host.textContent).not.toContain('Internal history diagnostic');
+    const retry = host.querySelector<HTMLButtonElement>('app-error-state button');
+    expect(retry).toBeTruthy();
+    retry?.click();
+    expect(historyReload).toHaveBeenCalledOnce();
+    expect(service.settle).not.toHaveBeenCalled();
+    expect(service.bulkRectify).not.toHaveBeenCalled();
+    historyError.set(undefined);
+    historyValue.set([]);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Sin historial registrado');
+    expect(host.textContent).not.toContain('No pudimos cargar el historial');
   });
 
   it('el historial solo muestra notas y motivos, sin fechas ni nombres', () => {
@@ -832,7 +892,7 @@ describe('RectifyAnswersPageComponent', () => {
     fixture.detectChanges();
 
     expect(page.bulkSubmitting()).toBe(false);
-    expect(page.bulkBatchError()).toContain('Error de comunicación con el servidor');
+    expect(page.bulkBatchError()).toContain('No se pudo completar la solicitud de rectificación.');
     expect(page.bulkResult()?.total).toBe(1);
     expect(page.bulkRemainingIds()).toEqual(['c2']);
 
@@ -925,7 +985,9 @@ describe('RectifyAnswersPageComponent', () => {
     const errorList = host.querySelector('.bulk-errors-list');
     expect(errorList).not.toBeNull();
     expect(errorList?.textContent).toContain('Venció el plazo de corrección (1)');
-    expect(errorList?.textContent).toContain('Puntaje inválido para la pregunta (1)');
+    expect(errorList?.textContent).toContain(
+      'Revisá el valor y el formato de la nota para esta pregunta. (1)',
+    );
     expect(errorList?.textContent).not.toContain('corr-uuid-1');
     expect(errorList?.textContent).not.toContain('corr-uuid-2');
     expect(errorList?.textContent).not.toContain('alumno');
@@ -935,13 +997,13 @@ describe('RectifyAnswersPageComponent', () => {
   it.each([
     [
       'un 400 por límite de tanda',
-      { code: 'correction.bulk.too_large' },
-      'excede el tope de 100 respuestas',
+      { code: 'THEORY_CORRECTION_BULK_TOO_LARGE', params: { max: 37 } },
+      'hasta 37 respuestas',
     ],
     [
       'un 400 por nota o motivo inválidos',
       { code: 'correction.reason.required' },
-      'rechazó el pedido',
+      'No pudimos procesar las rectificaciones',
     ],
   ])('explica %s sin decir siempre que la tanda es grande', (_name, body, expected) => {
     value.set([answer({ correctionId: 'c1', questionId: 7 })]);
@@ -1012,5 +1074,17 @@ describe('RectifyAnswersPageComponent', () => {
     ).not.toBeNull();
     page.bulkConfirmOpen.set(false);
     expect(service.bulkRectify).not.toHaveBeenCalled();
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds parent breadcrumb trail connecting to tracking and course', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+      expect(bound).toBeDefined();
+    });
   });
 });

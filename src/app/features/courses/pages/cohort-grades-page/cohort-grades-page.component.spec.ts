@@ -114,7 +114,7 @@ describe('CohortGradesPageComponent', () => {
           },
         },
         { provide: ExportService, useValue: { saveBlob: saveBlob } },
-        { provide: ToastService, useValue: { show: showToast } },
+        { provide: ToastService, useValue: { show: showToast, toasts: signal([]) } },
         {
           provide: CohortGroupsService,
           useValue: {
@@ -499,6 +499,9 @@ describe('CohortGradesPageComponent', () => {
     expect(csv).toContain('Alumno;Legajo;Loops TP;Nota actual;Estado');
     expect(csv).toContain('Pérez, Ana');
     expect(csv).not.toContain('Gómez, Luis');
-    expect(showToast).toHaveBeenCalledWith('Se descargó el CSV con 1 alumnos.', { tone: 'green' });
+    expect(showToast).toHaveBeenCalledWith(
+      'Se descargó el CSV con 1 alumnos.',
+      expect.objectContaining({ tone: 'success' }),
+    );
   });
 });

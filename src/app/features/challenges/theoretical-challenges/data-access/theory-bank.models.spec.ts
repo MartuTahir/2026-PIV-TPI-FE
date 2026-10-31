@@ -138,7 +138,7 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
-  // Un cambio de puntos o de tipo con intentos abiertos se rechaza con 409.
+  // A points or type change is rejected with 409 when attempts are open.
   'content.points.has_attempts',
   'content.edit.type_change_with_open_attempts',
   // HU110: the categories of the bank.
@@ -421,7 +421,7 @@ describe('parseBackendError of a CLOZE blank', () => {
     });
 
     expect(parseBackendError(i18n, error)).toEqual({
-      fieldErrors: { 'payload.blanks[1].options': 'Debe ingresar al menos 2 opciones' },
+      fieldErrors: { 'payload.blanks[1].options': 'Ingresá al menos 2 opciones.' },
     });
   });
 

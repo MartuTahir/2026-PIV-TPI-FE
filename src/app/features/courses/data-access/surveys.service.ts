@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
 
@@ -26,10 +26,14 @@ export class SurveysService {
   readonly hasPendingSurveys = computed(() => this.pendingSurveys().length > 0);
 
   /**
-   * Retrieves the list of pending surveys for the authenticated student.
+   * Retrieves the list of pending surveys for the authenticated student. Quiet: the guard runs it
+   * on every navigation and lets the student through on a failure, and the screens that list the
+   * surveys show their own error, so a failure must not toast.
    */
   getPendingSurveys(): Observable<PendingSurvey[]> {
-    return this.httpService.get<PendingSurvey[]>('/course/students/me/pending-surveys');
+    return this.httpService.get<PendingSurvey[]>('/course/students/me/pending-surveys', {
+      context: skipErrorToast(),
+    });
   }
 
   /**

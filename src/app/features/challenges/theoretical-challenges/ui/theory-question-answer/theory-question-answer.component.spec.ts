@@ -121,6 +121,18 @@ describe('TheoryQuestionAnswerComponent', () => {
     });
   });
 
+  it('explains an unsupported type without displaying the raw enum or offering an answer control', () => {
+    const { fixture } = render({ type: 'FUTURE_INTERNAL_ENUM', payload: {} });
+    const el = fixture.nativeElement as HTMLElement;
+    const warning = el.querySelector('generic-callout');
+
+    expect(warning?.textContent).toContain(
+      'No podés responder este tipo de pregunta desde esta pantalla.',
+    );
+    expect(el.textContent).not.toContain('FUTURE_INTERNAL_ENUM');
+    expect(el.querySelector('input, textarea, select')).toBeNull();
+  });
+
   it('renders generic-multiple-choice when multipleAnswers is false or omitted', () => {
     const { fixture } = render({
       type: 'MULTIPLE_CHOICE',
@@ -492,7 +504,7 @@ describe('TheoryQuestionAnswerComponent', () => {
       });
       const el = fixture.nativeElement as HTMLElement;
 
-      expect(el.textContent).toContain('Espacio no disponible en este front');
+      expect(el.textContent).toContain('Este hueco no se puede responder desde esta pantalla.');
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Espacio 1"]'),
       ).toBeNull();

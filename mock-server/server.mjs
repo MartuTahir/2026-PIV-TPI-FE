@@ -42,6 +42,7 @@ import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
+import { registerCreateChallengePreview } from './create-challenge-preview.mjs';
 import { registerPracticalRubricMock } from './practical-rubric-api.mjs';
 import { registerPracticalReviewMock } from './practical-review-api.mjs';
 import { registerTheoryCorrectionsMock } from './theory-corrections-api.mjs';
@@ -176,9 +177,12 @@ const CALIBRATION_WIRE =
   /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
+// The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
+const SANDBOX_PROFILES_WIRE = /^\/api\/sandbox\/grading\/profiles$/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
+  if (SANDBOX_PROFILES_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -190,7 +194,7 @@ const trustedDevices = registerTrustedDevicesMock(app, { requireSession, sendPro
 
 // --- Auth: login -> 2FA -> session -------------------------------------
 
-app.post('/api/users/public/auth/login', (req, res) => {
+const handleMockLogin = (req, res) => {
   const { email, password } = req.body ?? {};
   const user = db.users.find(u => u.email === email && u.password === password);
 
@@ -217,9 +221,13 @@ app.post('/api/users/public/auth/login', (req, res) => {
     message: 'Te enviamos un código por email.',
     remember_device_allowed: trustedDevices.rememberAllowed(),
   });
-});
+};
+app.post('/api/users/public/auth/login', handleMockLogin);
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+  app.post('/api/users/public/platform/login', handleMockLogin);
+}
 
-app.post('/api/users/public/auth/2fa/verify', (req, res) => {
+const handleMockVerify = (req, res) => {
   const { code } = req.body ?? {};
   const challenge_id = req.body?.challengeId ?? req.body?.challenge_id;
   const challenge = challenge_id ? challenges.get(challenge_id) : undefined;
@@ -234,14 +242,22 @@ app.post('/api/users/public/auth/2fa/verify', (req, res) => {
   const user = db.users.find(u => u.id === challenge.userId);
   const remembered = req.body?.remember_device === true && trustedDevices.register(req, res, user);
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: remembered });
-});
+};
+app.post('/api/users/public/auth/2fa/verify', handleMockVerify);
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+  app.post('/api/users/public/platform/2fa/verify', handleMockVerify);
+}
 
-app.post('/api/users/public/auth/refresh', (req, res) => {
+const handleMockRefresh = (req, res) => {
   const user = requireSession(req, res);
   if (!user) return;
   issueSession(res, user.id);
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
-});
+};
+app.post('/api/users/public/auth/refresh', handleMockRefresh);
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+  app.post('/api/users/public/platform/refresh', handleMockRefresh);
+}
 
 app.post('/api/users/auth/logout', (req, res) => {
   const sessionToken = req.cookies[SESSION_COOKIE];
@@ -872,6 +888,9 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 });
 
 await loadDb();
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+  registerCreateChallengePreview(app, { requireSession });
+}
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
 registerCommunityMock(app, { requireSession });

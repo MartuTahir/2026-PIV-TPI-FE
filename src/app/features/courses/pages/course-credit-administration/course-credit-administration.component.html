@@ -1,17 +1,29 @@
 <generic-section-card [title]="'courseAiCredits.administration.title' | t">
   @if (!canWrite()) {
     <generic-callout tone="info">{{ t('readOnly') }}</generic-callout>
+  } @else if (poolUnconfigured() && !pending()) {
+    <generic-callout tone="info" density="compact" [title]="t('unconfiguredTitle')">
+      {{ t('unconfigured') }}
+    </generic-callout>
   } @else {
     @if (pending()) {
       <generic-callout tone="warning" role="status">
         <p>{{ t('uncertain') }}</p>
         <p>{{ confirmation() }}</p>
         <generic-button variant="secondary" [disabled]="!ready()" (click)="retry()">
-          {{ t('retryOperation') }}
+          {{ t(shownMode() === 'topUp' ? 'retryOperation' : 'retryAllocation') }}
         </generic-button>
       </generic-callout>
     }
     <form [attr.aria-busy]="saving()" (submit)="$event.preventDefault(); review()">
+      <generic-option-cards
+        name="credit-operation"
+        density="compact"
+        [label]="t('operation')"
+        [options]="modeOptions()"
+        [value]="shownMode()"
+        (valueChange)="setMode($event)"
+      />
       <fieldset class="recipients" [disabled]="!editable()">
         <legend class="recipients-label">{{ t('recipients') }}</legend>
         <generic-checkbox
@@ -38,7 +50,7 @@
                 (checkedChange)="toggle(student.id, $event)"
               />
             } @empty {
-              <p class="note">{{ t('noMatches') }}</p>
+              <p class="note">{{ t(students().length ? 'noMatches' : 'noStudents') }}</p>
             }
             @if (matchCount() > matchPageSize) {
               <generic-pagination
@@ -91,7 +103,7 @@
       </fieldset>
       <div class="fields">
         <generic-input
-          [label]="t('amount')"
+          [label]="t(mode() === 'topUp' ? 'amount' : 'amountAllocation')"
           [(value)]="credits"
           [hint]="amountError() ? '' : t('amountHint')"
           [disabled]="!editable()"
@@ -106,7 +118,7 @@
           [required]="mode() === 'topUp'"
         />
       </div>
-      <p>{{ t('incrementHint') }}</p>
+      <p>{{ t(mode() === 'topUp' ? 'incrementHint' : 'allocationHint') }}</p>
       @if (!rosterComplete()) {
         <p role="status">{{ t('incomplete') }}</p>
       }
@@ -117,16 +129,16 @@
         <p role="status">{{ t('success') }}</p>
       }
       <generic-button type="submit" variant="primary" [disabled]="!editable() || !valid()">
-        {{ t(saving() ? 'saving' : 'review') }}
+        {{ t(saving() ? 'saving' : mode() === 'topUp' ? 'review' : 'reviewAllocation') }}
       </generic-button>
     </form>
   }
 </generic-section-card>
 <generic-confirm-modal
   [(open)]="confirming"
-  [title]="t('title')"
+  [title]="t(shownMode())"
   [message]="confirmation()"
-  [confirmLabel]="t('confirm')"
+  [confirmLabel]="t(shownMode() === 'topUp' ? 'confirm' : 'confirmAllocationAction')"
   [cancelLabel]="'courses.aiConsumption.cancel' | t"
   [destructive]="true"
   (confirmed)="save()"

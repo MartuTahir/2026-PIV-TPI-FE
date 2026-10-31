@@ -13,9 +13,16 @@ import type {
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
+import { ChatMessageRequestsService } from './chat-message-requests.service';
 import { ChatMuteService } from './chat-mute.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
-import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
+import type {
+  GroupRowsArgs,
+  IndividualRowsArgs,
+  PanelCourse,
+  PanelRow,
+  PendingRecipient,
+} from './chat-panel.logic';
 import {
   courseTag,
   courseUnread,
@@ -45,9 +52,8 @@ import type {
 } from './chat.models';
 import { normalizeCourseChannel } from './chat.models';
 import { ChatService } from './chat.service';
-import type { DirectoryUser } from './admin-support.models';
 import type { RosterPerson } from './course-people.logic';
-import { PlatformDirectoryService, directoryRows } from './platform-directory.service';
+import { PlatformDirectoryService } from './platform-directory.service';
 import {
   chatPhase,
   chatRole,
@@ -55,6 +61,20 @@ import {
   directoryRequest,
   rosterPerson,
 } from './course-people.logic';
+
+/** One person returned by `GET /api/notifications/chat/directory`. */
+interface ChatDirectoryPerson {
+  readonly userId: string;
+  readonly firstNames: string | null;
+  readonly lastNames: string | null;
+  readonly fullName: string | null;
+  readonly role: string;
+}
+
+/** Paginated response from `GET /api/notifications/chat/directory`. */
+interface ChatDirectoryPage {
+  readonly content: readonly ChatDirectoryPerson[];
+}
 
 /** Loading lifecycle of the floating chat panel data. */
 export type ChatPanelDataStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -85,6 +105,7 @@ export class ChatPanelDataService {
   private readonly directory = inject(ChatPeopleDirectory);
   private readonly platformDirectory = inject(PlatformDirectoryService);
   private readonly mute = inject(ChatMuteService);
+  private readonly messageRequests = inject(ChatMessageRequestsService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
@@ -216,9 +237,14 @@ export class ChatPanelDataService {
       });
   }
 
-  /** Refreshes only the unread counts, leaving the loaded lists untouched. */
+  /**
+   * Refreshes the unread counts and the requests the caller sent, leaving the loaded lists untouched.
+   * A person may accept or refuse a request at any time and nothing pushes the acceptance, so reading
+   * them with every refresh keeps "Pendiente" from outliving the answer.
+   */
   refreshUnread(): void {
     this.loadUnread();
+    this.messageRequests.loadSent();
   }
 
   /**
@@ -411,9 +437,10 @@ export class ChatPanelDataService {
       conversations: this.conversations(),
       unread: this.unreadState(),
       muted: this.mute.muted(),
-      nameOf: (userId: string) => this.directory.nameOf(userId),
-      roleOf: (userId: string) => this.directory.roleOf(userId),
+      nameOf: (userId: string): string | null => this.directory.nameOf(userId),
+      roleOf: (userId: string): string | null => this.directory.roleOf(userId),
       locale: this.i18n.locale(),
+      pendingRecipients: this.pendingRecipients(),
     };
     const courseRows = this.courses().flatMap(course =>
       individualRows({ ...shared, courseId: course.id }).map(row => ({
@@ -423,6 +450,31 @@ export class ChatPanelDataService {
     );
     const unbound = individualRows({ ...shared, courseId: null });
     return [...courseRows, ...unbound];
+  }
+
+  /** Who each room with a request of the caller that nobody accepted was addressed to, by room id. */
+  private pendingRecipients(): ReadonlyMap<string, PendingRecipient> {
+    return new Map(
+      this.messageRequests.sent().map(request => [
+        request.channelId,
+        {
+          recipientId: request.recipientId,
+          recipientName: request.recipientName,
+          status: request.status,
+        },
+      ]),
+    );
+  }
+
+  /**
+   * State of the caller's request in a direct room that nobody accepted, or null for any other room:
+   * the composer stays shut while the person has not answered, and for good once they refused.
+   */
+  sentRequestStatus(channelId: string | null | undefined): 'PENDING' | 'DECLINED' | null {
+    if (!channelId) return null;
+    return (
+      this.messageRequests.sent().find(request => request.channelId === channelId)?.status ?? null
+    );
   }
 
   /**
@@ -520,41 +572,37 @@ export class ChatPanelDataService {
   }
 
   /**
-   * Admins and professors from the staff directory (`users.directory.read`). A professor's
-   * directory never lists ADMIN accounts, so the administrators come from `/users/admin-contacts`
-   * (DEC-57) instead. A forbidden call stays empty.
+   * Professors the signed-in professor may see in the floating panel, loaded from
+   * `GET /api/notifications/chat/directory?scope=all` (tpi-notifications, paginates up
+   * to 50 per request, cached server-side with Redis).
+   *
+   * Only PROFESSOR needs to load this on init: professors see admins to contact them.
+   * ADMINs do not use this method — their directory search is driven by
+   * AdminSupportService reactively when they type a query.
+   * A forbidden or failed call stays empty silently.
    */
   private loadStaff(): void {
     const role = this.actorRole();
-    if (role !== 'ADMIN' && role !== 'PROFESSOR') return;
-    const directory$ = this.platformDirectory
-      .users()
-      .pipe(catchError(() => of<readonly DirectoryUser[]>([])));
-    const adminContacts$ =
-      role === 'PROFESSOR'
-        ? this.http
-            .get<readonly DirectoryUser[]>('/users/admin-contacts')
-            .pipe(catchError(() => of<readonly DirectoryUser[]>([])))
-        : of<readonly DirectoryUser[]>([]);
-    forkJoin([directory$, adminContacts$])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([users, admins]) => {
-        const rows = [
-          ...directoryRows(users),
-          ...directoryRows(admins).map(admin => ({ ...admin, role: 'ADMIN' })),
-        ];
-        const seen = new Set<string>();
-        const people = rows.flatMap(user => {
-          const staffRole = chatRole(user.role);
+    if (role !== 'PROFESSOR') return;
+    this.http
+      .get<ChatDirectoryPage>('/notifications/chat/directory?scope=all&page=0&size=50')
+      .pipe(
+        catchError(() => of<ChatDirectoryPage>({ content: [] })),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(page => {
+        const people = (page.content ?? []).flatMap(person => {
+          const staffRole = chatRole(person.role);
           if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
-          const name = `${user.firstNames ?? ''} ${user.lastNames ?? ''}`.trim();
-          if (!user.id || !name || seen.has(user.id)) return [];
-          seen.add(user.id);
+          const name =
+            person.fullName?.trim() ??
+            `${person.firstNames ?? ''} ${person.lastNames ?? ''}`.trim();
+          if (!person.userId || !name) return [];
           return [
             {
-              userId: user.id,
+              userId: person.userId,
               name,
-              legajo: user.legajo ?? null,
+              legajo: null,
               role: staffRole,
             },
           ];

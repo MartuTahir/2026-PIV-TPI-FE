@@ -14,7 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   Observable,
@@ -47,8 +47,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
-import { userErrorMessage } from '../../../../../core/http/user-error-message';
+import { errorCodeMessage, userErrorMessage } from '../../../../../core/http/user-error-message';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -59,7 +67,11 @@ import {
   loadDevAttempts,
   loadedDevAttempts,
 } from '../../data-access/dev-attempts';
-import { FORWARD_ONLY_KEY, hasBackendProblem } from '../../data-access/theory-bank.models';
+import {
+  FORWARD_ONLY_KEY,
+  hasBackendProblem,
+  parseBackendError,
+} from '../../data-access/theory-bank.models';
 import {
   AttemptResult,
   DraftSaved,
@@ -524,6 +536,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [gradeScale]="gradeScale()"
                 [disabled]="!canAnswer() || isFixed(question.itemVersionId) || needsModeChoice()"
                 [canGoBack]="canGoBack()"
+                [canDeliver]="canDeliver()"
                 [notice]="stageNotice()"
                 (responseChange)="answer(question.itemVersionId, $event)"
                 (back)="back()"
@@ -780,7 +793,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         }
       }
 
-      /* Clásico / Arcade with its small "?", as "Repartir equitativamente" in the composer. */
+      /* Classic / Arcade with its small "?", as "Repartir equitativamente" in the composer. */
       .mode-tool {
         display: inline-flex;
         gap: 0.35rem;
@@ -1124,6 +1137,39 @@ export class AttemptPageComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t('myAttempts.title'),
+        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+      });
+      return crumbs;
+    }
+    return [{ label: this.i18n.t('myAttempts.title'), path: '/attempts' }];
+  });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -1288,6 +1334,16 @@ export class AttemptPageComponent {
   /** Whether "Volver" shows: free navigation only, and not on the first question (HU74). */
   readonly canGoBack = computed(() => !this.forward() && this.currentIndex() > 0);
 
+  /**
+   * Whether "Entregar" is enabled in the classic view. A sequential (`FORWARD_ONLY`) attempt only
+   * once the student went through every question, that is, reached the last one; a free one always.
+   */
+  readonly canDeliver = computed(
+    () =>
+      !this.forward() ||
+      this.currentIndex() >= Math.max((this.view()?.questions.length ?? 1) - 1, 0),
+  );
+
   /** The side grid: whether each question has its whole answer and whether it is fixed. */
   readonly navItems = computed<AttemptNavItem[]>(() =>
     (this.view()?.questions ?? []).map(question => ({
@@ -1404,6 +1460,7 @@ export class AttemptPageComponent {
   private draftSave: Observable<DraftSaved> | null = null;
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.timer);
       clearTimeout(this.phaseTimer);
@@ -1662,26 +1719,41 @@ export class AttemptPageComponent {
 
   /**
    * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) and the one of the deadline
-   * (HU102) are translated by their key; any other error shows the text of its `code`, the agreed
-   * text of its type, or the screen's own text, never the backend `detail`.
+   * (HU102) are translated by their key; other errors prefer their known code, then the
+   * operation's permission, availability, conflict or failure text, never backend diagnostics.
    * @param error the failed call
-   * @param fallback the screen's own text
+   * @param operation the write being attempted
    * @returns the message
    */
-  private errorText(error: unknown, fallback: string): string {
+  private errorText(error: unknown, operation: 'save' | 'submit'): string {
     if (hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)) {
       return this.i18n.t('theoretical.attempt.errors.forwardOnly');
     }
     // The backend's text for the deadline is for logs ("el plazo del intento ya paso"): the
     // student reads ours, which also says what counts (HU102).
-    return isDeadlinePassed(error)
-      ? this.i18n.t('theoretical.attempt.errors.deadlinePassed')
-      : userErrorMessage(error, this.i18n, fallback);
+    if (isDeadlinePassed(error)) return this.i18n.t('theoretical.attempt.errors.deadlinePassed');
+    const known = errorCodeMessage(error, this.i18n);
+    if (known) return known;
+    const status = httpStatusOf(error);
+    const key =
+      status === 0
+        ? operation
+        : status === 403
+          ? 'writeForbidden'
+          : status === 404
+            ? 'writeNotAvailable'
+            : status === 409
+              ? 'writeConflict'
+              : `${operation}Failed`;
+    const message = this.i18n.t(`theoretical.attempt.errors.${key}`);
+    if (status !== 400 && status !== 422) return message;
+    const fields = Object.values(parseBackendError(this.i18n, error).fieldErrors);
+    return [message, ...new Set(fields)].join(' ');
   }
 
   private failSave(error: unknown): void {
     this.saveState.set('error');
-    this.saveError.set(this.errorText(error, this.i18n.t('theoretical.attempt.errors.save')));
+    this.saveError.set(this.errorText(error, 'save'));
   }
 
   /**
@@ -1889,9 +1961,7 @@ export class AttemptPageComponent {
           if (this.saveState() === 'saving') {
             this.saveState.set('error');
           }
-          this.submitError.set(
-            this.errorText(error, this.i18n.t('theoretical.attempt.errors.submit')),
-          );
+          this.submitError.set(this.errorText(error, 'submit'));
         },
       });
   }
@@ -2035,15 +2105,16 @@ export class AttemptPageComponent {
         error: (error: unknown) => {
           this.loading.set(false);
           this.loadError.set(
-            challengeErrorStatus(error) === 404
-              ? this.i18n.t('theoretical.attempt.errors.notFound')
-              : challengeErrorStatus(error) === 403
-                ? this.i18n.t('theoretical.attempt.errors.forbidden')
-                : userErrorMessage(
-                    error,
-                    this.i18n,
-                    this.i18n.t('theoretical.attempt.errors.generic'),
-                  ),
+            errorCodeMessage(error, this.i18n) ??
+              (challengeErrorStatus(error) === 404
+                ? this.i18n.t('theoretical.attempt.errors.notFound')
+                : challengeErrorStatus(error) === 403
+                  ? this.i18n.t('theoretical.attempt.errors.forbidden')
+                  : userErrorMessage(
+                      error,
+                      this.i18n,
+                      this.i18n.t('theoretical.attempt.errors.generic'),
+                    )),
           );
         },
       });

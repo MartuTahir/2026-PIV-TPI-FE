@@ -39,10 +39,15 @@ export const MIN_RAIN_COINS = 10;
       top: -6cqh;
       width: 4cqh;
       height: 4cqh;
-      border: 0.5cqh solid #8a5a00;
+      border: 0.5cqh solid color-mix(in srgb, var(--tpi-warning) 70%, var(--tpi-text));
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #fff3a6 0 18%, #ffd23f 19% 62%, #e0a100 63%);
-      box-shadow: 0 0.5cqh 0 rgb(0 0 0 / 30%);
+      background: radial-gradient(
+        circle at 35% 35%,
+        color-mix(in srgb, var(--tpi-surface) 70%, var(--tpi-warning)) 0 18%,
+        var(--tpi-warning) 19% 62%,
+        color-mix(in srgb, var(--tpi-warning) 70%, var(--tpi-text)) 63%
+      );
+      box-shadow: 0 0.5cqh 0 color-mix(in srgb, var(--tpi-text) 30%, transparent);
       opacity: 0;
       animation-name: coin-fall;
       animation-timing-function: cubic-bezier(0.45, 0, 0.85, 0.6);

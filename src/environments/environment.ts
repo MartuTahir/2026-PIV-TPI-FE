@@ -12,4 +12,7 @@ export const environment = {
   // Practical challenge rubric tab edits the hybrid grading plan (`/grading-plan`) instead of the
   // legacy rubric. Off until the backend ships it; preview it with `npm run dev:grading-plan`.
   gradingPlanEnabled: false,
+  // Step editor of course chests (US-14145). It cannot save until Taiga #14156, so it only opens here,
+  // with `?wizard=true` on the create or edit page.
+  chestStepEditorEnabled: true,
 };

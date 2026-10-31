@@ -12,6 +12,12 @@ export interface ParameterToEdit {
   version: number;
   /** Parameter name if known. */
   name?: string;
+  /** Parameter description if known. */
+  description?: string;
+  /** Microservices that consume this parameter. */
+  consumers?: string[];
+  /** Owning microservice code. */
+  ownerMicroservice?: string;
   /** True for dynamic parameters created from capabilities or free catalog. */
   isDynamic?: boolean;
   /** Expected value type (INTEGER, DECIMAL, BOOLEAN, STRING, ARRAY, OBJECT). */
@@ -30,4 +36,10 @@ export interface UpdateParameterPayload {
   value: unknown;
   /** Reason for the change. Optional; empty string if omitted. */
   reason: string;
+  /**
+   * Name and description are part of the backend request, but `GlobalParameterServiceImpl.update`
+   * (tpi-backoffice) persists only `value` and `reason` today, so the edit panel does not send them.
+   */
+  name?: string;
+  description?: string;
 }

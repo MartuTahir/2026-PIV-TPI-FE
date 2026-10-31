@@ -24,6 +24,10 @@ import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -164,7 +168,7 @@ describe('AttemptPageComponent', () => {
             return pets;
           },
         },
-        provideFakeI18n(spanishSubset('attemptResult')),
+        provideFakeI18n(spanishSubset('attemptResult', 'myAttempts')),
         provideRouter([]),
       ],
     });
@@ -726,6 +730,31 @@ describe('AttemptPageComponent', () => {
     expect(page.saveState()).toBe('error');
   });
 
+  it('keeps the typed answer after an unconfirmed save without submitting it automatically', () => {
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const page = render();
+
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    expect(page.answers()).toEqual({ 7: { value: true } });
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(service.submit).not.toHaveBeenCalled();
+  });
+
+  it('does not report an unconfirmed submission as accepted or resubmit it automatically', () => {
+    service.submit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const page = render();
+
+    page.submit();
+
+    expect(page.submitError()).toBe('theoretical.attempt.errors.submit');
+    expect(service.submit).toHaveBeenCalledTimes(1);
+    expect(page.submitted()).toBe(false);
+    expect(page.submitting()).toBe(false);
+  });
+
   it('translates the 409 of a forward only draft by its key (HU74)', () => {
     service.saveDraft.mockReturnValue(
       throwError(
@@ -759,7 +788,7 @@ describe('AttemptPageComponent', () => {
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
     // The fake i18n answers with the key: the raw text of the backend is not shown.
-    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
   });
 
   describe('problem responses wrapped by the HTTP interceptor', () => {
@@ -797,7 +826,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveState()).toBe('error');
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
     });
 
     it('never shows the generic engine placeholder as the save error', () => {
@@ -808,7 +837,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveError()).not.toBe('The request is invalid.');
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.saveFailed');
     });
 
     /** A problem with a `code` the shared dictionary has no text for, as the interceptor throws it. */
@@ -845,7 +874,7 @@ describe('AttemptPageComponent', () => {
       page.answer(7, { value: true });
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.saveFailed');
       expect(page.saveError()).not.toContain('NullPointerException');
     });
 
@@ -855,7 +884,7 @@ describe('AttemptPageComponent', () => {
 
       page.submit();
 
-      expect(page.submitError()).toBe('theoretical.attempt.errors.submit');
+      expect(page.submitError()).toBe('theoretical.attempt.errors.submitFailed');
     });
 
     it('shows the screen text when the load fails with a code the dictionary does not know', () => {
@@ -864,14 +893,14 @@ describe('AttemptPageComponent', () => {
       expect(render().loadError()).toBe('theoretical.attempt.errors.generic');
     });
 
-    it('shows the agreed text of an access-denied save, never its detail', () => {
+    it('shows the contextual permission text of an access-denied save, never its detail', () => {
       service.saveDraft.mockReturnValue(throwError(() => accessDenied()));
       const page = render();
 
       page.answer(7, { value: true });
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-      expect(page.saveError()).toBe('No tenés permisos para realizar esta acción.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeForbidden');
       expect(page.saveError()).not.toContain('user 42');
     });
 
@@ -880,7 +909,7 @@ describe('AttemptPageComponent', () => {
       expect(render().loadError()).toBe('theoretical.attempt.errors.notFound');
     });
 
-    it("explains a 403 as someone else's attempt", () => {
+    it('explains a 403 as missing permission without asserting ownership', () => {
       service.view.mockReturnValue(throwError(() => problem(403, 'Forbidden')));
       expect(render().loadError()).toBe('theoretical.attempt.errors.forbidden');
     });
@@ -1390,7 +1419,7 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Tu nota');
   });
 
-  it("explains a 403 as someone else's attempt", () => {
+  it('explains a 403 as missing permission without asserting ownership', () => {
     service.view.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     const page = render();
 
@@ -1923,6 +1952,37 @@ describe('AttemptPageComponent', () => {
       expect(disabledButton(SUBMIT)).toBe(false);
     });
 
+    it('in FORWARD_ONLY keeps "Entregar" disabled until the student reaches the last question', () => {
+      service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
+      const page = render();
+
+      expect(disabledButton(SUBMIT)).toBe(true);
+      press(SUBMIT);
+      expect(page.delivery()).not.toBe('confirm');
+
+      press(NEXT);
+      expect(disabledButton(SUBMIT)).toBe(true);
+
+      press(NEXT);
+      expect(page.currentIndex()).toBe(2);
+      expect(disabledButton(SUBMIT)).toBe(false);
+      press(SUBMIT);
+      expect(page.delivery()).toBe('confirm');
+    });
+
+    it('in FORWARD_ONLY with a single question lets the student deliver right away', () => {
+      service.view.mockReturnValue(
+        of({
+          ...freeView,
+          navigation: 'FORWARD_ONLY' as const,
+          questions: [freeView.questions[0]],
+        }),
+      );
+      render();
+
+      expect(disabledButton(SUBMIT)).toBe(false);
+    });
+
     it('asks to deliver from any question, not only from the last one', () => {
       const page = render();
 
@@ -2385,7 +2445,7 @@ describe('AttemptPageComponent', () => {
 
       const notice = host().querySelector('.bar .notice');
       expect(notice?.getAttribute('role')).toBe('alert');
-      expect(notice?.textContent).toContain('theoretical.attempt.errors.save');
+      expect(notice?.textContent).toContain('theoretical.attempt.errors.saveFailed');
       expect(host().querySelector('.attempt-footer')).toBeNull();
     });
   });
@@ -2586,7 +2646,7 @@ describe('AttemptPageComponent', () => {
       button(label)?.click();
       fixture.detectChanges();
     };
-    /** Presses the view that is not shown in the Clásico / Arcade control, as a click does. */
+    /** Presses the view that is not shown in the Classic / Arcade control, as a click does. */
     const toggleMode = (): void => {
       host().querySelector<HTMLButtonElement>('.mode-switch button[aria-pressed="false"]')?.click();
       fixture.detectChanges();
@@ -2816,8 +2876,8 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
       fixture.detectChanges();
 
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
-      expect(pageText()).toContain('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
+      expect(pageText()).toContain('theoretical.attempt.errors.writeConflict');
     });
 
     it('gives the walkway the fixed questions when the student comes back to it (HU74)', () => {
@@ -2896,6 +2956,24 @@ describe('AttemptPageComponent', () => {
         ATTEMPT,
         [{ itemVersionId: 7, response: { value: true } }],
       ]);
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds attempts breadcrumb without challenge catalog reference', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      const fixture = TestBed.createComponent(AttemptPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([{ label: 'Mis intentos', path: '/attempts' }]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });

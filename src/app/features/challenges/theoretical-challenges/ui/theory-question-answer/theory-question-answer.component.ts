@@ -102,7 +102,7 @@ import {
 
       @if (!answerable()) {
         <generic-callout tone="warning" [title]="'theoryQuestion.unsupportedTitle' | t">
-          <p>{{ 'theoryQuestion.unsupportedBody' | t: { type: type() } }}</p>
+          <p>{{ 'theoryQuestion.unsupportedBody' | t }}</p>
         </generic-callout>
       } @else {
         @if (isCalculated() && calculatedValues().length > 0) {
@@ -578,7 +578,9 @@ export class TheoryQuestionAnswerComponent {
   /** User-facing label of {@link type}. */
   protected readonly typeLabel = computed(() => {
     this.i18n.lang();
-    return theoryItemTypeLabel(this.i18n, this.type());
+    return this.i18n.has(`theoryBank.type.${this.type()}`)
+      ? theoryItemTypeLabel(this.i18n, this.type())
+      : this.i18n.t('theoryQuestion.unsupportedType');
   });
 
   /** The points in the scale of the content, e.g. "2,50" for 25 on a scale of 10. */

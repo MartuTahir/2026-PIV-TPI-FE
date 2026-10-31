@@ -127,7 +127,7 @@
   size="md"
   [closeLabel]="'admin.llm.common.close' | t"
   [ariaLabel]="name()"
-  (closed)="closeDrawer()"
+  (closed)="requestClose()"
 >
   <div class="drawer-body">
     <div class="drawer-head-custom">
@@ -506,7 +506,7 @@
         variant="ghost"
         size="sm"
         [disabled]="busy() || saving()"
-        (click)="closeDrawer()"
+        (click)="requestClose()"
       >
         {{ 'admin.llm.functions.discard' | t }}
       </generic-button>
@@ -537,13 +537,25 @@
         variant="secondary"
         size="sm"
         [disabled]="busy() || saving()"
-        (click)="closeDrawer()"
+        (click)="requestClose()"
       >
         {{ 'admin.llm.common.exit' | t }}
       </generic-button>
     }
   </div>
 </generic-drawer>
+<!-- Closing the drawer with unsaved changes asks first: `destructive`, so the focus starts on
+     «Seguir editando». -->
+<generic-confirm-modal
+  destructive
+  [(open)]="confirmingDiscard"
+  [title]="'admin.llm.functions.discardConfirm.title' | t"
+  [message]="'admin.llm.functions.discardConfirm.message' | t"
+  [confirmLabel]="'admin.llm.functions.discard' | t"
+  [cancelLabel]="'admin.llm.functions.discardConfirm.stay' | t"
+  (confirmed)="confirmDiscard()"
+  (cancelled)="keepEditing()"
+/>
 
 <!-- "Probar en chat" over the model shown in the card, in a backup slot or in the picker: the same
      button everywhere, with the model it probes as its context. A course never offers it: the test

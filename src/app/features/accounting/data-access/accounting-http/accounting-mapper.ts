@@ -127,6 +127,7 @@ export function toCourseAccounting(
   return {
     ...course,
     coins: account.availableBalance,
+    reservedCoins: account.reservedBalance,
     lives: account.currentLives,
     maxLives: account.maxLives,
     ...levelFromXp(totalXp ?? 0),

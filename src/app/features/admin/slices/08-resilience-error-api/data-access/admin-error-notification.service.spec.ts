@@ -1,3 +1,11 @@
+import { TestBed } from '@angular/core/testing';
+
+import { I18nPort } from '../../../../../core/i18n';
+import {
+  provideEnglishI18n,
+  providePortugueseI18n,
+  provideSpanishI18n,
+} from '../../../../../core/i18n/i18n-testing';
 import {
   AdminErrorNotificationService,
   MAX_NOTIFICATIONS,
@@ -22,7 +30,8 @@ describe('AdminErrorNotificationService', () => {
   let service: AdminErrorNotificationService;
 
   beforeEach(() => {
-    service = new AdminErrorNotificationService();
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    service = TestBed.inject(AdminErrorNotificationService);
   });
 
   it('initializes with empty notifications and null activeError', () => {
@@ -131,5 +140,40 @@ describe('AdminErrorNotificationService', () => {
 
     expect(service.notifications()).toEqual([]);
     expect(service.activeError()).toBeNull();
+  });
+});
+
+describe('AdminErrorNotificationService copy', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  function englishService(): AdminErrorNotificationService {
+    TestBed.configureTestingModule({ providers: [provideEnglishI18n()] });
+    return TestBed.inject(AdminErrorNotificationService);
+  }
+
+  it('titles a plain message in the active language', () => {
+    // GIVEN: Portuguese, the language whose word differs from the Spanish "Error"
+    TestBed.configureTestingModule({ providers: [providePortugueseI18n()] });
+    const service = TestBed.inject(AdminErrorNotificationService);
+
+    // WHEN
+    service.showError('The export could not start.');
+
+    // THEN
+    expect(service.notifications()[0]?.title).toBe('Erro');
+  });
+
+  it('replaces a message that was only a technical id with the unexpected-error text of the active language', () => {
+    // GIVEN
+    const service = englishService();
+    const i18n = TestBed.inject(I18nPort);
+
+    // WHEN
+    service.showError('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+
+    // THEN
+    expect(service.notifications()[0]?.message).toBe(i18n.t('errors.unexpected'));
   });
 });

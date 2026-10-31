@@ -10,8 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { Observable, concat, of, switchMap, toArray } from 'rxjs';
+import { NavigationCancel, NavigationError, Router } from '@angular/router';
+import { Observable, concat, filter, of, switchMap, toArray } from 'rxjs';
 
 import {
   GenericBadge,
@@ -24,7 +24,11 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { ApiError, ProblemFieldError } from '../../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemFieldError,
+  fieldErrorMessageKey,
+} from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
@@ -112,13 +116,23 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         ? (error.error as { errors?: ProblemFieldError[] } | null)
         : null;
   return Object.fromEntries(
-    (body?.errors ?? []).map(entry => [
-      entry.field,
-      {
-        field: entry.field,
-        message: entry.message ?? i18n.t('teacherAttempt.errors.invalid'),
-      },
-    ]),
+    (body?.errors ?? []).map(entry => {
+      // The text comes from the catalogue by code, never from the backend message (FORBIDDEN #12).
+      const codeKey = fieldErrorMessageKey(entry.code);
+      const params: Record<string, string | number> = {};
+      for (const [name, value] of Object.entries(entry.params ?? {})) {
+        if (typeof value === 'string' || typeof value === 'number') {
+          params[name] = value;
+        }
+      }
+      return [
+        entry.field,
+        {
+          field: entry.field,
+          message: i18n.t(i18n.has(codeKey) ? codeKey : 'teacherAttempt.errors.invalid', params),
+        },
+      ];
+    }),
   );
 };
 
@@ -640,6 +654,19 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   /** Set once the professor agreed to leave; the guard then lets the navigation through. */
   private leaveConfirmed = false;
+
+  constructor() {
+    // A navigation the professor agreed to can still be cancelled by another guard or fail: then the page
+    // is not left, and the next attempt to leave must ask again.
+    this.router.events
+      .pipe(
+        filter(event => event instanceof NavigationCancel || event instanceof NavigationError),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.leaveConfirmed = false;
+      });
+  }
 
   /** Where the back link goes: the course tracking when the page knows the course. */
   protected readonly backHref = computed(() => {

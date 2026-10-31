@@ -25,7 +25,11 @@ import {
 import { SessionNoticeService } from '../../../../core/auth/session-notice.service';
 import { TPipe } from '../../../../core/i18n';
 import { isLoginChallenge } from '../../../../core/models/auth.model';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  errorStatusMessageKey,
+  httpStatusOf,
+} from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { GoogleLoginComponent } from '../../ui/google-login/google-login.component';
@@ -170,7 +174,15 @@ export class LoginPageComponent {
           this.loading.set(false);
           this.stage?.react('oops', OOPS_MS);
           if (!(error instanceof ApiError)) {
-            this.errorKey.set('auth.login.errors.network');
+            // No ProblemDetails: either no answer at all, or an error page the server answered with.
+            const status = httpStatusOf(error);
+            this.errorKey.set(
+              status === 0
+                ? 'auth.login.errors.network'
+                : status !== null && status >= 500
+                  ? errorStatusMessageKey(status)
+                  : 'auth.login.errors.generic',
+            );
             return;
           }
           switch (error.slug) {

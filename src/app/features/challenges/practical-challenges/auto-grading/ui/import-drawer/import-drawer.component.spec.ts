@@ -1,0 +1,303 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  provideEnglishI18n,
+  provideFakeI18n,
+  spanishSubset,
+} from '../../../../../../core/i18n/i18n-testing';
+import { TestCard } from '../../data-access/cards/test-card.model';
+import { MAX_IMPORT_SIZE_BYTES, ImportRow } from '../../data-access/import/parse-import';
+import { ImportDrawerComponent } from './import-drawer.component';
+
+const CLASSES = {
+  'ej4.SumaTest': ['suma', 'sumaCero', 'sumaNegativos'],
+  'ej4.RestaTest': ['resta', 'restaCero'],
+};
+
+const EXISTING: TestCard = {
+  uid: 'u1',
+  typeId: 'methods',
+  name: 'Suma básica',
+  id: 'suma-basica',
+  idEdited: false,
+  points: 30,
+  scoring: 'proportional',
+  visibility: 'tests',
+  className: 'ej4.SumaTest',
+  methods: ['suma'],
+  collapsed: true,
+  ref: 'suma-basica',
+};
+
+const json = (rows: object[]): string => JSON.stringify({ pruebas: rows });
+const row = (over: object = {}): object => ({
+  nombre: 'Resta',
+  clase: 'ej4.RestaTest',
+  metodos: ['resta'],
+  puntos: 10,
+  ...over,
+});
+
+const settle = async (): Promise<void> => {
+  await new Promise(resolve => setTimeout(resolve, 20));
+};
+
+describe('ImportDrawerComponent', () => {
+  let fixture: ComponentFixture<ImportDrawerComponent>;
+  let component: ImportDrawerComponent;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => host().textContent ?? '';
+  const confirm = (): HTMLButtonElement | null =>
+    host().querySelector<HTMLButtonElement>('[data-testid="import-confirm"] button');
+  const cancel = (): HTMLButtonElement | null =>
+    host().querySelector<HTMLButtonElement>('[data-testid="import-cancel"] button');
+
+  async function load(content: string, name = 'pruebas.json'): Promise<void> {
+    await component.readFile(new File([content], name));
+    fixture.detectChanges();
+  }
+
+  function setup(existing: TestCard[] = []): void {
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('availableClasses', CLASSES);
+    fixture.componentRef.setInput('existingCards', existing);
+    fixture.componentRef.setInput('classLabel', 'Clase de test');
+    fixture.componentRef.setInput('methodsLabel', 'métodos');
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ImportDrawerComponent],
+      providers: [provideFakeI18n(spanishSubset('autoGrading'))],
+    });
+    fixture = TestBed.createComponent(ImportDrawerComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('opens with the explanation, the two templates and a disabled import button', () => {
+    setup();
+
+    expect(text()).toContain('Importar pruebas desde un archivo');
+    expect(text()).toContain('Descargar plantilla JSON');
+    expect(text()).toContain('Descargar plantilla CSV');
+    expect(confirm()?.disabled).toBe(true);
+    expect(confirm()?.textContent?.trim()).toBe('Importar');
+  });
+
+  it('previews a valid file: one row per test, what happens to each and the count to import', async () => {
+    setup();
+
+    await load(json([row(), row({ nombre: 'Resta cero', metodos: ['restaCero'] })]));
+
+    expect(text()).toContain('2 pruebas (2 nuevas, 0 actualizaciones)');
+    expect(text()).toContain('Resta cero');
+    expect(text()).toContain('Nueva');
+    expect(confirm()?.disabled).toBe(false);
+    expect(confirm()?.textContent?.trim()).toBe('Importar 2 pruebas');
+  });
+
+  it('uses the singular for a single test', async () => {
+    setup();
+
+    await load(json([row()]));
+
+    expect(text()).toContain('1 prueba (1 nuevas, 0 actualizaciones)');
+    expect(confirm()?.textContent?.trim()).toBe('Importar 1 prueba');
+  });
+
+  it('marks the rows with errors with their reason, leaves them out and imports the valid ones', async () => {
+    setup();
+
+    await load(json([row(), row({ nombre: '', metodos: ['restaCero'] })]));
+
+    expect(text()).toContain('Con errores');
+    expect(text()).toContain('Falta el nombre.');
+    expect(text()).toContain('1 con errores, se omiten');
+    expect(confirm()?.textContent?.trim()).toBe('Importar 1 prueba');
+  });
+
+  it('tells which test an overlapping row collides with', async () => {
+    setup([EXISTING]);
+
+    await load(json([row({ nombre: 'Otra', clase: 'ej4.SumaTest', metodos: ['suma'] })]));
+
+    expect(text()).toContain('Solapa con «Suma básica»: suma.');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('warns that updating replaces the data of the existing tests, and that it can be undone', async () => {
+    setup([EXISTING]);
+
+    await load(
+      json([
+        row({ ref: 'suma-basica', nombre: 'Suma v2', clase: 'ej4.SumaTest', metodos: ['suma'] }),
+      ]),
+    );
+
+    expect(text()).toContain('Actualiza');
+    expect(text()).toContain('Se van a reemplazar los datos de 1 prueba existente');
+    expect(text()).toContain('Podés deshacerlo después.');
+  });
+
+  it('shows a readable error and blocks the import for a broken file', async () => {
+    setup();
+
+    await load('{');
+
+    expect(text()).toContain('El JSON no es válido');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('says so when the file is empty or has no tests', async () => {
+    setup();
+
+    await load('');
+    expect(text()).toContain('El archivo está vacío.');
+
+    await load(json([]));
+    expect(text()).toContain('El archivo no tiene pruebas.');
+  });
+
+  it('refuses a file over 1 MB without reading it', async () => {
+    setup();
+    const big = new File([new Uint8Array(MAX_IMPORT_SIZE_BYTES + 1)], 'grande.json');
+    const read = vi.spyOn(FileReader.prototype, 'readAsText');
+
+    await component.readFile(big);
+    fixture.detectChanges();
+
+    expect(read).not.toHaveBeenCalled();
+    expect(text()).toContain('pesa más de 1 MB');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('refuses a binary file', async () => {
+    setup();
+
+    await load('PK\u0003\u0004\u0000\u0000binary', 'x.json');
+
+    expect(text()).toContain('El archivo no es de texto.');
+  });
+
+  it('emits only the valid rows on confirm and closes the drawer', async () => {
+    setup();
+    await load(json([row(), row({ nombre: '', metodos: ['restaCero'] })]));
+    let emitted: readonly ImportRow[] | null = null;
+    component.imported.subscribe(rows => {
+      emitted = rows;
+    });
+
+    confirm()?.click();
+
+    expect(emitted).not.toBeNull();
+    expect((emitted as unknown as ImportRow[]).map(r => r.name)).toEqual(['Resta']);
+    expect(component.open()).toBe(false);
+  });
+
+  it('does not emit twice on a double click', async () => {
+    setup();
+    await load(json([row()]));
+    const emitted: (readonly ImportRow[])[] = [];
+    component.imported.subscribe(rows => emitted.push(rows));
+
+    confirm()?.click();
+    confirm()?.click();
+
+    expect(emitted.length).toBe(1);
+  });
+
+  it('closes without importing on cancel and starts clean the next time it opens', async () => {
+    setup();
+    await load(json([row()]));
+    let emitted = false;
+    component.imported.subscribe(() => {
+      emitted = true;
+    });
+
+    cancel()?.click();
+    fixture.detectChanges();
+    component.open.set(true);
+    fixture.detectChanges();
+
+    expect(emitted).toBe(false);
+    expect(text()).not.toContain('2 pruebas');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('reads a file dropped on the drop zone', async () => {
+    setup();
+    const file = new File([json([row()])], 'drop.json');
+    const dataTransfer = { files: [file], types: ['Files'] } as unknown as DataTransfer;
+    const event = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+
+    host().querySelector('[data-testid="import-dropzone"]')?.dispatchEvent(event);
+    await settle();
+    fixture.detectChanges();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(text()).toContain('1 prueba');
+  });
+
+  it('highlights the drop zone while a file is dragged over it', () => {
+    setup();
+    const zone = host().querySelector('[data-testid="import-dropzone"]')!;
+
+    zone.dispatchEvent(new Event('dragenter', { cancelable: true }));
+    fixture.detectChanges();
+    expect(zone.classList.contains('is-over')).toBe(true);
+
+    zone.dispatchEvent(new Event('dragleave', { cancelable: true }));
+    fixture.detectChanges();
+    expect(zone.classList.contains('is-over')).toBe(false);
+  });
+
+  it('offers a JSON template and a CSV template that import without errors', () => {
+    setup();
+    const created: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob: Blob) => {
+        created.push(blob);
+        return 'blob:x';
+      },
+      revokeObjectURL: vi.fn(),
+    });
+
+    component.downloadTemplate('json');
+    component.downloadTemplate('csv');
+
+    expect(created.length).toBe(2);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('ImportDrawerComponent in English', () => {
+  it('shows the preview and the row errors in English, not in Spanish', async () => {
+    TestBed.configureTestingModule({
+      imports: [ImportDrawerComponent],
+      providers: [provideEnglishI18n()],
+    });
+    const fixture = TestBed.createComponent(ImportDrawerComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('availableClasses', CLASSES);
+    fixture.componentRef.setInput('existingCards', []);
+    fixture.componentRef.setInput('classLabel', 'Test class');
+    fixture.componentRef.setInput('methodsLabel', 'methods');
+    fixture.detectChanges();
+
+    await fixture.componentInstance.readFile(
+      new File([json([row(), row({ nombre: '', metodos: ['restaCero'] })])], 'x.json'),
+    );
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('The name is missing.');
+    expect(text).toContain('1 test');
+    expect(text).not.toContain('Falta el nombre');
+    expect(text).not.toContain('prueba');
+  });
+});

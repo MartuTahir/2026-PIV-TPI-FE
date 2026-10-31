@@ -121,8 +121,11 @@ describe('ManualCorrectionPageComponent', () => {
   };
 
   const click = (fixture: ComponentFixture<ManualCorrectionPageComponent>, label: string): void => {
-    const button = [...host(fixture).querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes(label),
+    // Icon buttons (the arrows) carry their name in the accessible label, not in the text.
+    const button = [...host(fixture).querySelectorAll('generic-button')].find(
+      element =>
+        element.textContent?.includes(label) ||
+        element.querySelector('button')?.getAttribute('aria-label')?.includes(label),
     ) as HTMLElement | undefined;
     button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
@@ -143,8 +146,11 @@ describe('ManualCorrectionPageComponent', () => {
     fixture: ComponentFixture<ManualCorrectionPageComponent>,
     label: string,
   ): boolean => {
-    const button = [...host(fixture).querySelectorAll('.focus-bar generic-button')].find(element =>
-      element.textContent?.includes(label),
+    // The arrows are icon buttons: their name is the accessible label, not the text.
+    const button = [...host(fixture).querySelectorAll('.focus-bar generic-button')].find(
+      element =>
+        element.textContent?.includes(label) ||
+        element.querySelector('button')?.getAttribute('aria-label')?.includes(label),
     );
     return !!button?.querySelector('button')?.disabled;
   };
@@ -225,7 +231,9 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render();
 
-      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain('Desafío 1');
+      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain(
+        'Desafío sin nombre (1)',
+      );
     });
 
     it('keeps the course header until a challenge is open', () => {
@@ -236,7 +244,9 @@ describe('ManualCorrectionPageComponent', () => {
 
       const grading = render('content-1');
       expect(host(grading).hasAttribute('data-hide-course-header')).toBe(true);
-      expect(host(grading).hasAttribute('data-fit-viewport')).toBe(true);
+      // The list fits the window; the correction of one challenge uses the page scroll.
+      expect(host(cards).hasAttribute('data-fit-viewport')).toBe(true);
+      expect(host(grading).hasAttribute('data-fit-viewport')).toBe(false);
     });
   });
 
@@ -329,6 +339,23 @@ describe('ManualCorrectionPageComponent', () => {
     expect(document.activeElement).toBe(done);
   });
 
+  it('still says the challenge is done when its last answer empties the whole queue', async () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: true }),
+    );
+    // The service answers the reload with nothing left to grade anywhere.
+    service.reload.mockImplementationOnce(() => pendingValue.set([]));
+
+    const fixture = render('content-1');
+    typeGrade(fixture, '10');
+    click(fixture, 'Asentar nota');
+    await fixture.whenStable();
+
+    expect(text(fixture)).toContain('Corregiste todas las respuestas');
+    expect(text(fixture)).not.toContain('No tenés respuestas para corregir');
+  });
+
   it('HU123: sends the feedback the professor wrote along with the grade', () => {
     pendingValue.set([answer()]);
     service.settle.mockReturnValue(
@@ -399,9 +426,9 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
+    expect(text(fixture)).toContain('No tenés permiso para corregir esta respuesta.');
     expect(text(fixture)).not.toContain('la correccion es de un contenido ajeno');
-    expect(service.reload).toHaveBeenCalled();
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows the stale callout for a 409 the interceptor wrapped in an ApiError, never its detail', () => {
@@ -420,10 +447,12 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
-    expect(text(fixture)).not.toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('estado actual de la respuesta');
+    expect(text(fixture)).not.toContain(
+      'No pudimos confirmar que la nota se haya guardado. Actualizá el estado de las respuestas antes de volver a intentar.',
+    );
     expect(text(fixture)).not.toContain('la correccion ya fue asentada');
-    expect(service.reload).toHaveBeenCalled();
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows the settle failure for a generic ApiError, never its detail', () => {
@@ -442,7 +471,7 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('No se pudo completar la solicitud de corrección.');
     expect(text(fixture)).not.toContain('NullPointerException');
   });
 
@@ -568,7 +597,7 @@ describe('ManualCorrectionPageComponent', () => {
       pendingValue.set([answer({ rubric: null })]);
 
       const card = host(render('content-1')).querySelector('[data-correction]')!;
-      expect(card.querySelector('.columns.single')).not.toBeNull();
+      expect(card.querySelector('.rubric-card')).toBeNull();
       expect(card.querySelector('.ai-block')).toBeNull();
     });
 
@@ -599,6 +628,7 @@ describe('ManualCorrectionPageComponent', () => {
         title: 'Conflict',
         status: 409,
         detail: CORRECTION_EXPIRED_MESSAGE,
+        code: 'THEORY_CORRECTION_DEADLINE_PASSED',
         instance: '/theoretical-challenge/corrections/corr-1',
         requestId: 'r1',
       };
@@ -721,7 +751,13 @@ describe('ManualCorrectionPageComponent', () => {
       service.settle.mockReturnValue(
         throwError(
           () =>
-            new HttpErrorResponse({ status: 409, error: { message: CORRECTION_EXPIRED_MESSAGE } }),
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'THEORY_CORRECTION_DEADLINE_PASSED',
+                message: CORRECTION_EXPIRED_MESSAGE,
+              },
+            }),
         ),
       );
 
@@ -741,7 +777,10 @@ describe('ManualCorrectionPageComponent', () => {
         () =>
           new HttpErrorResponse({
             status: 409,
-            error: { message: CORRECTION_EXPIRED_MESSAGE },
+            error: {
+              code: 'THEORY_CORRECTION_DEADLINE_PASSED',
+              message: CORRECTION_EXPIRED_MESSAGE,
+            },
           }),
       ),
     );
@@ -771,10 +810,23 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('No se pudo completar la solicitud de corrección.');
     expect(text(fixture)).not.toContain('la nota tiene que estar entre 0 y 25.00');
     expect(service.reload).not.toHaveBeenCalled();
   });
+
+  it.each([0, 403, 404, 409])(
+    'refreshes the queue after refused or uncertain writes (%s)',
+    status => {
+      pendingValue.set([answer()]);
+      service.settle.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const fixture = render('content-1');
+      typeGrade(fixture, '10');
+      click(fixture, 'Asentar nota');
+      expect(service.reload).toHaveBeenCalledTimes(1);
+      expect(text(fixture)).not.toContain('Venció el plazo de corrección');
+    },
+  );
 
   describe('moving between answers (HU123)', () => {
     const three = (): PendingCorrection[] => [
@@ -833,9 +885,24 @@ describe('ManualCorrectionPageComponent', () => {
     it('says the challenge is done once every answer is graded', () => {
       pendingValue.set([answer({ currentScore: 20 })]);
 
-      expect(text(render('content-1'))).toContain(
-        '¡Listo! Corregiste todas las respuestas de este desafío',
+      const fixture = render('content-1');
+      expect(text(fixture)).toContain('¡Listo! Corregiste todas las respuestas de este desafío');
+      expect(text(fixture)).not.toContain('Seguir con');
+    });
+
+    it('offers the next challenge with answers waiting once this one is done', () => {
+      pendingValue.set([
+        answer({ currentScore: 20 }),
+        answer({ correctionId: 'corr-2', contentId: 'content-2' }),
+      ]);
+
+      const fixture = render('content-1');
+      const next = [...host(fixture).querySelectorAll('generic-empty-state a')].find(link =>
+        link.textContent?.includes('Seguir con'),
       );
+      expect(next?.getAttribute('href')).toContain('content=content-2');
+      // Both ways out share one spaced row, so they do not render glued together.
+      expect(next?.closest('.done-actions')?.querySelectorAll('a').length).toBe(2);
     });
   });
 
@@ -997,7 +1064,14 @@ describe('ManualCorrectionPageComponent', () => {
     const fixture = render('content-1');
     click(fixture, 'Historial');
 
-    expect(text(fixture)).toContain('No se pudo cargar el historial de esta corrección.');
+    expect(text(fixture)).toContain(
+      'No pudimos cargar el historial de esta corrección. Volvé a intentar la consulta.',
+    );
+    expect(text(fixture)).toContain('No pudimos cargar el historial');
+    service.history.mockReturnValue(of([]));
+    click(fixture, 'Reintentar');
+    expect(service.history).toHaveBeenCalledTimes(2);
+    expect(text(fixture)).toContain('Sin historial registrado');
   });
 
   it('HU34 (Task #4802): closes drawer when close button is clicked', () => {

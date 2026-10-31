@@ -78,7 +78,7 @@ import { TPipe } from '../../../../../core/i18n';
       .reward {
         margin: 0 0 1rem;
         padding: 0.75rem 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
+        border: 1px solid var(--tpi-border);
         border-radius: 0.5rem;
       }
 
@@ -104,7 +104,7 @@ import { TPipe } from '../../../../../core/i18n';
 
       .note {
         margin-top: 0.5rem;
-        font-size: 0.875rem;
+        font-size: var(--fs-ui);
       }
 
       .chips {
@@ -142,7 +142,7 @@ import { TPipe } from '../../../../../core/i18n';
       }
 
       .chip-label {
-        font-size: 0.875rem;
+        font-size: var(--fs-ui);
       }
 
       @media (prefers-reduced-motion: no-preference) {
