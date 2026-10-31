@@ -18,6 +18,7 @@ import { memoryStorage } from '../../../../testing/memory-storage.testing';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import {
   ChallengeMarketplacePageComponent,
+  MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES,
   MARKETPLACE_COPY_POLL_MS,
   MARKETPLACE_PAGE_SIZE,
   MARKETPLACE_SEARCH_DEBOUNCE_MS,
@@ -1002,6 +1003,92 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(second.request.headers.get('Idempotency-Key')).toBe(firstKey);
       second.flush(wireOperation('c1', 'PENDING'));
       fixture.detectChanges();
+
+      expect(component.copyState()?.phase).toBe('pending');
+    });
+
+    it('gives up after too many lost POST responses and unblocks the other copies', async () => {
+      await respond();
+      vi.useFakeTimers();
+      copyButton().click();
+
+      for (let failure = 1; failure <= MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES; failure++) {
+        expect(component.copyState()?.phase).toBe('requesting');
+        http
+          .expectOne(req => req.url === copyEndpointOf('c1'))
+          .flush(null, { status: 0, statusText: '' });
+        vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      }
+      fixture.detectChanges();
+
+      expect(component.copyState()?.phase).toBe('failed');
+      expect(component.copyState()?.errorCode).toBe('COPY_UNAVAILABLE');
+      expect(component.copyErrorKey()).toBe('challengeMarketplace.copy.unavailable');
+      http.expectNone(req => req.url === copyEndpointOf('c1'));
+    });
+
+    it('replays the same key when the copy is tried again after giving up', async () => {
+      await respond();
+      vi.useFakeTimers();
+      copyButton().click();
+      let firstKey: string | null = null;
+      for (let failure = 1; failure <= MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES; failure++) {
+        const request = http.expectOne(req => req.url === copyEndpointOf('c1'));
+        firstKey ??= request.request.headers.get('Idempotency-Key');
+        request.flush(null, { status: 0, statusText: '' });
+        vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      }
+      expect(component.copyState()?.phase).toBe('failed');
+
+      copyButton().click();
+
+      const again = http.expectOne(req => req.url === copyEndpointOf('c1'));
+      expect(firstKey).toBeTruthy();
+      expect(again.request.headers.get('Idempotency-Key')).toBe(firstKey);
+      again.flush(wireOperation('c1', 'PENDING'));
+      expect(component.copyState()?.phase).toBe('pending');
+    });
+
+    it('gives up polling an operation that keeps failing, and keeps its key for the next try', async () => {
+      await respond();
+      vi.useFakeTimers();
+      copyButton().click();
+      http.expectOne(req => req.url === copyEndpointOf('c1')).flush(wireOperation('c1', 'PENDING'));
+
+      for (let failure = 1; failure <= MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES; failure++) {
+        expect(component.copyState()?.phase).toBe('pending');
+        vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+        http
+          .expectOne(req => req.url.includes('/copy-operations/op-1'))
+          .flush(null, { status: 500, statusText: 'Server Error' });
+      }
+
+      expect(component.copyState()?.phase).toBe('failed');
+      expect(component.copyState()?.errorCode).toBe('COPY_UNAVAILABLE');
+      vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      http.expectNone(req => req.url.includes('/copy-operations/op-1'));
+    });
+
+    it('counts only consecutive failures: an answer in between starts the count again', async () => {
+      await respond();
+      vi.useFakeTimers();
+      copyButton().click();
+      const failures = MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES - 1;
+
+      for (let failure = 1; failure <= failures; failure++) {
+        http
+          .expectOne(req => req.url === copyEndpointOf('c1'))
+          .flush(null, { status: 0, statusText: '' });
+        vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      }
+      http.expectOne(req => req.url === copyEndpointOf('c1')).flush(wireOperation('c1', 'PENDING'));
+
+      for (let failure = 1; failure <= failures; failure++) {
+        vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+        http
+          .expectOne(req => req.url.includes('/copy-operations/op-1'))
+          .flush(null, { status: 500, statusText: 'Server Error' });
+      }
 
       expect(component.copyState()?.phase).toBe('pending');
     });
