@@ -136,6 +136,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [featured]="featuredAuction()"
           [loading]="auctions.isLoading()"
           [error]="!!auctions.error()"
+          (retry)="auctions.reload()"
         />
         <app-market-section-card
           icon="users"
@@ -146,6 +147,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [featured]="featuredGoal()"
           [loading]="goals.isLoading()"
           [error]="!!goals.error()"
+          (retry)="goals.reload()"
         />
         <app-market-section-card
           icon="key"
@@ -156,6 +158,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [featured]="featuredChest()"
           [loading]="chests.isLoading()"
           [error]="!!chests.error()"
+          (retry)="chests.reload()"
         />
       </div>
     </section>

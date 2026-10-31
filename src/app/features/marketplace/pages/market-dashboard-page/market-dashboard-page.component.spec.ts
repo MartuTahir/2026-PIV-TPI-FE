@@ -408,9 +408,41 @@ describe('MarketDashboardPageComponent', () => {
 
     expect(element().querySelector('.featured-name')).toBeNull();
     for (const card of Array.from(element().querySelectorAll('app-market-section-card'))) {
-      expect(card.querySelector('.soon p')?.textContent).toContain('No pudimos cargar');
+      expect(card.querySelector('[role="alert"] p')?.textContent).toContain('No pudimos cargar');
       expect(card.querySelector('a')).not.toBeNull();
     }
+  });
+
+  it('fails one card while the other two keep showing their data', () => {
+    auctionsValue.set([
+      { id: 'soon', status: 'OPEN', endsAt: '2099-01-01T12:00:00', lot: { name: 'Escudo raro' } },
+    ] as StudentAuctionItem[]);
+    chestsValue.set([{ chestId: 2, name: 'Cofre barato', coinPrice: 50 }] as ChestStudentView[]);
+    goalsError.set(new Error('offline'));
+    fixture.detectChanges();
+
+    const [auction, goals, chest] = Array.from(
+      element().querySelectorAll('app-market-section-card'),
+    );
+    expect(auction.querySelector('.featured-name')?.textContent?.trim()).toBe('Escudo raro');
+    expect(auction.querySelector('[role="alert"]')).toBeNull();
+    expect(goals.querySelector('[role="alert"]')?.textContent).toContain('No pudimos cargar');
+    expect(chest.querySelector('.featured-name')?.textContent?.trim()).toBe('Cofre barato');
+    expect(chest.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('reloads only the failed section when its retry button is pressed', () => {
+    chestsError.set(new Error('offline'));
+    goalsError.set(new Error('offline'));
+    fixture.detectChanges();
+
+    const [, goals, chest] = Array.from(element().querySelectorAll('app-market-section-card'));
+    chest.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    expect(reloadChests).toHaveBeenCalledOnce();
+    expect(reloadGoals).not.toHaveBeenCalled();
+    goals.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    expect(reloadGoals).toHaveBeenCalledOnce();
+    expect(reloadAuctions).not.toHaveBeenCalled();
   });
 
   it('announces the loading once for the three cards', () => {

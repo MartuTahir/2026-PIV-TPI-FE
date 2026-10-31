@@ -8,6 +8,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -15,6 +16,7 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCard,
   GenericIcon,
@@ -62,6 +64,7 @@ const MIN_SCALE = 0.9;
   imports: [
     RouterLink,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCard,
     GenericIcon,
@@ -126,7 +129,12 @@ const MIN_SCALE = 0.9;
                   />
                 }
               } @else if (error()) {
-                <p>{{ 'marketplace.dashboard.loadFailed' | t }}</p>
+                <div class="load-failed" role="alert">
+                  <p>{{ 'marketplace.dashboard.loadFailed' | t }}</p>
+                  <generic-button variant="ghost" size="sm" (click)="retry.emit()">
+                    {{ 'common.actions.retry' | t }}
+                  </generic-button>
+                </div>
               } @else {
                 <p>{{ description() }}</p>
               }
@@ -167,6 +175,8 @@ export class MarketSectionCardComponent {
   readonly loading = input(false);
   /** The section's data failed to load: the card says so instead of showing its description. */
   readonly error = input(false);
+  /** The person asked to read the section's data again after a failure. */
+  readonly retry = output<void>();
 
   protected readonly titleId = `market-section-title-${nextId++}`;
 
