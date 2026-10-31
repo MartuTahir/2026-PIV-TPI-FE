@@ -15540,7 +15540,7 @@
       "errorTitle": "Couldn't create the subject",
       "shortName": "Short name / Code (optional)",
       "shortNamePlaceholder": "E.g.: PIV",
-      "name": "Full name *",
+      "name": "Full name",
       "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
       "shortDescriptionPlaceholder": "Summary for cards and lists",

@@ -15540,7 +15540,7 @@
       "errorTitle": "Não foi possível criar a disciplina",
       "shortName": "Nome curto / Sigla (opcional)",
       "shortNamePlaceholder": "Exemplo: PIV",
-      "name": "Nome completo*",
+      "name": "Nome completo",
       "namePlaceholder": "Ex.: Programação IV",
       "shortDescription": "Descrição curta (opcional)",
       "shortDescriptionPlaceholder": "Resumo para cartões e listas",
