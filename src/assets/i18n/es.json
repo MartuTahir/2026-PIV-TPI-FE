@@ -15545,15 +15545,8 @@
   },
   "courses": {
     "studentOverview": {
-      "goToSection": "Ver sección",
-      "indexTitle": "Índice del curso",
-      "showIndex": "Mostrar índice del curso",
-      "hideIndex": "Ocultar índice del curso",
       "challenges": "Desafíos",
       "start": "Empezar",
-      "seeGrades": "Ver calificaciones",
-      "showPanel": "Mostrar Mi cursada",
-      "hidePanel": "Ocultar Mi cursada",
       "sectionDone": "Completa",
       "sectionCurrent": "En curso",
       "pillAria": "Nivel {{ level }}, {{ percent }} % hacia el nivel siguiente, {{ lives }} vidas",
@@ -15567,16 +15560,7 @@
       "streak": "Racha",
       "streakValue": "{{ days }} días · récord {{ max }}",
       "seeProgress": "Ver mi progreso",
-      "sections": "Secciones",
-      "myCourse": "Mi cursada",
-      "attendance": "Asistencia",
-      "approved": "Desafíos aprobados",
-      "approvedValue": "{{ passed }} de {{ total }}",
-      "pending": "Pendientes de corrección",
-      "access": "Accesos",
-      "map": "Ver el mapa del curso",
-      "backpack": "Mi mochila",
-      "badges": "Mis insignias"
+      "sections": "Secciones"
     },
     "parameters": {
       "title": "Parámetros",

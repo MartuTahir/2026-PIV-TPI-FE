@@ -15545,15 +15545,8 @@
   },
   "courses": {
     "studentOverview": {
-      "goToSection": "See section",
-      "indexTitle": "Course index",
-      "showIndex": "Show course index",
-      "hideIndex": "Hide course index",
       "challenges": "Challenges",
       "start": "Start",
-      "seeGrades": "See grades",
-      "showPanel": "Show My course",
-      "hidePanel": "Hide My course",
       "sectionDone": "Completed",
       "sectionCurrent": "In progress",
       "pillAria": "Level {{ level }}, {{ percent }} % toward the next level, {{ lives }} lives",
@@ -15567,16 +15560,7 @@
       "streak": "Streak",
       "streakValue": "{{ days }} days · best {{ max }}",
       "seeProgress": "See my progress",
-      "sections": "Sections",
-      "myCourse": "My course",
-      "attendance": "Attendance",
-      "approved": "Challenges passed",
-      "approvedValue": "{{ passed }} of {{ total }}",
-      "pending": "Awaiting review",
-      "access": "Shortcuts",
-      "map": "See the course map",
-      "backpack": "My backpack",
-      "badges": "My badges"
+      "sections": "Sections"
     },
     "parameters": {
       "title": "Parameters",

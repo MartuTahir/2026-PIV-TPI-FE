@@ -613,7 +613,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('titles the content "Secciones" for a student and adds the blocks beside it', () => {
+  it('titles the content "Secciones" for a student', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.toggleEditing();
     facade.setMembership({
@@ -627,27 +627,6 @@ describe('CohortGeneralPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.tab-header-title-row')?.textContent).toContain('Secciones');
     expect(host.querySelector('.tab-header-title-row app-help-hint')).toBeNull();
-    expect(host.querySelector('app-course-side-blocks')).not.toBeNull();
-  });
-
-  it('builds the course index from the sections, so a new one shows up by itself', () => {
-    facade.setCohort({ ...mockCohort, professorRole: undefined });
-    facade.toggleEditing();
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    sectionsService.sectionItems.set([
-      { ...sectionsService.section, id: 's-1', title: 'Primera' },
-      { ...sectionsService.section, id: 's-2', title: 'Segunda', accessState: 'LOCKED' },
-    ]);
-    fixture.detectChanges();
-
-    const outline = (fixture.nativeElement as HTMLElement).querySelector('generic-course-outline');
-    expect(outline?.textContent).toContain('Primera');
-    expect(outline?.textContent).toContain('Segunda');
   });
 
   it('tells a student what a locked section is waiting for, in its row', () => {

@@ -6,17 +6,13 @@ import {
   StudentCourseRef,
   StudentProgressService,
 } from '../../dashboard/data-access/student-progress.service';
-import { AttendanceService } from './attendance/attendance.service';
 import { CohortContextFacade } from './cohort-context.facade';
-import { CohortGradesService } from './cohort-grades.service';
 import { MembershipRole } from './course-cohort.models';
 import {
   AccountProgress,
   LevelProgress,
   RoadmapProgress,
   accountProgress,
-  attendanceProgress,
-  gradeProgress,
   levelProgress,
   roadmapProgress,
 } from './student-progress.view';
@@ -29,9 +25,9 @@ export interface CourseStudentState {
 }
 
 /**
- * The student's standing in the course on screen, shared by the header and the blocks of the
- * "Curso" tab. Provided by the course layout, so each course reads it once. Reads the sources of
- * "Mi progreso"; a source that fails leaves its value in `null`, and only that part stays hidden.
+ * The student's standing in the course on screen, for the header. Provided by the course layout,
+ * so each course reads it once. Reads the sources of "Mi progreso"; a source that fails leaves its
+ * value in `null`, and only that part stays hidden.
  */
 @Injectable()
 export class StudentCourseOverview {
@@ -55,12 +51,6 @@ export class StudentCourseOverview {
   private readonly levelResource = inject(StudentProgressService).ownLevelResource(() =>
     this.studentCohortId(),
   );
-  private readonly gradeResource = inject(CohortGradesService).ownBreakdown(() =>
-    this.studentCohortId(),
-  );
-  private readonly attendanceResource = inject(AttendanceService).myHistory(() =>
-    this.studentCohortId(),
-  );
 
   readonly state = computed<CourseStudentState | null>(() => {
     const courseId = this.studentCohortId();
@@ -77,12 +67,4 @@ export class StudentCourseOverview {
       ),
     };
   });
-
-  readonly grade = computed(() =>
-    gradeProgress(this.gradeResource.hasValue() ? this.gradeResource.value() : null),
-  );
-
-  readonly attendance = computed(() =>
-    attendanceProgress(this.attendanceResource.hasValue() ? this.attendanceResource.value() : null),
-  );
 }

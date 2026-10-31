@@ -14,8 +14,6 @@ import {
   inject,
   Injector,
   signal,
-  viewChild,
-  viewChildren,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -25,23 +23,17 @@ import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
-  GenericCourseOutline,
   GenericEmptyState,
   GenericIcon,
-  GenericIconButton,
   GenericMenuItem,
-  type GenericOutlineModule,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
-import { StudentCourseOverview } from '../../data-access/student-course-overview.service';
-import { CourseSideBlocksComponent } from '../../ui/course-side-blocks/course-side-blocks.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -121,15 +113,6 @@ function errorCode(error: unknown): string | undefined {
 }
 
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
-/** The two side panels of a student's course: one at a time, so the sections keep their room. */
-type SidePanel = 'index' | 'blocks';
-const SIDE_PANEL_KEY = 'course-side-panel';
-
-function readSidePanel(): SidePanel | null {
-  const stored = localStorage.getItem(SIDE_PANEL_KEY);
-  return stored === 'index' || stored === 'blocks' ? stored : null;
-}
-
 @Component({
   selector: 'app-cohort-general-page',
   standalone: true,
@@ -140,10 +123,7 @@ function readSidePanel(): SidePanel | null {
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericCourseOutline,
     GenericIcon,
-    GenericIconButton,
-    GenericTooltip,
     GenericSelect,
     GenericSpinner,
     RepositorySelectionDrawerComponent,
@@ -155,17 +135,11 @@ function readSidePanel(): SidePanel | null {
     RoadmapCourseStatusComponent,
     NodeCreationWizardComponent,
     HelpHintComponent,
-    CourseSideBlocksComponent,
     TPipe,
   ],
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
-    <div
-      class="course-columns"
-      [class.with-blocks]="isStudent()"
-      [class.blocks-open]="blocksOpen()"
-      [class.index-open]="indexOpen()"
-    >
+    <div class="course-columns" [class.student-view]="isStudent()">
       @if (cardSections().length > 0 || canWrite()) {
         <app-course-tab-header
           [hideHeading]="true"
@@ -326,81 +300,6 @@ function readSidePanel(): SidePanel | null {
           </div>
         }
       </section>
-      @if (isStudent() && cohortId(); as id) {
-        <!-- The same button opens the panel and, once open, closes it from above: the bubble would
-             stay behind when it moves, and the cross needs none. -->
-        <generic-tooltip
-          class="panel-tab-start"
-          [text]="'courses.studentOverview.showIndex' | t"
-          [disabled]="indexOpen()"
-        >
-          <button
-            genericIconButton
-            type="button"
-            class="panel-tab-index"
-            aria-controls="course-index-panel"
-            [attr.aria-label]="
-              (indexOpen()
-                ? 'courses.studentOverview.hideIndex'
-                : 'courses.studentOverview.showIndex'
-              ) | t
-            "
-            [attr.aria-expanded]="indexOpen()"
-            (click)="togglePanel('index', $event)"
-          >
-            @if (indexOpen()) {
-              <generic-icon name="close" [size]="18" />
-            } @else {
-              <!-- ui-kit#33: the kit has no list icon yet. -->
-              <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                <use href="#nav-list" />
-              </svg>
-            }
-          </button>
-        </generic-tooltip>
-        <nav
-          id="course-index-panel"
-          class="course-index"
-          [attr.aria-label]="'courses.studentOverview.indexTitle' | t"
-        >
-          <generic-course-outline
-            [modules]="indexModules()"
-            [activeLessonId]="nextIndexItemId()"
-            (lessonClick)="goToIndexItem($event.module.id, $event.lesson.id)"
-          />
-        </nav>
-        <generic-tooltip
-          class="panel-tab"
-          [text]="'courses.studentOverview.showPanel' | t"
-          [disabled]="blocksOpen()"
-        >
-          <button
-            genericIconButton
-            type="button"
-            class="panel-tab-button"
-            aria-controls="course-side-panel"
-            [attr.aria-label]="
-              (blocksOpen()
-                ? 'courses.studentOverview.hidePanel'
-                : 'courses.studentOverview.showPanel'
-              ) | t
-            "
-            [attr.aria-expanded]="blocksOpen()"
-            (click)="togglePanel('blocks', $event)"
-          >
-            <generic-icon
-              [name]="blocksOpen() ? 'close' : 'chevron'"
-              [size]="blocksOpen() ? 18 : 20"
-            />
-          </button>
-        </generic-tooltip>
-        <app-course-side-blocks
-          id="course-side-panel"
-          [courseId]="id"
-          [attendance]="overview?.attendance() ?? null"
-          [grade]="overview?.grade() ?? null"
-        />
-      }
     </div>
 
     @if (isCreateSectionOpen()) {
@@ -461,48 +360,10 @@ function readSidePanel(): SidePanel | null {
     }
   `,
   styles: `
-    /* The blocks are a narrow column beside the sections, as in the mock. */
     .course-columns {
       display: flex;
       flex-direction: column;
       gap: var(--page-gap);
-    }
-
-    /* The side panels are drawers on the window's edges, as in Moodle. They use the empty margin
-       first: the columns only push the sections when the margin is not enough. */
-    .course-columns.with-blocks {
-      --edge-margin: calc(var(--shell-pad-inline) + max(0px, (100cqw - 1600px) / 2));
-      --index-width: 19rem;
-      --blocks-width: calc(18.75rem + 2 * var(--space-4));
-      --panel-close-size: 2.25rem;
-
-      display: grid;
-      grid-template-columns: 0 minmax(0, 1fr) 0;
-      gap: var(--space-4) 0;
-      align-items: start;
-      transition: grid-template-columns 0.25s ease;
-    }
-
-    .course-columns.with-blocks.blocks-open {
-      grid-template-columns:
-        0 minmax(0, 1fr)
-        max(0px, calc(var(--blocks-width) + var(--space-6) - var(--edge-margin)));
-    }
-
-    .course-columns.with-blocks.index-open {
-      grid-template-columns:
-        max(0px, calc(var(--index-width) + var(--space-6) - var(--edge-margin)))
-        minmax(0, 1fr) 0;
-    }
-
-    /* Across the columns: the buttons stay put when a panel opens. */
-    .with-blocks app-course-tab-header {
-      grid-column: 1 / -1;
-    }
-
-    /* Except on the right, where the cross of the panel needs their place. */
-    .with-blocks.blocks-open app-course-tab-header {
-      grid-column: 1 / 3;
     }
 
     .tab-actions {
@@ -510,145 +371,13 @@ function readSidePanel(): SidePanel | null {
       gap: var(--space-2);
     }
 
-    .with-blocks .general-page-container {
-      grid-column: 2;
-      grid-row: 2;
-    }
-
-    /* On the window's edge, starting at the height of the first section and following the scroll.
-       Closed they wait out of the window, out of the tab order too. */
-    .with-blocks app-course-side-blocks,
-    .with-blocks .course-index {
-      grid-row: 2;
-      position: sticky;
-      inset-block-start: calc(var(--shell-sticky-top) + var(--space-7));
-      z-index: 25;
-      overflow-y: auto;
-      box-sizing: border-box;
-      max-height: calc(100dvh - var(--shell-sticky-top) - var(--space-7) - var(--space-2));
-      padding: var(--space-4);
-      border: var(--border-width) solid var(--border-subtle);
-      background: var(--tpi-surface);
-      visibility: hidden;
-      transition:
-        transform 0.25s ease,
-        visibility 0.25s;
-    }
-
-    .with-blocks app-course-side-blocks {
-      grid-column: 3;
-      justify-self: end;
-      width: var(--blocks-width);
-      margin-inline-end: calc(-1 * var(--edge-margin));
-      border-inline-end: 0;
-      border-radius: var(--radius-card) 0 0 var(--radius-card);
-      transform: translateX(100%);
-    }
-
-    .with-blocks .course-index {
-      grid-column: 1;
-      justify-self: start;
-      width: var(--index-width);
-      margin-inline-start: calc(-1 * var(--edge-margin));
-      border-inline-start: 0;
-      border-radius: 0 var(--radius-card) var(--radius-card) 0;
-      transform: translateX(-100%);
-    }
-
-    /* Visible at once, so the keyboard can land inside while it slides in. */
-    .blocks-open app-course-side-blocks,
-    .index-open .course-index {
-      visibility: visible;
-      transform: none;
-      transition: transform 0.25s ease;
-    }
-
-    /* A jump from the index leaves the section under the top bar, not behind it. */
-    .with-blocks .section-item {
-      scroll-margin-block-start: calc(var(--shell-sticky-top) + var(--space-4));
-    }
-
-    /* The tabs of the panels, on the window's edges at the height the sections start, following the
-       scroll. An open panel takes its tab above its outer corner, as the cross that closes it:
-       on top of the panel it would push the content down. */
-    .panel-tab,
-    .panel-tab-start {
-      grid-row: 2;
-      position: sticky;
-      inset-block-start: calc(var(--shell-sticky-top) + var(--space-4));
-      z-index: 26;
-      transition: margin 0.25s ease;
-    }
-
-    .panel-tab {
-      grid-column: 3;
-      justify-self: end;
-      margin-inline-end: calc(-1 * var(--edge-margin));
-    }
-
-    .panel-tab-start {
-      grid-column: 1;
-      justify-self: start;
-      margin-inline-start: calc(-1 * var(--edge-margin));
-    }
-
-    .blocks-open .panel-tab,
-    .index-open .panel-tab-start {
-      inset-block-start: calc(var(--shell-sticky-top) + var(--space-1));
-      margin-block-start: calc(-1 * var(--panel-close-size) - var(--space-2));
-    }
-
-    .blocks-open .panel-tab {
-      margin-inline-end: calc(var(--space-4) - var(--edge-margin));
-    }
-
-    .index-open .panel-tab-start {
-      margin-inline-start: calc(var(--space-4) - var(--edge-margin));
-    }
-
-    .panel-tab-button,
-    .panel-tab-index {
-      width: 1.75rem;
-      height: 3.5rem;
-      background: var(--bg-surface-alt);
-    }
-
-    .panel-tab-button {
-      border-radius: 999px 0 0 999px;
-    }
-
-    .panel-tab-index {
-      border-radius: 0 999px 999px 0;
-    }
-
-    .blocks-open .panel-tab-button,
-    .index-open .panel-tab-index {
-      width: var(--panel-close-size);
-      height: var(--panel-close-size);
-      border-radius: var(--radius-control, var(--radius-card));
-      background: transparent;
-    }
-
-    .panel-tab-button generic-icon {
-      transform: rotate(180deg);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .course-columns.with-blocks,
-      .with-blocks app-course-side-blocks,
-      .with-blocks .course-index,
-      .panel-tab,
-      .panel-tab-start {
-        transition: none;
-      }
-    }
-
     /* A student with one roadmap has nothing to filter: no empty line under the header. */
     .content-toolbar:not(:has(generic-select, generic-button)) {
       display: none;
     }
 
-    .with-blocks .section-list {
+    .student-view,
+    .student-view .section-list {
       gap: var(--space-4);
     }
 
@@ -898,95 +627,6 @@ export class CohortGeneralPageComponent {
   /** The editing controls, only while the professor has editing on (NAV-23). */
   readonly canWrite = this.facade.editing;
   readonly isStudent = this.facade.isStudent;
-  /** Provided by the course layout. */
-  protected readonly overview = inject(StudentCourseOverview, { optional: true });
-  /** The open side panel: none until the student opens one, and it stays as they left it. */
-  protected readonly sidePanel = signal(readSidePanel());
-  protected readonly blocksOpen = computed(() => this.sidePanel() === 'blocks');
-  protected readonly indexOpen = computed(() => this.sidePanel() === 'index');
-
-  protected togglePanel(panel: SidePanel, event: MouseEvent): void {
-    this.sidePanel.update(open => (open === panel ? null : panel));
-    localStorage.setItem(SIDE_PANEL_KEY, this.sidePanel() ?? '');
-    // A mouse click leaves the tooltip of the focused button open; the keyboard (detail 0) keeps it.
-    if (event.detail > 0) (event.currentTarget as HTMLElement).blur();
-  }
-
-  /**
-   * The index reads the sections on screen and the roadmap nodes of each one, so whatever the
-   * teacher adds shows up by itself. A section with no nodes keeps one row, to be able to go to it.
-   */
-  protected readonly indexModules = computed<GenericOutlineModule[]>(() => {
-    const completed = this.roadmapStore.completedNodeIds();
-    return this.cardSections().map(section => {
-      const locked = section.accessState === 'LOCKED';
-      const nodes = this.roadmapStore
-        .unitOfCourseSection(section.title, section.id)
-        ?.activities.filter(node => node.type && node.type !== 'milestone');
-      return {
-        id: section.id,
-        label: section.title,
-        lessons: nodes?.length
-          ? nodes.map(node => ({
-              id: node.id,
-              label: node.name,
-              completed: completed.has(node.id),
-              locked,
-            }))
-          : [
-              {
-                id: section.id,
-                label: this.i18n.t('courses.studentOverview.goToSection'),
-                completed: !!section.isCompleted,
-                locked,
-              },
-            ],
-      };
-    });
-  });
-
-  /** Where the student is: the first thing left to do in the current section. */
-  protected readonly nextIndexItemId = computed(() => {
-    const module = this.indexModules().find(({ id }) => id === this.currentSectionId());
-    return module?.lessons.find(lesson => !lesson.completed)?.id ?? null;
-  });
-
-  private readonly sectionCards = viewChildren(GeneralSectionCardComponent);
-  private readonly indexOutline = viewChild(GenericCourseOutline);
-  /** Sections the index already placed: from then on, opening or closing them is the student's. */
-  private readonly indexPlaced = new Set<string>();
-
-  /** The kit opens every section of the index: only the one the student is on stays open. */
-  private readonly collapseIndex = effect(() => {
-    const outline = this.indexOutline();
-    const modules = this.indexModules();
-    const open = this.currentSectionId() ?? modules[0]?.id;
-    if (!outline) return;
-    for (const module of modules) {
-      if (this.indexPlaced.has(module.id)) continue;
-      this.indexPlaced.add(module.id);
-      if (module.id !== open) outline.toggleModule(module);
-    }
-  });
-
-  /** Opens the section and, once its rows are drawn, brings the item into view. */
-  protected goToIndexItem(sectionId: string, itemId: string): void {
-    this.sectionCards()
-      .find(card => card.section().id === sectionId)
-      ?.setStudentExpanded(true);
-    const behavior = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      ? 'auto'
-      : 'smooth';
-    document.querySelector(`[data-section-id="${sectionId}"]`)?.scrollIntoView({ behavior });
-    afterNextRender(
-      () =>
-        document
-          .querySelector(`#student-roadmap-node-${itemId}, #course-resource-${itemId}`)
-          ?.scrollIntoView({ behavior, block: 'center' }),
-      { injector: this.injector },
-    );
-  }
-
   /** The first section a student can open and has not finished. */
   protected readonly currentSectionId = computed(
     () =>
