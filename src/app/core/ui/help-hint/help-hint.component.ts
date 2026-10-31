@@ -93,9 +93,12 @@ export class HelpHintComponent {
    * GESTOR, PROFESSOR, then STUDENT): a session with any role besides STUDENT is staff. A student,
    * or a page with no session (e.g. the 2FA step), keeps the full help.
    */
-  protected readonly staff = computed(() =>
-    this.tokenStore.roles().some(role => role !== 'STUDENT'),
-  );
+  protected readonly staff = computed(() => {
+    // A screen's spec may replace the session with a stub that has no roles: that reads as a student.
+    const roles: readonly string[] | undefined =
+      typeof this.tokenStore?.roles === 'function' ? this.tokenStore.roles() : undefined;
+    return Array.isArray(roles) && roles.some(role => role !== 'STUDENT');
+  });
 
   /** What to explain, as translation keys. Leave it unset to pass `title` and `steps` instead. */
   readonly topic = input<HelpTopic | null>(null);
