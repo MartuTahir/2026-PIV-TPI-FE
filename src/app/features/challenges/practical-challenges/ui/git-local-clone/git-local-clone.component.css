@@ -1,0 +1,3 @@
+:host { display: block; }
+.content { display: grid; gap: var(--space-4); min-height: 100%; overflow-y: auto; padding: var(--space-5); }
+.command { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--tpi-surface); color: var(--tpi-text); padding: var(--space-4); border: 1px solid var(--tpi-border); }
