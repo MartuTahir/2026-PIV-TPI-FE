@@ -6,6 +6,39 @@ import { SnowResources } from './snow-resources';
 
 describe('restored snow valley', () => {
   afterEach(() => vi.restoreAllMocks());
+  it.each([20, 90, 250])('keeps the entire ice surface above the terrain at radius %s', radius => {
+    const scenery = buildSnowScenery(35, -17, radius);
+    const ground = scenery.group.getObjectByName('snow-valley-ground') as THREE.Mesh;
+    const ice = scenery.group.getObjectByName('skating-ponds') as THREE.InstancedMesh;
+    ground.raycast = THREE.Mesh.prototype.raycast;
+    scenery.group.updateMatrixWorld(true);
+    const matrix = new THREE.Matrix4();
+    const ray = new THREE.Raycaster();
+    for (let i = 0; i < ice.count; i++) {
+      ice.getMatrixAt(i, matrix);
+      const center = new THREE.Vector3().setFromMatrixPosition(matrix);
+      const surface = center.y + 0.1;
+      let highest = -Infinity;
+      for (const ring of [0, 0.5, 1]) {
+        for (let step = 0; step < 40; step++) {
+          const angle = (step * Math.PI * 2) / 40;
+          ray.set(
+            new THREE.Vector3(
+              center.x + Math.cos(angle) * 6 * ring,
+              10,
+              center.z + Math.sin(angle) * 5 * ring,
+            ),
+            new THREE.Vector3(0, -1, 0),
+          );
+          const terrain = ray.intersectObject(ground)[0].point.y;
+          highest = Math.max(highest, terrain);
+          expect(surface, `rink ${i}, ring ${ring}, step ${step}`).toBeGreaterThan(terrain + 0.025);
+        }
+      }
+      expect(surface - highest).toBeLessThan(0.16);
+    }
+    scenery.dispose();
+  });
   it('keeps the actual terrain corners inside the expanded camera depth from an outer map tile', () => {
     const radius = 250;
     const scenery = buildSnowScenery(0, 0, radius);
@@ -42,7 +75,8 @@ describe('restored snow valley', () => {
         const center = new THREE.Vector3().setFromMatrixPosition(matrix);
         ray.set(new THREE.Vector3(center.x, 10, center.z), new THREE.Vector3(0, -1, 0));
         const terrain = ray.intersectObject(ground)[0].point.y;
-        expect(Math.abs(center.y + 0.1 - terrain)).toBeLessThan(0.12);
+        expect(center.y + 0.1).toBeGreaterThan(terrain + 0.025);
+        expect(center.y + 0.1 - terrain).toBeLessThan(0.5);
         expect(banks).toBeDefined();
         banks.getMatrixAt(i, matrix);
         const bank = new THREE.Box3()

@@ -3,6 +3,7 @@ import { seededRand } from './zombie-props';
 import { SnowResources } from './snow-resources';
 import { findSnowPonds, SNOW_POND_CLEARANCE } from './snow-wildlife-placement';
 import { buildSnowWildlife } from './snow-wildlife';
+import { maximumSnowTerrainHeight } from './snow-terrain-height';
 
 /** Scene art palette, independent of the application's UI tokens. */
 export const SNOW_NIGHT = { sky: 0x172c51, haze: 0x566d91 };
@@ -209,17 +210,16 @@ export function buildSnowScenery(
     aurora.position.set(cx, 59, cz - radius - 70);
     aurora.raycast = (): void => undefined;
     group.add(aurora);
-    // Sample rendered triangles, not the analytic field: wide maps have a coarser terrain grid.
-    ground.updateWorldMatrix(true, false);
-    const groundRay = new THREE.Raycaster();
-    const hits: THREE.Intersection[] = [];
-    const wildlife = buildSnowWildlife(owner, ponds, (x, z) => {
-      hits.length = 0;
-      groundRay.set(new THREE.Vector3(x, 10, z), new THREE.Vector3(0, -1, 0));
-      THREE.Mesh.prototype.raycast.call(ground, groundRay, hits);
-      if (!hits.length) throw new Error('Snow rink lies outside terrain');
-      return hits[0].point.y;
-    });
+    // Cover the complete ice footprint. A center sample lets uphill snow cut through its edge.
+    const wildlife = buildSnowWildlife(owner, ponds, (x, z, rx, rz) =>
+      maximumSnowTerrainHeight(
+        floor,
+        new THREE.Box2(
+          new THREE.Vector2(x - cx - rx, z - cz - rz),
+          new THREE.Vector2(x - cx + rx, z - cz + rz),
+        ),
+      ),
+    );
     group.add(wildlife.group);
     owner.upload();
     return {

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { SnowResources } from './snow-resources';
 
+const RINK_RADIUS_X = 6;
+const RINK_RADIUS_Z = 5;
+
 type Motion = 'body' | 'head' | 'wing' | 'foot' | 'scarf';
 interface Part {
   mesh: THREE.InstancedMesh;
@@ -15,7 +18,7 @@ interface Part {
 export function buildSnowWildlife(
   owner: SnowResources,
   ponds: readonly THREE.Vector2[],
-  groundAt: (x: number, z: number) => number = () => -0.42,
+  groundAt: (x: number, z: number, radiusX: number, radiusZ: number) => number = () => -0.42,
 ): {
   group: THREE.Group;
   update(dt: number, reducedMotion: boolean): void;
@@ -92,12 +95,21 @@ export function buildSnowWildlife(
     });
   };
   ponds.forEach((pond, pondIndex) => {
-    const ground = groundAt(pond.x, pond.y);
+    const ground = groundAt(pond.x, pond.y, RINK_RADIUS_X, RINK_RADIUS_Z);
     const surface = ground + 0.04;
     const bottom = ground - 1;
     const bankTop = surface - 0.17;
-    owner.put(ice, pondIndex, pond.x, surface - 0.1, pond.y, 6, 1, 5);
-    owner.put(banks, pondIndex, pond.x, (bottom + bankTop) / 2, pond.y, 6, bankTop - bottom, 5);
+    owner.put(ice, pondIndex, pond.x, surface - 0.1, pond.y, RINK_RADIUS_X, 1, RINK_RADIUS_Z);
+    owner.put(
+      banks,
+      pondIndex,
+      pond.x,
+      (bottom + bankTop) / 2,
+      pond.y,
+      RINK_RADIUS_X,
+      bankTop - bottom,
+      RINK_RADIUS_Z,
+    );
     for (let i = 0; i < 4; i++) {
       const bear = i === 0;
       const parts: Part[] = [];
