@@ -84,7 +84,7 @@ const javascript_vitest_config =
   "import { defineConfig } from 'vitest/config';\n\nexport default defineConfig({\n  test: { include: ['visible/**/*.{test,spec}.js', 'tests/hidden/**/*.{test,spec}.js'] },\n});\n";
 
 const csharp_source =
-  'namespace Exercise;\n\npublic static class Solution\n{\n    public static int Add(int left, int right) => left - right;\n}\n';
+  'namespace Exercise;\n\npublic static class Solution\n{\n    public static int Add(int left, int right) => left + right;\n}\n';
 const csharp_test = (hidden: boolean): string =>
   `using Microsoft.VisualStudio.TestTools.UnitTesting;\n\n[assembly: DoNotParallelize]\n\nnamespace Exercise.${hidden ? 'Hidden' : 'Visible'};\n\n[TestClass]\npublic sealed class AdditionTests\n{\n    [TestMethod]\n    public void AddingZeroKeepsTheLeftOperand() => Assert.AreEqual(1, Solution.Add(1, 0));\n${
     hidden

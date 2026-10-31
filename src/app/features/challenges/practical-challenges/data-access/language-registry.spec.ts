@@ -71,6 +71,7 @@ describe('language registry', () => {
     expect(csharp.setupContent('test-public')).toContain('namespace Exercise.Visible;');
     expect(csharp.setupContent('test-private')).toContain('namespace Exercise.Hidden;');
     expect(csharp.setupContent('test-private')).toContain('AddingTwoNumbersReturnsTheirSum');
+    expect(csharp.setupContent('main')).toContain('Add(int left, int right) => left + right');
     expect(csharp.setupContent('pom')).toContain('<TargetFramework>net10.0</TargetFramework>');
     const hidden = csharp.scaffolding.find(file => file.path === 'tests/hidden/HiddenTests.csproj');
     expect(hidden?.content).toContain('"../../src/Exercise/Exercise.csproj"');
