@@ -35,16 +35,33 @@ const samplePage: PlatformAccountPage = {
   totalPages: 1,
 };
 
-const samplePack: PermissionPack = {
-  id: 'pack-1',
-  key: 'PLATFORM_SUPPORT',
-  name: 'Soporte',
+const viewerPack: PermissionPack = {
+  id: 'pack-viewer',
+  key: 'PLATFORM_VIEWER',
+  name: 'Solo lectura de plataforma',
   description: null,
-  kind: 'CUSTOM',
+  kind: 'SYSTEM',
   holderKind: 'PLATFORM',
   organizationId: null,
   copiedFromPackId: null,
   permissions: ['platform.organization.read'],
+};
+
+const superPack: PermissionPack = {
+  ...viewerPack,
+  id: 'pack-super',
+  key: 'PLATFORM_SUPER_ADMIN',
+  name: 'Superadministrador de plataforma',
+  permissions: ['platform.organization.read', 'platform.account.write'],
+};
+
+/** A custom pack: the invitation does not offer it. */
+const customPack: PermissionPack = {
+  ...viewerPack,
+  id: 'pack-custom',
+  key: 'PLATFORM_SUPPORT',
+  name: 'Soporte',
+  kind: 'CUSTOM',
 };
 
 const sampleInvitation: PlatformAccountInvitation = {
@@ -59,7 +76,6 @@ const sampleInvitation: PlatformAccountInvitation = {
 interface Internals {
   openInvite: () => void;
   invite: () => void;
-  togglePack: (pack: PermissionPack, checked: boolean) => void;
   resendInvitation: (invitation: PlatformAccountInvitation) => void;
   revokeInvitation: (invitation: PlatformAccountInvitation) => void;
   runMenu: (account: PlatformAccount, item: { id: string; label: string }) => void;
@@ -114,8 +130,10 @@ describe('PlatformAccountsPageComponent', () => {
     isLoading: signal(false),
     reload: vi.fn(),
   };
+  /** Permission codes the operator holds: what a pack may give is bounded by them. */
+  const grantedCodes = new Set<string>();
   const packsResource = {
-    value: signal<readonly PermissionPack[] | undefined>([samplePack]),
+    value: signal<readonly PermissionPack[] | undefined>([superPack, viewerPack, customPack]),
     error: signal<unknown>(null),
     hasValue: signal(true),
     isLoading: signal(false),
@@ -133,7 +151,10 @@ describe('PlatformAccountsPageComponent', () => {
     resource.reload.mockClear();
     invitationsResource.value.set([]);
     invitationsResource.reload.mockClear();
-    packsResource.value.set([samplePack]);
+    packsResource.value.set([superPack, viewerPack, customPack]);
+    grantedCodes.clear();
+    for (const pack of [superPack, viewerPack])
+      pack.permissions.forEach(code => grantedCodes.add(code));
     toast.success.mockClear();
     toast.error.mockClear();
     invite = vi.fn(
@@ -152,7 +173,13 @@ describe('PlatformAccountsPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
-        { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: (): 'ready' => 'ready',
+            has: (code: string): boolean => grantedCodes.has(code),
+          },
+        },
         {
           provide: PermissionsService,
           useValue: {
@@ -226,7 +253,7 @@ describe('PlatformAccountsPageComponent', () => {
     expect(root().querySelector('.toolbar-new')).not.toBeNull();
   });
 
-  it('asks only for the email and the packs, never for a name or a password', () => {
+  it('asks for the email and one of two packs, never for a name or a password', () => {
     canManage.set(true);
     fixture.detectChanges();
     internals().openInvite();
@@ -235,11 +262,30 @@ describe('PlatformAccountsPageComponent', () => {
     const form = root().ownerDocument.querySelector('#invite-account-form');
     expect(form?.querySelectorAll('generic-input')).toHaveLength(1);
     expect(form?.querySelector('input[type="email"]')).not.toBeNull();
-    expect(form?.textContent).toContain('Soporte');
+    const radios = root().ownerDocument.querySelectorAll<HTMLInputElement>(
+      'generic-radio-group input[type="radio"]',
+    );
+    expect(radios).toHaveLength(2);
+    expect(root().ownerDocument.body.textContent).toContain('Solo lectura de plataforma');
+    expect(root().ownerDocument.body.textContent).toContain('Superadministrador de plataforma');
+    expect(root().ownerDocument.body.textContent).not.toContain('Soporte');
     expect(root().ownerDocument.body.textContent).not.toContain('Apellido');
   });
 
-  it('explains what each pack includes in a collapsible, with the catalogue names', () => {
+  it('starts on the read-only pack, so nobody is invited with nothing chosen', () => {
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.detectChanges();
+
+    const checked = root().ownerDocument.querySelector<HTMLInputElement>(
+      'generic-radio-group input[type="radio"]:checked',
+    );
+    expect(fixture.componentInstance.selectedPackId()).toBeNull();
+    expect(checked?.value).toBe('pack-viewer');
+  });
+
+  it('explains what the chosen pack includes in a collapsible, with the catalogue names', () => {
     canManage.set(true);
     fixture.detectChanges();
     internals().openInvite();
@@ -252,20 +298,59 @@ describe('PlatformAccountsPageComponent', () => {
     expect(disclosure?.textContent).toContain('Ver organizaciones');
   });
 
-  it('invites by email with the packs picked and tells the operator', () => {
+  it('invites with the read-only pack when nothing else is chosen', () => {
     canManage.set(true);
     fixture.detectChanges();
     internals().openInvite();
     fixture.componentInstance.email.set(' new@example.edu ');
-    internals().togglePack(samplePack, true);
     fixture.detectChanges();
     internals().invite();
     fixture.detectChanges();
 
-    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: ['pack-1'] });
+    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: ['pack-viewer'] });
     expect(fixture.componentInstance.inviteOpen()).toBe(false);
     expect(toast.success).toHaveBeenCalledOnce();
     expect(invitationsResource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('invites with the super administrator pack when the operator picks it', () => {
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.componentInstance.email.set('new@example.edu');
+    fixture.componentInstance.selectedPackId.set('pack-super');
+    fixture.detectChanges();
+    internals().invite();
+
+    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: ['pack-super'] });
+  });
+
+  it('disables the pack the operator could not give away', () => {
+    grantedCodes.delete('platform.account.write');
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.detectChanges();
+
+    const radios = [
+      ...root().ownerDocument.querySelectorAll<HTMLInputElement>(
+        'generic-radio-group input[type="radio"]',
+      ),
+    ];
+    expect(radios.find(radio => radio.value === 'pack-super')?.disabled).toBe(true);
+    expect(radios.find(radio => radio.value === 'pack-viewer')?.disabled).toBe(false);
+  });
+
+  it('sends no pack when the packs are not there, and the backend gives the read-only one', () => {
+    packsResource.value.set(undefined);
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.componentInstance.email.set('new@example.edu');
+    fixture.detectChanges();
+    internals().invite();
+
+    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: [] });
   });
 
   it('sends the invitation when the button of the drawer is pressed', () => {
@@ -278,7 +363,7 @@ describe('PlatformAccountsPageComponent', () => {
     const buttons = root().ownerDocument.querySelectorAll<HTMLElement>('.actions button');
     buttons[buttons.length - 1].click();
 
-    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: [] });
+    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: ['pack-viewer'] });
   });
 
   it('does not invite with an invalid email', () => {
@@ -292,14 +377,14 @@ describe('PlatformAccountsPageComponent', () => {
     expect(fixture.componentInstance.formSubmitted()).toBe(true);
   });
 
-  it('starts every invitation without packs picked', () => {
+  it('starts every invitation on the read-only pack again', () => {
     canManage.set(true);
     fixture.detectChanges();
     internals().openInvite();
-    internals().togglePack(samplePack, true);
+    fixture.componentInstance.selectedPackId.set('pack-super');
     internals().openInvite();
 
-    expect(fixture.componentInstance.selectedPackIds()).toEqual([]);
+    expect(fixture.componentInstance.selectedPackId()).toBeNull();
   });
 
   it('lists the pending invitations and resends or revokes them', () => {

@@ -5,7 +5,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCheckbox,
   GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
@@ -14,6 +13,7 @@ import {
   GenericFilterChips,
   GenericInput,
   GenericListItem,
+  GenericRadioGroup,
   GenericSearchField,
   GenericSkeleton,
   GenericTable,
@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type {
   GenericMenuItem,
+  GenericRadioOption,
   GenericFilterChipOption,
   GenericTableColumn,
   GenericTableRow,
@@ -33,6 +34,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { latched } from '../../data-access/latched-permission';
 import {
   PermissionPack,
@@ -48,6 +50,8 @@ const PAGE_SIZE = 10;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same limit as `PlatformAccountInviteRequest` in Users. */
 const EMAIL_MAX_LENGTH = 255;
+/** The two packs an invitation chooses between, the one that only looks first. */
+const INVITE_PACK_KEYS = ['PLATFORM_VIEWER', 'PLATFORM_SUPER_ADMIN'] as const;
 
 function inviteErrorKey(error: unknown): string {
   if (!(error instanceof ApiError)) return 'organization.platformAccounts.inviteError';
@@ -82,7 +86,6 @@ function lifecycleErrorKey(error: unknown): string {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCheckbox,
     GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
@@ -92,6 +95,7 @@ function lifecycleErrorKey(error: unknown): string {
     GenericFilterChips,
     GenericInput,
     GenericListItem,
+    GenericRadioGroup,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
@@ -110,12 +114,14 @@ export class PlatformAccountsPageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly accountsService = inject(PlatformAccountsService);
   private readonly accessAdmin = inject(AccessAdminService);
+  private readonly capabilities = inject(UserCapabilitiesService);
   private readonly toast = inject(ToastService);
 
   readonly pageSize = PAGE_SIZE;
   readonly inviteOpen = signal(false);
   readonly email = signal('');
-  readonly selectedPackIds = signal<readonly string[]>([]);
+  /** What the operator chose; until then the read-only pack is the one in force. */
+  readonly selectedPackId = signal<string | null>(null);
   readonly formSubmitted = signal(false);
   readonly inviting = signal(false);
   readonly mutatingInvitationId = signal<string | null>(null);
@@ -142,6 +148,28 @@ export class PlatformAccountsPageComponent {
   );
   protected readonly platformPacks = computed(() =>
     (this.packs.value() ?? []).filter(pack => (pack.holderKind ?? '').toUpperCase() === 'PLATFORM'),
+  );
+  /** The packs the invitation offers: look only, or everything. */
+  protected readonly invitePacks = computed(() =>
+    INVITE_PACK_KEYS.flatMap(key => this.platformPacks().filter(pack => pack.key === key)),
+  );
+  protected readonly effectivePackId = computed(
+    () =>
+      this.selectedPackId() ??
+      this.invitePacks().find(pack => pack.key === 'PLATFORM_VIEWER')?.id ??
+      null,
+  );
+  protected readonly selectedPack = computed(
+    () => this.invitePacks().find(pack => pack.id === this.effectivePackId()) ?? null,
+  );
+  protected readonly packOptions = computed<GenericRadioOption[]>(() =>
+    this.invitePacks().map(pack => ({
+      value: pack.id,
+      label: this.packName(pack),
+      description: this.packDescription(pack) || undefined,
+      // Nobody gives more than they hold; the backend refuses it too.
+      disabled: !pack.permissions.every(code => this.capabilities.has(code)),
+    })),
   );
   /** Names the permissions a pack includes, so the picker says what each pack gives. */
   protected readonly catalogue = this.accessAdmin.catalogue(() =>
@@ -268,7 +296,7 @@ export class PlatformAccountsPageComponent {
     this.formSubmitted.set(false);
     this.touchedFields.set([]);
     this.email.set('');
-    this.selectedPackIds.set([]);
+    this.selectedPackId.set(null);
     this.inviteOpen.set(true);
   }
 
@@ -291,7 +319,8 @@ export class PlatformAccountsPageComponent {
     }
 
     this.inviting.set(true);
-    this.accountsService.invite({ email, packIds: this.selectedPackIds() }).subscribe({
+    const packId = this.effectivePackId();
+    this.accountsService.invite({ email, packIds: packId ? [packId] : [] }).subscribe({
       next: invitation => {
         this.inviting.set(false);
         this.inviteOpen.set(false);
@@ -305,16 +334,6 @@ export class PlatformAccountsPageComponent {
         this.toast.error(this.i18n.t(inviteErrorKey(error)));
       },
     });
-  }
-
-  protected packSelected(pack: PermissionPack): boolean {
-    return this.selectedPackIds().includes(pack.id);
-  }
-
-  protected togglePack(pack: PermissionPack, checked: boolean): void {
-    this.selectedPackIds.update(ids =>
-      checked ? [...ids.filter(id => id !== pack.id), pack.id] : ids.filter(id => id !== pack.id),
-    );
   }
 
   protected packName(pack: PermissionPack): string {
