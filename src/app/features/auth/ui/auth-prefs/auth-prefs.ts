@@ -10,15 +10,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 
 /**
- * Theme (dark/light) and appearance (arcade/sober) switches shown on every screen that
+ * Theme (dark/light), appearance (arcade/sober) and language switches shown on every screen that
  * is seen before signing in, so the choice looks right before entering. Position it
  * from the parent.
  */
 @Component({
   selector: 'app-auth-prefs',
-  imports: [GenericSegmented, TPipe],
+  imports: [GenericSegmented, LanguageSwitcherComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'group', '[attr.aria-label]': 'groupLabel()' },
   template: `
@@ -36,6 +37,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       [value]="appearance()"
       (valueChange)="setAppearance($event)"
     />
+    <app-language-switcher />
   `,
   styleUrl: './auth-prefs.css',
 })

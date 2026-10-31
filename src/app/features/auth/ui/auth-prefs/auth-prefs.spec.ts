@@ -34,6 +34,14 @@ describe('AuthPrefs', () => {
     switches.forEach(item => expect(item.querySelectorAll('button').length).toBe(2));
   });
 
+  it('render_beforeSigningIn_offersTheLanguageSwitch', () => {
+    // GIVEN
+    const root = render();
+
+    // THEN
+    expect(root.querySelector('app-language-switcher generic-select')).not.toBeNull();
+  });
+
   it('setTheme_whenUnselectedOptionClicked_updatesAppTheme', () => {
     // GIVEN
     const root = render();

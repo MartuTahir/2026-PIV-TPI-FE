@@ -91,6 +91,14 @@ describe('AuthStage', () => {
     expect(host.querySelector('app-mascot')).not.toBeNull();
   });
 
+  it('offers the language switch next to the theme and appearance ones', async () => {
+    await create();
+
+    expect(
+      host.querySelector('app-auth-prefs app-language-switcher generic-select'),
+    ).not.toBeNull();
+  });
+
   it('shows the organization display name and logo on its sign-in screen', async () => {
     TestBed.configureTestingModule({
       imports: [AuthStage],
