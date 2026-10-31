@@ -2224,6 +2224,20 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(saved().livesPolicy).toBe('RECOVERY');
   });
 
+  it('shows the destination selects at the top of the information tab', async () => {
+    await openChallenge();
+    fixture.componentRef.setInput('asksDestination', true);
+    fixture.componentRef.setInput('destinationSections', [
+      { id: 'u1', name: 'Unidad 1', nodes: [], subsections: [] },
+    ]);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(es.entityEditor.destination.title);
+    expect(text).toContain(es.entityEditor.destination.section);
+    expect(text).toContain(es.entityEditor.destination.sectionPlaceholder);
+  });
+
   it('asks where the recovery node goes, with its subsections and the position inside it', async () => {
     await openChallenge();
     fixture.componentRef.setInput('asksDestination', true);

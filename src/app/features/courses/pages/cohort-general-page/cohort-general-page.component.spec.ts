@@ -45,6 +45,7 @@ import { InMemoryRoadmapAdapter } from '../../../roadmap/data-access/roadmap/in-
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import type { EditorResult } from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
@@ -1987,6 +1988,24 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.recoveryEditorOpen()).toBe(false);
       expect(component.recoveryDestination()).toBe('');
       expect(component.recoveryPosition()).toBe('__end');
+    });
+
+    it('lets the teacher author the challenge and comes back with the draft', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const drafts = TestBed.inject(NodeDraftStorage);
+      const component = fixture.componentInstance;
+      component.openRecoveryNode();
+      component.recoveryDestination.set('unit-2');
+
+      component.onRecoveryCreateChallenge(result({ title: 'Parcial de punteros' }));
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'new'], expect.anything());
+      const options = navigate.mock.calls[0]?.[1];
+      expect(options?.queryParams?.['nodeUnitId']).toBe('unit-2');
+      expect(options?.queryParams?.['type']).toBe('PRACTICAL');
+      expect(drafts.peek('unit-2')?.intent).toBe('challenge');
+      expect(drafts.peek('unit-2')?.form.livesPolicy).toBe('RECOVERY');
+      drafts.clear();
     });
 
     it('creates the node in the unit chosen in the editor, where the position says', () => {

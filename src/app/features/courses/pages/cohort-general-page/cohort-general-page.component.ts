@@ -39,6 +39,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -92,6 +93,7 @@ import {
   type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { flatRule } from '../../../roadmap/domain/rule-tree';
+import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import {
   EntityEditorDialogComponent,
   type DestinationUnit,
@@ -401,9 +403,12 @@ function errorCode(error: unknown): string | undefined {
         [ruleOptions]="recoveryRuleOptions()"
         [courseCohortId]="cohortId() ?? null"
         [courseSectionId]="recoveryCourseSectionId()"
+        [canCreateChallenge]="canAuthorChallenges()"
+        [challengeAuthoring]="recoveryAuthoringChallenge()"
         (cancelled)="closeRecoveryEditor()"
         (retryChallengePool)="challengePoolStore.reload()"
         (saveResult)="onRecoveryNodeSave($event)"
+        (createChallenge)="onRecoveryCreateChallenge($event)"
       />
     }
     @if (assistantOpen()) {
@@ -539,6 +544,8 @@ export class CohortGeneralPageComponent {
   private readonly sectionsService = inject(SectionsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly nodeDrafts = inject(NodeDraftStorage);
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
 
@@ -668,6 +675,10 @@ export class CohortGeneralPageComponent {
   readonly recoveryEditorOpen = signal(false);
   readonly recoveryDestination = signal('');
   readonly recoveryPosition = signal('__end');
+  /** The teacher is on their way to author a challenge: no second click. */
+  readonly recoveryAuthoringChallenge = signal(false);
+  /** Whether this user may author challenges on the Motor. */
+  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
@@ -1289,6 +1300,71 @@ export class CohortGeneralPageComponent {
       undefined,
       result.rule ?? flatRule(result.ruleMode ?? 'AND', result.ruleIds),
     );
+  }
+
+  /**
+   * Leaves the editor to author a new challenge on the Motor, keeping the node as a draft so the
+   * unit's editor opens again with it on the way back.
+   */
+  onRecoveryCreateChallenge(result: EditorResult): void {
+    const destination = this.recoveryDestination();
+    if (!destination || this.recoveryAuthoringChallenge()) return;
+    if (!this.canAuthorChallenges()) return;
+    const saved = this.nodeDrafts.save({
+      unitId: destination,
+      courseSectionId: this.recoveryCourseSectionId(),
+      intent: 'challenge',
+      knownIds: [],
+      savedAt: Date.now(),
+      form: {
+        heading: 'recoveryRequired.createHeading',
+        title: result.title,
+        description: result.description,
+        url: result.url ?? '',
+        isMandatory: result.isMandatory ?? true,
+        nodeType: result.nodeType ?? 'practical-challenge',
+        challengeId: result.challengeId ?? '',
+        difficulty: result.difficulty ?? 'medium',
+        livesPolicy: result.livesPolicy ?? 'RECOVERY',
+        usesAi: result.usesAi ?? false,
+        available: result.available ?? true,
+        availableFrom: result.availableFrom,
+        availableUntil: result.availableUntil,
+        allowedRetries: result.allowedRetries ?? null,
+        timeLimitMinutes: result.timeLimitMinutes ?? null,
+        allowedItemEffects: result.allowedItemEffects,
+        ruleIds: [...(result.ruleIds ?? [])],
+        ruleMode: result.ruleMode ?? 'AND',
+      },
+    });
+    if (!saved) {
+      this.toast.error(this.i18n.t('roadmapNodes.challengeDraftNotSaved'));
+      return;
+    }
+    this.recoveryAuthoringChallenge.set(true);
+    const cohortId = this.cohortId();
+    const sectionId = this.recoveryCourseSectionId();
+    const queryParams = {
+      origin: 'course',
+      ...(cohortId ? { courseCohortId: cohortId } : {}),
+      ...(sectionId ? { sectionId } : {}),
+      nodeUnitId: destination,
+      returnUrl: this.router.url,
+      ...(result.title.trim() ? { title: result.title.trim().slice(0, 100) } : {}),
+      description: result.description || null,
+      usesAi: String(result.usesAi ?? false),
+      type: result.nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL',
+    };
+    void this.router.navigate(['/challenges', 'new'], { queryParams }).then(navigated => {
+      if (navigated) {
+        this.closeRecoveryEditor();
+        this.recoveryAuthoringChallenge.set(false);
+        return;
+      }
+      this.nodeDrafts.clear();
+      this.recoveryAuthoringChallenge.set(false);
+      this.toast.error(this.i18n.t('roadmapNodes.challengeAuthoringFailed'));
+    });
   }
 
   private destinationUnitOf(section: RoadmapSection): DestinationUnit {
