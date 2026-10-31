@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: min-content;
   height: 100%;
 }
 
@@ -14,6 +15,7 @@ generic-card.auction-card {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: min-content;
   height: 100%;
 }
 
@@ -28,9 +30,8 @@ generic-card.auction-card.is-row {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: min-content;
   height: 100%;
-  min-height: 0;
-  overflow: hidden;
 }
 
 .tone-secondary {
@@ -64,6 +65,7 @@ h3 {
   height: auto;
   padding: var(--space-2) var(--space-3);
   border-bottom: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
   box-sizing: border-box;
 }

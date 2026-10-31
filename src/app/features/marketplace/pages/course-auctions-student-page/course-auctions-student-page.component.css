@@ -121,8 +121,9 @@
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
+  grid-auto-rows: minmax(min-content, auto);
   gap: var(--space-3);
+  min-height: min-content;
 }
 
 .list-rows {
@@ -202,7 +203,7 @@
 
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: auto;
+    grid-auto-rows: minmax(min-content, auto);
     align-content: start;
   }
 
@@ -236,5 +237,6 @@
 
   .cards {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(min-content, auto);
   }
 }
