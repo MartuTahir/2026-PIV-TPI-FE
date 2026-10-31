@@ -9,6 +9,7 @@ import {
   DEFAULT_CHEST_RARITY_WEIGHTS,
   suggestRarity,
 } from './chest.models';
+import { MAX_CHEST_PURCHASE_LIMIT } from './market-input-limits';
 
 /**
  * Technical and PRD constraints for course chest fields (US-12002, US-14145, DEC-032).
@@ -195,7 +196,13 @@ export function validateChestDataStep(
   if (form.limitEnabled) {
     const rawLimit = form.limitMax.trim();
     const numLimit = Number(rawLimit);
-    if (!rawLimit || !/^[0-9]+$/.test(rawLimit) || !Number.isInteger(numLimit) || numLimit <= 0) {
+    if (
+      !rawLimit ||
+      !/^[0-9]+$/.test(rawLimit) ||
+      !Number.isInteger(numLimit) ||
+      numLimit <= 0 ||
+      numLimit > MAX_CHEST_PURCHASE_LIMIT
+    ) {
       errors['limitMax'] = t('marketplace.chests.manage.form.limitMaxError');
     }
   }

@@ -6027,10 +6027,10 @@
       "coinsMultiplierTerm": "Multiplicador de moedas",
       "modeTerm": "Modo e duração",
       "livesTerm": "Vidas que você recupera",
-      "chargesHint": "Cada falha coberta não desconta vida.",
+      "chargesHint": "Cada falha coberta não desconta vida. Até 99.",
       "wherePlaceholder": "Escolha onde se aplica",
-      "livesHint": "Nunca excede o número máximo de vidas do curso.",
-      "multiplierHint": "Por exemplo, 1.5 dá 50% a mais de XP.",
+      "livesHint": "Nunca ultrapassa o máximo de vidas do curso. Até 10.",
+      "multiplierHint": "Por exemplo, 1.5 dá 50% mais de XP. Até x10.",
       "boostModeLabel": "Modo do potenciador",
       "boostModePlaceholder": "Escolha o modo",
       "durationLabel": "Duração em minutos",
@@ -6077,19 +6077,20 @@
         "publicationInvalid": "A duração deve ser um número inteiro positivo de dias.",
         "publicationMax": "A duração pode ser de até {{ max }} dias.",
         "chargesRequired": "As cargas são obrigatórias.",
-        "chargesInvalid": "As cargas precisam ser um número inteiro de pelo menos {{ min }}.",
+        "chargesInvalid": "As cargas precisam ser um número inteiro de {{ min }} a {{ max }}.",
         "whereRequired": "Escolha onde isso se aplica.",
         "multiplierRequired": "O multiplicador é obrigatório.",
         "multiplierPositive": "O multiplicador deve ser maior que 0.",
         "multiplierMin": "O multiplicador deve ser pelo menos {{ min }}.",
         "modeRequired": "Escolha o modo do potenciador.",
         "durationRequired": "A duração é obrigatória.",
-        "durationInvalid": "A duração deve ser um número inteiro positivo.",
+        "durationInvalid": "A duração deve ser um número inteiro de 1 a {{ max }}.",
         "attemptsRequired": "As tentativas são obrigatórias.",
-        "attemptsInvalid": "As tentativas devem ser um número inteiro positivo.",
+        "attemptsInvalid": "As tentativas devem ser um número inteiro de 1 a {{ max }}.",
         "ruleRequired": "Escolha a regra de consumo.",
         "livesRequired": "As vidas são obrigatórias.",
-        "livesInvalid": "As vidas devem ser um número inteiro positivo."
+        "livesInvalid": "As vidas devem ser um número inteiro de 1 a {{ max }}.",
+        "multiplierMax": "O multiplicador pode ser até x{{ max }}, com até 2 casas decimais."
       },
       "perExamAttemptsOne": "Por exame ({{ n }} tentativa)",
       "perExamAttemptsMany": "Por exame ({{ n }} tentativas)",
@@ -6145,7 +6146,10 @@
           "emerald": "Esmeralda",
           "crimson": "Carmesim"
         }
-      }
+      },
+      "durationHint": "Até 20.160 minutos (14 dias).",
+      "attemptsHint": "Até 99 tentativas.",
+      "coinsMultiplierHint": "Por exemplo, 1.5 dá 50% mais de moedas. Até x10."
     },
     "errors": {
       "cancel": {
@@ -6929,7 +6933,11 @@
             "closesAtRequired": "A data de encerramento deve ser no futuro.",
             "minContributionInvalid": "A contribuição mínima não pode superar o valor objetivo.",
             "maxPerStudentInvalid": "A contribuição máxima deve ser maior ou igual à contribuição mínima."
-          }
+          },
+          "chargesHint": "De 1 a 99.",
+          "attemptsHint": "De 1 a 99.",
+          "multiplierHint": "De x1.10 a x10.",
+          "amountMaxHint": "Até 9.999.999.999 moedas."
         },
         "cohortFailedCreate": "Sem isso não sabemos se você pode criar metas aqui.",
         "cohortFailedEdit": "Sem isso não sabemos se você pode editar metas aqui.",
@@ -7002,7 +7010,10 @@
         "minContributionOnlyDownward": "A contribuição mínima só pode ser reduzida em uma meta com contribuições.",
         "cannotAddMaxPerStudent": "O limite por aluno não pode ser restringido quando a meta já possui contribuições.",
         "maxPerStudentOnlyUpward": "O limite por aluno só pode ser aumentado em meta com contribuições.",
-        "rewardCustomDescriptionRequired": "Falta a descrição do item do template."
+        "rewardCustomDescriptionRequired": "Falta a descrição do item do template.",
+        "chargesMax": "As cargas não podem passar de 99.",
+        "multiplierMax": "O multiplicador pode ser até x10, com até 2 casas decimais.",
+        "attemptsMax": "As tentativas não podem passar de 99."
       },
       "student": {
         "title": "Metas do curso",
@@ -7487,7 +7498,7 @@
           "charges": "Cargas",
           "applies": "Desafios que protege",
           "multiplier": "Multiplicador",
-          "multiplierHint": "De x1.10.",
+          "multiplierHint": "De x1,10 a x10.",
           "boostMode": "Como entregar",
           "boostTtl": "Por tempo",
           "boostPerExam": "Por tentativa de exame",
@@ -7506,9 +7517,9 @@
           "hours": "Horas",
           "durationHint": "De 1 hora a 14 dias.",
           "base": "Base (opcional)",
-          "baseHint": "Valor inicial em moedas. Não tem relação com o preço da loja.",
+          "baseHint": "Valor inicial em moedas, até 999.999. Não tem relação com o preço da loja.",
           "increment": "Incremento mínimo por lance (opcional)",
-          "incrementHint": "Em moedas. Só no lance visível.",
+          "incrementHint": "Em moedas, até 999.999. Só no lance visível.",
           "finalPhase": "Fase final cega (minutos)",
           "finalPhaseHint": "Obrigatória no lance visível e menor que a duração.",
           "reservedTitle": "Moedas reservadas",
@@ -7544,13 +7555,13 @@
             "template": "Escolha um template base.",
             "name": "Use até 150 caracteres.",
             "description": "Use até 500 caracteres.",
-            "charges": "Insira pelo menos 1 carga.",
-            "multiplier": "Insira um multiplicador de x1,10.",
-            "boostDuration": "Insira pelo menos 1 minuto.",
-            "attempts": "Insira pelo menos 1 tentativa.",
+            "charges": "Digite de 1 a 99 cargas.",
+            "multiplier": "Digite um multiplicador de x1,10 a x10, com até 2 casas decimais.",
+            "boostDuration": "Digite de 1 a 20.160 minutos.",
+            "attempts": "Digite de 1 a 99 tentativas.",
             "duration": "A duração deve ir de 1 hora a 14 dias.",
-            "base": "Insira um valor de 0 ou mais.",
-            "increment": "Insira pelo menos 1 moeda.",
+            "base": "Digite um valor inteiro de 0 a 999.999 moedas.",
+            "increment": "Digite de 1 a 999.999 moedas.",
             "finalPhase": "Insira os minutos da fase final; Tem que ser menor que a duração.",
             "start": "Escolha uma abertura no futuro."
           },
@@ -7560,7 +7571,10 @@
           "startDate": "Data",
           "startTime": "Hora (24 h)",
           "hourLabel": "Hora",
-          "minuteLabel": "Minutos"
+          "minuteLabel": "Minutos",
+          "chargesHint": "De 1 a 99.",
+          "attemptsHint": "De 1 a 99.",
+          "boostDurationHint": "Até 20.160 minutos (14 dias)."
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {
@@ -7722,7 +7736,7 @@
           "limitSectionTitle": "Limite de compra",
           "limitEnable": "Definir limite de compra por estudante",
           "limitMaxLabel": "Quantidade máxima",
-          "limitMaxError": "Digite um número inteiro maior que zero.",
+          "limitMaxError": "Digite um número inteiro de 1 a 999.",
           "limitPeriodLabel": "Período",
           "prizesSectionTitle": "Prêmios disponíveis",
           "prizesSectionDescription": "Selecione ofertas do curso do tipo equipamento ou vida para incluir como prêmios.",
@@ -7744,7 +7758,10 @@
           "reload": "Recarregar",
           "cancel": "Cancelar",
           "saveSuccess": "Baú salvo com sucesso.",
-          "noPrizesError": "O baú precisa de pelo menos um prêmio."
+          "noPrizesError": "O baú precisa de pelo menos um prêmio.",
+          "weightRangeError": "Digite um número de 0 a 1000.",
+          "priceHint": "De 1 a 999.999 moedas.",
+          "limitMaxHint": "De 1 a 999."
         },
         "list": {
           "countOne": "1 baú",

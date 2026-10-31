@@ -189,7 +189,7 @@ describe('chest-editor-form', () => {
     });
 
     it('fails when limit is enabled but limitMax is invalid', () => {
-      const testCases = ['', '0', '-2', '3.5', 'abc'];
+      const testCases = ['', '0', '-2', '3.5', '1000', 'abc'];
       for (const limit of testCases) {
         const form: ChestEditorFormValue = {
           ...emptyChestEditorForm(),
