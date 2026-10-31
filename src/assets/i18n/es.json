@@ -429,6 +429,7 @@
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "Este archivo del repositorio privado no está disponible. Pedile a tu docente que actualice el repositorio.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "Alguna de las carpetas o archivos elegidos no es una ruta válida del repositorio. Volvé a leer el repositorio y elegí de nuevo.",
       "COURSE_REPOSITORY_SELECTION_EMPTY": "Lo que elegiste no deja ningún archivo para publicar. Elegí al menos uno.",
+      "COURSE_BASE_HAS_COHORTS": "Esta materia tiene cursos, incluso archivados, y no se puede dar de baja. Solo se puede dar de baja una materia sin cursos.",
       "THEORY_CORRECTION_DEADLINE_PASSED": "Venció el plazo de corrección. Esta respuesta ya no admite cambios de nota.",
       "THEORY_CORRECTION_BULK_TOO_LARGE": "El pedido supera el máximo de {{ max }} respuestas por lote.",
       "THEORY_INTEGRITY_FLAG_RESOLVED": "Esta alerta ya fue descartada o confirmada y no admite esta acción.",
@@ -15856,6 +15857,7 @@
         "deactivateDraftForbidden": "No tenés permisos para dar de baja este borrador."
       },
       "loadingAria": "Cargando cursos",
+      "manageSubjects": "Materias",
       "courseCreatedBody": "Quedó en estado {{ status }}. Ya podés armar su contenido."
     },
     "card": {
@@ -15975,11 +15977,11 @@
     },
     "baseForm": {
       "title": "Crear materia",
-      "subtitle": "Definí la información común para los futuros cursos.",
+      "subtitle": "Definí la información común a todos los cursos de esta materia.",
       "errorTitle": "No se pudo crear la materia",
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej.: PIV",
-      "name": "Nombre completo *",
+      "name": "Nombre completo",
       "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
       "shortDescriptionPlaceholder": "Resumen para tarjetas y listados",
@@ -15988,12 +15990,17 @@
       "creating": "Creando...",
       "submit": "Crear materia",
       "errors": {
-        "shortNameLength": "El nombre corto puede tener hasta 20 caracteres.",
+        "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
         "nameLength": "El nombre puede tener hasta 100 caracteres.",
         "shortDescriptionLength": "La descripción corta puede tener hasta 255 caracteres.",
         "longDescriptionLength": "La descripción larga puede tener hasta 4000 caracteres."
-      }
+      },
+      "editTitle": "Editar materia",
+      "editSubtitle": "Los cambios se ven en todos los cursos de «{{ name }}».",
+      "editErrorTitle": "No se pudo guardar la materia",
+      "save": "Guardar cambios",
+      "saving": "Guardando..."
     },
     "options": {
       "color": {
@@ -16733,7 +16740,7 @@
       "aria": "Sección General del Curso",
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
-      "contentSummary": "{{ units }} unidades · {{ activities }} actividades",
+      "contentSummary": "{{ units }} secciones · {{ activities }} actividades",
       "expandAll": "Expandir todo",
       "collapseAll": "Cerrar todo",
       "moreActions": "Más acciones",
@@ -16775,12 +16782,12 @@
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No pudimos cargar el orden de las secciones. Recargá la página para ver el listado actualizado.",
-      "saveOrderSuccess": "Se actualizó el orden de las unidades.",
+      "saveOrderSuccess": "Se actualizó el orden de las secciones.",
       "roadmapMap": "Ver mapa del roadmap",
       "roadmapBadges": "Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina",
-      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
+      "dragHint": "Arrastrá una sección para cambiar su orden en el curso.",
       "roadmap": "Roadmap"
     },
     "sectionCard": {
@@ -16819,7 +16826,7 @@
       "subsectionsAria": "Subsecciones de {{ title }}",
       "subsections": "Subsecciones",
       "subsectionActions": "Acciones de la subsección {{ title }}",
-      "subsectionsCount": "{{ count }} subunidades",
+      "subsectionsCount": "{{ count }} subsecciones",
       "statsAria": "Resumen de {{ title }}",
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
@@ -20049,6 +20056,77 @@
     },
     "repositoryTree": {
       "aria": "Carpetas y archivos de {{ title }}"
+    },
+    "subjects": {
+      "title": "Materias",
+      "subtitle": "Las materias de la institución: de cada una salen sus cursos. Una materia dada de baja deja de ofrecerse al crear un curso.",
+      "create": "Crear materia",
+      "searchLabel": "Buscar materia",
+      "searchPlaceholder": "Nombre, sigla o descripción",
+      "clearSearch": "Borrar búsqueda",
+      "filters": {
+        "label": "Estado de la materia",
+        "ACTIVE": "Activas",
+        "INACTIVE": "Dadas de baja",
+        "ALL": "Todas"
+      },
+      "count": "{{ shown }} materias en pantalla, {{ active }} activas en total.",
+      "loading": "Cargando materias…",
+      "loadErrorTitle": "No se pudieron cargar las materias",
+      "loadError": "Revisá la conexión e intentá de nuevo.",
+      "retry": "Reintentar",
+      "filteredOutTitle": "Ninguna materia coincide",
+      "filteredOut": "Probá con otra búsqueda o mostrá las materias activas.",
+      "clearFilters": "Ver materias activas",
+      "emptyTitle": "Todavía no hay materias",
+      "empty": "Creá la primera materia para poder abrir cursos de ella.",
+      "noDescription": "Sin descripción",
+      "actionsLabel": "Acciones de {{ name }}",
+      "status": {
+        "active": "Activa",
+        "inactive": "Dada de baja"
+      },
+      "noun": "materias",
+      "actions": {
+        "edit": "Editar",
+        "deactivate": "Dar de baja",
+        "activate": "Reactivar"
+      },
+      "deactivate": {
+        "title": "¿Dar de baja esta materia?",
+        "message": "«{{ name }}» dejará de ofrecerse al crear un curso. Solo se puede dar de baja una materia que no tenga cursos, ni siquiera archivados. La podés reactivar cuando quieras.",
+        "confirm": "Dar de baja",
+        "confirming": "Dando de baja...",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "createdTitle": "Materia creada",
+        "created": "La materia «{{ name }}» ya se puede usar para crear cursos.",
+        "updatedTitle": "Materia actualizada",
+        "updated": "Los cambios de «{{ name }}» quedaron guardados.",
+        "deactivatedTitle": "Materia dada de baja",
+        "deactivated": "«{{ name }}» ya no se ofrece al crear un curso.",
+        "activatedTitle": "Materia reactivada",
+        "activated": "«{{ name }}» se vuelve a ofrecer al crear un curso."
+      },
+      "errors": {
+        "create": "No se pudo crear la materia. Intentá de nuevo en unos minutos.",
+        "update": "No se pudieron guardar los cambios. Intentá de nuevo en unos minutos.",
+        "deactivateTitle": "No se pudo dar de baja la materia",
+        "deactivate": "No se pudo dar de baja la materia. Intentá de nuevo en unos minutos.",
+        "activateTitle": "No se pudo reactivar la materia",
+        "activate": "No se pudo reactivar la materia. Intentá de nuevo en unos minutos."
+      },
+      "courses": {
+        "countOne": "1 curso",
+        "countMany": "{{ count }} cursos",
+        "empty": "Esta materia todavía no tiene cursos.",
+        "label": "Cursos de {{ name }}",
+        "loading": "Cargando los cursos de las materias.",
+        "loadErrorTitle": "No pudimos cargar los cursos",
+        "loadError": "Algunas materias se ven sin sus cursos. Probá de nuevo.",
+        "failed": "No pudimos cargar los cursos de esta materia."
+      }
     },
     "integrity": {
       "title": "Integridad de las entregas",
@@ -28228,7 +28306,7 @@
           "loading": "Cargando vista previa",
           "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
           "thumbnailError": "Sin vista previa",
-          "viewPdf": "Ver PDF",
+          "viewPdf": "Previsualizar",
           "viewPdfAria": "Abrir vista previa de {{ filename }}",
           "openInNewTab": "Abrir en pestaña nueva",
           "pdfError": "No se pudo mostrar el PDF «{{ filename }}». Probá descargarlo."

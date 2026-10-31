@@ -429,6 +429,7 @@
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "This file of the private repository is not available. Ask your teacher to update the repository.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "One of the chosen folders or files is not a valid path of the repository. Read the repository again and choose again.",
       "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one.",
+      "COURSE_BASE_HAS_COHORTS": "This subject has courses, archived ones included, so it cannot be deactivated. Only a subject without courses can be deactivated.",
       "THEORY_CORRECTION_DEADLINE_PASSED": "The correction deadline has passed. This answer no longer accepts grade changes.",
       "THEORY_CORRECTION_BULK_TOO_LARGE": "The request exceeds the maximum of {{ max }} answers per batch.",
       "THEORY_INTEGRITY_FLAG_RESOLVED": "This alert has already been dismissed or confirmed and no longer accepts this action.",
@@ -15856,6 +15857,7 @@
         "deactivateDraftForbidden": "You don't have permission to remove this draft."
       },
       "loadingAria": "Loading courses",
+      "manageSubjects": "Subjects",
       "courseCreatedBody": "It is now {{ status }}. You can start building its content."
     },
     "card": {
@@ -15975,11 +15977,11 @@
     },
     "baseForm": {
       "title": "Create subject",
-      "subtitle": "Define the information shared by future courses.",
-      "errorTitle": "Couldn't create the subject",
+      "subtitle": "Set the information shared by every course of this subject.",
+      "errorTitle": "The subject could not be created",
       "shortName": "Short name / Code (optional)",
       "shortNamePlaceholder": "E.g.: PIV",
-      "name": "Full name *",
+      "name": "Full name",
       "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
       "shortDescriptionPlaceholder": "Summary for cards and lists",
@@ -15988,12 +15990,17 @@
       "creating": "Creating...",
       "submit": "Create subject",
       "errors": {
-        "shortNameLength": "The short name can have up to 20 characters.",
+        "shortNameLength": "The short name can have up to 50 characters.",
         "nameRequired": "The name is required.",
         "nameLength": "The name can have up to 100 characters.",
         "shortDescriptionLength": "The short description can have up to 255 characters.",
         "longDescriptionLength": "The long description can have up to 4000 characters."
-      }
+      },
+      "editTitle": "Edit subject",
+      "editSubtitle": "The changes show in every course of “{{ name }}”.",
+      "editErrorTitle": "The subject could not be saved",
+      "save": "Save changes",
+      "saving": "Saving..."
     },
     "options": {
       "color": {
@@ -16733,7 +16740,7 @@
       "aria": "Course General Section",
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
-      "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "contentSummary": "{{ units }} sections · {{ activities }} activities",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
       "moreActions": "More actions",
@@ -16775,12 +16782,12 @@
       "deletedStatus": "The section {{ title }} was removed.",
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "We couldn't load the section order. Reload the page to see the updated list.",
-      "saveOrderSuccess": "Unit order updated.",
+      "saveOrderSuccess": "Section order updated.",
       "roadmapMap": "View roadmap map",
       "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
-      "dragHint": "Drag a unit to change its order in the course.",
+      "dragHint": "Drag a section to change its order in the course.",
       "roadmap": "Roadmap"
     },
     "sectionCard": {
@@ -16819,7 +16826,7 @@
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
-      "subsectionsCount": "{{ count }} sub-units",
+      "subsectionsCount": "{{ count }} subsections",
       "statsAria": "Summary of {{ title }}",
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
@@ -20049,6 +20056,77 @@
     },
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
+    },
+    "subjects": {
+      "title": "Subjects",
+      "subtitle": "The subjects of the institution: each one is the base of its courses. A deactivated subject is no longer offered when creating a course.",
+      "create": "Create subject",
+      "searchLabel": "Search subject",
+      "searchPlaceholder": "Name, short name or description",
+      "clearSearch": "Clear search",
+      "filters": {
+        "label": "Subject status",
+        "ACTIVE": "Active",
+        "INACTIVE": "Deactivated",
+        "ALL": "All"
+      },
+      "count": "{{ shown }} subjects on screen, {{ active }} active in total.",
+      "loading": "Loading subjects…",
+      "loadErrorTitle": "The subjects could not be loaded",
+      "loadError": "Check your connection and try again.",
+      "retry": "Try again",
+      "filteredOutTitle": "No subject matches",
+      "filteredOut": "Try another search or show the active subjects.",
+      "clearFilters": "Show active subjects",
+      "emptyTitle": "There are no subjects yet",
+      "empty": "Create the first subject to open courses of it.",
+      "noDescription": "No description",
+      "actionsLabel": "Actions for {{ name }}",
+      "status": {
+        "active": "Active",
+        "inactive": "Deactivated"
+      },
+      "noun": "subjects",
+      "actions": {
+        "edit": "Edit",
+        "deactivate": "Deactivate",
+        "activate": "Reactivate"
+      },
+      "deactivate": {
+        "title": "Deactivate this subject?",
+        "message": "“{{ name }}” will no longer be offered when creating a course. Only a subject without any course, archived ones included, can be deactivated. You can reactivate it at any time.",
+        "confirm": "Deactivate",
+        "confirming": "Deactivating...",
+        "cancel": "Cancel"
+      },
+      "feedback": {
+        "createdTitle": "Subject created",
+        "created": "“{{ name }}” can now be used to create courses.",
+        "updatedTitle": "Subject updated",
+        "updated": "The changes to “{{ name }}” were saved.",
+        "deactivatedTitle": "Subject deactivated",
+        "deactivated": "“{{ name }}” is no longer offered when creating a course.",
+        "activatedTitle": "Subject reactivated",
+        "activated": "“{{ name }}” is offered again when creating a course."
+      },
+      "errors": {
+        "create": "The subject could not be created. Try again in a few minutes.",
+        "update": "The changes could not be saved. Try again in a few minutes.",
+        "deactivateTitle": "The subject could not be deactivated",
+        "deactivate": "The subject could not be deactivated. Try again in a few minutes.",
+        "activateTitle": "The subject could not be reactivated",
+        "activate": "The subject could not be reactivated. Try again in a few minutes."
+      },
+      "courses": {
+        "countOne": "1 course",
+        "countMany": "{{ count }} courses",
+        "empty": "This subject has no courses yet.",
+        "label": "Courses of {{ name }}",
+        "loading": "Loading the courses of the subjects.",
+        "loadErrorTitle": "We could not load the courses",
+        "loadError": "Some subjects are shown without their courses. Try again.",
+        "failed": "We couldn't load the courses of this subject."
+      }
     },
     "integrity": {
       "title": "Submission integrity",
@@ -28228,7 +28306,7 @@
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
           "thumbnailError": "No preview",
-          "viewPdf": "View PDF",
+          "viewPdf": "Preview",
           "viewPdfAria": "Open preview of {{ filename }}",
           "openInNewTab": "Open in new tab",
           "pdfError": "Could not display the PDF \"{{ filename }}\". Try downloading it."

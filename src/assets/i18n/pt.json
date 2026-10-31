@@ -429,6 +429,7 @@
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "Este arquivo do repositório privado não está disponível. Peça ao seu docente que atualize o repositório.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "Alguma das pastas ou arquivos escolhidos não é um caminho válido do repositório. Leia o repositório de novo e escolha outra vez.",
       "COURSE_REPOSITORY_SELECTION_EMPTY": "O que você escolheu não deixa nenhum arquivo para publicar. Escolha pelo menos um.",
+      "COURSE_BASE_HAS_COHORTS": "Esta disciplina tem cursos, inclusive arquivados, e não pode ser desativada. Só é possível desativar uma disciplina sem cursos.",
       "THEORY_CORRECTION_DEADLINE_PASSED": "O prazo de correção terminou. Esta resposta não aceita mais alterações de nota.",
       "THEORY_CORRECTION_BULK_TOO_LARGE": "O pedido excede o máximo de {{ max }} respostas por lote.",
       "THEORY_INTEGRITY_FLAG_RESOLVED": "Este alerta já foi descartado ou confirmado e não aceita esta ação.",
@@ -15749,6 +15750,7 @@
         "deactivateDraftForbidden": "Você não tem permissão para desativar este rascunho."
       },
       "loadingAria": "Carregando cursos",
+      "manageSubjects": "Disciplinas",
       "courseCreatedBody": "Ficou no estado {{ status }}. Você já pode montar o conteúdo."
     },
     "card": {
@@ -15868,11 +15870,11 @@
     },
     "baseForm": {
       "title": "Criar disciplina",
-      "subtitle": "Defina informações comuns para cursos futuros.",
+      "subtitle": "Defina as informações comuns a todos os cursos desta disciplina.",
       "errorTitle": "Não foi possível criar a disciplina",
       "shortName": "Nome curto / Sigla (opcional)",
       "shortNamePlaceholder": "Exemplo: PIV",
-      "name": "Nome completo*",
+      "name": "Nome completo",
       "namePlaceholder": "Ex.: Programação IV",
       "shortDescription": "Descrição curta (opcional)",
       "shortDescriptionPlaceholder": "Resumo para cartões e listas",
@@ -15881,12 +15883,17 @@
       "creating": "Criando...",
       "submit": "Criar disciplina",
       "errors": {
-        "shortNameLength": "O nome abreviado pode ter até 20 caracteres.",
+        "shortNameLength": "O nome abreviado pode ter até 50 caracteres.",
         "nameRequired": "O nome é obrigatório.",
         "nameLength": "O nome pode ter até 100 caracteres.",
         "shortDescriptionLength": "A descrição curta pode ter até 255 caracteres.",
         "longDescriptionLength": "A descrição longa pode ter até 4.000 caracteres."
-      }
+      },
+      "editTitle": "Editar disciplina",
+      "editSubtitle": "As alterações aparecem em todos os cursos de “{{ name }}”.",
+      "editErrorTitle": "Não foi possível salvar a disciplina",
+      "save": "Salvar alterações",
+      "saving": "Salvando..."
     },
     "options": {
       "color": {
@@ -16626,7 +16633,7 @@
       "aria": "Seção Geral do curso",
       "contentTitle": "Conteúdo do curso",
       "contentSubtitle": "Seções organizadas como a equipe docente as verá.",
-      "contentSummary": "{{ units }} unidades · {{ activities }} atividades",
+      "contentSummary": "{{ units }} seções · {{ activities }} atividades",
       "expandAll": "Expandir tudo",
       "collapseAll": "Fechar tudo",
       "moreActions": "Mais ações",
@@ -16668,12 +16675,12 @@
       "deletedStatus": "A seção {{ title }} foi removida.",
       "deleteError": "Não foi possível remover a seção.",
       "loadOrderError": "Não foi possível carregar a ordem das seções. Atualize a página para ver a lista atualizada.",
-      "saveOrderSuccess": "Atualizada a ordem das unidades.",
+      "saveOrderSuccess": "Atualizada a ordem das seções.",
       "roadmapMap": "Ver mapa do roteiro",
       "roadmapBadges": "Insígnias do curso",
       "staffActions": "Ações de gestão",
       "manageMarketplace": "Gerenciar vitrine",
-      "dragHint": "Arraste uma unidade para mudar a ordem dela no curso.",
+      "dragHint": "Arraste uma seção para mudar a ordem dela no curso.",
       "roadmap": "Roadmap"
     },
     "sectionCard": {
@@ -16712,7 +16719,7 @@
       "subsectionsAria": "Subseções de {{ title }}",
       "subsections": "Subseções",
       "subsectionActions": "Ações da subseção {{ title }}",
-      "subsectionsCount": "{{ count }} subunidades",
+      "subsectionsCount": "{{ count }} subseções",
       "statsAria": "Resumo de {{ title }}",
       "sectionActions": "Ações da seção {{ title }}",
       "menu": {
@@ -19942,6 +19949,77 @@
     },
     "repositoryTree": {
       "aria": "Pastas e arquivos de {{ title }}"
+    },
+    "subjects": {
+      "title": "Disciplinas",
+      "subtitle": "As disciplinas da instituição: cada uma é a base dos seus cursos. Uma disciplina desativada deixa de ser oferecida ao criar um curso.",
+      "create": "Criar disciplina",
+      "searchLabel": "Buscar disciplina",
+      "searchPlaceholder": "Nome, sigla ou descrição",
+      "clearSearch": "Limpar busca",
+      "filters": {
+        "label": "Estado da disciplina",
+        "ACTIVE": "Ativas",
+        "INACTIVE": "Desativadas",
+        "ALL": "Todas"
+      },
+      "count": "{{ shown }} disciplinas na tela, {{ active }} ativas no total.",
+      "loading": "Carregando disciplinas…",
+      "loadErrorTitle": "Não foi possível carregar as disciplinas",
+      "loadError": "Verifique a conexão e tente novamente.",
+      "retry": "Tentar novamente",
+      "filteredOutTitle": "Nenhuma disciplina corresponde",
+      "filteredOut": "Tente outra busca ou mostre as disciplinas ativas.",
+      "clearFilters": "Ver disciplinas ativas",
+      "emptyTitle": "Ainda não há disciplinas",
+      "empty": "Crie a primeira disciplina para poder abrir cursos dela.",
+      "noDescription": "Sem descrição",
+      "actionsLabel": "Ações de {{ name }}",
+      "status": {
+        "active": "Ativa",
+        "inactive": "Desativada"
+      },
+      "noun": "disciplinas",
+      "actions": {
+        "edit": "Editar",
+        "deactivate": "Desativar",
+        "activate": "Reativar"
+      },
+      "deactivate": {
+        "title": "Desativar esta disciplina?",
+        "message": "“{{ name }}” deixará de ser oferecida ao criar um curso. Só é possível desativar uma disciplina sem nenhum curso, nem mesmo arquivado. Você pode reativá-la quando quiser.",
+        "confirm": "Desativar",
+        "confirming": "Desativando...",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "createdTitle": "Disciplina criada",
+        "created": "“{{ name }}” já pode ser usada para criar cursos.",
+        "updatedTitle": "Disciplina atualizada",
+        "updated": "As alterações de “{{ name }}” foram salvas.",
+        "deactivatedTitle": "Disciplina desativada",
+        "deactivated": "“{{ name }}” não é mais oferecida ao criar um curso.",
+        "activatedTitle": "Disciplina reativada",
+        "activated": "“{{ name }}” volta a ser oferecida ao criar um curso."
+      },
+      "errors": {
+        "create": "Não foi possível criar a disciplina. Tente novamente em alguns minutos.",
+        "update": "Não foi possível salvar as alterações. Tente novamente em alguns minutos.",
+        "deactivateTitle": "Não foi possível desativar a disciplina",
+        "deactivate": "Não foi possível desativar a disciplina. Tente novamente em alguns minutos.",
+        "activateTitle": "Não foi possível reativar a disciplina",
+        "activate": "Não foi possível reativar a disciplina. Tente novamente em alguns minutos."
+      },
+      "courses": {
+        "countOne": "1 curso",
+        "countMany": "{{ count }} cursos",
+        "empty": "Esta disciplina ainda não tem cursos.",
+        "label": "Cursos de {{ name }}",
+        "loading": "Carregando os cursos das disciplinas.",
+        "loadErrorTitle": "Não foi possível carregar os cursos",
+        "loadError": "Algumas disciplinas aparecem sem seus cursos. Tente novamente.",
+        "failed": "Não conseguimos carregar os cursos desta disciplina."
+      }
     },
     "integrity": {
       "title": "Integridade das entregas",
@@ -28254,7 +28332,7 @@
           "loading": "Carregando visualização",
           "error": "Não foi possível exibir {{ filename }}. Tente baixá-lo.",
           "thumbnailError": "Sem prévia",
-          "viewPdf": "Ver PDF",
+          "viewPdf": "Pré-visualizar",
           "viewPdfAria": "Abrir visualização de {{ filename }}",
           "openInNewTab": "Abrir em nova aba",
           "pdfError": "Não foi possível exibir o PDF «{{ filename }}». Tente baixá-lo."
