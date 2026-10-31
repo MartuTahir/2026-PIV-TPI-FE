@@ -2,6 +2,8 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
+
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -91,6 +93,8 @@ describe('EvidencePanelService', () => {
       '/api/practical-challenge/assessment/attempts/intento-1/evidence/summary',
     );
     expect(request.request.method).toBe('GET');
+    // The page shows the failure in its own state: no toast.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(summaryBody);
 
     await settle();
@@ -108,6 +112,7 @@ describe('EvidencePanelService', () => {
       req.url.endsWith('/assessment/attempts/intento-1/evidence/timeline'),
     );
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({
       items: [
         {
@@ -344,6 +349,7 @@ describe('EvidencePanelService', () => {
       req.url.endsWith('/assessment/attempts/intento-1/evidence/events/evt-1/payload'),
     );
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ file_path: 'src/Main.java', lines_added: 4 });
 
     await settle();
@@ -398,6 +404,7 @@ describe('EvidencePanelService', () => {
     TestBed.tick();
 
     const audit = http.expectOne(req => req.url.endsWith('/events/erase-1/payload'));
+    expect(audit.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     audit.flush({
       targetEventIds: ['evt-1'],
       targets: [{ eventId: 'evt-1', payloadHash: 'sha256:abc' }],
