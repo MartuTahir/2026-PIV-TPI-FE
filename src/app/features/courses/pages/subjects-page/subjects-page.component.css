@@ -11,7 +11,7 @@
   margin: 0;
 }
 
-/* Search grows; the filter and the view toggle keep their size and wrap below on narrow screens. */
+/* Search grows; the filter keeps its size and wraps below on narrow screens. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -24,11 +24,6 @@
   min-width: 0;
 }
 
-.view-toggle {
-  flex: none;
-  margin-left: auto;
-}
-
 .list {
   display: grid;
   gap: var(--space-2);
@@ -37,18 +32,14 @@
   list-style: none;
 }
 
-/* Subjects hold their courses, so the grid view needs wider columns than plain cards. */
-.list.cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
-  gap: var(--space-3);
-  align-items: start;
+/* A subject no longer offered reads as secondary, like a muted row. */
+.subject.inactive {
+  opacity: 0.72;
 }
 
 .courses {
   display: grid;
   gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--tpi-border);
 }
 
 .course-list {

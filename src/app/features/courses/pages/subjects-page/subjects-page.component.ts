@@ -17,6 +17,8 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericContentCard,
+  GenericDisclosure,
+  GenericDropdown,
   GenericEmptyState,
   GenericMenuItem,
   GenericPagination,
@@ -24,8 +26,6 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
-  GenericViewToggle,
-  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -53,10 +53,8 @@ import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/co
 
 /** Institution whose subjects are managed, the same one the course list uses. */
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
-const VIEW_KEY = 'tpi.view.courses.subjects';
-/** Subjects per page: cards are taller than rows. */
-const CARDS_PAGE_SIZE = 12;
-const LIST_PAGE_SIZE = 10;
+/** Subjects per page. */
+const PAGE_SIZE = 10;
 
 /** Badge tone and label of each course status inside a subject. */
 const COURSE_STATUS_TONES: Readonly<Record<string, 'success' | 'gold' | 'neutral'>> = {
@@ -76,21 +74,14 @@ interface Feedback {
   message: string;
 }
 
-function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list';
-  } catch {
-    return 'list';
-  }
-}
-
 /**
  * Subjects (Course Bases) of the institution for a platform GESTOR (`/courses/subjects`): create,
  * edit, deactivate and reactivate them. Each subject is a container that lists its courses, and
  * each course opens from there. A subject is never deleted: deactivating hides it from the course
  * creation form, and the backend refuses it while it has any course, archived ones included.
  *
- * Default view: list (dense management data); the choice is remembered per browser.
+ * Each subject is a collapsed row with its status and how many courses it has; opening it lists
+ * those courses as rows.
  */
 @Component({
   selector: 'app-subjects-page',
@@ -103,12 +94,13 @@ function savedView(): ViewMode {
     GenericCallout,
     GenericConfirmModal,
     GenericContentCard,
+    GenericDisclosure,
+    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
     GenericSegmented,
     GenericSkeleton,
-    GenericViewToggle,
     PageComponent,
     TPipe,
   ],
@@ -164,33 +156,26 @@ export class SubjectsPageComponent {
   readonly filteredOut = computed(() => this.subjects().length > 0 && this.total() === 0);
   readonly hasFilters = computed(() => this.query().trim() !== '' || this.status() !== 'ACTIVE');
 
-  readonly mode = signal<ViewMode>(savedView());
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  readonly pageSize = PAGE_SIZE;
   /**
-   * Back to the first page when the search or the filter changes; a change of view keeps the first
-   * visible subject on screen, clamped to the last page.
+   * Back to the first page when the search or the filter changes; otherwise the page is kept,
+   * clamped to the last one when subjects leave the list.
    */
   readonly page = linkedSignal<
-    { query: string; status: CourseBaseStatusFilter; total: number; size: number },
+    { query: string; status: CourseBaseStatusFilter; total: number },
     number
   >({
-    source: () => ({
-      query: this.query(),
-      status: this.status(),
-      total: this.total(),
-      size: this.pageSize(),
-    }),
+    source: () => ({ query: this.query(), status: this.status(), total: this.total() }),
     computation: (current, previous) => {
       if (!previous) return 0;
       const { query, status } = previous.source;
       if (query !== current.query || status !== current.status) return 0;
-      const firstVisible = previous.value * previous.source.size;
-      const lastPage = Math.max(0, Math.ceil(current.total / current.size) - 1);
-      return Math.min(Math.floor(firstVisible / current.size), lastPage);
+      const lastPage = Math.max(0, Math.ceil(current.total / PAGE_SIZE) - 1);
+      return Math.min(previous.value, lastPage);
     },
   });
   readonly visible = computed(() =>
-    this.filtered().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
+    this.filtered().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE),
   );
 
   /** Ids of the subjects on screen; the same ids keep the courses already read. */
@@ -224,16 +209,6 @@ export class SubjectsPageComponent {
   readonly busyId = signal<string | null>(null);
   readonly feedback = signal<Feedback | null>(null);
 
-  /** @param mode cards or list, remembered for this screen */
-  setMode(mode: ViewMode): void {
-    this.mode.set(mode);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // The preference is a convenience: without storage the default view is used.
-    }
-  }
-
   /** @param value the picked status filter */
   setStatus(value: string): void {
     if (value === 'ACTIVE' || value === 'INACTIVE' || value === 'ALL') this.status.set(value);
@@ -244,12 +219,15 @@ export class SubjectsPageComponent {
     this.status.set('ACTIVE');
   }
 
+  /** @param subject a subject @returns its name with its short name beside it, if it has one */
+  titleOf(subject: CourseBaseResponse): string {
+    const shortName = subject.shortName?.trim();
+    return shortName ? `${subject.name} (${shortName})` : subject.name;
+  }
+
   /** @param subject a subject @returns the line under its name */
   subtitleOf(subject: CourseBaseResponse): string {
-    const shortName = subject.shortName?.trim();
     const description = subject.shortDescription?.trim();
-    if (shortName && description) return `${shortName} · ${description}`;
-    if (shortName) return shortName;
     if (description) return description;
     return this.i18n.t('courses.subjects.noDescription');
   }

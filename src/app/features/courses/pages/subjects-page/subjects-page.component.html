@@ -28,17 +28,6 @@
         [value]="status()"
         (valueChange)="setStatus($event)"
       />
-      <generic-view-toggle
-        class="view-toggle"
-        size="control"
-        [mode]="mode()"
-        (modeChange)="setMode($event)"
-        [groupLabel]="'courses.subjects.view.label' | t"
-        [cardsLabel]="'courses.subjects.view.cards' | t"
-        [cardsTitle]="'courses.subjects.view.cards' | t"
-        [listLabel]="'courses.subjects.view.list' | t"
-        [listTitle]="'courses.subjects.view.list' | t"
-      />
     </div>
 
     <p class="tpi-sr-only" role="status">
@@ -48,10 +37,10 @@
     </p>
 
     @if (loading()) {
-      <div class="list" [class.cards]="mode() === 'cards'" aria-busy="true">
+      <div class="list" aria-busy="true">
         <p class="tpi-sr-only">{{ 'courses.subjects.loading' | t }}</p>
         @for (placeholder of [1, 2, 3]; track placeholder) {
-          <generic-skeleton [variant]="mode() === 'cards' ? 'card' : 'title'" />
+          <generic-skeleton variant="title" />
         }
       </div>
     } @else if (loadFailed()) {
@@ -88,37 +77,42 @@
           </generic-button>
         </generic-callout>
       }
-      <ul class="list" [class.cards]="mode() === 'cards'" role="list">
+      <ul class="list" role="list">
         @for (subject of visible(); track subject.id) {
           <li>
-            <!-- The subject is the container; its courses are listed inside and open from here. -->
-            <generic-content-card
+            <!-- The subject is a collapsed row; opening it lists its courses, which open from there. -->
+            <generic-disclosure
               class="subject"
-              layout="row"
-              [headingLevel]="2"
-              [title]="subject.name"
-              [subtitle]="subtitleOf(subject)"
-              [muted]="subject.active === false"
-              [actions]="actionsOf(subject)"
-              [actionsLabel]="'courses.subjects.actionsLabel' | t: { name: subject.name }"
-              (actionSelect)="onAction(subject, $event)"
+              [class.inactive]="subject.active === false"
+              [title]="titleOf(subject)"
+              [summary]="subtitleOf(subject)"
             >
-              <span detail>
-                <generic-badge size="sm" [tone]="subject.active === false ? 'neutral' : 'success'">
-                  {{
-                    (subject.active === false
-                      ? 'courses.subjects.status.inactive'
-                      : 'courses.subjects.status.active'
-                    ) | t
-                  }}
+              <generic-badge
+                disclosureBadges
+                size="sm"
+                [tone]="subject.active === false ? 'neutral' : 'success'"
+              >
+                {{
+                  (subject.active === false
+                    ? 'courses.subjects.status.inactive'
+                    : 'courses.subjects.status.active'
+                  ) | t
+                }}
+              </generic-badge>
+              @if (coursesOf(subject)) {
+                <generic-badge disclosureBadges size="sm" tone="primary" appearance="soft">
+                  {{ courseCountLabel(subject) }}
                 </generic-badge>
-                @if (coursesOf(subject)) {
-                  <generic-badge size="sm" tone="primary" appearance="soft">
-                    {{ courseCountLabel(subject) }}
-                  </generic-badge>
-                }
-              </span>
-              <div footer class="courses">
+              }
+              <generic-dropdown
+                disclosureActions
+                iconOnly
+                align="right"
+                [label]="'courses.subjects.actionsLabel' | t: { name: subject.name }"
+                [items]="actionsOf(subject)"
+                (itemSelect)="onAction(subject, $event)"
+              />
+              <div class="courses">
                 @if (coursesOf(subject); as courses) {
                   @if (courses.length === 0) {
                     <p class="courses-note">{{ 'courses.subjects.courses.empty' | t }}</p>
@@ -157,16 +151,16 @@
                   <p class="tpi-sr-only">{{ 'courses.subjects.courses.loading' | t }}</p>
                 }
               </div>
-            </generic-content-card>
+            </generic-disclosure>
           </li>
         }
       </ul>
-      @if (total() > pageSize()) {
+      @if (total() > pageSize) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [(page)]="page"
-            [pageSize]="pageSize()"
+            [pageSize]="pageSize"
             [pageSizeOptions]="[]"
             [total]="total()"
             [noun]="'courses.subjects.noun' | t"

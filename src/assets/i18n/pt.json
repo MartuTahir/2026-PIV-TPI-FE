@@ -18403,11 +18403,6 @@
         "INACTIVE": "Desativadas",
         "ALL": "Todas"
       },
-      "view": {
-        "label": "Visualização das disciplinas",
-        "cards": "Cartões",
-        "list": "Lista"
-      },
       "count": "{{ shown }} disciplinas na tela, {{ active }} ativas no total.",
       "loading": "Carregando disciplinas…",
       "loadErrorTitle": "Não foi possível carregar as disciplinas",
@@ -18418,7 +18413,7 @@
       "clearFilters": "Ver disciplinas ativas",
       "emptyTitle": "Ainda não há disciplinas",
       "empty": "Crie a primeira disciplina para poder abrir cursos dela.",
-      "noDescription": "Sem sigla nem descrição",
+      "noDescription": "Sem descrição",
       "actionsLabel": "Ações de {{ name }}",
       "status": {
         "active": "Ativa",

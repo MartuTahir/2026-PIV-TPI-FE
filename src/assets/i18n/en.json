@@ -18448,11 +18448,6 @@
         "INACTIVE": "Deactivated",
         "ALL": "All"
       },
-      "view": {
-        "label": "Subjects view",
-        "cards": "Cards",
-        "list": "List"
-      },
       "count": "{{ shown }} subjects on screen, {{ active }} active in total.",
       "loading": "Loading subjects…",
       "loadErrorTitle": "The subjects could not be loaded",
@@ -18463,7 +18458,7 @@
       "clearFilters": "Show active subjects",
       "emptyTitle": "There are no subjects yet",
       "empty": "Create the first subject to open courses of it.",
-      "noDescription": "No short name or description",
+      "noDescription": "No description",
       "actionsLabel": "Actions for {{ name }}",
       "status": {
         "active": "Active",

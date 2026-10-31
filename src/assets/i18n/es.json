@@ -18448,11 +18448,6 @@
         "INACTIVE": "Dadas de baja",
         "ALL": "Todas"
       },
-      "view": {
-        "label": "Vista de materias",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      },
       "count": "{{ shown }} materias en pantalla, {{ active }} activas en total.",
       "loading": "Cargando materias…",
       "loadErrorTitle": "No se pudieron cargar las materias",
@@ -18463,7 +18458,7 @@
       "clearFilters": "Ver materias activas",
       "emptyTitle": "Todavía no hay materias",
       "empty": "Creá la primera materia para poder abrir cursos de ella.",
-      "noDescription": "Sin sigla ni descripción",
+      "noDescription": "Sin descripción",
       "actionsLabel": "Acciones de {{ name }}",
       "status": {
         "active": "Activa",

@@ -113,8 +113,8 @@ describe('SubjectsPageComponent', () => {
   }
 
   function titles(): string[] {
-    return Array.from(page().querySelectorAll('generic-content-card')).map(
-      card => card.querySelector('[aria-level], h2, h3')?.textContent?.trim() ?? '',
+    return Array.from(page().querySelectorAll('generic-disclosure .title-text')).map(
+      title => title.textContent?.trim() ?? '',
     );
   }
 
@@ -125,11 +125,6 @@ describe('SubjectsPageComponent', () => {
   beforeEach(() => {
     courses = new CoursesServiceStub();
     courseBases = new CourseBasesServiceStub();
-    try {
-      localStorage.removeItem('tpi.view.courses.subjects');
-    } catch {
-      // Storage is optional in the test environment too.
-    }
   });
 
   afterEach(() => {
@@ -156,20 +151,23 @@ describe('SubjectsPageComponent', () => {
       await render();
 
       expect(visibleIds()).toEqual(['bd', 'piv']);
-      expect(titles()).toEqual(['Bases de Datos', 'Programación IV']);
+      expect(titles()).toEqual(['Bases de Datos (BD)', 'Programación IV (PIV)']);
       expect(page().textContent).toContain('Activa');
       expect(page().textContent).not.toContain('Estadística');
     });
 
-    it('describes each subject by its short name and description, or says it has none', async () => {
+    it('names each subject with its short name beside it', async () => {
       await render();
 
-      expect(component.subtitleOf(programming)).toBe('PIV · Desarrollo web');
-      expect(component.subtitleOf(databases)).toBe('BD');
-      expect(component.subtitleOf(subject({ shortDescription: 'Solo resumen' }))).toBe(
-        'Solo resumen',
-      );
-      expect(component.subtitleOf(statistics)).toBe('Sin sigla ni descripción');
+      expect(component.titleOf(programming)).toBe('Programación IV (PIV)');
+      expect(component.titleOf(statistics)).toBe('Estadística');
+    });
+
+    it('describes each subject under its name, or says it has no description', async () => {
+      await render();
+
+      expect(component.subtitleOf(programming)).toBe('Desarrollo web');
+      expect(component.subtitleOf(databases)).toBe('Sin descripción');
     });
 
     it('marks the list busy while it loads', async () => {
@@ -186,7 +184,7 @@ describe('SubjectsPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.loading()).toBe(false);
-      expect(titles()).toEqual(['Programación IV']);
+      expect(titles()).toEqual(['Programación IV (PIV)']);
     });
 
     it('explains a failed read and reads again on retry', async () => {
@@ -277,7 +275,7 @@ describe('SubjectsPageComponent', () => {
     });
   });
 
-  describe('views and pages', () => {
+  describe('pages', () => {
     const many = Array.from({ length: 25 }, (_, index) =>
       subject({ id: `s${index}`, name: `Materia ${String(index).padStart(2, '0')}` }),
     );
@@ -287,14 +285,9 @@ describe('SubjectsPageComponent', () => {
       await render();
     });
 
-    it('starts as a list of 10 rows and remembers the cards view', () => {
-      expect(component.mode()).toBe('list');
+    it('shows 10 subjects per page', () => {
       expect(component.visible()).toHaveLength(10);
-
-      component.setMode('cards');
-
-      expect(component.visible()).toHaveLength(12);
-      expect(localStorage.getItem('tpi.view.courses.subjects')).toBe('cards');
+      expect(page().querySelector('generic-view-toggle')).toBeNull();
     });
 
     it('goes back to the first page when the search changes', () => {
@@ -304,15 +297,6 @@ describe('SubjectsPageComponent', () => {
       component.query.set('materia');
 
       expect(component.page()).toBe(0);
-    });
-
-    it('keeps the first visible subject on screen when the view changes', () => {
-      component.page.set(2);
-
-      component.setMode('cards');
-
-      expect(component.page()).toBe(1);
-      expect(visibleIds()).toContain('s20');
     });
 
     it('offers the pager only while the subjects do not fit in one page', () => {
@@ -658,6 +642,34 @@ describe('SubjectsPageComponent', () => {
       expect(component.courseTone(commission)).toBe('success');
       expect(component.courseTone(course({ status: 'DRAFT' }))).toBe('gold');
       expect(component.courseTone(archivedCourse)).toBe('neutral');
+    });
+
+    it('shows each subject closed with its status and count, and opens it to show its courses', async () => {
+      await render();
+      const index = visibleIds().indexOf('piv');
+      const disclosure = page().querySelectorAll('generic-disclosure')[index];
+      const toggle = disclosure.querySelector<HTMLButtonElement>('button.toggle')!;
+      const badges = Array.from(disclosure.querySelectorAll('[disclosureBadges]')).map(badge =>
+        badge.textContent?.trim(),
+      );
+
+      expect(badges).toEqual(['Activa', '2 cursos']);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(disclosure.querySelector('.body')?.hasAttribute('hidden')).toBe(true);
+
+      toggle.click();
+      fixture.detectChanges();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(disclosure.querySelector('.body')?.hasAttribute('hidden')).toBe(false);
+      expect(disclosure.querySelectorAll('ul.course-list > li').length).toBe(2);
+    });
+
+    it('offers the actions of each subject in its row menu', async () => {
+      await render();
+
+      const menus = Array.from(page().querySelectorAll('generic-disclosure generic-dropdown'));
+      expect(menus.length).toBe(2);
     });
 
     it('links every course to its general tab', async () => {
