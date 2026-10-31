@@ -1,8 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
 import { formatInstantDay } from '../../../core/format';
 import { I18nParams } from '../../../core/i18n';
-import { ApiError, errorCodeMessageKey } from '../../../core/models/problem-details.model';
+import { errorCodeMessageKey } from '../../../core/models/problem-details.model';
+
+import { errorBody, errorStatus } from './http-error.utils';
 
 /** Reason returned in the `code` field when a cohort cannot be archived (409). */
 export type CohortArchiveConflictCode =
@@ -32,23 +32,9 @@ function isConflictCode(value: unknown): value is CohortArchiveConflictCode {
   return typeof value === 'string' && (CONFLICT_CODES as readonly string[]).includes(value);
 }
 
-/**
- * Status and body of the failure. A problem+json answer reaches the page as the
- * interceptor's `ApiError` (body already camelCased); anything else stays an
- * `HttpErrorResponse`.
- */
+/** Status and body of the failure, read by the shared course parser whatever shape it came in. */
 function failureOf(error: unknown): { status: number; body: Record<string, unknown> } {
-  if (error instanceof ApiError) {
-    return { status: error.problem.status, body: { ...error.problem } };
-  }
-  if (error instanceof HttpErrorResponse) {
-    const body: unknown = error.error;
-    return {
-      status: error.status,
-      body: typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {},
-    };
-  }
-  return { status: 0, body: {} };
+  return { status: errorStatus(error), body: { ...errorBody(error) } };
 }
 
 /** Formats an instant as a day of the user's time zone, written for `locale`; null if not a date. */
