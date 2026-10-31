@@ -26581,7 +26581,13 @@
       "linkToChoose": "Vincule um canal para escolher quais categorias ele recebe.",
       "unsaved": "Você tem alterações não salvas",
       "discard": "Descartar",
-      "loadError": "Não foi possível carregar seus canais."
+      "loadError": "Não foi possível carregar seus canais.",
+      "leaveConfirm": {
+        "title": "Sair sem salvar?",
+        "message": "Você vai perder as alterações dos seus canais que ainda não salvou.",
+        "confirm": "Sair sem salvar",
+        "cancel": "Continuar editando"
+      }
     },
     "preferences": {
       "savedSuccess": "Preferências salvas com sucesso.",
@@ -26801,7 +26807,8 @@
       "cancel": "Cancelar",
       "inviteBotConfirming": "Confirmando a instalação do bot no Discord…",
       "inviteBotCancelled": "Você cancelou a instalação do bot no Discord.",
-      "inviteBotInvalid": "O convite do bot expirou ou faltam parâmetros obrigatórios."
+      "inviteBotInvalid": "O convite do bot expirou ou faltam parâmetros obrigatórios.",
+      "telegramThreadIdInvalid": "Digite apenas o número do tópico ou deixe vazio para usar o tema Geral."
     },
     "guide": {
       "openButton": "Guia interativo",
@@ -28513,6 +28520,12 @@
         "confirm": "Arquivar",
         "cancel": "Cancelar"
       },
+      "discardConfirm": {
+        "title": "Descartar as alterações?",
+        "message": "Você vai perder o que escreveu neste fórum.",
+        "confirm": "Descartar",
+        "cancel": "Continuar editando"
+      },
       "selectLabel": "Fórum"
     },
     "thread": {
@@ -28651,6 +28664,12 @@
         "successPost": "Postagem excluída com sucesso.",
         "successAnswer": "Resposta excluída com sucesso.",
         "error": "Não foi possível excluir o conteúdo. Tente novamente mais tarde."
+      },
+      "leaveConfirm": {
+        "title": "Sair sem salvar?",
+        "message": "Você vai perder o que escreveu neste tópico e ainda não salvou.",
+        "confirm": "Sair sem salvar",
+        "cancel": "Continuar editando"
       },
       "deletedContent": "Conteúdo removido",
       "comments": {

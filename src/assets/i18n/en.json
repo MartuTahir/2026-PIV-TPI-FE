@@ -26555,7 +26555,13 @@
       "linkToChoose": "Link a channel to choose which categories it gets.",
       "unsaved": "You have unsaved changes",
       "discard": "Discard",
-      "loadError": "Your channels could not be loaded."
+      "loadError": "Your channels could not be loaded.",
+      "leaveConfirm": {
+        "title": "Leave without saving?",
+        "message": "The changes to your channels that you did not save yet will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      }
     },
     "preferences": {
       "savedSuccess": "Preferences saved successfully.",
@@ -26775,7 +26781,8 @@
       "cancel": "Cancel",
       "inviteBotConfirming": "Confirming the Discord bot installation…",
       "inviteBotCancelled": "You cancelled the Discord bot installation.",
-      "inviteBotInvalid": "The bot invitation expired or is missing required parameters."
+      "inviteBotInvalid": "The bot invitation expired or is missing required parameters.",
+      "telegramThreadIdInvalid": "Type only the topic number, or leave it empty to use the General topic."
     },
     "guide": {
       "openButton": "Interactive guide",
@@ -28487,6 +28494,12 @@
         "confirm": "Archive",
         "cancel": "Cancel"
       },
+      "discardConfirm": {
+        "title": "Discard your changes?",
+        "message": "What you wrote for this forum will be lost.",
+        "confirm": "Discard",
+        "cancel": "Keep editing"
+      },
       "selectLabel": "Forum"
     },
     "thread": {
@@ -28625,6 +28638,12 @@
         "successPost": "Post deleted successfully.",
         "successAnswer": "Answer deleted successfully.",
         "error": "Could not delete content. Please try again later."
+      },
+      "leaveConfirm": {
+        "title": "Leave without saving?",
+        "message": "What you wrote in this thread and did not save yet will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
       },
       "deletedContent": "Deleted content",
       "comments": {
