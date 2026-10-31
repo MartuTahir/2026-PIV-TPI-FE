@@ -1,4 +1,4 @@
-import { type HttpResourceRef } from '@angular/common/http';
+import type { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { catchError, map, type Observable, throwError } from 'rxjs';
