@@ -296,6 +296,27 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(text()).toContain('eliminada.');
     });
 
+    it('puts the ghost close before the undo in the notice', () => {
+      seed(2);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+
+      const buttons = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '[data-testid="undo-notice"] generic-button',
+        ),
+      );
+
+      expect(buttons.map(button => button.textContent?.trim())).toEqual([
+        'Cerrar aviso',
+        'Deshacer',
+      ]);
+      expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
+      expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-secondary')).toBe(
+        true,
+      );
+    });
+
     it('the notice can be closed and then there is nothing to undo', () => {
       seed(2);
       component.onRemove(store.cards()[0].uid);
