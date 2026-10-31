@@ -8075,8 +8075,12 @@
       "loading": "Loading voice note…",
       "loadFailed": "We could not load the voice note. Try again.",
       "missing": "The voice note is no longer available.",
+      "play": "Play voice note",
+      "pause": "Pause voice note",
       "playerLabel": "Voice note player, {{ time }}",
       "previewLabel": "Play the recorded voice note",
+      "previewPlay": "Play the recorded voice note",
+      "previewPause": "Pause the recorded voice note",
       "noPlayer": "Your browser cannot play voice notes.",
       "errorTitle": "The voice note cannot be sent",
       "errors": {

@@ -8075,8 +8075,12 @@
       "loading": "Cargando nota de voz…",
       "loadFailed": "No pudimos cargar la nota de voz. Probá de nuevo.",
       "missing": "La nota de voz ya no está disponible.",
+      "play": "Reproducir nota de voz",
+      "pause": "Pausar nota de voz",
       "playerLabel": "Reproductor de la nota de voz de {{ time }}",
       "previewLabel": "Reproducir la nota de voz grabada",
+      "previewPlay": "Reproducir la nota de voz grabada",
+      "previewPause": "Pausar la nota de voz grabada",
       "noPlayer": "Tu navegador no puede reproducir notas de voz.",
       "errorTitle": "No se puede enviar la nota de voz",
       "errors": {
