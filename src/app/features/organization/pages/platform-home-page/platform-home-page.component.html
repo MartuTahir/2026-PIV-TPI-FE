@@ -36,13 +36,14 @@
         {{ incompleteDescription() }}
       </generic-callout>
     }
-    @if (attention().length > 0) {
+    @if (attention().groups.length > 0) {
       <app-organization-attention-list
-        [groups]="attention()"
-        [canEdit]="canEdit()"
+        [groups]="attention().groups"
+        [canEditBrand]="canEditBrand()"
+        [canManageDomains]="canManageDomains()"
         [canSuspend]="canSuspend()"
         [busyId]="mutatingId()"
-        (reactivate)="requestStatusChange($event)"
+        (reactivate)="reactivateFromList($event)"
       />
     }
     <div class="toolbar" role="search">
@@ -106,7 +107,7 @@
               <generic-avatar
                 size="sm"
                 [name]="brandName(organization)"
-                [src]="organization.logoUrl ?? undefined"
+                [src]="logoSrc(organization)"
               />
             }
             <span class="org-name">

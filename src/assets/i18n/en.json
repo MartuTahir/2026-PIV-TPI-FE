@@ -30780,11 +30780,10 @@
         "noResultsDescription": "Try another search or clear the filters."
       },
       "summary": {
-        "totalOne": "1 organization",
-        "total": "{{ count }} organizations",
-        "pendingOne": "1 to review",
-        "pending": "{{ count }} to review",
-        "clear": "All in order"
+        "organizationsOne": "1 organization",
+        "organizations": "{{ count }} organizations",
+        "pending": "{{ organizations }} · {{ count }} to review",
+        "clear": "{{ organizations }} · All in order"
       },
       "attention": {
         "title": "To review",

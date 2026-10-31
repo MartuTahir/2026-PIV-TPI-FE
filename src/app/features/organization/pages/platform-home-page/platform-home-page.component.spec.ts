@@ -45,6 +45,7 @@ describe('PlatformHomePageComponent', () => {
   const readPermission = signal(true);
   const createPermission = signal(false);
   const suspendPermission = signal(false);
+  const domainPermission = signal(false);
   const suspend = vi.fn(() => of(undefined));
   const reactivate = vi.fn(() => of(undefined));
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
@@ -58,6 +59,7 @@ describe('PlatformHomePageComponent', () => {
     readPermission.set(true);
     createPermission.set(false);
     suspendPermission.set(false);
+    domainPermission.set(false);
     suspend.mockClear();
     reactivate.mockClear();
     toast.success.mockClear();
@@ -79,6 +81,7 @@ describe('PlatformHomePageComponent', () => {
               if (capability === 'readPlatformOrganizations') return readPermission();
               if (capability === 'createPlatformOrganization') return createPermission();
               if (capability === 'suspendPlatformOrganization') return suspendPermission();
+              if (capability === 'managePlatformOrganizationDomains') return domainPermission();
               return false;
             },
           },
@@ -266,5 +269,76 @@ describe('PlatformHomePageComponent', () => {
 
     expect(reactivate).toHaveBeenCalledWith('org-1');
     expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('gates each setup action on the permission that can fix it', () => {
+    domainPermission.set(true);
+    resource.value.set({
+      ...samplePage,
+      items: [{ ...samplePage.items[0], allowedEmailDomains: [] }],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const inbox = (fixture.nativeElement as HTMLElement).querySelector('section.inbox');
+    const links = Array.from(inbox?.querySelectorAll('a') ?? []).map(link => ({
+      label: link.getAttribute('aria-label'),
+      href: link.getAttribute('href'),
+    }));
+
+    expect(links).toEqual([
+      { label: 'Ver detalles de Engineering', href: '/platform/organizations/org-1' },
+      { label: 'Revisar dominios de Engineering', href: '/platform/organizations/org-1?edit=1' },
+    ]);
+  });
+
+  it('offers only the read-only view to an account that cannot edit or suspend', () => {
+    resource.value.set({
+      ...samplePage,
+      items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const inbox = (fixture.nativeElement as HTMLElement).querySelector('section.inbox');
+
+    expect(inbox?.querySelector('a')?.getAttribute('href')).toBe('/platform/organizations/org-1');
+    expect(inbox?.querySelector('generic-button')).toBeNull();
+  });
+
+  it('disables reactivation while a status change runs', () => {
+    suspendPermission.set(true);
+    resource.value.set({
+      ...samplePage,
+      items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.componentInstance.mutatingId.set('org-1');
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector(
+      'section.inbox generic-button button',
+    );
+
+    expect(button?.hasAttribute('disabled')).toBe(true);
+    expect(button?.textContent).toContain('Reactivando organización');
+  });
+
+  it('does not claim everything is in order when the directory was read partially', () => {
+    resource.value.set({
+      ...samplePage,
+      items: [
+        {
+          ...samplePage.items[0],
+          displayName: 'Engineering School',
+          logoUrl: 'https://example.edu/logo.png',
+        },
+      ],
+      totalPages: 60,
+      totalElements: 6000,
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const subtitle = (fixture.nativeElement as HTMLElement).querySelector('generic-subtitle');
+
+    expect(subtitle?.textContent).toContain('1 organización');
+    expect(subtitle?.textContent).not.toContain('Todo en orden');
   });
 });

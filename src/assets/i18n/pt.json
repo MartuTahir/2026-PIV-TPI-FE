@@ -31345,11 +31345,10 @@
         "noResultsDescription": "Tente outra busca ou remova os filtros."
       },
       "summary": {
-        "totalOne": "1 organização",
-        "total": "{{ count }} organizações",
-        "pendingOne": "1 para revisar",
-        "pending": "{{ count }} para revisar",
-        "clear": "Tudo em ordem"
+        "organizationsOne": "1 organização",
+        "organizations": "{{ count }} organizações",
+        "pending": "{{ organizations }} · {{ count }} para revisar",
+        "clear": "{{ organizations }} · Tudo em ordem"
       },
       "attention": {
         "title": "Para revisar",

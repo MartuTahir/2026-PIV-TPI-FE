@@ -1,13 +1,13 @@
-<section class="inbox" aria-labelledby="attention-title">
-  <generic-title id="attention-title" [level]="2">
+<section class="inbox" [attr.aria-labelledby]="idPrefix + '-title'">
+  <generic-title #title tabindex="-1" [attr.id]="idPrefix + '-title'" [level]="2">
     {{ 'organization.platform.attention.title' | t }}
   </generic-title>
   <div class="groups">
     @for (group of groups(); track group.kind) {
-      <section class="group" [attr.aria-labelledby]="'attention-' + group.kind">
+      <section class="group" [attr.aria-labelledby]="idPrefix + '-' + group.kind">
         <div class="group-head">
-          <generic-status-icon aria-hidden="true" [tone]="tone(group.kind)" [size]="16" />
-          <generic-title [attr.id]="'attention-' + group.kind" [level]="3">
+          <generic-status-icon aria-hidden="true" [tone]="tones[group.kind]" [size]="16" />
+          <generic-title [attr.id]="idPrefix + '-' + group.kind" [level]="3">
             {{ 'organization.platform.attention.' + group.kind + '.title' | t }}
             <span class="count">{{ group.organizations.length }}</span>
           </generic-title>
@@ -19,7 +19,7 @@
               <generic-avatar
                 size="sm"
                 [name]="brandName(organization)"
-                [src]="organization.logoUrl ?? undefined"
+                [src]="logoSrc(organization)"
               />
               <span class="identity">
                 <strong class="name">{{ organization.name }}</strong>
