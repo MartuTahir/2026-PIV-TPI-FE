@@ -12,21 +12,22 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericImportButton,
   GenericInput,
-  GenericModal,
   GenericProgress,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CONTENT_FILE_ACCEPT,
   CourseContent,
+  MAX_CONTENT_FILE_BYTES,
   contentTypeLabel,
+  validateContentFile,
 } from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
 
@@ -55,13 +56,12 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
   selector: 'app-section-resources-editor',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericImportButton,
     GenericInput,
-    GenericModal,
     GenericProgress,
     GenericSelect,
     GenericSpinner,
@@ -100,10 +100,43 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
             (valueChange)="setSelectedType($event)"
           />
           @if (selectedType() === 'FILE') {
-            <generic-button variant="primary" (click)="fileModalOpen.set(true)">
-              {{ 'courses.resourcesEditor.chooseFile' | t }}
-            </generic-button>
-            <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
+            <div
+              class="dropzone"
+              [class.is-dragging]="isDragging()"
+              (dragover)="onDragOver($event)"
+              (dragleave)="onDragLeave($event)"
+              (drop)="onDrop($event)"
+            >
+              <div class="dropzone-content">
+                <generic-icon name="upload" [size]="28" class="dropzone-icon" />
+                <p class="dropzone-prompt">
+                  {{ 'courses.resourcesEditor.dropOrSelect' | t }}
+                </p>
+                <generic-import-button
+                  [label]="'courses.resourcesEditor.selectFile' | t"
+                  [accept]="fileAccept"
+                  [multiple]="false"
+                  (filesSelected)="selectFiles($event)"
+                />
+              </div>
+              <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
+              @if (selectedFiles()[0]; as selectedFile) {
+                <p class="selected-file" role="status">
+                  {{ 'courses.resourcesEditor.selectedFile' | t }}
+                  <strong>{{ selectedFile.name }}</strong>
+                </p>
+              }
+            </div>
+            @if (validationError()) {
+              <generic-callout tone="danger">
+                <p>{{ validationError() }}</p>
+              </generic-callout>
+            }
+            @if (selectedFiles().length > 0) {
+              <generic-button variant="primary" [disabled]="uploading()" (click)="submitFile()">
+                {{ 'courses.resourcesEditor.publishFile' | t }}
+              </generic-button>
+            }
           } @else if (selectedType() === 'HTML_PAGE') {
             <p class="hint">{{ 'courses.resourcesEditor.htmlHint' | t }}</p>
             <generic-button variant="primary" (click)="htmlPageRequested.emit()">
@@ -133,42 +166,6 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
           }
         </section>
       }
-
-      <generic-modal
-        [open]="fileModalOpen()"
-        [title]="'courses.resourcesEditor.uploadTitle' | t"
-        [subtitle]="'courses.resourcesEditor.uploadSubtitle' | t"
-        [closeLabel]="'courses.resourcesEditor.closeUpload' | t"
-        (openChange)="onFileModalOpenChange($event)"
-      >
-        <div class="file-picker-content">
-          <generic-import-button
-            [label]="'courses.resourcesEditor.selectFile' | t"
-            [accept]="fileAccept"
-            [multiple]="false"
-            (filesSelected)="selectFiles($event)"
-          />
-          <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
-          @if (selectedFiles()[0]; as selectedFile) {
-            <p class="selected-file" role="status">
-              {{ 'courses.resourcesEditor.selectedFile' | t }}
-              <strong>{{ selectedFile.name }}</strong>
-            </p>
-          }
-        </div>
-        <generic-button footer variant="ghost" type="button" (click)="closeFileModal()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button
-          footer
-          variant="primary"
-          type="button"
-          [disabled]="selectedFiles().length !== 1"
-          (click)="submitFile()"
-        >
-          {{ 'courses.resourcesEditor.publishFile' | t }}
-        </generic-button>
-      </generic-modal>
 
       @if (!creationOnly()) {
         <section
@@ -255,9 +252,38 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
     .hint {
       font-size: 0.875rem;
     }
-    .file-picker-content {
-      display: grid;
-      gap: 0.75rem;
+    .dropzone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--tpi-space-2);
+      padding: var(--tpi-space-4);
+      border: 2px dashed var(--tpi-border);
+      border-radius: var(--tpi-radius-md);
+      background: var(--tpi-surface);
+      text-align: center;
+      transition:
+        border-color 150ms ease,
+        background-color 150ms ease;
+    }
+    .dropzone.is-dragging {
+      border-color: var(--tpi-primary);
+      background: var(--tpi-surface-subtle, var(--tpi-surface));
+    }
+    .dropzone-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--tpi-space-2);
+    }
+    .dropzone-icon {
+      color: var(--tpi-text-secondary);
+    }
+    .dropzone-prompt {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
     }
     .selected-file {
       margin: 0;
@@ -342,7 +368,8 @@ export class SectionResourcesEditorComponent {
 
   private readonly i18n = inject(I18nPort);
 
-  readonly fileModalOpen = signal(false);
+  readonly isDragging = signal(false);
+  readonly validationError = signal('');
   readonly selectedFiles = signal<File[]>([]);
   readonly selectedType = signal<ResourceKind>('FILE');
   readonly title = signal('');
@@ -362,7 +389,10 @@ export class SectionResourcesEditorComponent {
 
   setSelectedType(value: string): void {
     const kind = RESOURCE_KINDS.find(candidate => candidate === value);
-    if (kind) this.selectedType.set(kind);
+    if (kind) {
+      this.selectedType.set(kind);
+      this.validationError.set('');
+    }
   }
 
   /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
@@ -372,28 +402,66 @@ export class SectionResourcesEditorComponent {
       : contentTypeLabel(content.type);
   }
 
-  closeFileModal(): void {
-    this.fileModalOpen.set(false);
-    this.selectedFiles.set([]);
+  selectFiles(files: File[]): void {
+    const [file] = files;
+    if (file) {
+      const fileErrorKey = validateContentFile(file);
+      if (fileErrorKey) {
+        this.validationError.set(
+          this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+        );
+        this.selectedFiles.set([]);
+        return;
+      }
+    }
+    this.validationError.set('');
+    this.selectedFiles.set(files.slice(0, 1));
   }
 
-  onFileModalOpenChange(open: boolean): void {
-    if (open) {
-      this.fileModalOpen.set(true);
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.uploading()) {
+      this.isDragging.set(true);
+    }
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const currentTarget = event.currentTarget as HTMLElement | null;
+    const relatedTarget = event.relatedTarget as Node | null;
+    if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
       return;
     }
-    this.closeFileModal();
+    this.isDragging.set(false);
   }
 
-  selectFiles(files: File[]): void {
-    this.selectedFiles.set(files.slice(0, 1));
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging.set(false);
+    if (this.uploading()) return;
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      this.selectFiles(Array.from(files));
+    }
   }
 
   submitFile(): void {
     const [file] = this.selectedFiles();
     if (!file) return;
+    const fileErrorKey = validateContentFile(file);
+    if (fileErrorKey) {
+      this.validationError.set(
+        this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+      );
+      return;
+    }
+    this.validationError.set('');
     this.fileSelected.emit(file);
-    this.closeFileModal();
+    this.selectedFiles.set([]);
   }
 
   submitExternal(): void {

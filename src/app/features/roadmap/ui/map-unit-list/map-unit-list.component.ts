@@ -84,7 +84,7 @@ interface MapListGroup {
                 <ng-template genericTableCell="name" let-row>
                   <generic-button
                     class="node-name"
-                    variant="link"
+                    variant="secondary"
                     size="sm"
                     [ariaLabel]="'courseMap.listOpen' | t: { name: nameOf(row) }"
                     (click)="nodeSelected.emit(idOf(row))"

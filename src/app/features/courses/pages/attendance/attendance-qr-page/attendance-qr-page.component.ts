@@ -35,8 +35,10 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
+import { errorStatus } from '../../../data-access/http-error.utils';
 import {
   AttendanceMark,
   markOfRosterStudent,
@@ -89,6 +91,7 @@ interface PollKey {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    ErrorStateComponent,
     GenericModal,
     GenericSelect,
     GenericSearchField,
@@ -113,18 +116,16 @@ interface PollKey {
         <generic-skeleton variant="card" aria-hidden="true" />
       </div>
     } @else if (detail.error()) {
-      <generic-empty-state
-        role="status"
+      <app-error-state
         [title]="'courses.attendance.qr.loadErrorTitle' | t"
-        [description]="'courses.attendance.qr.loadErrorBody' | t"
+        [description]="loadErrorMessage()"
+        [retryLabel]="'common.actions.retry' | t"
+        (retry)="detail.reload()"
       >
-        <generic-button action variant="secondary" size="sm" (click)="detail.reload()">
-          {{ 'common.actions.retry' | t }}
-        </generic-button>
-        <a action genericButton variant="primary" size="sm" [routerLink]="startLink()">
+        <a stateAction genericButton variant="primary" size="sm" [routerLink]="startLink()">
           {{ 'courses.attendance.manual.backToStart' | t }}
         </a>
-      </generic-empty-state>
+      </app-error-state>
     } @else if (!detail.value()) {
       <generic-empty-state
         role="status"
@@ -579,6 +580,16 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
 
   protected readonly detail = this.service.classDetail(() => this.classId());
   protected readonly canWrite = this.facade.canWrite;
+  /** A refused or missing class is told apart from a load that may work on a retry. */
+  protected readonly loadErrorMessage = computed(() => {
+    this.i18n.lang();
+    const status = errorStatus(this.detail.error());
+    return this.i18n.t(
+      status === 403 || status === 404
+        ? 'courses.attendance.qr.loadErrorBody'
+        : 'courses.attendance.qr.loadErrorRetryBody',
+    );
+  });
 
   protected readonly activeTab = signal('panel');
   /** Whether the question about closing the class is open, because the professor is leaving. */
@@ -955,14 +966,18 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     const classId = this.classId();
     if (!classId || this.isChangingStatus()) return;
     this.isChangingStatus.set(true);
-    const request = this.isOpen()
-      ? this.service.closeClass(classId)
-      : this.service.reopenClass(classId);
+    const closing = this.isOpen();
+    const request = closing ? this.service.closeClass(classId) : this.service.reopenClass(classId);
     request.subscribe({
       next: updated => {
         this.isChangingStatus.set(false);
         this.classStatus.set(updated.status);
         this.refreshLive();
+        this.toast.success(
+          this.i18n.t(
+            closing ? 'courses.attendance.qr.closedToast' : 'courses.attendance.qr.reopenedToast',
+          ),
+        );
       },
       error: (error: unknown) => {
         this.isChangingStatus.set(false);
@@ -1009,6 +1024,10 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     }
   }
 
+  /**
+   * A one-off action that failed: one toast with the attendance text of its code. The request
+   * skips the global toast, which would stay silent on a validation or access error.
+   */
   private showError(error: unknown): void {
     this.toast.error(attendanceErrorMessage(error, this.i18n));
   }

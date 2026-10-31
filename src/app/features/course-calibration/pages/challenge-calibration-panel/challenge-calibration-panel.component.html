@@ -33,7 +33,7 @@
         genericButton
         variant="primary"
         size="sm"
-        [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
+        [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration']"
       >
         {{ 'courses.calibration.challenge.none.goToCourse' | t }}
       </a>
@@ -131,7 +131,7 @@
           [routerLink]="[
             '/courses',
             courseId(),
-            'settings',
+            'ai-consumption',
             'calibration',
             'challenges',
             challengeId(),
@@ -173,7 +173,7 @@
                   genericButton
                   variant="secondary"
                   size="sm"
-                  [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
+                  [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration']"
                   [queryParams]="{ tab: 'golden-set' }"
                 >
                   {{ 'courses.calibration.challenge.own.goToGoldenSets' | t }}

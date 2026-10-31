@@ -886,9 +886,11 @@ describe('KpiDashboardPageComponent', () => {
         const text = document.querySelector('[role="dialog"] .step')?.textContent ?? '';
         expect(text).toContain('before its survey closes');
         expect(text).not.toContain('still closed');
+        // AND the anonymity of the answers is said here, since the page has no notice of it
+        expect(text).toContain('Answers are anonymous and who answered is never shown');
       });
 
-      it('translates the title, the notice and the period of the page', () => {
+      it('translates the title and the period of the page, without the anonymity notice', () => {
         const text = host().textContent ?? '';
         const labels = Array.from(host().querySelectorAll('label')).map(label =>
           (label.textContent ?? '').trim(),
@@ -896,8 +898,8 @@ describe('KpiDashboardPageComponent', () => {
 
         expect(text).toContain('Satisfaction KPIs');
         expect(text).not.toContain('CSAT metrics, consolidated and aggregated by course.');
-        expect(text).toContain('Anonymity protected');
-        expect(text).toContain('Results are shown aggregated by course');
+        expect(text).not.toContain('Anonymity protected');
+        expect(text).not.toContain('Results are shown aggregated by course');
         expect(labels.join('|')).toContain('From');
         expect(labels.join('|')).toContain('To');
         expect(text).not.toContain('Desde');

@@ -44,12 +44,14 @@ describe('CohortGroupsPageComponent', () => {
     serviceMock = {
       listGroups: vi.fn().mockReturnValue({
         value: () => groupsValue(),
+        hasValue: () => groupsValue() !== undefined,
         isLoading: () => false,
         error: () => null,
         reload: vi.fn(),
       }),
       listStudents: vi.fn().mockReturnValue({
         value: () => ({ content: [], totalElements: 0, totalPages: 0 }),
+        hasValue: () => true,
         isLoading: () => false,
         error: () => null,
         reload: vi.fn(),
@@ -162,6 +164,7 @@ describe('CohortGroupsPageComponent', () => {
 
   it('shows the member count of each group next to its name', () => {
     serviceMock.listStudents.mockReturnValue({
+      hasValue: () => true,
       value: () => ({
         content: [
           {
@@ -277,6 +280,7 @@ describe('CohortGroupsPageComponent', () => {
 
   it('does not delete a group that still has students', () => {
     serviceMock.listStudents.mockReturnValue({
+      hasValue: () => true,
       value: () => ({
         content: [
           {

@@ -22,8 +22,8 @@ export interface QuestionTypeChoice {
  * six of every theory exam, the second one the rest. A type not listed goes last.
  */
 export const QUESTION_TYPE_PRIORITY: readonly TheoryItemType[] = [
-  'MULTIPLE_CHOICE',
   'TRUE_FALSE',
+  'MULTIPLE_CHOICE',
   'SHORT_ANSWER',
   'MATCHING',
   'OPEN_ANSWER',

@@ -576,8 +576,8 @@ export class WhitelistAdminPageComponent {
     if (!request) return;
     const reason = this.rejectReason().trim();
     if (!reason) {
+      // The field says what is missing; a toast would repeat it.
       this.rejectReasonMissing.set(true);
-      this.toast.error(this.i18n.t('admin.whitelist.toasts.reasonRequired'));
       return;
     }
     this.review(request, { approve: false, rejectionReason: reason });

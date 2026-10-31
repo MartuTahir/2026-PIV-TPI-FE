@@ -6,6 +6,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { routes } from './app.routes';
 import { provideSpanishI18n } from './core/i18n/i18n-testing';
+import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
 import { Role } from './core/models/auth.model';
 import { TokenStoreService } from './core/services/token-store.service';
 
@@ -50,6 +51,17 @@ async function navigateAs(
   const router = TestBed.inject(Router);
   await router.navigateByUrl(url);
   return router.url;
+}
+
+/** Whether the route the router settled on renders inside the navbar shell. */
+function shellMatched(): boolean {
+  let route = TestBed.inject(Router).routerState.snapshot.root;
+  for (;;) {
+    if (route.component === MainLayoutComponent) return true;
+    const child = route.firstChild;
+    if (!child) return false;
+    route = child;
+  }
 }
 
 const AUTH_SCREENS = ['/login', '/verify-code', '/resend-activation'];
@@ -107,6 +119,12 @@ describe('app routes', () => {
     it('stays on the not-found page for an unknown path', async () => {
       expect(await navigateAs(false, '/does-not-exist')).toBe('/does-not-exist');
     });
+
+    it('sees the public not-found page, outside the shell', async () => {
+      await navigateAs(false, '/does-not-exist');
+
+      expect(shellMatched()).toBe(false);
+    });
   });
 
   describe('authenticated visitor', () => {
@@ -118,6 +136,12 @@ describe('app routes', () => {
 
     it('stays on the not-found page for an unknown path', async () => {
       expect(await navigateAs(true, '/does-not-exist')).toBe('/does-not-exist');
+    });
+
+    it('keeps the shell around the not-found page', async () => {
+      await navigateAs(true, '/does-not-exist');
+
+      expect(shellMatched()).toBe(true);
     });
 
     for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {

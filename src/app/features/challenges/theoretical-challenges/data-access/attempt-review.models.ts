@@ -45,7 +45,7 @@ export interface ReviewQuestion {
 /**
  * What `GET /attempts/{id}/review` adds to the review: the feedback of the professor and whether
  * the AI helped, per question. The rest of that response is not read here (the review is built
- * from `student-view` and `result`).
+ * from `student-view` and `result`; `manually_adjusted` comes from `result`).
  */
 export interface AttemptReviewFeedback {
   questions: readonly {
@@ -62,6 +62,8 @@ export interface AttemptReview {
   submitted: boolean;
   /** The final grade in the scale of the content, or null while there is none. */
   grade: string | null;
+  /** The professor set the grade by hand; the breakdown below stays as it was. */
+  manuallyAdjusted: boolean;
   scale: number;
   correctCount: number;
   questions: ReviewQuestion[];

@@ -48,14 +48,19 @@ export class CohortContextFacade {
   /** Whether a code regeneration request is in flight. */
   readonly isRegeneratingCode = signal<boolean>(false);
 
-  /** Error message if the last code regeneration request failed. */
-  readonly regenerateCodeError = signal<string>('');
-
   /** Whether a custom invitation code is being saved. */
   readonly isSavingCode = signal<boolean>(false);
 
   /** Error message if the last custom invitation code request failed. */
   readonly saveCodeError = signal<string>('');
+
+  /** Reactive counter incremented when participants/professors are mutated to notify views. */
+  readonly participantsRefreshTrigger = signal<number>(0);
+
+  /** Notifies all views (such as participants tab) to reload their participants list. */
+  notifyParticipantsChanged(): void {
+    this.participantsRefreshTrigger.update(count => count + 1);
+  }
 
   /** Whether a cohort is currently loaded in context. */
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
@@ -160,7 +165,7 @@ export class CohortContextFacade {
     this.error.set(null);
 
     this.loadSubscription = this.coursesService
-      .getCohortById(cohortId)
+      .getCohortById(cohortId, { quiet: true })
       .pipe(
         tap(detail => {
           this.cohort.set(detail);
@@ -195,6 +200,11 @@ export class CohortContextFacade {
    * both travel with the AI flag. A response without subject keeps the current one.
    */
   applyConfiguration(updated: CourseCohortDetail): void {
+    if (this.inFlightCohortId === updated.id) {
+      this.cancelLoad();
+      this.inFlightCohortId = null;
+      this.isLoading.set(false);
+    }
     this.cohort.update(current =>
       current?.id === updated.id
         ? {
@@ -223,6 +233,36 @@ export class CohortContextFacade {
     }
   }
 
+  /**
+   * Silently refreshes the currently active cohort without side effects on error or isLoading.
+   * If retrieval fails, the existing cohort is preserved and error/isLoading are untouched.
+   */
+  refresh(): void {
+    const currentId = this.cohort()?.id;
+    if (!currentId) {
+      return;
+    }
+
+    this.cancelLoad();
+    this.inFlightCohortId = currentId;
+
+    this.loadSubscription = this.coursesService
+      .getCohortById(currentId, { quiet: true })
+      .pipe(
+        tap(detail => {
+          this.cohort.set(detail);
+        }),
+        catchError(() => of(null)),
+        finalize(() => {
+          if (this.inFlightCohortId === currentId) {
+            this.inFlightCohortId = null;
+          }
+          this.loadSubscription = null;
+        }),
+      )
+      .subscribe();
+  }
+
   /** Clears the active cohort context. */
   clear(): void {
     this.cancelLoad();
@@ -237,6 +277,7 @@ export class CohortContextFacade {
   /**
    * Replaces the invitation code of the active cohort. The previous code
    * stops working immediately; students already enrolled are unaffected.
+   * A one-off action: its failure is the interceptor's toast, nothing else.
    */
   regenerateInvitationCode(): void {
     const cohortId = this.cohort()?.id;
@@ -245,16 +286,12 @@ export class CohortContextFacade {
     }
 
     this.isRegeneratingCode.set(true);
-    this.regenerateCodeError.set('');
 
     this.coursesService
       .regenerateInvitationCode(cohortId)
       .pipe(
         tap(updated => this.applyInvitationCode(cohortId, updated)),
-        catchError((err: unknown) => {
-          this.regenerateCodeError.set(this.errorMessage(err, 'courses.layout.regenerateError'));
-          return of(null);
-        }),
+        catchError(() => of(null)),
         finalize(() => {
           this.isRegeneratingCode.set(false);
         }),

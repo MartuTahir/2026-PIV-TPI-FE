@@ -47,6 +47,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import { ReasonDrawerComponent } from '../../ui/reason-drawer/reason-drawer.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -54,7 +55,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 /** Runs per page of the history. */
 export const HISTORY_PAGE_SIZE = 20;
 
-/** State filters of the history: they apply to the page on screen. */
+/** State filters of the history, offered while the whole history fits on one page. */
 export const HISTORY_FILTERS = ['ALL', 'QUEUED', 'RUNNING', 'PASSED', 'FAILED'] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 
@@ -66,11 +67,12 @@ interface NamedVersion {
 }
 
 /**
- * Calibration history of a course (`/courses/:cohortId/settings/calibration/history`).
+ * Calibration history of a course (`/courses/:cohortId/ai-consumption/calibration/history`).
  *
  * Every run of the course, newest first and one page at a time, with its state, its PAR-14
- * numbers and a link to its detail. The state filter only narrows the page on screen: the backend
- * pages the whole history and does not filter it.
+ * numbers and a link to its detail. The backend pages the whole history and does not filter it, so
+ * the state filter is only offered while every run is on screen: on one page of many it would say
+ * there are no runs of a state that other pages have.
  */
 @Component({
   selector: 'app-calibration-history-page',
@@ -106,8 +108,11 @@ export class CalibrationHistoryPageComponent {
   readonly pageSize = HISTORY_PAGE_SIZE;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = computed(() => this.facade.canWrite());
-  /** The active calibration: its run is the only approved one that cannot be reactivated. */
-  readonly active = this.runs.activeResource(() => this.courseId());
+  /**
+   * The active calibration: its run is the only approved one that cannot be reactivated. A 404
+   * (none yet) is expected, so its failure is not toasted.
+   */
+  readonly active = this.runs.activeResource(() => this.courseId(), QUIET_WIRE);
   /** Versions of the course, to name the rubric and the Golden Set of each run. */
   readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
   readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());
@@ -119,17 +124,20 @@ export class CalibrationHistoryPageComponent {
   readonly page = signal(0);
   readonly filter = signal<HistoryFilter>('ALL');
 
+  /** The page shows a failed read itself (an error state, or a callout over the last page). */
   readonly history = this.runs.historyResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, page: this.page(), size: this.pageSize } : undefined;
-  });
+  }, QUIET_WIRE);
 
   readonly items = computed(() => this.history.value()?.items ?? []);
   readonly total = computed(() => this.history.value()?.total_elements ?? 0);
-  /** How many pages the whole history has: the state filter only sees the one on screen. */
+  /** How many pages the whole history has. */
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
+  /** Every run is on screen, so filtering them by state tells the truth about the history. */
+  readonly filterable = computed(() => this.pageCount() === 1);
   readonly filtered = computed(() => {
-    const filter = this.filter();
+    const filter = this.filterable() ? this.filter() : 'ALL';
     return filter === 'ALL' ? this.items() : this.items().filter(run => run.state === filter);
   });
   /** Nothing to show yet: the first load, before any page arrived. */
@@ -210,7 +218,7 @@ export class CalibrationHistoryPageComponent {
 
   /** @param row a table row @returns the detail route of its run */
   runLink(row: GenericTableRow): string {
-    return `/courses/${this.courseId() ?? ''}/settings/calibration/runs/${String(row['id'])}`;
+    return `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/runs/${String(row['id'])}`;
   }
 
   /** @param row a table row @returns the text of its state, never color alone */

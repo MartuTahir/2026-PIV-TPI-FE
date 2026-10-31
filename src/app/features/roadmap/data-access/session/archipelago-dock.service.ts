@@ -4,7 +4,7 @@ import { Injectable } from '@angular/core';
 const STORAGE_KEY = 'roadmap.archipelago.dock';
 
 /**
- * Island where the boat of each course was last docked, so coming back from a unit puts the boat
+ * Island last visited by the boat of each course, so coming back from a unit puts the boat
  * where it was instead of at the start. Kept in memory and, for a reload, in sessionStorage (this
  * tab only); without storage it simply forgets. Not a preference nor progress: never sent anywhere.
  */
@@ -13,7 +13,7 @@ export class ArchipelagoDockService {
   private readonly docks = new Map<string, string>(Object.entries(read()));
 
   /**
-   * Island the boat of the course was last docked at.
+   * Last island selected by coastal proximity in this course.
    * @param courseCohortId course-cohort
    * @returns the island (unit) id, or undefined to start at the first island
    */
@@ -22,7 +22,7 @@ export class ArchipelagoDockService {
   }
 
   /**
-   * Remembers where the boat of the course is docked.
+   * Remembers the last coastal selection for returning from a unit.
    * @param courseCohortId course-cohort
    * @param sectionId island (unit) id
    */

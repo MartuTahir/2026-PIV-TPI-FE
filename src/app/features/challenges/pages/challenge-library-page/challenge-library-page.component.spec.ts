@@ -668,17 +668,16 @@ describe('ChallengeLibraryPageComponent', () => {
     });
   });
 
-  it('registers a guarded lazy route before the challenge-id matcher', async () => {
+  it('is not reachable: its address redirects to the courses before the challenge-id matcher', async () => {
     await respond();
-    // The screens hang from the "Desafíos" group, which keeps their order.
+    // The screen is kept but unrouted; the redirect must sit before `:challengeId`.
     const siblings = CHALLENGES_ROUTES.find(item => item.children)?.children ?? [];
     const index = siblings.findIndex(route => route.path === 'library');
     const route = siblings[index];
     expect(index).toBeGreaterThanOrEqual(0);
     expect(index).toBeLessThan(siblings.findIndex(item => item.path === ':challengeId'));
-    expect(route.canMatch).toHaveLength(1);
-    expect(route.loadComponent).toBeDefined();
-    expect(typeof route.title).toBe('function');
+    expect(route.redirectTo).toBe('/courses');
+    expect(route.loadComponent).toBeUndefined();
   });
 
   // Keyboard-only pass over the real preview drawer, per the accessibility

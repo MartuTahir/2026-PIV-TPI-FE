@@ -116,7 +116,8 @@ export class KpiDashboardService {
 
   /**
    * Downloads the KPIs of a course, or of the platform, in a format (HU22). The KPIs have no
-   * period, so no date travels with the request.
+   * period, so no date travels with the request. The page words any failure in its own toast (a
+   * refused one included), so the global toast is skipped.
    *
    * @param courseId course identifier; null downloads the platform
    * @param format file format
@@ -125,6 +126,9 @@ export class KpiDashboardService {
   downloadKpisExport(courseId: string | null, format: ReportExportFormat): Observable<Blob> {
     const endpoint =
       courseId === null ? PLATFORM_KPIS_EXPORT_ENDPOINT : courseKpisExportEndpoint(courseId);
-    return this.httpService.getBlob(endpoint, { params: { format } });
+    return this.httpService.getBlob(endpoint, {
+      params: { format },
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 }

@@ -43,9 +43,13 @@ let nextInstanceId = 0;
         }
         <div class="title-row">
           <div class="titles">
-            <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="1">
-              {{ title() }}
-            </generic-title>
+            <!-- titleAside: something about the title itself, such as its help, right after it. -->
+            <div class="title-line">
+              <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="1">
+                {{ title() }}
+              </generic-title>
+              <ng-content select="[titleAside]" />
+            </div>
             @if (subtitle()) {
               <generic-subtitle>{{ subtitle() }}</generic-subtitle>
             }
