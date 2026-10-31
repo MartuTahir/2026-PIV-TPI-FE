@@ -15,33 +15,36 @@ describe('AttendanceStatusesEditorComponent', () => {
   const mockStatuses: AttendanceStatus[] = [
     {
       id: 'stat-present',
+      code: 'PRESENT',
       name: 'Presente',
       letter: 'P',
       color: 'GREEN',
+      value: 1,
+      systemDefined: true,
       active: true,
-      system: true,
-      countsAsPresent: true,
-      allowsExcused: false,
+      sortOrder: 0,
     },
     {
       id: 'stat-absent',
+      code: 'ABSENT',
       name: 'Ausente',
       letter: 'A',
       color: 'RED',
+      value: 0,
+      systemDefined: true,
       active: true,
-      system: true,
-      countsAsPresent: false,
-      allowsExcused: true,
+      sortOrder: 1,
     },
     {
       id: 'stat-custom',
+      code: 'REMOTE',
       name: 'Remoto',
       letter: 'R',
       color: 'BLUE',
+      value: 1,
+      systemDefined: false,
       active: true,
-      system: false,
-      countsAsPresent: true,
-      allowsExcused: false,
+      sortOrder: 2,
     },
   ];
 
@@ -58,11 +61,13 @@ describe('AttendanceStatusesEditorComponent', () => {
   });
 
   it('renders generic-table with rows populated from statuses', () => {
-    expect(component.rows().length).toBe(3);
-    expect(component.columns().length).toBe(7);
+    expect(asProtected(component).rows().length).toBe(3);
+    expect(asProtected(component).columns().length).toBe(5);
   });
 
   interface ProtectedStatusesEditor {
+    rows(): readonly unknown[];
+    columns(): readonly unknown[];
     isSystem(id: string): boolean;
     fieldValue(id: string, field: string): string;
     colorOf(id: string): string;
@@ -75,7 +80,8 @@ describe('AttendanceStatusesEditorComponent', () => {
   }
 
   it('identifies system statuses accurately', () => {
-    expect(asProtected(component).isSystem('stat-present')).toBe(false);
+    expect(asProtected(component).isSystem('stat-present')).toBe(true);
+    expect(asProtected(component).isSystem('stat-custom')).toBe(false);
   });
 
   it('retrieves default field values and colors for each status row', () => {

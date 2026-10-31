@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -16,17 +17,40 @@ describe('SectionEditorDrawerComponent', () => {
 
   const mockSection: SectionResponse = {
     id: 'section-1',
-    cohortId: 'cohort-1',
+    courseCohortId: 'cohort-1',
     title: 'Unidad 1: Introducción',
     description: 'Conceptos fundamentales',
     orderIndex: 0,
+    isVisible: true,
     isActive: true,
+    activeActivityCount: 0,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
     settings: {
-      revision: 'rev-1',
-      presentation: {},
-      content: {},
-      navigation: {},
-      studentExperience: {},
+      revision: 1,
+      schemaVersion: 1,
+      presentation: {
+        displayStyle: 'CARD',
+        accentColor: '#3b82f6',
+        icon: 'book',
+        collapsedByDefault: false,
+        collapsible: true,
+        showDescription: true,
+        showActivityCount: true,
+      },
+      content: {
+        format: 'HTML',
+        html: '<p>Contenido</p>',
+      },
+      navigation: {
+        displayInCourseIndex: true,
+        openMode: 'INLINE',
+        permalinkEnabled: true,
+      },
+      studentExperience: {
+        showProgress: true,
+        showCompletion: true,
+      },
     },
   };
 
@@ -41,6 +65,7 @@ describe('SectionEditorDrawerComponent', () => {
   };
 
   const restrictionsStub = {
+    getRestrictions: vi.fn().mockReturnValue(of({ conditions: [] })),
     getRestrictionConfiguration: vi.fn().mockReturnValue({
       value: signal(null),
       isLoading: signal(false),
@@ -51,8 +76,16 @@ describe('SectionEditorDrawerComponent', () => {
   };
 
   const groupsStub = {
+    listGroups: vi.fn().mockReturnValue({
+      value: signal([]),
+      hasValue: signal(true),
+      isLoading: signal(false),
+      error: signal(null),
+      reload: vi.fn(),
+    }),
     getCohortGroups: vi.fn().mockReturnValue({
       value: signal([]),
+      hasValue: signal(true),
       isLoading: signal(false),
       error: signal(null),
       reload: vi.fn(),
@@ -61,6 +94,7 @@ describe('SectionEditorDrawerComponent', () => {
 
   const roadmapStoreStub = {
     courseMap: signal(null),
+    unitOfCourseSection: vi.fn().mockReturnValue(undefined),
     updateSection: vi.fn(),
   };
 

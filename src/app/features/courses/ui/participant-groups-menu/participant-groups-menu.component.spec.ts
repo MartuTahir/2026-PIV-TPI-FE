@@ -10,9 +10,9 @@ describe('ParticipantGroupsMenuComponent', () => {
   let host: HTMLElement;
 
   const mockGroups: CohortGroup[] = [
-    { id: 'g-1', name: 'Comisión A', cohortId: 'c-1' },
-    { id: 'g-2', name: 'Comisión B', cohortId: 'c-1' },
-    { id: 'g-3', name: 'Comisión C', cohortId: 'c-1' },
+    { id: 'g-1', name: 'Comisión A', courseCohortId: 'c-1' },
+    { id: 'g-2', name: 'Comisión B', courseCohortId: 'c-1' },
+    { id: 'g-3', name: 'Comisión C', courseCohortId: 'c-1' },
   ];
 
   function render(
@@ -89,7 +89,11 @@ describe('ParticipantGroupsMenuComponent', () => {
   });
 
   it('matches membership by name if legacy row contains name instead of id', () => {
-    const legacyMember: CohortGroup = { id: 'Comisión C', name: 'Comisión C', cohortId: 'c-1' };
+    const legacyMember: CohortGroup = {
+      id: 'Comisión C',
+      name: 'Comisión C',
+      courseCohortId: 'c-1',
+    };
     render(mockGroups, [legacyMember]);
 
     const items = host.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]');

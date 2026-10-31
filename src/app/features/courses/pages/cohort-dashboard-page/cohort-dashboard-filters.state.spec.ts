@@ -78,8 +78,9 @@ describe('createCohortDashboardFilters', () => {
       const state = createCohortDashboardFilters(cohortId);
 
       state.change({
-        student: 'student-new',
-        range: { from: '2026-04-01', to: '2026-06-01' },
+        studentId: 'student-new',
+        from: '2026-04-01',
+        to: '2026-06-01',
       });
       expect(routerMock.navigate).toHaveBeenCalledWith([], {
         queryParams: { from: '2026-04-01', to: '2026-06-01', student: 'student-new' },
@@ -95,8 +96,9 @@ describe('createCohortDashboardFilters', () => {
       const state = createCohortDashboardFilters(cohortId);
 
       state.change({
-        student: null,
-        range: { from: '2026-04-01', to: '2026-06-01' },
+        studentId: '',
+        from: '2026-04-01',
+        to: '2026-06-01',
       });
       expect(routerMock.navigate).toHaveBeenCalledWith([], {
         queryParams: { from: '2026-04-01', to: '2026-06-01', student: null },
@@ -112,8 +114,9 @@ describe('createCohortDashboardFilters', () => {
       const state = createCohortDashboardFilters(cohortId);
 
       state.change({
-        student: null,
-        range: { from: '2026-10-10', to: '2026-01-01' }, // Inverted
+        studentId: '',
+        from: '2026-10-10',
+        to: '2026-01-01', // Inverted
       });
       expect(routerMock.navigate).not.toHaveBeenCalledWith([], {
         queryParams: { from: '2026-10-10', to: '2026-01-01', student: null },
