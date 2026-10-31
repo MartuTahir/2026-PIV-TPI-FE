@@ -319,12 +319,13 @@ describe('ModerationTableComponent', () => {
     expect(host.querySelector('generic-skeleton')).toBeNull();
   });
 
-  it('explains an empty tab with the message of the status it is listing', () => {
+  it('explains an empty tab with GenericEmptyState using the message of the status', () => {
     show([], 'DISMISSED');
 
-    expect(host.querySelector('td.empty')?.textContent).toContain(
-      'Los reportes que rechaces van a quedar listados acá.',
-    );
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty).not.toBeNull();
+    expect(empty?.textContent).toContain('No hay reportes rechazados');
+    expect(empty?.textContent).toContain('Los reportes que rechaces van a quedar listados acá.');
   });
 
   it('quotes the description of the report in the expandable row detail', () => {

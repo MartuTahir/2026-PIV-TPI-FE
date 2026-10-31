@@ -127,8 +127,10 @@
         {{ 'admin.rubricTemplates.link' | t }}
       </a>
     }
-    <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/cases">
-      {{ 'admin.goldenSetCases.title' | t }}
-    </a>
+    @if (canReadGoldenSet()) {
+      <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/cases">
+        {{ 'admin.goldenSetCases.title' | t }}
+      </a>
+    }
   </nav>
 </section>

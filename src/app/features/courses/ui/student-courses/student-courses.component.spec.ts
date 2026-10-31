@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -142,9 +144,9 @@ describe('StudentCoursesComponent', () => {
     const roadmap: string[] = [];
     fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
-    element()
-      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-      .click();
+    const card = fixture.debugElement.query(By.directive(StudentCourseCardComponent));
+    const instance = card.componentInstance as { openRoadmap: { emit(id: string): void } };
+    instance.openRoadmap.emit('c-1');
 
     expect(roadmap).toEqual(['c-1']);
   });

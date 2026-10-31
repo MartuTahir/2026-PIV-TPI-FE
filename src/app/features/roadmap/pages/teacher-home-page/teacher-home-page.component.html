@@ -41,7 +41,7 @@
                 @if (a.loadFailed) {
                   <p class="subject-desc subject-desc-error" role="alert">
                     {{ 'teacherHome.unitsError' | t }}
-                    <generic-button variant="link" size="sm" (click)="load()">
+                    <generic-button variant="secondary" size="sm" (click)="load()">
                       {{ 'teacherHome.retry' | t }}
                     </generic-button>
                   </p>

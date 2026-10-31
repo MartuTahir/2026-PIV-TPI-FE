@@ -19,6 +19,9 @@ import { CommunityService } from './community.service';
 import {
   AttachmentDownloadUrl,
   AttachmentUploadUrl,
+  AttachmentUploadUrlRequest,
+  ConfirmAttachmentUploadRequest,
+  PostAttachment,
   CohortCommunity,
   CohortMe,
   FeedPage,
@@ -31,6 +34,7 @@ import {
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
+import { FeedAuthorScope } from './feed.models';
 import { MODERATION_AUDIT_BACKEND_PAGE } from './moderation-audit.fixtures';
 
 /** Arguments HttpGenericService.post / patch receive. */
@@ -638,6 +642,100 @@ describe('CommunityService', () => {
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('requests and confirms answer attachments on /community/answers/:id/attachments', () => {
+    const uploadRequest: AttachmentUploadUrlRequest = {
+      filename: 'solution.java',
+      contentType: 'text/x-java',
+      size: 100,
+    };
+    const uploadResponse: AttachmentUploadUrl = {
+      uploadId: 'up-ans-1',
+      uploadUrl: 'https://garage.example.com/ans/up',
+      contentType: 'text/x-java',
+      expiresAt: '2026-10-29T15:00:00Z',
+    };
+    httpMock.post.mockReturnValue(of(uploadResponse));
+
+    service.requestAnswerAttachmentUploadUrl('ans-1', uploadRequest).subscribe(result => {
+      expect(result).toEqual(uploadResponse);
+    });
+
+    let [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/answers/ans-1/attachments/upload-url');
+    expect(body).toEqual(uploadRequest);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    const attachment: PostAttachment = {
+      id: 'att-ans-1',
+      answerId: 'ans-1',
+      filename: 'solution.java',
+      fileSize: 100,
+      contentType: 'text/x-java',
+      uploadedByUserId: 'user-1',
+    };
+    httpMock.post.mockReturnValue(of(attachment));
+    const confirmReq: ConfirmAttachmentUploadRequest = {
+      uploadId: 'up-ans-1',
+      filename: 'solution.java',
+    };
+
+    service.confirmAnswerAttachmentUpload('ans-1', confirmReq).subscribe(result => {
+      expect(result).toEqual(attachment);
+    });
+
+    [url, body, options] = httpMock.post.mock.calls[1] as MutationCall;
+    expect(url).toBe('/community/answers/ans-1/attachments');
+    expect(body).toEqual(confirmReq);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('requests and confirms comment attachments on /community/comments/:id/attachments', () => {
+    const uploadRequest: AttachmentUploadUrlRequest = {
+      filename: 'note.png',
+      contentType: 'image/png',
+      size: 200,
+    };
+    const uploadResponse: AttachmentUploadUrl = {
+      uploadId: 'up-comm-1',
+      uploadUrl: 'https://garage.example.com/comm/up',
+      contentType: 'image/png',
+      expiresAt: '2026-10-29T15:00:00Z',
+    };
+    httpMock.post.mockReturnValue(of(uploadResponse));
+
+    service.requestCommentAttachmentUploadUrl('comm-1', uploadRequest).subscribe(result => {
+      expect(result).toEqual(uploadResponse);
+    });
+
+    let [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/comments/comm-1/attachments/upload-url');
+    expect(body).toEqual(uploadRequest);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    const attachment: PostAttachment = {
+      id: 'att-comm-1',
+      commentId: 'comm-1',
+      filename: 'note.png',
+      fileSize: 200,
+      contentType: 'image/png',
+      uploadedByUserId: 'user-1',
+    };
+    httpMock.post.mockReturnValue(of(attachment));
+    const confirmReq: ConfirmAttachmentUploadRequest = {
+      uploadId: 'up-comm-1',
+      filename: 'note.png',
+    };
+
+    service.confirmCommentAttachmentUpload('comm-1', confirmReq).subscribe(result => {
+      expect(result).toEqual(attachment);
+    });
+
+    [url, body, options] = httpMock.post.mock.calls[1] as MutationCall;
+    expect(url).toBe('/community/comments/comm-1/attachments');
+    expect(body).toEqual(confirmReq);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('updates a post via PATCH /community/posts/:id', () => {
     const mockUpdatedPost: Partial<PostDetail> = {
       id: 'p-1',
@@ -870,7 +968,27 @@ describe('CommunityService', () => {
       expect(request?.params.get('tab')).toBe('featured');
       expect(request?.params.get('size')).toBe('3');
       expect(request?.params.has('forum_id')).toBe(false);
+      expect(request?.params.has('author_scope')).toBe(false);
       expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps only posts written by students when the preview asks for that author scope', () => {
+      const query = signal<
+        | {
+            cohortId: string;
+            tab: 'unanswered';
+            size: number;
+            authorScope?: FeedAuthorScope;
+          }
+        | undefined
+      >(undefined);
+      service.postsPreview(query);
+
+      query.set({ cohortId: mockCohortId, tab: 'unanswered', size: 3, authorScope: 'students' });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+      expect(request?.params.get('tab')).toBe('unanswered');
+      expect(request?.params.get('author_scope')).toBe('students');
     });
   });
 

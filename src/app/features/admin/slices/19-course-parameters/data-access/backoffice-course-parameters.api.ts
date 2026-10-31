@@ -24,7 +24,7 @@ export class BackofficeCourseParametersApi implements CourseParametersApi {
   readonly writable = false;
 
   getCourseParameters(_courseId: string): Observable<CourseParameterView[]> {
-    return this.service.courseDefaults();
+    return this.service.courseDefaults('ALL');
   }
 
   updateCourseParameter(

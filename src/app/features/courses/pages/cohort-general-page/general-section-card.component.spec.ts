@@ -15,6 +15,7 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
+import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -456,6 +457,32 @@ describe('GeneralSectionCardComponent', () => {
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
     const details = host().querySelector<HTMLDetailsElement>('details.section-disclosure');
     expect(details?.open).toBe(false);
+  });
+
+  it('opens a unit of its own roadmap that waits for a node draft, so the node dialog comes back', () => {
+    TestBed.inject(NodeDraftStorage).save({
+      unitId: SECTION.id,
+      courseSectionId: '',
+      intent: 'challenge',
+      knownIds: [],
+      savedAt: Date.now(),
+      form: {
+        heading: 'roadmapNodes.newChallengeHeading',
+        title: 'Bucles',
+        description: '',
+        url: '',
+        isMandatory: true,
+        nodeType: 'theoretical-challenge',
+      },
+    });
+    fixture = TestBed.createComponent(GeneralSectionCardComponent);
+    fixture.componentRef.setInput('section', SECTION);
+    fixture.componentRef.setInput('position', 0);
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+    TestBed.inject(NodeDraftStorage).clear();
   });
 
   it('preserves user collapsed state when section input is updated', () => {

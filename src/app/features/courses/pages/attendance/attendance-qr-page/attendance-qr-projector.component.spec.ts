@@ -1,8 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericQrCode } from '@2026-p4-fe/ui';
@@ -13,6 +14,7 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 import { AttendanceQrProjectorComponent } from './attendance-qr-projector.component';
 
 describe('AttendanceQrProjectorComponent', () => {
+  const qrToken = vi.fn<() => Observable<{ token: string; expiresInSeconds: number }>>();
   let fixture: ComponentFixture<AttendanceQrProjectorComponent>;
 
   function create(routerUrl: string, sessionSlug: string | null): void {
@@ -22,7 +24,7 @@ describe('AttendanceQrProjectorComponent', () => {
         provideSpanishI18n(),
         {
           provide: AttendanceService,
-          useValue: { qrToken: () => of({ token: 'tok 1', expiresInSeconds: 30 }) },
+          useValue: { qrToken },
         },
         { provide: Router, useValue: { url: routerUrl } },
         { provide: TokenStoreService, useValue: { organizationSlug: signal(sessionSlug) } },
@@ -38,7 +40,10 @@ describe('AttendanceQrProjectorComponent', () => {
     return qr.value();
   }
 
-  beforeEach(() => vi.useFakeTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    qrToken.mockReset().mockReturnValue(of({ token: 'tok 1', expiresInSeconds: 30 }));
+  });
 
   afterEach(() => {
     fixture?.destroy();
@@ -70,5 +75,71 @@ describe('AttendanceQrProjectorComponent', () => {
     expect(url.search).toBe('');
     expect(url.pathname).not.toContain('tok');
     expect(url.hash).toContain('t=tok%201');
+  });
+  it('hides the expired QR while renewal fails and recovers after the connection returns', async () => {
+    qrToken
+      .mockReturnValueOnce(of({ token: 'first', expiresInSeconds: 1 }))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValue(of({ token: 'renewed', expiresInSeconds: 30 }));
+    create('/o/utn/x', 'utn');
+    await vi.advanceTimersByTimeAsync(1100);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(GenericQrCode))).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El QR no está disponible',
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    fixture.detectChanges();
+    expect(qrValue()).toContain('t=renewed');
+  });
+
+  it('stops after three retries and lets the teacher request a new code manually', async () => {
+    qrToken.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    create('/o/utn/x', 'utn');
+    await vi.advanceTimersByTimeAsync(10000);
+    fixture.detectChanges();
+    expect(qrToken).toHaveBeenCalledTimes(4);
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button',
+    )!;
+    expect(button.disabled).toBe(false);
+    qrToken.mockReturnValue(of({ token: 'recovered', expiresInSeconds: 30 }));
+    button.click();
+    fixture.detectChanges();
+    expect(qrValue()).toContain('t=recovered');
+  });
+
+  it('does not automatically retry a forbidden request', async () => {
+    qrToken.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    create('/o/utn/x', 'utn');
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(qrToken).toHaveBeenCalledTimes(1);
+    expect(fixture.debugElement.query(By.directive(GenericQrCode))).toBeNull();
+  });
+
+  it('does not pair an old token with a different class while the new request is pending', () => {
+    create('/o/utn/x', 'utn');
+    qrToken.mockReturnValue(new Subject());
+    fixture.componentRef.setInput('classId', 'class-2');
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(GenericQrCode))).toBeNull();
+  });
+
+  it('cancels refresh and retry timers when the projector is destroyed', async () => {
+    create('/o/utn/x', 'utn');
+    fixture.destroy();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(qrToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('never displays a token whose lifetime is invalid', async () => {
+    qrToken.mockReturnValue(of({ token: 'invalid', expiresInSeconds: 0 }));
+    create('/o/utn/x', 'utn');
+    await vi.advanceTimersByTimeAsync(10000);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(GenericQrCode))).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El QR no está disponible',
+    );
   });
 });

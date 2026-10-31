@@ -380,7 +380,9 @@ describe('COURSES_ROUTES', () => {
   });
 
   it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
-    const market = (routeAt(':cohortId').children ?? []).find(child => child.path === 'market');
+    // The cohort also has a student market (matched first); the professor one has no canMatch.
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortProfessorGuard);
     const resolveCourseId = market?.resolve?.['courseId'] as (
       route: ActivatedRouteSnapshot,
     ) => string;
@@ -389,7 +391,19 @@ describe('COURSES_ROUTES', () => {
     } as unknown as ActivatedRouteSnapshot;
 
     expect(market?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(market?.canMatch).toBeUndefined();
     expect(resolveCourseId(route)).toBe('c-7');
+  });
+
+  it('embeds the course market for students under the student guard, except for catalog managers', () => {
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortStudentGuard);
+
+    expect(markets.length).toBe(2);
+    expect(market?.canActivate).toEqual([cohortStudentGuard]);
+    // The student market is skipped for whoever manages the catalog, who falls through to the other.
+    expect(market?.canMatch?.length).toBe(1);
+    expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
   });
 
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {

@@ -1,0 +1,319 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../../core/services/toast.service';
+
+import {
+  CreateRetestRequest,
+  RetestBatch,
+  RetestCandidate,
+  RetestSummary,
+} from '../../data-access/challenge-retest.models';
+import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
+import { ChallengeRetestPageComponent } from './challenge-retest-page.component';
+
+const CHALLENGE = 'challenge-1';
+const POLL_MS = 3000;
+
+const candidate = (
+  attemptId: string,
+  overrides: Partial<RetestCandidate> = {},
+): RetestCandidate => ({
+  attemptId,
+  studentId: `student-${attemptId}`,
+  gradingKind: 'ENGINE',
+  courseCohortId: null,
+  submittedSha: 'a'.repeat(40),
+  testsShaUsed: null,
+  currentQuality: 60,
+  currentRevision: 1,
+  outdated: false,
+  eligible: true,
+  skipReason: null,
+  rubricOutdated: false,
+  ...overrides,
+});
+
+const summary = (overrides: Partial<RetestSummary> = {}): RetestSummary => ({
+  total: 2,
+  waiting: 0,
+  running: 0,
+  ready: 2,
+  rising: 2,
+  falling: 0,
+  unchanged: 0,
+  noLongerCompiling: 0,
+  failed: 0,
+  skipped: 0,
+  firstGraded: 0,
+  awaitingAi: 0,
+  aiCalls: 0,
+  finished: true,
+  ...overrides,
+});
+
+const batch = (overrides: Partial<RetestBatch> = {}): RetestBatch => ({
+  batchId: 'batch-1',
+  challengeId: CHALLENGE,
+  testsSha: 'c'.repeat(40),
+  reason: 'Fixed case 3',
+  llmPolicy: 'KEEP',
+  rubricMode: 'PINNED',
+  requestedByUserId: 'professor-1',
+  requestedAt: '2026-10-30T12:00:00Z',
+  confirmedByUserId: null,
+  confirmedAt: null,
+  summary: summary(),
+  items: [],
+  ...overrides,
+});
+
+/** The protected members the specs drive, as the template does. */
+interface PageInternals {
+  readonly reason: { set(value: string): void };
+  readonly reinfer: { set(value: boolean): void };
+  readonly rubricCurrent: { set(value: boolean): void };
+  readonly selected: () => ReadonlySet<string>;
+  readonly excluded: { set(value: ReadonlySet<string>): void };
+  readonly batch: { set(value: RetestBatch | null): void; (): RetestBatch | null };
+  readonly failure: () => string | null;
+  readonly loadFailed: () => boolean;
+  readonly candidates: () => readonly RetestCandidate[];
+  readonly reasonError: () => string;
+  loadCandidates(): void;
+  selectOutdated(): void;
+  clearSelection(): void;
+  request(): void;
+  authorizeAi(): void;
+  confirm(): void;
+}
+
+describe('ChallengeRetestPageComponent', () => {
+  let fixture: ComponentFixture<ChallengeRetestPageComponent>;
+  let page: PageInternals;
+  let service: {
+    candidates: ReturnType<typeof vi.fn>;
+    request: ReturnType<typeof vi.fn>;
+    batch: ReturnType<typeof vi.fn>;
+    authorizeAi: ReturnType<typeof vi.fn>;
+    confirm: ReturnType<typeof vi.fn>;
+    gradeReview: ReturnType<typeof vi.fn>;
+  };
+  let toast: { success: ReturnType<typeof vi.fn> };
+
+  function create(): void {
+    fixture = TestBed.createComponent(ChallengeRetestPageComponent);
+    fixture.componentRef.setInput('challengeId', CHALLENGE);
+    fixture.detectChanges();
+    page = fixture.componentInstance as unknown as PageInternals;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    toast = { success: vi.fn() };
+    service = {
+      candidates: vi.fn(() =>
+        of({
+          candidates: [
+            candidate('a1', { outdated: true }),
+            candidate('a2', { rubricOutdated: true }),
+            candidate('a3', {
+              outdated: true,
+              eligible: false,
+              skipReason: 'ADJUSTED_BY_PROFESSOR',
+            }),
+            candidate('a4'),
+          ],
+        }),
+      ),
+      request: vi.fn(() => of(batch({ summary: null }))),
+      batch: vi.fn(() => of(batch())),
+      authorizeAi: vi.fn(() => of(batch())),
+      confirm: vi.fn(() => of(batch({ confirmedAt: '2026-10-30T13:00:00Z' }))),
+      gradeReview: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: ChallengeRetestService, useValue: service },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    vi.useRealTimers();
+  });
+
+  it('reads the attempts of the challenge when it opens', () => {
+    create();
+
+    expect(service.candidates).toHaveBeenCalledWith(CHALLENGE);
+  });
+
+  it('clears the failure of a read that failed when the retry reads the attempts', () => {
+    service.candidates.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    create();
+    expect(page.failure()).toBe('challengeRetest.candidates.loadFailed');
+
+    page.loadCandidates();
+
+    expect(page.failure()).toBeNull();
+    expect(page.loadFailed()).toBe(false);
+    expect(page.candidates().length).toBe(4);
+  });
+
+  it('selects only the eligible attempts graded with older tests, and the older rubric ones when the current rubric applies', () => {
+    create();
+
+    page.selectOutdated();
+    expect([...page.selected()]).toEqual(['a1']);
+
+    page.rubricCurrent.set(true);
+    page.selectOutdated();
+    expect([...page.selected()].sort()).toEqual(['a1', 'a2']);
+
+    page.clearSelection();
+    expect(page.selected().size).toBe(0);
+  });
+
+  it('does not ask for a batch without a reason', () => {
+    create();
+
+    page.request();
+
+    expect(service.request).not.toHaveBeenCalled();
+    expect(page.reasonError()).not.toBe('');
+  });
+
+  it('asks for the chosen attempts with the options of the professor', () => {
+    create();
+    page.selectOutdated();
+    page.reason.set('  Fixed case 3  ');
+    page.reinfer.set(true);
+    page.rubricCurrent.set(true);
+
+    page.request();
+
+    const [challengeId, body] = service.request.mock.calls[0] as [
+      string,
+      CreateRetestRequest,
+      string,
+    ];
+    expect(challengeId).toBe(CHALLENGE);
+    expect(body).toEqual({
+      attemptIds: ['a1'],
+      reason: 'Fixed case 3',
+      llmPolicy: 'REINFER_CHANGED',
+      rubricMode: 'CURRENT',
+    });
+  });
+
+  it('asks for every outdated attempt when none is chosen', () => {
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+
+    const [, body] = service.request.mock.calls[0] as [string, CreateRetestRequest, string];
+    expect(body.attemptIds).toBeUndefined();
+    expect(body.llmPolicy).toBe('KEEP');
+    expect(body.rubricMode).toBe('PINNED');
+  });
+
+  it('reuses the idempotency key for the same intention and takes a new one when it changes', () => {
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    page.batch.set(null);
+    page.request();
+    page.batch.set(null);
+    page.reason.set('Another reason');
+    page.request();
+
+    const keys = service.request.mock.calls.map(call => (call as [string, unknown, string])[2]);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('explains a conflict and a missing challenge instead of a generic failure', () => {
+    create();
+    page.reason.set('Fixed case 3');
+
+    service.request.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+    page.request();
+    expect(page.failure()).toBe('challengeRetest.request.conflict');
+
+    service.request.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+    page.request();
+    expect(page.failure()).toBe('challengeRetest.request.notFound');
+
+    service.request.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    page.request();
+    expect(page.failure()).toBe('challengeRetest.request.failed');
+  });
+
+  it('keeps reading the batch while it runs and stops when nothing can change by itself', async () => {
+    const running = batch({ summary: summary({ running: 1, finished: false }) });
+    service.batch
+      .mockReturnValueOnce(of(running))
+      .mockReturnValueOnce(of(running))
+      .mockReturnValue(of(batch()));
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    const readsWhenFinished = service.batch.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+
+    expect(readsWhenFinished).toBe(3);
+    expect(service.batch.mock.calls.length).toBe(readsWhenFinished);
+  });
+
+  it('authorizes the AI spend of the batch and watches it while the AI scores', () => {
+    create();
+    page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 3, finished: false }) }));
+
+    page.authorizeAi();
+
+    expect(service.authorizeAi).toHaveBeenCalledWith(CHALLENGE, 'batch-1');
+  });
+
+  it('confirms once, leaving out the attempts the professor excluded, and says so', () => {
+    create();
+    page.batch.set(batch());
+    page.excluded.set(new Set(['a2']));
+
+    page.confirm();
+
+    expect(service.confirm).toHaveBeenCalledWith(CHALLENGE, 'batch-1', {
+      excludedAttemptIds: ['a2'],
+    });
+    expect(page.batch()?.confirmedAt).toBe('2026-10-30T13:00:00Z');
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('shows a failed confirmation without losing the batch', () => {
+    create();
+    page.batch.set(batch());
+    service.confirm.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    page.confirm();
+
+    expect(page.failure()).toBe('challengeRetest.confirm.failed');
+    expect(page.batch()?.batchId).toBe('batch-1');
+  });
+});

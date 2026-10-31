@@ -44,7 +44,9 @@ export class StudentAttemptService {
    * @returns the student view
    */
   view(attemptId: string): Observable<StudentContent> {
-    return this.httpService.get<StudentContent>(attemptEndpoint(attemptId, 'student-view'));
+    return this.httpService.get<StudentContent>(attemptEndpoint(attemptId, 'student-view'), {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -106,7 +108,9 @@ export class StudentAttemptService {
    * @returns the attempt state
    */
   result(attemptId: string): Observable<AttemptResult> {
-    return this.httpService.get<AttemptResult>(attemptEndpoint(attemptId, 'result'));
+    return this.httpService.get<AttemptResult>(attemptEndpoint(attemptId, 'result'), {
+      context: skipErrorToast(),
+    });
   }
 
   /**

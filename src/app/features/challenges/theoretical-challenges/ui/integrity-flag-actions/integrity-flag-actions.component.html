@@ -59,7 +59,13 @@
     class="integrity-reason"
     [label]="'integrityResolution.reason.label' | t"
     [hint]="reasonHintKey() | t"
-    [error]="reasonInvalid() ? ('integrityResolution.reason.requiredError' | t) : ''"
+    [error]="
+      reasonInvalid()
+        ? ('integrityResolution.reason.requiredError' | t)
+        : errorKey() === 'integrityResolution.errors.invalid'
+          ? ('integrityResolution.errors.invalid' | t)
+          : ''
+    "
     [required]="isAnnul()"
     [maxLength]="maxReasonLength"
     [showCount]="true"

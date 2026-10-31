@@ -18,6 +18,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import {
+  COURSE_BASE_NAME_MAX_LENGTH,
+  COURSE_BASE_SHORT_NAME_MAX_LENGTH,
   CourseBaseResponse,
   CreateCourseBaseRequest,
   UpdateCourseBaseRequest,
@@ -28,11 +30,6 @@ import {
 } from '../../data-access/cohort-settings.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-
-/** Longest short name the backend keeps. */
-const SHORT_NAME_MAX_LENGTH = 50;
-/** Longest name the backend keeps. */
-const NAME_MAX_LENGTH = 200;
 
 /**
  * Form of a subject (Course Base) in a drawer. Without `courseBase` it creates one and emits
@@ -76,7 +73,9 @@ const NAME_MAX_LENGTH = 200;
         <generic-input
           [label]="'courses.baseForm.shortName' | t"
           [placeholder]="'courses.baseForm.shortNamePlaceholder' | t"
-          [error]="shortNameError()"
+          [hint]="shortNameHint()"
+          [maxlength]="shortNameMaxLength"
+          [error]="shortNameError() || shortNameTakenError()"
           [disabled]="submitting()"
           [(value)]="shortName"
         />
@@ -84,7 +83,10 @@ const NAME_MAX_LENGTH = 200;
         <generic-input
           [label]="'courses.baseForm.name' | t"
           [placeholder]="'courses.baseForm.namePlaceholder' | t"
-          [error]="nameError()"
+          [hint]="nameHint()"
+          [maxlength]="nameMaxLength"
+          [required]="true"
+          [error]="nameError() || nameTakenError()"
           [disabled]="submitting()"
           [(value)]="name"
         />
@@ -158,10 +160,16 @@ export class CourseBaseFormModalComponent {
   readonly courseBase = input<CourseBaseResponse | null>(null);
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** The server refused the name as taken: shown under its field, not above the form. */
+  readonly nameTakenError = input('');
+  /** The server refused the short name as taken: shown under its field. */
+  readonly shortNameTakenError = input('');
   readonly submitted = output<CreateCourseBaseRequest>();
   readonly updated = output<UpdateCourseBaseRequest>();
   readonly cancelled = output<void>();
 
+  readonly shortNameMaxLength = COURSE_BASE_SHORT_NAME_MAX_LENGTH;
+  readonly nameMaxLength = COURSE_BASE_NAME_MAX_LENGTH;
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
 
@@ -172,6 +180,11 @@ export class CourseBaseFormModalComponent {
   readonly shortDescription = linkedSignal(() => this.courseBase()?.shortDescription ?? '');
   readonly longDescription = linkedSignal(() => this.courseBase()?.longDescription ?? '');
   readonly hasSubmitted = signal(false);
+
+  readonly shortNameHint = computed(
+    () => `${this.shortName().length} / ${this.shortNameMaxLength}`,
+  );
+  readonly nameHint = computed(() => `${this.name().length} / ${this.nameMaxLength}`);
 
   readonly subtitle = computed(() => {
     this.i18n.lang();
@@ -192,7 +205,7 @@ export class CourseBaseFormModalComponent {
     if (!this.hasSubmitted()) return '';
     this.i18n.lang();
     const sName = this.shortName().trim();
-    return sName.length <= SHORT_NAME_MAX_LENGTH
+    return sName.length <= this.shortNameMaxLength
       ? ''
       : this.i18n.t('courses.baseForm.errors.shortNameLength');
   });
@@ -202,7 +215,9 @@ export class CourseBaseFormModalComponent {
     this.i18n.lang();
     const name = this.name().trim();
     if (!name) return this.i18n.t('courses.baseForm.errors.nameRequired');
-    return name.length <= NAME_MAX_LENGTH ? '' : this.i18n.t('courses.baseForm.errors.nameLength');
+    return name.length <= this.nameMaxLength
+      ? ''
+      : this.i18n.t('courses.baseForm.errors.nameLength');
   });
 
   submit(event: SubmitEvent): void {

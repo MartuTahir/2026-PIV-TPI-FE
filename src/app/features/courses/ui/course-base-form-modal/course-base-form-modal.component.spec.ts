@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -69,16 +70,16 @@ describe('CourseBaseFormModalComponent', () => {
     expect(drawer).not.toContain('Crear curso');
   });
 
-  it('rejects a short name longer than 50 characters', () => {
+  it('rejects a short name longer than 20 characters', () => {
     let emitted = false;
     component.submitted.subscribe(() => (emitted = true));
     component.name.set('Programación IV');
-    component.shortName.set('a'.repeat(51));
+    component.shortName.set('a'.repeat(21));
 
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(emitted).toBe(false);
-    expect(component.shortNameError()).toBe('El nombre corto puede tener hasta 50 caracteres.');
+    expect(component.shortNameError()).toBe('El nombre corto puede tener hasta 20 caracteres.');
   });
 
   describe('editing a subject', () => {
@@ -161,5 +162,22 @@ describe('CourseBaseFormModalComponent', () => {
       expect(drawer).toContain('No se pudo guardar la materia');
       expect(drawer).toContain('Ya existe una materia activa con ese nombre.');
     });
+  });
+
+  it('shows error when required name is empty on submit', () => {
+    component.name.set('');
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(component.nameError()).toBe('El nombre es obligatorio.');
+  });
+
+  it('shows error when name exceeds max length or shortName exceeds max length', () => {
+    component.name.set('a'.repeat(101));
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(component.nameError()).toBeTruthy();
+
+    component.name.set('Programación IV');
+    component.shortName.set('a'.repeat(21));
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(component.shortNameError()).toBeTruthy();
   });
 });
