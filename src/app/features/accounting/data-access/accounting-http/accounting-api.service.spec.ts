@@ -443,6 +443,22 @@ describe('AccountingApiService own movements over several pages', () => {
     expect(resource.value()).toMatchObject({ size: 3, totalPages: 1, totalElements: 3 });
   });
 
+  it('reads the item ledger the same way, without the error toast', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      api.myItemsMovementsResource(() => ({ courseId: 'c-1', size: 100 })),
+    );
+    TestBed.tick();
+
+    const first = http.expectOne(
+      r => r.url === '/api/accounting/courses/c-1/accounts/me/items-movements',
+    );
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    first.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.content).toEqual([]);
+  });
+
   it('reads the lives ledger the same way, without the error toast', async () => {
     const resource = TestBed.runInInjectionContext(() =>
       api.myLivesMovementsResource(() => ({ courseId: 'c-1', size: 100 })),

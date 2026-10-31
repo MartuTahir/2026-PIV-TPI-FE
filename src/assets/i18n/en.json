@@ -15135,14 +15135,17 @@
         "reversed": "Reverted",
         "item": "Item bought",
         "itemFallback": "Mercado item",
-        "itemLoading": "Loading the item bought"
+        "itemLoading": "Loading the item bought",
+        "movedItem": "Item",
+        "usesLeft": "Uses left"
       },
       "resource": "Resource",
       "resources": {
         "all": "All",
         "coins": "Coins",
         "lives": "Lives",
-        "xp": "XP"
+        "xp": "XP",
+        "items": "Items"
       },
       "searchLabel": "Movement type",
       "searchPlaceholder": "Purchase, challenge, life…",
@@ -15223,7 +15226,10 @@
           "POST_PASS_REPEAT": "Repeat, no XP"
         },
         "otherXp": "Other XP movement"
-      }
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemsErrorTitle": "We could not load your item movements",
+      "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
     },
     "help": {
       "coins": {
@@ -15274,7 +15280,28 @@
         "step3": "One item of each effect is used, starting with the one you have had the longest."
       }
     },
-    "carousel": {}
+    "carousel": {},
+    "itemLedger": {
+      "title": "Item movements",
+      "empty": "You have not bought or used items in this course yet.",
+      "loading": "Loading the item movements",
+      "kinds": {
+        "ACQUIRED": "Purchase",
+        "REVOKED": "Revocation",
+        "RESOLVED": "Used in a challenge",
+        "CHARGE_RESTORED": "Use returned",
+        "RECTIFICATION_SPENT": "Use from a rectification",
+        "RECTIFICATION_RESTORED": "Use returned by a rectification",
+        "other": "Other movement"
+      },
+      "units": {
+        "unitOne": "unit",
+        "unitOther": "units",
+        "useOne": "use",
+        "useOther": "uses"
+      },
+      "seeMore": "See all item movements"
+    }
   },
   "challengePool": {
     "label": "Challenge",
@@ -20900,7 +20927,7 @@
     "notFoundDescription": "The challenge does not exist or you are not its creator.",
     "duplicatePath": "A file with that path already exists.",
     "type": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algorithms with automatic tests",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Base code + tests",
       "REFACTORING": "Refactoring",
       "TIMED_HACKATHON": "Timed hackathon",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
@@ -24342,7 +24369,7 @@
       "RETRY_EXHAUSTED": "The environment did not return results in time. It is pending review."
     },
     "modality": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algorithm with automatic tests",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Base code + tests",
       "REFACTORING": "Refactoring",
       "TIMED_HACKATHON": "Hackathon with a time limit",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture or microservices modeling",
@@ -26555,7 +26582,13 @@
       "linkToChoose": "Link a channel to choose which categories it gets.",
       "unsaved": "You have unsaved changes",
       "discard": "Discard",
-      "loadError": "Your channels could not be loaded."
+      "loadError": "Your channels could not be loaded.",
+      "leaveConfirm": {
+        "title": "Leave without saving?",
+        "message": "The changes to your channels that you did not save yet will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      }
     },
     "preferences": {
       "savedSuccess": "Preferences saved successfully.",
@@ -26775,7 +26808,8 @@
       "cancel": "Cancel",
       "inviteBotConfirming": "Confirming the Discord bot installation…",
       "inviteBotCancelled": "You cancelled the Discord bot installation.",
-      "inviteBotInvalid": "The bot invitation expired or is missing required parameters."
+      "inviteBotInvalid": "The bot invitation expired or is missing required parameters.",
+      "telegramThreadIdInvalid": "Type only the topic number, or leave it empty to use the General topic."
     },
     "guide": {
       "openButton": "Interactive guide",
@@ -28487,6 +28521,12 @@
         "confirm": "Archive",
         "cancel": "Cancel"
       },
+      "discardConfirm": {
+        "title": "Discard your changes?",
+        "message": "What you wrote for this forum will be lost.",
+        "confirm": "Discard",
+        "cancel": "Keep editing"
+      },
       "selectLabel": "Forum"
     },
     "thread": {
@@ -28625,6 +28665,12 @@
         "successPost": "Post deleted successfully.",
         "successAnswer": "Answer deleted successfully.",
         "error": "Could not delete content. Please try again later."
+      },
+      "leaveConfirm": {
+        "title": "Leave without saving?",
+        "message": "What you wrote in this thread and did not save yet will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
       },
       "deletedContent": "Deleted content",
       "comments": {

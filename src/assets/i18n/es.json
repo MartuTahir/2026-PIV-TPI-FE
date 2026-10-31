@@ -15135,14 +15135,17 @@
         "reversed": "Revertido",
         "item": "Ítem adquirido",
         "itemFallback": "Ítem del Mercado",
-        "itemLoading": "Cargando el ítem adquirido"
+        "itemLoading": "Cargando el ítem adquirido",
+        "movedItem": "Ítem",
+        "usesLeft": "Usos restantes"
       },
       "resource": "Recurso",
       "resources": {
         "all": "Todos",
         "coins": "Monedas",
         "lives": "Vidas",
-        "xp": "XP"
+        "xp": "XP",
+        "items": "Ítems"
       },
       "searchLabel": "Tipo de movimiento",
       "searchPlaceholder": "Compra, desafío, vida…",
@@ -15223,7 +15226,10 @@
           "POST_PASS_REPEAT": "Repetición, sin XP"
         },
         "otherXp": "Otro movimiento de XP"
-      }
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
+      "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
     },
     "help": {
       "coins": {
@@ -15274,7 +15280,28 @@
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
       }
     },
-    "carousel": {}
+    "carousel": {},
+    "itemLedger": {
+      "title": "Movimientos de ítems",
+      "empty": "Todavía no compraste ni usaste ítems en este curso.",
+      "loading": "Cargando los movimientos de ítems",
+      "kinds": {
+        "ACQUIRED": "Compra",
+        "REVOKED": "Revocación",
+        "RESOLVED": "Uso en desafío",
+        "CHARGE_RESTORED": "Uso devuelto",
+        "RECTIFICATION_SPENT": "Uso por rectificación",
+        "RECTIFICATION_RESTORED": "Uso devuelto por rectificación",
+        "other": "Otro movimiento"
+      },
+      "units": {
+        "unitOne": "unidad",
+        "unitOther": "unidades",
+        "useOne": "uso",
+        "useOther": "usos"
+      },
+      "seeMore": "Ver todos los movimientos de ítems"
+    }
   },
   "challengePool": {
     "label": "Desafío",
@@ -20900,7 +20927,7 @@
     "notFoundDescription": "El desafío no existe o no sos su creador.",
     "duplicatePath": "Ya existe un archivo con esa ruta.",
     "type": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmos con tests automáticos",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + tests",
       "REFACTORING": "Refactorización",
       "TIMED_HACKATHON": "Hackathon cronometrado",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
@@ -24342,7 +24369,7 @@
       "RETRY_EXHAUSTED": "El entorno no devolvió resultados a tiempo. Quedó pendiente de revisión."
     },
     "modality": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmo con pruebas automáticas",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + tests",
       "REFACTORING": "Refactorización",
       "TIMED_HACKATHON": "Hackathon con límite de tiempo",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
@@ -26555,7 +26582,13 @@
       "linkToChoose": "Vinculá un canal para elegir qué categorías recibe.",
       "unsaved": "Tenés cambios sin guardar",
       "discard": "Descartar",
-      "loadError": "No se pudieron cargar tus canales."
+      "loadError": "No se pudieron cargar tus canales.",
+      "leaveConfirm": {
+        "title": "¿Salir sin guardar?",
+        "message": "Vas a perder los cambios de tus canales que todavía no guardaste.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
+      }
     },
     "preferences": {
       "savedSuccess": "Preferencias guardadas con éxito.",
@@ -26775,7 +26808,8 @@
       "cancel": "Cancelar",
       "inviteBotConfirming": "Confirmando la instalación del bot en Discord…",
       "inviteBotCancelled": "Cancelaste la instalación del bot en Discord.",
-      "inviteBotInvalid": "La invitación del bot venció o faltan parámetros requeridos."
+      "inviteBotInvalid": "La invitación del bot venció o faltan parámetros requeridos.",
+      "telegramThreadIdInvalid": "Escribí solo el número del tema, o dejalo vacío para usar el tema General."
     },
     "guide": {
       "openButton": "Guía interactiva",
@@ -28487,6 +28521,12 @@
         "confirm": "Archivar",
         "cancel": "Cancelar"
       },
+      "discardConfirm": {
+        "title": "¿Descartar los cambios?",
+        "message": "Vas a perder lo que escribiste en este foro.",
+        "confirm": "Descartar",
+        "cancel": "Seguir editando"
+      },
       "selectLabel": "Foro"
     },
     "thread": {
@@ -28625,6 +28665,12 @@
         "successPost": "Publicación eliminada correctamente.",
         "successAnswer": "Respuesta eliminada correctamente.",
         "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
+      },
+      "leaveConfirm": {
+        "title": "¿Salir sin guardar?",
+        "message": "Vas a perder lo que escribiste en este hilo y todavía no guardaste.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
       },
       "deletedContent": "Contenido eliminado",
       "comments": {

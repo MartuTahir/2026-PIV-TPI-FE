@@ -120,6 +120,30 @@ export interface BackendLivesMovement {
   reversedByEntryId: string | null;
 }
 
+/** Kinds of item movement the ledger lists (`ItemTransitionType`, without the internal ones). */
+export type BackendItemMovementType =
+  | 'ACQUIRED'
+  | 'REVOKED'
+  | 'RESOLVED'
+  | 'CHARGE_RESTORED'
+  | 'RECTIFICATION_SPENT'
+  | 'RECTIFICATION_RESTORED';
+
+/** One entry of the item ledger (`ItemMovementEntryResponse`). */
+export interface BackendItemMovement {
+  id: string;
+  itemInstanceId: string;
+  itemName: string;
+  itemType: string;
+  movementType: BackendItemMovementType;
+  remainingUsesAfter: number;
+  maxCharges: number;
+  /** Attempt that caused it; null in `ACQUIRED` and `REVOKED`. */
+  challengeId: string | null;
+  orderId: string;
+  createdDatetime: string;
+}
+
 /** Item history row, ADMIN only (`ItemHistoryEntryResponse`). */
 export interface BackendItemHistoryEntry {
   itemInstanceId: string;
