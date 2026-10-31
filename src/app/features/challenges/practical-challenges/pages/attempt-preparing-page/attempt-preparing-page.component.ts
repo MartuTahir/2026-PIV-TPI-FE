@@ -105,7 +105,9 @@ import {
             <generic-button
               #retryButton
               action
-              [variant]="current.gitLinkRequired ? 'secondary' : 'primary'"
+              [variant]="
+                current.gitLinkRequired || current.retryIsSecondary ? 'secondary' : 'primary'
+              "
               size="sm"
               (click)="retry()"
               data-testid="preparing-retry"

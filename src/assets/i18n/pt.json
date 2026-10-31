@@ -23205,7 +23205,7 @@
       "unavailable": "O serviço de desafios não está respondendo no momento. Tente de novo em alguns segundos.",
       "generic": "Ocorreu um problema ao preparar sua tentativa. Tente novamente em alguns instantes.",
       "gitNotConfigured": "Você deve configurar sua conta {{ provider }} primeiro.",
-      "preparing": "Este desafio ainda está sendo preparado. Tente novamente em um ou dois minutos."
+      "preparing": "Este desafio ainda não está disponível para iniciar uma tentativa. Se continuar assim, peça ao seu professor para publicá-lo."
     },
     "linkGitAccount": "Vincular minha conta"
   },

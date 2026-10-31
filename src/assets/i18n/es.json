@@ -23206,7 +23206,7 @@
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
       "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
-      "preparing": "Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos."
+      "preparing": "Este desafío todavía no está disponible para empezar un intento. Si sigue igual, pedile a tu docente que lo publique."
     }
   },
   "workspaceStatus": {

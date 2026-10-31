@@ -591,7 +591,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
     expect(toastError).toHaveBeenLastCalledWith(
-      'Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos.',
+      'Este desafío todavía no está disponible para empezar un intento. Si sigue igual, pedile a tu docente que lo publique.',
     );
   });
 
@@ -780,6 +780,45 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.progress()?.failure).toBe('Debés configurar tu cuenta de GitHub primero.');
       expect(handoff.progress()?.gitLinkRequired).toBe(true);
       expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('does not promise that an unavailable challenge opens by waiting, and demotes the retry', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/conflict',
+          title: 'Conflict',
+          status: 409,
+          code: 'ENGINE_CHALLENGE_UNAVAILABLE',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      const failure = handoff.progress()?.failure ?? '';
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(failure).toContain('docente');
+      expect(failure).not.toMatch(/minuto/i);
+      expect(handoff.progress()?.retryIsSecondary).toBe(true);
+    });
+
+    it('keeps the retry as the main action for an unknown 409 code', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/conflict',
+          title: 'Conflict',
+          status: 409,
+          code: 'SOMETHING_ELSE',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(handoff.progress()?.failure).toBe(
+        'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
+      );
+      expect(handoff.progress()?.retryIsSecondary).toBe(false);
     });
 
     it('uses HTTP validation guidance without inferring a Git refusal from a legacy body with no business code', () => {
