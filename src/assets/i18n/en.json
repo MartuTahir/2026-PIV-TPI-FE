@@ -16275,7 +16275,7 @@
       "aria": "Course General Section",
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
-      "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "contentSummary": "{{ units }} sections · {{ activities }} activities",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
       "moreActions": "More actions",
@@ -16317,12 +16317,12 @@
       "deletedStatus": "The section {{ title }} was removed.",
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "We couldn't load the section order. Reload the page to see the updated list.",
-      "saveOrderSuccess": "Unit order updated.",
+      "saveOrderSuccess": "Section order updated.",
       "roadmapMap": "View roadmap map",
       "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
-      "dragHint": "Drag a unit to change its order in the course.",
+      "dragHint": "Drag a section to change its order in the course.",
       "roadmap": "Roadmap"
     },
     "sectionCard": {
@@ -16361,7 +16361,7 @@
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
-      "subsectionsCount": "{{ count }} sub-units",
+      "subsectionsCount": "{{ count }} subsections",
       "statsAria": "Summary of {{ title }}",
       "sectionActions": "Actions for section {{ title }}",
       "menu": {

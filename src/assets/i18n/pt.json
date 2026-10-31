@@ -16275,7 +16275,7 @@
       "aria": "Seção Geral do curso",
       "contentTitle": "Conteúdo do curso",
       "contentSubtitle": "Seções organizadas como a equipe docente as verá.",
-      "contentSummary": "{{ units }} unidades · {{ activities }} atividades",
+      "contentSummary": "{{ units }} seções · {{ activities }} atividades",
       "expandAll": "Expandir tudo",
       "collapseAll": "Fechar tudo",
       "moreActions": "Mais ações",
@@ -16317,12 +16317,12 @@
       "deletedStatus": "A seção {{ title }} foi removida.",
       "deleteError": "Não foi possível remover a seção.",
       "loadOrderError": "Não foi possível carregar a ordem das seções. Atualize a página para ver a lista atualizada.",
-      "saveOrderSuccess": "Atualizada a ordem das unidades.",
+      "saveOrderSuccess": "Atualizada a ordem das seções.",
       "roadmapMap": "Ver mapa do roteiro",
       "roadmapBadges": "Insígnias do curso",
       "staffActions": "Ações de gestão",
       "manageMarketplace": "Gerenciar vitrine",
-      "dragHint": "Arraste uma unidade para mudar a ordem dela no curso.",
+      "dragHint": "Arraste uma seção para mudar a ordem dela no curso.",
       "roadmap": "Roadmap"
     },
     "sectionCard": {
@@ -16361,7 +16361,7 @@
       "subsectionsAria": "Subseções de {{ title }}",
       "subsections": "Subseções",
       "subsectionActions": "Ações da subseção {{ title }}",
-      "subsectionsCount": "{{ count }} subunidades",
+      "subsectionsCount": "{{ count }} subseções",
       "statsAria": "Resumo de {{ title }}",
       "sectionActions": "Ações da seção {{ title }}",
       "menu": {
