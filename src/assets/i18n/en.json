@@ -31996,6 +31996,8 @@
     "nodeActions": {
       "menu": "Actions for {{ name }}",
       "edit": "Edit node",
+      "change": "Change type",
+      "changeHeading": "Change node type",
       "move": "Move to section",
       "up": "Move up",
       "down": "Move down",
@@ -32348,6 +32350,8 @@
       "optional": "Optional",
       "add": "Add",
       "connect": "Connect",
+      "edit": "Edit",
+      "change": "Change",
       "resetRoute": "Reset route",
       "routeSegment": "Move route segment with arrow keys",
       "routeSource": "Move source port with arrow keys",

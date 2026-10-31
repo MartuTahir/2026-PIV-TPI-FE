@@ -31996,6 +31996,8 @@
     "nodeActions": {
       "menu": "Acciones de {{ name }}",
       "edit": "Editar nodo",
+      "change": "Cambiar tipo",
+      "changeHeading": "Cambiar tipo de nodo",
       "move": "Mover a sección",
       "up": "Subir",
       "down": "Bajar",
@@ -32348,6 +32350,8 @@
       "optional": "Opcional",
       "add": "Añadir",
       "connect": "Conectar",
+      "edit": "Editar",
+      "change": "Cambiar",
       "resetRoute": "Restablecer recorrido",
       "routeSegment": "Mover segmento con las flechas",
       "routeSource": "Mover origen con las flechas",

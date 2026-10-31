@@ -187,10 +187,26 @@
 .card-slot {
   position: absolute;
   z-index: 3;
+  transition:
+    transform 180ms ease-out,
+    left 180ms ease-out,
+    top 180ms ease-out;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
   display: block;
+}
+
+/* Held by the pointer: it follows without delay and rides above the other sections. */
+.card-slot.is-dragging {
+  z-index: 6;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-slot {
+    transition: none;
+  }
 }
 
 /* Compact card: glyph, name, subordinate metadata. Opaque, so lines never cross the text. */

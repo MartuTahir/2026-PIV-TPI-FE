@@ -844,7 +844,7 @@
     <app-create-type-chooser
       [sections]="store.sections()"
       [initialSectionId]="context.sectionId ?? ''"
-      [allowSectionCreation]="canCreateSections()"
+      [allowSectionCreation]="canCreateSections() && !context.sectionId"
       (chosen)="onCreateChosen($event)"
       (cancelled)="closeCreation()"
     />
@@ -883,7 +883,11 @@
 } @else if (editingNode(); as node) {
   <app-entity-editor-dialog
     kind="node"
-    [heading]="'courseBuilder.editNodeHeading' | t"
+    [heading]="
+      changingNode()
+        ? ('graphEditor.nodeActions.changeHeading' | t)
+        : ('courseBuilder.editNodeHeading' | t)
+    "
     [saving]="editingNodeSaving()"
     [initialTitle]="node.name"
     [initialDescription]="node.description ?? ''"
@@ -908,7 +912,10 @@
     [courseCohortId]="courseCohortId()"
     [courseSectionId]="store.sectionById(owner()?.unitId ?? '')?.courseSectionId"
     [challengePool]="challengePoolStore.catalog()"
-    [hideNodeType]="node.type === 'theoretical-challenge' || node.type === 'practical-challenge'"
+    [hideNodeType]="
+      !changingNode() &&
+      (node.type === 'theoretical-challenge' || node.type === 'practical-challenge')
+    "
     [ruleCandidates]="editingNodeCandidates()"
     [ruleOptions]="editingNodeOptions()"
     [initialRule]="editingNodeRule()"

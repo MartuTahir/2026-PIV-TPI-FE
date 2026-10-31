@@ -1125,6 +1125,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       .map(dependentId => this.nodesById().get(dependentId))
       .filter((node): node is EditorNode => !!node);
   });
+  /** The node whose editor opened to change its type; its rules stay as they are. */
+  private readonly changingNodeId = signal<string | null>(null);
+  readonly changingNode = computed(
+    () => !!this.editingNodeId() && this.changingNodeId() === this.editingNodeId(),
+  );
   readonly nodeMenus = computed<ReadonlyMap<string, GenericMenuItem[]>>(() => {
     this.i18n.lang();
     const menus = new Map<string, GenericMenuItem[]>();
@@ -1133,6 +1138,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       nodes.forEach((node, index) => {
         const ids = [
           'edit',
+          'change',
           'move',
           ...(index > 0 ? ['up'] : []),
           ...(index < nodes.length - 1 ? ['down'] : []),
@@ -1184,8 +1190,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(request.id);
     this.creationContext.set(null);
     this.editingNodeId.set(null);
-    if (request.action !== 'edit') this.openContextualPanel();
-    if (request.action === 'edit') {
+    if (request.action !== 'edit' && request.action !== 'change') this.openContextualPanel();
+    if (request.action === 'edit' || request.action === 'change') {
+      this.changingNodeId.set(request.action === 'change' ? node.id : null);
       this.editingNodeError.set('');
       this.editingNodeId.set(node.id);
       this.store.loadMaterials();

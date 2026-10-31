@@ -240,6 +240,23 @@ describe('LearningMapCanvasComponent', () => {
     expect(region('u1').querySelector('.region-toggle')).toBeNull();
   });
 
+  it('offers edit and change on a node popover, without ordering actions', () => {
+    const actions = collect(fixture.componentInstance.nodeAction);
+    cards()[2].click();
+    fixture.detectChanges();
+    const labels = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('.map-popover button'),
+    ).map(item => text(item));
+    expect(labels).toContain('Editar');
+    expect(labels).toContain('Cambiar');
+    expect(labels).not.toContain('Añadir');
+    const change = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('.map-popover button'),
+    ).find(item => text(item) === 'Cambiar')!;
+    clickButton(change);
+    expect(actions).toEqual([{ id: 'E', action: 'change' }]);
+  });
+
   it('shows region identity and count in its popover', () => {
     expect(region('u1').getAttribute('data-accent')).toBe('success');
     expect(text(region('u1').querySelector('.region-icon'))).toBe('🌲');

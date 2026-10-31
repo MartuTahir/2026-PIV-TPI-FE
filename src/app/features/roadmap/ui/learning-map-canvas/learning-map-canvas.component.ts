@@ -418,6 +418,9 @@ export class LearningMapCanvasComponent {
     pointerId: number;
     x: number;
     y: number;
+    /** Where the pointer is now: the card follows it visually while it is held. */
+    px: number;
+    py: number;
     moved: boolean;
     targetSectionId: string | null;
     targetIndex: number;
@@ -2050,6 +2053,30 @@ export class LearningMapCanvasComponent {
    * A cancelled pointer (system gesture, lost window) ends a relation drag without creating it;
    * any other cancelled pointer ends a pan like a release.
    */
+  /** Visual offset of the card being dragged; released, it glides back to its slot. */
+  protected moveShift(nodeId: string): string | null {
+    const drag = this.nodeMove();
+    if (drag?.nodeId !== nodeId || !drag.moved) return null;
+    const zoom = this.zoom();
+    return `translate(${(drag.px - drag.x) / zoom}px, ${(drag.py - drag.y) / zoom}px)`;
+  }
+
+  /** The popover's node menu keeps only what the map has no button for: no ordering here. */
+  protected readonly popoverNodeMenus = computed(() => {
+    const menus = new Map<string, GenericMenuItem[]>();
+    for (const [id, items] of this.nodeMenus())
+      menus.set(
+        id,
+        items.filter(item => !['edit', 'change', 'up', 'down'].includes(item.id)),
+      );
+    return menus;
+  });
+
+  protected popoverNodeAction(id: string, action: 'edit' | 'change'): void {
+    this.closePopover();
+    this.nodeAction.emit({ id, action });
+  }
+
   protected startNodeMove(event: PointerEvent, nodeId: string, sectionId: string): void {
     if (event.button !== 0 || this.connectMode() || this.keyboardSource() || this.relationDrag())
       return;
@@ -2059,6 +2086,8 @@ export class LearningMapCanvasComponent {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      px: event.clientX,
+      py: event.clientY,
       moved: false,
       targetSectionId: null,
       targetIndex: -1,
@@ -2093,6 +2122,8 @@ export class LearningMapCanvasComponent {
         : { allowed: !!targetSectionId, reason: '' };
     this.nodeMove.set({
       ...drag,
+      px: event.clientX,
+      py: event.clientY,
       moved,
       targetSectionId,
       targetIndex,

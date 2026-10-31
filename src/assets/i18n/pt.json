@@ -31170,6 +31170,8 @@
     "nodeActions": {
       "menu": "Ações de {{ name }}",
       "edit": "Editar nó",
+      "change": "Alterar tipo",
+      "changeHeading": "Alterar tipo de nó",
       "move": "Mover para seção",
       "up": "Subir",
       "down": "Descer",
@@ -31522,6 +31524,8 @@
       "optional": "Opcional",
       "add": "Adicionar",
       "connect": "Conectar",
+      "edit": "Editar",
+      "change": "Alterar",
       "resetRoute": "Redefinir trajeto",
       "routeSegment": "Mover segmento com as setas",
       "routeSource": "Mover origem com as setas",

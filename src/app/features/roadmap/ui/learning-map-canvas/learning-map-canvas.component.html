@@ -139,6 +139,8 @@
               @for (node of visibleNodes().get(unit.id) ?? []; track node.id) {
                 <li
                   class="card-slot"
+                  [class.is-dragging]="nodeMove()?.nodeId === node.id && nodeMove()?.moved"
+                  [style.transform]="moveShift(node.id)"
                   [class.is-selected]="selectedId() === node.id"
                   [class.is-connecting]="
                     (keyboardSource()?.kind === 'node' && keyboardSource()?.id === node.id) ||
@@ -333,9 +335,17 @@
                       genericButton
                       variant="secondary"
                       size="sm"
-                      (click)="requestCreation(unit.id, node.id, $event)"
+                      (click)="popoverNodeAction(node.id, 'edit')"
                     >
-                      {{ 'graphEditor.canvas.add' | t }}
+                      {{ 'graphEditor.canvas.edit' | t }}
+                    </button>
+                    <button
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      (click)="popoverNodeAction(node.id, 'change')"
+                    >
+                      {{ 'graphEditor.canvas.change' | t }}
                     </button>
                     <button
                       genericButton
@@ -345,7 +355,7 @@
                     >
                       {{ 'graphEditor.canvas.connect' | t }}
                     </button>
-                    @if (nodeMenus().get(node.id); as menu) {
+                    @if (popoverNodeMenus().get(node.id); as menu) {
                       <generic-dropdown
                         iconOnly
                         [label]="'graphEditor.nodeActions.menu' | t: { name: node.name }"
