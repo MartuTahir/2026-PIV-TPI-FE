@@ -3164,10 +3164,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     completed?: (success: boolean) => void,
   ): void {
     const owner: LearningMapEndpoint = { id: connection.ownerId, kind: connection.ownerKind };
-    if (this.savingOwner() || (owner.kind === 'node' && this.drafts().has(owner.id))) {
-      const reason = this.i18n.t(
-        this.savingOwner() ? 'graphEditor.save.busy' : 'graphEditor.save.unsaved',
-      );
+    if (this.savingOwner()) {
+      const reason = this.i18n.t('graphEditor.save.busy');
       this.removalError.set(reason);
       this.liveAlert.set(reason);
       completed?.(false);
@@ -3201,6 +3199,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       }),
     });
     const next = remove(original);
+    if (owner.kind === 'node' && this.drafts().has(owner.id)) {
+      const draft = this.drafts().get(owner.id);
+      if (draft) {
+        this.commit(removeDraftLeaf(draft, connection.leafId), owner.id);
+      }
+    }
     this.removalError.set('');
     this.announce('graphEditor.save.saving');
     this.session.saveConnectionRule(

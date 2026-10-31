@@ -249,16 +249,20 @@
           @if (current.kind === 'section') {
             @for (unit of visibleUnits(); track unit.id) {
               @if (unit.id === current.id) {
-                <strong>{{ unit.name }}</strong>
-                <span>
-                  {{
-                    ((unit.depth ?? 0) > 0
-                      ? 'graphEditor.canvas.subsection'
-                      : 'graphEditor.canvas.section'
-                    ) | t
-                  }}
-                </span>
-                <span>{{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodes.length } }}</span>
+                <strong class="popover-title">{{ unit.name }}</strong>
+                <div class="popover-meta">
+                  <generic-badge size="sm">
+                    {{
+                      ((unit.depth ?? 0) > 0
+                        ? 'graphEditor.canvas.subsection'
+                        : 'graphEditor.canvas.section'
+                      ) | t
+                    }}
+                  </generic-badge>
+                  <generic-badge size="sm" appearance="outline">
+                    {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodes.length } }}
+                  </generic-badge>
+                </div>
                 @if (viewOf(unit) === 'summary' && hiddenCount(unit) > 0) {
                   <button
                     genericButton
@@ -278,66 +282,78 @@
                     {{ 'graphEditor.canvas.summarise' | t }}
                   </button>
                 }
-                <button
-                  genericButton
-                  variant="quiet"
-                  size="sm"
-                  (click)="requestCreation(unit.id, undefined, $event)"
-                >
-                  {{ 'graphEditor.canvas.add' | t }}
-                </button>
-                <button
-                  genericButton
-                  variant="quiet"
-                  size="sm"
-                  (click)="activatePort({ id: unit.id, kind: 'section' }); closePopover()"
-                >
-                  {{ 'graphEditor.canvas.connect' | t }}
-                </button>
-                @if (sectionMenus().get(unit.id); as menu) {
-                  <generic-dropdown
-                    [label]="'graphEditor.sectionActions.menu' | t: { name: unit.name }"
-                    [items]="menu"
-                    (itemSelect)="sectionAction.emit({ id: unit.id, action: $event.id })"
-                  />
-                }
+                <div class="popover-actions">
+                  <button
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    (click)="requestCreation(unit.id, undefined, $event)"
+                  >
+                    {{ 'graphEditor.canvas.add' | t }}
+                  </button>
+                  <button
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    (click)="activatePort({ id: unit.id, kind: 'section' }); closePopover()"
+                  >
+                    {{ 'graphEditor.canvas.connect' | t }}
+                  </button>
+                  @if (sectionMenus().get(unit.id); as menu) {
+                    <generic-dropdown
+                      iconOnly
+                      [label]="'graphEditor.sectionActions.menu' | t: { name: unit.name }"
+                      [items]="menu"
+                      (itemSelect)="sectionAction.emit({ id: unit.id, action: $event.id })"
+                    />
+                  }
+                </div>
               }
             }
           } @else {
             @for (unit of visibleUnits(); track unit.id) {
               @for (node of unit.nodes; track node.id) {
                 @if (node.id === current.id) {
-                  <strong>{{ node.name }}</strong>
-                  <span>{{ node.typeLabel }}</span>
-                  @if (node.optional) {
-                    <span>{{ 'graphEditor.canvas.optional' | t }}</span>
-                  }
-                  @if (node.draft) {
-                    <span>{{ 'graphEditor.canvas.draft' | t }}</span>
-                  }
-                  <button
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    (click)="requestCreation(unit.id, node.id, $event)"
-                  >
-                    {{ 'graphEditor.canvas.add' | t }}
-                  </button>
-                  <button
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    (click)="activatePort({ id: node.id, kind: 'node' }); closePopover()"
-                  >
-                    {{ 'graphEditor.canvas.connect' | t }}
-                  </button>
-                  @if (nodeMenus().get(node.id); as menu) {
-                    <generic-dropdown
-                      [label]="'graphEditor.nodeActions.menu' | t: { name: node.name }"
-                      [items]="menu"
-                      (itemSelect)="nodeAction.emit({ id: node.id, action: $event.id })"
-                    />
-                  }
+                  <strong class="popover-title">{{ node.name }}</strong>
+                  <div class="popover-meta">
+                    <generic-badge size="sm">{{ node.typeLabel }}</generic-badge>
+                    @if (node.optional) {
+                      <generic-badge size="sm" appearance="outline">
+                        {{ 'graphEditor.canvas.optional' | t }}
+                      </generic-badge>
+                    }
+                    @if (node.draft) {
+                      <generic-badge size="sm" tone="warning">
+                        {{ 'graphEditor.canvas.draft' | t }}
+                      </generic-badge>
+                    }
+                  </div>
+                  <div class="popover-actions">
+                    <button
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      (click)="requestCreation(unit.id, node.id, $event)"
+                    >
+                      {{ 'graphEditor.canvas.add' | t }}
+                    </button>
+                    <button
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      (click)="activatePort({ id: node.id, kind: 'node' }); closePopover()"
+                    >
+                      {{ 'graphEditor.canvas.connect' | t }}
+                    </button>
+                    @if (nodeMenus().get(node.id); as menu) {
+                      <generic-dropdown
+                        iconOnly
+                        [label]="'graphEditor.nodeActions.menu' | t: { name: node.name }"
+                        [items]="menu"
+                        (itemSelect)="nodeAction.emit({ id: node.id, action: $event.id })"
+                      />
+                    }
+                  </div>
                 }
               }
             }
@@ -396,43 +412,13 @@
             [style.top.px]="item.route.label.y + 36"
             (keydown.escape)="cancelEdgeRemoval()"
           >
-            @if (edgeConfirmation() === item.relation.key) {
-              <div
-                role="group"
-                [attr.aria-label]="
-                  'graphEditor.connect.remove.confirm' | t: { text: item.relation.sentence }
-                "
-              >
-                <p>
-                  {{ 'graphEditor.connect.remove.confirm' | t: { text: item.relation.sentence } }}
-                </p>
-                <button
-                  type="button"
-                  genericButton
-                  variant="danger"
-                  size="sm"
-                  (click)="confirmEdgeRemoval(item)"
-                >
-                  {{ 'graphEditor.connect.remove.action' | t }}
-                </button>
-                <button
-                  type="button"
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  data-edge-cancel
-                  (click)="cancelEdgeRemoval()"
-                >
-                  {{ 'graphEditor.connect.remove.cancel' | t }}
-                </button>
-              </div>
-            } @else if (item.relation.kind === 'requires') {
+            @if (item.relation.kind === 'requires') {
               <button
                 type="button"
                 genericButton
                 variant="danger"
                 size="sm"
-                (click)="beginEdgeRemoval(item)"
+                (click)="confirmEdgeRemoval(item)"
               >
                 {{ 'graphEditor.connect.remove.action' | t }}
               </button>

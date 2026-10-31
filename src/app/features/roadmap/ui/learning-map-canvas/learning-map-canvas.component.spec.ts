@@ -462,29 +462,25 @@ describe('LearningMapCanvasComponent', () => {
     expect(connections).toEqual([]);
   });
 
-  it('confirms removing a focused prerequisite arrow and emits typed endpoints', () => {
+  it('removes a focused prerequisite arrow and emits typed endpoints', () => {
     const requests = collect(fixture.componentInstance.removeEdgeRequested);
     const edge = host().querySelector<SVGElement>('[data-edge-key]')!;
     edge.dispatchEvent(new FocusEvent('focus'));
     fixture.detectChanges();
     const remove = host().querySelector<HTMLButtonElement>('.edge-actions button')!;
     clickButton(remove);
-    const confirm = host().querySelector<HTMLButtonElement>(
-      '.edge-actions button[variant="danger"]',
-    )!;
-    expect(requests).toEqual([]);
-    clickButton(confirm);
     expect(requests).toEqual([{ ownerId: 'E', ownerKind: 'node', leafId: 'A', leafKind: 'node' }]);
   });
 
-  it('opens inline removal confirmation with Delete on the focused arrow', () => {
+  it('removes on Delete key on the focused arrow', () => {
+    const requests = collect(fixture.componentInstance.removeEdgeRequested);
     const edge = host().querySelector<SVGElement>('[data-edge-key]')!;
     edge.dispatchEvent(new FocusEvent('focus'));
     edge.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }),
     );
     fixture.detectChanges();
-    expect(host().querySelector('.edge-actions [role="group"]')).not.toBeNull();
+    expect(requests).toEqual([{ ownerId: 'E', ownerKind: 'node', leafId: 'A', leafKind: 'node' }]);
   });
 
   it('requests contextual creation from section and node add controls', () => {

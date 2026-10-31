@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButtonStyle,
   GenericDropdown,
   type GenericMenuItem,
@@ -275,6 +276,7 @@ const LABELS_ALL_FROM = 0.95;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GenericBadge,
     GenericDropdown,
     GenericButtonStyle,
     TPipe,
@@ -1930,14 +1932,7 @@ export class LearningMapCanvasComponent {
   }
 
   protected beginEdgeRemoval(item: DrawnRelation): void {
-    if (item.relation.kind !== 'requires' || item.members.length !== 1 || item.hiddenRegions.length)
-      return;
-    this.focusedEdgeKey.set(item.relation.key);
-    this.edgeConfirmation.set(item.relation.key);
-    afterNextRender(
-      () => this.viewport().nativeElement.querySelector<HTMLElement>('[data-edge-cancel]')?.focus(),
-      { injector: this.injector },
-    );
+    this.confirmEdgeRemoval(item);
   }
 
   protected cancelEdgeRemoval(): void {
@@ -1947,6 +1942,7 @@ export class LearningMapCanvasComponent {
   }
 
   protected confirmEdgeRemoval(item: DrawnRelation): void {
+    if (item.relation.kind !== 'requires' || item.members.length !== 1) return;
     this.edgeConfirmation.set(null);
     const relation = item.relation;
     this.removeEdgeRequested.emit({
@@ -1955,7 +1951,6 @@ export class LearningMapCanvasComponent {
       leafId: relation.sourceId,
       leafKind: relation.sourceKind ?? 'node',
     });
-    afterNextRender(() => this.focusRelation(relation.key), { injector: this.injector });
   }
 
   protected onEdgeKeydown(event: KeyboardEvent, item: DrawnRelation): void {
