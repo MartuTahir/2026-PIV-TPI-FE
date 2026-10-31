@@ -74,14 +74,14 @@
 .finish-score {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 3cqh;
+  font-size: 3cqh; /* ui-kit#322 */
 }
 
 .finish-grade,
 .finish-reward {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
 }
 
 .finish-reward {
@@ -111,7 +111,7 @@
   margin-top: 0.5cqh;
   font-family: var(--font-retro, monospace);
   cursor: pointer;
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
   padding: 1cqh 2cqh;
   color: var(--sign-accent-ink);
   background: var(--sign-accent);
@@ -242,7 +242,7 @@
   min-height: 5rem;
   padding: 1rem 0.5rem;
   line-height: 1.4;
-  font-size: clamp(1rem, 2.6cqh, 1.25rem);
+  font-size: clamp(1rem, 2.6cqh, 1.25rem); /* ui-kit#322 */
   white-space: normal;
   text-shadow: none;
   border-width: 0 3.5rem;
@@ -258,7 +258,7 @@
       )
   )
   .finish-score {
-  font-size: clamp(1.25rem, 3cqh, 1.75rem);
+  font-size: clamp(1.25rem, 3cqh, 1.75rem); /* ui-kit#322 */
   line-height: 1.5;
 }
 
@@ -280,7 +280,7 @@
       )
   )
   .finish-reward {
-  font-size: clamp(1rem, 2.4cqh, 1.375rem);
+  font-size: clamp(1rem, 2.4cqh, 1.375rem); /* ui-kit#322 */
   line-height: 1.5;
 }
 

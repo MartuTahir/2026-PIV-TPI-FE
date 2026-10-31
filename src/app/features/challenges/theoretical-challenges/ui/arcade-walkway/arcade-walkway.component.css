@@ -17,7 +17,7 @@
   max-height: calc(100vh - var(--walk-chrome, 11rem));
   min-height: 18rem;
   overflow: hidden;
-  background: #0b1214;
+  background: #0b1214; /* ui-kit#321 */
   border: var(--walk-frame, 4px) solid var(--walk-ink);
   outline: none;
   image-rendering: pixelated;
@@ -95,19 +95,19 @@
 /* A disabled radio ignores accent-color and turns gray: the picked one is drawn by hand. */
 .question-dialog.review .dialog-scroll ::ng-deep .tpi-choice input:checked {
   appearance: none;
-  border: 2px solid #5ec8f2;
+  border: 2px solid #5ec8f2; /* ui-kit#321 */
   border-radius: 50%;
-  background: radial-gradient(circle, #5ec8f2 0 45%, transparent 50%);
+  background: radial-gradient(circle, #5ec8f2 0 45%, transparent 50%); /* ui-kit#321 */
   opacity: 1;
 }
 
 .question-dialog.review .dialog-scroll ::ng-deep .tpi-choice.incorrect {
-  border-color: #e0483f;
-  background: color-mix(in srgb, #e0483f 28%, #12161a);
+  border-color: #e0483f; /* ui-kit#321 */
+  background: color-mix(in srgb, #e0483f 28%, #12161a); /* ui-kit#321 */
 }
 
 .question-dialog.review .dialog-scroll ::ng-deep .tpi-choice.correct {
-  border-color: #4caf50;
+  border-color: #4caf50; /* ui-kit#321 */
   background: color-mix(in srgb, #4caf50 22%, #12161a);
 }
 
@@ -169,7 +169,7 @@
   transform: translateX(-50%);
   padding: 0.3cqh 1cqh;
   font-family: var(--font-retro, monospace);
-  font-size: 3.4cqh;
+  font-size: 3.4cqh; /* ui-kit#322 */
   color: var(--walk-gold);
   background: var(--walk-night);
   white-space: nowrap;
@@ -350,7 +350,7 @@
   margin: 0;
   padding: 0.3rem 1rem;
   font-family: var(--font-retro, monospace);
-  font-size: 2.2cqh;
+  font-size: 2.2cqh; /* ui-kit#322 */
   white-space: nowrap;
   color: var(--sign-ink, var(--walk-night));
   background: var(--sign-board, var(--walk-gold));
@@ -404,7 +404,7 @@
 
 /* The statement reads bigger than the options, so it does not get lost among them. */
 .question-dialog .dialog-scroll ::ng-deep .statement-text {
-  font-size: 1.25em;
+  font-size: 1.25em; /* ui-kit#322 */
   line-height: 1.5;
 }
 
@@ -440,7 +440,7 @@
 
 .pixel-button {
   font-family: var(--font-retro, monospace);
-  font-size: 0.8rem;
+  font-size: 0.8rem; /* ui-kit#322 */
   padding: 0.45rem 0.8rem;
   color: var(--walk-night);
   background: var(--walk-gold);
@@ -482,7 +482,7 @@
   height: auto;
   min-height: 4.5rem;
   padding: 0.75rem 0.5rem;
-  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem); /* ui-kit#322 */
   line-height: 1.4;
   white-space: normal;
   text-align: center;
@@ -589,7 +589,7 @@
   max-width: calc(100% - 1rem);
   padding: 0.9rem 1rem;
   line-height: 1.4;
-  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem); /* ui-kit#322 */
   white-space: normal;
   text-align: center;
   text-shadow: none;

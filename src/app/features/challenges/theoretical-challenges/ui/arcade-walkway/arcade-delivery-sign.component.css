@@ -25,9 +25,9 @@
   background: var(--sign-board);
   border: 0.8cqh solid var(--sign-edge);
   box-shadow:
-    inset 0 0.8cqh 0 rgb(255 255 255 / 18%),
-    inset 0 -0.8cqh 0 rgb(0 0 0 / 25%),
-    0 1.2cqh 0 rgb(0 0 0 / 35%);
+    inset 0 0.8cqh 0 rgb(255 255 255 / 18%) /* ui-kit#321 */,
+    inset 0 -0.8cqh 0 rgb(0 0 0 / 25%) /* ui-kit#321 */,
+    0 1.2cqh 0 rgb(0 0 0 / 35%) /* ui-kit#321 */;
   transform: translateX(-50%);
   transform-origin: top center;
   animation: sign-drop 0.7s ease-out both;
@@ -81,18 +81,18 @@
 .sign-text {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
 }
 
 .sign-warning,
 .sign-note {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 1.8cqh;
+  font-size: 1.8cqh; /* ui-kit#322 */
 }
 
 .sign-warning {
-  font-size: 2.1cqh;
+  font-size: 2.1cqh; /* ui-kit#322 */
 }
 
 .sign-actions {
@@ -106,7 +106,7 @@
 
 .sign-button {
   font-family: var(--font-retro, monospace);
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
   padding: 1cqh 2cqh;
   cursor: pointer;
   color: var(--sign-accent-ink);
@@ -288,7 +288,7 @@
   min-height: 5rem;
   padding: 1rem 0.5rem;
   line-height: 1.4;
-  font-size: clamp(1rem, 2.6cqh, 1.25rem);
+  font-size: clamp(1rem, 2.6cqh, 1.25rem); /* ui-kit#322 */
   white-space: normal;
   text-shadow: none;
   border-width: 0 3.5rem;
@@ -323,7 +323,7 @@
   )
   .sign-text {
   max-width: 42ch;
-  font-size: clamp(1rem, 2.4cqh, 1.375rem);
+  font-size: clamp(1rem, 2.4cqh, 1.375rem); /* ui-kit#322 */
   line-height: 1.6;
 }
 
@@ -359,7 +359,7 @@
   border-radius: 0;
   background: var(--accent-primary-fill);
   color: var(--on-accent-primary);
-  font-size: 1rem;
+  font-size: 1rem; /* ui-kit#322 */
   line-height: 1.5;
   white-space: normal;
 }
@@ -459,7 +459,7 @@
   margin-top: -7rem;
   margin-bottom: 0.75rem;
   padding: 0 2rem 1rem;
-  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem); /* ui-kit#322 */
   border: 0;
   border-image: none;
   background: var(--sign-art-ribbon) center / contain no-repeat;

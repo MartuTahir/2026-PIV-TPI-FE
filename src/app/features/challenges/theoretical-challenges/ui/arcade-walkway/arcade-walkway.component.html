@@ -577,14 +577,17 @@
           <p class="skip-warning" role="alert">
             {{ 'theoretical.arcade.walkway.skipWarning' | t }}
           </p>
+          <!-- ui-kit#323 -->
           <button type="button" class="pixel-button skip-back" (click)="cancelSkip()">
             {{ 'theoretical.arcade.walkway.skipBack' | t }}
           </button>
+          <!-- ui-kit#323 -->
           <button type="button" class="pixel-button skip-confirm" (click)="skipQuestion()">
             {{ 'theoretical.arcade.walkway.skipConfirm' | t }}
           </button>
         } @else {
           @if (!dialog.review && !disabled() && !isAnswered(dialog.question.itemVersionId)) {
+            <!-- ui-kit#323 -->
             <button
               type="button"
               class="pixel-button skip"
@@ -599,6 +602,7 @@
         }
         @for (action of dialogActions(dialog.review); track action) {
           @if (skipWarning() !== dialog.index || dialog.review) {
+            <!-- ui-kit#323 -->
             <button
               type="button"
               class="pixel-button"
@@ -712,6 +716,7 @@
           />
         }
         <div class="machine-tools">
+          <!-- ui-kit#323 -->
           <button
             type="button"
             class="pixel-button"
@@ -721,6 +726,7 @@
             {{ (soundOn() ? 'arcadeWalkway.soundOn' : 'arcadeWalkway.soundOff') | t }}
           </button>
           @if (machine.locked) {
+            <!-- ui-kit#323 -->
             <button type="button" class="pixel-button" (click)="closeMachine()">
               {{ 'arcadeWalkway.keepWalking' | t }}
             </button>
