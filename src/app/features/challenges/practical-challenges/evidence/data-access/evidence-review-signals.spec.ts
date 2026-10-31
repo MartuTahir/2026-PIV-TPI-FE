@@ -82,6 +82,33 @@ describe('evidenceReviewSignals', () => {
     ]);
   });
 
+  it('treats a changed device as a behavior signal and counts every new integrity signal as one', () => {
+    const sections = evidenceSignalSections([
+      flag('DEVICE_CHANGED', ['a']),
+      flag('EGRESS_TO_WATCHED_HOST', ['b']),
+      flag('LARGE_INSERTION', ['c']),
+      flag('CUMULATIVE_EXTERNAL_PASTE', ['d']),
+      flag('SHARED_EXTERNAL_PASTE', ['e']),
+      flag('SHARED_DEVICE', []),
+      flag('LINEAR_AUTHORSHIP', ['f']),
+      flag('FIRST_RUN_SUCCESS', ['g']),
+      flag('RETURN_THEN_BURST', ['h']),
+    ]);
+    expect(sections.review.groups.map(group => group.code)).toEqual([
+      'DEVICE_CHANGED',
+      'EGRESS_TO_WATCHED_HOST',
+      'LARGE_INSERTION',
+      'CUMULATIVE_EXTERNAL_PASTE',
+      'SHARED_EXTERNAL_PASTE',
+      'SHARED_DEVICE',
+      'LINEAR_AUTHORSHIP',
+      'FIRST_RUN_SUCCESS',
+      'RETURN_THEN_BURST',
+    ]);
+    expect(sections.review.groups.some(group => group.labelKey === 'unknown')).toBe(false);
+    expect(sections.technical.groups).toEqual([]);
+  });
+
   it('trusts the category the backend sends and falls back to the code, then to a review signal', () => {
     expect(evidenceSignalCategory({ ...flag('CLOCK_SKEW', []), category: 'REVIEW_SIGNAL' })).toBe(
       'REVIEW_SIGNAL',
