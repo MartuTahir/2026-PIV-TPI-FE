@@ -71,6 +71,16 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('places node-name help beside the detail field, outside its label', async () => {
+    const fixture = await create(UNITS, 'u1');
+    fixture.componentInstance.goToStep('detail');
+    fixture.detectChanges();
+    const help = (fixture.nativeElement as HTMLElement).querySelector('app-help-hint');
+    const button = help?.querySelector('button');
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Nombre del nodo');
+    expect(button?.closest('label, legend, h1, h2, h3')).toBeNull();
+  });
+
   it('switches challenge source without creating anything and keeps the existing choice', async () => {
     const fixture = await create(UNITS, 'u1');
     const component = fixture.componentInstance;
@@ -251,6 +261,161 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
       '22222222-2222-2222-2222-222222222222',
     ]);
     expect(text(fixture)).toContain('Quiz de memoria');
+  });
+
+  it('preloads the challenge title when chosen, keeps the name input enabled, and shows the hint', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.name()).toBe('Quiz de memoria');
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.name-help-row generic-input input',
+    );
+    expect(input?.disabled).toBe(false);
+    expect(text(fixture)).toContain(es.entityEditor.linkedChallengeNameHint);
+  });
+
+  it('preserves the user edited name after choosing a challenge', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.name()).toBe('Quiz de memoria');
+
+    component.name.set('Mi nombre personalizado');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.name()).toBe('Mi nombre personalizado');
+    expect(component.canLeaveDetail()).toBe(true);
+  });
+
+  it('preloads again when a different challenge is chosen', async () => {
+    const twoChallengePool: ChallengePoolCatalog = {
+      ...POOL,
+      THEORETICAL: {
+        status: 'ready',
+        challenges: [
+          ...POOL.THEORETICAL.challenges,
+          {
+            challengeId: '33333333-3333-3333-3333-333333333333',
+            type: 'THEORETICAL',
+            title: 'Preguntas de recursión',
+            difficulty: 'ADVANCED',
+            authorId: 'author-1',
+          },
+        ],
+      },
+    };
+    const fixture = await create(UNITS, 'u1', twoChallengePool);
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.name.set('Mi nombre personalizado');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.name()).toBe('Mi nombre personalizado');
+
+    component.challengeId.set('33333333-3333-3333-3333-333333333333');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.name()).toBe('Preguntas de recursión');
+  });
+
+  it('preserves a restored draft node name even if it differs from the challenge title', async () => {
+    const fixture = await create(UNITS, 'u1');
+    fixture.componentRef.setInput('initialDraft', {
+      sectionId: 'u1',
+      nodeType: 'theoretical-challenge',
+      position: '__end',
+      name: 'Nombre restaurado personalizado',
+      description: '',
+      contentId: '',
+      challengeId: '22222222-2222-2222-2222-222222222222',
+      difficulty: 'BASIC',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: false,
+      available: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.name()).toBe('Nombre restaurado personalizado');
+  });
+
+  it('preserves a restored draft node name when the challenge catalog arrives after restoration', async () => {
+    const fixture = await create(UNITS, 'u1', {
+      ...POOL,
+      THEORETICAL: { status: 'loading', challenges: [] },
+    });
+    fixture.componentRef.setInput('initialDraft', {
+      sectionId: 'u1',
+      nodeType: 'theoretical-challenge',
+      position: '__end',
+      name: 'Nombre restaurado personalizado',
+      description: '',
+      contentId: '',
+      challengeId: '22222222-2222-2222-2222-222222222222',
+      difficulty: 'BASIC',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: false,
+      available: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.name()).toBe('Nombre restaurado personalizado');
+    fixture.componentRef.setInput('challengePool', POOL);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.name()).toBe('Nombre restaurado personalizado');
+  });
+
+  it('preserves a custom typed name when the challenge catalog arrives after the user edited the name', async () => {
+    const fixture = await create(UNITS, 'u1', {
+      ...POOL,
+      THEORETICAL: { status: 'loading', challenges: [] },
+    });
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+    component.onNameInput('Nombre escrito a mano');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('challengePool', POOL);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.name()).toBe('Nombre escrito a mano');
   });
 
   it('drops the chosen challenge when the modality changes', async () => {

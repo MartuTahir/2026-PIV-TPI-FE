@@ -57,7 +57,6 @@ const STEP_ICONS: Record<GuideTabId, readonly GuideStepIcon[]> = {
   join: [
     { mark: 'icon', icon: 'inbox' },
     { mark: 'telegram', icon: 'chat' },
-    { mark: 'discord', icon: 'chat' },
     { mark: 'icon', icon: 'lock' },
   ],
   send: [

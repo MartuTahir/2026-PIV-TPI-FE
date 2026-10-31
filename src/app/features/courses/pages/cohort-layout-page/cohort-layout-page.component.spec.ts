@@ -25,6 +25,8 @@ class CoursesServiceStub {
 
   readonly rosterResource = {
     value: this.rosterValue,
+    // Reads `value` through the resource so a test that spies on it is honored.
+    hasValue: () => this.rosterResource.value() !== undefined,
     isLoading: this.rosterLoading,
     error: this.rosterError,
     reload: vi.fn<() => void>(),
@@ -330,6 +332,10 @@ describe('CohortLayoutPageComponent', () => {
     });
 
     it('handles partial failures safely: reloads roster for successful ones, keeps failed selected for retry and details error', () => {
+      // A 409 on invite falls back to reactivating the professor: make that fail too.
+      vi.spyOn(TestBed.inject(CohortParticipantsService), 'updateProfessorStatus').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'CONFLICT' } })),
+      );
       vi.spyOn(coursesService, 'inviteProfessor').mockImplementation((_cohortId, req) => {
         if (req.professorId === 'prof-1') {
           return of({
@@ -365,6 +371,7 @@ describe('CohortLayoutPageComponent', () => {
 
       // Partial success must still reload roster to update assignedIds
       expect(reloadSpy).toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBeGreaterThan(0);
       // Modal remains open so user can see and retry
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       // Only the failed ID remains selected for retry
@@ -394,6 +401,7 @@ describe('CohortLayoutPageComponent', () => {
       });
 
       expect(reloadSpy).not.toHaveBeenCalled();
+      expect(facade.participantsRefreshTrigger()).toBe(0);
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual(['prof-1']);
       expect(fixture.componentInstance.assignmentError()).toContain('No tenés permisos');

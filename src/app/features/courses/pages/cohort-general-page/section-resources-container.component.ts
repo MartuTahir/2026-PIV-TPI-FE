@@ -673,7 +673,28 @@ export class SectionResourcesContainerComponent {
   /** Opens a file the roadmap nodes list points at by its content id. */
   openFileById(contentId: string): void {
     const content = this.contents().find(item => item.id === contentId);
-    if (content) this.openFile(content);
+    if (content) {
+      this.openFile(content);
+      return;
+    }
+
+    // The roadmap can emit the click just before the contents resource finishes refreshing. Rich
+    // resources already carry enough metadata to keep Markdown/HTML navigation responsive.
+    const resource = this.resources().find(item => item.id === contentId);
+    if (!resource?.richContentFormat) return;
+    if (resource.richContentFormat === 'html') {
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'pages', contentId],
+        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+      );
+      return;
+    }
+    void this.router.navigate(['/courses', this.courseCohortId(), 'files', contentId], {
+      queryParams: {
+        sectionId: resource.courseSectionId ?? undefined,
+        returnUrl: this.router.url,
+      },
+    });
   }
 
   constructor() {
@@ -711,8 +732,9 @@ export class SectionResourcesContainerComponent {
       });
       return;
     }
+    const previewKind = contentPreviewKindOf(content);
     // External links render as anchors that open themselves: opening them here too would double up.
-    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
+    if (content.type !== 'FILE' && previewKind !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
       void this.router.navigate(

@@ -1,11 +1,13 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import type { PermissionPack } from '../../data-access/access-admin.models';
 import { AccessAdminService } from '../../data-access/access-admin.service';
 import { PermissionsAdminPageComponent } from './permissions-admin-page.component';
@@ -14,20 +16,26 @@ const catalogue = [
   {
     code: 'users.courses.read',
     label: 'Ver cursos',
-    labelEn: 'View courses',
     description: 'Consultar cursos',
     scope: 'organization',
-    service: 'courses',
+    service: 'course',
+  },
+  {
+    code: 'users.courses.write',
+    label: 'Editar cursos',
+    description: '',
+    scope: 'organization',
+    service: 'course',
   },
   {
     code: 'platform.account.read',
     label: 'Ver cuentas de plataforma',
     description: '',
     scope: 'platform',
-    service: 'users',
+    service: 'platform',
   },
 ];
-const organizationPack = {
+const customPack: PermissionPack = {
   id: 'org-pack',
   key: 'course-observer',
   name: 'Observador de cursos',
@@ -39,45 +47,22 @@ const organizationPack = {
   permissions: ['users.courses.read'],
   defaultForRole: false,
 };
-const defaultOrganizationPack = {
-  ...organizationPack,
-  id: 'org-default-pack',
-  key: 'course-observer-default',
-  name: 'Observador predeterminado',
-  defaultForRole: 'STUDENT' as const,
-};
-const factoryPack = {
-  ...organizationPack,
-  id: 'factory-professor',
-  key: 'PROFESSOR',
-  name: 'PROFESSOR',
+const studentPack: PermissionPack = {
+  ...customPack,
+  id: 'student',
+  key: 'STUDENT',
+  name: 'STUDENT',
   kind: 'SYSTEM',
   holderKind: 'ORGANIZATION',
   organizationId: null,
-  description: null,
-  permissions: ['users.courses.read'],
-  defaultForRole: true,
-  customized: false,
 };
-const platformPack = {
-  ...organizationPack,
-  id: 'platform-pack',
-  key: 'platform-observer',
-  name: 'Observador de plataforma',
+const adminPack: PermissionPack = { ...studentPack, id: 'admin', key: 'ADMIN', name: 'ADMIN' };
+const platformBasePack: PermissionPack = {
+  ...studentPack,
+  id: 'super-admin',
+  key: 'PLATFORM_SUPER_ADMIN',
+  name: 'PLATFORM_SUPER_ADMIN',
   holderKind: 'PLATFORM',
-  organizationId: null,
-  permissions: ['platform.account.read'],
-};
-const rolePack = {
-  role: 'STUDENT' as const,
-  pack: {
-    ...organizationPack,
-    id: 'student-baseline',
-    key: 'STUDENT',
-    name: 'STUDENT',
-    kind: 'FACTORY',
-    organizationId: null,
-  },
 };
 
 function resource<T>(value: T): {
@@ -94,212 +79,206 @@ function resource<T>(value: T): {
   };
 }
 
+const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+const createPack = vi.fn();
+const setPackDefault = vi.fn();
+const updatePackPermissions = vi.fn();
+
+function setup(
+  scope: 'organization' | 'platform',
+  packs: readonly PermissionPack[] = [customPack],
+  held: readonly string[] = ['users.courses.read', 'users.courses.write'],
+): ComponentFixture<PermissionsAdminPageComponent> {
+  const paramMap = convertToParamMap({ slug: 'uba' });
+  const queryParamMap = convertToParamMap({});
+  TestBed.configureTestingModule({
+    imports: [PermissionsAdminPageComponent],
+    providers: [
+      provideRouter([]),
+      provideSpanishI18n(),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { data: { scope }, paramMap, queryParamMap },
+          paramMap: of(paramMap),
+          queryParamMap: of(queryParamMap),
+          pathFromRoot: [],
+        },
+      },
+      { provide: PermissionsService, useValue: { can: (_capability: string): boolean => true } },
+      { provide: ToastService, useValue: toast },
+      {
+        provide: UserCapabilitiesService,
+        useValue: {
+          state: (): 'ready' => 'ready',
+          has: (code: string): boolean => held.includes(code),
+        },
+      },
+      {
+        provide: AccessAdminService,
+        useValue: {
+          catalogue: vi.fn(() => resource(catalogue)),
+          packs: vi.fn(() => resource<readonly PermissionPack[]>(packs)),
+          createPack,
+          setPackDefault,
+          updatePackPermissions,
+        },
+      },
+    ],
+  });
+  vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(PermissionsAdminPageComponent);
+  fixture.detectChanges();
+  return fixture;
+}
+
+function tableText(fixture: ComponentFixture<PermissionsAdminPageComponent>): string {
+  const table = (fixture.nativeElement as HTMLElement).querySelector('generic-table');
+  return table?.textContent ?? '';
+}
+
+interface Editor {
+  selectedCodes: { (): ReadonlySet<string>; set: (value: ReadonlySet<string>) => void };
+  packKey: { set: (value: string) => void };
+  packNameInput: { set: (value: string) => void };
+  defaultRole: { set: (value: string) => void };
+  editingPackId: () => string | null;
+  togglePermission: (change: { code: string; checked: boolean }) => void;
+  toggleMany: (change: { codes: readonly string[]; checked: boolean }) => void;
+  savePack: () => void;
+}
+
+function editor(fixture: ComponentFixture<PermissionsAdminPageComponent>): Editor {
+  return fixture.componentInstance as unknown as Editor;
+}
+
 describe('PermissionsAdminPageComponent', () => {
-  let fixture: ComponentFixture<PermissionsAdminPageComponent>;
-  let organizationPacks: ReturnType<typeof resource<readonly PermissionPack[]>>;
-  let createPack: ReturnType<typeof vi.fn>;
-  let updatePermissions: ReturnType<typeof vi.fn>;
-  let deletePack: ReturnType<typeof vi.fn>;
-  let resetPack: ReturnType<typeof vi.fn>;
-  let setPackDefault: ReturnType<typeof vi.fn>;
-
   beforeEach(() => {
-    localStorage.removeItem('tpi.view.organization.permissions.packs');
-    const catalogueResource = resource(catalogue);
-    organizationPacks = resource<readonly PermissionPack[]>([
-      organizationPack,
-      defaultOrganizationPack,
-      platformPack,
-    ]);
-    const roleResource = resource(rolePack);
-    createPack = vi.fn(() => of(organizationPack));
-    updatePermissions = vi.fn(() => of(undefined));
-    deletePack = vi.fn(() => of(undefined));
-    resetPack = vi.fn(() => of(undefined));
-    setPackDefault = vi.fn(() => of(undefined));
-    const paramMap = convertToParamMap({ slug: 'uba' });
-    TestBed.configureTestingModule({
-      imports: [PermissionsAdminPageComponent],
-      providers: [
-        provideRouter([]),
-        provideSpanishI18n(),
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: { data: { scope: 'organization' }, paramMap },
-            paramMap: of(paramMap),
-            pathFromRoot: [],
-          },
-        },
-        { provide: PermissionsService, useValue: { can: (_capability: string): boolean => true } },
-        {
-          provide: AccessAdminService,
-          useValue: {
-            catalogue: vi.fn(() => catalogueResource),
-            packs: vi.fn(() => organizationPacks),
-            rolePack: vi.fn(() => roleResource),
-            createPack,
-            updatePackPermissions: updatePermissions,
-            deletePack,
-            resetPackPermissions: resetPack,
-            setPackDefault,
-          },
-        },
-      ],
+    toast.success.mockClear();
+    toast.error.mockClear();
+    createPack.mockReset().mockReturnValue(of({ ...customPack, id: 'new-pack' }));
+    setPackDefault.mockReset().mockReturnValue(of(null));
+    updatePackPermissions.mockReset().mockReturnValue(of(undefined));
+  });
+
+  it('opens on the table of packs of the organization', () => {
+    const fixture = setup('organization');
+
+    expect(tableText(fixture)).toContain('Observador de cursos');
+  });
+
+  it('opens on the table of packs on the platform', () => {
+    const fixture = setup('platform', [{ ...customPack, holderKind: 'PLATFORM' }]);
+
+    expect(tableText(fixture)).toContain('Observador de cursos');
+  });
+
+  it('shows the total of packs beside the filters', () => {
+    const fixture = setup('organization');
+    const toolbar = (fixture.nativeElement as HTMLElement).querySelector('.toolbar');
+
+    expect(toolbar?.textContent).toContain('1 en total');
+  });
+
+  it('offers the organization base packs only on the platform', () => {
+    const organization = setup('organization');
+    expect((organization.nativeElement as HTMLElement).textContent).not.toContain(
+      'Packs base de organizaciones',
+    );
+    TestBed.resetTestingModule();
+
+    const platform = setup('platform');
+    expect((platform.nativeElement as HTMLElement).textContent).toContain(
+      'Packs base de organizaciones',
+    );
+  });
+
+  it('shows the role of every base pack of an organization as its default', () => {
+    const fixture = setup('organization', [adminPack]);
+
+    expect(tableText(fixture)).not.toContain('—');
+  });
+
+  it('keeps the base pack role when a custom pack is the default of the same role', () => {
+    const takingOver: PermissionPack = { ...customPack, defaultForRole: 'ADMIN' };
+    const fixture = setup('organization', [adminPack, takingOver]);
+
+    expect(tableText(fixture)).not.toContain('—');
+  });
+
+  it('shows no default role for a base pack of the platform', () => {
+    const fixture = setup('platform', [platformBasePack]);
+
+    expect(tableText(fixture)).toContain('—');
+  });
+
+  it('shows the pack configured as the default of the platform', () => {
+    const configured: PermissionPack = {
+      ...customPack,
+      holderKind: 'PLATFORM',
+      defaultForRole: 'PLATFORM_SUPER_ADMIN',
+    };
+    const fixture = setup('platform', [configured]);
+
+    expect(tableText(fixture)).not.toContain('—');
+  });
+
+  it('lists first the packs that are the default of a role', () => {
+    const fixture = setup('organization', [customPack, studentPack]);
+    const text = tableText(fixture);
+
+    expect(text.indexOf('Estudiante')).toBeGreaterThan(-1);
+    expect(text.indexOf('Estudiante')).toBeLessThan(text.indexOf('Observador de cursos'));
+  });
+
+  it('does not clear the permissions the account does not hold', () => {
+    const fixture = setup('organization', [customPack], ['users.courses.read']);
+    editor(fixture).selectedCodes.set(new Set(['users.courses.read', 'users.courses.write']));
+
+    editor(fixture).toggleMany({
+      codes: ['users.courses.read', 'users.courses.write'],
+      checked: false,
     });
-    fixture = TestBed.createComponent(PermissionsAdminPageComponent);
-    fixture.detectChanges();
+
+    expect([...editor(fixture).selectedCodes()]).toEqual(['users.courses.write']);
   });
 
-  afterEach(() => TestBed.resetTestingModule());
+  it('does not change a permission the account does not hold one by one either', () => {
+    const fixture = setup('organization', [customPack], ['users.courses.read']);
+    editor(fixture).selectedCodes.set(new Set(['users.courses.write']));
 
-  function root(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
-  }
+    editor(fixture).togglePermission({ code: 'users.courses.write', checked: false });
 
-  function clickByText(parent: ParentNode, selector: string, text: string): void {
-    const control = Array.from(parent.querySelectorAll<HTMLElement>(selector)).find(element =>
-      element.textContent?.includes(text),
-    );
-    control?.dispatchEvent(new Event('click', { bubbles: true }));
-    fixture.detectChanges();
-  }
+    expect([...editor(fixture).selectedCodes()]).toEqual(['users.courses.write']);
 
-  it('separates packs, roles, and accounts while filtering foreign-scope data', () => {
-    expect(root().textContent).toContain('Observador de cursos');
-    expect(root().textContent).toContain('Observador predeterminado');
-    expect(root().textContent).not.toContain('Observador de plataforma');
-    expect(root().textContent).not.toContain('Ver cuentas de plataforma');
+    editor(fixture).selectedCodes.set(new Set());
+    editor(fixture).togglePermission({ code: 'users.courses.write', checked: true });
 
-    clickByText(root(), 'generic-tabs button', 'Roles');
-    expect(root().querySelector('.role-pack h3')?.textContent?.trim()).toBe('Estudiante');
-    expect(root().textContent).toContain('Pack predeterminado para nuevas cuentas');
-    expect(root().textContent).toContain('Observador predeterminado');
-    expect(root().textContent).toContain('Ver cursos');
-
-    clickByText(root(), 'generic-tabs button', 'Cuentas');
-    expect(root().textContent).toContain(
-      'Abrí una cuenta del directorio para consultar o cambiar sus permisos efectivos.',
-    );
-    expect(root().textContent).not.toContain(
-      'La asignación de accesos se administra desde el directorio de cuentas.',
-    );
-    expect(root().querySelector('a[genericbutton]')?.getAttribute('href')).toBe(
-      '/o/uba/admin/users',
-    );
-    expect(root().querySelector('a[genericbutton]')?.textContent).toContain(
-      'Abrir directorio de cuentas',
-    );
+    expect([...editor(fixture).selectedCodes()]).toEqual([]);
   });
 
-  it('creates a scoped pack from the create drawer', () => {
-    clickByText(root(), 'generic-button', 'Crear pack');
-    expect(root().querySelector('generic-drawer [role="dialog"]')).not.toBeNull();
-    expect(root().querySelector('generic-drawer')?.textContent).toContain(
-      'Crear pack de la organización',
-    );
-    fixture.componentInstance.packKey.set('course-observer-new');
-    fixture.componentInstance.packNameInput.set('Nuevo observador');
-    fixture.componentInstance.packDescriptionInput.set('Solo consulta');
-    fixture.componentInstance.selectedPermissionCodes.set([
-      'users.courses.read',
-      'platform.account.read',
-    ]);
-    fixture.detectChanges();
-    clickByText(root(), 'generic-drawer generic-button', 'Crear pack');
+  it('retries only the default of a pack that was created but could not be made the default', () => {
+    setPackDefault.mockReturnValueOnce(throwError(() => new Error('boom')));
+    const fixture = setup('organization');
+    const form = editor(fixture);
+    form.packKey.set('new-key');
+    form.packNameInput.set('Nuevo pack');
+    form.defaultRole.set('STUDENT');
+    form.selectedCodes.set(new Set(['users.courses.read']));
 
-    expect(createPack).toHaveBeenCalledWith('organization', {
-      key: 'course-observer-new',
-      name: 'Nuevo observador',
-      description: 'Solo consulta',
-      permissions: ['users.courses.read'],
-    });
-    expect(root().textContent).toContain('Se creó el pack de permisos.');
-    expect(root().querySelector('generic-drawer [role="dialog"]')).toBeNull();
-  });
+    form.savePack();
 
-  it('edits only permissions supported by the organization pack endpoint', () => {
-    const component = fixture.componentInstance as unknown as {
-      startEdit: (pack: typeof organizationPack) => void;
-      savePack: () => void;
-      selectedPermissionCodes: ReturnType<typeof signal<string[]>>;
-    };
-    component.startEdit(organizationPack);
-    component.selectedPermissionCodes.set(['users.courses.read']);
-    fixture.detectChanges();
-    component.savePack();
+    expect(createPack).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(form.editingPackId()).toBe('new-pack');
 
-    expect(updatePermissions).toHaveBeenCalledWith('organization', 'org-pack', [
+    form.savePack();
+
+    expect(createPack).toHaveBeenCalledTimes(1);
+    expect(updatePackPermissions).toHaveBeenCalledWith('organization', 'new-pack', [
       'users.courses.read',
     ]);
-  });
-
-  it('lets an administrator edit a factory pack but not delete it', () => {
-    organizationPacks.value.set([factoryPack, organizationPack]);
-    fixture.detectChanges();
-    const component = fixture.componentInstance as unknown as {
-      startEdit: (pack: typeof factoryPack) => void;
-      savePack: () => void;
-      selectedPermissionCodes: ReturnType<typeof signal<string[]>>;
-      canEditPack: (pack: typeof factoryPack) => boolean;
-      isCustomPack: (pack: typeof factoryPack) => boolean;
-    };
-    expect(component.canEditPack(factoryPack)).toBe(true);
-    expect(component.isCustomPack(factoryPack)).toBe(false);
-
-    component.startEdit(factoryPack);
-    component.selectedPermissionCodes.set([]);
-    fixture.detectChanges();
-    expect(root().querySelector('generic-drawer')?.textContent).not.toContain(
-      'Restaurar permisos de fábrica',
-    );
-    component.selectedPermissionCodes.set(['users.courses.read']);
-    component.savePack();
-
-    expect(updatePermissions).toHaveBeenCalledWith('organization', 'factory-professor', [
-      'users.courses.read',
-    ]);
-    expect(deletePack).not.toHaveBeenCalled();
-  });
-
-  it('names the edited pack in the drawer description', () => {
-    organizationPacks.value.set([factoryPack, organizationPack]);
-    fixture.detectChanges();
-    const component = fixture.componentInstance as unknown as {
-      startEdit: (pack: typeof organizationPack) => void;
-    };
-    component.startEdit(organizationPack);
-    fixture.detectChanges();
-
-    const description = root().querySelector('generic-drawer .edit-description')?.textContent;
-    expect(description).toContain('Modificá los permisos incluidos en “Observador de cursos”');
-  });
-
-  it('restores the factory permissions of a customized factory pack', () => {
-    organizationPacks.value.set([{ ...factoryPack, customized: true }]);
-    fixture.detectChanges();
-    const component = fixture.componentInstance as unknown as {
-      startEdit: (pack: typeof factoryPack) => void;
-    };
-    component.startEdit({ ...factoryPack, customized: true });
-    fixture.detectChanges();
-    clickByText(root(), 'generic-drawer generic-button', 'Restaurar permisos de fábrica');
-
-    expect(resetPack).toHaveBeenCalledWith('factory-professor');
-    expect(root().textContent).toContain('El pack volvió a los permisos de fábrica.');
-  });
-
-  it('does not offer deletion for a pack from another scope', () => {
-    expect(root().textContent).not.toContain('Observador de plataforma');
-    expect(deletePack).not.toHaveBeenCalled();
-    expect(organizationPacks.value()).toHaveLength(3);
-  });
-
-  it('confirms setting a custom pack as the default for the selected role', () => {
-    clickByText(root(), 'generic-button', 'Marcar como predeterminado');
-    expect(root().textContent).toContain('¿Usar Observador de cursos para Estudiante?');
-    clickByText(root(), 'generic-modal generic-button', 'Confirmar');
-
-    expect(setPackDefault).toHaveBeenCalledWith('organization', 'org-pack', 'STUDENT');
+    expect(setPackDefault).toHaveBeenCalledTimes(2);
+    expect(toast.success).toHaveBeenCalledOnce();
   });
 });

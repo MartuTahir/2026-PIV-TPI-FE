@@ -61,12 +61,18 @@ export class ChallengesService {
 
   /** Loads all matching pages only when the catalog explicitly requests local title search. */
   getCatalogResource(
-    filtersFn: () => ChallengeQueryFilters,
+    filtersFn: () => ChallengeQueryFilters | undefined,
     loadAllFn: () => boolean,
     context?: HttpContext,
   ): ChallengeCatalogResource {
-    const loadAll = computed(loadAllFn);
-    const query = computed(() => ({ filters: filtersFn(), loadAll: loadAll() }));
+    const loadAll = computed(() => {
+      const filters = filtersFn();
+      return !!filters && loadAllFn();
+    });
+    const query = computed(() => {
+      const filters = filtersFn();
+      return { filters, loadAll: loadAll() };
+    });
     const pages = linkedSignal({
       source: query,
       computation: () => ({ nextPage: 0, responses: [] as ChallengeResponse[] }),
@@ -85,6 +91,7 @@ export class ChallengesService {
     }>(
       () => {
         const { filters, loadAll } = query();
+        if (!filters) return undefined;
         const page = loadAll ? nextPage() : filters.page;
         requestSeq++;
         expectedLoadAll = loadAll;
@@ -131,7 +138,9 @@ export class ChallengesService {
     });
     const value = linkedSignal(() => {
       if (resource.error()) return undefined;
-      if (query().loadAll) {
+      const { filters, loadAll } = query();
+      if (!filters) return undefined;
+      if (loadAll) {
         if (isLoading()) return undefined;
         const responses = pages().responses;
         const last = responses.at(-1);
@@ -140,7 +149,7 @@ export class ChallengesService {
               ...last,
               content: responses.flatMap(page => page.content),
               page: 0,
-              size: query().filters.size ?? last.size,
+              size: filters.size ?? last.size,
             }
           : undefined;
       }
