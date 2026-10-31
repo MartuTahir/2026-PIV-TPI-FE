@@ -1837,11 +1837,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       component.removeRow(nodeRow);
 
       expect(component.pendingRemoval()).toBe(nodeRow);
-      expect(section.activities.some(activity => activity.name === FILE.title)).toBe(true);
+      expect(
+        store()
+          .sectionById(section.id)
+          ?.activities.some(activity => activity.name === FILE.title),
+      ).toBe(true);
       component.confirmRemoval();
 
       expect(removed).toEqual([FILE.id]);
-      expect(section.activities.some(activity => activity.name === FILE.title)).toBe(false);
+      expect(
+        store()
+          .sectionById(section.id)
+          ?.activities.some(activity => activity.name === FILE.title),
+      ).toBe(false);
     });
 
     it('opens an HTML or Markdown resource directly in the rich-content side sheet', () => {

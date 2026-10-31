@@ -5374,7 +5374,8 @@
       "total": "Pontuação atribuída",
       "questions": "Perguntas",
       "edit": "Editar",
-      "blockedTitle": "Ainda não é possível salvar"
+      "blockedTitle": "Ainda não é possível salvar",
+      "modes": {}
     }
   },
   "marketplace": {
@@ -7148,7 +7149,24 @@
           "hourLabel": "Hora",
           "minuteLabel": "Minutos"
         },
-        "viewLabel": "Visualização dos leilões"
+        "viewLabel": "Visualização dos leilões",
+        "bids": {
+          "title": "Lances",
+          "empty": "Ninguém deu lance neste leilão ainda.",
+          "error": "Não foi possível carregar os lances.",
+          "retry": "Tentar novamente",
+          "student": "Aluno",
+          "amount": "Valor",
+          "placedAt": "Data e hora",
+          "statusHeader": "Estado",
+          "status": {
+            "WINNING": "Vencedor",
+            "ACTIVE": "Vigente",
+            "REPLACED": "Substituído",
+            "WITHDRAWN": "Retirado",
+            "UNKNOWN": "Sem estado"
+          }
+        }
       },
       "time": {
         "dayUnit": "d",
@@ -7279,6 +7297,7 @@
           "descriptionLabel": "Descrição",
           "descriptionPlaceholder": "Explique brevemente o que este baú oferece...",
           "priceLabel": "Preço em moedas",
+          "pricePlaceholder": "Ex. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades aos estudantes",
           "showProbabilitiesHint": "Os estudantes poderão ver as probabilidades de cada prêmio antes de abrir o baú.",
           "weightsSectionTitle": "Pesos de raridade",
@@ -7433,6 +7452,7 @@
         "limitReached": "Você atingiu o limite de compras permitido para este período.",
         "spinning": "Sorteando recompensa...",
         "youWon": "Você ganhou: {{ name }}!",
+        "lifeNotCredited": "Você ganhou {{ name }}, mas não foi possível creditar: você já tem o máximo de vidas.",
         "emptyTitle": "Nenhum baú disponível",
         "emptyDescription": "O professor ainda não publicou baús para este curso.",
         "errorTitle": "Erro ao carregar os baús",
@@ -13853,7 +13873,45 @@
         "REJECTED": "A reserva de moedas foi rejeitada"
       }
     },
-    "footnote": "Os pedidos rejeitados no momento da criação por falta de estoque não são registrados, por isso não aparecem nesta lista."
+    "footnote": "Os pedidos rejeitados no momento da criação por falta de estoque não são registrados, por isso não aparecem nesta lista.",
+    "history": {
+      "title": "Histórico de compras",
+      "hint": "Quem comprou o quê e quando. Filtre por pessoa ou por item para ver quanto gastou e quantas unidades comprou.",
+      "filters": {
+        "student": "Pessoa",
+        "item": "Item",
+        "sort": "Ordenar por",
+        "allStudents": "Todas as pessoas",
+        "allItems": "Todos os itens",
+        "clear": "Limpar filtros",
+        "optionWithCoins": "{{ label }} · {{ coins }} moedas"
+      },
+      "sort": {
+        "newest": "Mais recentes primeiro",
+        "oldest": "Mais antigas primeiro",
+        "mostCoins": "Mais moedas primeiro",
+        "fewestCoins": "Menos moedas primeiro"
+      },
+      "totals": {
+        "orders": "Compras",
+        "units": "Unidades",
+        "coins": "Moedas gastas"
+      },
+      "columns": {
+        "purchasedAt": "Data e hora",
+        "student": "Pessoa",
+        "item": "Item",
+        "units": "Unidades",
+        "coins": "Moedas"
+      },
+      "chestItem": "Baú: {{ name }}",
+      "empty": "Ainda não há compras neste período.",
+      "noMatch": "Nenhuma compra corresponde aos filtros.",
+      "error": "Não foi possível carregar o histórico de compras.",
+      "pager": {
+        "noun": "compras"
+      }
+    }
   },
   "ranking": {
     "groups": {
@@ -14763,7 +14821,8 @@
         "step2": "Cada desafio define quantos dos seus itens equipados você pode usar: o professor decide o máximo por desafio.",
         "step3": "Um de cada efeito é usado, começando por aquele que você tem há mais tempo."
       }
-    }
+    },
+    "carousel": {}
   },
   "challengePool": {
     "label": "Desafio do Motor",
@@ -22140,6 +22199,9 @@
     "removeConfirmLead": "O nó é removido do mapa. O material, se tiver, permanece no curso e você pode adicioná-lo novamente.",
     "removeConfirmAria": "Confirmar a exclusão do nó {{ name }}",
     "removeConfirm": "Excluir nó",
+    "removeNodeWithResourceConfirmLead": "O nó e o material anexado a ele serão excluídos. Os alunos deixarão de vê-los e não será possível recuperá-los daqui.",
+    "removeNodeWithResourceConfirmAria": "Confirmar a exclusão do nó e do seu material {{ name }}",
+    "removeNodeWithResourceConfirm": "Excluir nó e material",
     "editHtml": "Editar código",
     "editHtmlAria": "Editar o código HTML de «{{ name }}»"
   },
@@ -30710,6 +30772,8 @@
       "allowedDomainsDescription": "Restrinja novas contas e convites da organização a estes domínios exatos. Deixe vazio para aceitar qualquer domínio.",
       "emailInvalid": "Insira um e-mail válido.",
       "listErrorDescription": "Verifique sua conexão e tente novamente.",
+      "incompleteTitle": "Lista incompleta",
+      "incompleteDescription": "São exibidos {{ shown }} de {{ total }} registros: a busca não inclui o restante.",
       "courseVocabulary": "Na plataforma, Curso é a turma concreta de uma disciplina, e Disciplina é a unidade acadêmica base.",
       "createNotFound": "Não encontramos o serviço de cadastro. Volte à lista e tente novamente.",
       "forbiddenDescription": "Sua conta não tem a permissão necessária. Solicite acesso a uma pessoa administradora da plataforma.",
@@ -30738,7 +30802,33 @@
       "createConflict": "Esse identificador ou email já está em uso. Revise os dados e tente outros.",
       "firstPage": "Voltar para a primeira página",
       "slugInvalid": "O identificador deve ter entre 3 e 40 caracteres: letras minúsculas, números e hífens, sem começar com hífen.",
-      "detailErrorTitle": "Não foi possível carregar os detalhes"
+      "detailErrorTitle": "Não foi possível carregar os detalhes",
+      "table": {
+        "organization": "Organização",
+        "status": "Status",
+        "createdAt": "Criação",
+        "search": "Buscar por nome ou identificador"
+      },
+      "detail": {
+        "data": "Dados",
+        "edit": "Editar",
+        "save": "Salvar alterações",
+        "saving": "Salvando…",
+        "saved": "Alterações salvas.",
+        "fixFields": "Revise os campos marcados antes de salvar."
+      },
+      "emailTooLong": "Use até 255 caracteres.",
+      "allowedDomainsTooMany": "Você pode carregar até 100 domínios.",
+      "filters": {
+        "status": "Status",
+        "all": "Todas",
+        "active": "Ativas",
+        "suspended": "Suspensas",
+        "search": "Buscar",
+        "clearSearch": "Limpar busca",
+        "noResultsTitle": "Nenhum resultado",
+        "noResultsDescription": "Tente outra busca ou remova os filtros."
+      }
     },
     "permissions": {
       "includedPermissions": "Permissões incluídas",
@@ -30761,7 +30851,8 @@
         "caption": "Permissões efetivas da conta",
         "expand": "Ver detalhes",
         "collapse": "Ocultar detalhes",
-        "details": "Detalhes"
+        "details": "Detalhes",
+        "actions": "Ações"
       },
       "deletePack": "Excluir pacote",
       "noDirectPermissions": "Não há permissões diretas nem negações.",
@@ -30810,6 +30901,26 @@
         "accessExceptions": {
           "step1": "Regras para esta conta que adicionam ou bloqueiam permissões além das herdadas do perfil e dos pacotes.",
           "title": "Exceções de acesso"
+        },
+        "defaultPack": {
+          "title": "Pacote padrão",
+          "step1": "É o pacote que as contas novas de um papel recebem.",
+          "step2": "As contas que já existem não mudam."
+        },
+        "basePack": {
+          "title": "Pacote base",
+          "step1": "É um pacote de fábrica: vem com a plataforma e não pode ser excluído.",
+          "step2": "Se você o modificar, a alteração vale somente para a sua organização e você pode restaurá-lo ao padrão de fábrica."
+        },
+        "organizationBasePacks": {
+          "title": "Pacotes base das organizações",
+          "step1": "São os pacotes de fábrica com os quais cada organização começa.",
+          "step2": "Uma alteração aqui chega a todas as organizações que não personalizaram esse pacote."
+        },
+        "managePacks": {
+          "title": "Gerenciar pacotes",
+          "step1": "Um pacote é um conjunto de permissões que pode ser atribuído a uma conta.",
+          "step2": "Daqui você vê os pacotes que existem, cria novos e edita os seus."
         }
       },
       "keyLabel": "Identificador",
@@ -30949,7 +31060,96 @@
       "unknownPermissionLabel": "Permissão sem descrição",
       "effectTooltip": "Conceder habilita esta permissão para a conta; Negar a bloqueia mesmo que venha de um perfil ou pacote; Redefinir remove a exceção.",
       "createPack": "Criar pacote",
-      "packNameUnavailable": "Pacote sem nome"
+      "packNameUnavailable": "Pacote sem nome",
+      "browser": {
+        "searchLabel": "Buscar permissão",
+        "searchPlaceholder": "Buscar entre todas as permissões",
+        "showCodes": "Ver códigos",
+        "hideCodes": "Ocultar códigos",
+        "areas": "Áreas",
+        "areaActive": "{{ count }} de {{ total }} ativas",
+        "areaCount": "{{ count }} permissões nesta área",
+        "selectAll": "Ativar tudo",
+        "clearAll": "Desativar tudo",
+        "whatItAllows": "O que permite: {{ permission }}"
+      },
+      "view": {
+        "managePacks": "Gerenciar pacotes",
+        "basePacksLink": "Pacotes base das organizações",
+        "backToRoles": "Voltar aos papéis",
+        "backToPacks": "Voltar aos pacotes",
+        "rolesGroup": "Papel",
+        "roleSummary": "{{ count }} permissões em {{ areas }} áreas",
+        "packsHeading": "Pacotes",
+        "packsTotal": "{{ count }} no total",
+        "typeBase": "Base",
+        "typeCustom": "Personalizado",
+        "modified": "Modificado",
+        "none": "Nenhum",
+        "viewDetail": "Ver detalhe",
+        "actionsFor": "Ações de {{ name }}",
+        "detailClose": "Fechar detalhe",
+        "includedCount": "Permissões incluídas · {{ count }}",
+        "createdFromLabel": "Partir de",
+        "createdFromEmpty": "Vazio (sem permissões)",
+        "factoryNote": "É um pacote base: suas alterações são salvas como personalização da sua organização e podem ser restauradas ao padrão de fábrica.",
+        "adminNote": "As permissões que gerenciam pacotes e acessos não são exibidas porque este pacote sempre as mantém.",
+        "selectedCount": "{{ count }} permissões selecionadas",
+        "selectedCountOne": "1 permissão selecionada",
+        "createTitle": "Criar pacote",
+        "editTitle": "Editar {{ name }}",
+        "saveBusy": "Salvando…",
+        "tableColumns": {
+          "pack": "Pacote",
+          "description": "Descrição",
+          "type": "Tipo",
+          "default": "Padrão para",
+          "permissions": "Permissões"
+        },
+        "filterAll": "Todos",
+        "searchPacks": "Buscar pacote por nome ou chave",
+        "emptyTable": "Nenhum pacote corresponde aos filtros.",
+        "defaultAny": "Padrão para: qualquer um",
+        "createdFromHint": "Escolha um pacote para copiar as permissões dele e ajustá-las, ou deixe vazio para começar do zero.",
+        "packData": "Dados do pacote",
+        "permissionsTitle": "Permissões",
+        "defaultForLabel": "Padrão para",
+        "lockedNote": "As permissões bloqueadas não estão habilitadas na sua conta, por isso você não pode incluí-las em um pacote."
+      },
+      "toasts": {
+        "packCreated": "Pacote criado.",
+        "packUpdated": "Pacote salvo.",
+        "packDeleted": "Pacote excluído.",
+        "packReset": "Pacote restaurado ao padrão de fábrica.",
+        "defaultSet": "Pacote padrão atualizado.",
+        "required": "Preencha o nome, a chave e pelo menos uma permissão.",
+        "duplicateKey": "Já existe um pacote com essa chave.",
+        "failed": "Não foi possível concluir a ação.",
+        "tooLong": "A chave admite até 60 caracteres e o nome até 120.",
+        "descriptionTooLong": "A descrição admite até 500 caracteres."
+      },
+      "account": {
+        "addPack": "Adicionar pacote",
+        "summary": "{{ active }} permissões ativas · {{ exceptions }} exceções",
+        "onlyExceptions": "Somente exceções",
+        "lockedTitle": "Esta conta não pode ser editada",
+        "lockedDescription": "É a única conta superadministradora ativa da plataforma: se perdesse uma permissão, a plataforma ficaria sem superadministrador.",
+        "removePack": "Remover pacote",
+        "removePackAria": "Remover o pacote {{ name }}",
+        "removePackTitle": "Remover o pacote {{ name }}?",
+        "removePackDescription": "A conta deixará de receber as permissões deste pacote. As exceções manuais são mantidas.",
+        "packAdded": "Pacote adicionado.",
+        "packRemoved": "Pacote removido.",
+        "updated": "Permissões atualizadas.",
+        "pending": "{{ count }} alterações não salvas",
+        "pendingOne": "1 alteração não salva"
+      },
+      "validation": {
+        "required": "Preencha este campo.",
+        "keyTooLong": "Use até 60 caracteres.",
+        "nameTooLong": "Use até 120 caracteres.",
+        "descriptionTooLong": "Use até 500 caracteres."
+      }
     },
     "basePacks": {
       "title": "Pacotes base",
@@ -30990,7 +31190,19 @@
           "ADDED": "Adicionado",
           "REMOVED": "Removido",
           "SEEDED": "Adicionado pelo registro"
-        }
+        },
+        "open": "Ver histórico",
+        "back": "Voltar aos pacotes base",
+        "search": "Buscar por permissão ou pessoa",
+        "columns": {
+          "action": "Ação",
+          "permission": "Permissão",
+          "pack": "Pacote",
+          "person": "Pessoa",
+          "date": "Data"
+        },
+        "allActions": "Todas",
+        "allPacks": "Todos os pacotes"
       },
       "errors": {
         "generic": "Não foi possível salvar a alteração. Verifique a conexão e tente novamente.",
@@ -30998,6 +31210,19 @@
         "wrongScope": "Essa permissão não corresponde a este pacote: permissões da plataforma só podem estar no pacote da plataforma.",
         "locked": "Essa permissão não pode ser removida: sem ela, ninguém poderia voltar a gerenciar os pacotes ou os acessos.",
         "denied": "Você não tem permissão para editar os pacotes base."
+      },
+      "draft": {
+        "willAdd": "Será adicionado",
+        "willRemove": "Será removido",
+        "count": "{{ count }} alterações não salvas",
+        "countOne": "1 alteração não salva",
+        "discard": "Descartar",
+        "save": "Salvar alterações",
+        "confirm": "Salvar alterações",
+        "reviewTitle": "Revisar antes de salvar",
+        "region": "Alterações não salvas",
+        "discarded": "Alterações descartadas.",
+        "saved": "Alterações salvas."
       }
     },
     "platformAccounts": {
@@ -31064,7 +31289,15 @@
       "emailLabel": "E-mail",
       "firstNamesLabel": "Nome",
       "lastNamesRequired": "Informe o sobrenome.",
-      "errorDescription": "Verifique sua conexão e tente novamente."
+      "errorDescription": "Verifique sua conexão e tente novamente.",
+      "table": {
+        "email": "E-mail",
+        "status": "Status",
+        "createdAt": "Criada",
+        "search": "Buscar por e-mail"
+      },
+      "nameTooLong": "Use até 100 caracteres.",
+      "emailTooLong": "Use até 255 caracteres."
     },
     "domains": {
       "confirmDescription": "{{ count }} contas ativas usam emails que ficariam fora da nova lista. As contas existentes não serão alteradas.",
@@ -31078,7 +31311,8 @@
       "errors": {
         "required": "Informe pelo menos um domínio completo.",
         "invalid": "Informe domínios válidos, sem @, URL ou curingas.",
-        "server": "O servidor rejeitou a lista. Corrija os domínios e tente novamente."
+        "server": "O servidor rejeitou a lista. Corrija os domínios e tente novamente.",
+        "tooMany": "Você pode carregar até 100 domínios."
       },
       "unrestrictedTitle": "Sem restrição por domínio",
       "preview": "Ver impacto",
@@ -31106,7 +31340,15 @@
       "saveError": "Verifique os dados e tente novamente.",
       "title": "Organização",
       "unrestrictedDescription": "Emails de qualquer domínio são aceitos.",
-      "editTitle": "Editar domínios permitidos"
+      "editTitle": "Editar domínios permitidos",
+      "alreadyAdded": "Esse domínio já estava na lista.",
+      "addedOne": "Domínio adicionado.",
+      "addedMany": "{{ count }} domínios adicionados.",
+      "removed": "{{ domain }} foi removido.",
+      "statusRestricted": "Restrito · {{ count }}",
+      "statusOpen": "Sem restrição",
+      "inputPlaceholder": "ex. frc.utn.edu.ar, utn.edu.ar",
+      "addShort": "Adicionar"
     }
   },
   "termsNotice": {
