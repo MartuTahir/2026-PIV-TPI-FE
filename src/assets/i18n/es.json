@@ -5094,12 +5094,6 @@
       "title": "Cuestionario de solo lectura",
       "description": "Podés consultar esta versión y el historial, pero no modificar el desafío."
     },
-    "pointsImpact": {
-      "title": "Entregas a recalcular",
-      "message": "{{ count }} entregas se recalcularán si guardás estos puntajes.",
-      "confirm": "Guardar puntajes",
-      "cancel": "Cancelar"
-    },
     "deactivation": {
       "action": "Dar de baja",
       "blockedTitle": "No se puede dar de baja",
@@ -23497,14 +23491,7 @@
       "incompatible": "{{ count }} entregas no se pueden recalcular.",
       "incompatibleOne": "1 entrega no se puede recalcular.",
       "manualTotal": "{{ count }} entregas tienen la nota total fijada a mano: se conserva y queda para que decidas.",
-      "manualTotalOne": "1 entrega tiene la nota total fijada a mano: se conserva y queda para que decidas.",
-      "studentsCaption": "Notas por entrega",
-      "studentsDelivery": "Entrega",
-      "studentsPrevious": "Nota anterior",
-      "studentsNext": "Nota nueva",
-      "studentsNoGrade": "Sin nota",
-      "studentsManualTotal": "Se conserva la nota manual",
-      "studentsMore": "Y {{ count }} más, que no se listan."
+      "manualTotalOne": "1 entrega tiene la nota total fijada a mano: se conserva y queda para que decidas."
     },
     "categories": {
       "manage": "Categorías",

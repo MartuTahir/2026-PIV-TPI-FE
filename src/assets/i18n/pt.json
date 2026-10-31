@@ -23322,14 +23322,7 @@
       "incompatible": "{{ count }} entregas não podem ser recalculadas.",
       "incompatibleOne": "1 entrega não pode ser recalculada.",
       "manualTotal": "{{ count }} entregas têm a nota total fixada à mão: ela é mantida e fica para você decidir.",
-      "manualTotalOne": "1 entrega tem a nota total fixada à mão: ela é mantida e fica para você decidir.",
-      "studentsCaption": "Notas por entrega",
-      "studentsDelivery": "Entrega",
-      "studentsPrevious": "Nota anterior",
-      "studentsNext": "Nota nova",
-      "studentsNoGrade": "Sem nota",
-      "studentsManualTotal": "Nota manual mantida",
-      "studentsMore": "Mais {{ count }}, que não são listadas."
+      "manualTotalOne": "1 entrega tem a nota total fixada à mão: ela é mantida e fica para você decidir."
     },
     "categories": {
       "manage": "Categorias",

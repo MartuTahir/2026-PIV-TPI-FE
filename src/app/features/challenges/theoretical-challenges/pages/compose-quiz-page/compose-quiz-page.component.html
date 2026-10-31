@@ -477,7 +477,6 @@
     [(open)]="isConfirmOpen"
     [impact]="summary"
     [studentImpact]="studentImpact()"
-    [gradeScale]="gradeScale()"
     [confirmKey]="'theoryBankUi.impact.confirmQuiz'"
     [(reason)]="reason"
     (confirmed)="confirmRecalculation()"
@@ -485,13 +484,12 @@
   />
 }
 
-@if (pointsImpactCount(); as count) {
-  <generic-confirm-modal
+@if (pointsImpactSummary(); as summary) {
+  <app-recalculation-confirm
     [open]="true"
-    [title]="'myQuiz.pointsImpact.title' | t"
-    [message]="'myQuiz.pointsImpact.message' | t: { count }"
-    [confirmLabel]="'myQuiz.pointsImpact.confirm' | t"
-    [cancelLabel]="'myQuiz.pointsImpact.cancel' | t"
+    [impact]="summary"
+    [confirmKey]="'theoryBankUi.impact.confirmQuiz'"
+    [withReason]="false"
     (confirmed)="confirmPoints()"
     (cancelled)="cancelPoints()"
   />

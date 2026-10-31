@@ -1282,13 +1282,12 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.studentImpact()).toEqual(students);
       expect(page.isConfirmOpen()).toBe(true);
       expect(updateItem).not.toHaveBeenCalled();
-      const dialog = element.querySelector('[role="alertdialog"]');
+      const dialog = element.querySelector('app-recalculation-confirm [role="dialog"]');
       expect(dialog?.textContent).toContain('Entregas que cambian de nota');
       expect(dialog?.textContent).toContain('Confirmar y recalcular');
-      // Only the short delivery id and the grades: never the full id.
-      expect(dialog?.textContent).toContain('delivery');
-      expect(dialog?.textContent).not.toContain('delivery-aaaa-1111');
-      expect(dialog?.textContent).toContain('70,00');
+      // Only the totals: no delivery is listed, not even by a short id.
+      expect(dialog?.querySelector('table')).toBeNull();
+      expect(dialog?.textContent).not.toContain('delivery');
     });
 
     it('asks for the deliveries only when the edit recalculates', async () => {
@@ -1369,9 +1368,9 @@ describe('ComposeQuizPageComponent', () => {
         item.textContent?.replace(/\s+/g, ' ').trim(),
       );
       expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
-      expect(element.querySelector('[role="alertdialog"]')?.textContent).toContain(
-        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
-      );
+      expect(
+        element.querySelector('app-recalculation-confirm [role="dialog"]')?.textContent,
+      ).toContain('Esto recalcula 3 entregas; algunas notas pueden bajar.');
     });
 
     it('a late impact after the professor opened the bank opens no dialog over it (FE-07)', async () => {
@@ -1441,7 +1440,8 @@ describe('ComposeQuizPageComponent', () => {
     };
 
     /** The open confirmation dialog, or null. */
-    const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+    const dialog = (): HTMLElement | null =>
+      element.querySelector('app-recalculation-confirm [role="dialog"]');
 
     /** Adds a bank question and changes its statement in the drawer, so saving updates it. */
     function editBankQuestion(question: TheoryItemSummary, statement: string): void {
@@ -2300,6 +2300,29 @@ describe('ComposeQuizPageComponent', () => {
       expect(updatePoints).not.toHaveBeenCalled();
       page.confirmPoints();
       expect(updatePoints).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a weighting change in the side panel, also when the backend counts none but the quiz has deliveries', async () => {
+      loadForEdit.mockReturnValue(loaded(0, 2));
+      await startEditing();
+      const catalog = TestBed.inject(ContentCatalogService);
+      vi.spyOn(catalog, 'pointsImpact').mockReturnValue(of({ affectedCount: 0 }));
+      const updatePoints = vi.spyOn(catalog, 'updatePoints');
+      page.selected.update(selections =>
+        selections.map((selection, index) => ({
+          ...selection,
+          pointsInput: index === 0 ? '7,00' : '3,00',
+        })),
+      );
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(updatePoints).not.toHaveBeenCalled();
+      expect(page.pointsImpactCount()).toBe(2);
+      const panel = element.querySelector('app-recalculation-confirm [role="dialog"]');
+      expect(panel?.textContent).toContain('Esto recalcula 2 entregas');
+      expect(panel?.querySelector('textarea')).toBeNull();
     });
 
     it('sends the edit of a saved question with the replacement instead of writing it to the bank first', async () => {

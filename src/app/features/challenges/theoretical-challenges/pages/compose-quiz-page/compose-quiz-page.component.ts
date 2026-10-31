@@ -440,6 +440,13 @@ export class ComposeQuizPageComponent {
     () => this.canWriteQuiz() && this.permissions.can('correctTheoreticalAnswers'),
   );
   readonly pointsImpactCount = signal<number | null>(null);
+  /** The weighting change told like any other recalculation: totals only, in the same side panel. */
+  readonly pointsImpactSummary = computed<ImpactSummary | null>(() => {
+    const submissions = this.pointsImpactCount();
+    return submissions
+      ? { submissions, requeuedAnswers: 0, contents: [], questions: [{ label: '', submissions }] }
+      : null;
+  });
   private pendingPoints: ComposeQuestionRequest[] | null = null;
   /** Where the quiz being edited is: asked for, ready, or failed to load. */
   readonly editLoad = signal<EditLoad>('idle');
@@ -1559,12 +1566,15 @@ export class ComposeQuizPageComponent {
             this.submitting.set(false);
             return;
           }
-          if (impact.affectedCount === 0) {
+          // A new weighting changes the grade of every delivery the quiz has: when the backend counts none
+          // but the quiz does show deliveries, the professor is still told before saving.
+          const affected = impact.affectedCount || (this.editAttempts()?.submitted ?? 0);
+          if (affected === 0) {
             this.persistPoints(edit.contentId, items, id, context);
             return;
           }
           this.pendingPoints = items;
-          this.pointsImpactCount.set(impact.affectedCount);
+          this.pointsImpactCount.set(affected);
         },
         error: (error: unknown) => this.showSaveError(error),
       });

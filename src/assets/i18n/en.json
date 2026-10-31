@@ -5094,12 +5094,6 @@
       "title": "Read-only quiz",
       "description": "You can view this version and its history, but cannot change the challenge."
     },
-    "pointsImpact": {
-      "title": "Submissions to recalculate",
-      "message": "{{ count }} submissions will be recalculated if you save these scores.",
-      "confirm": "Save scores",
-      "cancel": "Cancel"
-    },
     "deactivation": {
       "action": "Deactivate",
       "blockedTitle": "Cannot deactivate",
@@ -23497,14 +23491,7 @@
       "incompatible": "{{ count }} submissions cannot be recalculated.",
       "incompatibleOne": "1 submission cannot be recalculated.",
       "manualTotal": "{{ count }} submissions have a total grade set by hand: it is kept and left for you to decide.",
-      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide.",
-      "studentsCaption": "Grades per submission",
-      "studentsDelivery": "Submission",
-      "studentsPrevious": "Previous grade",
-      "studentsNext": "New grade",
-      "studentsNoGrade": "No grade",
-      "studentsManualTotal": "Manual grade kept",
-      "studentsMore": "{{ count }} more, not listed."
+      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide."
     },
     "categories": {
       "manage": "Categories",
