@@ -278,8 +278,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.activeChallengeId(),
   );
   readonly ownChallengesResource = this.challengesService.getCatalogResource(
-    () => ({ size: 100, includeArchived: true }),
-    () => true,
+    () =>
+      this.isEditing() || this.createdChallenge() || this.readOnly() ? undefined : { size: 100 },
+    () => !this.isEditing() && !this.createdChallenge() && !this.readOnly(),
     inlineErrors(),
   );
   private readonly resourceRetries = watchChallengeResourceRetries({
@@ -627,6 +628,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** Whether the typed title collides with another challenge of the teacher. */
   readonly isTitleDuplicate = computed(() => {
+    if (this.isEditing() || this.createdChallenge()) return false;
     const title = this.title().trim().toLowerCase();
     return !!title && this.otherChallengeTitles().has(title);
   });
@@ -646,7 +648,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** Whether the title keeps a new challenge from being created. */
   readonly titleBlocksCreate = computed(
-    () => !this.createdChallenge() && (this.isTitleDuplicate() || this.titleCheckPending()),
+    () =>
+      !this.createdChallenge() &&
+      !this.isEditing() &&
+      (this.isTitleDuplicate() || this.titleCheckPending()),
   );
 
   /** Validation: Title */

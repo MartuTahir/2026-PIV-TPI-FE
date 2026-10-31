@@ -392,6 +392,17 @@ describe('ChallengeCreatePageComponent', () => {
       expect(serviceStub.callCount).toBe(0);
     });
 
+    it('does not block editing when an existing challenge is being edited', () => {
+      serviceStub.ownChallenges.value.set(page('Desafío Existente'));
+      fixture.componentRef.setInput('challengeId', 'current-id');
+      component.title.set('Desafío Existente');
+      fixture.detectChanges();
+
+      expect(component.isTitleDuplicate()).toBe(false);
+      expect(component.titleCheckPending()).toBe(false);
+      expect(component.titleBlocksCreate()).toBe(false);
+    });
+
     it('says the check failed and retries it, without creating meanwhile', () => {
       serviceStub.ownChallenges.value.set(undefined);
       serviceStub.ownChallenges.error.set(new Error('Catalogue unavailable'));
@@ -2025,21 +2036,21 @@ describe('ChallengeCreatePageComponent', () => {
     const unresolved: [string, () => void][] = [
       [
         'unanswered',
-        () => {
+        (): void => {
           store.result.set(undefined);
           store.state.set('loading');
         },
       ],
       [
         'failed',
-        () => {
+        (): void => {
           store.result.set(undefined);
           store.state.set('error');
         },
       ],
       [
         'asking',
-        () =>
+        (): void =>
           store.resolveAs(
             resolvedSelection(['javascript'], {
               status: 'NEEDS_CLARIFICATION',
@@ -2058,7 +2069,7 @@ describe('ChallengeCreatePageComponent', () => {
       ],
       [
         'unsupported',
-        () =>
+        (): void =>
           store.resolveAs(
             resolvedSelection(['csharp', 'java'], {
               status: 'UNSUPPORTED',

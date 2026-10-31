@@ -433,6 +433,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly title = signal('');
   private lastInitialTitle = '';
   private lastHandledChallengeId = '';
+  private userEditedTitle = false;
   readonly description = signal('');
   readonly color = signal('#6366f1');
   readonly biome = signal<Biome>('meadow');
@@ -929,6 +930,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.choosingAnotherChallenge.set(true);
   }
 
+  /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
   readonly selectedChallengeLabel = computed(() => {
     const selectedTitle = this.selectedChallengeTitle();
     this.i18n.lang();
@@ -1015,8 +1017,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.url.set(this.initialUrl());
     this.nodeType.set(this.initialNodeType());
     this.challengeId.set(this.initialChallengeId());
-    this.lastHandledChallengeId =
-      this.isNew() && !this.selectedChallengeTitle().trim() ? '' : this.initialChallengeId();
+    this.lastHandledChallengeId = this.initialChallengeId();
+    this.userEditedTitle = !this.isNew();
     this.isMandatory.set(this.initialIsMandatory());
     // The editor never shows nor saves the LLM policy: a node saved with it falls back to
     // consuming a life, which is the explicit choice the teacher sees here.
@@ -1069,14 +1071,20 @@ export class EntityEditorDialogComponent implements OnInit {
       const id = this.challengeId().trim();
       if (!id) {
         this.lastHandledChallengeId = '';
+        this.userEditedTitle = false;
         return;
       }
       const selectedTitle = this.selectedChallengeTitle();
       const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX_LENGTH) : '';
 
-      if (id !== this.lastHandledChallengeId && normalizedTitle) {
-        untracked(() => this.title.set(normalizedTitle));
+      if (id !== this.lastHandledChallengeId) {
         this.lastHandledChallengeId = id;
+        this.userEditedTitle = false;
+        if (normalizedTitle) {
+          untracked(() => this.title.set(normalizedTitle));
+        }
+      } else if (!this.userEditedTitle && !this.title().trim() && normalizedTitle) {
+        untracked(() => this.title.set(normalizedTitle));
       }
     });
     // The parent can change the title while the dialog stays open after challenge authoring.
@@ -1098,6 +1106,7 @@ export class EntityEditorDialogComponent implements OnInit {
       const difficulty = this.initialDifficulty();
       const aiEnabled = this.aiEnabled();
       const initialUsesAi = this.initialUsesAi();
+      const initialChallengeTitle = this.initialChallengeTitle()?.trim();
       if (!this.initialized()) return;
       untracked(() => {
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
@@ -1105,6 +1114,9 @@ export class EntityEditorDialogComponent implements OnInit {
         if (this.available() !== available) this.available.set(available);
         if (difficulty !== undefined && this.difficulty() !== difficulty) {
           this.difficulty.set(difficulty);
+        }
+        if (initialChallengeTitle && this.isNew() && !this.userEditedTitle) {
+          this.title.set(initialChallengeTitle.slice(0, NAME_MAX_LENGTH));
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
         const allowed = aiEnabled ? initialUsesAi : false;
@@ -1572,9 +1584,15 @@ export class EntityEditorDialogComponent implements OnInit {
       const slicedTitle = match.title ? match.title.trim().slice(0, NAME_MAX_LENGTH) : '';
       if (slicedTitle) this.title.set(slicedTitle);
       this.lastHandledChallengeId = challenge.challengeId;
+      this.userEditedTitle = false;
     }
     // Its own attempts are what an empty field inherits: the host reads them from the Motor.
     this.challengeSelected.emit(challenge.challengeId);
+  }
+
+  onTitleInput(value: string): void {
+    this.userEditedTitle = true;
+    this.title.set(value);
   }
 
   /**

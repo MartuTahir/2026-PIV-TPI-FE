@@ -399,6 +399,25 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(fixture.componentInstance.name()).toBe('Nombre restaurado personalizado');
   });
 
+  it('preserves a custom typed name when the challenge catalog arrives after the user edited the name', async () => {
+    const fixture = await create(UNITS, 'u1', {
+      ...POOL,
+      THEORETICAL: { status: 'loading', challenges: [] },
+    });
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+    component.onNameInput('Nombre escrito a mano');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('challengePool', POOL);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.name()).toBe('Nombre escrito a mano');
+  });
+
   it('drops the chosen challenge when the modality changes', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

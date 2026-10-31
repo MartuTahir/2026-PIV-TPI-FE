@@ -408,7 +408,8 @@ const NODE_NAME_MIN = 2;
             <generic-input
               [label]="'nodeWizard.name' | t"
               [placeholder]="'nodeWizard.namePlaceholder' | t"
-              [(value)]="name"
+              [value]="name()"
+              (valueChange)="onNameInput($event)"
               [hint]="nameHint()"
               [error]="nameError()"
             />
@@ -491,14 +492,12 @@ const NODE_NAME_MIN = 2;
               [(checked)]="isMandatory"
             />
           } @else {
-            <div class="challenge-source-field">
-              <generic-segmented
-                [label]="'entityEditor.challengeSource' | t"
-                [options]="challengeTabOptions()"
-                [value]="challengeTab()"
-                (valueChange)="setChallengeTab($event)"
-              />
-            </div>
+            <generic-segmented
+              [label]="'entityEditor.challengeSource' | t"
+              [options]="challengeTabOptions()"
+              [value]="challengeTab()"
+              (valueChange)="setChallengeTab($event)"
+            />
             @if (challengeTab() === 'new') {
               <generic-callout
                 tone="info"
@@ -821,6 +820,7 @@ export class NodeCreationWizardComponent implements OnInit {
   }
 
   private lastHandledChallengeId = '';
+  private userEditedName = false;
 
   constructor() {
     effect(() => {
@@ -832,16 +832,27 @@ export class NodeCreationWizardComponent implements OnInit {
       const id = this.challengeId().trim();
       if (!id) {
         this.lastHandledChallengeId = '';
+        this.userEditedName = false;
         return;
       }
       const selectedTitle = this.selectedChallengeTitle();
       const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX) : '';
 
-      if (id !== this.lastHandledChallengeId && normalizedTitle) {
-        untracked(() => this.name.set(normalizedTitle));
+      if (id !== this.lastHandledChallengeId) {
         this.lastHandledChallengeId = id;
+        if (normalizedTitle) {
+          this.userEditedName = false;
+          untracked(() => this.name.set(normalizedTitle));
+        }
+      } else if (!this.userEditedName && !this.name().trim() && normalizedTitle) {
+        untracked(() => this.name.set(normalizedTitle));
       }
     });
+  }
+
+  onNameInput(value: string): void {
+    this.userEditedName = true;
+    this.name.set(value);
   }
 
   /** Authoring is a separate action: changing the source never creates or saves a node. */
@@ -882,6 +893,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.nodeType.set(draft.nodeType);
     this.position.set(draft.position);
     this.name.set(draft.name);
+    this.userEditedName = !!draft.name.trim();
     this.description.set(draft.description);
     this.contentId.set(draft.contentId);
     this.challengeId.set(draft.challengeId);

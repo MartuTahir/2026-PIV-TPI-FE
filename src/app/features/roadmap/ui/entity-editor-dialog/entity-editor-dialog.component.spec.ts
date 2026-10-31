@@ -912,6 +912,22 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(component.title()).toBe('Mi nombre editado');
   });
 
+  it('preserves a custom typed name when the challenge catalog arrives after the user edited the title', async () => {
+    await openChallenge({
+      ...CHALLENGE_POOL,
+      THEORETICAL: { status: 'loading', challenges: [] },
+    });
+    component.challengeId.set(CHALLENGE_POOL.THEORETICAL.challenges[0].challengeId);
+    component.onTitleInput('Nombre escrito a mano');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.title()).toBe('Nombre escrito a mano');
+  });
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],

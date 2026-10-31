@@ -174,7 +174,8 @@
               [required]="true"
               [maxlength]="nameMaxLength()"
               [error]="titleFieldError()"
-              [(value)]="title"
+              [value]="title()"
+              (valueChange)="onTitleInput($event)"
             />
             @if (kind() === 'node') {
               <app-help-hint [topic]="help.nodeName" />
