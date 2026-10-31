@@ -1,3 +1,4 @@
+import type { StudentLevel } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { CourseRef } from '../accounting.models';
 import {
   backendItemsToAccountingItems,
@@ -186,9 +187,19 @@ describe('itemsByStatus', () => {
   });
 });
 
+/** Level of a student as Roadmap answers it: the thresholds, not a progress. */
+const LEVEL: StudentLevel = {
+  level: 3,
+  totalXp: 1250,
+  currentLevelXp: 1200,
+  nextLevelXp: 2200,
+  xpToNextLevel: 950,
+  maxLevel: false,
+};
+
 describe('toCourseAccounting', () => {
   it('takes balance, lives and max lives from the account state', () => {
-    const course = toCourseAccounting(COURSE, ACCOUNT, [], 1250);
+    const course = toCourseAccounting(COURSE, ACCOUNT, [], LEVEL);
 
     expect(course.courseId).toBe('c-1');
     expect(course.courseName).toBe('Course');
@@ -198,12 +209,31 @@ describe('toCourseAccounting', () => {
     expect(course.maxLives).toBe(4);
   });
 
-  it('derives the level from the Roadmap XP', () => {
-    const course = toCourseAccounting(COURSE, ACCOUNT, [], 1250);
+  it('takes the level from Roadmap and the bar from its thresholds', () => {
+    const course = toCourseAccounting(COURSE, ACCOUNT, [], LEVEL);
 
     expect(course.totalXp).toBe(1250);
     expect(course.level).toBe(3);
+    // 1250 of a level that spans 1200 to 2200: 50 of 1000.
+    expect(course.currentXp).toBe(50);
+    expect(course.levelXp).toBe(1000);
     expect(course.xpUnavailable).toBeUndefined();
+  });
+
+  it('fills the bar on the last level of the curve, which has no next threshold', () => {
+    const top: StudentLevel = {
+      level: 10,
+      totalXp: 13000,
+      currentLevelXp: 12000,
+      nextLevelXp: null,
+      xpToNextLevel: null,
+      maxLevel: true,
+    };
+
+    const course = toCourseAccounting(COURSE, ACCOUNT, [], top);
+
+    expect(course.currentXp).toBe(1000);
+    expect(course.levelXp).toBe(1000);
   });
 
   it('marks the XP as unavailable when Roadmap did not answer', () => {
@@ -215,7 +245,7 @@ describe('toCourseAccounting', () => {
       COURSE,
       ACCOUNT,
       [instance('a'), instance('e', { status: 'EQUIPPED' }), instance('r', { status: 'RESERVED' })],
-      0,
+      LEVEL,
     );
 
     expect(course.unlockedItems.map(i => i.instanceIds)).toEqual([['a']]);

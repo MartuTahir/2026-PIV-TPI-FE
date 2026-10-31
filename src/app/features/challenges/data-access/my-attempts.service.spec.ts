@@ -2,6 +2,7 @@ import { HttpContext, provideHttpClient, withInterceptors } from '@angular/commo
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { firstValueFrom } from 'rxjs';
 
@@ -88,6 +89,31 @@ describe('MyAttemptsService', () => {
     );
     TestBed.tick();
     http.expectNone(req => req.url.includes('/engine-challenge/attempts/me'));
+  });
+
+  it('asks a context factory for a fresh context on every request', () => {
+    const factory = vi.fn(() => new HttpContext().set(SKIP_ERROR_TOAST, true));
+    const query = signal<MyAttemptsQuery>({
+      page: 0,
+      size: 10,
+      search: '',
+      status: '',
+      type: '',
+    });
+    TestBed.runInInjectionContext(() =>
+      TestBed.inject(MyAttemptsService).resource(() => query(), factory),
+    );
+    TestBed.tick();
+    const first = http.expectOne(req => req.url.startsWith('/api/engine-challenge/attempts/me?'));
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    first.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+
+    query.set({ ...query(), page: 1 });
+    TestBed.tick();
+    const second = http.expectOne(req => req.url.includes('page=1'));
+    expect(second.request.context).not.toBe(first.request.context);
+    expect(second.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    second.flush({ content: [], page: 1, size: 10, totalElements: 0, totalPages: 0 });
   });
 
   it('cancels stale pages when filters change', () => {

@@ -96,6 +96,11 @@
   font-style: italic;
 }
 
+.legend-note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
 .legend-hidden {
   font-style: italic;
 }

@@ -149,8 +149,23 @@ describe('toForumMutationError', () => {
       });
     });
 
-    it('does not treat another 409 as read-only', () => {
-      const error = toForumMutationError(apiError(409, 'conflict'));
+    it('maps 409 conflict to has-posts, the refusal to delete a forum that holds posts', () => {
+      const expected = {
+        kind: 'has-posts',
+        fieldErrors: {},
+        messageKey: 'community.forums.errors.hasPosts',
+      };
+
+      expect(toForumMutationError(apiError(409, 'conflict'))).toEqual(expected);
+      expect(
+        toForumMutationError(
+          httpError(409, { type: 'https://tpi.utn.edu.ar/problems/conflict', status: 409 }),
+        ),
+      ).toEqual(expected);
+    });
+
+    it('does not treat another 409 as read-only or has-posts', () => {
+      const error = toForumMutationError(apiError(409, 'edit-window-expired'));
 
       expect(error.kind).toBe('unknown');
       expect(error.messageKey).toBe('community.forums.errors.unknown');

@@ -656,8 +656,12 @@ export class EconomyInventoryComponent {
     this.focusPopup();
   }
 
-  /** A free slot pressed while an item of the stock is picked receives one unit of it. */
+  /**
+   * A free slot pressed while an item of the stock is picked receives one unit of it. Not while
+   * the page saves: a second save in flight could answer out of order and show an old selection.
+   */
   protected placePicked(row: BagRow, index: number): void {
+    if (this.saving()) return;
     const picked = this.picked();
     if (picked?.from === 'pool') this.equipInto(picked.itemId, { row, index });
   }
