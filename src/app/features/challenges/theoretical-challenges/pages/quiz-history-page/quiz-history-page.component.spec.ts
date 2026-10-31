@@ -1,10 +1,14 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -72,5 +76,70 @@ describe('QuizHistoryPageComponent', () => {
     expect(reload).toHaveBeenCalled();
     context.canWrite.set(false);
     expect(fixture.componentInstance.canRestore()).toBe(false);
+  });
+
+  it('names the editor it came from as the way back, with the course and the way out it had', () => {
+    const cohortId = '80673be8-e9a8-4e93-a833-1228df0cfb4c';
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({
+                courseCohortId: cohortId,
+                origin: 'course',
+                returnUrl: '/courses/course-1',
+              }),
+            },
+          },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: signal(null),
+            canWrite: signal(false),
+            membership: signal(null),
+            loadCohort: vi.fn(),
+          },
+        },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: ChallengesService,
+          useValue: { getChallengeResource: () => ({ value: () => undefined }) },
+        },
+        {
+          provide: ContentCatalogService,
+          useValue: {
+            historyResource: () => ({
+              isLoading: () => false,
+              error: () => null,
+              value: () => [],
+              reload: vi.fn(),
+            }),
+          },
+        },
+      ],
+    });
+    let parent: (() => PageCrumb | null) | undefined;
+    vi.spyOn(TestBed.inject(BreadcrumbService), 'bindParentCrumb').mockImplementation(answer => {
+      parent = answer;
+    });
+    const fixture = TestBed.createComponent(QuizHistoryPageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    const crumb = parent?.();
+    expect(crumb?.label).toBe('Mi cuestionario');
+    const url = new URL(crumb?.path ?? '', 'http://x');
+    expect(url.pathname).toBe('/challenges/theoretical/authoring/challenge-1');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      edit: '1',
+      origin: 'course',
+      courseCohortId: cohortId,
+      returnUrl: '/courses/course-1',
+    });
   });
 });

@@ -8,7 +8,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -21,10 +21,12 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
+import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 
@@ -119,6 +121,8 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizHistoryPageComponent implements OnInit {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   readonly challengeId = input.required<string>();
   readonly courseCohortId = input<string>();
   private readonly catalog = inject(ContentCatalogService);
@@ -141,6 +145,20 @@ export class QuizHistoryPageComponent implements OnInit {
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
   readonly error = signal<string | null>(null);
+
+  constructor() {
+    // The way back is the editor the professor came from, with the course and the way out it had, not
+    // the theory area, which has no screen of its own.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      this.i18n.lang();
+      const context = readChallengeAuthoringContext(this.route.snapshot.queryParamMap);
+      const editor = this.router.createUrlTree(
+        ['/challenges/theoretical/authoring', this.challengeId()],
+        { queryParams: { edit: 1, ...context } },
+      );
+      return { label: this.i18n.t('myQuiz.title'), path: this.router.serializeUrl(editor) };
+    });
+  }
 
   ngOnInit(): void {
     const id = this.courseCohortId();

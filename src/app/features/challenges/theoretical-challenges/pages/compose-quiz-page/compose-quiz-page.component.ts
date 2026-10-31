@@ -372,9 +372,11 @@ export class ComposeQuizPageComponent {
    */
   readonly edit = input<string | undefined>();
   readonly isEditing = computed(() => this.edit() === '1');
-  readonly authoringCohortId = readChallengeAuthoringContext(
+  /** What the entry link carried (course, section, way back): the history link hands it all back. */
+  readonly authoringContext = readChallengeAuthoringContext(
     this.route?.snapshot.queryParamMap ?? null,
-  ).courseCohortId;
+  );
+  readonly authoringCohortId = this.authoringContext.courseCohortId;
   readonly challenge = this.challenges.getChallengeResource(() => this.challengeId()?.trim());
   private readonly authoredChallenges = this.challenges.getCatalogResource(
     () => ({ type: 'THEORETICAL', includeArchived: true, size: 50 }),

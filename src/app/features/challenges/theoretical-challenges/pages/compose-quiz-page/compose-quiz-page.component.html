@@ -179,7 +179,7 @@
                   genericButton
                   variant="secondary"
                   [routerLink]="['/challenges/theoretical/history', challengeId()]"
-                  [queryParams]="{ courseCohortId: authoringCohortId }"
+                  [queryParams]="authoringContext"
                 >
                   {{ 'quizHistory.action' | t }}
                 </a>
