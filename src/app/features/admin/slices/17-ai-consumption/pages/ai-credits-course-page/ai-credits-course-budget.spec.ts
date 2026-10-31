@@ -29,8 +29,8 @@ describe('ADMIN course budget workflow', () => {
   let http: HttpTestingController;
   const allowed = signal(true);
   const toast = { success: vi.fn(), info: vi.fn() };
-  const page = () => fixture.componentInstance;
-  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const page = (): AiCreditsCoursePageComponent => fixture.componentInstance;
+  const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   function step(): void {
     fixture.detectChanges();

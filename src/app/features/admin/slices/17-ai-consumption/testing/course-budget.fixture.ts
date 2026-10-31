@@ -2,7 +2,40 @@
 export const BUDGET_COURSE = '11111111-1111-4111-8111-111111111111';
 export const OTHER_BUDGET_COURSE = '22222222-2222-4222-8222-222222222222';
 
-export function budgetFixture(course = BUDGET_COURSE, total = '10.0000', version = 1) {
+interface WireCreditAmount {
+  credits: string;
+  exact_credits: string;
+}
+
+interface WireCourseBudget {
+  course_cohort_id: string;
+  total_usd: string;
+  allocated_usd: string;
+  available_usd: string;
+  consumed_usd: string;
+  version: number;
+  enforcement: string;
+}
+
+interface WireCourseCreditPool {
+  course_cohort_id: string;
+  unit: string;
+  policy_version: string;
+  version: number;
+  configured: boolean;
+  as_of: string;
+  total: WireCreditAmount;
+  allocated: WireCreditAmount;
+  committed_outside_allocations: WireCreditAmount;
+  available: WireCreditAmount;
+  distributable_credits: string;
+}
+
+export function budgetFixture(
+  course = BUDGET_COURSE,
+  total = '10.0000',
+  version = 1,
+): WireCourseBudget {
   return {
     course_cohort_id: course,
     total_usd: total,
@@ -14,7 +47,7 @@ export function budgetFixture(course = BUDGET_COURSE, total = '10.0000', version
   };
 }
 
-export function poolFixture(course = BUDGET_COURSE, version = 1) {
+export function poolFixture(course = BUDGET_COURSE, version = 1): WireCourseCreditPool {
   return {
     course_cohort_id: course,
     unit: 'CREDITS',
