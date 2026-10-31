@@ -20793,7 +20793,7 @@
     "notFoundDescription": "O desafio não existe ou você não é o criador dele.",
     "duplicatePath": "Já existe um arquivo com esse caminho.",
     "type": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmos com testes automáticos",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + testes",
       "REFACTORING": "Refatoração",
       "TIMED_HACKATHON": "Hackathon cronometrado",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitetura e microsserviços",
@@ -24235,7 +24235,7 @@
       "RETRY_EXHAUSTED": "O ambiente não retornou resultados a tempo. Ficou pendente de revisão."
     },
     "modality": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmo com testes automáticos",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Código base + testes",
       "REFACTORING": "Refatoração",
       "TIMED_HACKATHON": "Hackathon com limite de tempo",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelagem de arquitetura ou microsserviços",

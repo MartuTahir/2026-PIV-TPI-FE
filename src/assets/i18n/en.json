@@ -20900,7 +20900,7 @@
     "notFoundDescription": "The challenge does not exist or you are not its creator.",
     "duplicatePath": "A file with that path already exists.",
     "type": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algorithms with automatic tests",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Base code + tests",
       "REFACTORING": "Refactoring",
       "TIMED_HACKATHON": "Timed hackathon",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
@@ -24342,7 +24342,7 @@
       "RETRY_EXHAUSTED": "The environment did not return results in time. It is pending review."
     },
     "modality": {
-      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algorithm with automatic tests",
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Base code + tests",
       "REFACTORING": "Refactoring",
       "TIMED_HACKATHON": "Hackathon with a time limit",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture or microservices modeling",
