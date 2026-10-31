@@ -6946,6 +6946,23 @@
           "none": "Ainda sem ofertas",
           "deserted": "Ninguém deu lance"
         },
+        "bids": {
+          "title": "Lances",
+          "empty": "Ainda não há lances nesta disputa.",
+          "error": "Não foi possível carregar os lances.",
+          "retry": "Tentar novamente",
+          "student": "Estudante",
+          "amount": "Valor",
+          "placedAt": "Data e hora",
+          "statusHeader": "Status",
+          "status": {
+            "WINNING": "Vencedor",
+            "ACTIVE": "Atual",
+            "REPLACED": "Substituído",
+            "WITHDRAWN": "Retirado",
+            "UNKNOWN": "Sem status"
+          }
+        },
         "base": "Base: {{ amount }}",
         "noBase": "Sem base",
         "increment": "+{{ amount }} por lance",
@@ -7272,6 +7289,7 @@
           "descriptionLabel": "Descrição",
           "descriptionPlaceholder": "Explique brevemente o que este baú oferece...",
           "priceLabel": "Preço em moedas",
+          "pricePlaceholder": "Ex.: 150",
           "showProbabilitiesLabel": "Mostrar probabilidades aos estudantes",
           "showProbabilitiesHint": "Os estudantes poderão ver as probabilidades de cada prêmio antes de abrir o baú.",
           "weightsSectionTitle": "Pesos de raridade",
@@ -7423,6 +7441,7 @@
         "remainingSimple": "Restantes: {{ remaining }}",
         "unlimited": "Compras ilimitadas",
         "insufficientBalance": "Moedas insuficientes (preço: {{ price }}, disponível: {{ balance }})",
+        "lifeNotCredited": "Você tirou {{ name }}, mas não foi possível creditar: você já tem o máximo de vidas.",
         "limitReached": "Você atingiu o limite de compras permitido para este período.",
         "spinning": "Sorteando recompensa...",
         "youWon": "Você ganhou: {{ name }}!",
@@ -11510,6 +11529,8 @@
           "successToast": "O parâmetro {{ key }} foi criado com sucesso.",
           "keyLabel": "Código único",
           "keyHint": "Digite um código que ainda não esteja em uso. Por exemplo, t10.unit.characters_limit.",
+          "keyOrganizationHint": "Digite o que vem depois do prefixo fixo org. Somente sua organização verá este parâmetro.",
+          "keyOrganizationPlaceholder": "ex.: cota_extra",
           "keyPlaceholder": "por exemplo t10.unit.characters_limit",
           "nameLabel": "Nome",
           "nameHint": "Nome legível para o painel",
@@ -11613,6 +11634,7 @@
           "capabilitySearchPlaceholder": "Buscar um ajuste",
           "capabilitySearchEmpty": "Nenhum ajuste corresponde à busca",
           "freeEntryOption": "Criar um ajuste próprio",
+          "freeEntryOrganizationOption": "Criar uma configuração própria da organização",
           "plannedSuffix": "Ainda não disponível",
           "catalogNotReceived": "Ainda não há ajustes desta área na lista. Você pode criar um.",
           "catalogNoDescription": "Ainda não há uma explicação para este ajuste.",
@@ -13217,7 +13239,8 @@
           "addHint": "Insira um ou mais domínios separados por vírgulas.",
           "add": "Adicionar",
           "remove": "Excluir domínio {{ domain }}",
-          "configuredList": "Domínios institucionais configurados"
+          "configuredList": "Domínios institucionais configurados",
+          "unrestricted": "Sem restrição: e-mails de qualquer domínio são aceitos."
         },
         "language": {
           "label": "Idioma padrão",
@@ -13831,6 +13854,44 @@
         "HOLD_NOT_SETTLED": "Não foi possível cobrar a reserva de moedas",
         "EXPIRED": "O pedido expirou",
         "REJECTED": "A reserva de moedas foi rejeitada"
+      }
+    },
+    "history": {
+      "title": "Histórico de compras",
+      "hint": "Quem comprou o quê e quando. Filtre por pessoa ou item para ver quanto gastaram e quantas unidades compraram.",
+      "filters": {
+        "student": "Pessoa",
+        "item": "Item",
+        "sort": "Ordenar por",
+        "allStudents": "Todas as pessoas",
+        "allItems": "Todos os itens",
+        "clear": "Limpar filtros",
+        "optionWithCoins": "{{ label }} · {{ coins }} moedas"
+      },
+      "sort": {
+        "newest": "Mais recentes primeiro",
+        "oldest": "Mais antigas primeiro",
+        "mostCoins": "Mais moedas primeiro",
+        "fewestCoins": "Menos moedas primeiro"
+      },
+      "totals": {
+        "orders": "Compras",
+        "units": "Unidades",
+        "coins": "Moedas gastas"
+      },
+      "columns": {
+        "purchasedAt": "Data e hora",
+        "student": "Pessoa",
+        "item": "Item",
+        "units": "Unidades",
+        "coins": "Moedas"
+      },
+      "chestItem": "Baú: {{ name }}",
+      "empty": "Ainda não há compras neste período.",
+      "noMatch": "Nenhuma compra corresponde aos filtros.",
+      "error": "Não foi possível carregar o histórico de compras.",
+      "pager": {
+        "noun": "compras"
       }
     },
     "footnote": "Os pedidos rejeitados no momento da criação por falta de estoque não são registrados, por isso não aparecem nesta lista."
