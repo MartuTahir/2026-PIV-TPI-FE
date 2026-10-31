@@ -31258,6 +31258,35 @@
         "clearSearch": "Limpar busca",
         "noResultsTitle": "Nenhum resultado",
         "noResultsDescription": "Tente outra busca ou remova os filtros."
+      },
+      "summary": {
+        "totalOne": "1 organização",
+        "total": "{{ count }} organizações",
+        "pendingOne": "1 para revisar",
+        "pending": "{{ count }} para revisar",
+        "clear": "Tudo em ordem"
+      },
+      "attention": {
+        "title": "Para revisar",
+        "viewFor": "Ver detalhes de {{ name }}",
+        "incompleteBranding": {
+          "title": "Marca incompleta",
+          "hint": "Falta o logo ou o nome exibido no login.",
+          "action": "Completar marca",
+          "actionFor": "Completar marca de {{ name }}"
+        },
+        "noDomains": {
+          "title": "Sem domínios de email",
+          "hint": "Aceitam contas e convites de qualquer domínio de email.",
+          "action": "Revisar domínios",
+          "actionFor": "Revisar domínios de {{ name }}"
+        },
+        "suspended": {
+          "title": "Suspensas",
+          "hint": "Seus integrantes não podem entrar até que você as reative.",
+          "action": "Reativar",
+          "actionFor": "Reativar {{ name }}"
+        }
       }
     },
     "permissions": {

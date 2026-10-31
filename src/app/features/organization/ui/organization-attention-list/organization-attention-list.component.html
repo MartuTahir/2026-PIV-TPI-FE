@@ -1,0 +1,84 @@
+<section class="inbox" aria-labelledby="attention-title">
+  <generic-title id="attention-title" [level]="2">
+    {{ 'organization.platform.attention.title' | t }}
+  </generic-title>
+  <div class="groups">
+    @for (group of groups(); track group.kind) {
+      <section class="group" [attr.aria-labelledby]="'attention-' + group.kind">
+        <div class="group-head">
+          <generic-status-icon aria-hidden="true" [tone]="tone(group.kind)" [size]="16" />
+          <generic-title [attr.id]="'attention-' + group.kind" [level]="3">
+            {{ 'organization.platform.attention.' + group.kind + '.title' | t }}
+            <span class="count">{{ group.organizations.length }}</span>
+          </generic-title>
+        </div>
+        <p class="hint">{{ 'organization.platform.attention.' + group.kind + '.hint' | t }}</p>
+        <ul class="rows">
+          @for (organization of group.organizations; track organization.id) {
+            <li class="row">
+              <generic-avatar
+                size="sm"
+                [name]="brandName(organization)"
+                [src]="organization.logoUrl ?? undefined"
+              />
+              <span class="identity">
+                <strong class="name">{{ organization.name }}</strong>
+                <code class="slug">{{ organization.slug }}</code>
+              </span>
+              <span class="actions">
+                @if (editsInPlace(group.kind)) {
+                  <a
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    [routerLink]="['/platform/organizations', organization.id]"
+                    [queryParams]="{ edit: '1' }"
+                    [attr.aria-label]="
+                      'organization.platform.attention.' + group.kind + '.actionFor'
+                        | t: { name: organization.name }
+                    "
+                  >
+                    {{ 'organization.platform.attention.' + group.kind + '.action' | t }}
+                  </a>
+                } @else {
+                  <a
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    [routerLink]="['/platform/organizations', organization.id]"
+                    [attr.aria-label]="
+                      'organization.platform.attention.viewFor' | t: { name: organization.name }
+                    "
+                  >
+                    {{ 'organization.platform.viewDetails' | t }}
+                  </a>
+                }
+                @if (group.kind === 'suspended' && canSuspend()) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="busyId() !== null"
+                    [ariaLabel]="
+                      busyId() === organization.id
+                        ? undefined
+                        : ('organization.platform.attention.suspended.actionFor'
+                          | t: { name: organization.name })
+                    "
+                    (click)="reactivate.emit(organization)"
+                  >
+                    {{
+                      (busyId() === organization.id
+                        ? 'organization.platform.reactivating'
+                        : 'organization.platform.attention.suspended.action'
+                      ) | t
+                    }}
+                  </generic-button>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+</section>

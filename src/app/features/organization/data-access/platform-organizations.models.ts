@@ -27,6 +27,12 @@ export interface PlatformOrganization {
   readonly primaryColor?: string | null;
 }
 
+/** Name the tenant shows at sign-in: its display name when set, otherwise its registered name. */
+export function organizationBrandName(organization: PlatformOrganization): string {
+  const displayName = organization.displayName?.trim() ?? '';
+  return displayName.length > 0 ? displayName : organization.name;
+}
+
 /** Request body for creating an organization and inviting its first administrator. */
 export interface CreatePlatformOrganizationRequest {
   readonly slug: string;

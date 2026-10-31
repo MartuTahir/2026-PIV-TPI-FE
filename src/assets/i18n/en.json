@@ -30693,6 +30693,35 @@
         "clearSearch": "Clear search",
         "noResultsTitle": "No results",
         "noResultsDescription": "Try another search or clear the filters."
+      },
+      "summary": {
+        "totalOne": "1 organization",
+        "total": "{{ count }} organizations",
+        "pendingOne": "1 to review",
+        "pending": "{{ count }} to review",
+        "clear": "All in order"
+      },
+      "attention": {
+        "title": "To review",
+        "viewFor": "View details of {{ name }}",
+        "incompleteBranding": {
+          "title": "Incomplete branding",
+          "hint": "They are missing the logo or the name shown at sign-in.",
+          "action": "Complete branding",
+          "actionFor": "Complete branding of {{ name }}"
+        },
+        "noDomains": {
+          "title": "No email domains",
+          "hint": "They accept accounts and invitations from any email domain.",
+          "action": "Review domains",
+          "actionFor": "Review domains of {{ name }}"
+        },
+        "suspended": {
+          "title": "Suspended",
+          "hint": "Their members cannot sign in until you reactivate them.",
+          "action": "Reactivate",
+          "actionFor": "Reactivate {{ name }}"
+        }
       }
     },
     "permissions": {

@@ -46,6 +46,7 @@ describe('PlatformHomePageComponent', () => {
   const createPermission = signal(false);
   const suspendPermission = signal(false);
   const suspend = vi.fn(() => of(undefined));
+  const reactivate = vi.fn(() => of(undefined));
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 
   beforeEach(() => {
@@ -58,6 +59,7 @@ describe('PlatformHomePageComponent', () => {
     createPermission.set(false);
     suspendPermission.set(false);
     suspend.mockClear();
+    reactivate.mockClear();
     toast.success.mockClear();
     globalThis.localStorage?.clear();
 
@@ -83,7 +85,7 @@ describe('PlatformHomePageComponent', () => {
         },
         {
           provide: PlatformOrganizationsService,
-          useValue: { all: vi.fn(() => resource), suspend },
+          useValue: { all: vi.fn(() => resource), suspend, reactivate },
         },
         { provide: ToastService, useValue: toast },
         { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
@@ -207,6 +209,62 @@ describe('PlatformHomePageComponent', () => {
     retry?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
 
+    expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('summarizes the directory and lists what needs a look above the table', () => {
+    createPermission.set(true);
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const inbox = root.querySelector('section.inbox');
+
+    expect(root.querySelector('generic-subtitle')?.textContent).toContain('1 organización');
+    expect(root.querySelector('generic-subtitle')?.textContent).toContain('1 para revisar');
+    expect(inbox?.querySelector('[role="heading"][aria-level="2"]')?.textContent).toContain(
+      'Para revisar',
+    );
+    expect(inbox?.textContent).toContain('Marca incompleta');
+    expect(inbox?.textContent).toContain('Engineering');
+    const action = inbox?.querySelector('a[href="/platform/organizations/org-1?edit=1"]');
+    expect(action?.getAttribute('aria-label')).toBe('Completar marca de Engineering');
+  });
+
+  it('says everything is in order and hides the review list when nothing is pending', () => {
+    resource.value.set({
+      ...samplePage,
+      items: [
+        {
+          ...samplePage.items[0],
+          displayName: 'Engineering School',
+          logoUrl: 'https://example.edu/logo.png',
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('generic-subtitle')?.textContent).toContain('Todo en orden');
+    expect(root.querySelector('section.inbox')).toBeNull();
+  });
+
+  it('reactivates a suspended organization straight from the review list', () => {
+    suspendPermission.set(true);
+    resource.value.set({
+      ...samplePage,
+      items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector(
+      'section.inbox generic-button',
+    );
+
+    button?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
+    expect(reactivate).toHaveBeenCalledWith('org-1');
     expect(resource.reload).toHaveBeenCalledOnce();
   });
 });

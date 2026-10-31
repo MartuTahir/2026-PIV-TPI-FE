@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink } from '@angular/router';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -28,13 +29,16 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { latched } from '../../data-access/latched-permission';
+import { attentionGroups } from '../../data-access/organization-attention';
 import { platformOrganizationErrorKind } from '../../data-access/platform-organizations.errors';
 import {
   PlatformOrganization,
   PlatformOrganizationStatus,
+  organizationBrandName,
 } from '../../data-access/platform-organizations.models';
 import { isIncomplete } from '../../data-access/read-all-items';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
+import { OrganizationAttentionListComponent } from '../../ui/organization-attention-list/organization-attention-list.component';
 
 /** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
 const PAGE_SIZE = 10;
@@ -44,6 +48,7 @@ const PAGE_SIZE = 10;
   selector: 'app-platform-home-page',
   standalone: true,
   imports: [
+    GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -57,6 +62,7 @@ const PAGE_SIZE = 10;
     GenericTable,
     GenericTableCell,
     LocalDateTimePipe,
+    OrganizationAttentionListComponent,
     PageComponent,
     RouterLink,
     TPipe,
@@ -94,6 +100,32 @@ export class PlatformHomePageComponent {
       total: this.page.value()?.totalElements ?? 0,
     }),
   );
+  /** Organizations that need a look, from the list fields alone; it ignores the table's search and filters. */
+  protected readonly attention = computed(() => attentionGroups(this.items()));
+  /** Page subtitle: how many organizations exist and how many need a look. */
+  protected readonly summary = computed(() => {
+    const total = this.items().length;
+    if (total === 0) return undefined;
+    const pending = new Set(
+      this.attention().flatMap(group => group.organizations.map(organization => organization.id)),
+    ).size;
+    const totalText = this.i18n.t(
+      total === 1
+        ? 'organization.platform.summary.totalOne'
+        : 'organization.platform.summary.total',
+      { count: total },
+    );
+    const pendingText =
+      pending === 0
+        ? this.i18n.t('organization.platform.summary.clear')
+        : this.i18n.t(
+            pending === 1
+              ? 'organization.platform.summary.pendingOne'
+              : 'organization.platform.summary.pending',
+            { count: pending },
+          );
+    return totalText + ' · ' + pendingText;
+  });
   protected readonly query = signal('');
   protected readonly statusFilter = signal<string[]>([]);
   protected readonly statusOptions = computed<GenericFilterChipOption[]>(() => [
@@ -150,6 +182,8 @@ export class PlatformHomePageComponent {
     const id = row['id'];
     return this.items().find(organization => organization.id === id) ?? null;
   }
+
+  protected readonly brandName = organizationBrandName;
 
   protected menuItems(organization: PlatformOrganization): GenericMenuItem[] {
     const items: GenericMenuItem[] = [

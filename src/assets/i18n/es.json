@@ -30693,6 +30693,35 @@
         "clearSearch": "Limpiar búsqueda",
         "noResultsTitle": "Ningún resultado",
         "noResultsDescription": "Probá con otra búsqueda o quitá los filtros."
+      },
+      "summary": {
+        "totalOne": "1 organización",
+        "total": "{{ count }} organizaciones",
+        "pendingOne": "1 para revisar",
+        "pending": "{{ count }} para revisar",
+        "clear": "Todo en orden"
+      },
+      "attention": {
+        "title": "Para revisar",
+        "viewFor": "Ver detalles de {{ name }}",
+        "incompleteBranding": {
+          "title": "Marca incompleta",
+          "hint": "Les falta el logo o el nombre que se muestra en el login.",
+          "action": "Completar marca",
+          "actionFor": "Completar marca de {{ name }}"
+        },
+        "noDomains": {
+          "title": "Sin dominios de email",
+          "hint": "Aceptan cuentas e invitaciones de cualquier dominio de email.",
+          "action": "Revisar dominios",
+          "actionFor": "Revisar dominios de {{ name }}"
+        },
+        "suspended": {
+          "title": "Suspendidas",
+          "hint": "Sus integrantes no pueden ingresar hasta que las reactives.",
+          "action": "Reactivar",
+          "actionFor": "Reactivar {{ name }}"
+        }
       }
     },
     "permissions": {
