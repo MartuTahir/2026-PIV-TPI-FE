@@ -16,7 +16,6 @@ import {
   GenericItemIcon,
   GenericPagination,
   GenericSkeleton,
-  GenericSpinner,
   ItemIconVariant,
   ItemKind,
   Tone,
@@ -80,7 +79,6 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
     GenericItemIcon,
     GenericPagination,
     GenericSkeleton,
-    GenericSpinner,
     MarketHeaderComponent,
     TPipe,
   ],
@@ -144,6 +142,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
             <app-chest-roulette
               [prizes]="chest.prizes"
               [round]="round()"
+              [waiting]="purchasing() || tracking()"
               (stopped)="onRouletteStopped($event)"
             />
 
@@ -158,7 +157,14 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                       [size]="32"
                     />
                     <span class="won-text">
-                      {{ 'marketplace.chests.student.youWon' | t: { name: prize.rewardName } }}
+                      @if (lifeNotCredited()) {
+                        {{
+                          'marketplace.chests.student.lifeNotCredited'
+                            | t: { name: prize.rewardName }
+                        }}
+                      } @else {
+                        {{ 'marketplace.chests.student.youWon' | t: { name: prize.rewardName } }}
+                      }
                     </span>
                   </div>
                 } @else if (confirmedPendingPrize()) {
@@ -176,11 +182,11 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                       {{ 'marketplace.chests.student.retryLoadPrize' | t }}
                     </generic-button>
                   </div>
-                } @else if (spinning() || tracking() || purchasing()) {
-                  <div class="spinning-state">
-                    <generic-spinner size="sm" />
-                    <span class="muted">{{ 'marketplace.chests.student.spinning' | t }}</span>
-                  </div>
+                } @else if (isBusy()) {
+                  <!-- The roulette is the feedback; without motion this text stands in for it. -->
+                  <span class="muted busy-text" aria-hidden="true">
+                    {{ 'marketplace.chests.student.spinning' | t }}
+                  </span>
                 } @else if (!hasEnoughBalance()) {
                   <span class="muted error-text">
                     {{
@@ -318,6 +324,12 @@ export class CourseChestsStudentPageComponent {
   readonly spinning = signal(false);
   readonly round = signal<ChestSpinRound | null>(null);
   readonly wonPrize = signal<OrderChestReward | null>(null);
+  /** The student had every life when the chest was opened: a life prize cannot be credited. */
+  private readonly livesFullAtOpen = signal(false);
+  /** The drawn life was lost to the lives cap (`LIFE_PRIZE_AT_CAP`), so it is not a win. */
+  readonly lifeNotCredited = computed(
+    () => this.wonPrize()?.itemType === 'LIFE' && this.livesFullAtOpen(),
+  );
   readonly confirmedPendingPrize = signal<string | null>(null);
   readonly announcement = signal('');
 
@@ -377,6 +389,9 @@ export class CourseChestsStudentPageComponent {
     this.purchasing.set(true);
     this.wonPrize.set(null);
     this.confirmedPendingPrize.set(null);
+    this.announcement.set(this.i18n.t('marketplace.chests.student.spinning'));
+    const account = this.headerData.accountOf(this.courseId());
+    this.livesFullAtOpen.set(!!account && account.currentLives >= account.maxLives);
 
     const idempotencyKey = this.purchaseKeys.get(chest.chestId) ?? generateUuidV4();
     this.purchaseKeys.set(chest.chestId, idempotencyKey);
@@ -495,10 +510,12 @@ export class CourseChestsStudentPageComponent {
     const prizeName = prize.rewardName ?? ('name' in prize ? prize.name : '');
     const rarityLabel = this.i18n.t(`marketplace.chests.rarity.${prize.rarity}`);
     this.announcement.set(
-      this.i18n.t('marketplace.chests.student.announcementWon', {
-        name: prizeName,
-        rarity: rarityLabel,
-      }),
+      this.lifeNotCredited()
+        ? this.i18n.t('marketplace.chests.student.lifeNotCredited', { name: prizeName })
+        : this.i18n.t('marketplace.chests.student.announcementWon', {
+            name: prizeName,
+            rarity: rarityLabel,
+          }),
     );
 
     this.headerData.reloadAccount();

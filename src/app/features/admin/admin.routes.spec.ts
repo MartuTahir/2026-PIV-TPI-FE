@@ -415,7 +415,7 @@ describe('ADMIN_ROUTES', () => {
     // llm-service asks the human ADMIN role on templates, whatever the pack holds.
     for (const path of ['llm/golden-set/rubric-templates']) {
       it(`sends a GESTOR holding the calibration codes away from "${path}"`, () => {
-        signInWithPermissions(['GESTOR'], ['llm.calibrations.read', 'llm.rubric.read']);
+        signInWithPermissions(['GESTOR'], ['llm.calibrations.read', 'llm.rubric-template.read']);
 
         const [result] = runCanMatch(path);
 

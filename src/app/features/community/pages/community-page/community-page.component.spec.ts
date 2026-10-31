@@ -21,8 +21,11 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { CommunityFeedStore } from '../../data-access/community-feed.store';
+import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
 import { FeedCard } from '../../data-access/feed-view';
 import { CommunityDiscoveryComponent } from '../../ui/community-discovery/community-discovery.component';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
@@ -38,6 +41,7 @@ describe('CommunityPageComponent', () => {
   let component: CommunityPageComponent;
   let fixture: ComponentFixture<CommunityPageComponent>;
   let store: CommunityStore;
+  let cohortLoader: { retry: ReturnType<typeof vi.fn> };
   let router: Router;
   let communityService: {
     getCommunity: ReturnType<typeof vi.fn>;
@@ -149,6 +153,7 @@ describe('CommunityPageComponent', () => {
 
   beforeEach(async () => {
     pendingReportsTotal = 0;
+    cohortLoader = { retry: vi.fn() };
     communityService = {
       getCommunity: vi.fn().mockReturnValue(of(mockCommunity)),
       getMe: vi.fn().mockReturnValue(of(mockMe)),
@@ -185,6 +190,7 @@ describe('CommunityPageComponent', () => {
       providers: [
         CommunityStore,
         { provide: CommunityService, useValue: communityService },
+        { provide: CommunityCohortLoader, useValue: cohortLoader },
         // The question editor drawer hosts the editor page, which reads the person's attempts.
         {
           provide: MyAttemptsService,
@@ -1069,7 +1075,7 @@ describe('CommunityPageComponent', () => {
       expect(drawerEditor()).toBeNull();
     });
 
-    it('closes after publishing and stays on the forum feed', () => {
+    it('closes after publishing without navigating', () => {
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       communityService.createPost.mockReturnValue(
         of({ id: 'post-9', forumId: 'f-1', postType: 'QUESTION' }),
@@ -1087,9 +1093,7 @@ describe('CommunityPageComponent', () => {
       fixture.detectChanges();
 
       expect(drawerEditor()).toBeNull();
-      expect(navigate).toHaveBeenCalledWith(['/courses', mockCohortId, 'community'], {
-        queryParams: { foro: 'f-1' },
-      });
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 
@@ -1202,7 +1206,7 @@ describe('CommunityPageComponent', () => {
       expect(root.querySelector('app-community-forum-selector')).toBeNull();
 
       error!.querySelector<HTMLButtonElement>('button')!.click();
-      expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
+      expect(cohortLoader.retry).toHaveBeenCalledWith(mockCohortId, 'f-1');
     });
 
     it('lets a teacher create the first forum from the empty state', () => {
@@ -1236,41 +1240,6 @@ describe('CommunityPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.composer')).toBeNull();
       expect(root.querySelector('aside.community-aside .about-body button')).toBeNull();
-    });
-
-    it('invokes loadCohortData and clears the error on retry', () => {
-      store.setError('community.errorState');
-      fixture.detectChanges();
-
-      component.retry();
-
-      expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
-      expect(store.error()).toBeNull();
-    });
-
-    it('sends a retry answered with a 403 ApiError to the access-denied page', () => {
-      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-      communityService.loadCohortData.mockReturnValue(
-        throwError(
-          () =>
-            new ApiError(
-              {
-                type: 'about:blank',
-                title: 'Forbidden',
-                status: 403,
-                detail: '',
-                instance: '',
-                requestId: 'r-1',
-              },
-              'access-denied',
-            ),
-        ),
-      );
-
-      component.retry();
-
-      expect(navSpy).toHaveBeenCalledWith(['/courses', mockCohortId, 'community', 'access-denied']);
-      expect(store.error()).toBeNull();
     });
 
     it('navigates to the resolution editor when onPublishResolution is invoked', () => {
@@ -1554,13 +1523,34 @@ describe('CommunityPageComponent', () => {
       expect(root().querySelector('app-community-feed')).toBeNull();
     });
 
-    it('reloads the discovery sections after a publish, since the list is not requested there', async () => {
+    it('reloads only the discovery sections in discovery mode', async () => {
       await open('/?foro=f-1');
-      const reloadAll = vi.spyOn(component.discovery, 'reloadAll');
+      const feedStore = fixture.debugElement.injector.get(CommunityFeedStore);
+      const discoveryStore = fixture.debugElement.injector.get(CommunityDiscoveryStore);
+      const reloadAll = vi.spyOn(discoveryStore, 'reloadAll');
+      const reload = vi.spyOn(feedStore, 'reload');
 
       component.onQuestionPublished();
 
-      expect(reloadAll).toHaveBeenCalled();
+      expect(reloadAll).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('reloads only the list after publishing in list mode', async () => {
+      await open('/?tab=recent&browse=1&foro=f1');
+      const feedStore = fixture.debugElement.injector.get(CommunityFeedStore);
+      const discoveryStore = fixture.debugElement.injector.get(CommunityDiscoveryStore);
+      const reload = vi.spyOn(feedStore, 'reload');
+      const reloadAll = vi.spyOn(discoveryStore, 'reloadAll');
+      const navigate = vi.spyOn(router, 'navigate');
+      const url = router.url;
+
+      component.onQuestionPublished();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(reloadAll).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(router.url).toBe(url);
     });
 
     it.each(['/?foro=f-1&q=jpa', '/?foro=f-1&tag=java', '/?foro=f-1&tab=unanswered'])(

@@ -11,7 +11,7 @@ import {
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -45,6 +45,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
+  canManageParticipantHierarchically,
   CohortParticipant,
   CohortParticipantRole,
   getParticipantDisplayName,
@@ -125,6 +126,13 @@ function safeResourceContent<T>(
  * last connection sorting, pagination, and role/group assignment modal workflows.
  * Consumes exclusively the official participants endpoint (GET /participants).
  */
+interface BulkMutationResult {
+  id: string;
+  userKey?: string;
+  success: boolean;
+  error?: unknown;
+}
+
 @Component({
   selector: 'app-cohort-participants-page',
   standalone: true,
@@ -143,6 +151,7 @@ function safeResourceContent<T>(
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
+
     GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
@@ -385,12 +394,18 @@ export class CohortParticipantsPageComponent {
     ];
   });
 
+  /** Selected participant IDs for bulk actions. */
+  readonly selectedParticipantIds = signal<string[]>([]);
+
   /**
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
   readonly participantsResource = this.participantsService.getCohortParticipantsResource(
-    () => this.effectiveCohortId(),
+    () => {
+      this.contextFacade.participantsRefreshTrigger();
+      return this.effectiveCohortId();
+    },
     undefined,
     undefined,
     undefined,
@@ -723,11 +738,13 @@ export class CohortParticipantsPageComponent {
   });
 
   onSearchChange(term: string): void {
+    this.selectedParticipantIds.set([]);
     this.searchTerm.set(term);
     this.page.set(0);
   }
 
   selectSort(option: string): void {
+    this.selectedParticipantIds.set([]);
     if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
       this.sortBy.set(option);
       this.sortKey.set('lastConnection');
@@ -741,6 +758,7 @@ export class CohortParticipantsPageComponent {
   }
 
   onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
+    this.selectedParticipantIds.set([]);
     this.sortKey.set(event.key);
     this.sortDir.set(event.dir);
     if (event.key === 'lastConnection') {
@@ -752,21 +770,25 @@ export class CohortParticipantsPageComponent {
   }
 
   selectRole(role: string): void {
+    this.selectedParticipantIds.set([]);
     this.roleFilter.set(role);
     this.page.set(0);
   }
 
   selectGroup(group: string): void {
+    this.selectedParticipantIds.set([]);
     this.groupFilter.set(group);
     this.page.set(0);
   }
 
   selectStatus(status: string): void {
+    this.selectedParticipantIds.set([]);
     this.statusFilter.set(status);
     this.page.set(0);
   }
 
   clearAllFilters(): void {
+    this.selectedParticipantIds.set([]);
     this.roleFilter.set('');
     this.groupFilter.set('');
     this.statusFilter.set('');
@@ -865,6 +887,7 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.participantsResource.reload();
+        this.contextFacade.notifyParticipantsChanged();
         this.toast.success(this.i18n.t('courses.participants.toasts.withdrawn'));
       },
       error: (err: unknown) => {
@@ -936,6 +959,7 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.participantsResource.reload();
+        this.contextFacade.notifyParticipantsChanged();
         this.toast.success(this.i18n.t('courses.participants.toasts.reactivated'));
       },
       error: (error: unknown) => {
@@ -955,6 +979,7 @@ export class CohortParticipantsPageComponent {
   }
 
   onPageChange(newPage: number): void {
+    this.selectedParticipantIds.set([]);
     this.page.set(newPage);
   }
 
@@ -968,14 +993,35 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
-    const targetKey = participant.id;
-    const userKey = participant.userId;
+    const canManage = (p: CohortParticipant): boolean =>
+      canManageParticipantHierarchically(this.currentUserRole(), this.currentUserId(), p);
+
+    const isBulk =
+      this.selectedParticipantIds().includes(participant.id) &&
+      this.selectedParticipantIds().length > 1;
+    const all = this.combinedParticipants();
+    const targets: CohortParticipant[] = isBulk
+      ? all.filter(
+          p =>
+            this.selectedParticipantIds().includes(p.id) &&
+            !isParticipantInactive(p.status) &&
+            canManage(p),
+        )
+      : canManage(participant)
+        ? [participant]
+        : [];
+
+    if (targets.length === 0) {
+      return;
+    }
 
     this.localRoleOverrides.update(map => {
       const next = new Map(map);
-      next.set(targetKey, newRole);
-      if (userKey) {
-        next.set(userKey, newRole);
+      for (const t of targets) {
+        next.set(t.id, newRole);
+        if (t.userId) {
+          next.set(t.userId, newRole);
+        }
       }
       return next;
     });
@@ -983,34 +1029,52 @@ export class CohortParticipantsPageComponent {
     if (newRole !== 'STUDENT') {
       this.localGroupOverrides.update(map => {
         const next = new Map(map);
-        next.delete(targetKey);
-        if (userKey) {
-          next.delete(userKey);
+        for (const t of targets) {
+          next.delete(t.id);
+          if (t.userId) {
+            next.delete(t.userId);
+          }
         }
         return next;
       });
     }
 
-    this.participantsService
-      .changeParticipantRole(cohortId, participant.id, { newRole })
-      .subscribe({
-        next: () => {
-          this.participantsResource.reload();
-          this.toast.success(this.i18n.t('courses.participants.toasts.roleUpdated'));
-        },
-        error: (error: unknown) => {
+    const requests: Observable<BulkMutationResult>[] = targets.map(t =>
+      this.participantsService.changeParticipantRole(cohortId, t.id, { newRole }).pipe(
+        map((): BulkMutationResult => ({ id: t.id, userKey: t.userId, success: true })),
+        catchError((err: unknown) =>
+          of<BulkMutationResult>({ id: t.id, userKey: t.userId, success: false, error: err }),
+        ),
+      ),
+    );
+
+    forkJoin(requests).subscribe({
+      next: (results: BulkMutationResult[]) => {
+        const failed = results.filter(r => !r.success);
+        if (failed.length > 0) {
           this.localRoleOverrides.update(map => {
             const next = new Map(map);
-            next.delete(targetKey);
-            if (userKey) {
-              next.delete(userKey);
+            for (const f of failed) {
+              next.delete(f.id);
+              if (f.userKey) {
+                next.delete(f.userKey);
+              }
             }
             return next;
           });
-          // A one-off action: one toast of the page.
-          this.toast.error(actionErrorMessage(error, this.i18n));
-        },
-      });
+        }
+        this.participantsResource.reload();
+        if (failed.length === 0) {
+          this.toast.success(this.i18n.t('courses.participants.toasts.roleUpdated'));
+        } else {
+          const fallback = this.i18n.t('courses.participants.errors.role');
+          const message = failed[0]?.error
+            ? userErrorMessage(failed[0].error, this.i18n, fallback)
+            : fallback;
+          this.toast.error(message);
+        }
+      },
+    });
   }
 
   onToggleParticipantGroup(event: {
@@ -1024,32 +1088,26 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
-    const targetKey = participant.id;
-    const userKey = participant.userId;
+    const isBulk =
+      this.selectedParticipantIds().includes(participant.id) &&
+      this.selectedParticipantIds().length > 1;
+    const all = this.combinedParticipants();
+    const candidateTargets: CohortParticipant[] = isBulk
+      ? all.filter(
+          p =>
+            this.selectedParticipantIds().includes(p.id) &&
+            p.role === 'STUDENT' &&
+            !isParticipantInactive(p.status),
+        )
+      : [participant];
 
-    // Current groups list
-    const currentGroups = participant.groups ?? [];
-    const nextGroups = selected
-      ? [...currentGroups.filter(g => g.id !== group.id), group]
-      : currentGroups.filter(g => g.id !== group.id);
-
-    // Optimistic local override
-    this.localGroupOverrides.update(map => {
-      const next = new Map(map);
-      next.set(targetKey, nextGroups);
-      if (userKey) {
-        next.set(userKey, nextGroups);
-      }
-      return next;
+    const targets = candidateTargets.filter(p => {
+      const isInGroup = (p.groups ?? []).some(g => g.id === group.id);
+      return selected ? !isInGroup : isInGroup;
     });
 
-    const mutation$ = selected
-      ? this.cohortGroupsService.addStudentToGroup(cohortId, participant.id, group.id)
-      : this.cohortGroupsService.removeStudentFromGroup(cohortId, participant.id, group.id);
-
-    mutation$.subscribe({
-      next: () => {
-        this.participantsResource.reload();
+    if (targets.length === 0) {
+      if (isBulk) {
         this.toast.success(
           this.i18n.t(
             selected
@@ -1058,19 +1116,75 @@ export class CohortParticipantsPageComponent {
             { group: group.name },
           ),
         );
-      },
-      error: (error: unknown) => {
-        // Revert optimistic override
-        this.localGroupOverrides.update(map => {
-          const next = new Map(map);
-          next.set(targetKey, currentGroups);
-          if (userKey) {
-            next.set(userKey, currentGroups);
-          }
-          return next;
-        });
-        // A one-off action: one toast of the page.
-        this.toast.error(actionErrorMessage(error, this.i18n));
+      }
+      return;
+    }
+
+    const previousGroupsMap = new Map<string, CohortGroup[]>();
+    for (const t of targets) {
+      previousGroupsMap.set(t.id, t.groups ?? []);
+    }
+
+    this.localGroupOverrides.update(map => {
+      const next = new Map(map);
+      for (const t of targets) {
+        const currentGroups = t.groups ?? [];
+        const nextGroups = selected
+          ? [...currentGroups.filter(g => g.id !== group.id), group]
+          : currentGroups.filter(g => g.id !== group.id);
+        next.set(t.id, nextGroups);
+        if (t.userId) {
+          next.set(t.userId, nextGroups);
+        }
+      }
+      return next;
+    });
+
+    const requests: Observable<BulkMutationResult>[] = targets.map(t =>
+      (selected
+        ? this.cohortGroupsService.addStudentToGroup(cohortId, t.id, group.id)
+        : this.cohortGroupsService.removeStudentFromGroup(cohortId, t.id, group.id)
+      ).pipe(
+        map((): BulkMutationResult => ({ id: t.id, userKey: t.userId, success: true })),
+        catchError((err: unknown) =>
+          of<BulkMutationResult>({ id: t.id, userKey: t.userId, success: false, error: err }),
+        ),
+      ),
+    );
+
+    forkJoin(requests).subscribe({
+      next: (results: BulkMutationResult[]) => {
+        const failed = results.filter(r => !r.success);
+        if (failed.length > 0) {
+          this.localGroupOverrides.update(map => {
+            const next = new Map(map);
+            for (const f of failed) {
+              const prev = previousGroupsMap.get(f.id) ?? [];
+              next.set(f.id, prev);
+              if (f.userKey) {
+                next.set(f.userKey, prev);
+              }
+            }
+            return next;
+          });
+        }
+        this.participantsResource.reload();
+        if (failed.length === 0) {
+          this.toast.success(
+            this.i18n.t(
+              selected
+                ? 'courses.participants.toasts.groupAdded'
+                : 'courses.participants.toasts.groupRemoved',
+              { group: group.name },
+            ),
+          );
+        } else {
+          const fallback = this.i18n.t('courses.participants.errors.group');
+          const message = failed[0]?.error
+            ? userErrorMessage(failed[0].error, this.i18n, fallback)
+            : fallback;
+          this.toast.error(message);
+        }
       },
     });
   }
@@ -1273,5 +1387,13 @@ export class CohortParticipantsPageComponent {
     if (outcome.channel === 'CSV' || outcome.result.addedCount > 0) {
       this.participantsResource.reload();
     }
+  }
+
+  onSelectionChange(ids: string[]): void {
+    this.selectedParticipantIds.set(ids);
+  }
+
+  clearSelection(): void {
+    this.selectedParticipantIds.set([]);
   }
 }

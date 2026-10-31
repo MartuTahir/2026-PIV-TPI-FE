@@ -76,7 +76,7 @@ describe('GoldenSetRunsPanelComponent', () => {
     expect(panel.link(panel.used()[0])).toEqual([
       '/courses',
       'c1',
-      'settings',
+      'ai-consumption',
       'calibration',
       'runs',
       'a',

@@ -49,7 +49,7 @@ describe('StudentAuctionCardComponent', () => {
   });
 
   it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
-    const lotIcon = (): [string, number, string] => {
+    const lotIcon = (): [string, number | undefined, string] => {
       const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
         .componentInstance as GenericItemIcon;
       return [icon.kind(), icon.tier(), icon.variant()];

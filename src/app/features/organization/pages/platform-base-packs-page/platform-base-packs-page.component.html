@@ -1,6 +1,10 @@
 <app-page
-  [title]="'organization.basePacks.title' | t"
-  [subtitle]="'organization.basePacks.subtitle' | t"
+  [title]="
+    (showHistory() ? 'organization.basePacks.history.title' : 'organization.basePacks.title') | t
+  "
+  [backLink]="showHistory() ? [] : undefined"
+  [backQueryParams]="{ view: null }"
+  [backLabel]="showHistory() ? ('organization.basePacks.title' | t) : undefined"
 >
   @if (!canRead()) {
     <generic-empty-state
@@ -17,152 +21,167 @@
       </generic-button>
     </generic-empty-state>
   } @else if (!packs.hasValue() || !catalogue.hasValue()) {
-    <div class="loading" aria-busy="true">
+    <div class="loading" role="status" aria-busy="true">
       <generic-skeleton variant="text" />
       <generic-skeleton variant="card" />
     </div>
-  } @else {
-    <generic-callout tone="info" [title]="'organization.basePacks.scopeTitle' | t">
-      {{ 'organization.basePacks.scopeDescription' | t }}
-    </generic-callout>
-    @if (mutationSuccess(); as successKey) {
-      <generic-callout tone="success" [title]="'organization.permissions.actionComplete' | t">
-        {{ successKey | t }}
-      </generic-callout>
-    }
-    @if (mutationError(); as errorKey) {
-      <generic-callout tone="danger" [title]="'organization.permissions.actionFailed' | t">
-        {{ errorKey | t }}
-      </generic-callout>
-    }
-
-    <div class="toolbar">
-      <generic-select
-        [label]="'organization.basePacks.packLabel' | t"
-        [options]="packOptions()"
-        [value]="selectedKey()"
-        (valueChange)="choosePack($event)"
-      />
-      <generic-badge tone="neutral">{{ permissionCount() }}</generic-badge>
-    </div>
-
-    @if (canManage()) {
-      <generic-card>
-        <div class="add-row">
-          <generic-select
-            [label]="'organization.basePacks.addLabel' | t"
-            [placeholder]="'organization.basePacks.addPlaceholder' | t"
-            [options]="addOptions()"
-            [value]="codeToAdd()"
-            (valueChange)="chooseCodeToAdd($event)"
+  } @else if (showHistory()) {
+    <section class="screen">
+      @if (history.error()) {
+        <generic-callout tone="danger" [title]="'organization.basePacks.history.loadError' | t" />
+      } @else if (!history.hasValue()) {
+        <generic-skeleton variant="text" />
+      } @else {
+        <div class="toolbar" role="search">
+          <generic-search-field
+            class="toolbar-search"
+            [label]="'organization.platform.filters.search' | t"
+            [placeholder]="'organization.basePacks.history.search' | t"
+            [clearLabel]="'organization.platform.filters.clearSearch' | t"
+            [(value)]="historyQuery"
           />
-          <generic-button
-            variant="primary"
-            [disabled]="!codeToAdd() || saving()"
-            (click)="askAdd()"
-          >
-            {{ 'organization.basePacks.addAction' | t }}
-          </generic-button>
+          <generic-filter-chips
+            class="toolbar-filter"
+            [label]="'organization.basePacks.history.columns.action' | t"
+            [multiple]="true"
+            [options]="actionOptions()"
+            [value]="historyAction()"
+            (valueChange)="historyAction.set($event)"
+          />
+          <generic-filter-chips
+            class="toolbar-filter"
+            [label]="'organization.basePacks.history.columns.pack' | t"
+            [multiple]="true"
+            [options]="historyPackOptions()"
+            [value]="historyPack()"
+            (valueChange)="historyPack.set($event)"
+          />
         </div>
-      </generic-card>
-    }
 
-    @if (groups().length === 0) {
-      <generic-empty-state
-        [title]="'organization.basePacks.emptyTitle' | t"
-        [description]="'organization.basePacks.emptyDescription' | t"
-      />
-    } @else {
-      <div class="groups">
-        @for (group of groups(); track group.key) {
-          <generic-card>
-            <section class="group" [attr.aria-label]="group.label">
-              <h2>{{ group.label }}</h2>
-              <ul class="permission-list">
-                @for (item of group.items; track item.code) {
-                  <li>
-                    <div class="permission-copy">
-                      <span>{{ item.label }}</span>
-                      @if (item.description) {
-                        <p>{{ item.description }}</p>
-                      }
-                      <code>{{ item.code }}</code>
-                    </div>
-                    @if (canManage()) {
-                      @if (item.locked) {
-                        <generic-badge tone="neutral">
-                          {{ 'organization.basePacks.locked' | t }}
-                        </generic-badge>
-                      } @else {
-                        <generic-button
-                          variant="ghost"
-                          size="sm"
-                          [disabled]="saving()"
-                          [attr.aria-label]="
-                            'organization.basePacks.removeAria' | t: { permission: item.label }
-                          "
-                          (click)="askRemove(item)"
-                        >
-                          {{ 'organization.basePacks.removeAction' | t }}
-                        </generic-button>
-                      }
-                    }
-                  </li>
-                }
-              </ul>
-            </section>
-          </generic-card>
-        }
-      </div>
-    }
-
-    <generic-card>
-      <section class="history" aria-labelledby="base-pack-history-title">
-        <h2 id="base-pack-history-title">{{ 'organization.basePacks.history.title' | t }}</h2>
-        @if (history.error()) {
-          <p>{{ 'organization.basePacks.history.loadError' | t }}</p>
-        } @else if (!history.hasValue()) {
-          <generic-skeleton variant="text" />
-        } @else if ((history.value() ?? []).length === 0) {
-          <p>{{ 'organization.basePacks.history.empty' | t }}</p>
-        } @else {
-          <ul class="history-list">
-            @for (entry of history.value() ?? []; track entry.id) {
-              <li>
-                <generic-badge [tone]="actionTone(entry.action)">
-                  {{ actionLabel(entry.action) }}
-                </generic-badge>
-                <span class="history-copy">
-                  {{ permissionLabel(entry.code) }} · {{ packName(entry.packKey ?? '') }}
-                </span>
-                <span class="history-meta">
-                  {{ entry.actorName ?? ('organization.basePacks.history.system' | t) }} ·
-                  {{ entry.createdAt | localDateTime }}
-                </span>
-              </li>
+        @if (historyRows().length === 0) {
+          <generic-empty-state
+            [title]="
+              (hasFilters()
+                ? 'organization.platform.filters.noResultsTitle'
+                : 'organization.basePacks.history.empty'
+              ) | t
+            "
+            [description]="
+              hasFilters() ? ('organization.platform.filters.noResultsDescription' | t) : ''
+            "
+          >
+            @if (hasFilters()) {
+              <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                {{ 'common.actions.clearFilters' | t }}
+              </generic-button>
             }
-          </ul>
+          </generic-empty-state>
+        } @else {
+          <generic-table
+            [columns]="historyColumns()"
+            [rows]="historyRows()"
+            [searchable]="false"
+            [pageSize]="8"
+            [emptyMessage]="'organization.basePacks.history.empty' | t"
+            [caption]="'organization.basePacks.history.title' | t"
+          >
+            <ng-template genericTableCell="action" let-row>
+              <generic-badge [tone]="actionTone(row['actionCode'])">
+                {{ row['action'] }}
+              </generic-badge>
+            </ng-template>
+            <ng-template genericTableCell="createdAt" let-row>
+              {{ row['createdAt'] | localDateTime }}
+            </ng-template>
+          </generic-table>
         }
-      </section>
-    </generic-card>
+      }
+    </section>
+  } @else {
+    <section class="screen">
+      <generic-callout tone="info" [title]="'organization.basePacks.scopeTitle' | t">
+        {{ 'organization.basePacks.scopeDescription' | t }}
+      </generic-callout>
+
+      <div class="rolebar">
+        <span class="rolebar-filters">
+          <generic-segmented
+            [label]="'organization.basePacks.packLabel' | t"
+            [options]="packOptions()"
+            [value]="selectedKey()"
+            (valueChange)="choosePack($event)"
+          />
+          <span class="meta">{{ summary() }}</span>
+        </span>
+        <span class="rolebar-actions">
+          <app-help-hint [topic]="help.organizationBasePacks" placement="bottom" />
+          <a genericButton variant="ghost" [routerLink]="[]" [queryParams]="{ view: 'history' }">
+            {{ 'organization.basePacks.history.open' | t }}
+          </a>
+        </span>
+      </div>
+
+      <app-permission-browser
+        [items]="items()"
+        [editable]="canManage()"
+        [disabled]="saving()"
+        [selected]="selectedCodes()"
+        (toggled)="toggle($event)"
+        (bulkToggled)="toggleMany($event)"
+      />
+
+      @if (changes().length > 0) {
+        <app-save-bar
+          [label]="changesLabel()"
+          [discardLabel]="'organization.basePacks.draft.discard' | t"
+          [saveLabel]="'organization.basePacks.draft.save' | t"
+          [busy]="saving()"
+          (discarded)="discard()"
+          (saved)="review()"
+        />
+      }
+    </section>
   }
 
   @if (confirmationOpen()) {
-    <generic-confirm-modal
+    <generic-modal
+      size="md"
       [(open)]="confirmationOpen"
-      [title]="confirmTitle()"
-      [message]="confirmMessage()"
-      [confirmLabel]="
-        (saving()
-          ? 'organization.basePacks.saving'
-          : pending()?.action === 'add'
-            ? 'organization.basePacks.addAction'
-            : 'organization.basePacks.removeAction'
-        ) | t
-      "
-      [cancelLabel]="'common.actions.cancel' | t"
-      [destructive]="pending()?.action === 'remove'"
-      (confirmed)="confirm()"
-    />
+      [title]="'organization.basePacks.draft.reviewTitle' | t"
+      [closeLabel]="'common.actions.close' | t"
+    >
+      <ul class="change-list">
+        @for (line of changeLines(); track line.key) {
+          <li>
+            <generic-badge [tone]="line.tone">{{ line.action }}</generic-badge>
+            {{ line.text }}
+          </li>
+        }
+      </ul>
+      <p class="meta">
+        {{
+          (touchesAdmin()
+            ? 'organization.basePacks.confirmAdminDescription'
+            : 'organization.basePacks.confirmDescription'
+          ) | t
+        }}
+      </p>
+      <div footer class="actions">
+        <generic-button
+          cdkFocusInitial
+          variant="secondary"
+          [disabled]="saving()"
+          (click)="confirmationOpen.set(false)"
+        >
+          {{ 'common.actions.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="saving()" (click)="apply()">
+          {{
+            (saving() ? 'organization.basePacks.saving' : 'organization.basePacks.draft.confirm')
+              | t
+          }}
+        </generic-button>
+      </div>
+    </generic-modal>
   }
 </app-page>

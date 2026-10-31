@@ -73,6 +73,20 @@ export class TechnologySelectionStore {
   /** Technologies taken out of the pick when the type became one that takes a single language. */
   readonly dropped = this.droppedIds.asReadonly();
 
+  /** Display names of {@link dropped}, joined for the notice; empty when nothing was taken out. */
+  readonly droppedNames = computed(() =>
+    this.dropped()
+      .map(id => this.options().find(option => option.id === id)?.name ?? id)
+      .join(', '),
+  );
+
+  /** Frameworks and persistence a single-language type blocks; each screen shows them as just "not available". */
+  readonly notStandaloneIds = computed(() =>
+    this.options()
+      .filter(option => this.notStandaloneForType(option))
+      .map(option => option.id),
+  );
+
   constructor() {
     // Moving to a single-language type keeps the first standalone language of the pick; leaving it
     // drops the notice of what was removed, which only speaks of that type.

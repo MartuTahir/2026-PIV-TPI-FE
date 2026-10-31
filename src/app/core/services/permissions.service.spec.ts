@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Role } from '../models/auth.model';
 import { meWithRole } from '../../testing/me-with-role.testing';
@@ -51,6 +51,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewOwnWallet',
     'respondSurveys',
     'viewOwnAttempts',
+    'answerTheoreticalAttempts',
+    'reviewOwnTheoreticalAttempts',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
@@ -70,6 +72,11 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readChallengePool',
     'previewChallenges',
     'correctAttempts',
+    'readTheoreticalChallenges',
+    'writeTheoreticalQuizzes',
+    'correctTheoreticalAnswers',
+    'resolveTheoreticalIntegrity',
+    'generateQuestions',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
@@ -95,6 +102,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readUsers',
     'managePersonalAiKeys',
     'previewChallenges',
+    'readTheoreticalChallenges',
+    'writeTheoreticalQuizzes',
     'manageUsers',
     'openBackoffice',
     'createStaffInvitations',
@@ -123,6 +132,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'openBackoffice',
     'createStaffInvitations',
     'previewChallenges',
+    'readTheoreticalChallenges',
     'createUsers',
     'inviteUsers',
     'manageWhitelist',
@@ -325,6 +335,54 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('honors a ready permission snapshot that denies challenge authoring', () => {
     expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
+
+  it('opens the question generator to a professor holding the generation write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.generation.write']).can('generateQuestions'),
+    ).toBe(true);
+  });
+
+  it('recomputes a capability read in a computed once the permission snapshot arrives', () => {
+    const state = signal<CapabilityLoadState>('loading');
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: UserCapabilitiesService,
+          useValue: { state, has: (): boolean => false },
+        },
+      ],
+    });
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('PROFESSOR'),
+      organizationId: 'org-tup',
+    });
+    const permissions = TestBed.inject(PermissionsService);
+    const offered = computed(() => permissions.can('generateQuestions'));
+
+    expect(offered()).toBe(true);
+
+    state.set('ready');
+
+    expect(offered()).toBe(false);
+  });
+
+  it('honors a ready permission snapshot that denies the question generator', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('generateQuestions')).toBe(false);
+  });
+
+  it('keeps the question generator closed to an ADMIN pack that holds the generation code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['llm.generation.write']).can('generateQuestions'),
+    ).toBe(false);
+  });
+
+  it('splits answering a theoretical attempt from reviewing it', () => {
+    const reader = permissionsFor('STUDENT', 'ready', ['theoretical-challenge.attempt.read']);
+
+    expect(reader.can('reviewOwnTheoreticalAttempts')).toBe(true);
+    expect(reader.can('answerTheoreticalAttempts')).toBe(false);
   });
 
   it('lets an ADMIN edit another ADMIN', () => {
@@ -678,7 +736,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
-    ['readChallengePool', 'roadmap.challenge.read'],
+    ['readTheoreticalChallenges', 'theoretical-challenge.content.read'],
+    ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
@@ -708,6 +767,18 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortAiConsumption', 'llm.budget.read'],
   ];
 
+  it('reads the challenge pool by role, because its code is not in the catalogue', () => {
+    // `roadmap.challenge.read` was dropped from the backend catalogue: a ready snapshot never
+    // grants it, so asking for the pool depended on a code nobody holds and no request left.
+    const admin = permissionsFor('ADMIN', 'ready', []);
+    expect(admin.can('readChallengePool')).toBe(true);
+  });
+
+  it('never lets a student read the challenge pool', () => {
+    const student = permissionsFor('STUDENT', 'ready', ['roadmap.graph.write']);
+    expect(student.can('readChallengePool')).toBe(false);
+  });
+
   for (const [capability, code] of MAPPED) {
     it(`${capability} follows ${code} once the snapshot is ready, whatever the role`, () => {
       expect(permissionsFor('STUDENT', 'ready', [code]).can(capability)).toBe(true);
@@ -715,6 +786,20 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
       expect(permissionsFor('ADMIN', 'ready', []).can(capability)).toBe(false);
     });
   }
+
+  it('resolveTheoreticalIntegrity needs the PROFESSOR role as well as integrity.write', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'resolveTheoreticalIntegrity',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('GESTOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'resolveTheoreticalIntegrity',
+      ),
+    ).toBe(false);
+  });
 
   it('keeps own inventory role-bound when the ready snapshot omits its read code', () => {
     expect(permissionsFor('STUDENT', 'ready', []).can('viewOwnInventory')).toBe(true);
@@ -725,22 +810,21 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
   });
 
   it('keeps rubric templates closed to a GESTOR that holds the rubric codes', () => {
-    const gestor = permissionsFor('GESTOR', 'ready', ['llm.calibrations.read', 'llm.rubric.read']);
+    const gestor = permissionsFor('GESTOR', 'ready', [
+      'llm.calibrations.read',
+      'llm.rubric-template.read',
+    ]);
     expect(gestor.can('viewAiRubricTemplates')).toBe(false);
     expect(gestor.can('viewAiCalibration')).toBe(true);
   });
 
   it('requires the teacher role on top of the code for the personal AI keys', () => {
     expect(
-      permissionsFor('PROFESSOR', 'ready', ['llm.provider-credential.write']).can(
-        'managePersonalAiKeys',
-      ),
+      permissionsFor('PROFESSOR', 'ready', ['llm.personal-key.write']).can('managePersonalAiKeys'),
     ).toBe(true);
     TestBed.resetTestingModule();
     expect(
-      permissionsFor('ADMIN', 'ready', ['llm.provider-credential.write']).can(
-        'managePersonalAiKeys',
-      ),
+      permissionsFor('ADMIN', 'ready', ['llm.personal-key.write']).can('managePersonalAiKeys'),
     ).toBe(false);
     TestBed.resetTestingModule();
     expect(permissionsFor('GESTOR', 'ready', []).can('managePersonalAiKeys')).toBe(false);
@@ -750,8 +834,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageAiProviders', 'llm.provider.write'],
     ['manageAiModels', 'llm.catalog.write'],
     ['manageAiFunds', 'llm.consumption.write'],
-    ['startInstitutionalCalibration', 'llm.calibration.write'],
-    ['viewAiRubricTemplates', 'llm.rubric.read'],
+    ['startInstitutionalCalibration', 'llm.calibration-admin.write'],
+    ['viewAiRubricTemplates', 'llm.rubric-template.read'],
     ['manageTerms', 'users.legal-terms.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],

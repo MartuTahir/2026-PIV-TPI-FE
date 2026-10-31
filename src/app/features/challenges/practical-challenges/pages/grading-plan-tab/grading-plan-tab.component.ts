@@ -33,7 +33,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import {
   PlanIssue,
@@ -135,7 +134,6 @@ const DRAFT_PROMPT_DEBOUNCE_MS = 600;
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
     GradingPlanTemplateDialogComponent,
-    HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
     TPipe,
@@ -153,6 +151,8 @@ export class GradingPlanTabComponent {
   readonly aiOffered = computed(() => this.aiEnabled() === true);
   /** Language of the challenge; the plan only applies to it. */
   readonly language = input('JAVA');
+  /** Challenge type being authored; refactoring uses its own rubric metadata. */
+  readonly challengeType = input<string | undefined>(undefined);
 
   private readonly service = inject(GradingPlanService);
   private readonly languageCatalog = inject(LanguageCatalogService);
@@ -218,7 +218,13 @@ export class GradingPlanTabComponent {
   readonly conflictNotice = signal(false);
 
   // Language: what it weighs and which style checks it offers.
-  private readonly descriptor = computed(() => this.languageCatalog.descriptor(this.language()));
+  private readonly descriptor = computed(() => {
+    const listed = this.languageCatalog.descriptor(this.language());
+    if (!listed || this.challengeType()?.toUpperCase() !== 'REFACTORING' || !listed.refactoring) {
+      return listed;
+    }
+    return { ...listed, ...listed.refactoring };
+  });
   /**
    * Without a descriptor (the catalog failed or does not offer the language) what the language
    * weighs is unknown: the saved plan is shown as stored, never reduced to correctness, and
@@ -408,6 +414,15 @@ export class GradingPlanTabComponent {
         })),
       },
     ];
+  });
+
+  /**
+   * What the starting point on screen is for, as the catalog describes it. Empty for Personalizada
+   * and for a template of the professor, which only has a name.
+   */
+  readonly presetDescription = computed(() => {
+    const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
+    return presets.find(preset => preset.id === this.presetKey())?.description ?? '';
   });
 
   // Templates: saving the plan under a name and deleting templates.

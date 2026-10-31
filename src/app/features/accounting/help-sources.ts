@@ -25,6 +25,11 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
   Record<keyof typeof ACCOUNTING_HELP_TOPICS, HelpSources>
 > = {
   coins: [`${MODEL} (L13, L57, L400-402)`, OWNER],
+  auctionCoins: [
+    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/accounting-http/backend-accounting.dto.ts (reservedBalance)',
+    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.header.wallet.tooltip, marketplace.professor.auctions.form.reservedBody)',
+    'defined by Melina Abril (Inventario screen), 2026-10-27',
+  ],
   lives: [`${MODEL} (L61, L193, L1080-1090)`, OWNER],
   movements: [
     `${MODEL} (L400-406, L566-570)`,

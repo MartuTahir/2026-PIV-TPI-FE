@@ -14,9 +14,16 @@ import type {
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
+import { ChatMessageRequestsService } from './chat-message-requests.service';
 import { ChatMuteService } from './chat-mute.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
-import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
+import type {
+  GroupRowsArgs,
+  IndividualRowsArgs,
+  PanelCourse,
+  PanelRow,
+  PendingRecipient,
+} from './chat-panel.logic';
 import {
   courseTag,
   courseUnread,
@@ -99,6 +106,7 @@ export class ChatPanelDataService {
   private readonly directory = inject(ChatPeopleDirectory);
   private readonly platformDirectory = inject(PlatformDirectoryService);
   private readonly mute = inject(ChatMuteService);
+  private readonly messageRequests = inject(ChatMessageRequestsService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
@@ -231,9 +239,14 @@ export class ChatPanelDataService {
       });
   }
 
-  /** Refreshes only the unread counts, leaving the loaded lists untouched. */
+  /**
+   * Refreshes the unread counts and the requests the caller sent, leaving the loaded lists untouched.
+   * A person may accept or refuse a request at any time and nothing pushes the acceptance, so reading
+   * them with every refresh keeps "Pendiente" from outliving the answer.
+   */
   refreshUnread(): void {
     this.loadUnread();
+    this.messageRequests.loadSent();
   }
 
   /**
@@ -429,6 +442,7 @@ export class ChatPanelDataService {
       nameOf: (userId: string): string | null => this.directory.nameOf(userId),
       roleOf: (userId: string): string | null => this.directory.roleOf(userId),
       locale: this.i18n.locale(),
+      pendingRecipients: this.pendingRecipients(),
     };
     const courseRows = this.courses().flatMap(course =>
       individualRows({ ...shared, courseId: course.id }).map(row => ({
@@ -438,6 +452,31 @@ export class ChatPanelDataService {
     );
     const unbound = individualRows({ ...shared, courseId: null });
     return [...courseRows, ...unbound];
+  }
+
+  /** Who each room with a request of the caller that nobody accepted was addressed to, by room id. */
+  private pendingRecipients(): ReadonlyMap<string, PendingRecipient> {
+    return new Map(
+      this.messageRequests.sent().map(request => [
+        request.channelId,
+        {
+          recipientId: request.recipientId,
+          recipientName: request.recipientName,
+          status: request.status,
+        },
+      ]),
+    );
+  }
+
+  /**
+   * State of the caller's request in a direct room that nobody accepted, or null for any other room:
+   * the composer stays shut while the person has not answered, and for good once they refused.
+   */
+  sentRequestStatus(channelId: string | null | undefined): 'PENDING' | 'DECLINED' | null {
+    if (!channelId) return null;
+    return (
+      this.messageRequests.sent().find(request => request.channelId === channelId)?.status ?? null
+    );
   }
 
   /**

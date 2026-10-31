@@ -165,6 +165,7 @@ interface EvaluatorFailure {
           [challengeId]="challengeId()"
           [aiEnabled]="aiEnabled()"
           [language]="language()"
+          [challengeType]="challengeType()"
         />
       } @else if (aiPending() || evaluatorLoading()) {
         <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. -->
@@ -333,6 +334,8 @@ export class RubricAuthoringTabComponent {
   readonly aiPending = computed(() => !this.planMode && this.aiEnabled() === undefined);
   /** Language of the challenge, for the hybrid grading plan. */
   readonly language = input('JAVA');
+  /** Challenge type, so the hybrid plan uses refactoring rubric metadata when it applies. */
+  readonly challengeType = input<string | undefined>(undefined);
   /** The tab edits the hybrid grading plan instead of the legacy rubric (see the flag). */
   protected readonly planMode = inject(GRADING_PLAN_ENABLED);
 
@@ -454,6 +457,7 @@ export class RubricAuthoringTabComponent {
         availableStyleChecks: rubric.availableStyleChecks,
         defaultStyleChecks: rubric.defaultStyleChecks,
         availableFrontendKinds: listed?.availableFrontendKinds ?? ['none'],
+        refactoring: listed?.refactoring,
       };
     }
     return listed;

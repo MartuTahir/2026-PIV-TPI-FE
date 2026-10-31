@@ -9,6 +9,7 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
   Record<
     | 'catalog'
     | 'challengeForm'
+    | 'challengeTitle'
     | 'advancedSettings'
     | 'myAttempts'
     | 'marketplace'
@@ -33,6 +34,15 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.challengeForm.step1',
       'challenges.help.challengeForm.step2',
       'challenges.help.challengeForm.step3',
+    ],
+  },
+  challengeTitle: {
+    id: 'challengeTitle',
+    titleKey: 'challenges.help.challengeTitle.title',
+    stepKeys: [
+      'challenges.help.challengeTitle.step1',
+      'challenges.help.challengeTitle.step2',
+      'challenges.help.challengeTitle.step3',
     ],
   },
   advancedSettings: {

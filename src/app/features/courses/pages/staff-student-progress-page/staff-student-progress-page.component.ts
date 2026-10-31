@@ -34,6 +34,13 @@ import {
   staffRankingProgress,
   staffStudentProgressView,
 } from '../../data-access/student-progress.view';
+import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
+import { errorStatus } from '../../data-access/http-error.utils';
+import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
+import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
+import { studentXpAsSeries } from '../../data-access/cohort-student-period';
+import { dayInStudentZone, lastIsoWeeksRange } from '../../data-access/cohort-xp-weeks';
+import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { StudentProgressViewComponent } from '../../ui/student-progress-view/student-progress-view.component';
 import { StudentStaffAttendanceComponent } from '../../ui/student-staff-attendance/student-staff-attendance.component';
@@ -70,6 +77,7 @@ function valueOf<T>(resource: Resource<T>): Exclude<T, undefined> | undefined {
     GenericCallout,
     GenericEmptyState,
     GenericSelect,
+    CohortXpTimelineComponent,
     HelpHintComponent,
     PageComponent,
     StudentProgressViewComponent,
@@ -228,6 +236,47 @@ export class StaffStudentProgressPageComponent {
   /** XP, streak and node statuses of the student in the course. */
   readonly progress = this.progressService.progressResource(this.progressRef);
 
+  /** Weeks the personal XP series covers. */
+  private readonly xpRange = lastIsoWeeksRange(dayInStudentZone());
+
+  /** Weekly XP of the student (Roadmap). */
+  readonly xpRead = inject(CohortDashboardStudentService).xpTimelineResource(
+    () => {
+      const ref = this.studentRef();
+      return ref ? { cohortId: ref.courseId, studentId: ref.studentId } : undefined;
+    },
+    () => this.xpRange,
+  );
+
+  /** A 4xx other than 403 (a student without an active enrolment) is an empty series, not a failure. */
+  private readonly xpEmpty = computed<boolean>(() => {
+    const status = errorStatus(this.xpRead.error());
+    return status >= 400 && status < 500 && status !== 403;
+  });
+
+  /** The series as the chart takes it; `NO_DATA` when Roadmap has nothing for the student. */
+  readonly xpTimeline = computed<RoadmapXpTimeline | undefined>(() => {
+    const courseId = this.studentRef()?.courseId ?? '';
+    if (this.xpEmpty()) {
+      return {
+        courseId,
+        generatedAt: '',
+        granularity: 'week',
+        ...this.xpRange,
+        status: 'NO_DATA',
+        points: [],
+      };
+    }
+    return this.xpRead.hasValue() ? studentXpAsSeries(this.xpRead.value(), courseId) : undefined;
+  });
+
+  /** Roadmap refused the series (403): there is nothing to retry. */
+  readonly xpForbidden = computed<boolean>(() => errorStatus(this.xpRead.error()) === 403);
+
+  readonly xpState = computed<BlockState>(() =>
+    this.xpEmpty() ? 'ready' : blockStateOf(this.xpRead, this.xpRead.hasValue()),
+  );
+
   /** Level and XP bar; Roadmap lets only an admin and the professor of the course read it. */
   readonly level = this.progressService.studentLevelResource(this.studentRef);
 
@@ -349,5 +398,6 @@ export class StaffStudentProgressPageComponent {
     this.attendanceSettings.reload();
     this.ranking.reload();
     this.panel.reload();
+    this.xpRead.reload();
   }
 }
