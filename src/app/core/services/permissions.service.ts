@@ -68,7 +68,7 @@ const RULES = {
   generateQuestions: ['PROFESSOR'],
   /** Answering an own theoretical attempt (`theoretical-challenge.attempt.write`, STUDENT pack). */
   answerTheoreticalAttempts: ['STUDENT'],
-  /** The review of an own submitted theoretical attempt (`theoretical-challenge.attempt.read`). */
+  /** The review of an own submitted theoretical attempt (`theoretical-challenge.attempt.read`, STUDENT pack). */
   reviewOwnTheoreticalAttempts: ['STUDENT'],
   /** The catalogue management entry of a course in the market hub (picker and manage screens). */
   manageCourseCatalog: ['PROFESSOR'],

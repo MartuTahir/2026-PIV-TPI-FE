@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Role } from '../models/auth.model';
 import { meWithRole } from '../../testing/me-with-role.testing';
@@ -341,6 +341,31 @@ describe('PermissionsService · resource-level rules', () => {
     expect(
       permissionsFor('PROFESSOR', 'ready', ['llm.generation.write']).can('generateQuestions'),
     ).toBe(true);
+  });
+
+  it('recomputes a capability read in a computed once the permission snapshot arrives', () => {
+    const state = signal<CapabilityLoadState>('loading');
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: UserCapabilitiesService,
+          useValue: { state, has: (): boolean => false },
+        },
+      ],
+    });
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('PROFESSOR'),
+      organizationId: 'org-tup',
+    });
+    const permissions = TestBed.inject(PermissionsService);
+    const offered = computed(() => permissions.can('generateQuestions'));
+
+    expect(offered()).toBe(true);
+
+    state.set('ready');
+
+    expect(offered()).toBe(false);
   });
 
   it('honors a ready permission snapshot that denies the question generator', () => {
