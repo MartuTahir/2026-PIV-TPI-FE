@@ -22019,6 +22019,8 @@
     "edgeType": "Tipo de relacionamento",
     "edgeLabel": "Etiqueta",
     "connectTypeSelected": "Tipo de relação: {{ type }}",
+    "hideTypeFromStudent": "Ocultar do aluno",
+    "requiresHiddenNote": "Ocultar «requer» só muda o desenho, não o desbloqueio.",
     "legendRelationTypes": "Tipos de relacionamento",
     "shortcuts": "Atalhos de teclado",
     "shortcutOpenPanel": "Abrir o painel do nó",
@@ -22291,7 +22293,16 @@
       "identity": "Informações",
       "availability": "Configurações",
       "rules": "Regras",
-      "appearance": "Aparência"
+      "appearance": "Aparência",
+      "history": "Histórico"
+    },
+    "history": {
+      "failed": "Não foi possível ler o histórico.",
+      "empty": "Ainda não há edições.",
+      "loading": "Carregando histórico…",
+      "author": "Autor",
+      "fields": "Campos alterados",
+      "affected": "Alunos afetados"
     },
     "availableFrom": "Disponível em",
     "availableUntil": "Disponível até",
@@ -22849,6 +22860,7 @@
     "relationAdded": "Relacionamento criado",
     "relationAddFailed": "Não foi possível criar a relação",
     "relationRemoved": "Relacionamento removido",
+    "hiddenTypesFailed": "Não foi possível alterar os tipos de relação ocultos.",
     "relationRemoveFailed": "Não foi possível excluir a relação",
     "relationUpdated": "Relacionamento atualizado",
     "relationUpdateFailed": "Não foi possível atualizar a relação",

@@ -22126,6 +22126,8 @@
     "edgeType": "Relationship type",
     "edgeLabel": "Label",
     "connectTypeSelected": "Relationship type: {{ type }}",
+    "hideTypeFromStudent": "Hide from student",
+    "requiresHiddenNote": "Hiding “requires” only changes the drawing, not the unlock.",
     "legendRelationTypes": "Relationship types",
     "shortcuts": "Keyboard shortcuts",
     "shortcutOpenPanel": "Open the node panel (or add it to the rule)",
@@ -22408,7 +22410,16 @@
       "identity": "Information",
       "availability": "Settings",
       "rules": "Rules",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "history": "History"
+    },
+    "history": {
+      "failed": "The history could not be read.",
+      "empty": "No edits yet.",
+      "loading": "Loading history…",
+      "author": "Author",
+      "fields": "Changed fields",
+      "affected": "Affected students"
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
@@ -22956,6 +22967,7 @@
     "relationAdded": "Relationship created",
     "relationAddFailed": "The relationship could not be created",
     "relationRemoved": "Relationship removed",
+    "hiddenTypesFailed": "Could not change the hidden relation types.",
     "relationRemoveFailed": "The relationship could not be removed",
     "relationUpdated": "Relationship updated",
     "relationUpdateFailed": "The relationship could not be updated",
