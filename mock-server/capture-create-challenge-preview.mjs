@@ -40,29 +40,40 @@ await page.goto(`${base}/challenges/new?courseCohortId=11111111-1111-4111-8111-1
 await page.waitForTimeout(3000);
 const output = path.resolve('artifacts/create-challenge-preview');
 await mkdir(output, { recursive: true });
-for (const width of [1440, 1024, 768]) {
-  await page.setViewportSize({ width, height: 900 });
-  await page.screenshot({ path: path.join(output, `empty-${width}.png`), fullPage: true });
+async function capture(state) {
+  await page.waitForTimeout(600);
+  for (const width of [1440, 1024, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(100);
+    await page.screenshot({ path: path.join(output, `${state}-${width}.png`), fullPage: true });
+  }
 }
-for (const width of [1440, 1024, 768]) {
-  await page.setViewportSize({ width, height: 900 });
-  await page.getByText('C#', { exact: true }).first().scrollIntoViewIfNeeded();
-  await page.screenshot({ path: path.join(output, `unavailable-${width}.png`), fullPage: false });
+async function reset() {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(2000);
 }
-await page.setViewportSize({ width: 1440, height: 900 });
-await page.getByTestId('submit-challenge').click();
-await page.waitForTimeout(300);
-for (const width of [1440, 1024, 768]) {
-  await page.setViewportSize({ width, height: 900 });
-  await page.screenshot({ path: path.join(output, `validation-${width}.png`), fullPage: true });
-}
+const card = name => page.locator('app-technology-selector button.technology-card').filter({ hasText: name }).first();
+await capture('empty');
+await card('Java').focus();
+await page.keyboard.press('Space');
+await page.waitForFunction(() => document.querySelector('app-technology-selector button.technology-card')?.getAttribute('aria-pressed') === 'true');
+await page.keyboard.press('Space');
+await page.waitForFunction(() => document.querySelector('app-technology-selector button.technology-card')?.getAttribute('aria-pressed') === 'false');
+await card('Java').click();
+await capture('java');
+await card('Base H2 en la app').click();
+await capture('java-h2');
+await reset();
+await card('Consultas SQL').click();
+await capture('sql');
+await page.getByRole('button', { name: 'Cambiar a solo SQL' }).waitFor();
+await page.getByRole('button', { name: 'Cambiar a solo SQL' }).click();
+await capture('sql-confirmed');
+await reset();
+await card('C#').focus();
+await capture('unavailable');
 process.stdout.write(`URL ${page.url()}\n`);
-process.stdout.write(
-  `TEXT ${JSON.stringify((await page.locator('body').innerText()).slice(0, 5000))}\n`,
-);
-process.stdout.write(
-  `BUTTONS ${JSON.stringify(await page.getByRole('button').allTextContents())}\n`,
-);
 process.stdout.write(`ERRORS ${JSON.stringify(errors)}\n`);
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.reload({ waitUntil: 'domcontentloaded' });
