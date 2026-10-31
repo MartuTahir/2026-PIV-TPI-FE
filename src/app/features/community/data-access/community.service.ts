@@ -40,7 +40,6 @@ import {
   UpdatePostRequest,
   VoteRequest,
   VoteResponse,
-  TagResponse,
   VoteValue,
 } from './community.models';
 import { toModerationAuditPage } from './moderation-audit';
@@ -320,21 +319,6 @@ export class CommunityService {
    * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
    * @returns Newly created post.
    */
-  /**
-   * Suggests popular tags in the cohort matching an optional prefix, ordered by usage.
-   * Calls GET /api/community/cohorts/{cohortId}/tags?q={query}.
-   */
-  getTags(cohortId: string, query?: string): Observable<TagResponse[]> {
-    let params = new HttpParams();
-    if (query?.trim()) {
-      params = params.set('q', query.trim());
-    }
-    return this.http.get<TagResponse[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/tags`, {
-      params,
-      ...INLINE_FAILURE,
-    });
-  }
-
   createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
     return this.http.post<PostResponse, CreatePostRequest>(
       `${COMMUNITY_BASE}/forums/${forumId}/posts`,
@@ -375,29 +359,6 @@ export class CommunityService {
     return this.http.get<FeedPage>(`${COMMUNITY_BASE}/cohorts/${cohortId}/posts`, {
       params: { q: query, size },
       ...INLINE_FAILURE,
-    });
-  }
-
-  /**
-   * Reactive resource tracking the thread of a post, automatically reloading when the
-   * query signal changes and preventing response races.
-   *
-   * @param query Signal returning the postId and optional page/size, or undefined when idle.
-   * @returns Resource exposing value, status, isLoading and error signals.
-   */
-  postThreadResource(
-    query: () => { postId: string; page?: number; size?: number } | undefined,
-  ): HttpResourceRef<PostDetail | undefined> {
-    return this.http.resource<PostDetail>(() => {
-      const current = query();
-      if (!current?.postId) return undefined;
-      let params = new HttpParams();
-      if (current.page !== undefined) params = params.set('page', current.page);
-      if (current.size !== undefined) params = params.set('size', current.size);
-      return {
-        url: `${COMMUNITY_BASE}/posts/${current.postId}`,
-        params,
-      };
     });
   }
 
@@ -606,9 +567,6 @@ export class CommunityService {
   }
 
   /**
-   * Partially updates a community post (title, tags, markdown content, and optional reason).
-   */
-  /**
    * Requests a one-minute Garage URL for an answer attachment.
    */
   requestAnswerAttachmentUploadUrl(
@@ -667,63 +625,8 @@ export class CommunityService {
   }
 
   /**
-   * Requests a one-minute Garage URL for a comment attachment.
+   * Partially updates a community post (title, tags, markdown content, and optional reason).
    */
-  requestCommentAttachmentUploadUrl(
-    commentId: string,
-    request: AttachmentUploadUrlRequest,
-  ): Observable<AttachmentUploadUrl> {
-    return this.http.post<AttachmentUploadUrl, AttachmentUploadUrlRequest>(
-      `${COMMUNITY_BASE}/comments/${commentId}/attachments/upload-url`,
-      request,
-      INLINE_FAILURE,
-    );
-  }
-
-  /**
-   * Confirms that Garage accepted the bytes and registers the object as a comment attachment.
-   */
-  confirmCommentAttachmentUpload(
-    commentId: string,
-    request: ConfirmAttachmentUploadRequest,
-  ): Observable<PostAttachment> {
-    return this.http.post<PostAttachment, ConfirmAttachmentUploadRequest>(
-      `${COMMUNITY_BASE}/comments/${commentId}/attachments`,
-      request,
-      INLINE_FAILURE,
-    );
-  }
-
-  /**
-   * Requests, transfers, and confirms one comment attachment while reporting byte progress.
-   */
-  uploadCommentAttachment(
-    commentId: string,
-    file: File,
-    request: AttachmentUploadUrlRequest,
-    onProgress: (progress: AttachmentUploadProgress) => void,
-  ): Observable<PostAttachment> {
-    return this.requestCommentAttachmentUploadUrl(commentId, request).pipe(
-      switchMap(upload => {
-        const headers: Record<string, string> = {
-          'Content-Type': upload.contentType,
-          ...(upload.requiredHeaders ?? {}),
-        };
-        return this.uploadAttachmentBytes(upload.uploadUrl, file, headers, percent =>
-          onProgress({ phase: 'uploading', percent }),
-        ).pipe(
-          tap(() => onProgress({ phase: 'confirming', percent: 100 })),
-          switchMap(() =>
-            this.confirmCommentAttachmentUpload(commentId, {
-              uploadId: upload.uploadId,
-              filename: file.name,
-            }),
-          ),
-        );
-      }),
-    );
-  }
-
   updatePost(postId: string, request: UpdatePostRequest): Observable<PostDetail> {
     return this.http.patch<PostDetail, UpdatePostRequest>(
       `${COMMUNITY_BASE}/posts/${postId}`,

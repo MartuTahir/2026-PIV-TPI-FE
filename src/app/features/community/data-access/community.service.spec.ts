@@ -30,7 +30,6 @@ import {
   ModerationAuditQuery,
   PostComment,
   PostDetail,
-  TagResponse,
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
@@ -220,27 +219,6 @@ describe('CommunityService', () => {
       },
       expect.any(Object),
     );
-  });
-
-  it('suggests tags with GET on the cohort tags collection with optional query', () => {
-    const mockTags: TagResponse[] = [
-      { id: 't-1', name: 'java', normalizedName: 'java', usageCount: 5 },
-      { id: 't-2', name: 'spring', normalizedName: 'spring', usageCount: 3 },
-    ];
-    httpMock.get.mockReturnValue(of(mockTags));
-
-    let result: TagResponse[] | undefined;
-    service.getTags(mockCohortId, 'ja').subscribe(tags => (result = tags));
-
-    expect(result).toEqual(mockTags);
-    expect(httpMock.get).toHaveBeenCalledTimes(1);
-    const [url, options] = httpMock.get.mock.calls[0] as [
-      string,
-      { params: HttpParams; context: HttpContext },
-    ];
-    expect(url).toBe(`/community/cohorts/${mockCohortId}/tags`);
-    expect(options.params.get('q')).toBe('ja');
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('creates a forum with POST on the cohort forums collection', () => {
@@ -685,53 +663,6 @@ describe('CommunityService', () => {
 
     [url, body, options] = httpMock.post.mock.calls[1] as MutationCall;
     expect(url).toBe('/community/answers/ans-1/attachments');
-    expect(body).toEqual(confirmReq);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
-  it('requests and confirms comment attachments on /community/comments/:id/attachments', () => {
-    const uploadRequest: AttachmentUploadUrlRequest = {
-      filename: 'note.png',
-      contentType: 'image/png',
-      size: 200,
-    };
-    const uploadResponse: AttachmentUploadUrl = {
-      uploadId: 'up-comm-1',
-      uploadUrl: 'https://garage.example.com/comm/up',
-      contentType: 'image/png',
-      expiresAt: '2026-10-29T15:00:00Z',
-    };
-    httpMock.post.mockReturnValue(of(uploadResponse));
-
-    service.requestCommentAttachmentUploadUrl('comm-1', uploadRequest).subscribe(result => {
-      expect(result).toEqual(uploadResponse);
-    });
-
-    let [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
-    expect(url).toBe('/community/comments/comm-1/attachments/upload-url');
-    expect(body).toEqual(uploadRequest);
-    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
-
-    const attachment: PostAttachment = {
-      id: 'att-comm-1',
-      commentId: 'comm-1',
-      filename: 'note.png',
-      fileSize: 200,
-      contentType: 'image/png',
-      uploadedByUserId: 'user-1',
-    };
-    httpMock.post.mockReturnValue(of(attachment));
-    const confirmReq: ConfirmAttachmentUploadRequest = {
-      uploadId: 'up-comm-1',
-      filename: 'note.png',
-    };
-
-    service.confirmCommentAttachmentUpload('comm-1', confirmReq).subscribe(result => {
-      expect(result).toEqual(attachment);
-    });
-
-    [url, body, options] = httpMock.post.mock.calls[1] as MutationCall;
-    expect(url).toBe('/community/comments/comm-1/attachments');
     expect(body).toEqual(confirmReq);
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
