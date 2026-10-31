@@ -680,12 +680,12 @@ export class CourseListPageComponent {
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
-  /** The permission grants it to any role; a cohort manager keeps the entry point they already had. */
-  readonly canCreateSubject = computed(
-    () => this.permissions.can('createSubject') || this.facade.isGestor(),
-  );
-  /** The subjects screen needs the same permission the backend asks to edit and deactivate them. */
-  readonly canManageSubjects = computed(() => this.permissions.can('createSubject'));
+  /**
+   * Creating, editing and deactivating subjects need the same permission the backend asks for, so
+   * "Crear materia" and "Materias" show together, whatever the role.
+   */
+  readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
+  readonly canManageSubjects = this.canCreateSubject;
   readonly canCreateCohort = computed(() => !this.isAdmin());
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header
