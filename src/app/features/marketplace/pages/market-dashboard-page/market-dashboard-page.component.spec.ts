@@ -452,19 +452,34 @@ describe('MarketDashboardPageComponent', () => {
     expect(element().querySelectorAll('[role="status"]').length).toBe(1);
   });
 
-  it('reads a zoneless auction deadline as UTC and names a blank lot by its fallback label', () => {
-    const utc = (offsetMs: number): string =>
-      new Date(Date.now() + offsetMs).toISOString().slice(0, 19);
-    const hour = 3_600_000;
-    auctionsValue.set([
-      // Closed an hour ago in UTC: read as browser time it would look still open in UTC-3.
-      { id: 'closed', status: 'OPEN', endsAt: utc(-hour), lot: { name: 'Cerrada' } },
-      { id: 'open', status: 'OPEN', endsAt: utc(hour), lot: { name: '', templateId: 'tpl-1' } },
-    ] as StudentAuctionItem[]);
-    fixture.detectChanges();
+  it('reads a zoneless auction deadline as UTC whatever the zone of the machine', () => {
+    // The specs have no Node typings, and the runner is Node: switch its zone for this test only.
+    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
+      .process.env;
+    const zone = env['TZ'];
+    // UTC-3: read as browser time, a zoneless deadline would land three hours later than it is.
+    env['TZ'] = 'America/Argentina/Buenos_Aires';
+    try {
+      expect(new Date().getTimezoneOffset()).toBe(180);
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2099-01-01T12:00:00Z'));
+      const live = TestBed.createComponent(MarketDashboardPageComponent);
+      live.componentRef.setInput('courseId', 'c-1');
+      auctionsValue.set([
+        // Closed an hour ago in UTC, but still "open" for two more hours if read as UTC-3.
+        { id: 'closed', status: 'OPEN', endsAt: '2099-01-01T11:00:00', lot: { name: 'Cerrada' } },
+        { id: 'open', status: 'OPEN', endsAt: '2099-01-01T13:00:00', lot: { name: 'Abierta' } },
+      ] as StudentAuctionItem[]);
+      live.detectChanges();
 
-    const [auction] = Array.from(element().querySelectorAll('app-market-section-card'));
-    expect(auction.querySelector('.featured-name')?.textContent?.trim()).toBe('Lote sin nombre');
+      const name = (live.nativeElement as HTMLElement).querySelector('.featured-name');
+      expect(name?.textContent?.trim()).toBe('Abierta');
+      live.destroy();
+    } finally {
+      vi.useRealTimers();
+      if (zone === undefined) delete env['TZ'];
+      else env['TZ'] = zone;
+    }
   });
 
   it('never shows the template id for a whitespace-only lot name', () => {
