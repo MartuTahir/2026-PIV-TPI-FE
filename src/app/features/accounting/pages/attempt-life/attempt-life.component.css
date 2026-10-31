@@ -7,9 +7,8 @@
   display: none;
 }
 
-/* A placeholder the size of the box, so nothing moves when the answer arrives. */
+/* Two lines about the size of the box (label and number), so little moves when the answer arrives. */
 .placeholder {
   display: block;
   width: 11rem;
-  height: 3rem;
 }
