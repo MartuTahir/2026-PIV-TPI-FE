@@ -26,7 +26,7 @@ describe('AiCorrectorRubricService', () => {
   afterEach(() => http.verify());
 
   /** Resolves the status the service reports, after the request is answered. */
-  function read(status: number, body: unknown): Promise<CorrectorRubricStatus | undefined> {
+  function read(status: number, body: object | null): Promise<CorrectorRubricStatus | undefined> {
     const result = new Promise<CorrectorRubricStatus>((resolve, reject) =>
       service.hasRubric(CHALLENGE_ID).subscribe({ next: resolve, error: reject }),
     );

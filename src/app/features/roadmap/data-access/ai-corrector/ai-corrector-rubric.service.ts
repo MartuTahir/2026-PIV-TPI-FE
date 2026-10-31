@@ -36,10 +36,12 @@ export class AiCorrectorRubricService {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
-        map(rubric =>
+        map((rubric): CorrectorRubricStatus =>
           Array.isArray(rubric?.criteria) && rubric.criteria.length > 0 ? 'ready' : 'missing',
         ),
-        catchError((error: unknown) => of(statusOf(error) === 404 ? 'missing' : 'failed')),
+        catchError((error: unknown): Observable<CorrectorRubricStatus> =>
+          of(statusOf(error) === 404 ? 'missing' : 'failed'),
+        ),
       );
   }
 }

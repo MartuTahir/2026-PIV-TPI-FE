@@ -444,6 +444,11 @@ describe('roadmap-mapper', () => {
     expect(toBackendNodePatchBody({ iconKey: 'generic_medal' })).toEqual({
       iconKey: 'GENERIC_MEDAL',
     });
+    // The assistants of a node travel in the same PATCH: an empty list is «none» and `null` gives
+    // the challenge's own back, so both have to reach the body.
+    expect(toBackendNodePatchBody({ aiRoles: ['TUTOR'] })).toEqual({ aiRoles: ['TUTOR'] });
+    expect(toBackendNodePatchBody({ aiRoles: [] })).toEqual({ aiRoles: [] });
+    expect(toBackendNodePatchBody({ aiRoles: null })).toEqual({ aiRoles: null });
   });
 
   it('builds create and PATCH bodies with the editor fields (T-41.2)', () => {

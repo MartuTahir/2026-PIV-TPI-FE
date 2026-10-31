@@ -2445,9 +2445,29 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(saved().aiRoles).toEqual(['CORRECTOR']);
   });
 
+  it('keeps the assistants of a node whose AI flag still inherits', async () => {
+    await openChallenge({ aiEnabled: true, initialUsesAi: null, initialAiRoles: ['TUTOR'] });
+
+    // `null` flag plus a roles override is a valid saved state: opening and saving untouched
+    // gives the flag back to the challenge without erasing the assistants.
+    expect(component.aiOrigin()).toBe('inherit');
+    expect(component.aiRolesOrigin()).toBe('own');
+    expect(component.isGroupOwn('ai')).toBe(true);
+    expect(saved().usesAi).toBeNull();
+    expect(saved().aiRoles).toEqual(['TUTOR']);
+  });
+
+  it('keeps an empty assistant override distinct from inheriting them', async () => {
+    await openChallenge({ aiEnabled: true, initialUsesAi: null, initialAiRoles: [] });
+
+    expect(component.aiRolesOrigin()).toBe('own');
+    expect(saved().aiRoles).toEqual([]);
+  });
+
   it('explains a corrector without a rubric and keeps the role when the teacher keeps editing', async () => {
     rubricStatus = 'missing';
     await openChallenge({ aiEnabled: true });
+    component.activeTab.set('availability');
     component.setAiOrigin('own');
     component.usesAi.set(true);
 

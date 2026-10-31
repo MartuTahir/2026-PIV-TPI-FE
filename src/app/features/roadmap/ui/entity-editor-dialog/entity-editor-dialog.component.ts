@@ -1212,6 +1212,9 @@ export class EntityEditorDialogComponent implements OnInit {
     this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
     this.usesAi.set(this.aiEnabled() && this.initialUsesAi() === true);
     this.aiRoles.set([...(this.initialAiRoles() ?? [])]);
+    // The assistants have their own origin: a node can inherit the flag from its challenge and
+    // still override which assistants it asks for. `null`/`undefined` means no override.
+    this.aiRolesOrigin.set(this.initialAiRoles() == null ? 'inherit' : 'own');
     this.available.set(this.initialAvailable());
     this.iconKey.set(this.initialIconKey());
     this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
@@ -1343,7 +1346,7 @@ export class EntityEditorDialogComponent implements OnInit {
           this.title.set(initialChallengeTitle.slice(0, NAME_MAX_LENGTH));
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
-        const allowed = aiEnabled ? initialUsesAi : false;
+        const allowed = aiEnabled && initialUsesAi === true;
         if (this.usesAi() !== allowed) this.usesAi.set(allowed);
       });
     });
@@ -2245,7 +2248,7 @@ export class EntityEditorDialogComponent implements OnInit {
         if (this.correctorRubricMissing()) {
           return this.i18n.t('entityEditor.overrides.aiCorrectorNoRubric');
         }
-        return this.aiOrigin() === 'inherit'
+        return this.aiOrigin() === 'inherit' && this.aiRolesOrigin() === 'inherit'
           ? this.i18n.t('entityEditor.overrides.aiInherited')
           : this.aiRoles().length === 0
             ? this.i18n.t('entityEditor.overrides.aiOwnEmpty')
@@ -2276,7 +2279,7 @@ export class EntityEditorDialogComponent implements OnInit {
       case 'difficulty':
         return this.difficultyOrigin() === 'own';
       case 'ai':
-        return this.aiOrigin() === 'own';
+        return this.aiOrigin() === 'own' || this.aiRolesOrigin() === 'own';
     }
   }
 
@@ -2334,6 +2337,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly difficultyOrigin = signal<SettingOrigin>('inherit');
   /** Whether the node uses the AI of its challenge, or turns it on for itself. */
   readonly aiOrigin = signal<SettingOrigin>('inherit');
+  /** Where the assistants come from: `null` inherits the challenge's own, a list overrides them. */
+  readonly aiRolesOrigin = signal<SettingOrigin>('inherit');
   /** Assistants an AI-enabled node asks for; empty while it inherits the challenge's AI. */
   readonly aiRoles = signal<readonly AiRole[]>([]);
   /** Rubric the AI corrector needs, as it was read for the linked challenge. */
@@ -2462,12 +2467,16 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Turns the AI of the node on for itself, or back to whatever the challenge says. */
   setAiOrigin(origin: SettingOrigin): void {
     this.aiOrigin.set(origin);
+    // Choosing an origin for the group covers the assistants too: the switch and the checkboxes
+    // the teacher sees are saved as they are, never half inherited.
+    this.aiRolesOrigin.set(origin);
     if (origin === 'inherit') this.aiRoles.set([]);
   }
 
   /** Turns one assistant on or off for an AI-enabled node. */
   toggleAiRole(role: AiRole): void {
     const turningOn = !this.aiRoles().includes(role);
+    this.aiRolesOrigin.set('own');
     this.aiRoles.update(roles =>
       roles.includes(role) ? roles.filter(item => item !== role) : [...roles, role],
     );
@@ -2550,6 +2559,9 @@ export class EntityEditorDialogComponent implements OnInit {
         break;
       case 'ai':
         this.aiOrigin.set('own');
+        // Turning the switch on makes the visible assistants the node's own, so an empty set is
+        // saved as «none» instead of inheriting a list the teacher never saw.
+        this.aiRolesOrigin.set('own');
         break;
       case 'items':
       case 'lives':
@@ -2820,6 +2832,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.initialAvailableFrom() ?? '',
     this.initialAvailableUntil() ?? '',
     this.initialUsesAi(),
+    this.initialAiRoles()?.slice().sort().join(',') ?? null,
     this.initialItemEffects()?.slice().sort().join(',') ?? null,
   ]);
 
@@ -2839,7 +2852,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.timeLimitField().trim() === '' ? null : (countOf(this.timeLimitField()) ?? null),
     this.availableFromIso() ?? '',
     this.availableUntilIso() ?? '',
-    this.usesAi(),
+    this.aiOrigin() === 'own' ? this.usesAi() : null,
+    this.aiRolesOrigin() === 'own' ? this.aiRoles().slice().sort().join(',') : null,
     this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
   ]);
 
@@ -2897,6 +2911,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.difficultyOrigin.set('own');
     this.difficulty.set(this.highestDifficulty());
     this.aiOrigin.set('own');
+    this.aiRolesOrigin.set('own');
     this.usesAi.set(false);
     this.aiRoles.set([]);
     this.itemEffects.set([]);
@@ -3420,9 +3435,10 @@ export class EntityEditorDialogComponent implements OnInit {
       // sends nothing, so saving the node never pins it off for good.
       usesAi: this.aiAllowed() ? (this.aiOrigin() === 'own' ? this.usesAi() : null) : undefined,
       // Always explicit for a challenge: `null` inherits the challenge's assistants and `[]`
-      // allows none. Leaving it out means "inherit" on a full save, which would erase the choice.
+      // allows none. The assistants have their own origin, so a node that inherits the flag keeps
+      // the override it already saved instead of erasing it.
       aiRoles: this.supportsChallengeConfig()
-        ? this.aiOrigin() === 'inherit'
+        ? this.aiRolesOrigin() === 'inherit'
           ? null
           : [...this.aiRoles()]
         : undefined,

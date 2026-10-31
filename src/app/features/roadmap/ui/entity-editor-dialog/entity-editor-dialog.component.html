@@ -1095,7 +1095,7 @@
                     [(checked)]="usesAi"
                     (checkedChange)="markOwn('ai')"
                   />
-                  @if (usesAi()) {
+                  @if (usesAi() || aiRolesOrigin() === 'own') {
                     <div
                       class="ai-roles"
                       role="group"
