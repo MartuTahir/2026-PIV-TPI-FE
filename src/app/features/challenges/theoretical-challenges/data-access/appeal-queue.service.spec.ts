@@ -47,7 +47,8 @@ describe('AppealQueueService (HU122)', () => {
   });
 
   it('reads the pending appeals', () => {
-    const { resource } = setup();
+    const { service, resource } = setup();
+    service.pending();
 
     const paths = resource.mock.calls.map(call => (call[0] as () => string)());
 
@@ -58,9 +59,21 @@ describe('AppealQueueService (HU122)', () => {
     TestBed.overrideProvider(CohortContextFacade, {
       useValue: { cohort: () => ({ id: 'cohort-1' }), isLoading: () => false },
     });
-    const { resource } = setup();
+    const { service, resource } = setup();
+    service.pending();
     expect((resource.mock.calls[0]?.[0] as () => string)()).toBe(
       `${APPEALS_PATH}?cohortId=cohort-1`,
+    );
+  });
+
+  it('pide al back las apelaciones de todas las versiones de un desafío', () => {
+    TestBed.overrideProvider(CohortContextFacade, {
+      useValue: { cohort: () => ({ id: 'cohort-1' }), isLoading: () => false },
+    });
+    const { service, resource } = setup();
+    service.pending(() => 'challenge-1');
+    expect((resource.mock.calls[0]?.[0] as () => string)()).toBe(
+      `${APPEALS_PATH}?cohortId=cohort-1&challenge_id=challenge-1`,
     );
   });
 
@@ -68,7 +81,8 @@ describe('AppealQueueService (HU122)', () => {
     TestBed.overrideProvider(CohortContextFacade, {
       useValue: { cohort: () => null, isLoading: () => true },
     });
-    const { resource } = setup();
+    const { service, resource } = setup();
+    service.pending();
     expect((resource.mock.calls[0]?.[0] as () => string | undefined)()).toBeUndefined();
   });
 
@@ -86,13 +100,5 @@ describe('AppealQueueService (HU122)', () => {
     );
     const options = post.mock.calls[0][2] as { context: { get: (token: unknown) => unknown } };
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
-  it('reloads the list', () => {
-    const { service } = setup();
-
-    service.reload();
-
-    expect(service.pending.reload).toHaveBeenCalled();
   });
 });

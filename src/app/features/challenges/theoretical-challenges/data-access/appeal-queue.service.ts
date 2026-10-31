@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
@@ -32,13 +32,29 @@ export class AppealQueueService {
   private readonly httpService = inject(HttpGenericService);
   private readonly cohortContext = inject(CohortContextFacade);
 
-  /** The pending appeals of the professor's contents, oldest first. */
-  readonly pending = this.httpService.resource<PendingAppeal[]>(() => {
-    // Without a course the back only lists contents outside any course: wait for the one loading.
-    if (this.cohortContext.isLoading()) return undefined;
-    const id = this.cohortContext.cohort()?.id;
-    return id ? `${APPEALS_PATH}?cohortId=${encodeURIComponent(id)}` : APPEALS_PATH;
-  });
+  /**
+   * The pending appeals of the professor's contents, oldest first. Each page that asks gets its own
+   * list, read on every visit, so it never shows the one of an earlier visit. Call it in an injection
+   * context.
+   * @param challengeId narrows the list to every version of one challenge; the back filters it, since
+   * the engine only knows the first content of a challenge
+   * @returns the reactive list
+   */
+  pending(
+    challengeId: () => string | undefined = () => undefined,
+  ): HttpResourceRef<PendingAppeal[] | undefined> {
+    return this.httpService.resource<PendingAppeal[]>(() => {
+      // Without a course the back only lists contents outside any course: wait for the one loading.
+      if (this.cohortContext.isLoading()) return undefined;
+      const cohort = this.cohortContext.cohort()?.id;
+      const challenge = challengeId();
+      const query = new URLSearchParams({
+        ...(cohort ? { cohortId: cohort } : {}),
+        ...(challenge ? { challenge_id: challenge } : {}),
+      }).toString();
+      return query ? `${APPEALS_PATH}?${query}` : APPEALS_PATH;
+    });
+  }
 
   /**
    * Resolves an appeal: keeps the grade or changes it, always with an answer for the student.
@@ -53,10 +69,5 @@ export class AppealQueueService {
       request,
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
-  }
-
-  /** Reloads the list after an appeal is resolved. */
-  reload(): void {
-    this.pending.reload();
   }
 }

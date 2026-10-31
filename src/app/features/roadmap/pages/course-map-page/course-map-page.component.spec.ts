@@ -239,6 +239,22 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.edges().length).toBeGreaterThan(0);
   });
 
+  it('puts the hidden types from the legend switch and reads the graph again', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const put = vi
+      .spyOn(TestBed.inject(RoadmapDataPort), 'setHiddenRelationTypes')
+      .mockReturnValue(of(void 0));
+    const reads = graphReads;
+
+    component.toggleHiddenType('REQUIRES', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(put).toHaveBeenCalledWith(COURSE_SEED_ID, ['REQUIRES']);
+    expect(graphReads).toBeGreaterThan(reads);
+  });
+
   it('publishes uploaded content in the page container and returns the confirmed content', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

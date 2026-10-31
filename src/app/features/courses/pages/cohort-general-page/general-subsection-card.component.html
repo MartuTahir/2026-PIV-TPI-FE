@@ -1,0 +1,128 @@
+<article
+  class="subsection-card tpi-studs"
+  [class.locked-node]="studentView() && isLocked(subsection())"
+  [style.--depth]="depth()"
+>
+  <header class="subsection-header">
+    <span class="subsection-icon" aria-hidden="true">
+      <generic-icon name="book" [size]="18" />
+    </span>
+    <div class="subsection-copy">
+      <div class="subsection-heading">
+        <h5 class="subsection-title">{{ subsection().title }}</h5>
+        @if (studentView() && isLocked(subsection())) {
+          <generic-badge tone="neutral" size="sm">
+            <span class="badge-content">
+              <generic-icon name="lock" [size]="14" />
+              {{ 'courses.sectionCard.locked' | t }}
+            </span>
+          </generic-badge>
+        } @else if (!studentView()) {
+          <generic-badge [tone]="visibilityConfig(subsection()).tone" size="sm">
+            {{ visibilityConfig(subsection()).label | t }}
+          </generic-badge>
+        }
+      </div>
+      @if (subsection().description) {
+        <app-rich-content class="subsection-desc" [html]="subsection().description" />
+      }
+      @if (statsList().length > 0) {
+        <div class="subsection-stats">
+          @for (stat of statsList(); track stat; let isLast = $last) {
+            <span class="stat">{{ stat }}</span>
+            @if (!isLast) {
+              <span class="stat-separator" aria-hidden="true">·</span>
+            }
+          }
+        </div>
+      }
+      @if (!roadmapOnly() && restrictionsOf(subsection()).length > 0) {
+        <section
+          class="section-restrictions"
+          [attr.aria-label]="
+            'courses.sectionCard.restrictionsAria' | t: { title: subsection().title }
+          "
+        >
+          <span class="restriction-heading">
+            <generic-icon
+              name="lock"
+              [size]="16"
+              [label]="'courses.sectionCard.restrictionsIcon' | t"
+            />
+            {{ 'courses.sectionCard.restrictionsHeading' | t }}
+          </span>
+          <ul>
+            @for (summary of restrictionsOf(subsection()); track summary) {
+              <li>
+                <generic-icon name="lock" [size]="14" [label]="'courses.sectionCard.locked' | t" />
+                <span>{{ summary }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (studentView() && isLocked(subsection())) {
+        <p class="locked-message">{{ lockedMessage(subsection()) }}</p>
+      }
+    </div>
+    @if (canWrite()) {
+      <generic-dropdown
+        iconOnly
+        [label]="'courses.sectionCard.subsectionActions' | t: { title: subsection().title }"
+        align="right"
+        [items]="sectionActionItems(subsection())"
+        (itemSelect)="onSectionAction(subsection(), $event)"
+      />
+    }
+  </header>
+
+  @if (!studentView() || !isLocked(subsection())) {
+    <app-section-resources-container
+      #subsectionResources
+      [courseCohortId]="subsection().courseCohortId"
+      [courseSectionId]="subsection().id"
+      [roadmapOnly]="roadmapOnly()"
+      [roadmapUnitId]="roadmapOnly() ? subsection().id : null"
+      [linkedCourseSectionId]="subsection().linkedCourseSectionId"
+      [editNodes]="canWrite()"
+      [sectionTitle]="subsection().title"
+      [showCompletion]="canToggleCompletion(subsection())"
+      [completionLabel]="completionLabel(subsection())"
+      [completionDescription]="completionDescription(subsection())"
+      [completionChecked]="subsection().isCompleted ?? false"
+      [completionDisabled]="isCompletionPending(subsection())"
+      (completionRequested)="completionRequested.emit(subsection())"
+    />
+    @if (canWrite()) {
+      <div class="content-actions subsection-actions">
+        <generic-dropdown
+          [label]="'courses.contentActions.add' | t"
+          [items]="contentActionItems(depth() < 5, !!subsectionResources.unit())"
+          (itemSelect)="onContentAction(subsection(), $event, subsectionResources)"
+        />
+      </div>
+    }
+  }
+
+  @if (childSubsections().length > 0) {
+    <div class="nested-subsections-list">
+      @for (child of childSubsections(); track child.id) {
+        <app-general-subsection-card
+          [subsection]="child"
+          [depth]="depth() + 1"
+          [roadmapOnly]="roadmapOnly()"
+          [subsectionsByParent]="subsectionsByParent()"
+          [canWrite]="canWrite()"
+          [studentView]="studentView()"
+          [completingSectionId]="completingSectionId()"
+          [blockedBy]="blockedBy()"
+          [completionEligibleSectionIds]="completionEligibleSectionIds()"
+          [restrictions]="restrictions()"
+          [mutatingId]="mutatingId()"
+          (action)="action.emit($event)"
+          (completionRequested)="completionRequested.emit($event)"
+        />
+      }
+    </div>
+  }
+</article>

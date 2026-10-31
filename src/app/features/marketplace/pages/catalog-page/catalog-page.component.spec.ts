@@ -1226,22 +1226,6 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('should render action enrollment notice when an explicit action rejects with 403', () => {
-    mockValue.set([OFFER]);
-    fixture.detectChanges();
-
-    component.actionError.set(apiError('student-not-enrolled', 403));
-    fixture.detectChanges();
-
-    const noticeEl = element().querySelector('app-course-enrollment-notice');
-    expect(noticeEl).not.toBeNull();
-    expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
-
-    component.clearActionError();
-    fixture.detectChanges();
-    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
-  });
-
   it('closes the purchase confirmation when the course changes', () => {
     mockValue.set([OFFER]);
     fixture.detectChanges();

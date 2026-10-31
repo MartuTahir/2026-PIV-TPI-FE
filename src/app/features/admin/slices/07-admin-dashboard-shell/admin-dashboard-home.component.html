@@ -583,7 +583,11 @@
 } @else {
   <section class="overview manager">
     <h2>{{ greeting() }}</h2>
-    <p class="lede">{{ 'admin.backoffice.home.manager.lead' | t }}</p>
+    @if (canManageUsers() && canManageWhitelist()) {
+      <p class="lede">{{ 'admin.backoffice.home.manager.lead' | t }}</p>
+    } @else {
+      <p class="lede">{{ 'admin.backoffice.home.manager.leadRestricted' | t }}</p>
+    }
     @if (canManageUsers() && canManageWhitelist()) {
       <app-manager-home />
     } @else if (canManageUsers() || canManageWhitelist()) {

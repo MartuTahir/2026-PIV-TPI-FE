@@ -97,6 +97,21 @@ describe('backendItemsToAccountingItems', () => {
     ]);
   });
 
+  it('draws each unit with the icon the professor chose and keeps differently drawn units apart', () => {
+    const items = backendItemsToAccountingItems([
+      instance('i-1', { iconShape: 3, iconVariant: 'azure' }),
+      instance('i-2', { iconShape: 3, iconVariant: 'azure' }),
+      instance('i-3', { iconShape: 1, iconVariant: 'crimson' }),
+      instance('i-4'),
+    ]);
+
+    expect(items.map(i => [i.art, i.quantity])).toEqual([
+      [{ kind: 'shield', tier: 3, variant: 'azure' }, 2],
+      [{ kind: 'shield', tier: 1, variant: 'crimson' }, 1],
+      [{ kind: 'shield', tier: 2 }, 1],
+    ]);
+  });
+
   it('reads a null scope as any challenge, as Accounting does', () => {
     const [item] = backendItemsToAccountingItems([
       instance('i-1', { applicableChallengeScope: null }),
