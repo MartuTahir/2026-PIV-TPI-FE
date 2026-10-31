@@ -333,9 +333,20 @@ describe('PostEditorPageComponent', () => {
     );
   });
 
-  it('leaves the course crumb to the course layout', () => {
+  it('adds only Comunidad in front of the trail and leaves the course to the layout', () => {
+    const [crumbs, placement] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock
+      .calls[0];
+
     // The course layout already puts the course in front of the trail.
-    expect(TestBed.inject(BreadcrumbService).bindPageCrumbs).not.toHaveBeenCalled();
+    expect(placement).toBe('before');
+    expect(crumbs()).toEqual([{ label: 'Comunidad', path: '/courses/cohort-100/community' }]);
+  });
+
+  it('adds no crumb when the feed hosts the editor in its drawer', () => {
+    fixture.componentRef.setInput('embedded', true);
+    const [crumbs] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock.calls[0];
+
+    expect(crumbs()).toEqual([]);
   });
 
   it('asks for the agent of its cohort and tells the editor when it is turned off', () => {
