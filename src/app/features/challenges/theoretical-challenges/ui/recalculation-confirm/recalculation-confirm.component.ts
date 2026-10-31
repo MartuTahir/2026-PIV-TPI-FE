@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import {
   AffectedContent,
   EditImpactPreview,
