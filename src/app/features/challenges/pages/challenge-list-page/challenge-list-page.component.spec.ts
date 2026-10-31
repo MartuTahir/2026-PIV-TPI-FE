@@ -1677,7 +1677,8 @@ describe('ChallengeListPageComponent', () => {
       page.openQuestionsEditor(theoretical);
 
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'quiz-1'], {
-        queryParams: { edit: 1, returnUrl: '/challenges' },
+        // No course in the list's filter: the router drops a null, so the composer decides by role.
+        queryParams: { edit: 1, returnUrl: '/challenges', courseCohortId: null },
       });
     });
   });
