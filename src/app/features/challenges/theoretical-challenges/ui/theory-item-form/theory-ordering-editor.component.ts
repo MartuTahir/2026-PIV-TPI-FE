@@ -27,6 +27,8 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 })
 export class TheoryOrderingEditorComponent {
   readonly items = input.required<readonly string[]>();
+  /** Client-only row ids of `items`, same order; they keep each input on its own row. */
+  readonly itemIds = input.required<readonly string[]>();
   readonly errors = input.required<Readonly<Record<string, string>>>();
   readonly addItem = output<void>();
   readonly removeItem = output<number>();

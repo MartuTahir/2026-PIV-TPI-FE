@@ -7,6 +7,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { draftIdsFor, newDraftId } from './draft-ids';
 import { RubricRef } from '../../data-access/open-answer-rubric.models';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
@@ -215,6 +216,12 @@ export interface ClozeBlankDraft {
   expectedValue: string;
   /** Numeric: how far from the expected value still counts, as typed. */
   tolerance: string;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
+  /** Client-only ids of `options`, same order and length. */
+  optionIds: string[];
+  /** Client-only ids of `answers`, same order and length. */
+  answerIds: string[];
 }
 
 /**
@@ -230,7 +237,17 @@ export const newClozeBlank = (): ClozeBlankDraft => ({
   answers: [''],
   expectedValue: '0',
   tolerance: '0',
+  id: newDraftId(),
+  optionIds: [newDraftId(), newDraftId()],
+  answerIds: [newDraftId()],
 });
+
+/** A copy of the list with two positions swapped. */
+const swapped = <T>(items: readonly T[], a: number, b: number): T[] => {
+  const copy = [...items];
+  [copy[a], copy[b]] = [copy[b], copy[a]];
+  return copy;
+};
 
 /** A copy of the list with one item replaced. */
 const replaceAt = (items: readonly string[], index: number, value: string): string[] =>
@@ -259,6 +276,7 @@ const clozeDraftFrom = (
   const options = payloadBlank?.payload?.options;
   if (Array.isArray(options) && options.length > 0) {
     draft.options = [...options];
+    draft.optionIds = draftIdsFor(draft.options);
   }
   if (!keyBlank) {
     return draft;
@@ -275,6 +293,7 @@ const clozeDraftFrom = (
     case 'SHORT_ANSWER':
       if (keyBlank.criterion?.answers?.length) {
         draft.answers = [...keyBlank.criterion.answers];
+        draft.answerIds = draftIdsFor(draft.answers);
       }
       break;
     case 'NUMERIC':
@@ -751,6 +770,8 @@ export class TheoryItemFormComponent {
 
   // 1. MULTIPLE_CHOICE (HU59 #3021, HU70 #3472, #3473)
   readonly mcOptions = linkedSignal(() => this.seed().mcOptions);
+  /** Client-only row ids of `mcOptions`, same order; they track the rows and are never sent. */
+  readonly mcOptionIds = linkedSignal(() => draftIdsFor(this.seed().mcOptions));
   readonly mcMode = linkedSignal(() => this.seed().mcMode);
   /** The correct option of "Una correcta". */
   readonly mcCorrectIndex = linkedSignal(() => this.seed().mcCorrectIndex);
@@ -832,6 +853,12 @@ export class TheoryItemFormComponent {
   // 3. MATCHING
   readonly matchingLeft = linkedSignal(() => this.seed().matchingLeft);
   readonly matchingRight = linkedSignal(() => this.seed().matchingRight);
+  /** Client-only row ids of the pairs (`matchingLeft`); they track the rows and are never sent. */
+  readonly matchingPairIds = linkedSignal(() => draftIdsFor(this.seed().matchingLeft));
+  /** Client-only row ids of the distractors, the answers after the pairs. */
+  readonly matchingDistractorIds = linkedSignal(() =>
+    draftIdsFor(this.seed().matchingRight.slice(this.seed().matchingLeft.length)),
+  );
   /** HU122: each concept is paired with the answer in its own row; the rest are distractors. */
   readonly matchingPairs = computed((): MatchingPair[] =>
     this.matchingLeft().map((left, i) => ({ left, right: this.matchingRight()[i] ?? '' })),
@@ -839,6 +866,8 @@ export class TheoryItemFormComponent {
 
   // 4. ORDERING
   readonly orderingItems = linkedSignal(() => this.seed().orderingItems);
+  /** Client-only row ids of `orderingItems`; they track the rows and are never sent. */
+  readonly orderingIds = linkedSignal(() => draftIdsFor(this.seed().orderingItems));
 
   // 5. OPEN_ANSWER (HU13): graded by a professor, so there is no key to compare against
   /** What the student has to do, shown under the statement. Required. */
@@ -1208,11 +1237,13 @@ export class TheoryItemFormComponent {
   // --- Handlers for MULTIPLE_CHOICE ---
   addMcOption(): void {
     this.mcOptions.update(opts => [...opts, '']);
+    this.mcOptionIds.update(ids => [...ids, newDraftId()]);
     this.mcWeights.update(weights => [...weights, 0]);
   }
 
   removeMcOption(index: number): void {
     this.mcOptions.update(opts => opts.filter((_, i) => i !== index));
+    this.mcOptionIds.update(ids => ids.filter((_, i) => i !== index));
     this.mcWeightLocks.update(locks =>
       locks.filter(i => i !== index).map(i => (i > index ? i - 1 : i)),
     );
@@ -1372,11 +1403,13 @@ export class TheoryItemFormComponent {
     const rows = this.matchingLeft().length;
     this.matchingLeft.update(items => [...items, '']);
     this.matchingRight.update(items => [...items.slice(0, rows), '', ...items.slice(rows)]);
+    this.matchingPairIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeMatchingPair(index: number): void {
     this.matchingLeft.update(items => items.filter((_, i) => i !== index));
     this.matchingRight.update(items => items.filter((_, i) => i !== index));
+    this.matchingPairIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateMatchingLeft(index: number, value: string): void {
@@ -1389,11 +1422,13 @@ export class TheoryItemFormComponent {
 
   addMatchingDistractor(): void {
     this.matchingRight.update(items => [...items, '']);
+    this.matchingDistractorIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeMatchingDistractor(index: number): void {
     const at = this.matchingLeft().length + index;
     this.matchingRight.update(items => items.filter((_, i) => i !== at));
+    this.matchingDistractorIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateMatchingDistractor(index: number, value: string): void {
@@ -1430,10 +1465,12 @@ export class TheoryItemFormComponent {
   // --- Handlers for ORDERING ---
   addOrderingItem(): void {
     this.orderingItems.update(items => [...items, '']);
+    this.orderingIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeOrderingItem(index: number): void {
     this.orderingItems.update(items => items.filter((_, i) => i !== index));
+    this.orderingIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateOrderingItem(index: number, value: string): void {
@@ -1446,6 +1483,7 @@ export class TheoryItemFormComponent {
 
   moveOrderingItemUp(index: number): void {
     if (index === 0) return;
+    this.orderingIds.update(ids => swapped(ids, index - 1, index));
     this.orderingItems.update(items => {
       const copy = [...items];
       const temp = copy[index - 1];
@@ -1457,6 +1495,7 @@ export class TheoryItemFormComponent {
 
   moveOrderingItemDown(index: number): void {
     if (index >= this.orderingItems().length - 1) return;
+    this.orderingIds.update(ids => swapped(ids, index, index + 1));
     this.orderingItems.update(items => {
       const copy = [...items];
       const temp = copy[index + 1];
@@ -1505,7 +1544,11 @@ export class TheoryItemFormComponent {
    * @param index the blank, zero-based
    */
   addClozeOption(index: number): void {
-    this.editClozeBlank(index, row => ({ ...row, options: [...row.options, ''] }));
+    this.editClozeBlank(index, row => ({
+      ...row,
+      options: [...row.options, ''],
+      optionIds: [...row.optionIds, newDraftId()],
+    }));
   }
 
   /**
@@ -1517,6 +1560,7 @@ export class TheoryItemFormComponent {
     this.editClozeBlank(index, row => ({
       ...row,
       options: row.options.filter((_, i) => i !== option),
+      optionIds: row.optionIds.filter((_, i) => i !== option),
       correctIndex:
         row.correctIndex > option
           ? row.correctIndex - 1
@@ -1551,7 +1595,11 @@ export class TheoryItemFormComponent {
    * @param index the blank, zero-based
    */
   addClozeAnswer(index: number): void {
-    this.editClozeBlank(index, row => ({ ...row, answers: [...row.answers, ''] }));
+    this.editClozeBlank(index, row => ({
+      ...row,
+      answers: [...row.answers, ''],
+      answerIds: [...row.answerIds, newDraftId()],
+    }));
   }
 
   /**
@@ -1563,6 +1611,7 @@ export class TheoryItemFormComponent {
     this.editClozeBlank(index, row => ({
       ...row,
       answers: row.answers.filter((_, i) => i !== answer),
+      answerIds: row.answerIds.filter((_, i) => i !== answer),
     }));
   }
 

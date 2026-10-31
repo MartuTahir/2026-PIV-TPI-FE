@@ -50,6 +50,7 @@
     @case ('MULTIPLE_CHOICE') {
       <app-theory-choice-editor
         [options]="mcOptions()"
+        [optionIds]="mcOptionIds()"
         [mode]="mcMode()"
         [kind]="mcKind()"
         [modeOptions]="mcModeOptions()"
@@ -157,6 +158,8 @@
     @case ('MATCHING') {
       <app-theory-matching-editor
         [left]="matchingLeft()"
+        [pairIds]="matchingPairIds()"
+        [distractorIds]="matchingDistractorIds()"
         [right]="matchingRight()"
         [errors]="fieldErrors()"
         (pairAdded)="addMatchingPair()"
@@ -173,6 +176,7 @@
     @case ('ORDERING') {
       <app-theory-ordering-editor
         [items]="orderingItems()"
+        [itemIds]="orderingIds()"
         [errors]="fieldErrors()"
         (addItem)="addOrderingItem()"
         (removeItem)="removeOrderingItem($event)"
