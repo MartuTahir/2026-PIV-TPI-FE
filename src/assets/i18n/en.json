@@ -31521,7 +31521,8 @@
         "revokeAria": "Revoke the invitation to {{email}}",
         "resent": "We sent the invitation to {{email}} again.",
         "revoked": "We revoked the invitation to {{email}}."
-      }
+      },
+      "packIncludes": "What it includes"
     },
     "domains": {
       "confirmDescription": "{{ count }} active accounts use email addresses that would fall outside the new list. Existing accounts will not be changed.",

@@ -7,6 +7,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericConfirmModal,
+  GenericDisclosure,
   GenericDrawer,
   GenericDropdown,
   GenericEmptyState,
@@ -82,6 +83,7 @@ function lifecycleErrorKey(error: unknown): string {
     GenericCallout,
     GenericCheckbox,
     GenericConfirmModal,
+    GenericDisclosure,
     GenericDrawer,
     GenericDropdown,
     GenericEmptyState,
@@ -139,6 +141,19 @@ export class PlatformAccountsPageComponent {
   protected readonly platformPacks = computed(() =>
     (this.packs.value() ?? []).filter(pack => (pack.holderKind ?? '').toUpperCase() === 'PLATFORM'),
   );
+  /** Names the permissions a pack includes, so the picker says what each pack gives. */
+  protected readonly catalogue = this.accessAdmin.catalogue(() =>
+    this.canReadAccess() ? 'platform' : undefined,
+  );
+  private readonly permissionNames = computed(() => {
+    const english = this.i18n.lang() === 'en';
+    return new Map(
+      (this.catalogue.value() ?? []).map(item => {
+        const labelEn = english ? item.labelEn?.trim() : undefined;
+        return [item.code, labelEn?.length ? labelEn : item.label] as const;
+      }),
+    );
+  });
   protected readonly invitationsResource = this.accountsService.invitations(() => this.canRead());
   protected readonly invitations = computed(() => this.invitationsResource.value() ?? []);
   protected readonly page = this.accountsService.all(() => this.canRead());
@@ -305,6 +320,18 @@ export class PlatformAccountsPageComponent {
     if (localized?.length) return localized;
     const name = pack.name.trim();
     return name.length ? name : this.i18n.t('organization.permissions.packNameUnavailable');
+  }
+
+  /** What a pack is for, in the language of the screen. */
+  protected packDescription(pack: PermissionPack): string {
+    const localized =
+      this.i18n.lang() === 'en' ? pack.descriptionEn?.trim() : pack.descriptionEs?.trim();
+    return localized?.length ? localized : (pack.description?.trim() ?? '');
+  }
+
+  /** The catalogue name of a permission; the code itself while the catalogue is not there. */
+  protected permissionLabel(code: string): string {
+    return this.permissionNames().get(code) ?? code;
   }
 
   protected resendInvitation(invitation: PlatformAccountInvitation): void {

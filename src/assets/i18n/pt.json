@@ -32086,7 +32086,8 @@
         "revokeAria": "Revogar o convite para {{email}}",
         "resent": "Reenviamos o convite para {{email}}.",
         "revoked": "Revogamos o convite para {{email}}."
-      }
+      },
+      "packIncludes": "O que inclui"
     },
     "domains": {
       "confirmDescription": "{{ count }} contas ativas usam emails que ficariam fora da nova lista. As contas existentes não serão alteradas.",

@@ -182,11 +182,28 @@
             </legend>
             <p class="packs-hint">{{ 'organization.platformAccounts.packsHint' | t }}</p>
             @for (pack of platformPacks(); track pack.id) {
-              <generic-checkbox
-                [label]="packName(pack)"
-                [checked]="packSelected(pack)"
-                (checkedChange)="togglePack(pack, $event)"
-              />
+              <div class="pack">
+                <generic-checkbox
+                  [label]="packName(pack)"
+                  [checked]="packSelected(pack)"
+                  (checkedChange)="togglePack(pack, $event)"
+                />
+                @if (packDescription(pack); as description) {
+                  <p class="pack-description">{{ description }}</p>
+                }
+                @if (pack.permissions.length > 0) {
+                  <generic-disclosure
+                    [title]="'organization.platformAccounts.packIncludes' | t"
+                    [count]="pack.permissions.length"
+                  >
+                    <ul class="pack-permissions">
+                      @for (code of pack.permissions; track code) {
+                        <li>{{ permissionLabel(code) }}</li>
+                      }
+                    </ul>
+                  </generic-disclosure>
+                }
+              </div>
             }
           </fieldset>
         }

@@ -90,6 +90,30 @@ describe('PlatformAccountsPageComponent', () => {
     isLoading: signal(false),
     reload: vi.fn(),
   };
+  const catalogueResource = {
+    value: signal<
+      | readonly {
+          code: string;
+          label: string;
+          description: string;
+          scope: string;
+          service: string;
+        }[]
+      | undefined
+    >([
+      {
+        code: 'platform.organization.read',
+        label: 'Ver organizaciones',
+        description: '',
+        scope: 'platform',
+        service: 'users',
+      },
+    ]),
+    error: signal<unknown>(null),
+    hasValue: signal(true),
+    isLoading: signal(false),
+    reload: vi.fn(),
+  };
   const packsResource = {
     value: signal<readonly PermissionPack[] | undefined>([samplePack]),
     error: signal<unknown>(null),
@@ -152,7 +176,13 @@ describe('PlatformAccountsPageComponent', () => {
             reactivate: vi.fn((): Observable<void> => of(undefined)),
           },
         },
-        { provide: AccessAdminService, useValue: { packs: vi.fn(() => packsResource) } },
+        {
+          provide: AccessAdminService,
+          useValue: {
+            packs: vi.fn(() => packsResource),
+            catalogue: vi.fn(() => catalogueResource),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(PlatformAccountsPageComponent);
@@ -207,6 +237,19 @@ describe('PlatformAccountsPageComponent', () => {
     expect(form?.querySelector('input[type="email"]')).not.toBeNull();
     expect(form?.textContent).toContain('Soporte');
     expect(root().ownerDocument.body.textContent).not.toContain('Apellido');
+  });
+
+  it('explains what each pack includes in a collapsible, with the catalogue names', () => {
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.detectChanges();
+
+    const form = root().ownerDocument.querySelector('#invite-account-form');
+    const disclosure = form?.querySelector('generic-disclosure');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.textContent).toContain('Qué permisos incluye');
+    expect(disclosure?.textContent).toContain('Ver organizaciones');
   });
 
   it('invites by email with the packs picked and tells the operator', () => {
