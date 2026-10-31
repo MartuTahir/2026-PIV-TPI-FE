@@ -59,6 +59,17 @@ const RULES = {
   correctTheoreticalAnswers: ['PROFESSOR'],
   /** Deciding on or contacting about an integrity alert: `integrity.write`, PROFESSOR only. */
   resolveTheoreticalIntegrity: ['PROFESSOR'],
+  /**
+   * The AI question generator and the review of its drafts (llm-service `llm.generation.write`).
+   * The ADMIN pack holds the code too, but the flow lists the own cohorts (`/course-cohorts/me`
+   * answers 403 to an ADMIN, tpi-course#75) and ends in the bank (`theoretical-challenge.item.write`,
+   * PROFESSOR pack only), so the role must hold as well.
+   */
+  generateQuestions: ['PROFESSOR'],
+  /** Answering an own theoretical attempt (`theoretical-challenge.attempt.write`, STUDENT pack). */
+  answerTheoreticalAttempts: ['STUDENT'],
+  /** The review of an own submitted theoretical attempt (`theoretical-challenge.attempt.read`, STUDENT pack). */
+  reviewOwnTheoreticalAttempts: ['STUDENT'],
   /** The catalogue management entry of a course in the market hub (picker and manage screens). */
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
@@ -374,6 +385,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',
+  // The generator needs the own cohorts and the bank, which an ADMIN does not reach (see RULES).
+  'generateQuestions',
 ];
 
 /**
@@ -456,6 +469,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   writeTheoreticalQuizzes: ['theoretical-challenge.content.write'],
   correctTheoreticalAnswers: ['theoretical-challenge.correction.write'],
   resolveTheoreticalIntegrity: ['theoretical-challenge.integrity.write'],
+  generateQuestions: ['llm.generation.write'],
+  answerTheoreticalAttempts: ['theoretical-challenge.attempt.write'],
+  reviewOwnTheoreticalAttempts: ['theoretical-challenge.attempt.read'],
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],
