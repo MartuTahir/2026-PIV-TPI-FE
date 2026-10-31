@@ -2,6 +2,7 @@ dist/
 coverage/
 node_modules/
 .angular/
+.codegraph/
 .husky/
 package-lock.json
 .skill-hub/

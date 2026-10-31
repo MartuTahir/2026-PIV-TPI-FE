@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SRC_ROOT = fileURLToPath(new URL('../src/app', import.meta.url));
-const OVERLAY_TAG_PATTERN = /generic-modal|generic-drawer/;
+const OVERLAY_TAG_PATTERN = /<generic-(?:modal|drawer)\b/;
 const DIRECTIVE_IMPORT_PATTERN = /OverlayFocusDirective/;
 
 async function collectComponentFiles(dir, out = []) {
