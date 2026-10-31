@@ -190,12 +190,12 @@ export class CourseRoadmapsPageComponent {
     this.settings.hasValue() ? this.settings.value().multipleRoadmapsAllowed : false,
   );
 
-  /** The first roadmap can always be created; another one needs the setting on. */
+  /**
+   * The first roadmap can always be created; another one needs the setting on. An archived course
+   * does not block the roadmap itself: the teacher can still create, rename, clone and assign them.
+   */
   readonly canCreate = computed(
-    () =>
-      !this.readOnly() &&
-      this.list.hasValue() &&
-      (this.roadmaps().length === 0 || this.allowMultiple()),
+    () => this.list.hasValue() && (this.roadmaps().length === 0 || this.allowMultiple()),
   );
 
   /** One change at a time: every action waits for the one in flight. */
