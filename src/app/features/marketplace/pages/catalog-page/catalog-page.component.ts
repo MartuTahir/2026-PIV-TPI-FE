@@ -308,16 +308,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
         <app-course-closed-notice audience="student" />
       }
 
-      @if (actionEnrollmentNotice(); as notice) {
-        <app-course-enrollment-notice
-          [status]="notice.status"
-          [title]="notice.title"
-          [message]="notice.message"
-          [detail]="notice.detail"
-          (retry)="clearActionError()"
-        />
-      }
-
       @if (!courseId()) {
         <!-- Unreachable through routing (the vitrina is always course/:courseId); kept as a safe fallback. -->
         <generic-empty-state
@@ -735,15 +725,6 @@ export class CatalogPageComponent {
     return parseEnrollmentError(this.i18n, this.catalog.error());
   });
 
-  /** Captured action error during interactions or purchase flows. */
-  readonly actionError = perCourseState<unknown>(this.courseId, null);
-
-  /** Parsed enrollment notice when an explicit user action fails due to enrollment checks. */
-  readonly actionEnrollmentNotice = computed(() => {
-    this.i18n.lang();
-    return parseEnrollmentError(this.i18n, this.actionError());
-  });
-
   /** Account state (lives and limits) of this course from Accounting. */
   readonly accountState = computed(() => this.header.accountOf(this.courseId()));
 
@@ -769,8 +750,8 @@ export class CatalogPageComponent {
   private successTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Purchase flow, reset when the course changes. Its failures are shown inside the
-   * offer modal, where the student confirmed, and are not routed to `actionError`:
-   * the page-level notice would sit behind the modal and repeat the same alert.
+   * offer modal, where the student confirmed: a page-level notice would sit behind the
+   * modal and repeat the same alert.
    */
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
@@ -962,10 +943,6 @@ export class CatalogPageComponent {
           });
         },
       });
-  }
-
-  clearActionError(): void {
-    this.actionError.set(null);
   }
 
   onCancelOrder(orderId: string | number): void {

@@ -704,3 +704,11 @@
   background: var(--accent-primary-fill);
   transform: translateY(-50%);
 }
+
+.edit-log {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

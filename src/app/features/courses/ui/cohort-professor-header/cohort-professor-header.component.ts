@@ -37,14 +37,14 @@ import { PracticalEnvironmentButtonComponent } from '../practical-environment-bu
 interface StatusConfig {
   /** i18n key of the status label. */
   label: string;
-  tone: 'green' | 'gold' | 'neutral';
+  tone: 'success' | 'gold' | 'neutral';
   icon: 'check' | 'clock' | 'folder';
 }
 
 const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   ACTIVE: {
     label: 'courses.status.ACTIVE',
-    tone: 'green',
+    tone: 'success',
     icon: 'check',
   },
   DRAFT: {

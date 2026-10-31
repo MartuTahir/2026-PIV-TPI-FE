@@ -29,6 +29,20 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
+   * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
+   */
+  manageChallengeVariants: ['PROFESSOR'],
+  /** Listing the pool rows (`practical-challenge.challenge.read`); a read-only teacher of the cohort may read them. */
+  readChallengeVariants: ['PROFESSOR'],
+  /**
+   * Recalculating the grades of a challenge row after its grading plan changed (preview, start and conflict
+   * decisions). The recalculation controller requires `practical-challenge.rubric.read` on the class and
+   * `practical-challenge.rubric.write` on the starts and the decisions, so the write code is the one offered; the
+   * backend's edit rule then decides per challenge row, as for the variants.
+   */
+  recalculateGrades: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -59,6 +73,17 @@ const RULES = {
   correctTheoreticalAnswers: ['PROFESSOR'],
   /** Deciding on or contacting about an integrity alert: `integrity.write`, PROFESSOR only. */
   resolveTheoreticalIntegrity: ['PROFESSOR'],
+  /**
+   * The AI question generator and the review of its drafts (llm-service `llm.generation.write`).
+   * The ADMIN pack holds the code too, but the flow lists the own cohorts (`/course-cohorts/me`
+   * answers 403 to an ADMIN, tpi-course#75) and ends in the bank (`theoretical-challenge.item.write`,
+   * PROFESSOR pack only), so the role must hold as well.
+   */
+  generateQuestions: ['PROFESSOR'],
+  /** Answering an own theoretical attempt (`theoretical-challenge.attempt.write`, STUDENT pack). */
+  answerTheoreticalAttempts: ['STUDENT'],
+  /** The review of an own submitted theoretical attempt (`theoretical-challenge.attempt.read`, STUDENT pack). */
+  reviewOwnTheoreticalAttempts: ['STUDENT'],
   /** The catalogue management entry of a course in the market hub (picker and manage screens). */
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
@@ -374,6 +399,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',
+  // The generator needs the own cohorts and the bank, which an ADMIN does not reach (see RULES).
+  'generateQuestions',
 ];
 
 /**
@@ -411,6 +438,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  manageChallengeVariants: ['practical-challenge.challenge.write'],
+  readChallengeVariants: ['practical-challenge.challenge.read'],
+  recalculateGrades: ['practical-challenge.rubric.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
@@ -456,6 +486,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   writeTheoreticalQuizzes: ['theoretical-challenge.content.write'],
   correctTheoreticalAnswers: ['theoretical-challenge.correction.write'],
   resolveTheoreticalIntegrity: ['theoretical-challenge.integrity.write'],
+  generateQuestions: ['llm.generation.write'],
+  answerTheoreticalAttempts: ['theoretical-challenge.attempt.write'],
+  reviewOwnTheoreticalAttempts: ['theoretical-challenge.attempt.read'],
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],

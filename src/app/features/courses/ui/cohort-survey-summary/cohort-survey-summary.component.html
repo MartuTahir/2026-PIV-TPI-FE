@@ -71,13 +71,13 @@
 
         @if (insufficientSample()) {
           <div class="notice-container">
-            <generic-callout tone="neutral" [live]="true">
+            <generic-callout tone="info" [live]="true">
               {{ 'dashboards.course.summary.survey.insufficientSample.description' | t }}
             </generic-callout>
           </div>
         } @else if (availableAfterClose()) {
           <div class="notice-container">
-            <generic-callout tone="neutral" [live]="true">
+            <generic-callout tone="info" [live]="true">
               {{ 'dashboards.course.summary.survey.pendingClose.description' | t }}
             </generic-callout>
           </div>

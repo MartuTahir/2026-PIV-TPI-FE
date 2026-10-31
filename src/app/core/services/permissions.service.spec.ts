@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Role } from '../models/auth.model';
 import { meWithRole } from '../../testing/me-with-role.testing';
@@ -51,6 +51,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewOwnWallet',
     'respondSurveys',
     'viewOwnAttempts',
+    'answerTheoreticalAttempts',
+    'reviewOwnTheoreticalAttempts',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
@@ -63,6 +65,9 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'manageChallengeVariants',
+    'readChallengeVariants',
+    'recalculateGrades',
     'readBugFixBaseline',
     'runBugFixBaseline',
     'readRefactoringBaseline',
@@ -74,6 +79,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'writeTheoreticalQuizzes',
     'correctTheoreticalAnswers',
     'resolveTheoreticalIntegrity',
+    'generateQuestions',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
@@ -332,6 +338,54 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('honors a ready permission snapshot that denies challenge authoring', () => {
     expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
+
+  it('opens the question generator to a professor holding the generation write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.generation.write']).can('generateQuestions'),
+    ).toBe(true);
+  });
+
+  it('recomputes a capability read in a computed once the permission snapshot arrives', () => {
+    const state = signal<CapabilityLoadState>('loading');
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: UserCapabilitiesService,
+          useValue: { state, has: (): boolean => false },
+        },
+      ],
+    });
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('PROFESSOR'),
+      organizationId: 'org-tup',
+    });
+    const permissions = TestBed.inject(PermissionsService);
+    const offered = computed(() => permissions.can('generateQuestions'));
+
+    expect(offered()).toBe(true);
+
+    state.set('ready');
+
+    expect(offered()).toBe(false);
+  });
+
+  it('honors a ready permission snapshot that denies the question generator', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('generateQuestions')).toBe(false);
+  });
+
+  it('keeps the question generator closed to an ADMIN pack that holds the generation code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['llm.generation.write']).can('generateQuestions'),
+    ).toBe(false);
+  });
+
+  it('splits answering a theoretical attempt from reviewing it', () => {
+    const reader = permissionsFor('STUDENT', 'ready', ['theoretical-challenge.attempt.read']);
+
+    expect(reader.can('reviewOwnTheoreticalAttempts')).toBe(true);
+    expect(reader.can('answerTheoreticalAttempts')).toBe(false);
   });
 
   it('lets an ADMIN edit another ADMIN', () => {
@@ -685,6 +739,9 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
+    ['manageChallengeVariants', 'practical-challenge.challenge.write'],
+    ['readChallengeVariants', 'practical-challenge.challenge.read'],
+    ['recalculateGrades', 'practical-challenge.rubric.write'],
     ['readTheoreticalChallenges', 'theoretical-challenge.content.read'],
     ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],

@@ -3,9 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { loadRowPreferences } from '../../data-access/bag-row-preferences';
 import { sectionOfScope, type CourseAccounting } from '../../data-access/accounting.models';
-import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
+import { BAG_ROWS, buildLayout, scopeOfRow, unitIds } from '../../data-access/equip-layout';
 
 /**
  * The backpack of one course at a glance: each row with what is equipped in its slots, read
@@ -48,13 +47,13 @@ export class BackpackSummaryComponent {
   /** Same layout as the equipment screen: what is EQUIPPED, in the row the student chose. */
   protected readonly rows = computed(() => {
     const course = this.course();
-    const layout = buildLayout(course.equippedItems, loadRowPreferences(course.courseId));
+    const layout = buildLayout(course.equippedItems);
     const names = new Map(
       course.equippedItems.flatMap(item => unitIds(item).map(id => [id, item.name] as const)),
     );
     return BAG_ROWS.map(row => ({
       row,
-      section: sectionOfScope(row),
+      section: sectionOfScope(scopeOfRow(row)),
       slots: layout[row].map(id => (id === null ? null : (names.get(id) ?? null))),
     }));
   });

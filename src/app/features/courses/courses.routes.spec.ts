@@ -1,4 +1,4 @@
-import { Component, Type } from '@angular/core';
+import { Component, signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
@@ -9,10 +9,16 @@ import {
   RouterOutlet,
   UrlTree,
 } from '@angular/router';
+import { Observable, of } from 'rxjs';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import {
+  CapabilityLoadState,
+  UserCapabilitiesService,
+} from '../../core/services/user-capabilities.service';
 import { meWithRole } from '../../testing/me-with-role.testing';
+import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
@@ -22,6 +28,8 @@ import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
+import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
+import { SubjectsPageComponent } from './pages/subjects-page/subjects-page.component';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
@@ -290,6 +298,16 @@ describe('COURSES_ROUTES', () => {
     expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
+  it('mounts the subjects screen for a GESTOR before the cohort routes take the segment', async () => {
+    const subjects = routeAt('subjects');
+    const index = COURSES_ROUTES.indexOf(subjects);
+
+    expect(index).toBeLessThan(COURSES_ROUTES.indexOf(routeAt(':cohortId')));
+    expect(subjects.canMatch).toEqual([subjectsManagerGuard]);
+    expect(es.t(String(subjects.data?.['title']))).toBe('Materias');
+    expect((await subjects.loadComponent?.()) as Type<unknown>).toBe(SubjectsPageComponent);
+  });
+
   it('keeps the correction queue off a GESTOR token', () => {
     const children = routeAt(':cohortId').children ?? [];
     const corrections = (children.find(child => child.path === 'grades')?.children ?? []).find(
@@ -307,6 +325,36 @@ describe('COURSES_ROUTES', () => {
     expect(result).toBeInstanceOf(UrlTree);
     expect((result as UrlTree).toString()).toBe('/dashboard');
   });
+
+  for (const path of ['grades/corrections', 'grades/appeals']) {
+    it(`opens ${path} with the theoretical correction code its backend asks for, not the engine one`, () => {
+      const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);
+      const grants = new Set<string>();
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set('PROFESSOR');
+      tokenStore.authenticated.set(true);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>('ready'),
+              has: (permission: string): boolean => grants.has(permission),
+              ensureLoaded: (): Observable<CapabilityLoadState> => of('ready'),
+            },
+          },
+        ],
+      });
+
+      grants.add('engine-challenge.attempt.grade');
+      expect(runCanMatchGuard(route?.canMatch?.[0]) instanceof UrlTree).toBe(true);
+
+      grants.add('theoretical-challenge.correction.write');
+      expect(runCanMatchGuard(route?.canMatch?.[0])).toBe(true);
+    });
+  }
 
   it('mounts the professor appeals next to the correction queue, for the same roles (HU122)', async () => {
     const children = routeAt(':cohortId').children ?? [];

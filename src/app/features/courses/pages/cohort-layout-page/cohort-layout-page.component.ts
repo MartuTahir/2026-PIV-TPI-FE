@@ -63,6 +63,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
+
 @Component({
   selector: 'app-cohort-layout-page',
   standalone: true,
@@ -130,11 +131,11 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.archivedTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.archivedTitle' | t">
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
             } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.readOnlyTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.readOnlyTitle' | t">
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }

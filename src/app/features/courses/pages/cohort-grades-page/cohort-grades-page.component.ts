@@ -275,13 +275,15 @@ export class CohortGradesPageComponent {
 
   /**
    * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here.
-   * Both destinations are professor-only routes, so the shortcuts follow the same capability.
+   * The submissions of each challenge follow the authoring capability; the queue, the one its route asks for.
    */
   private readonly canCorrect = computed(() => this.permissions.can('authorChallenges'));
 
+  readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
+
   readonly correctionsLink = computed(() => {
     const cohortId = this.cohortId();
-    return this.canCorrect() && cohortId ? correctionsUrl(cohortId) : null;
+    return this.canCorrectTheory() && cohortId ? correctionsUrl(cohortId) : null;
   });
 
   readonly submissionItems = computed<GenericMenuItem[]>(() =>

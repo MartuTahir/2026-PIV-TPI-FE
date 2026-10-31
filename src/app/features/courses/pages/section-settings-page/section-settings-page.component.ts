@@ -143,7 +143,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
               (addContent)="handleAddContent($event)"
             />
           } @else {
-            <generic-callout tone="neutral" [title]="'courses.sectionSettings.readOnlyTitle' | t">
+            <generic-callout tone="info" [title]="'courses.sectionSettings.readOnlyTitle' | t">
               <p>{{ 'courses.sectionSettings.readOnlyBody' | t }}</p>
             </generic-callout>
           }

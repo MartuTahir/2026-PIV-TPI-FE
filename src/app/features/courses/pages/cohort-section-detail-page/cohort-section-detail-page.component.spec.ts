@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
@@ -47,7 +48,10 @@ function sectionProblem(overrides: Partial<ProblemDetails>): ApiError {
 }
 
 class FacadeStub {
-  readonly cohort = signal<{ id: string } | null>({ id: 'cohort-1' });
+  readonly cohort = signal<{ id: string; courseBaseName: string } | null>({
+    id: 'cohort-1',
+    courseBaseName: 'Programación IV',
+  });
   readonly canWrite = signal(true);
   readonly editing = this.canWrite;
   readonly isStudent = signal(false);
@@ -192,6 +196,23 @@ describe('CohortSectionDetailPageComponent', () => {
 
     component.openInRoadmap();
     expect(navigated).toEqual(['/roadmap/play', 'cohort-1', 'sec-1']);
+  });
+
+  it('attaches a repository in a side sheet over the section instead of another page', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+
+    component.openRepositoryBoard(SECTION);
+    fixture.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(compiled.querySelector('app-repository-selection-drawer generic-drawer')).toBeTruthy();
+
+    component.onRepositoryFinished();
+    fixture.detectChanges();
+
+    expect(component.repositorySection()).toBeNull();
+    expect(compiled.querySelector('app-repository-selection-drawer')).toBeNull();
   });
 
   it('explains a refused subsection with the text of the backend code', () => {

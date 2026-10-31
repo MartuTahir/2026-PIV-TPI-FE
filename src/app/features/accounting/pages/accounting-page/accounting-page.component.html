@@ -69,13 +69,18 @@
           [course]="loaded"
           [saving]="savingEquipment()"
           [saveError]="equipmentError()"
+          [ledgerEntries]="itemLedger()"
+          [ledgerLoading]="itemMovements.isLoading()"
+          [ledgerError]="!!itemMovements.error()"
           (selectionChange)="saveEquipment($event)"
+          (ledgerRetry)="itemMovements.reload()"
         />
       } @else if (isMovements()) {
         <app-wallet-movements
           [movements]="listedMovements()"
-          [loading]="movementsLoading()"
+          [loading]="listLoading()"
           [error]="movementsError()"
+          [itemsError]="!!itemMovements.error()"
           [truncatedAt]="truncatedAt()"
           [rangeProblem]="rangeProblem()"
           [openItem]="openItem()"
@@ -86,11 +91,12 @@
           [(rangeFrom)]="rangeFrom"
           [(rangeTo)]="rangeTo"
           (retry)="reloadMovements()"
+          (itemsRetry)="itemMovements.reload()"
         />
       } @else {
-        <app-economy-stats parts="balance" [course]="loaded" (filter)="filterBy($event)" />
-        <!-- Two rows that share their height: latest auctions with the equipment, latest
-             movements with the XP. -->
+        <!-- Lives, coins and XP together: the three filter the movements below. -->
+        <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
+        <!-- Latest auctions beside the equipment, and the latest movements under them. -->
         <div class="wallet" (focusin)="endMoreBelow()">
           <ng-template
             #recentList
@@ -134,10 +140,15 @@
                 @for (movement of rows; track movement.id) {
                   <li class="recent-row">
                     <span class="ico" [class]="movement.resource" aria-hidden="true">
-                      <generic-item-icon
-                        [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
-                        [size]="22"
-                      />
+                      <!-- The XP has no item sprite: it is the same star its cell uses. -->
+                      @if (movement.resource === 'xp') {
+                        <generic-icon name="star" [size]="22" />
+                      } @else {
+                        <generic-item-icon
+                          [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
+                          [size]="22"
+                        />
+                      }
                     </span>
                     <div class="recent-main">
                       <p class="recent-name">{{ movement.title }}</p>
@@ -228,8 +239,6 @@
               {{ 'accounting.recent.seeMore' | t }}
             </a>
           </generic-section-card>
-
-          <app-economy-stats parts="xp" [course]="loaded" />
         </div>
         <!-- Only the first row fits on many screens: this tells there is more below. -->
         @if (showMoreBelow()) {

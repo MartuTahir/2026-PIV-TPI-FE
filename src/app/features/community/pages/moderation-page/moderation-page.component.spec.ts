@@ -242,7 +242,7 @@ describe('ModerationPageComponent', () => {
     const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindPageCrumbs');
     TestBed.createComponent(ModerationPageComponent);
 
-    const [crumbs, placement] = bind.mock.calls[0];
+    const [crumbs, placement] = bind.mock.calls.at(-1)!;
     expect(placement).toBeUndefined();
     expect(crumbs()).toEqual([
       { label: 'Comunidad', path: '/courses/cohort-1/community' },

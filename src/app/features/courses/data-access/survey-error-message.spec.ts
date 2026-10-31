@@ -66,14 +66,16 @@ describe('surveyErrorMessage', () => {
     expect(surveyErrorMessage(error, i18n, 'surveys.respond.loadError')).toBe(FORBIDDEN);
   });
 
-  it('uses the screen text instead of the text of a network failure', () => {
+  it('says the connection dropped, like every course screen, when there was no answer', () => {
     const error = new HttpErrorResponse({
       status: 0,
       statusText: 'Unknown Error',
       url: '/api/course/course-cohorts/c-101/survey',
     });
 
-    expect(surveyErrorMessage(error, i18n, 'surveys.respond.loadError')).toBe(LOAD_FAILED);
+    expect(surveyErrorMessage(error, i18n, 'surveys.respond.loadError')).toBe(
+      i18n.t('errors.connection'),
+    );
   });
 
   it('uses the screen text instead of the message of an unexpected error', () => {

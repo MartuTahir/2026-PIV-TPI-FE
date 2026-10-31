@@ -6,6 +6,7 @@ import {
   inject,
   input,
   signal,
+  viewChildren,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -36,6 +37,7 @@ import { SectionsService } from '../../data-access/sections.service';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
+import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
   SectionFormModalComponent,
@@ -62,6 +64,7 @@ import {
     GenericIcon,
     GenericPageLoading,
     PageComponent,
+    RepositorySelectionDrawerComponent,
     RichContentComponent,
     SectionFormModalComponent,
     SectionMarkdownComponent,
@@ -206,6 +209,13 @@ import {
         </main>
       </div>
     </app-page>
+    @if (repositorySection(); as target) {
+      <!-- «Repositorio de GitHub» opens as a side sheet over the section, not as another page. -->
+      <app-repository-selection-drawer
+        [sectionId]="target.id"
+        (finished)="onRepositoryFinished()"
+      />
+    }
     @if (isCreateSubsectionOpen()) {
       <app-section-form-modal
         mode="create"
@@ -480,12 +490,20 @@ export class CohortSectionDetailPageComponent {
     );
   }
 
-  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  /** Section or subsection whose repository side sheet is open; null when it is closed. */
+  readonly repositorySection = signal<SectionResponse | null>(null);
+  private readonly resourceContainers = viewChildren(SectionResourcesContainerComponent);
+
+  /** «Repositorio de GitHub»: chooses what students see of a repository in a side sheet. */
   openRepositoryBoard(section: SectionResponse): void {
-    void this.router.navigate(
-      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'repository'],
-      { queryParams: { returnUrl: this.router.url } },
-    );
+    this.repositorySection.set(section);
+  }
+
+  /** The side sheet published, saved or was discarded: close it and show what changed. */
+  onRepositoryFinished(): void {
+    this.repositorySection.set(null);
+    this.reload();
+    for (const container of this.resourceContainers()) container.contentsResource.reload();
   }
 
   openInRoadmap(): void {

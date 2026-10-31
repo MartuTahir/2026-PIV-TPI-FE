@@ -91,6 +91,7 @@ export class HomeAttendanceRowComponent {
   readonly isStudent = input.required<boolean>();
   readonly flaggedChange = output<{ cohortId: string; count: number }>();
 
+  // Quiet: each row shows its own "could not load" with a retry.
   protected readonly mine = this.attendance.myHistory(() =>
     this.isStudent() ? this.cohortId() : undefined,
   );

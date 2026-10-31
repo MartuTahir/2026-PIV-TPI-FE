@@ -9,12 +9,12 @@ import {
 } from '@angular/core';
 import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import {
   AffectedContent,
   EditImpactPreview,
   ImpactSummary,
 } from '../../data-access/theory-bank.models';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** HU48: the longest reason the backend accepts. */

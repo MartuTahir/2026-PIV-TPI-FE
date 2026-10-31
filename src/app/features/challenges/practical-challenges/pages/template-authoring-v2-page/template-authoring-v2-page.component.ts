@@ -17,7 +17,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import {
   catchError,
@@ -208,10 +208,14 @@ import { canWriteCohort } from '../../../../courses/data-access/cohort-context.f
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { CHALLENGE_VARIANTS_ENABLED } from '../../data-access/challenge-variants.flag';
+import { addVariantBlock } from '../../data-access/challenge-variants.rules';
+import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
+import { ChallengeVariantsPanelComponent } from '../../ui/challenge-variants-panel/challenge-variants-panel.component';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { isCohortAuthoringAvailable } from '../../../../courses/data-access/course-cohort.models';
 
-type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution';
+type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'variants';
 
 /** One confirmed save: its frozen commit message and the challenge/token it was started for. */
 interface SaveRequest {
@@ -271,6 +275,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    RouterLink,
     GenericBadge,
     GenericDisclosure,
     GenericPageLoading,
@@ -297,6 +302,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     MonacoDiffEditorComponent,
     ProvisioningBannersComponent,
     PracticalAuthoringPanelComponent,
+    ChallengeVariantsPanelComponent,
   ],
   template: `
     <div class="ide-shell template-authoring-v2-screen">
@@ -642,6 +648,24 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           />
         </header>
         <tpi-retest-notice [challengeId]="challengeId()" />
+        @if (inheritsEvaluation()) {
+          <generic-callout tone="info" [title]="'challengeVariants.inherited.title' | t">
+            <p>{{ 'challengeVariants.inherited.body' | t }}</p>
+            @if (baseEditorLink(); as link) {
+              <a genericButton variant="link" size="sm" [routerLink]="link">
+                {{ 'challengeVariants.inherited.openBase' | t }}
+              </a>
+            }
+          </generic-callout>
+        }
+        @if (poolUnreadable()) {
+          <generic-callout tone="warning" [title]="'challengeVariants.unreadable.title' | t">
+            <p>{{ 'challengeVariants.unreadable.body' | t }}</p>
+            <generic-button variant="secondary" size="sm" type="button" (click)="variants.reload()">
+              {{ 'challengeVariants.unreadable.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (saveError(); as error) {
           <generic-callout
             role="alert"
@@ -1153,7 +1177,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             </generic-disclosure>
           }
         </div>
-        @if (permissions.can('configureAutoGrading')) {
+        @if (executionTabVisible()) {
           <section
             class="tab-panel execution-panel"
             role="tabpanel"
@@ -1179,7 +1203,31 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             }
           </section>
         }
-        @if (rubricVisited()) {
+        @if (variantsTabVisible()) {
+          <section
+            class="tab-panel variants-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'variants'"
+            [id]="authoringTabs.panelId('variants')"
+            [attr.aria-labelledby]="authoringTabs.tabId('variants')"
+          >
+            <app-challenge-variants-panel
+              [rows]="variants.rows()"
+              [loadState]="variants.loadState()"
+              [addBlock]="variantsAddBlock()"
+              [creating]="variants.creating()"
+              [retryingId]="variants.retryingId()"
+              [actionError]="variants.actionError()"
+              [focusRowId]="variants.focusRowId()"
+              [canRecalculate]="variantsRecalculateAllowed()"
+              (addRequested)="variants.createVariant($event)"
+              (retryRequested)="variants.retryVariant($event)"
+              (reloadRequested)="variants.reload()"
+              (recalculateRequested)="openGradeRecalculation($event)"
+            />
+          </section>
+        }
+        @if (rubricVisited() && evaluationEditable()) {
           <section
             class="tab-panel rubric-panel"
             role="tabpanel"
@@ -1454,15 +1502,99 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const tabs: GenericTabItem[] = [
       { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
     ];
+    if (this.variantsTabVisible()) {
+      tabs.push({ id: 'variants', label: this.i18n.t('challengeVariants.tab') });
+    }
     if (this.previewTabEnabled()) {
       tabs.push({ id: 'preview', label: this.i18n.t('practicalAuthoringV2.statementPreviewTab') });
     }
-    if (this.permissions.can('configureAutoGrading')) {
+    if (this.executionTabVisible()) {
       tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
     }
-    tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    if (this.evaluationEditable()) {
+      tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    }
     return tabs;
   });
+
+  /**
+   * A variant only changes the content: its evaluation (rubric) and its limits are the base's, so
+   * the editor of a variant hides those tabs.
+   */
+  readonly inheritsEvaluation = computed(() => this.variants.isVariantSelected());
+  /**
+   * Whether the pool already said if this challenge is a variant. The backend does not stop a variant
+   * from being edited, so the evaluation tabs wait for that answer instead of showing while the pool
+   * loads or when its read fails. Without the variants feature or the read capability there is no pool
+   * to ask, and a challenge missing from it (404) is not a variant.
+   */
+  readonly poolAnswered = computed(() => {
+    if (!this.variantsFlag || !this.permissions.can('readChallengeVariants')) return true;
+    const state = this.variants.loadState();
+    return state === 'ready' || state === 'not-found';
+  });
+  /** Whether the pool read failed, so the page cannot tell if this is a variant and keeps the tabs hidden. */
+  readonly poolUnreadable = computed(
+    () =>
+      this.variantsFlag &&
+      this.permissions.can('readChallengeVariants') &&
+      this.variants.loadState() === 'error',
+  );
+  /** The rubric and the limits can be edited here: the pool confirmed it is not a variant. */
+  readonly evaluationEditable = computed(() => this.poolAnswered() && !this.inheritsEvaluation());
+  /** Leaves an evaluation tab that stops being available (a variant, or a pool that cannot be read). */
+  private readonly keepActiveTabAvailable = effect(() => {
+    if (this.evaluationEditable()) return;
+    untracked(() => {
+      if (this.activeTab() === 'rubric' || this.activeTab() === 'execution') {
+        this.activeTab.set('content');
+        this.shownTab.set('content');
+      }
+    });
+  });
+  /** Where the evaluation of a variant is configured: the editor of its base. */
+  readonly baseEditorLink = computed(() => {
+    const base = this.variants.baseRow();
+    return base ? ['/challenges/practical/edit', base.id] : null;
+  });
+  readonly executionTabVisible = computed(
+    () => this.permissions.can('configureAutoGrading') && this.evaluationEditable(),
+  );
+
+  /** Variant pool flag: the variants tab exists only when it is on. */
+  private readonly variantsFlag = inject(CHALLENGE_VARIANTS_ENABLED);
+  /** The variant pool of the selected challenge, read and written through its own service. */
+  readonly variants = inject(ChallengeVariantsService);
+  /**
+   * The variants tab shows for a base challenge only: the flag, the read capability, and a pool whose
+   * base row is the selected challenge. A variant's own editor reads the same pool, but it is not the base.
+   */
+  readonly variantsTabVisible = computed(
+    () =>
+      this.variantsFlag &&
+      this.permissions.can('readChallengeVariants') &&
+      this.variants.isBaseSelected(),
+  );
+  /**
+   * Why a variant cannot be added now. Adding needs the manage capability and the cohort write role
+   * ({@link calibrationCanWrite}, which is the same cohort rule), so a read-only teacher only reads.
+   */
+  readonly variantsAddBlock = computed(() =>
+    addVariantBlock({
+      baseStatus: this.variants.baseRow()?.provisioningStatus,
+      canManage: this.permissions.can('manageChallengeVariants') && this.calibrationCanWrite(),
+      supportsVariants: this.challengeType() !== ChallengeType.SokobanCodeGates,
+    }),
+  );
+  /** Recalculating grades needs the capability and the cohort write role, like adding a variant. */
+  readonly variantsRecalculateAllowed = computed(
+    () => this.permissions.can('recalculateGrades') && this.calibrationCanWrite(),
+  );
+
+  /** Opens the grade recalculation screen of a row of the pool (the base or one of its variants). */
+  openGradeRecalculation(rowId: string): void {
+    void this.router.navigate(['/challenges/practical/recalculation', rowId]);
+  }
 
   /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
   readonly calibrationCourseId = computed(() => {
@@ -1658,9 +1790,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private copilotSnapshotRequestKey: string | null = null;
   private copilotSnapshotRequestId = 0;
   private copilotDecisionContext: CopilotDecisionContext | null = null;
-  /** The course whose permission the copilot needs, once it has been opened. */
+  /** The course whose permission the copilot or the variants tab needs, once either is in use. */
   private readonly calibrationPermissionCourse = computed(() =>
-    this.copilotOpen() ? (this.calibrationCourseId() ?? undefined) : undefined,
+    this.copilotOpen() || this.variantsTabVisible()
+      ? (this.calibrationCourseId() ?? undefined)
+      : undefined,
   );
   /**
    * The teacher's own membership in that course, read for it. The shared course context is not
@@ -2573,9 +2707,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // A pending create/decision must not touch the shared root proposal or the draft
     // after this page is gone; the backend operation is not cancelled (no endpoint).
     inject(DestroyRef).onDestroy(() => this.resetCopilot());
+    inject(DestroyRef).onDestroy(() => this.variants.select(undefined));
     effect(() => {
       const id = this.challengeId();
       this.service.select(id);
+      this.variants.select(this.variantsFlag ? id : undefined);
       if (this.preSeedResetFor !== id) {
         this.preSeedResetFor = id;
         this.savePromptOpen.set(false);
@@ -3669,11 +3805,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric') {
+    if (id === 'content' || (id === 'rubric' && this.evaluationEditable())) {
       this.activeTab.set(id);
     } else if (id === 'preview' && this.previewTabEnabled()) {
       this.activeTab.set(id);
-    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+    } else if (id === 'execution' && this.executionTabVisible()) {
+      this.activeTab.set(id);
+    } else if (id === 'variants' && this.variantsTabVisible()) {
       this.activeTab.set(id);
     }
     if (id === 'rubric') this.rubricVisited.set(true);

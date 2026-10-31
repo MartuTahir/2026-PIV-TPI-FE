@@ -26,7 +26,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericCourseOutline,
-  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -38,7 +37,6 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -70,7 +68,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
+import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
@@ -136,13 +134,11 @@ function readSidePanel(): SidePanel | null {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
-    GenericDrawer,
     GenericEmptyState,
     GenericCourseOutline,
     GenericIcon,
@@ -150,7 +146,7 @@ function readSidePanel(): SidePanel | null {
     GenericTooltip,
     GenericSelect,
     GenericSpinner,
-    RepositorySelectionPageComponent,
+    RepositorySelectionDrawerComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionEditorDrawerComponent,
@@ -200,10 +196,10 @@ function readSidePanel(): SidePanel | null {
           <div class="content-toolbar">
             @if (
               (canWrite() || isStudent()) &&
-              (commissionOptions().length > 1 || hasMultipleRoadmaps() || selectedGroupId())
+              (commissionOptions().length > 1 || hasMultipleRoadmaps())
             ) {
               <div class="content-toolbar-filters">
-                @if (canWrite() && (commissionOptions().length > 1 || selectedGroupId())) {
+                @if (canWrite() && commissionOptions().length > 1) {
                   <generic-select
                     class="commission-select"
                     [ariaLabel]="'courseEditor.commissionSelect.label' | t"
@@ -437,21 +433,11 @@ function readSidePanel(): SidePanel | null {
       />
     }
     @if (repositorySection(); as target) {
-      <!-- «Repositorio de GitHub» opens as a panel like the other buttons of the menu. -->
-      <generic-drawer
-        [open]="true"
-        size="xl"
-        [title]="'courses.repositorySelection.title' | t"
-        [closeLabel]="'common.actions.close' | t"
-        [confirmClose]="true"
-        (closeRequested)="closeRepositoryPanel()"
-      >
-        <app-repository-selection-page
-          [embedded]="true"
-          [sectionId]="target.linkedCourseSectionId ?? target.id"
-          (finished)="onRepositoryFinished()"
-        />
-      </generic-drawer>
+      <!-- «Repositorio de GitHub» opens as a side sheet like the other buttons of the menu. -->
+      <app-repository-selection-drawer
+        [sectionId]="target.linkedCourseSectionId ?? target.id"
+        (finished)="onRepositoryFinished()"
+      />
     }
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
@@ -792,10 +778,16 @@ export class CohortGeneralPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('roadmap'))),
     { initialValue: this.route.snapshot.queryParamMap.get('roadmap') },
   );
-  readonly selectedGroupId = toSignal(
+  private readonly routeGroupId = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('group'))),
     { initialValue: this.route.snapshot.queryParamMap.get('group') },
   );
+  /** With a single group there is no "all groups" choice: that group is the selection. */
+  readonly selectedGroupId = computed(() => this.routeGroupId() ?? this.onlyGroupId());
+  private readonly onlyGroupId = computed(() => {
+    const groups = this.groupsResource.error() ? [] : (this.groupsResource.value() ?? []);
+    return groups.length === 1 ? groups[0].id : null;
+  });
 
   private readonly roadmapCourseIdSignal = computed(() =>
     this.facade.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
@@ -852,13 +844,14 @@ export class CohortGeneralPageComponent {
     }));
   });
 
-  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
-    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
-    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
-      value: group.id,
-      label: group.name,
-    })),
-  ]);
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => {
+    const groups = (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+      group => ({ value: group.id, label: group.name }),
+    );
+    return groups.length === 1
+      ? groups
+      : [{ value: '', label: this.i18n.t('courseEditor.commissionSelect.all') }, ...groups];
+  });
 
   readonly isNonPrimaryRoadmap = computed(() => {
     if (!this.facade.canWrite() && !this.isStudent()) return false;
@@ -1735,19 +1728,8 @@ export class CohortGeneralPageComponent {
     this.repositorySection.set(section);
   }
 
-  /** Section whose repository panel is open; null when it is closed. */
+  /** Section whose repository side sheet is open; null when it is closed. */
   readonly repositorySection = signal<SectionResponse | null>(null);
-  private readonly repositoryPanel = viewChild(RepositorySelectionPageComponent);
-
-  /**
-   * The drawer was asked to close (X, Escape, backdrop): the panel decides, since it may hold unsaved
-   * choices. The drawer stays open (`confirmClose`) until the panel says it is `finished`.
-   */
-  closeRepositoryPanel(): void {
-    const panel = this.repositoryPanel();
-    if (panel) panel.requestClose();
-    else this.repositorySection.set(null);
-  }
 
   /** The panel published, saved or was discarded: close it and show what changed. */
   onRepositoryFinished(): void {

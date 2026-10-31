@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -38,6 +38,7 @@ describe('ExternalGroupsPanelComponent', () => {
   let component: ExternalGroupsPanelComponent;
   const view = signal<ExternalGroupView | undefined>(readyView);
   let readFailure: unknown = undefined;
+  const reading = signal(false);
   const bind: TelegramBindCodeResponse = {
     deep_link: 'https://t.me/tpi_bot?start=abc',
     expires_at: '2026-10-08T12:00:00Z',
@@ -71,6 +72,7 @@ describe('ExternalGroupsPanelComponent', () => {
   beforeEach(async () => {
     view.set(readyView);
     readFailure = undefined;
+    reading.set(false);
     reloadSpy = vi.fn();
     closeCampaignSpy = vi.fn().mockReturnValue(of(closedView));
     reopenCampaignSpy = vi.fn().mockReturnValue(of(readyView));
@@ -109,7 +111,7 @@ describe('ExternalGroupsPanelComponent', () => {
                 return view();
               },
               hasValue: (): boolean => !readFailure && view() !== undefined,
-              isLoading: (): boolean => false,
+              isLoading: (): boolean => reading(),
               error: (): unknown => readFailure,
               reload: (): void => {
                 reloadSpy();
@@ -208,6 +210,34 @@ describe('ExternalGroupsPanelComponent', () => {
       telegram_invite_url: 'https://t.me/piv',
       telegram_thread_id: null,
     });
+  });
+
+  it('tells a failed save once, in a callout next to the form', async () => {
+    const service = TestBed.inject(ExternalGroupsService);
+    service.save = (): Observable<ExternalGroupView> => throwError(() => new Error('down'));
+
+    await create(true);
+    host().querySelector('form')?.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const callout = host().querySelector('generic-callout[tone="danger"]:last-of-type');
+    expect(host().textContent).toContain('No se pudieron guardar los grupos.');
+    expect(callout).not.toBeNull();
+    expect(toastSpy.show).not.toHaveBeenCalled();
+    expect(component.saving()).toBe(false);
+  });
+
+  it('keeps the form, and what is typed in it, while the groups are read again', async () => {
+    await create(true);
+    const form = (): Element | null => host().querySelector('app-external-groups-form');
+    expect(form()).not.toBeNull();
+
+    reading.set(true);
+    fixture.detectChanges();
+
+    expect(form()).not.toBeNull();
+    expect(form()?.getAttribute('aria-busy')).toBe('true');
+    expect(host().querySelector('generic-spinner')).toBeNull();
   });
 
   it('renders ACTIVE badge when campaign is active and CLOSED badge when closed', async () => {
