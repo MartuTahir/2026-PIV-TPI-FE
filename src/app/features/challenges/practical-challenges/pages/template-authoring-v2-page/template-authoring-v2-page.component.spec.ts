@@ -96,6 +96,9 @@ import {
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
+import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
+import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
@@ -595,6 +598,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
         { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
         { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
         { provide: PracticalAuthoringService, useValue: copilotApi },
@@ -4379,6 +4383,76 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(tabIdsWith).toEqual(['content', 'execution', 'rubric']);
   });
 
+  it('hides the execution and rubric tabs in a variant, which inherits them from its base', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.baseRow.set({ id: 'base-1' } as ChallengeVariantRow);
+    variants.isVariantSelected.set(true);
+
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+    page.selectTab('rubric');
+    page.selectTab('execution');
+    expect(page.activeTab()).toBe('content');
+    expect(page.baseEditorLink()).toEqual(['/challenges/practical/edit', 'base-1']);
+  });
+
+  it('keeps the evaluation tabs hidden until the pool says the challenge is not a variant', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.loadState.set('loading');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+
+    variants.loadState.set('ready');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content', 'execution', 'rubric']);
+  });
+
+  it('keeps them hidden and offers a retry when the pool cannot be read', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.loadState.set('error');
+    fixture.detectChanges();
+
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+    expect(page.poolUnreadable()).toBe(true);
+    page.selectTab('rubric');
+    expect(page.activeTab()).toBe('content');
+  });
+
+  it('leaves the rubric tab when the pool turns out to say it is a variant', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+    page.selectTab('rubric');
+    expect(page.activeTab()).toBe('rubric');
+
+    variants.baseRow.set({ id: 'base-1' } as ChallengeVariantRow);
+    variants.isVariantSelected.set(true);
+    fixture.detectChanges();
+
+    expect(page.activeTab()).toBe('content');
+  });
+
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([
@@ -5516,6 +5590,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           provideFakeLanguageCatalog(),
           { provide: ToastService, useValue: toast },
           { provide: ChallengeAuthoringService, useValue: api },
+          { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
           { provide: RubricAuthoringService, useValue: rubricApi },
           { provide: LlmGradingRubricService, useValue: llmRubricApi },
           { provide: ChallengeCalibrationService, useValue: calibrationApi },

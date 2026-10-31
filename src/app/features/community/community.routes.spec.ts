@@ -13,6 +13,11 @@ describe('Community editor routes', () => {
     expect(editor?.loadComponent).toBeDefined();
   });
 
+  it('protects the inline edits and the answer draft of a thread', () => {
+    const thread = COMMUNITY_ROUTES.find(route => route.path === 'posts/:postId');
+    expect(thread?.canDeactivate).toContain(unsavedChangesGuard);
+  });
+
   it('no longer registers the duplicate creation route', () => {
     expect(COMMUNITY_ROUTES.some(route => route.path === 'posts/new')).toBe(false);
   });

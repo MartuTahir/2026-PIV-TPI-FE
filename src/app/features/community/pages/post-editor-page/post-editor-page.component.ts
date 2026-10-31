@@ -41,6 +41,7 @@ import {
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
 import { QuestionErrors, QuestionField } from '../../data-access/question-editor.models';
 import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
@@ -320,6 +321,7 @@ export class PostEditorPageComponent {
   );
 
   constructor() {
+    bindCohortCrumb();
     toObservable(this.tagPrefix)
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(prefix => this.debouncedPrefix.set(prefix));

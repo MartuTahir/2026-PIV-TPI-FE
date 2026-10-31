@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { skipErrorToast } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -219,7 +220,8 @@ export class ChatPanelDataService {
     this.statusState.set('loading');
     this.loadStaff();
     this.coursesService
-      .getMyCohorts('ACTIVE')
+      // The panel shows its own error state, so the failure raises no global toast.
+      .getMyCohorts('ACTIVE', undefined, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: cohorts => {
@@ -579,13 +581,15 @@ export class ChatPanelDataService {
    * Only PROFESSOR needs to load this on init: professors see admins to contact them.
    * ADMINs do not use this method — their directory search is driven by
    * AdminSupportService reactively when they type a query.
-   * A forbidden or failed call stays empty silently.
+   * A forbidden or failed call stays empty silently, without the global toast.
    */
   private loadStaff(): void {
     const role = this.actorRole();
     if (role !== 'PROFESSOR') return;
     this.http
-      .get<ChatDirectoryPage>('/notifications/chat/directory?scope=all&page=0&size=50')
+      .get<ChatDirectoryPage>('/notifications/chat/directory?scope=all&page=0&size=50', {
+        context: skipErrorToast(),
+      })
       .pipe(
         catchError(() => of<ChatDirectoryPage>({ content: [] })),
         takeUntilDestroyed(this.destroyRef),
@@ -649,11 +653,15 @@ export class ChatPanelDataService {
       .subscribe(() => this.statusState.set('ready'));
   }
 
-  /** One role of a course roster, tolerating a failing request. */
+  /**
+   * One role of a course roster, tolerating a failing request. The panel reads it on its own and a
+   * refusal (a roster this role may not list) only leaves those names out, so it raises no toast.
+   */
   private roster$(cohortId: string, role: RosterRole): Observable<CohortParticipantPageResponse> {
     return this.http
       .get<CohortParticipantPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants?role=${role}&page=0&size=100`,
+        { context: skipErrorToast() },
       )
       .pipe(
         catchError(() => of<CohortParticipantPageResponse>({ content: [] })),
