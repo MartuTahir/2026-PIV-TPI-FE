@@ -1,4 +1,4 @@
-import { CourseGradeRule } from './cohort-grades.models';
+import { CourseGradeRule, GradebookColumn, GradebookRow } from './cohort-grades.models';
 
 /**
  * Grades summary of a course cohort (course dashboard, "Resumen" tab).
@@ -52,6 +52,15 @@ export interface GradesSummaryChallenge {
   pendingCorrection: number;
   /** Only E1 knows it. */
   annulledAttempts: number | null;
+}
+
+/**
+ * Student-by-challenge grades for the heatmap. E1 does not answer them (they are per student), so
+ * they always come from the gradebook, whatever source the numbers of the summary use.
+ */
+export interface GradesSummaryGradebook {
+  columns: GradebookColumn[];
+  rows: GradebookRow[];
 }
 
 export interface CourseGradesSummaryView {

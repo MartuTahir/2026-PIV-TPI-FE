@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+
+.footer {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  margin-block-start: var(--space-3);
+}
+
+.note {
+  color: var(--tpi-text-secondary);
+  margin: 0;
+}

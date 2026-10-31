@@ -30058,6 +30058,20 @@
           "forbidden": {
             "title": "You do not have access to the grades",
             "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "challenges": {
+            "title": "Difficulty by challenge",
+            "caption": "Approval, average attempts and pending corrections of each challenge",
+            "challenge": "Challenge",
+            "approval": "Approval",
+            "attempts": "Average attempts",
+            "pending": "To grade",
+            "noData": "No data"
+          },
+          "heatmap": {
+            "caption": "Grades by student and challenge",
+            "showing": "Showing {{ shown }} of {{ total }} students",
+            "viewAll": "See all grades"
           }
         }
       },

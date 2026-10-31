@@ -67,6 +67,30 @@
           />
         </div>
 
+        @if (challengeRows().length) {
+          <section class="challenges">
+            <generic-title [level]="3">
+              {{ 'dashboards.course.summary.grades.challenges.title' | t }}
+            </generic-title>
+            <generic-table
+              [caption]="'dashboards.course.summary.grades.challenges.caption' | t"
+              [columns]="challengeColumns()"
+              [rows]="challengeRows()"
+              [searchable]="false"
+              [pageSize]="challengeRows().length"
+              rowKey="id"
+            />
+          </section>
+        }
+        @if (gradebook(); as book) {
+          <app-cohort-grades-heatmap
+            class="heatmap"
+            [columns]="book.columns"
+            [rows]="book.rows"
+            [gradesLink]="gradesLink()"
+          />
+        }
+
         @if (largeCohort()) {
           <generic-callout class="warning" tone="warning">
             {{ 'dashboards.course.summary.grades.largeCohort' | t: { limit: limit } }}

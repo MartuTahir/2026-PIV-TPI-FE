@@ -19,6 +19,9 @@ import {
  */
 export const GRADES_SUMMARY_LOCAL_STUDENT_LIMIT = 200;
 
+/** Students the compact heatmap of the summary draws; the whole list lives in the gradebook. */
+export const HEATMAP_PAGE_SIZE = 10;
+
 export function exceedsLocalSummaryLimit(studentCount: number): boolean {
   return studentCount > GRADES_SUMMARY_LOCAL_STUDENT_LIMIT;
 }

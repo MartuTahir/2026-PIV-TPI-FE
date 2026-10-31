@@ -30240,6 +30240,20 @@
           "forbidden": {
             "title": "Você não tem acesso às notas",
             "description": "Elas são vistas por quem administra o curso e por quem o leciona."
+          },
+          "challenges": {
+            "title": "Dificuldade por desafio",
+            "caption": "Aprovação, tentativas médias e correções pendentes de cada desafio",
+            "challenge": "Desafio",
+            "approval": "Aprovação",
+            "attempts": "Tentativas médias",
+            "pending": "A corrigir",
+            "noData": "Sem dados"
+          },
+          "heatmap": {
+            "caption": "Mapa de notas por aluno e desafio",
+            "showing": "Mostrando {{ shown }} de {{ total }} alunos",
+            "viewAll": "Ver todas as notas"
           }
         }
       },

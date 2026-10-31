@@ -8,7 +8,16 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericCallout, GenericEmptyState, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
+import {
+  GenericCallout,
+  GenericEmptyState,
+  GenericSkeleton,
+  GenericStat,
+  GenericTable,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -18,11 +27,13 @@ import { formatGeneratedAt, formatPercent } from '../../data-access/cohort-dashb
 import {
   CourseGradesSummaryView,
   FINAL_SCORE_BUCKETS,
+  GradesSummaryGradebook,
 } from '../../data-access/cohort-grades-summary.models';
 import {
   GRADES_SUMMARY_LOCAL_STUDENT_LIMIT,
   exceedsLocalSummaryLimit,
 } from '../../data-access/cohort-grades-summary.view';
+import { CohortGradesHeatmapComponent } from '../cohort-grades-heatmap/cohort-grades-heatmap.component';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
@@ -39,6 +50,7 @@ const KEYS = 'dashboards.course.summary.grades';
 @Component({
   selector: 'app-cohort-grades-summary',
   imports: [
+    CohortGradesHeatmapComponent,
     CohortSummarySectionComponent,
     DashboardAccessibleChartComponent,
     ErrorStateComponent,
@@ -46,6 +58,8 @@ const KEYS = 'dashboards.course.summary.grades';
     GenericEmptyState,
     GenericSkeleton,
     GenericStat,
+    GenericTable,
+    GenericTitle,
     TPipe,
   ],
   templateUrl: './cohort-grades-summary.component.html',
@@ -61,6 +75,10 @@ export class CohortGradesSummaryComponent {
   readonly summary = input<CourseGradesSummaryView>();
   /** The request was refused (403): there is nothing to retry. */
   readonly forbidden = input(false);
+  /** Student-by-challenge grades for the heatmap; without them the heatmap is not drawn. */
+  readonly gradebook = input<GradesSummaryGradebook | null>(null);
+  /** Where the whole gradebook is, offered under the heatmap. */
+  readonly gradesLink = input<string | null>(null);
   readonly retry = output<void>();
 
   protected readonly limit = GRADES_SUMMARY_LOCAL_STUDENT_LIMIT;
@@ -110,6 +128,35 @@ export class CohortGradesSummaryComponent {
       median: score(finalScore.median),
       total: whole.format(students.total),
     };
+  });
+
+  protected readonly challengeColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'title', header: this.i18n.t(`${KEYS}.challenges.challenge`) },
+      { key: 'approval', header: this.i18n.t(`${KEYS}.challenges.approval`), align: 'right' },
+      { key: 'attempts', header: this.i18n.t(`${KEYS}.challenges.attempts`), align: 'right' },
+      { key: 'pending', header: this.i18n.t(`${KEYS}.challenges.pending`), align: 'right' },
+    ];
+  });
+
+  /** One row per challenge in roadmap order, never sorted by a metric. */
+  protected readonly challengeRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    const locale = this.i18n.locale();
+    const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+    const noData = this.i18n.t(`${KEYS}.challenges.noData`);
+    return (this.summary()?.challenges ?? []).map(challenge => ({
+      id: challenge.challengeId,
+      title: challenge.title,
+      approval:
+        challenge.approvalRatePct === null
+          ? noData
+          : formatPercent(challenge.approvalRatePct, locale),
+      attempts:
+        challenge.averageAttempts === null ? noData : oneDecimal.format(challenge.averageAttempts),
+      pending: challenge.pendingCorrection,
+    }));
   });
 
   protected readonly generatedAt = computed<string>(() =>

@@ -183,6 +183,63 @@ describe('CohortGradesSummaryComponent', () => {
     expect(root().querySelector('generic-callout')?.textContent).toContain('200');
   });
 
+  it('challenges_listEachOneInRoadmapOrderWithTheirFigures', () => {
+    show({
+      state: 'ready',
+      summary: summary({
+        challenges: [
+          {
+            challengeId: 'c2',
+            title: 'Quiz 2',
+            mandatory: false,
+            approvalRatePct: 66.7,
+            averageAttempts: 1.5,
+            avgResolutionSeconds: null,
+            lateSubmissions: null,
+            pendingCorrection: 2,
+            annulledAttempts: null,
+          },
+          {
+            challengeId: 'c1',
+            title: 'Quiz 1',
+            mandatory: true,
+            approvalRatePct: null,
+            averageAttempts: null,
+            avgResolutionSeconds: null,
+            lateSubmissions: null,
+            pendingCorrection: 0,
+            annulledAttempts: null,
+          },
+        ],
+      }),
+    });
+
+    const rows = Array.from(root().querySelectorAll('tbody tr')).map(tr =>
+      (tr.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows[0]).toContain('Quiz 2');
+    expect(rows[0]).toContain('66,7');
+    expect(rows[0]).toContain('1,5');
+    expect(rows[1]).toContain('Quiz 1');
+    // Nobody has a verdict on Quiz 1: it says so, it does not draw 0 %.
+    expect(rows[1]).toContain('Sin datos');
+  });
+
+  it('challenges_withoutAnyChallenge_drawsNoDifficultyTable', () => {
+    show({ state: 'ready', summary: summary({ challenges: [] }) });
+
+    expect(root().querySelector('tbody tr')).toBeNull();
+  });
+
+  it('heatmap_isDrawnOnlyWhenThePageGivesTheGradebook', () => {
+    show({ state: 'ready', summary: summary() });
+    expect(root().querySelector('app-cohort-grades-heatmap')).toBeNull();
+
+    fixture.componentRef.setInput('gradebook', { columns: [], rows: [] });
+    fixture.detectChanges();
+    expect(root().querySelector('app-cohort-grades-heatmap')).not.toBeNull();
+  });
+
   it('error_replacesTheSectionWithARetryableError', () => {
     let retried = 0;
     fixture.componentInstance.retry.subscribe(() => retried++);
