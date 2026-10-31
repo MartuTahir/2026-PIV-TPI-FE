@@ -14995,7 +14995,7 @@
     "scopes": {
       "ALL": {
         "label": "Todos los desafíos",
-        "description": "Sirven en cualquier desafío, incluso en exámenes."
+        "description": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes."
       },
       "PRACTICAL_ONLY": {
         "label": "Prácticos",
@@ -15039,7 +15039,7 @@
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
       "scopeHints": {
-        "ALL": "Sirven en cualquier desafío, incluso en exámenes.",
+        "ALL": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes.",
         "PRACTICAL_ONLY": "Incluso en exámenes.",
         "THEORETICAL_ONLY": "Incluso en exámenes.",
         "NO_EXAMS": "Prácticos y teóricos, pero NO en exámenes."
@@ -15058,7 +15058,8 @@
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
-        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila."
       },
       "filters": {
         "title": "Ítems disponibles",
@@ -15276,8 +15277,8 @@
       "itemUse": {
         "title": "¿Qué ítems se usan en un desafío?",
         "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
-        "step2": "Cada desafío define cuántos de tus ítems equipados podés usar: el profesor decide el máximo por desafío.",
-        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
+        "step2": "La fila donde equipás un ítem decide en qué desafíos se usa: uno general en Prácticos solo entra en prácticos.",
+        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }
     },
     "carousel": {},

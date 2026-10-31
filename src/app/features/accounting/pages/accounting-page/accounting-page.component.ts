@@ -50,7 +50,10 @@ import type {
   MovementScope,
   WalletMovement,
 } from '../../data-access/accounting-movements';
-import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
+import type {
+  BackendEquipSelectionItem,
+  BackendHistoryPage,
+} from '../../data-access/accounting-http/backend-accounting.dto';
 import {
   equipmentRejectionKey,
   equipmentSaveErrorKey,
@@ -670,17 +673,17 @@ export class AccountingPageComponent {
   }
 
   /**
-   * Saves the whole equipment selection of the backpack. The answer says which instances are
-   * equipped now, so only the items change state, through their signals: rejected ones go back
-   * to their group. A failed save asks for the inventory again, keeping the page on screen.
+   * Saves the whole equipment selection of the backpack, each instance with its row. The answer
+   * says which instances are equipped now and in which row, so only the items change state,
+   * through their signals: rejected ones go back to their group. A failed save asks for the inventory again, keeping the page on screen.
    */
-  protected saveEquipment(itemInstanceIds: string[]): void {
+  protected saveEquipment(items: BackendEquipSelectionItem[]): void {
     const courseId = this.courseId();
     if (!courseId) return;
     this.savingEquipment.set(true);
     this.equipmentError.set(null);
     this.api
-      .replaceMyEquipment(courseId, itemInstanceIds)
+      .replaceMyEquipment(courseId, items)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -688,7 +691,7 @@ export class AccountingPageComponent {
           if (result.rejected.length > 0) {
             this.equipmentError.set(equipmentRejectionKey(result.rejected));
           }
-          this.accounting.applyEquipped(result.equipped);
+          this.accounting.applyEquipped(result.items);
         },
         error: (error: unknown) => {
           this.savingEquipment.set(false);
