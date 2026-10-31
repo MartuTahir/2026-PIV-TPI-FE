@@ -7,34 +7,18 @@ import {
   model,
   output,
 } from '@angular/core';
-import {
-  GenericCallout,
-  GenericConfirmModal,
-  GenericTable,
-  GenericTableColumn,
-  GenericTableRow,
-  GenericTextarea,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
 import {
   AffectedContent,
   EditImpactPreview,
   ImpactSummary,
 } from '../../data-access/theory-bank.models';
-import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** HU48: the longest reason the backend accepts. */
 export const MAX_REASON_LENGTH = 500;
-
-/** How many deliveries the impact table lists; the rest are only counted. */
-export const MAX_IMPACT_STUDENT_ROWS = 10;
-
-/** Characters of the delivery id shown in the impact table: enough to tell deliveries apart, never a student. */
-const SHORT_DELIVERY_ID_LENGTH = 8;
-
-/** The status of a delivery whose total grade the professor fixed by hand: the recalculation keeps it. */
-const MANUAL_TOTAL_STATUS = 'MANUAL_TOTAL';
 
 /** The counts of the impact preview, each with its singular key (`*One`). */
 export type ImpactCountKey =
@@ -49,15 +33,22 @@ export type ImpactCountKey =
 /**
  * HU51 (CI-66, CI-72): asks the professor to confirm an edit that recalculates grades, saying how many
  * submissions it touches, that some grades may go down, and which contents (with their course and
- * submission count, never students) are affected. Presentational: the page fetches the impact and saves.
+ * submission count, never students) are affected. Only totals are shown: no delivery and no student is
+ * listed. Presentational: the page fetches the impact and saves.
  *
- * Built on `GenericConfirmModal`: an `alertdialog` that reads the warning when it opens, starts on
- * Cancel (`destructive`, so Enter does not confirm by accident), and only closes through its buttons or
- * Esc. The warning is a `GenericCallout` with icon and text, so it does not depend on color.
+ * Built on `GenericDrawer` (a side panel, so the editor stays in sight). X, Esc and the backdrop cancel;
+ * the warning is a `GenericCallout` with icon and text, so it does not depend on color.
  */
 @Component({
   selector: 'app-recalculation-confirm',
-  imports: [GenericConfirmModal, GenericCallout, GenericTable, GenericTextarea, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericDrawer,
+    GenericTextarea,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   templateUrl: './recalculation-confirm.component.html',
   styleUrl: './recalculation-confirm.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,14 +61,14 @@ export class RecalculationConfirmComponent {
   /** The impact to confirm, already added up when several edits are saved together. */
   readonly impact = input.required<ImpactSummary>();
   /**
-   * The deliveries the edit recalculates, from the impact preview of the quiz editor. Absent where the page
-   * only has the estimate (the question editor): the dialog then shows the estimate alone.
+   * The counts of the deliveries the edit recalculates, from the impact preview of the quiz editor. Absent where
+   * the page only has the estimate (the question editor): the panel then shows the estimate alone.
    */
   readonly studentImpact = input<EditImpactPreview | null>(null);
-  /** The scale the quiz's grades show in; the impact preview sends them on 100 (CI-69). */
-  readonly gradeScale = input<GradeScale>(DEFAULT_GRADE_SCALE);
   /** i18n key of the confirm button: the quiz editor says it recalculates, the question editor saves. */
   readonly confirmKey = input<string>('theoryBankUi.impact.confirm');
+  /** Whether the panel asks for a reason: a weighting change has none to send. */
+  readonly withReason = input(true);
   /** HU48: why the question changed; optional, sent with the recalculation. */
   readonly reason = model('');
   /**
@@ -109,46 +100,6 @@ export class RecalculationConfirmComponent {
     return this.perQuestion()
       ? this.i18n.t('theoryBankUi.impact.warningMany', { questions: impact.questions.length })
       : this.count('warning', impact.submissions);
-  });
-
-  /** Columns of the deliveries table: the delivery, its grade before the edit and after it. */
-  readonly studentColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    return [
-      { key: 'delivery', header: this.i18n.t('theoryBankUi.impact.studentsDelivery') },
-      {
-        key: 'previous',
-        header: this.i18n.t('theoryBankUi.impact.studentsPrevious'),
-        align: 'right',
-      },
-      { key: 'next', header: this.i18n.t('theoryBankUi.impact.studentsNext'), align: 'right' },
-    ];
-  });
-
-  /** The first deliveries of the impact, one row each, named by a shortened delivery id only. */
-  readonly studentRows = computed<GenericTableRow[]>(() => {
-    const preview = this.studentImpact();
-    if (!preview) return [];
-    this.i18n.lang();
-    const locale = this.i18n.locale();
-    const scale = this.gradeScale();
-    return preview.students.slice(0, MAX_IMPACT_STUDENT_ROWS).map(student => ({
-      id: student.deliveryId,
-      delivery: student.deliveryId.slice(0, SHORT_DELIVERY_ID_LENGTH),
-      previous: formatInScale(student.previousGrade, scale, locale),
-      next:
-        student.status === MANUAL_TOTAL_STATUS
-          ? this.i18n.t('theoryBankUi.impact.studentsManualTotal')
-          : student.newGrade === null
-            ? this.i18n.t('theoryBankUi.impact.studentsNoGrade')
-            : formatInScale(student.newGrade, scale, locale),
-    }));
-  });
-
-  /** Deliveries past the table, which are only counted. */
-  readonly studentsMore = computed(() => {
-    const preview = this.studentImpact();
-    return preview ? Math.max(0, preview.students.length - MAX_IMPACT_STUDENT_ROWS) : 0;
   });
 
   /**
@@ -189,5 +140,17 @@ export class RecalculationConfirmComponent {
     return course
       ? this.i18n.t('theoryBankUi.impact.content', { number: index + 1, course })
       : this.i18n.t('theoryBankUi.impact.contentWithoutCourse', { number: index + 1 });
+  }
+
+  /** Closes the panel and saves the edit with the confirmation. */
+  confirm(): void {
+    this.open.set(false);
+    this.confirmed.emit();
+  }
+
+  /** Closes the panel with the button: nothing is saved (X and Esc go through `closed`). */
+  cancel(): void {
+    this.open.set(false);
+    this.cancelled.emit();
   }
 }

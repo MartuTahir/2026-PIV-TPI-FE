@@ -33,7 +33,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import {
   PlanIssue,
@@ -135,7 +134,6 @@ const DRAFT_PROMPT_DEBOUNCE_MS = 600;
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
     GradingPlanTemplateDialogComponent,
-    HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
     TPipe,
@@ -416,6 +414,15 @@ export class GradingPlanTabComponent {
         })),
       },
     ];
+  });
+
+  /**
+   * What the starting point on screen is for, as the catalog describes it. Empty for Personalizada
+   * and for a template of the professor, which only has a name.
+   */
+  readonly presetDescription = computed(() => {
+    const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
+    return presets.find(preset => preset.id === this.presetKey())?.description ?? '';
   });
 
   // Templates: saving the plan under a name and deleting templates.

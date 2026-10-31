@@ -87,6 +87,7 @@ describe('theoretical-content', () => {
       );
 
       expect(resources.contentId()).toBe('c-new');
+      expect(resources.contentIds()).toEqual(['c-old', 'c-new']);
 
       catalogLoading.set(true);
       expect(resources.contentId()).toBeUndefined();
@@ -94,6 +95,7 @@ describe('theoretical-content', () => {
 
       versionsError.set(new Error('fail'));
       expect(resources.contentId()).toBeUndefined();
+      expect(resources.contentIds()).toBeUndefined();
     });
   });
 });

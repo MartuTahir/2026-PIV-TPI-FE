@@ -12,8 +12,8 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Observable, of, switchMap } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Observable, catchError, of, switchMap } from 'rxjs';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
@@ -32,7 +32,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
-import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
@@ -249,6 +255,7 @@ export class PracticalReviewPageComponent {
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
+  private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
 
@@ -300,22 +307,11 @@ export class PracticalReviewPageComponent {
           query: { cohortId },
           labelKey: 'practicalReview.teacher.back',
         }
-      : { url: '/challenges', query: null, labelKey: 'practicalReview.teacher.back' };
-  });
-  /** The crumb above the review for a teacher who came from the grades or the tracking; else none. */
-  private readonly parentCrumb = computed(() => {
-    const back = this.teacherBack();
-    if (back.url === '/challenges') return null;
-    const name = this.studentName();
-    const label =
-      back.labelKey === 'practicalReview.teacher.back'
-        ? this.i18n.t('practicalReview.teacher.crumbTracking')
-        : name;
-    if (!label) return null;
-    const query = new URLSearchParams(
-      Object.entries(back.query ?? {}).flatMap(([key, value]) => (value ? [[key, value]] : [])),
-    ).toString();
-    return { label, path: query ? `${back.url}?${query}` : back.url };
+      : {
+          url: cohortId ? `/courses/${encodeURIComponent(cohortId)}/grades` : '/courses',
+          query: null,
+          labelKey: 'practicalReview.teacher.back',
+        };
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   /**
@@ -468,6 +464,93 @@ export class PracticalReviewPageComponent {
     if (this.evidence.summaryError) return false;
     if (!this.evidenceSummary()) return true;
     return !!this.studentIdentity() && this.studentResource.isLoading();
+  });
+
+  /** The course or cohort this attempt belongs to, gathered from the URL, review or evidence. */
+  readonly courseCohortId = computed(
+    () =>
+      this.cohortId() ??
+      safeId(this.query().get('courseId')) ??
+      this.current()?.courseId ??
+      this.evidenceSummary()?.courseCohortId ??
+      null,
+  );
+
+  /** The course the attempt belongs to, read for its display name in the breadcrumb trail. */
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  /**
+   * Breadcrumb parent trail for the review page.
+   * Connects the review to the course hierarchy (grades breakdown, tracking, or student attempts)
+   * instead of referencing the challenge catalog.
+   */
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    if (this.isTeacher) {
+      const cohortId = this.courseCohortId();
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+
+      if (cohortId) {
+        if (courseLabel) {
+          crumbs.push({
+            label: courseLabel,
+            path: `/courses/${encodeURIComponent(cohortId)}/general`,
+          });
+        }
+
+        const studentId = this.breakdownStudentId();
+        const challengeId = this.challengeId();
+        if (studentId) {
+          const name = this.studentName();
+          const query = new URLSearchParams(
+            Object.entries({ studentId, challengeId }).flatMap(([k, v]) => (v ? [[k, v]] : [])),
+          ).toString();
+          crumbs.push({
+            label: name ?? this.i18n.t('courses.routes.grades.title'),
+            path: query
+              ? `/courses/${encodeURIComponent(cohortId)}/grades?${query}`
+              : `/courses/${encodeURIComponent(cohortId)}/grades`,
+          });
+        } else if (challengeId) {
+          crumbs.push({
+            label: this.i18n.t('practicalReview.teacher.crumbTracking'),
+            path: `/challenges/${encodeURIComponent(challengeId)}/tracking?cohortId=${encodeURIComponent(cohortId)}`,
+          });
+        }
+      }
+
+      return crumbs;
+    }
+
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t('myAttempts.title'),
+        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+      });
+      return crumbs;
+    }
+
+    return null;
   });
   /** The teacher never reads the student's own review mark: the route is the student's. */
   readonly reviewMark = this.reviewMarks.myMark(
@@ -1312,10 +1395,10 @@ export class PracticalReviewPageComponent {
     // the embedded panel, so the summary is read once for both.
     if (this.isTeacher) {
       effect(() => this.evidence.select(this.attemptId() ?? undefined));
-      // The "Desafíos" crumb would leave the teacher in the catalog: it goes where the back link
-      // goes, the student's grades or the tracking the review was opened from.
-      inject(BreadcrumbService).bindParentCrumb(() => this.parentCrumb());
     }
+    // Connects review breadcrumbs to the course hierarchy (grades, tracking, or attempts)
+    // instead of referencing the challenge catalog.
+    inject(BreadcrumbService).bindParentCrumb(() => this.parentCrumb());
   }
 
   reloadResult(): void {

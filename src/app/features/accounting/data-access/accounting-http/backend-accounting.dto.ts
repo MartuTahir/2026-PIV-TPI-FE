@@ -48,6 +48,11 @@ export interface BackendInventoryItem {
   maxCharges?: number;
   /** Uses left before the instance is consumed. */
   remainingUses?: number;
+  // Sent by Accounting since tpi-accounting#390; null on items bought before it or without a choice.
+  /** Icon shape the professor chose in Mercado (1 to 4 on a shield, 1 to 3 on a boost). */
+  iconShape?: number | null;
+  /** Icon colour the professor chose in Mercado, one of the `GenericItemIcon` variants. */
+  iconVariant?: string | null;
   // Proposed to Accounting for the entry confirmation; absent until it sends them.
   /** Challenge the instance is reserved for, while it is RESERVED. */
   reservedChallengeId?: string | null;

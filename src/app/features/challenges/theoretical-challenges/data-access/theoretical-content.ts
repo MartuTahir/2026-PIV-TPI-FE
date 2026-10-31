@@ -27,6 +27,8 @@ export interface TheoreticalContentResources {
   readonly challenge: HttpResourceRef<ChallengeCatalog | undefined>;
   readonly versions: HttpResourceRef<ChallengeVersion[] | undefined>;
   readonly contentId: Signal<string | undefined>;
+  /** The contents of every version: an attempt of an old version can still be appealed. */
+  readonly contentIds: Signal<readonly string[] | undefined>;
 }
 
 /**
@@ -45,5 +47,12 @@ export function injectTheoreticalContentResources(
     }
     return resolveTheoreticalContentId(challenge.value(), versions.value());
   });
-  return { challenge, versions, contentId };
+  const contentIds = computed(() =>
+    contentId() === undefined
+      ? undefined
+      : (versions.value() ?? []).flatMap(version =>
+          version.contentReference ? [version.contentReference] : [],
+        ),
+  );
+  return { challenge, versions, contentId, contentIds };
 }

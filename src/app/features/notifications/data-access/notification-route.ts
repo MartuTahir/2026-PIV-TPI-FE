@@ -8,7 +8,7 @@ import type { UserNotification } from './models/notification.model';
  */
 const ROUTE_FOR_TAB: Readonly<Partial<Record<NotificationFilterTabId, string>>> = {
   GRADES: '/courses',
-  CHALLENGES: '/challenges',
+  CHALLENGES: '/courses',
   CHAT: '/chat',
   MARKET: '/marketplace',
   SYSTEM: '/profile',

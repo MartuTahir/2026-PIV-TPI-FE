@@ -70,6 +70,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readChallengePool',
     'previewChallenges',
     'correctAttempts',
+    'readTheoreticalChallenges',
+    'writeTheoreticalQuizzes',
+    'correctTheoreticalAnswers',
+    'resolveTheoreticalIntegrity',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
@@ -95,6 +99,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readUsers',
     'managePersonalAiKeys',
     'previewChallenges',
+    'readTheoreticalChallenges',
+    'writeTheoreticalQuizzes',
     'manageUsers',
     'openBackoffice',
     'createStaffInvitations',
@@ -123,6 +129,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'openBackoffice',
     'createStaffInvitations',
     'previewChallenges',
+    'readTheoreticalChallenges',
     'createUsers',
     'inviteUsers',
     'manageWhitelist',
@@ -678,6 +685,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
+    ['readTheoreticalChallenges', 'theoretical-challenge.content.read'],
+    ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
@@ -727,6 +736,20 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     });
   }
 
+  it('resolveTheoreticalIntegrity needs the PROFESSOR role as well as integrity.write', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'resolveTheoreticalIntegrity',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('GESTOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'resolveTheoreticalIntegrity',
+      ),
+    ).toBe(false);
+  });
+
   it('keeps own inventory role-bound when the ready snapshot omits its read code', () => {
     expect(permissionsFor('STUDENT', 'ready', []).can('viewOwnInventory')).toBe(true);
     TestBed.resetTestingModule();
@@ -736,22 +759,21 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
   });
 
   it('keeps rubric templates closed to a GESTOR that holds the rubric codes', () => {
-    const gestor = permissionsFor('GESTOR', 'ready', ['llm.calibrations.read', 'llm.rubric.read']);
+    const gestor = permissionsFor('GESTOR', 'ready', [
+      'llm.calibrations.read',
+      'llm.rubric-template.read',
+    ]);
     expect(gestor.can('viewAiRubricTemplates')).toBe(false);
     expect(gestor.can('viewAiCalibration')).toBe(true);
   });
 
   it('requires the teacher role on top of the code for the personal AI keys', () => {
     expect(
-      permissionsFor('PROFESSOR', 'ready', ['llm.provider-credential.write']).can(
-        'managePersonalAiKeys',
-      ),
+      permissionsFor('PROFESSOR', 'ready', ['llm.personal-key.write']).can('managePersonalAiKeys'),
     ).toBe(true);
     TestBed.resetTestingModule();
     expect(
-      permissionsFor('ADMIN', 'ready', ['llm.provider-credential.write']).can(
-        'managePersonalAiKeys',
-      ),
+      permissionsFor('ADMIN', 'ready', ['llm.personal-key.write']).can('managePersonalAiKeys'),
     ).toBe(false);
     TestBed.resetTestingModule();
     expect(permissionsFor('GESTOR', 'ready', []).can('managePersonalAiKeys')).toBe(false);
@@ -761,8 +783,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageAiProviders', 'llm.provider.write'],
     ['manageAiModels', 'llm.catalog.write'],
     ['manageAiFunds', 'llm.consumption.write'],
-    ['startInstitutionalCalibration', 'llm.calibration.write'],
-    ['viewAiRubricTemplates', 'llm.rubric.read'],
+    ['startInstitutionalCalibration', 'llm.calibration-admin.write'],
+    ['viewAiRubricTemplates', 'llm.rubric-template.read'],
     ['manageTerms', 'users.legal-terms.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],

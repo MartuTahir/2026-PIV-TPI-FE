@@ -671,9 +671,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Where the back link goes: the course tracking when the page knows the course. */
   protected readonly backHref = computed(() => {
     const cohortId = this.cohortId();
-    return cohortId
-      ? `/courses/${encodeURIComponent(cohortId)}/grades`
-      : '/challenges/theoretical/corrections';
+    return cohortId ? `/courses/${encodeURIComponent(cohortId)}/grades` : '/challenges';
   });
 
   /** The questions as the preview reads them, keyed by `itemVersionId`. */

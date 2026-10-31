@@ -47,6 +47,18 @@ const RULES = {
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /**
+   * Theoretical quizzes and their queues are of the course: `content.read`, `correction.read` and
+   * `integrity.read` are held by PROFESSOR, GESTOR and ADMIN (tpi-theoristcal-challenge#149); the
+   * course role (read-only or not) is decided by Courses and the front asks the cohort context.
+   */
+  readTheoreticalChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /** Compose, edit, restore and re-score a quiz: `content.write` (PROFESSOR, GESTOR); ADMIN reads only. */
+  writeTheoreticalQuizzes: ['PROFESSOR', 'GESTOR'],
+  /** Correct, rectify and resolve appeals: `correction.write` and a PROFESSOR of the course; GESTOR and ADMIN get 403. */
+  correctTheoreticalAnswers: ['PROFESSOR'],
+  /** Deciding on or contacting about an integrity alert: `integrity.write`, PROFESSOR only. */
+  resolveTheoreticalIntegrity: ['PROFESSOR'],
   /** The catalogue management entry of a course in the market hub (picker and manage screens). */
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
@@ -152,8 +164,8 @@ const RULES = {
   viewInstitutionalGoldenSet: ['ADMIN'],
   manageInstitutionalGoldenSet: ['ADMIN'],
   /**
-   * Institutional rubric templates (`/admin/rubric-templates`: `llm.rubric.read` to list,
-   * `llm.rubric.write` to change). The service also asks the human ADMIN role, so both must hold.
+   * Institutional rubric templates (`/admin/rubric-templates`: `llm.rubric-template.read` to list,
+   * `llm.rubric-template.write` to change). The service also asks the human ADMIN role, so both must hold.
    */
   viewAiRubricTemplates: ['ADMIN'],
   /**
@@ -166,7 +178,7 @@ const RULES = {
   manageAiModels: ['ADMIN'],
   manageAiFunds: ['ADMIN'],
   /**
-   * Starting an institutional calibration run: `llm.calibration.write` plus the human ADMIN role
+   * Starting an institutional calibration run: `llm.calibration-admin.write` plus the human ADMIN role
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
    */
   startInstitutionalCalibration: ['ADMIN'],
@@ -359,6 +371,9 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'readCohortById',
   // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.
   'viewOwnInventory',
+  // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
+  'correctTheoreticalAnswers',
+  'resolveTheoreticalIntegrity',
 ];
 
 /**
@@ -385,7 +400,7 @@ const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenS
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   previewChallenges: ['engine-challenge.challenge.read'],
   editGlobalConfig: ['backoffice.org-reports.read'],
-  viewAiRubricTemplates: ['llm.rubric.read', 'llm.rubric.write'],
+  viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
   readUsers: ['users.users.read'],
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
@@ -432,8 +447,15 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageBasePacks: ['platform.base-packs.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
   requestWhitelist: ['users.whitelist-requests.write'],
-  managePersonalAiKeys: ['llm.provider-credential.write'],
+  managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
+  readTheoreticalChallenges: [
+    'theoretical-challenge.content.read',
+    'theoretical-challenge.correction.read',
+  ],
+  writeTheoreticalQuizzes: ['theoretical-challenge.content.write'],
+  correctTheoreticalAnswers: ['theoretical-challenge.correction.write'],
+  resolveTheoreticalIntegrity: ['theoretical-challenge.integrity.write'],
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],
@@ -474,7 +496,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiProviders: ['llm.provider.write'],
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
-  startInstitutionalCalibration: ['llm.calibration.write'],
+  startInstitutionalCalibration: ['llm.calibration-admin.write'],
   manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],
   viewUserStats: ['users.stats.read'],
