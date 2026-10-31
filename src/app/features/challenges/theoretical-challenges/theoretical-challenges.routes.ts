@@ -34,6 +34,8 @@ export const GENERATOR_ROUTES: Routes = [
     path: '',
     title: () => inject(I18nPort).t('theoretical.generator.title'),
     data: {
+      // The pages bind the course and its bank above: the challenges are only in the URL.
+      breadcrumbRoot: true,
       breadcrumbPath: (route: ActivatedRouteSnapshot): string =>
         generatorUrl(
           route.firstChild?.paramMap.get(COHORT_PARAM) ??

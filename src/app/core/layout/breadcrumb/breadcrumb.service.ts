@@ -108,7 +108,8 @@ export class BreadcrumbService {
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    const routes = this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root));
+    const root = this.router.routerState.snapshot.root;
+    const routes = this.withPageParent(this.fromTrailStart(root, this.routeCrumbs(root)));
     trail.push(...this.withoutSectionRoute(routes, sectionCrumb));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
@@ -202,6 +203,20 @@ export class BreadcrumbService {
     // The last crumb is the current page: no link.
     const path = index < trail.length - 1 ? trail[index].path : undefined;
     if (path) void this.router.navigateByUrl(path);
+  }
+
+  /**
+   * Leaves out the crumbs above a route with `data: { breadcrumbRoot: true }`: a screen whose URL
+   * sits in one place and whose hierarchy is another, which it binds with `bindPageCrumbs`.
+   */
+  private fromTrailStart(root: ActivatedRouteSnapshot, crumbs: PageCrumb[]): PageCrumb[] {
+    let titled = 0;
+    let start = 0;
+    for (let node: ActivatedRouteSnapshot | null = root; node; node = node.firstChild) {
+      if (node.routeConfig?.data?.['breadcrumbRoot']) start = titled;
+      if (this.titleOf(node)) titled++;
+    }
+    return crumbs.slice(start);
   }
 
   private routeCrumbs(node: ActivatedRouteSnapshot, parent = ''): PageCrumb[] {
