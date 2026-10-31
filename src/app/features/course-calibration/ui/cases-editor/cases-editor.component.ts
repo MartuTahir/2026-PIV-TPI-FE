@@ -27,8 +27,8 @@ const HINT_ZONE = { LOW: 'low', MEDIUM: 'medium', HIGH: 'high' } as const;
  * list of cases; on the right the conversation of the chosen case, editable message by message, and
  * the score the teacher gives it in each criterion with a short justification.
  *
- * TODO: the conversation belongs in GenericChat once it has an editing mode (issue 2 of
- * ISSUES-UI-KIT-CALIBRACION.md, not filed yet); meanwhile each message is a GenericTextarea.
+ * TODO(ui-kit#327): the conversation belongs in GenericChat once it has an editing mode;
+ * meanwhile each message is a GenericTextarea.
  */
 @Component({
   selector: 'app-cases-editor',
