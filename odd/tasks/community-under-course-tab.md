@@ -71,7 +71,7 @@ Mapping done (explorer). T1 done.
 - T4 RED: community-page spec, 2 failed / 115 passed (`renders the Comunidad heading and the help hint, not the course name`; `has no h1 (the course header owns it) and an h2 heading each section`). GREEN after the heading became `generic-title [level]="2"` with `community.title` (forum suffix and help hint kept; no new i18n keys); the old «course - forum» test now expects `community.title - General`. `community/**`: 93 files, 1862 tests passed.
 - T4 commit: `8f917c4e4`.
 - T5 RED: `community-sticky-top.spec.ts` (pure `columnStickyTop` and `stickyInsetOf`) failed to compile because the module did not exist (`Cannot find module './community-sticky-top'`), which is a missing-implementation RED, not a behavioral one. GREEN: 7 new tests; `community/**` 94 files, 1870 tests passed. Exception: the ResizeObserver wiring in `community-page.component.ts` cannot run in jsdom (the code returns early without `ResizeObserver`), so the real sticky offset below shell header + course tabs is a structural change only (inset = nav `top` + nav height, nav observed for resizes); the visual check stays in T7. CSS is unchanged: it already reads `--sticky-top`.
-- T5 commit: `cb4b29873`.
+- T5 commit: `cb4b29873`. T6 commit: `f809b342d`.
 - T6: the nav behavior was already correct (prefix match). The first run of the 5 new cases (post, editor, post edit, moderation, moderation with query) failed 5/5 only because the spec's test router had no nested community routes (`NG04002 Cannot match any routes`); adding one `courses/:cohortId/community/**` route to the spec fixture made them GREEN. `courses/**`: 232 files, 3192 tests passed. No production change in T6.
 
 ## Next step
