@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
@@ -7,6 +7,24 @@ import { ChallengeListPageComponent } from './pages/challenge-list-page/challeng
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
 import { theoreticalTrackingGuard } from './theoretical-challenges/data-access/theoretical-tracking.guard';
 import { unsavedChangesGuard } from './data-access/unsaved-changes.guard';
+import { readChallengeAuthoringContext } from './utils/challenge-authoring-context.util';
+
+/** Use the course that supplied the authoring link, retaining its organization scope. */
+function challengeBreadcrumbPath(route: ActivatedRouteSnapshot): string {
+  const context = readChallengeAuthoringContext(route.queryParamMap);
+  if (context.origin !== 'course' || !context.courseCohortId || !context.returnUrl) {
+    return '/challenges';
+  }
+
+  const coursePath = /^((?:\/o\/[a-z0-9-]+)?)\/courses\/([0-9a-f-]+)(?:\/|[?#]|$)/i.exec(
+    context.returnUrl,
+  );
+  if (coursePath?.[2].toLowerCase() !== context.courseCohortId.toLowerCase()) {
+    return '/challenges';
+  }
+
+  return `${coursePath[1]}/courses/${context.courseCohortId}/general`;
+}
 
 /**
  * Routes for the challenges feature.
@@ -22,12 +40,11 @@ export const CHALLENGES_ROUTES: Routes = [
     title: () => inject(I18nPort).t('teacherCatalog.title'),
     component: ChallengeListPageComponent,
   },
-  // Everything else hangs from the catalog: the group names "Desafíos" in the top bar and sends its crumb
-  // to the catalog, so these screens need no back link of their own.
+  // Course-launched challenges return to their course; catalog-launched screens keep the catalog.
   {
     path: '',
     title: () => inject(I18nPort).t('navbar.items.challenges'),
-    data: { breadcrumbPath: '/challenges' },
+    data: { breadcrumbPath: challengeBreadcrumbPath },
     children: [
       {
         path: 'new',

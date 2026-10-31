@@ -22,6 +22,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
@@ -447,7 +451,11 @@ export class SectionResourcesContainerComponent {
    */
   viewChallenge(node: Activity): void {
     if (!node.challengeId) return;
-    void this.router.navigate(['/challenges', node.challengeId, 'view'], {
+    const challengePath = scopeOrganizationPath(
+      organizationPathPrefix(this.router.url),
+      '/challenges',
+    );
+    void this.router.navigate([challengePath, node.challengeId, 'view'], {
       queryParams: {
         origin: 'course',
         courseCohortId: this.courseCohortId(),

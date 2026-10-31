@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Route, provideRouter } from '@angular/router';
+import { ActivatedRouteSnapshot, Route, convertToParamMap, provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import { CHALLENGES_ROUTES } from './challenges.routes';
@@ -10,6 +10,13 @@ import { ChallengeListPageComponent } from './pages/challenge-list-page/challeng
 const flat = (routes: readonly Route[]): Route[] =>
   routes.flatMap(route => [route, ...flat(route.children ?? [])]);
 const ROUTES = flat(CHALLENGES_ROUTES);
+const COHORT_ID = 'b1b54a05-dc8c-4d03-8d66-d7767b315a63';
+
+const challengeBreadcrumbPath = (queryParams: Record<string, string>): string => {
+  const group = CHALLENGES_ROUTES.find(route => route.path === '' && route.children);
+  const path = group?.data?.['breadcrumbPath'] as (route: ActivatedRouteSnapshot) => string;
+  return path({ queryParamMap: convertToParamMap(queryParams) } as ActivatedRouteSnapshot);
+};
 
 describe('CHALLENGES_ROUTES titles', () => {
   beforeEach(() => {
@@ -24,6 +31,41 @@ describe('CHALLENGES_ROUTES titles', () => {
 
     expect(catalog?.component).toBe(ChallengeListPageComponent);
     expect(detail?.component).toBe(ChallengeDetailPageComponent);
+  });
+
+  it('links the challenge breadcrumb to the course general page that opened it', () => {
+    expect(
+      challengeBreadcrumbPath({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        returnUrl: `/courses/${COHORT_ID}/general/sections/section-1`,
+      }),
+    ).toBe(`/courses/${COHORT_ID}/general`);
+    expect(
+      challengeBreadcrumbPath({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        returnUrl: `/o/tup/courses/${COHORT_ID}/general`,
+      }),
+    ).toBe(`/o/tup/courses/${COHORT_ID}/general`);
+  });
+
+  it('keeps the catalog breadcrumb when there is no trusted course origin', () => {
+    expect(challengeBreadcrumbPath({})).toBe('/challenges');
+    expect(
+      challengeBreadcrumbPath({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        returnUrl: '/courses/another-course/general',
+      }),
+    ).toBe('/challenges');
+    expect(
+      challengeBreadcrumbPath({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        returnUrl: `https://example.com/courses/${COHORT_ID}/general`,
+      }),
+    ).toBe('/challenges');
   });
 
   it('offers no placeholder solve screen: students solve from the practical and theoretical flows', () => {

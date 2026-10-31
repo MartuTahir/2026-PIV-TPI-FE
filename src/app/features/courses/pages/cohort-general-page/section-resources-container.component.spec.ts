@@ -304,6 +304,28 @@ describe('SectionResourcesContainerComponent', () => {
     });
   });
 
+  it('keeps the organization path when opening a challenge from its course', () => {
+    fixture.componentRef.setInput('editNodes', true);
+    fixture.componentRef.setInput('sectionTitle', 'Scoped course');
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses/cohort-1/general');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
+      .componentInstance as RoadmapSectionNodesComponent;
+
+    nodes.openChallenge.emit({ id: 'node-1', challengeId: 'challenge-1' } as Activity);
+
+    expect(navigate).toHaveBeenCalledWith(['/o/tup/challenges', 'challenge-1', 'view'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: 'cohort-1',
+        sectionId: 'section-1',
+        returnUrl: '/o/tup/courses/cohort-1/general',
+      },
+    });
+  });
+
   it('keeps the plain resource list for whoever only reads the course', () => {
     const host = fixture.nativeElement as HTMLElement;
 
