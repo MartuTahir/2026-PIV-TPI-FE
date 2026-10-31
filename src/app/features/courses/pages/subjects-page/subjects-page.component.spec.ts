@@ -359,19 +359,38 @@ describe('SubjectsPageComponent', () => {
       });
     });
 
-    it('keeps the form open with the reason of a taken name', () => {
+    it('keeps the form open and tells a taken name under its field, not above the form', () => {
       courses.createCourseBase.mockReturnValue(
         throwError(() => conflict('COURSE_BASE_NAME_TAKEN')),
       );
       component.openForm();
 
       component.create({ institutionId: 'institution-1', name: 'Programación IV' });
+      fixture.detectChanges();
 
+      const taken =
+        'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.';
       expect(component.form()).toBe('new');
       expect(component.saving()).toBe(false);
-      expect(component.formError()).toBe(
-        'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
+      expect(component.nameTakenError()).toBe(taken);
+      expect(component.formError()).toBe('');
+      const drawer = document.body.querySelector('app-course-base-form-modal');
+      expect(drawer?.textContent).toContain(taken);
+      expect(drawer?.querySelector('generic-callout')).toBeNull();
+    });
+
+    it('forgets a taken name when the form opens again', () => {
+      courses.createCourseBase.mockReturnValue(
+        throwError(() => conflict('COURSE_BASE_NAME_TAKEN')),
       );
+      component.openForm();
+      component.create({ institutionId: 'institution-1', name: 'Programación IV' });
+      component.closeForm();
+
+      component.openForm();
+
+      expect(component.nameTakenError()).toBe('');
+      expect(component.shortNameTakenError()).toBe('');
     });
 
     it('falls back to its own text for an unexpected failure, never the backend detail', () => {
@@ -438,9 +457,10 @@ describe('SubjectsPageComponent', () => {
       });
 
       expect(component.editing()).toEqual(programming);
-      expect(component.formError()).toBe(
+      expect(component.shortNameTakenError()).toBe(
         'Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.',
       );
+      expect(component.formError()).toBe('');
     });
 
     it('does nothing when no subject is being edited', () => {
@@ -744,6 +764,7 @@ describe('SubjectsPageComponent', () => {
 
       expect(component.coursesFailed()).toBe(true);
       expect(page().textContent).toContain('No pudimos cargar los cursos');
+      expect(container('bd')).toContain('No pudimos cargar los cursos de esta materia.');
       expect(visibleIds()).toEqual(['bd', 'piv']);
 
       courseBases.listCourses.mockReturnValue(of([]));
@@ -757,6 +778,22 @@ describe('SubjectsPageComponent', () => {
 
       expect(component.coursesFailed()).toBe(false);
       expect(component.coursesOf(databases)).toEqual([]);
+    });
+
+    it('keeps the courses of the other subjects when one of them fails', async () => {
+      courseBases.listCourses.mockImplementation(id =>
+        id === 'bd'
+          ? throwError(() => new HttpErrorResponse({ status: 500 }))
+          : of([commission, archivedCourse]),
+      );
+      await render();
+
+      expect(component.coursesFailed()).toBe(true);
+      expect(component.coursesFailedOf(databases)).toBe(true);
+      expect(component.coursesFailedOf(programming)).toBe(false);
+      expect(container('bd')).toContain('No pudimos cargar los cursos de esta materia.');
+      expect(container('piv')).toContain('Comisión 1');
+      expect(container('piv')).toContain('2 cursos');
     });
   });
 });

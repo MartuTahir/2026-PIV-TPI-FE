@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { finalize, forkJoin, Observable, of, switchMap, tap } from 'rxjs';
+import { catchError, finalize, forkJoin, Observable, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -182,15 +182,31 @@ export class SubjectsPageComponent {
     equal: (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
   });
 
-  /** Courses of the subjects on screen, keyed by subject, read in parallel. */
+  /**
+   * Courses of the subjects on screen, keyed by subject, read in parallel. A subject whose courses
+   * failed keeps `null`, so one failure does not hide the courses of the others.
+   */
   readonly coursesResource = rxResource({
     params: () => this.visibleIds(),
     stream: ({ params: ids }) =>
       ids.length === 0
-        ? of<Record<string, CourseBaseCourse[]>>({})
-        : forkJoin(Object.fromEntries(ids.map(id => [id, this.courseBases.listCourses(id)]))),
+        ? of<Record<string, CourseBaseCourse[] | null>>({})
+        : forkJoin(
+            Object.fromEntries(
+              ids.map(id => [
+                id,
+                this.courseBases
+                  .listCourses(id)
+                  .pipe(catchError(() => of<CourseBaseCourse[] | null>(null))),
+              ]),
+            ),
+          ),
   });
-  readonly coursesFailed = computed(() => !!this.coursesResource.error());
+  readonly coursesFailed = computed(
+    () =>
+      this.coursesResource.hasValue() &&
+      Object.values(this.coursesResource.value()).some(courses => courses === null),
+  );
 
   /** Form drawer: `null` closed, `'new'` creating, a subject while editing it. */
   readonly form = signal<CourseBaseResponse | 'new' | null>(null);
@@ -200,6 +216,9 @@ export class SubjectsPageComponent {
   });
   readonly saving = signal(false);
   readonly formError = signal('');
+  /** A taken name or short name, shown under its field of the form. */
+  readonly nameTakenError = signal('');
+  readonly shortNameTakenError = signal('');
 
   /** Subject waiting for the deactivation to be confirmed. */
   readonly toDeactivate = signal<CourseBaseResponse | null>(null);
@@ -231,9 +250,16 @@ export class SubjectsPageComponent {
     return this.i18n.t('courses.subjects.noDescription');
   }
 
-  /** @param subject a subject @returns its courses, or `undefined` while they are read */
+  /** @param subject a subject @returns its courses, or `undefined` while they are read or failed */
   coursesOf(subject: CourseBaseResponse): CourseBaseCourse[] | undefined {
-    return this.coursesResource.hasValue() ? this.coursesResource.value()[subject.id] : undefined;
+    return this.coursesResource.hasValue()
+      ? (this.coursesResource.value()[subject.id] ?? undefined)
+      : undefined;
+  }
+
+  /** @param subject a subject @returns whether its courses could not be read */
+  coursesFailedOf(subject: CourseBaseResponse): boolean {
+    return this.coursesResource.hasValue() && this.coursesResource.value()[subject.id] === null;
   }
 
   /** @param subject a subject @returns how many courses it has, for its badge */
@@ -307,7 +333,7 @@ export class SubjectsPageComponent {
   /** @param subject the subject to edit, or nothing to create one */
   openForm(subject?: CourseBaseResponse): void {
     this.feedback.set(null);
-    this.formError.set('');
+    this.clearFormErrors();
     this.form.set(subject ?? 'new');
   }
 
@@ -382,7 +408,7 @@ export class SubjectsPageComponent {
   /** Sends a form request; the drawer stays open with the reason when it fails. */
   private save<T>(request: Observable<T>, fallbackKey: string, done: (value: T) => void): void {
     this.saving.set(true);
-    this.formError.set('');
+    this.clearFormErrors();
     request
       .pipe(
         finalize(() => this.saving.set(false)),
@@ -393,8 +419,24 @@ export class SubjectsPageComponent {
           this.form.set(null);
           done(value);
         },
-        error: (error: unknown) => this.formError.set(this.messageOf(error, fallbackKey)),
+        error: (error: unknown) => {
+          // A taken name belongs to its field, like in the course list; the rest above the form.
+          const conflict = nameConflictOf(error);
+          if (conflict === 'COURSE_BASE_NAME_TAKEN') {
+            this.nameTakenError.set(this.i18n.t(errorCodeMessageKey(conflict)));
+          } else if (conflict === 'COURSE_BASE_SHORT_NAME_TAKEN') {
+            this.shortNameTakenError.set(this.i18n.t(errorCodeMessageKey(conflict)));
+          } else {
+            this.formError.set(this.messageOf(error, fallbackKey));
+          }
+        },
       });
+  }
+
+  private clearFormErrors(): void {
+    this.formError.set('');
+    this.nameTakenError.set('');
+    this.shortNameTakenError.set('');
   }
 
   /** Runs a menu action on one subject, blocking that subject until it answers. */

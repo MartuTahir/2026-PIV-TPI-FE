@@ -19928,7 +19928,8 @@
         "label": "Cursos de {{ name }}",
         "loading": "Carregando os cursos das disciplinas.",
         "loadErrorTitle": "Não foi possível carregar os cursos",
-        "loadError": "As disciplinas continuam visíveis, mas sem seus cursos. Tente novamente."
+        "loadError": "Algumas disciplinas aparecem sem seus cursos. Tente novamente.",
+        "failed": "Não conseguimos carregar os cursos desta disciplina."
       }
     },
     "integrity": {

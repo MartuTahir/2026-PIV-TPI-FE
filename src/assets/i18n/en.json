@@ -19928,7 +19928,8 @@
         "label": "Courses of {{ name }}",
         "loading": "Loading the courses of the subjects.",
         "loadErrorTitle": "We could not load the courses",
-        "loadError": "The subjects are still shown, without their courses. Try again."
+        "loadError": "Some subjects are shown without their courses. Try again.",
+        "failed": "We couldn't load the courses of this subject."
       }
     },
     "integrity": {

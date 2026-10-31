@@ -19928,7 +19928,8 @@
         "label": "Cursos de {{ name }}",
         "loading": "Cargando los cursos de las materias.",
         "loadErrorTitle": "No pudimos cargar los cursos",
-        "loadError": "Las materias se ven igual, pero sin sus cursos. Probá de nuevo."
+        "loadError": "Algunas materias se ven sin sus cursos. Probá de nuevo.",
+        "failed": "No pudimos cargar los cursos de esta materia."
       }
     },
     "integrity": {
