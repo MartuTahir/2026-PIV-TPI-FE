@@ -893,12 +893,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).toContain(node.id);
     const dialog = root.querySelector('generic-modal');
     for (const dependent of dependents) expect(dialog?.textContent).toContain(dependent.name);
-    const labels = Array.from(
+    const actions = Array.from(
       root.querySelectorAll<HTMLButtonElement>('generic-modal .modal-actions button'),
-    ).map(button => button.textContent?.trim());
-    expect(labels).toEqual(['Cancelar', 'Borrar igual', 'Editar dependientes']);
+    );
+    expect(actions.map(button => button.textContent?.trim())).toEqual([
+      'Cancelar',
+      'Borrar igual',
+      'Editar dependientes',
+    ]);
 
-    component.confirmRemoval();
+    // The real «Borrar igual» button of the dialog, not the handler called by hand.
+    actions[1].click();
     fixture.detectChanges();
 
     expect(nodeIds(section.id)).not.toContain(node.id);
@@ -909,7 +914,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     component.removeRow({ kind: 'node', node });
-    component.cancelRemoval();
+    fixture.detectChanges();
+    const cancel = document.body.querySelector<HTMLButtonElement>(
+      'generic-modal .modal-actions button',
+    );
+    if (!cancel) throw new Error('the dialog has no cancel button');
+    cancel.click();
+    fixture.detectChanges();
 
     expect(component.pendingRemoval()).toBeNull();
     expect(nodeIds(section.id)).toContain(node.id);
@@ -1764,14 +1775,44 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       if (!row) throw new Error('no row for the material');
 
       component.removeRow(row);
+      fixture.detectChanges();
       expect(removed).toEqual([]);
       // The material is deleted from the course, not unlinked: the confirmation says so.
       expect(component.removalTexts(row).lead).toBe('roadmapNodes.removeResourceConfirmLead');
 
-      component.confirmRemoval();
+      // The confirmation lives in its own container at the end of the body: click its real
+      // confirm button, the flow the teacher uses (the kit closes the modal after emitting).
+      const modal = document.querySelector('generic-confirm-modal');
+      const buttons = Array.from(
+        modal?.querySelectorAll<HTMLButtonElement>('.tpi-modal-foot button') ?? [],
+      );
+      expect(buttons.map(button => button.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Eliminar material',
+      ]);
+      buttons[1].click();
+      fixture.detectChanges();
 
       expect(removed).toEqual([FILE.id]);
       expect(component.pendingRemoval()).toBeNull();
+    });
+
+    it('keeps the material when the confirmation is dismissed with Escape', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+
+      component.removeRow(row);
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(component.pendingRemoval()).toBeNull();
+      expect(removed).toEqual([]);
     });
 
     it('offers every node action on a resource', () => {

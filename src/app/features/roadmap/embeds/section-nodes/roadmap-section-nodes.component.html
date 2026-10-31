@@ -330,9 +330,12 @@
     } @else {
       <!-- A material without node is deleted from Courses: it always asks first. -->
       @let removal = removalTexts(row);
+      <!-- closeOnConfirm off: the kit closes before emitting `confirmed`, and that close cleared the
+           pending row before confirmRemoval could read it. The @if above closes it instead. -->
       <generic-confirm-modal
         destructive
         [open]="true"
+        [closeOnConfirm]="false"
         [title]="removal.title | t: { name: titleOf(row) }"
         [message]="removal.lead | t"
         [confirmLabel]="removal.confirm | t"
