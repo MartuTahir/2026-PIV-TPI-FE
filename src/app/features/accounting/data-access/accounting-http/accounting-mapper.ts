@@ -56,11 +56,17 @@ type OwnedInstance = BackendEquipSummaryItem &
 
 /**
  * Units count as the same item when they come from the same catalog item and have the
- * same charges left: two shields with 2 and 1 uses left are shown apart.
+ * same charges left: two shields with 2 and 1 uses left are shown apart. Two units the professor
+ * drew differently in Mercado (another shape or colour, tpi-accounting#390) are shown apart too;
+ * a unit without a chosen icon keeps the key it had before, so nothing keyed by it changes.
  */
 function groupKey(instance: BackendEquipSummaryItem): string {
   const catalog = instance.catalogItemId ?? `${instance.itemType}:${instance.itemName}`;
-  return `${catalog}:${instance.remainingUses ?? ''}`;
+  const key = `${catalog}:${instance.remainingUses ?? ''}`;
+  const { iconShape, iconVariant } = instance;
+  return iconShape == null && iconVariant == null
+    ? key
+    : `${key}:${iconShape ?? ''}:${iconVariant ?? ''}`;
 }
 
 /**
@@ -88,7 +94,10 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
     grouped.set(id, {
       id,
       name: instance.itemName,
-      art: itemArt(instance.itemType, instance.maxCharges),
+      art: itemArt(instance.itemType, instance.maxCharges, {
+        shape: instance.iconShape,
+        variant: instance.iconVariant,
+      }),
       kind: instance.itemType,
       ...(instance.itemEffect ? { effect: instance.itemEffect } : {}),
       scope,

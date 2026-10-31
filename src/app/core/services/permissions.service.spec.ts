@@ -759,22 +759,21 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
   });
 
   it('keeps rubric templates closed to a GESTOR that holds the rubric codes', () => {
-    const gestor = permissionsFor('GESTOR', 'ready', ['llm.calibrations.read', 'llm.rubric.read']);
+    const gestor = permissionsFor('GESTOR', 'ready', [
+      'llm.calibrations.read',
+      'llm.rubric-template.read',
+    ]);
     expect(gestor.can('viewAiRubricTemplates')).toBe(false);
     expect(gestor.can('viewAiCalibration')).toBe(true);
   });
 
   it('requires the teacher role on top of the code for the personal AI keys', () => {
     expect(
-      permissionsFor('PROFESSOR', 'ready', ['llm.provider-credential.write']).can(
-        'managePersonalAiKeys',
-      ),
+      permissionsFor('PROFESSOR', 'ready', ['llm.personal-key.write']).can('managePersonalAiKeys'),
     ).toBe(true);
     TestBed.resetTestingModule();
     expect(
-      permissionsFor('ADMIN', 'ready', ['llm.provider-credential.write']).can(
-        'managePersonalAiKeys',
-      ),
+      permissionsFor('ADMIN', 'ready', ['llm.personal-key.write']).can('managePersonalAiKeys'),
     ).toBe(false);
     TestBed.resetTestingModule();
     expect(permissionsFor('GESTOR', 'ready', []).can('managePersonalAiKeys')).toBe(false);
@@ -784,8 +783,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageAiProviders', 'llm.provider.write'],
     ['manageAiModels', 'llm.catalog.write'],
     ['manageAiFunds', 'llm.consumption.write'],
-    ['startInstitutionalCalibration', 'llm.calibration.write'],
-    ['viewAiRubricTemplates', 'llm.rubric.read'],
+    ['startInstitutionalCalibration', 'llm.calibration-admin.write'],
+    ['viewAiRubricTemplates', 'llm.rubric-template.read'],
     ['manageTerms', 'users.legal-terms.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],
