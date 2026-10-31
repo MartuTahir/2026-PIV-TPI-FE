@@ -31,6 +31,7 @@ import { CohortParticipant } from '../../../../courses/data-access/cohort-partic
 import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
 import { QUIZ_RETURNS, quizReturnUrl } from '../../data-access/quiz-links';
+import { entryDetail } from './quiz-history-detail';
 import { formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 
@@ -200,6 +201,11 @@ export class QuizHistoryPageComponent implements OnInit {
     challengeId: this.challengeId(),
     ...this.entryContext,
   }));
+  /** The version number of each content the history knows, to name the one a restore went back to. */
+  private readonly versionOfContent = computed(
+    () =>
+      new Map((this.history.value() ?? []).map(entry => [entry.contentId, entry.versionNumber])),
+  );
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
   readonly error = signal<string | null>(null);
@@ -262,20 +268,14 @@ export class QuizHistoryPageComponent implements OnInit {
     return this.i18n.t(`quizHistory.operations.${value}`);
   }
 
+  /** What the entry changed, told in words. */
   detail(entry: ChallengeHistoryEntry): string {
-    const after = entry.detail['after'];
-    const items = after && typeof after === 'object' && 'items' in after ? after.items : null;
-    const count = Array.isArray(items) ? items.length : null;
-    if (entry.operation === 'DEACTIVATE') return this.i18n.t('quizHistory.deactivated');
-    if (entry.operation === 'EDIT_POINTS') {
-      const affected = entry.detail['affectedCount'];
-      return this.i18n.t('quizHistory.pointsDetail', {
-        count: typeof affected === 'number' ? affected : 0,
-      });
-    }
-    return count === null
-      ? this.i18n.t('quizHistory.changeDetail')
-      : this.i18n.t('quizHistory.questionDetail', { count });
+    const restored = entry.restoredFromContentId;
+    return entryDetail(
+      entry,
+      restored ? this.versionOfContent().get(restored) : undefined,
+      this.i18n,
+    );
   }
 
   restore(entry: ChallengeHistoryEntry): void {
