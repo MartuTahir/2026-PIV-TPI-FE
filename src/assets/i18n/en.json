@@ -32373,6 +32373,7 @@
       "moveEdge": "Move path of {{ name }}. Use the arrow keys to adjust its position",
       "edgeRouteBlocked": "The path cannot cross a node or leave the map.",
       "sectionPosition": "Section {{ name }} moved to X {{ x }}, Y {{ y }}.",
+      "sectionOverlapReverted": "Sections cannot overlap: it went back to its position.",
       "edgePosition": "Path moved to X {{ x }}, Y {{ y }}.",
       "resetLayout": "Reset map",
       "emptyUnit": "No nodes yet.",

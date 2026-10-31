@@ -722,6 +722,34 @@ export class LearningMapCanvasComponent {
     const drag = this.regionMove;
     this.regionMove = null;
     if (!drag.moved) this.activateSection(drag.id);
+    else if (this.overlapsUnrelatedRegion(drag.id)) {
+      // Dropped over another section: it goes back to where the drag started.
+      this.writeRegionOffset(drag.id, drag.offset);
+      this.announcement.set(this.i18n.t('graphEditor.canvas.sectionOverlapReverted'));
+    }
+  }
+
+  /** Whether the section covers another one that is neither its ancestor nor its descendant. */
+  private overlapsUnrelatedRegion(id: string): boolean {
+    const regions = this.layout().regions;
+    const region = regions.get(id);
+    if (!region) return false;
+    const related = (a: string, b: string): boolean => {
+      for (let cur = regions.get(a)?.parentId; cur; cur = regions.get(cur)?.parentId)
+        if (cur === b) return true;
+      return false;
+    };
+    for (const [otherId, other] of regions) {
+      if (otherId === id || related(id, otherId) || related(otherId, id)) continue;
+      if (
+        region.x < other.x + other.width &&
+        other.x < region.x + region.width &&
+        region.y < other.y + other.height &&
+        other.y < region.y + region.height
+      )
+        return true;
+    }
+    return false;
   }
 
   protected moveRegionWithKey(event: KeyboardEvent, id: string): void {

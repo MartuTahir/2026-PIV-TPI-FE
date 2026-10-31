@@ -32373,6 +32373,7 @@
       "moveEdge": "Mover recorrido de {{ name }}. Usá las flechas del teclado para ajustar su posición",
       "edgeRouteBlocked": "No se puede mover el recorrido por encima de un nodo o fuera del mapa.",
       "sectionPosition": "Sección {{ name }} movida a X {{ x }}, Y {{ y }}.",
+      "sectionOverlapReverted": "Las secciones no pueden superponerse: volvió a su posición.",
       "edgePosition": "Recorrido movido a X {{ x }}, Y {{ y }}.",
       "resetLayout": "Restablecer mapa",
       "emptyUnit": "Sin nodos todavía.",
