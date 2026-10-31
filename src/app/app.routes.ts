@@ -58,7 +58,7 @@ export const routes: Routes = [
   // ── Protected Routes (require authentication, rendered with the navbar) ─
   AUTHENTICATED_SHELL_ROUTE,
 
-  // ── Fallback ───────────────────────────────────────────────────
+  // ── Fallback (no session) ──────────────────────────────────────
   {
     path: '**',
     loadComponent: () =>

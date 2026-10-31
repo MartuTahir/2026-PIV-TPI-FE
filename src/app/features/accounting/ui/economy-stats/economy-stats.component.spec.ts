@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
@@ -32,7 +33,7 @@ describe('EconomyStatsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [EconomyStatsComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyStatsComponent);
@@ -62,17 +63,18 @@ describe('EconomyStatsComponent', () => {
     const triggers = (): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'));
 
-    it('explains lives and coins, each next to its own name, and leaves XP without help', () => {
+    it('explains coins, reserved coins and lives, each next to its own name, and leaves XP without help', () => {
       const labels = triggers().map(button => button.getAttribute('aria-label'));
 
-      expect(labels).toEqual(['Ayuda: Vidas', 'Ayuda: Monedas']);
+      expect(labels).toEqual(['Ayuda: Monedas', 'Ayuda: Monedas reservadas', 'Ayuda: Vidas']);
       expect(host.querySelector('.xp app-help-hint')).toBeNull();
+      expect(host.querySelector('.reserved .res-name app-help-hint')).not.toBeNull();
       expect(host.querySelector('.lives .res-name app-help-hint')).not.toBeNull();
       expect(host.querySelector('.coins .res-name app-help-hint')).not.toBeNull();
     });
 
     it('opens the definition of coins from its button', async () => {
-      triggers()[1].click();
+      triggers()[0].click();
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -121,7 +123,19 @@ describe('EconomyStatsComponent', () => {
     links[0].click();
     links[1].click();
 
-    expect(filter.mock.calls).toEqual([['lives'], ['coins']]);
+    expect(filter.mock.calls).toEqual([['coins'], ['lives']]);
+  });
+
+  it('shows the coins held by auction bids next to the coins, with a link to the auctions of the course', () => {
+    const cells = Array.from(host.querySelectorAll('.res')).map(cell => cell.classList[1]);
+    const reserved = host.querySelector('.res.reserved')!;
+    const link = reserved.querySelector<HTMLAnchorElement>('a[genericButton]');
+
+    expect(cells.slice(0, 3)).toEqual(['coins', 'reserved', 'lives']);
+    expect(reserved.textContent).toContain('Monedas reservadas');
+    expect(reserved.querySelector('.res-num')?.textContent?.trim()).toBe('120');
+    expect(link?.textContent).toContain('Ver mis subastas');
+    expect(link?.getAttribute('href')).toBe(`/courses/${course.courseId}/market/auctions`);
   });
 
   it('marks the cell of the active filter and offers to clear it', () => {

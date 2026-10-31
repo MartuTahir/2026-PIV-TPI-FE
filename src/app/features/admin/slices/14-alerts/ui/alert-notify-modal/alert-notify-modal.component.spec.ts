@@ -204,6 +204,56 @@ describe('AlertNotifyModalComponent', () => {
     expect(component.loadedStudents().length).toBe(0);
   });
 
+  it('never notifies the whole cohort because the students could not be read', () => {
+    vi.mocked(httpSpy.get).mockReturnValue(throwError(() => new Error('Network error')));
+    const emitted: unknown[] = [];
+    component.confirmed.subscribe(payload => emitted.push(payload));
+
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('alert', mockAlert);
+    fixture.componentRef.setInput('affectedStudents', null);
+    fixture.detectChanges();
+
+    const text = document.body.textContent ?? '';
+    expect(component.studentsLoadFailed()).toBe(true);
+    expect(text).toContain('No se pudieron cargar los alumnos afectados');
+    expect(text).not.toContain('Se notificará a los alumnos activos de la cohorte');
+    expect(component.canSend()).toBe(false);
+    component.submit();
+    expect(emitted).toEqual([]);
+
+    // A retry that reads them lets the notice go to those students only.
+    vi.mocked(httpSpy.get).mockReturnValue(
+      of({
+        courseId: 'CURS-2W2',
+        students: [
+          {
+            courseId: 'CURS-2W2',
+            studentId: 'stu-1',
+            lastActivityAt: null,
+            attempts: 5,
+            passed: 1,
+            failed: 4,
+            livesExhausted: 2,
+            riskLevel: 'RED',
+            riskFactors: 'FALLOS',
+            riskComputedAt: '2026-10-15T09:00:00Z',
+            previousRiskLevel: 'YELLOW',
+          },
+        ],
+        riskDistribution: { RED: 1 },
+        courseApprovalRate: 40,
+        freshness: { asOf: null, stale: false, thresholdMinutes: 15, sources: [] },
+      }),
+    );
+    component.retryStudents();
+    fixture.detectChanges();
+
+    expect(component.canSend()).toBe(true);
+    component.submit();
+    expect(emitted).toEqual([{ studentIds: ['stu-1'], reason: undefined }]);
+  });
+
   it('names the course in the subtitle, and the global scope, in Spanish', () => {
     fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
     fixture.componentRef.setInput('alert', mockAlert);

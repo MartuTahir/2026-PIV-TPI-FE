@@ -97,7 +97,13 @@
         </ng-template>
 
         <ng-template genericTableCell="value" let-row>
-          <app-parameter-value [value]="valueOf(row.key)" [parameterKey]="row.key" />
+          @if (row['missing']) {
+            <span class="param-missing">
+              {{ 'admin.backoffice.parameters.catalog.notInRegistry' | t }}
+            </span>
+          } @else {
+            <app-parameter-value [value]="valueOf(row.key)" [parameterKey]="row.key" />
+          }
         </ng-template>
 
         <ng-template genericTableCell="actions" let-row>
@@ -106,7 +112,7 @@
             align="right"
             [attr.data-row-key]="row.key"
             [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
-            [items]="rowMenuFor(row)"
+            [items]="row['missing'] ? missingRowMenuItems() : rowMenuFor(row)"
             [attr.title]="
               isReadOnly() ? ('admin.backoffice.parameters.catalog.readOnlyHint' | t) : null
             "

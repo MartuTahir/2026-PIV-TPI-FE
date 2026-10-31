@@ -84,6 +84,9 @@ export class AlertNotifyModalComponent {
   /** Whether the notification dispatch is currently in flight. */
   readonly sending = input<boolean>(false);
 
+  /** Why the last send failed; the modal stays open and says it, with what was typed kept. */
+  readonly error = input<string | null>(null);
+
   /** Optional explicit list of affected students (e.g. from tests or parent). */
   readonly affectedStudents = input<AffectedStudentItem[] | null>(null);
 
@@ -113,6 +116,18 @@ export class AlertNotifyModalComponent {
 
   /** Loading state while resolving students for the alert course. */
   readonly isLoadingStudents = signal<boolean>(false);
+
+  /**
+   * The students of the alert's course could not be read. Sending then would go without a list,
+   * which the backend takes as "every active student of the cohort": nothing is sent until a
+   * retry reads them.
+   */
+  readonly studentsLoadFailed = signal<boolean>(false);
+
+  /** Sending waits for the students: without them the notice would reach the whole cohort. */
+  readonly canSend = computed(
+    () => !this.sending() && !this.isLoadingStudents() && !this.studentsLoadFailed(),
+  );
 
   /** Maximum reason length exposed to template. */
   readonly maxLength = NOTIFY_REASON_MAX_LENGTH;
@@ -210,9 +225,18 @@ export class AlertNotifyModalComponent {
         } else {
           this.loadedStudents.set([]);
           this.isLoadingStudents.set(false);
+          this.studentsLoadFailed.set(false);
         }
       }
     });
+  }
+
+  /** "Reintentar" after the students of the course could not be read. */
+  retryStudents(): void {
+    const currentAlert = this.alert();
+    if (currentAlert?.courseId) {
+      this.fetchCohortStudents(currentAlert.courseId, currentAlert);
+    }
   }
 
   /**
@@ -220,6 +244,7 @@ export class AlertNotifyModalComponent {
    */
   private fetchCohortStudents(courseId: string, currentAlert: Alert): void {
     this.isLoadingStudents.set(true);
+    this.studentsLoadFailed.set(false);
     const endpoint = `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
     this.http
@@ -256,6 +281,7 @@ export class AlertNotifyModalComponent {
         error: () => {
           this.isLoadingStudents.set(false);
           this.loadedStudents.set([]);
+          this.studentsLoadFailed.set(true);
         },
       });
   }
@@ -263,7 +289,7 @@ export class AlertNotifyModalComponent {
   /** Submits the notification confirmation payload. */
   submit(): void {
     const currentAlert = this.alert();
-    if (!currentAlert || this.sending()) {
+    if (!currentAlert || !this.canSend()) {
       return;
     }
 

@@ -20,6 +20,7 @@ import {
   provideFakeLanguageCatalog,
 } from '../../data-access/language-catalog-testing';
 import { JAVA_LANGUAGE } from '../../data-access/language-registry';
+import { TEST_PRESET } from '../../data-access/rubric-document-testing';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent', () => {
@@ -172,6 +173,28 @@ describe('GradingPlanTabComponent', () => {
     tab().changeItem(0, { minimum: 50 });
     expect(tab().isDirty()).toBe(true);
     expect(tab().canSaveChanges()).toBe(true);
+  });
+
+  it('explains the built-in level of the starting point, and says nothing for Personalizada', () => {
+    service['presets'].mockReturnValue(resource({ language: 'JAVA', presets: [TEST_PRESET] }));
+    render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(tab().presetDescription()).toBe('');
+    expect(host.querySelector('.preset-description')).toBeNull();
+
+    tab().choosePreset('introductory');
+    fixture.detectChanges();
+
+    expect(tab().presetDescription()).toBe(TEST_PRESET.description);
+    expect(host.querySelector('.preset-description')?.textContent).toContain(
+      TEST_PRESET.description,
+    );
+
+    tab().changeThreshold('80');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.preset-description')).toBeNull();
   });
 
   it('keeps the saved plan visible but locked and unsavable while the language catalog failed', () => {

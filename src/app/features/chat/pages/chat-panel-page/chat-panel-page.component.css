@@ -72,6 +72,17 @@
   min-height: 2rem;
 }
 
+/*
+ * Each tab sits in a slot so its count can hang on the top-right corner, as a small red bubble
+ * that does not take room from the label (the bubble pins itself to the nearest positioned box).
+ */
+.panel-tab-slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .panel-tab {
   flex: 1 1 0;
   min-width: 0;

@@ -190,9 +190,10 @@ describe('MainLayoutComponent', () => {
   it('gives an ADMIN the overview and every Backoffice group', () => {
     create('ADMIN');
 
-    const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
-      link.getAttribute('href'),
-    );
+    // The rail lists every destination; the phone bar keeps five tabs and moves the rest to "More".
+    const links = Array.from(
+      host.querySelectorAll('app-sidebar ul.group:not(.secondary) a.tpi-rail-item'),
+    ).map(link => link.getAttribute('href'));
     expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
   });
 

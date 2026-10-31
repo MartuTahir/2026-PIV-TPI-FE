@@ -41,6 +41,11 @@ import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-f
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
 /** HU111: the course the challenge is opened from, where new questions of the bank land. */
@@ -162,6 +167,19 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: vi.fn((id: string) =>
+              of({
+                id,
+                name: 'Programación IV',
+                courseBaseName: 'Programación IV',
+                code: '101',
+              }),
+            ),
+          },
+        },
         ...provideOpenAnswerRubricStub(),
         { provide: ContentCatalogService, useValue: { compose, reload, loadForEdit, update } },
         {
@@ -2155,7 +2173,7 @@ describe('ComposeQuizPageComponent', () => {
     it('saves by replacing the quiz, sending back what the composer cannot change', async () => {
       loadForEdit.mockReturnValue(loaded());
       route.snapshot = {
-        queryParamMap: convertToParamMap({ courseCohortId, returnUrl: '/challenges' }),
+        queryParamMap: convertToParamMap({ courseCohortId, returnUrl: '/courses' }),
       };
       const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       await startEditing();
@@ -2182,7 +2200,7 @@ describe('ComposeQuizPageComponent', () => {
         },
         questionEdits: [],
       });
-      expect(navigateByUrl).toHaveBeenCalledWith('/challenges');
+      expect(navigateByUrl).toHaveBeenCalledWith('/courses');
     });
 
     it('sends the edit of a saved question with the replacement instead of writing it to the bank first', async () => {
@@ -2298,6 +2316,43 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.editLoad()).toBe('failed');
       expect(page.selected()).toEqual([]);
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy when opened from course context', async () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      expect(bound).toBeDefined();
+      // The course is read by a resource: wait for the crumb instead of for the whole page to settle.
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(bound?.()).toEqual([
+          { label: 'Cursos', path: '/courses' },
+          {
+            label: 'Programación IV',
+            path: `/courses/${courseCohortId}/general`,
+          },
+        ]);
+      });
+      expect(JSON.stringify(bound?.())).not.toContain('/challenges');
+    });
+
+    it('returns null when standalone without course context', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      route.snapshot = { queryParamMap: convertToParamMap({}) };
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toBeNull();
     });
   });
   describe('create with AI', () => {

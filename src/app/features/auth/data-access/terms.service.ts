@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, SafeResource, safeResource, skipErrorToast } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -32,23 +32,25 @@ export class TermsService {
    * Single `GET /legal/terms` shared by every consumer: the shell's banner, the profile and
    * each terms widget would otherwise fetch the same full legal text in parallel. Idle while
    * no live consumer wants it, so the banner alone never downloads it just to stay hidden.
+   * Every consumer explains a failed read where the terms would go, so it is never toasted.
    */
-  private readonly currentTerms = this.http.resource<TermsOfServiceDocument>(() =>
-    [...this.currentTermsConsumers()].some(enabled => enabled())
-      ? { url: API.terms, params: { locale: this.i18n.lang() } }
-      : undefined,
+  private readonly currentTerms = safeResource(
+    this.http.resource<TermsOfServiceDocument>(() =>
+      [...this.currentTermsConsumers()].some(enabled => enabled())
+        ? { url: API.terms, params: { locale: this.i18n.lang() }, context: skipErrorToast() }
+        : undefined,
+    ),
   );
 
   /**
    * The active version plus the next `SCHEDULED` one, if any (DEC-T11), resolved in the
-   * active language. Refetches automatically when the language changes.
+   * active language. Refetches automatically when the language changes. Its `value()` never
+   * throws: it stays undefined while the read is loading or failed, so check `error()` first.
    *
    * Must be called in an injection context: the caller stays registered as a consumer until
    * it is destroyed, and only counts while `enabled()` is true.
    */
-  currentTermsResource(
-    enabled: () => boolean = () => true,
-  ): HttpResourceRef<TermsOfServiceDocument | undefined> {
+  currentTermsResource(enabled: () => boolean = () => true): SafeResource<TermsOfServiceDocument> {
     this.currentTermsConsumers.update(consumers => new Set(consumers).add(enabled));
     inject(DestroyRef).onDestroy(() =>
       this.currentTermsConsumers.update(consumers => {
@@ -60,19 +62,29 @@ export class TermsService {
     return this.currentTerms;
   }
 
-  /** One past version by its `versionCode`, resolved in the active language. */
+  /**
+   * One past version by its `versionCode`, resolved in the active language. Its readers show
+   * their own error where the text goes (or leave out a comparison), so it is never toasted.
+   */
   versionResource(
     versionCode: () => string | null,
   ): HttpResourceRef<TermsOfServiceDocument | undefined> {
     return this.http.resource<TermsOfServiceDocument>(() => {
       const code = versionCode();
       return code
-        ? { url: API.termsVersion(code), params: { locale: this.i18n.lang() } }
+        ? {
+            url: API.termsVersion(code),
+            params: { locale: this.i18n.lang() },
+            context: skipErrorToast(),
+          }
         : undefined;
     });
   }
 
-  /** Public, paginated, lightweight list of every `RETIRED` version (DEC-T14). */
+  /**
+   * Public, paginated, lightweight list of every `RETIRED` version (DEC-T14). The versions list
+   * shows its own error, so it is never toasted.
+   */
   historyResource(
     page: () => number,
     pageSize: number = PAGE_SIZE.list,
@@ -80,10 +92,11 @@ export class TermsService {
     return this.http.resource<TermsHistoryPageResponse>(() => ({
       url: API.termsHistory,
       params: { locale: this.i18n.lang(), page: page(), size: pageSize },
+      context: skipErrorToast(),
     }));
   }
 
-  /** The caller's own `ACCEPTED`/`REVOKED` log, paginated (DEC-T13). */
+  /** The caller's own `ACCEPTED`/`REVOKED` log, paginated (DEC-T13); its list shows its error. */
   myHistoryResource(
     page: () => number,
     pageSize: number = PAGE_SIZE.list,
@@ -91,6 +104,7 @@ export class TermsService {
     return this.http.resource<MyTermsHistoryPageResponse>(() => ({
       url: API.myTermsHistory,
       params: { page: page(), size: pageSize },
+      context: skipErrorToast(),
     }));
   }
 
@@ -113,8 +127,13 @@ export class TermsService {
     });
   }
 
+  /** Every caller (the gate and the profile) explains a failed acceptance next to its button. */
   acceptTerms(termsVersion: string): Observable<void> {
-    return this.http.post<void, AcceptTermsRequest>(API.acceptTerms, { termsVersion });
+    return this.http.post<void, AcceptTermsRequest>(
+      API.acceptTerms,
+      { termsVersion },
+      { context: skipErrorToast() },
+    );
   }
 
   /**
@@ -131,11 +150,15 @@ export class TermsService {
     );
   }
 
-  /** Marks a cancelled launch's notice as seen (DEC-T24), so it stops showing once acknowledged. */
+  /**
+   * Marks a cancelled launch's notice as seen (DEC-T24), so it stops showing once acknowledged.
+   * The profile explains a failure next to the notice.
+   */
   dismissCancelledTermsNotice(versionCode: string): Observable<void> {
     return this.http.post<void, DismissCancelledTermsNoticeRequest>(
       API.dismissCancelledTermsNotice,
       { versionCode },
+      { context: skipErrorToast() },
     );
   }
 
@@ -151,17 +174,28 @@ export class TermsService {
     );
   }
 
-  /** Voluntary withdrawal: clears the acceptance and ends the session (DEC-T10). */
+  /**
+   * Voluntary withdrawal: clears the acceptance and ends the session (DEC-T10). The profile tells
+   * the person that the outcome is unknown when it fails.
+   */
   revokeTerms(): Observable<void> {
-    return this.http.post<void, Record<string, never>>(API.revokeTerms, {});
+    return this.http.post<void, Record<string, never>>(
+      API.revokeTerms,
+      {},
+      { context: skipErrorToast() },
+    );
   }
 
   /**
    * Withdraws an early acceptance of the upcoming SCHEDULED version (DEC-T01).
    * Unlike {@link revokeTerms}, this never ends the session: the ACTIVE
-   * version's own acceptance was never touched by accepting early.
+   * version's own acceptance was never touched by accepting early. The profile explains a failure.
    */
   withdrawPreAcceptance(): Observable<void> {
-    return this.http.post<void, Record<string, never>>(API.withdrawPreAcceptance, {});
+    return this.http.post<void, Record<string, never>>(
+      API.withdrawPreAcceptance,
+      {},
+      { context: skipErrorToast() },
+    );
   }
 }

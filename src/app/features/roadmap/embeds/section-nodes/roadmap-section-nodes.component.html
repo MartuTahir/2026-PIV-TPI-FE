@@ -45,7 +45,7 @@
             <generic-icon [name]="iconOf(row)" [size]="20" />
           </span>
           <div class="node-copy">
-            @if (resource?.kind === 'FILE' && resource) {
+            @if (resource && (resource.kind === 'FILE' || resource.richContentFormat)) {
               <button
                 genericButton
                 type="button"
@@ -193,6 +193,7 @@
       [initialUrl]="e.url"
       [initialChallengeId]="e.challengeId ?? ''"
       [initialChallengeTitle]="e.challengeTitle ?? ''"
+      [initialChallengeCreatedNotice]="e.challengeCreatedNotice ?? false"
       [initialIsMandatory]="e.isMandatory ?? true"
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
@@ -328,30 +329,18 @@
         </div>
       </generic-modal>
     } @else {
-      <!-- A material without node is deleted from Courses: it always asks first. -->
+      <!-- A simple destructive action gets the kit's two-choice confirmation. -->
       @let removal = removalTexts(row);
-      <generic-modal
+      <generic-confirm-modal
         [open]="true"
         [title]="removal.title | t"
-        [subtitle]="titleOf(row)"
-        size="sm"
-        [closeLabel]="'courses.common.close' | t"
-        (closed)="cancelRemoval()"
-      >
-        <p class="remove-confirm-lead">{{ removal.lead | t }}</p>
-        <div class="modal-actions" footer>
-          <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="danger"
-            [attr.aria-label]="removal.aria | t: { name: titleOf(row) }"
-            (click)="confirmRemoval()"
-          >
-            {{ removal.confirm | t }}
-          </generic-button>
-        </div>
-      </generic-modal>
+        [message]="removal.lead | t"
+        [confirmLabel]="removal.confirm | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        [destructive]="true"
+        (confirmed)="confirmRemoval()"
+        (cancelled)="cancelRemoval()"
+      />
     }
   }
 </ng-template>
