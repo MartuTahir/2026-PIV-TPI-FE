@@ -27880,6 +27880,7 @@
       },
       "errors": {
         "submitFailed": "Não foi possível postar a resposta. Tente novamente mais tarde.",
+        "answerAttachmentsFailed": "Sua resposta foi publicada, mas não conseguimos enviar: {{ filenames }}.",
         "acceptFailed": "Não foi possível atualizar o status da solução. Tente novamente mais tarde.",
         "locked": "Esta publicação está bloqueada.",
         "readOnly": "A comunidade está no modo somente leitura.",

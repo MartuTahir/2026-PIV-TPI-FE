@@ -1325,6 +1325,7 @@ export class ThreadPageComponent implements OnInit {
     pending: AttachmentUploadItem[],
     index: number,
     uploaded: PostAttachment[],
+    failed: string[] = [],
   ): void {
     if (index >= pending.length) {
       const finalAnswer: ThreadAnswer = {
@@ -1333,6 +1334,14 @@ export class ThreadPageComponent implements OnInit {
       };
       this.answerAttachmentUploads.set([]);
       this.finishAnswerCreation(finalAnswer, this.answerText().trim());
+      if (failed.length > 0) {
+        this.showPageToast(
+          'error',
+          this.i18n.t('community.thread.errors.answerAttachmentsFailed', {
+            filenames: failed.join(', '),
+          }),
+        );
+      }
       return;
     }
 
@@ -1352,10 +1361,13 @@ export class ThreadPageComponent implements OnInit {
       .subscribe({
         next: att => {
           this.loadUploadedAttachmentPreview(att);
-          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att]);
+          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att], failed);
         },
         error: () => {
-          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded);
+          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded, [
+            ...failed,
+            item.file.name,
+          ]);
         },
       });
   }

@@ -27747,6 +27747,7 @@
       },
       "errors": {
         "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
+        "answerAttachmentsFailed": "Publicamos tu respuesta, pero no pudimos subir: {{ filenames }}.",
         "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde.",
         "locked": "Esta publicación está bloqueada.",
         "readOnly": "La comunidad se encuentra en modo solo lectura.",

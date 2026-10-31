@@ -59,6 +59,7 @@ describe('ThreadPageComponent', () => {
     getAttachmentDownloadUrl: ReturnType<typeof vi.fn>;
     deleteAttachment: ReturnType<typeof vi.fn>;
     uploadAttachment: ReturnType<typeof vi.fn>;
+    uploadAnswerAttachment: ReturnType<typeof vi.fn>;
     updatePost: ReturnType<typeof vi.fn>;
     deletePost: ReturnType<typeof vi.fn>;
     updateAnswer: ReturnType<typeof vi.fn>;
@@ -155,6 +156,8 @@ describe('ThreadPageComponent', () => {
     'community.attachments.errors.uploadFailed': 'No se pudo subir {{ filename }}.',
     'community.attachments.success': 'Archivos adjuntos cargados.',
     'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
+    'community.thread.errors.answerAttachmentsFailed':
+      'Publicamos tu respuesta, pero no pudimos subir: {{ filenames }}.',
     'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
@@ -362,6 +365,7 @@ describe('ThreadPageComponent', () => {
           uploadedByUserId: 'user-author',
         }),
       ),
+      uploadAnswerAttachment: vi.fn(),
       updatePost: vi.fn().mockReturnValue(of(mockPost)),
       deletePost: vi.fn().mockReturnValue(of(void 0)),
       updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
@@ -1109,6 +1113,67 @@ describe('ThreadPageComponent', () => {
 
     expect(toastService.error).toHaveBeenCalledWith('No se pudo publicar la respuesta.');
     expect(component.isSubmitting()).toBe(false);
+  });
+
+  describe('attachments of a new answer', () => {
+    const queueFiles = (...names: string[]): void =>
+      component.answerAttachmentUploads.set(
+        names.map(name => ({
+          id: name,
+          file: new File(['content'], name),
+          progress: 0,
+          status: 'queued',
+          errorKey: null,
+        })),
+      );
+
+    const submit = async (): Promise<void> => {
+      communityService.createAnswer.mockReturnValue(
+        of({ ...mockPost.answers[0], id: 'answer-new' }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.answerText.set('Una respuesta cualquiera');
+      component.onSubmitAnswer();
+    };
+
+    const uploaded = (filename: string): object => ({
+      id: `attachment-${filename}`,
+      filename,
+      fileSize: 7,
+      contentType: 'application/pdf',
+      uploadedByUserId: 'user-author',
+    });
+
+    it('names every failed file in one toast and keeps the uploaded ones', async () => {
+      queueFiles('a.pdf', 'b.pdf', 'c.pdf');
+      communityService.uploadAnswerAttachment
+        .mockReturnValueOnce(throwError(() => new Error('Upload failed')))
+        .mockReturnValueOnce(of(uploaded('b.pdf')))
+        .mockReturnValueOnce(throwError(() => new Error('Upload failed')));
+
+      await submit();
+
+      expect(
+        component
+          .answers()
+          .at(-1)
+          ?.attachments?.map(item => item.filename),
+      ).toContain('b.pdf');
+      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(toastService.error).toHaveBeenCalledWith(
+        'Publicamos tu respuesta, pero no pudimos subir: a.pdf, c.pdf.',
+      );
+    });
+
+    it('raises no toast when every file uploads', async () => {
+      queueFiles('a.pdf');
+      communityService.uploadAnswerAttachment.mockReturnValueOnce(of(uploaded('a.pdf')));
+
+      await submit();
+
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
   });
 
   it('validates that empty answer text cannot be submitted', async () => {

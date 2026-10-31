@@ -27747,6 +27747,7 @@
       },
       "errors": {
         "submitFailed": "Could not post your answer. Please try again later.",
+        "answerAttachmentsFailed": "Your answer was published, but we could not upload: {{ filenames }}.",
         "acceptFailed": "Could not update the solution status. Please try again later.",
         "locked": "This post is locked.",
         "readOnly": "The community is in read-only mode.",
