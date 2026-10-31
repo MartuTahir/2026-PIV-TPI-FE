@@ -85,8 +85,8 @@ export class HelpHintComponent {
   /** Already translated steps, used when there is no `topic`. */
   readonly steps = input<readonly string[]>([]);
 
-  /** Size of the "i" in px; 16 by default. Its touch target stays at least 24 x 24 px. */
-  readonly iconSize = input(16);
+  /** Size of the "i" in px; 12 by default. Its touch target stays at least 24 x 24 px. */
+  readonly iconSize = input(12);
 
   /** Accessible name of the button; by default "Ayuda: <title>". */
   readonly buttonLabel = input('');

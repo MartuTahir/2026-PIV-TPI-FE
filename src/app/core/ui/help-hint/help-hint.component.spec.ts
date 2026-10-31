@@ -984,18 +984,23 @@ describe('HelpHintComponent', () => {
 
     expect([tooLong.id, valid.id, noSource.length]).toEqual(['a', 'a', 0]);
   });
-  it('draws the icon at 16 px by default and bigger when asked, inside the same touch target', () => {
+  it('draws the icon at 12 px by default and bigger when asked, inside the same touch target', () => {
     create();
     const icon = (): GenericStatusIcon =>
       fixture.debugElement.query(By.directive(GenericStatusIcon))
         .componentInstance as GenericStatusIcon;
-    expect(icon().size()).toBe(16);
+    const glyph = (): HTMLElement => trigger()!.querySelector<HTMLElement>('.glyph')!;
+    expect(icon().size()).toBe(12);
+    expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minWidth);
+    expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minHeight);
 
     fixture.componentRef.setInput('iconSize', 20);
     fixture.detectChanges();
 
     expect(icon().size()).toBe(20);
     // The glyph wraps the icon and keeps the 24 x 24 px minimum target (help-hint.component.css).
-    expect(trigger()?.querySelector('.glyph generic-status-icon')).not.toBeNull();
+    expect(glyph().querySelector('generic-status-icon')).not.toBeNull();
+    expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minWidth);
+    expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minHeight);
   });
 });

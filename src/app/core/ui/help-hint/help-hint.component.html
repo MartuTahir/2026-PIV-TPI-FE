@@ -9,7 +9,7 @@
   [(open)]="open"
   (closed)="onClosed()"
 >
-  <span popoverTrigger class="glyph">
+  <span popoverTrigger class="glyph" [class.open]="open()">
     <generic-status-icon tone="info" [size]="iconSize()" />
   </span>
 
