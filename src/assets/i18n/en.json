@@ -5023,6 +5023,14 @@
     "empty": "No changes have been recorded yet",
     "version": "Version {{ number }}",
     "actor": "Changed by: {{ actor }} · role: {{ role }}",
+    "actorNoRole": "Changed by: {{ actor }}",
+    "actorUnknown": "A course teacher",
+    "roles": {
+      "PROFESSOR": "Professor",
+      "GESTOR": "Manager"
+    },
+    "pointChange": "Question {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "and {{ count }} more questions",
     "viewVersion": "View this version",
     "restore": "Restore this version",
     "confirmTitle": "Restore version",

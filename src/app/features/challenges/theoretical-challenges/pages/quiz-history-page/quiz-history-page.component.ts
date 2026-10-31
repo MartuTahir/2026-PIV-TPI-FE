@@ -27,8 +27,36 @@ import { PermissionsService } from '../../../../../core/services/permissions.ser
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
+import { CohortParticipant } from '../../../../courses/data-access/cohort-participant.models';
+import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
+import { formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+
+/** Questions listed with their points before and after; past this the rest is a count, not more lines. */
+const MAX_POINT_LINES = 5;
+
+/** The roles that can edit a quiz, the only ones a history entry can name. */
+const EDITOR_ROLES: readonly string[] = ['PROFESSOR', 'GESTOR'];
+
+/** A question of a snapshot the backend saved with the entry. */
+interface SnapshotQuestion {
+  itemVersionId: number;
+  order: number;
+  points: number;
+}
+
+function snapshotQuestions(snapshot: unknown): SnapshotQuestion[] {
+  const items = (snapshot as { items?: unknown } | null | undefined)?.items;
+  return Array.isArray(items) ? (items as SnapshotQuestion[]) : [];
+}
+
+/** What the course calls a person: their full name, or the two names it holds apart. */
+function personName(person: CohortParticipant): string {
+  const full = person.fullName?.trim();
+  if (full) return full;
+  return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim();
+}
 
 @Component({
   selector: 'app-quiz-history-page',
@@ -68,13 +96,12 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
                 [title]="'quizHistory.version' | t: { number: entry.versionNumber }"
                 [summary]="operation(entry.operation)"
               >
-                <p>
-                  {{
-                    'quizHistory.actor' | t: { actor: entry.actorId, role: entry.actorRole || '—' }
-                  }}
-                </p>
+                <p>{{ actorLine(entry) }}</p>
                 <p>{{ entry.occurredAt | date: 'medium' }}</p>
                 <p>{{ detail(entry) }}</p>
+                @for (line of pointLines(entry); track $index) {
+                  <p class="point-change">{{ line }}</p>
+                }
                 <a
                   genericButton
                   variant="secondary"
@@ -123,6 +150,7 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
 export class QuizHistoryPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly participants = inject(CohortParticipantsService);
   readonly challengeId = input.required<string>();
   readonly courseCohortId = input<string>();
   private readonly catalog = inject(ContentCatalogService);
@@ -141,6 +169,26 @@ export class QuizHistoryPageComponent implements OnInit {
       this.context.canWrite() &&
       this.permissions.can('writeTheoreticalQuizzes') &&
       this.challenge.value()?.status !== 'ARCHIVED',
+  );
+  /** Who can edit the quiz in the course: the history names them, it only holds their ids. */
+  private readonly editors = EDITOR_ROLES.map(role =>
+    this.participants.getCohortParticipantsResource(
+      () => this.courseCohortId(),
+      () => '',
+      () => role,
+      () => 0,
+      () => 100,
+      { quiet: true },
+    ),
+  );
+  private readonly editorNames = computed(
+    () =>
+      new Map(
+        this.editors
+          .flatMap(editors => editors.value()?.content ?? [])
+          .map((person): [string, string] => [person.userId, personName(person)])
+          .filter(([, name]) => name !== ''),
+      ),
   );
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
@@ -163,6 +211,43 @@ export class QuizHistoryPageComponent implements OnInit {
   ngOnInit(): void {
     const id = this.courseCohortId();
     if (id) this.context.loadCohort(id);
+  }
+
+  /** Who changed it: their name and, when they are a teacher or a manager, their role. */
+  actorLine(entry: ChallengeHistoryEntry): string {
+    const actor = this.editorNames().get(entry.actorId) ?? this.i18n.t('quizHistory.actorUnknown');
+    const role = entry.actorRole && EDITOR_ROLES.includes(entry.actorRole) ? entry.actorRole : null;
+    return role
+      ? this.i18n.t('quizHistory.actor', { actor, role: this.i18n.t(`quizHistory.roles.${role}`) })
+      : this.i18n.t('quizHistory.actorNoRole', { actor });
+  }
+
+  /** The questions whose points changed, as the professor reads them: by position, in the quiz scale. */
+  pointLines(entry: ChallengeHistoryEntry): string[] {
+    if (entry.operation !== 'EDIT_POINTS') return [];
+    const before = new Map(
+      snapshotQuestions(entry.detail['before']).map(question => [question.itemVersionId, question]),
+    );
+    const after = entry.detail['after'];
+    const scale = gradeScaleOf((after as { gradeScale?: 10 | 100 } | undefined)?.gradeScale);
+    const show = (points: number): string => formatCents(toScaleCents(points, scale));
+    const changed = snapshotQuestions(after).filter(question => {
+      const was = before.get(question.itemVersionId);
+      return was !== undefined && Number(was.points) !== Number(question.points);
+    });
+    const lines = changed.slice(0, MAX_POINT_LINES).map(question =>
+      this.i18n.t('quizHistory.pointChange', {
+        position: question.order,
+        from: show(before.get(question.itemVersionId)?.points ?? 0),
+        to: show(question.points),
+      }),
+    );
+    return changed.length > MAX_POINT_LINES
+      ? [
+          ...lines,
+          this.i18n.t('quizHistory.pointChangesMore', { count: changed.length - MAX_POINT_LINES }),
+        ]
+      : lines;
   }
 
   operation(value: ChallengeHistoryEntry['operation']): string {

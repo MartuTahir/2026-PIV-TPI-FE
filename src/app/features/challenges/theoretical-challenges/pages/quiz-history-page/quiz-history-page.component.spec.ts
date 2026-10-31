@@ -11,10 +11,27 @@ import {
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
 import { QuizHistoryPageComponent } from './quiz-history-page.component';
+
+/** The course's people who can edit, as the participants service answers each role. */
+const participants = {
+  getCohortParticipantsResource: (
+    _cohort: () => string,
+    _search: () => string,
+    role: () => string,
+  ) => ({
+    value: () => ({
+      content:
+        role() === 'PROFESSOR'
+          ? [{ userId: 'teacher-1', fullName: 'Ana Pérez', role: 'PROFESSOR' }]
+          : [{ userId: 'manager-1', firstName: 'Luis', lastName: 'Gómez', role: 'GESTOR' }],
+    }),
+  }),
+};
 
 describe('QuizHistoryPageComponent', () => {
   const entry: ChallengeHistoryEntry = {
@@ -42,6 +59,7 @@ describe('QuizHistoryPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: CohortParticipantsService, useValue: participants },
         { provide: CohortContextFacade, useValue: context },
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
@@ -84,6 +102,7 @@ describe('QuizHistoryPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: CohortParticipantsService, useValue: participants },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -141,5 +160,85 @@ describe('QuizHistoryPageComponent', () => {
       courseCohortId: cohortId,
       returnUrl: '/courses/course-1',
     });
+  });
+
+  function render(entries: ChallengeHistoryEntry[]): HTMLElement {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: CohortParticipantsService, useValue: participants },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: signal(null),
+            canWrite: signal(false),
+            membership: signal(null),
+            loadCohort: vi.fn(),
+          },
+        },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: ChallengesService,
+          useValue: { getChallengeResource: () => ({ value: () => undefined }) },
+        },
+        {
+          provide: ContentCatalogService,
+          useValue: {
+            historyResource: () => ({
+              isLoading: () => false,
+              error: () => null,
+              value: () => entries,
+              reload: vi.fn(),
+            }),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(QuizHistoryPageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('names who changed the quiz and says whether they are a teacher or a manager', () => {
+    const page = render([
+      entry,
+      { ...entry, id: 2, actorId: 'manager-1', actorRole: 'GESTOR' },
+      { ...entry, id: 3, actorId: 'gone-9', actorRole: null },
+    ]);
+
+    const text = page.textContent;
+    expect(text).toContain('Cambió: Ana Pérez · rol: Profesor');
+    expect(text).toContain('Cambió: Luis Gómez · rol: Gestor');
+    expect(text).toContain('Cambió: Un docente del curso');
+    expect(text).not.toContain('teacher-1');
+  });
+
+  it('lists the questions whose points changed, in the scale of the quiz, and counts the rest', () => {
+    const items = (points: number[]): object[] =>
+      points.map((value, index) => ({ itemVersionId: index + 1, order: index + 1, points: value }));
+    const page = render([
+      {
+        ...entry,
+        operation: 'EDIT_POINTS',
+        detail: {
+          before: { items: items([50, 50, 0, 0, 0, 0, 0]) },
+          after: { gradeScale: 10, items: items([60, 40, 10, 10, 10, 10, 10]) },
+          affectedCount: 3,
+        },
+      },
+    ]);
+
+    const lines = Array.from(page.querySelectorAll('.point-change')).map(line => line.textContent);
+    expect(lines).toEqual([
+      'Pregunta 1: 5,00 → 6,00',
+      'Pregunta 2: 5,00 → 4,00',
+      'Pregunta 3: 0,00 → 1,00',
+      'Pregunta 4: 0,00 → 1,00',
+      'Pregunta 5: 0,00 → 1,00',
+      'y 2 preguntas más',
+    ]);
   });
 });
