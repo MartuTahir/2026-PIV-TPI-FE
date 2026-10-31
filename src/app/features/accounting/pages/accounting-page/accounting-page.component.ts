@@ -196,8 +196,8 @@ export class AccountingPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
 
-  /** Enrollments of the student in Course: the list of courses the page offers. */
-  protected readonly enrollments = this.data.enrollments;
+  /** Cohorts of the student in Course: the list of courses the page offers. */
+  protected readonly cohorts = this.data.cohorts;
 
   /**
    * Section of the route: the wallet, the full list of movements or the inventory. One route
@@ -398,12 +398,12 @@ export class AccountingPageComponent {
 
   /** Why the list of courses could not be read, explained without the backend message. */
   protected readonly coursesError = computed(() => {
-    const error = this.enrollments.error();
+    const error = this.cohorts.error();
     return error ? toAccountingLoadError(error) : undefined;
   });
   /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
   protected readonly courseError = computed(() => {
-    // Enrollment failures are already logged through `coursesError`; do not log them twice.
+    // Course cohorts failures are already logged through `coursesError`; do not log them twice.
     const error = this.accounting.accountingError();
     return error ? toAccountingLoadError(error) : undefined;
   });
@@ -503,16 +503,32 @@ export class AccountingPageComponent {
   });
 
   /**
-   * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
-   * and the XP history keep the attempt id and no name. Its failure answers an empty page, so the
+   * Whether the titles of the challenges are needed. It is decided once both ledgers and the XP
+   * history answered, and it stays true once it was: they clear while they read again (another
+   * course or period), and a flip to false would restart the read of the attempts and cancel the
+   * one in flight. The attempts are the student's own, not of a course, so one read per visit to
+   * the page serves every course and period.
+   */
+  private readonly needsChallengeTitles = linkedSignal<boolean, boolean>({
+    source: () =>
+      !this.coinsResource.isLoading() &&
+      !this.livesResource.isLoading() &&
+      !this.xpResource.isLoading() &&
+      hasChallengeMovements(
+        valueOr(this.coinsResource, undefined)?.content ?? [],
+        valueOr(this.livesResource, undefined)?.content ?? [],
+        this.xpMovements(),
+      ),
+    computation: (needed, previous) => needed || (previous?.value ?? false),
+  });
+
+  /**
+   * The own attempts of Motor, read only when a challenge movement was seen: the ledgers and the
+   * XP history keep the attempt id and no name. Its failure answers an empty page, so the
    * movements keep the name of their kind.
    */
   private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
-    hasChallengeMovements(
-      valueOr(this.coinsResource, undefined)?.content ?? [],
-      valueOr(this.livesResource, undefined)?.content ?? [],
-      this.xpMovements(),
-    ),
+    this.needsChallengeTitles(),
   );
   private readonly challengeTitles = computed(() =>
     toChallengeTitles(this.attemptsResource.value()?.content ?? []),

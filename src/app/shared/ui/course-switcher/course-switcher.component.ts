@@ -30,6 +30,13 @@ export interface SwitchableCourse {
 const VIEWPORT_GUTTER_PX = 16;
 
 /**
+ * Minimum width of the kit's dropdown menu (`.tpi-action-dropdown-menu` in `kit.css`). The
+ * trigger never goes below it, so trigger and menu share one width.
+ * TODO(ui-kit#174): read it from a kit token once the dropdown exposes one.
+ */
+const KIT_MENU_MIN_WIDTH_PX = 220;
+
+/**
  * Course picker of the economy and market screens: a dropdown whose trigger names the current
  * course and whose menu lists the other ones. With no other course to pick (a single course, or
  * a list that could not be read) it shows the name as text instead of a menu with no entry.
@@ -92,6 +99,16 @@ export class CourseSwitcherComponent {
       }
     });
 
+    // The trigger takes the width of the longest course name, so it keeps one width whichever
+    // course is current and the menu, as wide as the trigger, lines up with it.
+    effect(() => {
+      this.courses();
+      this.currentName();
+      if (this.pickerHost()) {
+        afterNextRender(() => this.sizeTrigger(), { injector: this.injector });
+      }
+    });
+
     // Any change of width of the trigger or of the room it has (viewport, sidebar, zoom, a new
     // course name) updates whether the picker scrolls and, while it is open, the menu.
     effect(onCleanup => {
@@ -101,6 +118,7 @@ export class CourseSwitcherComponent {
         return;
       }
       const observer = new ResizeObserver(() => {
+        this.sizeTrigger();
         this.updateScrollable();
         if (this.picker()?.open()) {
           this.sizeMenu();
@@ -141,10 +159,41 @@ export class CourseSwitcherComponent {
   }
 
   /**
-   * Makes the open menu at least as wide as the trigger (and never narrower than the kit's own
-   * minimum), caps it to the viewport and keeps it on screen. The kit lines the end of the menu
-   * up with the end of the trigger, so where the menu lands follows from the trigger alone: it
-   * does not depend on whether the overlay has already placed it.
+   * Widens the trigger to the longest course name (its label in the trigger's own font, plus the
+   * icon, chevron and padding around it) and to the kit's menu minimum, capped to the viewport.
+   * The label is measured with no minimum set, so the result never feeds on the last one.
+   */
+  private sizeTrigger(): void {
+    const host = this.pickerHost()?.nativeElement as HTMLElement | undefined;
+    const button = host?.querySelector('button');
+    const label = button?.querySelector<HTMLElement>('.label');
+    const style = label ? this.document.defaultView?.getComputedStyle(label) : undefined;
+    // Built from the longhands: Chrome leaves the `font` shorthand empty when the label sets a
+    // font feature the shorthand cannot express.
+    const font = style?.fontFamily
+      ? `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      : undefined;
+    const context = font ? this.document.createElement('canvas').getContext('2d') : null;
+    if (!button || !label || !context || !font) {
+      return;
+    }
+    button.style.minWidth = '';
+    const around = button.getBoundingClientRect().width - label.getBoundingClientRect().width;
+    context.font = font;
+    const longest = Math.max(
+      0,
+      ...this.courses().map(course => context.measureText(course.name).width),
+      context.measureText(this.currentName()).width,
+    );
+    const room = this.document.documentElement.clientWidth - 2 * VIEWPORT_GUTTER_PX;
+    const width = Math.min(Math.max(Math.ceil(around + longest), KIT_MENU_MIN_WIDTH_PX), room);
+    button.style.minWidth = `${width}px`;
+  }
+
+  /**
+   * Makes the open menu exactly as wide as the trigger (never narrower than the kit's own
+   * minimum), caps it to the viewport and lines its end up with the end of the trigger, kept on
+   * screen; a name longer than that wraps.
    */
   private sizeMenu(): void {
     const picker = this.picker();
@@ -161,17 +210,21 @@ export class CourseSwitcherComponent {
     const kitMinWidth = parseFloat(
       this.document.defaultView?.getComputedStyle(menu).minWidth ?? '',
     );
-    const minWidth = Math.min(Math.max(anchor.width, kitMinWidth || 0), room);
+    const matched = Math.min(Math.max(anchor.width, kitMinWidth || 0), room);
     menu.style.boxSizing = 'border-box';
-    menu.style.minWidth = `${minWidth}px`;
-    menu.style.maxWidth = `${room}px`;
+    menu.style.minWidth = `${matched}px`;
+    menu.style.maxWidth = `${matched}px`;
 
-    // An offset, not a transform: the kit's opening animation drives `transform`.
-    const width = menu.getBoundingClientRect().width;
-    const end = viewport - VIEWPORT_GUTTER_PX;
-    const start = anchor.right - width;
-    const shift = anchor.right > end ? end - anchor.right : Math.max(VIEWPORT_GUTTER_PX - start, 0);
+    // An offset, not a transform: the kit's opening animation drives `transform`. It is measured
+    // from where the overlay left the menu, which may have kept its start when it narrowed.
     menu.style.position = 'relative';
+    menu.style.left = '';
+    const placed = menu.getBoundingClientRect();
+    // While the end of the trigger is on screen the menu ends with it, even inside the gutter;
+    // only a trigger cut by the viewport moves the menu in, to the gutter.
+    const end = anchor.right <= viewport ? anchor.right : viewport - VIEWPORT_GUTTER_PX;
+    const start = Math.max(end - placed.width, VIEWPORT_GUTTER_PX);
+    const shift = Math.round(start - placed.left);
     menu.style.left = shift === 0 ? '' : `${shift}px`;
   }
 }

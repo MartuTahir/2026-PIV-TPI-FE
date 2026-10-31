@@ -7,7 +7,6 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericProgress,
-  GenericXpBar,
 } from '@2026-p4-fe/ui';
 
 import type {
@@ -40,7 +39,6 @@ export type EconomyStatsParts = 'all' | 'balance';
     GenericIcon,
     GenericItemIcon,
     GenericProgress,
-    GenericXpBar,
     HelpHintComponent,
   ],
   template: `
@@ -126,20 +124,22 @@ export type EconomyStatsParts = 'all' | 'balance';
               <p class="res-sub">{{ 'accounting.stats.xpUnavailable' | t }}</p>
             </div>
           } @else {
-            <div>
+            <div class="xp-body">
               <div class="res-v">
                 <span class="res-num">{{ totalXp() }}</span>
-                <generic-xp-bar
-                  [levelLabel]="'kit.level' | t"
+                <span class="xp-amount">
+                  <b>{{ currentXp() }}</b>
+                  / {{ levelXp() }} {{ 'accounting.stats.xp' | t }}
+                </span>
+                <generic-progress
                   class="xp-bar"
-                  [currentXp]="course().currentXp"
-                  [levelXp]="course().levelXp"
-                  [level]="null"
-                  [xpLabel]="xpLabel()"
-                  [caption]="'accounting.stats.xp' | t"
+                  size="sm"
+                  [value]="course().currentXp"
+                  [max]="course().levelXp"
+                  [ariaLabel]="xpBarLabel()"
                 />
               </div>
-              <p class="res-sub">{{ levelLine() }}</p>
+              <p class="res-sub xp-level">{{ levelLine() }}</p>
             </div>
           }
         </article>
@@ -191,12 +191,13 @@ export class EconomyStatsComponent {
       : this.i18n.t('accounting.stats.levelMax', { level });
   });
 
+  protected readonly currentXp = computed(() => this.number().format(this.course().currentXp));
+  protected readonly levelXp = computed(() => this.number().format(this.course().levelXp));
+
   /** Accessible name of the XP bar, in the active language. */
-  protected readonly xpLabel = computed(() => {
+  protected readonly xpBarLabel = computed(() => {
     this.i18n.lang();
-    const name = this.i18n.t('accounting.stats.xpBar');
-    return (current: number, required: number): string =>
-      `${name}: ${this.number().format(current)} / ${this.number().format(required)}`;
+    return `${this.i18n.t('accounting.stats.xpBar')}: ${this.currentXp()} / ${this.levelXp()}`;
   });
 
   protected filterLabel(resource: MovementResource): string {

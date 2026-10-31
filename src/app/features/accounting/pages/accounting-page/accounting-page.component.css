@@ -184,6 +184,15 @@ generic-page-loading {
   margin-top: var(--space-3);
 }
 
+/*
+ * The kit writes the title of an empty state inline, before the description; these cards show
+ * it on a line of its own, above it.
+ * TODO(ui-kit): drop this once GenericEmptyState can stack its title over the description.
+ */
+.recent-empty ::ng-deep .tpi-empty b {
+  display: block;
+}
+
 /* The foot of the latest auctions: "Ver más" on the left and the button to the active auctions on
    the right, pinned to the bottom like the buttons of the equipment card beside it. */
 .card-foot {

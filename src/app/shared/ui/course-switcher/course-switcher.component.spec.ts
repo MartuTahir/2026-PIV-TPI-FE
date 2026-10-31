@@ -62,13 +62,22 @@ describe('CourseSwitcherComponent', () => {
     const host = element().querySelector('generic-dropdown')!;
     vi.spyOn(host, 'getBoundingClientRect').mockReturnValue({ width, right } as DOMRect);
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(viewport);
+    triggerRight = right;
   }
 
-  /** Makes the menu render `width` px wide once open, wherever the overlay has placed it. */
-  function menuWidth(width: number): void {
-    vi.spyOn(HTMLUListElement.prototype, 'getBoundingClientRect').mockReturnValue({
-      width,
-    } as DOMRect);
+  /** End of the trigger the last `measure` set, where the overlay ends the menu. */
+  let triggerRight = 0;
+
+  /**
+   * Makes the menu render `width` px wide once open, ending where the overlay anchors it: the
+   * end of the trigger, or `endOffset` px before it when the overlay kept the start of a wider
+   * menu.
+   */
+  function menuWidth(width: number, endOffset = 0): void {
+    vi.spyOn(HTMLUListElement.prototype, 'getBoundingClientRect').mockImplementation(() => {
+      const right = triggerRight - endOffset;
+      return { width, right, left: right - width } as DOMRect;
+    });
   }
 
   beforeEach(() => {
@@ -118,7 +127,7 @@ describe('CourseSwitcherComponent', () => {
     expect(element().querySelector('.single')?.textContent).toContain('Curso');
   });
 
-  it('opens the menu at least as wide as the trigger, in place', async () => {
+  it('opens the menu exactly as wide as the trigger, in place', async () => {
     await render([PROGRAMMING, DATABASES]);
     measure(312);
 
@@ -127,8 +136,84 @@ describe('CourseSwitcherComponent', () => {
     await fixture.whenStable();
 
     expect(menu.style.minWidth).toBe('312px');
-    expect(menu.style.maxWidth).toBe('1248px');
+    expect(menu.style.maxWidth).toBe('312px');
     expect(menu.style.left).toBe('');
+  });
+
+  it('lines the menu up with the trigger when the overlay kept its start as it narrowed', async () => {
+    await render([PROGRAMMING, DATABASES]);
+    measure(220, 1280, 900);
+
+    // The overlay placed a 234px menu by its start; narrowed to 220px it ends 14px early.
+    menuWidth(220, 14);
+    const menu = openMenu();
+    await fixture.whenStable();
+
+    expect(menu.style.left).toBe('14px');
+  });
+
+  describe('trigger width', () => {
+    /**
+     * Gives the trigger label a font, measures every name at 8px per character, and makes the
+     * trigger `around` px wider than its label (icon, chevron and padding).
+     */
+    function measureNames(around: number, viewport = 1280): void {
+      const view = TestBed.inject(DOCUMENT).defaultView!;
+      vi.spyOn(view, 'getComputedStyle').mockReturnValue({
+        font: '',
+        fontStyle: 'normal',
+        fontWeight: '600',
+        fontSize: '14px',
+        fontFamily: 'sans-serif',
+        minWidth: '220px',
+      } as CSSStyleDeclaration);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        font: '',
+        measureText: (text: string) => ({ width: text.length * 8 }),
+      } as unknown as CanvasRenderingContext2D);
+      const label = trigger().querySelector<HTMLElement>('.label')!;
+      vi.spyOn(label, 'getBoundingClientRect').mockReturnValue({ width: 100 } as DOMRect);
+      vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue({
+        width: 100 + around,
+      } as DOMRect);
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(viewport);
+    }
+
+    it('takes the width of the longest course name, whichever course is current', async () => {
+      const longName = { id: 'c-4', name: 'Arquitectura de Sistemas Operativos' };
+      await render([PROGRAMMING, longName]);
+      measureNames(60);
+
+      FakeResizeObserver.latest?.report();
+
+      // 35 characters * 8px + 60px around the label.
+      expect(trigger().style.minWidth).toBe('340px');
+    });
+
+    it('never goes below the kit menu minimum, so short names line up with the menu', async () => {
+      await render(
+        [
+          { id: 'b453bf09', name: 'ACC 1' },
+          { id: '67fdba2e', name: 'ACC 2' },
+        ],
+        'b453bf09',
+      );
+      measureNames(60);
+
+      FakeResizeObserver.latest?.report();
+
+      expect(trigger().style.minWidth).toBe('220px');
+    });
+
+    it('never grows past the viewport on a small screen', async () => {
+      const longName = { id: 'c-4', name: 'Arquitectura de Sistemas Operativos' };
+      await render([PROGRAMMING, longName]);
+      measureNames(60, 320);
+
+      FakeResizeObserver.latest?.report();
+
+      expect(trigger().style.minWidth).toBe('288px');
+    });
   });
 
   it('keeps the kit minimum width when the trigger is narrower', async () => {
@@ -173,6 +258,18 @@ describe('CourseSwitcherComponent', () => {
     expect(menu.style.left).toBe('-112px');
     expect(menu.style.position).toBe('relative');
     expect(menu.style.transform).toBe('');
+  });
+
+  it('keeps the menu lined up with a trigger that ends inside the gutter but on screen', async () => {
+    await render([PROGRAMMING, DATABASES]);
+    // Ends at 1270 of 1280: past the 16px gutter, yet fully visible.
+    measure(220, 1280, 1270);
+
+    menuWidth(220);
+    const menu = openMenu();
+    await fixture.whenStable();
+
+    expect(menu.style.left).toBe('');
   });
 
   it('moves the menu right when anchoring it to a trigger near the start would clip it', async () => {
