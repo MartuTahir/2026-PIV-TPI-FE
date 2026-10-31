@@ -428,6 +428,7 @@
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "This file of the private repository is not available. Ask your teacher to update the repository.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "One of the chosen folders or files is not a valid path of the repository. Read the repository again and choose again.",
       "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one.",
+      "COURSE_BASE_HAS_COHORTS": "This subject has courses, archived ones included, so it cannot be deactivated. Only a subject without courses can be deactivated.",
       "THEORY_CORRECTION_DEADLINE_PASSED": "The correction deadline has passed. This answer no longer accepts grade changes.",
       "THEORY_CORRECTION_BULK_TOO_LARGE": "The request exceeds the maximum of {{ max }} answers per batch.",
       "THEORY_INTEGRITY_FLAG_RESOLVED": "This alert has already been dismissed or confirmed and no longer accepts this action.",
@@ -6482,7 +6483,14 @@
       "chestsDescription": "Open chests with your coins and find out which items you get.",
       "comingSoon": "Coming soon",
       "viewGoals": "View goals",
-      "viewAuctions": "View auctions"
+      "viewAuctions": "View auctions",
+      "viewChests": "View chests",
+      "loading": "Loading…",
+      "closes": "Closes {{ date }}",
+      "auctionBid": "Current bid: {{ amount }}",
+      "auctionBase": "From {{ amount }}",
+      "goalProgress": "{{ confirmed }} of {{ target }} ({{ percent }}%)",
+      "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
       "title": "Course auctions",
@@ -12308,7 +12316,8 @@
           "retry": "Try again"
         },
         "manager": {
-          "lead": "From here you manage the accounts of the platform.",
+          "lead": "From here you manage the accounts, access and courses of the institution.",
+          "leadRestricted": "From here you access the institution's management.",
           "navLabel": "Quick links",
           "none": "Your role has no Backoffice sections available."
         },
@@ -14936,30 +14945,9 @@
       "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",
-      "moreBelow": "Further down: movements and XP",
+      "moreBelow": "Further down: your latest movements",
       "seeMoreAuctions": "See all auctions",
       "seeActiveAuctions": "View active auctions"
-    },
-    "itemLedger": {
-      "title": "Item movements",
-      "empty": "You have not bought or used items in this course yet.",
-      "loading": "Loading the item movements",
-      "kinds": {
-        "ACQUIRED": "Purchase",
-        "REVOKED": "Revocation",
-        "RESOLVED": "Used in a challenge",
-        "CHARGE_RESTORED": "Use returned",
-        "RECTIFICATION_SPENT": "Use from a rectification",
-        "RECTIFICATION_RESTORED": "Use returned by a rectification",
-        "other": "Other movement"
-      },
-      "units": {
-        "unitOne": "unit",
-        "unitOther": "units",
-        "useOne": "use",
-        "useOther": "uses"
-      },
-      "seeMore": "See all item movements"
     },
     "errors": {
       "session-expired": {
@@ -15039,9 +15027,6 @@
       "clearFilter": "Clear filter",
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
-      "xpRecentTitle": "Latest movements",
-      "xpRecentEmptyTitle": "No XP breakdown",
-      "xpRecentUnavailable": "For now Roadmap only reports your total XP in the course, not each movement that added to it.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
     },
@@ -15159,6 +15144,7 @@
         "all": "All",
         "coins": "Coins",
         "lives": "Lives",
+        "xp": "XP",
         "items": "Items"
       },
       "searchLabel": "Movement type",
@@ -15201,12 +15187,19 @@
         "coinOne": "coin",
         "coinOther": "coins",
         "lifeOne": "life",
-        "lifeOther": "lives"
+        "lifeOther": "lives",
+        "xp": "XP"
       },
       "withChallenge": {
         "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
-        "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}"
+        "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Challenge passed - {{ challenge }}",
+          "DISAPPROVED": "Challenge failed - {{ challenge }}",
+          "RECTIFICATION": "Grade correction - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repeat, no XP - {{ challenge }}"
+        }
       },
       "kinds": {
         "otherCoins": "Other coins movement",
@@ -15225,7 +15218,14 @@
           "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
           "LIFE_PURCHASE_CREDIT": "Life bought in Market",
           "LIFE_REVERSAL": "Reversal of a movement"
-        }
+        },
+        "xp": {
+          "APPROVED": "Challenge passed",
+          "DISAPPROVED": "Challenge failed",
+          "RECTIFICATION": "Grade correction",
+          "POST_PASS_REPEAT": "Repeat, no XP"
+        },
+        "otherXp": "Other XP movement"
       },
       "withItem": "{{ kind }} - {{ item }}",
       "itemsErrorTitle": "We could not load your item movements",
@@ -15251,8 +15251,8 @@
       },
       "movements": {
         "title": "Movements",
-        "step1": "Movements are the history of your coins and lives. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
-        "step2": "“Challenge” is what a challenge moved: the coins you earned by passing or the life you lost. “Market” is what a purchase moved: the coins you spent or the lives you bought.",
+        "step1": "Movements are the history of your coins, lives, XP and items. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
+        "step2": "“Challenge” is what a challenge moved: the coins and the XP you earned by passing, or the life you lost. When a teacher corrects a grade, the XP difference shows up as a correction and it can subtract. “Market” is what a purchase moved: the coins you spent or the lives you bought.",
         "step3": "If a movement has an error, it is fixed with a reversal. Only an administrator can request it."
       },
       "items": {
@@ -15280,7 +15280,28 @@
         "step3": "One item of each effect is used, starting with the one you have had the longest."
       }
     },
-    "carousel": {}
+    "carousel": {},
+    "itemLedger": {
+      "title": "Item movements",
+      "empty": "You have not bought or used items in this course yet.",
+      "loading": "Loading the item movements",
+      "kinds": {
+        "ACQUIRED": "Purchase",
+        "REVOKED": "Revocation",
+        "RESOLVED": "Used in a challenge",
+        "CHARGE_RESTORED": "Use returned",
+        "RECTIFICATION_SPENT": "Use from a rectification",
+        "RECTIFICATION_RESTORED": "Use returned by a rectification",
+        "other": "Other movement"
+      },
+      "units": {
+        "unitOne": "unit",
+        "unitOther": "units",
+        "useOne": "use",
+        "useOther": "uses"
+      },
+      "seeMore": "See all item movements"
+    }
   },
   "challengePool": {
     "label": "Challenge",
@@ -15875,6 +15896,7 @@
         "deactivateDraftForbidden": "You don't have permission to remove this draft."
       },
       "loadingAria": "Loading courses",
+      "manageSubjects": "Subjects",
       "courseCreatedBody": "It is now {{ status }}. You can start building its content."
     },
     "card": {
@@ -15994,11 +16016,11 @@
     },
     "baseForm": {
       "title": "Create subject",
-      "subtitle": "Define the information shared by future courses.",
-      "errorTitle": "Couldn't create the subject",
+      "subtitle": "Set the information shared by every course of this subject.",
+      "errorTitle": "The subject could not be created",
       "shortName": "Short name / Code (optional)",
       "shortNamePlaceholder": "E.g.: PIV",
-      "name": "Full name *",
+      "name": "Full name",
       "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
       "shortDescriptionPlaceholder": "Summary for cards and lists",
@@ -16007,12 +16029,17 @@
       "creating": "Creating...",
       "submit": "Create subject",
       "errors": {
-        "shortNameLength": "The short name can have up to 20 characters.",
+        "shortNameLength": "The short name can have up to 50 characters.",
         "nameRequired": "The name is required.",
         "nameLength": "The name can have up to 100 characters.",
         "shortDescriptionLength": "The short description can have up to 255 characters.",
         "longDescriptionLength": "The long description can have up to 4000 characters."
-      }
+      },
+      "editTitle": "Edit subject",
+      "editSubtitle": "The changes show in every course of “{{ name }}”.",
+      "editErrorTitle": "The subject could not be saved",
+      "save": "Save changes",
+      "saving": "Saving..."
     },
     "options": {
       "color": {
@@ -16748,7 +16775,7 @@
       "aria": "Course General Section",
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
-      "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "contentSummary": "{{ units }} sections · {{ activities }} activities",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
       "moreActions": "More actions",
@@ -16790,12 +16817,12 @@
       "deletedStatus": "The section {{ title }} was removed.",
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "We couldn't load the section order. Reload the page to see the updated list.",
-      "saveOrderSuccess": "Unit order updated.",
+      "saveOrderSuccess": "Section order updated.",
       "roadmapMap": "View roadmap map",
       "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
-      "dragHint": "Drag a unit to change its order in the course.",
+      "dragHint": "Drag a section to change its order in the course.",
       "roadmap": "Roadmap"
     },
     "sectionCard": {
@@ -16834,7 +16861,7 @@
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
-      "subsectionsCount": "{{ count }} sub-units",
+      "subsectionsCount": "{{ count }} subsections",
       "statsAria": "Summary of {{ title }}",
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
@@ -20065,6 +20092,77 @@
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
     },
+    "subjects": {
+      "title": "Subjects",
+      "subtitle": "The subjects of the institution: each one is the base of its courses. A deactivated subject is no longer offered when creating a course.",
+      "create": "Create subject",
+      "searchLabel": "Search subject",
+      "searchPlaceholder": "Name, short name or description",
+      "clearSearch": "Clear search",
+      "filters": {
+        "label": "Subject status",
+        "ACTIVE": "Active",
+        "INACTIVE": "Deactivated",
+        "ALL": "All"
+      },
+      "count": "{{ shown }} subjects on screen, {{ active }} active in total.",
+      "loading": "Loading subjects…",
+      "loadErrorTitle": "The subjects could not be loaded",
+      "loadError": "Check your connection and try again.",
+      "retry": "Try again",
+      "filteredOutTitle": "No subject matches",
+      "filteredOut": "Try another search or show the active subjects.",
+      "clearFilters": "Show active subjects",
+      "emptyTitle": "There are no subjects yet",
+      "empty": "Create the first subject to open courses of it.",
+      "noDescription": "No description",
+      "actionsLabel": "Actions for {{ name }}",
+      "status": {
+        "active": "Active",
+        "inactive": "Deactivated"
+      },
+      "noun": "subjects",
+      "actions": {
+        "edit": "Edit",
+        "deactivate": "Deactivate",
+        "activate": "Reactivate"
+      },
+      "deactivate": {
+        "title": "Deactivate this subject?",
+        "message": "“{{ name }}” will no longer be offered when creating a course. Only a subject without any course, archived ones included, can be deactivated. You can reactivate it at any time.",
+        "confirm": "Deactivate",
+        "confirming": "Deactivating...",
+        "cancel": "Cancel"
+      },
+      "feedback": {
+        "createdTitle": "Subject created",
+        "created": "“{{ name }}” can now be used to create courses.",
+        "updatedTitle": "Subject updated",
+        "updated": "The changes to “{{ name }}” were saved.",
+        "deactivatedTitle": "Subject deactivated",
+        "deactivated": "“{{ name }}” is no longer offered when creating a course.",
+        "activatedTitle": "Subject reactivated",
+        "activated": "“{{ name }}” is offered again when creating a course."
+      },
+      "errors": {
+        "create": "The subject could not be created. Try again in a few minutes.",
+        "update": "The changes could not be saved. Try again in a few minutes.",
+        "deactivateTitle": "The subject could not be deactivated",
+        "deactivate": "The subject could not be deactivated. Try again in a few minutes.",
+        "activateTitle": "The subject could not be reactivated",
+        "activate": "The subject could not be reactivated. Try again in a few minutes."
+      },
+      "courses": {
+        "countOne": "1 course",
+        "countMany": "{{ count }} courses",
+        "empty": "This subject has no courses yet.",
+        "label": "Courses of {{ name }}",
+        "loading": "Loading the courses of the subjects.",
+        "loadErrorTitle": "We could not load the courses",
+        "loadError": "Some subjects are shown without their courses. Try again.",
+        "failed": "We couldn't load the courses of this subject."
+      }
+    },
     "integrity": {
       "title": "Submission integrity",
       "notice": "It orders the attempts by how many signals to review they have. It is not a score or a verdict: a signal is a reason to look, and having none does not prove the work is the student's own.",
@@ -22068,6 +22166,8 @@
     "edgeType": "Relationship type",
     "edgeLabel": "Label",
     "connectTypeSelected": "Relationship type: {{ type }}",
+    "hideTypeFromStudent": "Hide from student",
+    "requiresHiddenNote": "Hiding “requires” only changes the drawing, not the unlock.",
     "legendRelationTypes": "Relationship types",
     "shortcuts": "Keyboard shortcuts",
     "shortcutOpenPanel": "Open the node panel (or add it to the rule)",
@@ -22350,7 +22450,16 @@
       "identity": "Information",
       "availability": "Settings",
       "rules": "Rules",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "history": "History"
+    },
+    "history": {
+      "failed": "The history could not be read.",
+      "empty": "No edits yet.",
+      "loading": "Loading history…",
+      "author": "Author",
+      "fields": "Changed fields",
+      "affected": "Affected students"
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
@@ -22898,6 +23007,7 @@
     "relationAdded": "Relationship created",
     "relationAddFailed": "The relationship could not be created",
     "relationRemoved": "Relationship removed",
+    "hiddenTypesFailed": "Could not change the hidden relation types.",
     "relationRemoveFailed": "The relationship could not be removed",
     "relationUpdated": "Relationship updated",
     "relationUpdateFailed": "The relationship could not be updated",
@@ -24923,6 +25033,216 @@
         "fixPlanFirst": "Fix the plan issues before starting the simulation.",
         "scorePrecision": "Scores may have up to 12 decimal places.",
         "scoreHint": "Up to 12 decimals; AI criteria require a whole number."
+      }
+    }
+  },
+  "challengeVariants": {
+    "tab": "Variants",
+    "title": "Pool variants",
+    "intro": "The pool holds the base challenge and its variants. Each variant is a copy of the base with its own repository.",
+    "caption": "Variants of the challenge",
+    "columns": {
+      "label": "Variant",
+      "status": "Status",
+      "created": "Created",
+      "actions": "Actions"
+    },
+    "base": "Base",
+    "variantNumber": "Variant {{ number }}",
+    "poolBadgeOne": "1 variant",
+    "poolBadgeMany": "{{ count }} variants",
+    "poolFact": "Variant pool",
+    "status": {
+      "PROVISIONING": "Creating",
+      "READY": "Ready",
+      "FAILED": "Failed"
+    },
+    "add": "Add variant",
+    "adding": "Adding variant…",
+    "nameDialog": {
+      "title": "New variant",
+      "subtitle": "Give it a name so you can tell it apart right away.",
+      "label": "Variant name",
+      "hint": "Optional. If you leave it empty, it is called “Variant N”.",
+      "placeholder": "E.g. With recursion",
+      "confirm": "Create variant"
+    },
+    "addBlocked": {
+      "readOnly": "Read only: your role in this cohort does not allow adding variants.",
+      "baseNotReady": "The base is still being created. You can add variants once it is ready.",
+      "unsupported": "This kind of challenge does not support variants."
+    },
+    "provisioningTitle": "Creating variant",
+    "provisioningBody": "The variant is being created in the background; you can keep working.",
+    "copyNotice": "A variant starts as a copy of the base and only changes its content: the grading and the limits are set once, in the base, and apply to all of them.",
+    "inherited": {
+      "title": "This is a variant",
+      "body": "Only the content changes here. The grading and the limits are inherited from the base and set there.",
+      "openBase": "Go to the base"
+    },
+    "unreadable": {
+      "title": "We could not check whether this is a variant",
+      "body": "Until then the grading and the limits are hidden, so they are not changed in a variant by mistake.",
+      "retry": "Try again"
+    },
+    "edit": "Edit content",
+    "editAria": "Edit the content of {{ label }}",
+    "retry": "Retry",
+    "retryAria": "Retry the creation of {{ label }}",
+    "loading": "Loading variants…",
+    "empty": "There are no variants yet.",
+    "loadError": {
+      "title": "We could not load the variants",
+      "description": "Check your connection and try again.",
+      "retry": "Retry"
+    },
+    "review": {
+      "header": "Challenge {{ challenge }} · {{ variant }}",
+      "variantFallback": "Variant {{ id }}"
+    },
+    "notFound": {
+      "title": "Variants not available",
+      "description": "The challenge does not exist or you cannot see it."
+    },
+    "actionError": {
+      "forbidden": "You do not have permission to change the variants of this challenge.",
+      "notFound": "The challenge no longer exists or you cannot see it.",
+      "notAllowed": "The action could not be completed. Check that the base is ready, that the challenge is not a variant, and that its type supports variants (Sokoban does not).",
+      "server": "A server error occurred. Try again in a few minutes.",
+      "unknown": "We could not complete the action. Try again."
+    },
+    "recalculation": {
+      "open": "Recalculate grades",
+      "openAria": "Recalculate the grades of {{ label }}",
+      "routeTitle": "Recalculate grades",
+      "title": "Recalculate grades",
+      "subtitle": "Challenge {{ title }}",
+      "back": "Back to the challenge",
+      "loading": "Loading the recalculation…",
+      "notAvailable": {
+        "title": "Recalculation not available",
+        "description": "The challenge does not exist or you cannot see it."
+      },
+      "loadError": {
+        "title": "We could not load the page",
+        "description": "Check your connection and try again.",
+        "retry": "Try again"
+      },
+      "intro": {
+        "title": "How it works",
+        "body": "When the grading plan changes, graded submissions may need a new grade. Here you see what would change before you confirm. Nothing changes until you confirm."
+      },
+      "steps": {
+        "version": "You review the active plan version.",
+        "preview": "You see which submissions would change.",
+        "confirm": "You write the reason and confirm once.",
+        "result": "You review the result and decide the conflicts."
+      },
+      "activePlan": {
+        "heading": "1. Active plan version",
+        "loading": "Reading the plan…",
+        "readError": "We could not read the grading plan. Try reloading the page.",
+        "none": "This challenge has no active grading plan version. Publish and activate a version before recalculating.",
+        "body": "It recalculates with version {{ version }}, saved on {{ date }}. If you publish another one, come back here to see it."
+      },
+      "preview": {
+        "heading": "2. What would change",
+        "refresh": "Refresh",
+        "needsPlan": "You first need an active plan version.",
+        "loading": "Calculating what would change…",
+        "loadError": "We could not calculate the preview. Try again.",
+        "explain": "Only automatically graded submissions are recalculated. Manual grades are never overwritten.",
+        "affected": {
+          "none": "No submission would change with this version.",
+          "one": "1 affected submission.",
+          "many": "{{ count }} affected submissions."
+        },
+        "compatible": "All affected submissions can be recalculated with this version.",
+        "incompatible": "It cannot be recalculated: this version changes something that requires re-evaluating the submissions. No grade would change.",
+        "pinnedCount": "{{ count }} submissions graded with an earlier version:"
+      },
+      "item": "Item {{ item }}",
+      "problems": {
+        "NEW_ITEM": "You added a new item. The submissions would have to be re-evaluated, which cannot be done from here.",
+        "REFERENCE_CHANGED": "The reference of an item changed (its source, type or identity). It needs re-evaluation.",
+        "CONFIGURATION_CHANGED": "The configuration of an item changed. It needs re-evaluation.",
+        "ADAPTER_POLICY_CHANGED": "The version of the automatic evaluator changed. It needs re-evaluation.",
+        "LLM_VERSION_CHANGED": "The version of the AI rubric changed. It needs re-evaluation.",
+        "MINIMUM_OR_THRESHOLD_CHANGED": "A minimum or the passing grade changed. Motor could not reflect that change.",
+        "unknown": "The plan has a change that the recalculation cannot apply."
+      },
+      "confirm": {
+        "heading": "3. Reason and confirmation",
+        "reasonLabel": "Reason for the recalculation",
+        "reasonHelp": "It is saved with the recalculation. For example: “I changed the weight of the style check”.",
+        "reasonRequired": "Write the reason to recalculate.",
+        "action": {
+          "none": "Recalculate",
+          "one": "Recalculate 1 submission",
+          "many": "Recalculate {{ count }} submissions"
+        },
+        "nothingToDo": "There are no submissions to recalculate with this version.",
+        "blockedByPlan": "You cannot confirm while this version has changes that require re-evaluating.",
+        "forbidden": "Your role in this cohort is read-only: you cannot recalculate grades.",
+        "modalTitle": "Recalculate the grades?",
+        "modalMessage": "Grades that change with the active version are saved as a new revision, and Motor receives the new grade. Manual grades are not overwritten: they are left for you to decide.",
+        "submit": "Yes, recalculate",
+        "cancel": "Cancel"
+      },
+      "reject": {
+        "problems": "The version cannot be used to recalculate. No grade changed. These are the reasons:",
+        "notActive": "The active plan version changed while you were looking at the page. Refresh the page and review the preview.",
+        "unknown": "We could not recalculate. No grade changed. Try again."
+      },
+      "result": {
+        "heading": "4. Result",
+        "running": {
+          "title": "Recalculation in progress",
+          "body": "It has not finished yet. Reload the result in a few seconds.",
+          "reload": "Reload result"
+        },
+        "summary": "Updated: {{ applied }} · Unchanged: {{ unchanged }} · Skipped: {{ skipped }} · To decide: {{ conflict }} · Resolved: {{ resolved }}",
+        "empty": "This recalculation has no submissions.",
+        "caption": "Result per submission",
+        "columns": {
+          "attempt": "Submission",
+          "status": "Status",
+          "details": "Details",
+          "decision": "Decision"
+        }
+      },
+      "status": {
+        "APPLIED": "Updated",
+        "UNCHANGED": "Unchanged",
+        "CONFLICT": "To decide",
+        "SKIPPED": "Skipped",
+        "RESOLVED": "Resolved"
+      },
+      "detail": {
+        "applied": "The grade went from {{ previous }} to {{ next }}.",
+        "unchanged": "The new grade is the same: {{ next }}.",
+        "conflict": "There is a manual grade after the automatic one. Choose which one stays.",
+        "resolved": "Decision recorded."
+      },
+      "skip": {
+        "NO_ORIGINAL_RUN": "There is no original run of this submission, so it cannot be recalculated.",
+        "NOT_CALCULABLE": "With the new version, its results are not enough to calculate a grade.",
+        "BASE_NOT_ANNOUNCED": "Its grade was never published to Motor, so there is no base to recalculate.",
+        "unknown": "This submission could not be recalculated."
+      },
+      "resolution": {
+        "KEEP_MANUAL": "The manual grade was kept.",
+        "TAKE_RECALCULATED": "The recalculated grade was taken."
+      },
+      "resolve": {
+        "keepManual": "Keep the manual",
+        "takeRecalculated": "Take the recalculated",
+        "keepManualAria": "Keep the manual grade of attempt {{ attempt }}",
+        "takeRecalculatedAria": "Take the recalculated grade of attempt {{ attempt }}",
+        "help": "Keeping the manual grade does not change it. Taking the recalculated one adds a new grade to the history.",
+        "stale": "The grade changed after the recalculation, or this conflict was already resolved. Recalculate again to see the current state.",
+        "failed": "We could not save your decision. Try again.",
+        "recalculateAgain": "Recalculate again"
       }
     }
   },
@@ -28090,8 +28410,10 @@
           "description": "Check the description: it contains characters that cannot be saved.",
           "displayOrder": "Check the order: it must be a whole number, 0 or greater."
         },
-        "readOnly": "This community is archived and read-only: forums cannot be created or edited.",
-        "forbidden": "You do not have permission to create or edit forums in this cohort.",
+        "readOnly": "This community is archived and read-only: forums cannot be created, edited or deleted.",
+        "forbidden": "You do not have permission to create, edit or delete forums in this cohort.",
+        "hasPosts": "This forum has posts, so it cannot be deleted. Archive it to make it read-only.",
+        "deleteUnknown": "We could not delete the forum. Try again.",
         "notFound": "We could not find the forum or the community. Reload the page and try again.",
         "unavailable": "The community service is not available right now. Try again in a few minutes.",
         "unknown": "We could not save the forum. Try again."
@@ -28154,6 +28476,7 @@
         "edit": "Edit",
         "archive": "Archive",
         "restore": "Restore",
+        "delete": "Delete",
         "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
         "createShort": "+ New forum",
         "editShort": "Edit forum",
@@ -28169,7 +28492,8 @@
         "created": "Forum \"{{ title }}\" created.",
         "updated": "Forum \"{{ title }}\" updated.",
         "archived": "Forum \"{{ title }}\" archived.",
-        "restored": "Forum \"{{ title }}\" restored."
+        "restored": "Forum \"{{ title }}\" restored.",
+        "deleted": "Forum \"{{ title }}\" deleted."
       },
       "drawer": {
         "createTitle": "New forum",
@@ -28177,6 +28501,12 @@
         "editTitle": "Edit forum",
         "editSubtitle": "Change the title, the description or the place it takes in the forum list.",
         "close": "Close without saving"
+      },
+      "deleteConfirm": {
+        "title": "Delete this forum?",
+        "message": "\"{{ title }}\" will be deleted. Only a forum without posts can be deleted; if it has any, archive it instead. This cannot be undone.",
+        "confirm": "Delete forum",
+        "cancel": "Cancel"
       },
       "archiveConfirm": {
         "title": "Archive this forum?",
@@ -28243,7 +28573,7 @@
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
           "thumbnailError": "No preview",
-          "viewPdf": "View PDF",
+          "viewPdf": "Preview",
           "viewPdfAria": "Open preview of {{ filename }}",
           "openInNewTab": "Open in new tab",
           "pdfError": "Could not display the PDF \"{{ filename }}\". Try downloading it."
@@ -28648,7 +28978,7 @@
     "manager": {
       "pendingAccess": "Access requests",
       "pendingAccounts": "Pending accounts",
-      "activeCourses": "My active courses",
+      "activeCourses": "Active managed courses",
       "accessTitle": "Whitelist requests",
       "viewWhitelist": "Open whitelist",
       "noRequests": "No pending requests.",
@@ -28658,8 +28988,8 @@
       "viewUsers": "View users",
       "pendingEmail": "Pending email",
       "pendingCourse": "Pending course",
-      "coursesTitle": "My active courses",
-      "noCourses": "You have no active courses in your list."
+      "coursesTitle": "Courses you manage",
+      "noCourses": "You have no active courses to manage."
     }
   },
   "iaGovernance": {
@@ -30720,6 +31050,34 @@
         "clearSearch": "Clear search",
         "noResultsTitle": "No results",
         "noResultsDescription": "Try another search or clear the filters."
+      },
+      "summary": {
+        "organizationsOne": "1 organization",
+        "organizations": "{{ count }} organizations",
+        "pending": "{{ organizations }} · {{ count }} to review",
+        "clear": "{{ organizations }} · All in order"
+      },
+      "attention": {
+        "title": "To review",
+        "viewFor": "View details of {{ name }}",
+        "incompleteBranding": {
+          "title": "Incomplete branding",
+          "hint": "They are missing the logo or the name shown at sign-in.",
+          "action": "Complete branding",
+          "actionFor": "Complete branding of {{ name }}"
+        },
+        "noDomains": {
+          "title": "No email domains",
+          "hint": "They accept accounts and invitations from any email domain.",
+          "action": "Review domains",
+          "actionFor": "Review domains of {{ name }}"
+        },
+        "suspended": {
+          "title": "Suspended",
+          "hint": "Their members cannot sign in until you reactivate them.",
+          "action": "Reactivate",
+          "actionFor": "Reactivate {{ name }}"
+        }
       }
     },
     "permissions": {

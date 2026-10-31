@@ -188,9 +188,17 @@ export class RectifyAnswersPageComponent {
     ),
   );
   readonly filteredItems = computed(() => filterSettledCorrections(this.items(), this.filters()));
-  /** `appealed` swaps the settled answers for the appeals still waiting in this content (HU122). */
+  /** `appealed` swaps the settled answers for the appeals still waiting in any version of this challenge (HU122). */
   readonly status = computed<'' | 'appealed'>(() =>
     this.query().get('status') === 'appealed' ? 'appealed' : '',
+  );
+  /** The answer filters only make sense once the settled answers of the current quiz are on screen. */
+  readonly showsAnswerFilters = computed(
+    () =>
+      this.status() !== 'appealed' &&
+      !!this.contentId() &&
+      !this.resource.isLoading() &&
+      !this.resource.error(),
   );
   readonly statusOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },

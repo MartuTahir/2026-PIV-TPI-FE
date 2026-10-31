@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -84,11 +85,13 @@ import {
   ITEM_EFFECTS,
   type LivesPolicy,
   type MaterialChoices,
+  type NodeEditLogEntry,
   type NodeType,
   type PrerequisiteMode,
   type RuleGroup,
   type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   addDraftLeaf,
   draftFromRule,
@@ -179,7 +182,7 @@ function normalizeCourseSectionId(value: string | undefined): string | undefined
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
-export type NodeEditorTab = 'identity' | 'availability' | 'rules';
+export type NodeEditorTab = 'identity' | 'availability' | 'rules' | 'history';
 
 /**
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
@@ -274,6 +277,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    DatePipe,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
     OverlayFocusDirective,
@@ -397,6 +401,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly allowHtmlPage = input(true);
   /** Destination for an inline upload started from this drawer. */
   readonly courseCohortId = input<string | null>(null);
+  /** Saved node being edited; its edit history is read from here. Absent on a new node. */
+  readonly nodeId = input<string>();
   readonly courseSectionId = input<string>();
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
@@ -428,6 +434,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
 
@@ -482,6 +489,9 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
+  /** Edit log of the node, read the first time the history tab opens. */
+  readonly editLog = signal<readonly NodeEditLogEntry[] | null>(null);
+  readonly editLogFailed = signal(false);
   /** Prefix `GenericTabs` derives the tab and panel ids from; the panels below repeat them. */
   protected readonly tabPrefix = TAB_PREFIX;
 
@@ -994,6 +1004,9 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
+  /** A node that was never saved has no history, so the tab does not exist for it. */
+  readonly showHistory = computed(() => this.kind() === 'node' && !this.isNew() && !!this.nodeId());
+
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the
    * icon, the lives policy and the difficulty live with the rest of the node configuration.
@@ -1005,6 +1018,9 @@ export class EntityEditorDialogComponent implements OnInit {
       { id: 'availability', label: this.i18n.t('entityEditor.tabs.availability') },
     ];
     if (this.showRules()) tabs.push({ id: 'rules', label: this.i18n.t('entityEditor.tabs.rules') });
+    if (this.showHistory()) {
+      tabs.push({ id: 'history', label: this.i18n.t('entityEditor.tabs.history') });
+    }
     return tabs;
   });
 
@@ -1077,6 +1093,18 @@ export class EntityEditorDialogComponent implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
+    });
+    effect(() => {
+      const nodeId = this.nodeId();
+      if (this.activeTab() !== 'history' || !this.showHistory() || !nodeId) return;
+      untracked(() => {
+        if (this.editLog() !== null) return;
+        this.editLogFailed.set(false);
+        this.port?.getNodeEditLog(nodeId).subscribe({
+          next: entries => this.editLog.set(entries),
+          error: () => this.editLogFailed.set(true),
+        });
+      });
     });
     effect(() => {
       if (!this.initialized() || this.kind() !== 'node' || !this.isChallengeType()) return;

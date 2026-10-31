@@ -130,16 +130,25 @@ export class AdminUsersService {
    * One page of the review queue, newest first, optionally narrowed to one status —
    * GET /api/users/whitelist/requests/paged. Its `totalElements` counts the whole filtered
    * queue, so a caller can show "N pending" without downloading every request.
+   * `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
    */
   listWhitelistRequestsPage(
-    options: { status?: WhitelistRequestStatus; page?: number; size?: number } = {},
+    options: {
+      status?: WhitelistRequestStatus;
+      page?: number;
+      size?: number;
+      quiet?: boolean;
+    } = {},
   ): Observable<WhitelistRequestPageResponse> {
     const params: Record<string, string | number> = {
       page: options.page ?? 0,
       size: options.size ?? 10,
     };
     if (options.status) params['status'] = options.status;
-    return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, { params });
+    return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, {
+      params,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
   /** The whitelist page words the failure in its own toast, so the global one would repeat it. */

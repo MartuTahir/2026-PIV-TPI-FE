@@ -208,6 +208,13 @@
   --cf: var(--accent-danger-fill);
 }
 
+/* The XP is Roadmap's, and its row reads with the same accent as the XP card. */
+.ico.xp {
+  --cf: var(--accent-primary-fill);
+
+  color: var(--accent-primary);
+}
+
 .ico.items {
   --cf: var(--accent-primary-fill);
 }

@@ -84,6 +84,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                         <generic-item-icon
                           [kind]="item.art.kind"
                           [tier]="item.art.tier"
+                          [variant]="item.art.variant ?? 'default'"
                           [size]="36"
                         />
                       </div>

@@ -45,7 +45,7 @@ export const GENERATOR_ROUTES: Routes = [
       // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
       {
         path: 'generator',
-        canActivate: [localRoleGuard('PROFESSOR')],
+        canMatch: [permissionGuard('generateQuestions')],
         title: () => inject(I18nPort).t('theoretical.generator.title'),
         loadComponent: () =>
           import('./pages/question-generator-page/question-generator-page.component').then(
@@ -55,8 +55,9 @@ export const GENERATOR_ROUTES: Routes = [
       // HU86/HU87: revisar el borrador de un pedido y pasar las aprobadas al banco.
       {
         path: 'generator/:cohortId/requests/:requestId',
+        canMatch: [permissionGuard('generateQuestions')],
         // HU123: only a professor of that course, and the guard puts the course in context.
-        canActivate: [localRoleGuard('PROFESSOR'), cohortProfessorGuard],
+        canActivate: [cohortProfessorGuard],
         title: () => inject(I18nPort).t('theoretical.draftReview.title'),
         loadComponent: () =>
           import('./pages/draft-review-page/draft-review-page.component').then(
@@ -133,7 +134,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU61/HU62: el motor abre el intento y redirige al alumno con su attemptId.
     path: 'attempts/:attemptId',
-    canActivate: [localRoleGuard('STUDENT')],
+    canMatch: [permissionGuard('answerTheoreticalAttempts')],
     title: () => inject(I18nPort).t('theoretical.attempt.header.title'),
     loadComponent: () =>
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
@@ -141,7 +142,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU74: el alumno repasa lo que respondio y como salio cada pregunta, ya entregado el intento.
     path: 'attempts/:attemptId/review',
-    canActivate: [localRoleGuard('STUDENT')],
+    canMatch: [permissionGuard('reviewOwnTheoreticalAttempts')],
     title: () => inject(I18nPort).t('theoretical.attempt.review.title'),
     loadComponent: () =>
       import('./pages/attempt-review-page/attempt-review-page.component').then(

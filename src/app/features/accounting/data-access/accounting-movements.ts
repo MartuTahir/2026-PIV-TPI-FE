@@ -3,11 +3,15 @@ import type {
   BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
 import type { ItemLedgerEntry } from './item-ledger';
+import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
 
-/** Resource a wallet movement affects. */
-export type MovementResource = 'coins' | 'lives' | 'items';
+/**
+ * Resource a wallet movement affects. The XP is not Accounting's: Roadmap owns it and this
+ * feature only reads it, so the student has one history instead of three.
+ */
+export type MovementResource = 'coins' | 'lives' | 'xp' | 'items';
 
-/** Resource filter of the movements list; `all` shows both. */
+/** Resource filter of the movements list; `all` shows every resource. */
 export type MovementResourceFilter = 'all' | MovementResource;
 
 /**
@@ -48,11 +52,13 @@ export interface MovementDayGroup {
   movements: WalletMovement[];
 }
 
-/** Totals of a period: gained/spent coins and net lives. */
+/** Totals of a period: gained/spent coins, net lives and net XP. */
 export interface MovementSummary {
   coinsGained: number;
   coinsSpent: number;
   livesNet: number;
+  /** XP of the period, corrections included: a lowered grade subtracts. */
+  xpNet: number;
 }
 
 /** Movements the wallet lists can show: every movement, or only the auctions won. */
@@ -65,7 +71,9 @@ export function isMovementScope(value: string | null): value is MovementScope {
 
 /** True when `value` is a `MovementResourceFilter`. */
 export function isMovementResourceFilter(value: string | null): value is MovementResourceFilter {
-  return value === 'all' || value === 'coins' || value === 'lives' || value === 'items';
+  return (
+    value === 'all' || value === 'coins' || value === 'lives' || value === 'xp' || value === 'items'
+  );
 }
 
 /** Movements of a scope, in the order given. */
@@ -172,10 +180,58 @@ export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'
  * Name of a movement whose type the front does not know yet. The types are a compile-time union
  * only: Accounting can start sending a new one before this list learns it.
  */
-export const UNKNOWN_KIND_KEYS: Readonly<Record<'coins' | 'lives', string>> = {
+export const UNKNOWN_KIND_KEYS: Readonly<Record<Exclude<MovementResource, 'items'>, string>> = {
   coins: 'accounting.movements.kinds.otherCoins',
   lives: 'accounting.movements.kinds.otherLives',
+  xp: 'accounting.movements.kinds.otherXp',
 };
+
+/**
+ * What an XP movement was. Roadmap sends no movement type: it is read from the attempt the XP
+ * came from. A correction of a grade is a revision of that attempt, never a new award.
+ */
+export type XpMovementKind =
+  'RECTIFICATION' | 'POST_PASS_REPEAT' | 'APPROVED' | 'DISAPPROVED' | 'OTHER';
+
+/** i18n key of the name of each XP movement kind. */
+export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
+  RECTIFICATION: 'accounting.movements.kinds.xp.RECTIFICATION',
+  POST_PASS_REPEAT: 'accounting.movements.kinds.xp.POST_PASS_REPEAT',
+  APPROVED: 'accounting.movements.kinds.xp.APPROVED',
+  DISAPPROVED: 'accounting.movements.kinds.xp.DISAPPROVED',
+  OTHER: UNKNOWN_KIND_KEYS.xp,
+};
+
+/**
+ * Kind of an XP movement. A revision above the first is a correction of the grade, whatever its
+ * sign: Roadmap guarantees that a negative row is always one. `DISAPPROVE` is the status Motor
+ * closes a failed attempt with; `DISAPPROVED` is accepted too, in case it ever sends that.
+ */
+export function xpMovementKind(entry: BackendXpMovement): XpMovementKind {
+  if ((entry.resultRevision ?? 1) > 1) {
+    return 'RECTIFICATION';
+  }
+  if (entry.postPassRepeat) {
+    return 'POST_PASS_REPEAT';
+  }
+  if (entry.status === 'APPROVED') {
+    return 'APPROVED';
+  }
+  if (entry.status === 'DISAPPROVE' || entry.status === 'DISAPPROVED') {
+    return 'DISAPPROVED';
+  }
+  return 'OTHER';
+}
+
+/**
+ * Title of an XP movement: its kind and, when the attempt was graded, the grade. The grade is
+ * not translated, it is two numbers, and it is only added when Roadmap sends both.
+ */
+function xpTitle(entry: BackendXpMovement, name: string): string {
+  return entry.score !== null && entry.maxScore !== null
+    ? `${name} · ${entry.score}/${entry.maxScore}`
+    : name;
+}
 
 /** The key of `type` in `keys`, or `fallback` for a type that is not there. */
 function kindKey(
@@ -236,10 +292,14 @@ const CHALLENGE_LIFE_KINDS: Readonly<
   CHALLENGE_RECOVERY_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_RECOVERY_CREDIT',
 };
 
-/** True when some movement carries a Motor attempt id, so its challenge can be named. */
+/**
+ * True when some movement carries a Motor attempt id, so its challenge can be named. Every XP
+ * movement of an attempt carries it, whatever its kind.
+ */
 export function hasChallengeMovements(
   coins: readonly BackendCoinsMovement[],
   lives: readonly BackendLivesMovement[],
+  xp: readonly BackendXpMovement[] = [],
 ): boolean {
   return (
     coins.some(
@@ -247,7 +307,8 @@ export function hasChallengeMovements(
     ) ||
     lives.some(
       entry => Object.hasOwn(CHALLENGE_LIFE_KINDS, entry.movementType) && !!entry.sourceReferenceId,
-    )
+    ) ||
+    xp.some(entry => entry.countedInCourse && !!entry.idAttempt)
   );
 }
 
@@ -258,12 +319,17 @@ export function hasChallengeMovements(
  * `orderId` instead. A challenge movement adds the title of its challenge to the name when
  * `challengeTitles` has its attempt id; without it the name stays the kind's and the id is never
  * shown.
+ *
+ * `xp` are the XP movements of Roadmap, which is the only resource of the list this service does
+ * not own. They carry the attempt id too, so they name their challenge from the same map, and
+ * they are optional: when Roadmap does not answer, the list is the two ledgers, as before.
  */
 export function toWalletMovements(
   coins: readonly BackendCoinsMovement[],
   lives: readonly BackendLivesMovement[],
   translate: Translate,
   challengeTitles: ReadonlyMap<string, string> = new Map(),
+  xp: readonly BackendXpMovement[] = [],
 ): WalletMovement[] {
   // A handful of kinds for any number of entries: each name is translated once per call.
   const names = new Map<string, string>();
@@ -318,6 +384,33 @@ export function toWalletMovements(
       orderId: null,
       occurredAt: new Date(entry.createdDatetime),
     })),
+    // The XP of a roadmap with its own scope does not add to the course total, so listing it
+    // here would not add up to the XP of the card: it is left out.
+    ...xp
+      .filter(entry => entry.countedInCourse)
+      .map((entry, index) => {
+        const kind = xpMovementKind(entry);
+        const title = challengeTitles.get(entry.idAttempt?.toLowerCase() ?? '');
+        const kindName =
+          kind !== 'OTHER' && title !== undefined
+            ? translate(`accounting.movements.withChallenge.xp.${kind}`, { challenge: title })
+            : name(XP_KIND_KEYS[kind]);
+        return {
+          // Roadmap sends no row id: the attempt and its revision identify the movement, and
+          // the index keeps the key unique for the rows recorded before the attempt was kept.
+          id: `xp-${entry.idAttempt ?? 'legacy'}-${entry.resultRevision ?? 0}-${index}`,
+          resource: 'xp' as const,
+          amount: entry.xp,
+          title: xpTitle(entry, kindName),
+          auction: false,
+          // A correction of the grade undoes part of an earlier award instead of being new XP.
+          reversal: kind === 'RECTIFICATION',
+          // Roadmap does not say which row a correction corrected, so no row is marked undone.
+          reversed: false,
+          orderId: null,
+          occurredAt: new Date(entry.recordedAt),
+        };
+      }),
   ];
   return rows.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
 }
@@ -371,8 +464,9 @@ export function filterMovements(
 /**
  * Totals of the given movements. A coins reversal is not a new gain or spend: a refund (positive)
  * is netted against what was spent and a reversed credit (negative) against what was gained. The
- * reversed movement can fall outside the period, so neither side crosses zero. Item movements
- * count neither coins nor lives.
+ * reversed movement can fall outside the period, so neither side crosses zero. Lives and XP are
+ * a single net number: a correction of a grade subtracts from the XP of the period. Item movements
+ * count none of them.
  */
 export function summarizeMovements(movements: readonly WalletMovement[]): MovementSummary {
   let gained = 0;
@@ -380,12 +474,15 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
   let refunded = 0;
   let clawedBack = 0;
   let livesNet = 0;
+  let xpNet = 0;
   for (const movement of movements) {
     if (movement.resource === 'items') {
       continue;
     }
     if (movement.resource === 'lives') {
       livesNet += movement.amount;
+    } else if (movement.resource === 'xp') {
+      xpNet += movement.amount;
     } else if (movement.reversal) {
       if (movement.amount >= 0) {
         refunded += movement.amount;
@@ -402,6 +499,7 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
     coinsGained: Math.max(gained + clawedBack, 0),
     coinsSpent: Math.min(spent + refunded, 0),
     livesNet,
+    xpNet,
   };
 }
 
