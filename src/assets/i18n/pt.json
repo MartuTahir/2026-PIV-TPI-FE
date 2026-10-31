@@ -1634,7 +1634,10 @@
       "resetModalCancel": "Cancelar",
       "resetModalConfirm": "Redefinir para padrão"
     },
-    "openFailed": "O desafio foi criado com sucesso, mas não foi possível abrir o editor. Você pode acessá-lo no catálogo de desafios."
+    "openFailed": "O desafio foi criado com sucesso, mas não foi possível abrir o editor. Você pode acessá-lo no catálogo de desafios.",
+    "archivedTitle": "Este desafio foi desativado",
+    "archivedDescription": "Ele não está mais disponível, por isso seus dados não são exibidos. As entregas recebidas são preservadas.",
+    "archivedBack": "Voltar"
   },
   "evidencePanel": {
     "tabs": {
@@ -2272,6 +2275,12 @@
         "citeHint": "Uma presunção ou uma marca grave precisa de pelo menos dois fatos citados.",
         "removeFact": "Remover citação",
         "validationHint": "Escolha motivo e gravidade e escreva entre 20 e 2000 caracteres. Acima de uma observação, cite dois fatos distintos. Ao confirmar, o aluno verá o fundamento.",
+        "fieldErrors": {
+          "motive": "Escolha o motivo.",
+          "severity": "Escolha a gravidade.",
+          "rationale": "Escreva o fundamento com entre 20 e 2000 caracteres.",
+          "citations": "Cite pelo menos dois fatos diferentes para esta gravidade."
+        },
         "error": "Não foi possível salvar a marca",
         "errorDetail": "Revise a justificativa e os fatos citados e tente novamente.",
         "submit": "Marcar e afirmar",
@@ -5656,6 +5665,38 @@
       "edit": "Editar",
       "blockedTitle": "Ainda não é possível salvar",
       "modes": {}
+    },
+    "readOnly": {
+      "title": "Questionário somente para leitura",
+      "description": "Você pode consultar esta versão e o histórico, mas não pode alterar o desafio."
+    },
+    "deactivation": {
+      "action": "Desativar",
+      "blockedTitle": "Não é possível desativar",
+      "blocked": "Restam {{ open }} tentativas em andamento, {{ corrections }} correções e {{ appeals }} recursos pendentes. Resolva-os antes de continuar.",
+      "reasons": {
+        "OPEN_ATTEMPTS": "Há {{ count }} tentativas em andamento.",
+        "PENDING_CORRECTIONS": "Há {{ count }} correções pendentes.",
+        "PENDING_APPEALS": "Há {{ count }} recursos pendentes.",
+        "DEACTIVATED": "O desafio já foi desativado.",
+        "UNKNOWN": "O desafio não pode ser desativado agora. Tente novamente mais tarde."
+      },
+      "checkFailed": "Não foi possível verificar se o desafio pode ser desativado. Tente novamente.",
+      "confirmTitle": "Desativar o desafio",
+      "confirmMessage": "A desativação é definitiva. As entregas realizadas serão preservadas, mas ninguém poderá iniciar novas tentativas.",
+      "confirm": "Desativar definitivamente",
+      "cancel": "Cancelar",
+      "failed": "Não foi possível desativar o desafio. Tente novamente."
+    },
+    "conflicts": {
+      "title": "Pontuações para retificar",
+      "points": "Pontuação preservada: {{ obtained }}. Novo máximo: {{ max }}.",
+      "rectify": "Retificar",
+      "newPoints": "Nova pontuação (máximo {{ max }})",
+      "reason": "Motivo da retificação",
+      "save": "Salvar retificação",
+      "invalid": "Informe uma pontuação válida dentro do máximo e explique o motivo.",
+      "failed": "Não foi possível retificar esta resposta. Tente novamente."
     }
   },
   "marketplace": {
@@ -14912,7 +14953,7 @@
     "scopes": {
       "ALL": {
         "label": "Todos os desafios",
-        "description": "Servem em qualquer desafio, inclusive em exames."
+        "description": "Servem em desafios práticos ou teóricos, inclusive em exames: são usados na fileira onde você os equipar."
       },
       "PRACTICAL_ONLY": {
         "label": "Práticos",
@@ -14969,7 +15010,8 @@
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Alguns itens não puderam ser equipados porque estão reservados para um desafio ou já foram usados.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Alguns itens não são seus e não foram equipados.",
-        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Alguns itens ainda não podem ser equipados porque sua compra não foi confirmada."
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Alguns itens ainda não podem ser equipados porque sua compra não foi confirmada.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Alguns itens não foram equipados porque essa linha não os aceita. Tente colocá-los em outra linha."
       },
       "filters": {
         "title": "Itens disponíveis",
@@ -15009,7 +15051,7 @@
       "targetHint": "Espaço de {{ scope }} escolhido: dê um clique duplo em um item para equipá-lo ali. Toque de novo para soltá-lo.",
       "doesNotFitTarget": "{{ item }} não cabe na linha {{ scope }} que você escolheu.",
       "scopeHints": {
-        "ALL": "Servem em qualquer desafio, inclusive em exames.",
+        "ALL": "Servem em desafios práticos ou teóricos, inclusive em exames: são usados na fileira onde você os equipar.",
         "PRACTICAL_ONLY": "Inclusive em exames.",
         "THEORETICAL_ONLY": "Inclusive em exames.",
         "NO_EXAMS": "Práticos e teóricos, mas NÃO em exames."
@@ -15193,8 +15235,8 @@
       "itemUse": {
         "title": "Quais itens são usados em um desafio?",
         "step1": "Somente os itens equipados entram nos seus desafios. Equipar ou remover é livre enquanto não estiverem em uso.",
-        "step2": "Cada desafio define quantos dos seus itens equipados você pode usar: o professor decide o máximo por desafio.",
-        "step3": "Um de cada efeito é usado, começando por aquele que você tem há mais tempo."
+        "step2": "A fileira onde você equipa um item decide em quais desafios ele é usado: um geral em Práticos só entra em desafios práticos.",
+        "step3": "Um de cada efeito é usado, começando por aquele que você tem há mais tempo, até o máximo que o professor definir para o desafio."
       }
     },
     "carousel": {},
@@ -20137,6 +20179,7 @@
     "notOpenBody": "Volte ao desafio e abra-o de novo.",
     "statusTitle": "Status do aplicativo",
     "lastSignal": "Último sinal recebido: {{ time }}",
+    "statusStale": "Não conseguimos atualizar o status. Mostramos o último que conhecemos e seguimos tentando.",
     "requestFailedTitle": "Não foi possível solicitar o código",
     "requestAnother": "Gerar outro código",
     "generate": "Gerar código",
@@ -24469,7 +24512,17 @@
       "label": "Ponto de partida",
       "placeholder": "Escolha um ponto de partida",
       "option": "{{ name }}",
-      "custom": "Personalizado"
+      "custom": "Personalizado",
+      "hint": "Carregue um nível já pronto e ajuste-o ao seu gosto. Se mudar algo, passa para Personalizada.",
+      "replaceConfirm": {
+        "title": "Substituir as avaliações?",
+        "message": "O ponto de partida substitui todas as avaliações do rascunho, e as alterações que você não salvou são perdidas.",
+        "confirm": "Substituir"
+      }
+    },
+    "conflictNotice": {
+      "title": "A rubrica mudou enquanto você a editava",
+      "body": "Alguém salvou outra versão. Se você carregar a versão atual, perde as alterações que fez. Se continuar editando, salve de novo quando terminar."
     },
     "dimensions": {
       "correctness": "Correção",
@@ -24485,7 +24538,6 @@
     "saving": "Salvando…",
     "saved": "Rubrica salva. Aplica-se a novas tentativas.",
     "saveError": "A rubrica não pôde ser salva. Verifique os dados e tente novamente.",
-    "conflict": "A rubrica mudou enquanto você a editava. Carregamos a versão atual: revise-a e salve-a novamente.",
     "dimensionHints": {
       "correctness": "Se a solução cumpre o enunciado e passa nos testes automáticos.",
       "performance": "Quanto tempo a solução leva e quanta memória usa.",
@@ -24671,7 +24723,6 @@
       "CRITERION_PARTIAL": "Um critério ativo cobre apenas parte do seu significado nesta linguagem.",
       "generic": "Verifique esta informação."
     },
-    "saveInvalid": "A rubrica tem erros. Revise os avisos marcados e salve de novo.",
     "gradingPlan": {
       "title": "Plano de avaliação",
       "intro": "Um só plano com o que o sistema corrige e o que a IA corrige. Os pesos são percentuais da nota final e precisam somar exatamente 100%. Ao salvar, é criada uma versão candidata: ela é ativada sozinha se nenhuma avaliação de IA estiver esperando que você aprove o prompt dela.",
@@ -25636,8 +25687,14 @@
     "saveError": "Não foi possível salvar as alterações",
     "rubricSaveBlocked": "Corrija os problemas com a rubrica para poder salvá-la.",
     "savedFilesRubricPending": "Os arquivos foram salvos. A rubrica continua com alterações pendentes.",
+    "rubricNotSaved": "A rubrica não foi salva: ela tem problemas marcados na aba Rubrica.",
     "saveErrorTitle": "Não foi possível salvar as alterações",
-    "draftOutdated": "O template mudou no servidor. Descartamos o rascunho local para evitar perder arquivos.",
+    "draftRebased": "O template mudou no servidor desde que você começou este rascunho. Mantivemos suas alterações sobre a nova versão.",
+    "useRepositoryConfirm": {
+      "title": "Usar a versão do repositório?",
+      "message": "Suas alterações nos arquivos em conflito ({{ count }}) são substituídas pela versão do repositório. Esta ação não pode ser desfeita.",
+      "confirm": "Usar a versão do repositório"
+    },
     "newFile": "Criar arquivo",
     "newFolder": "Criar pasta",
     "fromTemplate": "Criar a partir do template",
@@ -26455,10 +26512,6 @@
       "emptySubmit": "Escreva sua consulta antes de entregar.",
       "submitted": "Entrega concluída"
     },
-    "submitted": {
-      "title": "Você entregou sua consulta",
-      "body": "A versão atual foi enviada para avaliação. O resultado aparece abaixo assim que estiver pronto."
-    },
     "reset": {
       "title": "Voltar ao texto inicial?",
       "body": "Sua consulta atual será substituída pelo texto inicial do exercício.",
@@ -27244,8 +27297,8 @@
     "limitsEdit": {
       "title": "Perfil e limites",
       "cancel": "Cancelar",
-      "save": "Salvar",
-      "dirty": "Você tem alterações não salvas",
+      "save": "Aplicar",
+      "dirty": "Você tem alterações não aplicadas. Elas são salvas com o Salvar da página.",
       "discardTitle": "Descartar as alterações?",
       "discardMessage": "Voltam o perfil e os limites que você tinha antes de abrir esta seção.",
       "discard": "Descartar",
@@ -29381,7 +29434,6 @@
       "descriptionPlaceholder": "Por exemplo: A solução passa nos testes sem modificar os casos.",
       "weight": "Peso (%)",
       "weightHint": "Entre 0,01 e 100. A soma de todos os critérios deve ser exatamente 100.",
-      "id": "Identificador: {{ id }}",
       "add": "Adicionar critério",
       "remove": "Remover critério",
       "empty": "Ainda não há critérios. Adicione pelo menos um."
@@ -29394,7 +29446,6 @@
       "titlePlaceholder": "Por exemplo: Como detalhar a pontuação",
       "content": "Instruções",
       "contentPlaceholder": "Escreva as instruções que o avaliador deve seguir.",
-      "id": "Identificador: {{ id }}",
       "add": "Adicionar seção",
       "remove": "Remover seção",
       "empty": "Não há instruções privadas. Você pode salvar sem nenhuma."
@@ -32812,6 +32863,78 @@
       "title": "Há tentativas corrigidas com versões anteriores",
       "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
       "action": "Reavaliar tentativas"
+    }
+  },
+  "quizHistory": {
+    "title": "Histórico do questionário",
+    "action": "Histórico",
+    "loading": "Carregando histórico",
+    "loadFailed": "Não foi possível carregar o histórico",
+    "retry": "Tentar novamente",
+    "empty": "Ainda não há alterações registradas",
+    "version": "Versão {{ number }}",
+    "actor": "Alterado por: {{ actor }} · função: {{ role }}",
+    "actorNoRole": "Alterado por: {{ actor }}",
+    "actorUnknown": "Um professor do curso",
+    "roles": {
+      "PROFESSOR": "Professor",
+      "GESTOR": "Gestor"
+    },
+    "pointChange": "Questão {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "e mais {{ count }} questões",
+    "createDetail": "O questionário foi criado com {{ count }} questões.",
+    "createDetailOne": "O questionário foi criado com 1 questão.",
+    "questionsAdded": "Foram adicionadas {{ count }} questões; agora há {{ total }}.",
+    "questionsAddedOne": "Foi adicionada 1 questão; agora há {{ total }}.",
+    "questionsRemoved": "Foram removidas {{ count }} questões; agora há {{ total }}.",
+    "questionsRemovedOne": "Foi removida 1 questão; agora há {{ total }}.",
+    "questionsSameCount": "A ordem foi alterada ou alguma questão foi substituída; há {{ count }}.",
+    "textDetail": "O texto de {{ count }} questões foi editado.",
+    "textDetailOne": "O texto de 1 questão foi editado.",
+    "configDetail": "Configuração: {{ changes }}.",
+    "restoreDetail": "A versão {{ number }} foi restaurada.",
+    "restoreDetailUnknown": "Uma versão anterior foi restaurada.",
+    "config": {
+      "yes": "sim",
+      "no": "não",
+      "fields": {
+        "gradeScale": "Escala de notas",
+        "quizMode": "Modo",
+        "presentationMode": "Visualização",
+        "navigation": "Navegação",
+        "levelKind": "Formato do nível",
+        "shuffleQuestions": "Ordem aleatória"
+      },
+      "values": {
+        "STANDARD": "Clássico",
+        "WIZARD": "Mago",
+        "CLASSIC": "Clássica",
+        "ARCADE": "Arcade",
+        "FREE": "Livre",
+        "FORWARD_ONLY": "Sequencial",
+        "WALKWAY": "Passarela",
+        "TOWER": "Torre"
+      }
+    },
+    "viewVersion": "Ver esta versão",
+    "restore": "Restaurar esta versão",
+    "confirmTitle": "Restaurar versão",
+    "confirmMessage": "Uma nova versão será criada a partir da versão {{ number }}. As entregas anteriores manterão sua versão.",
+    "cancel": "Cancelar",
+    "actionFailed": "Não foi possível concluir a ação",
+    "restoreFailed": "Não foi possível restaurar a versão. Recarregue o histórico e tente novamente.",
+    "deactivated": "O desafio foi desativado definitivamente.",
+    "pointsDetail": "As pontuações foram alteradas; {{ count }} entregas foram enviadas para recálculo.",
+    "questionDetail": "O questionário ficou com {{ count }} questões.",
+    "changeDetail": "O questionário foi alterado.",
+    "operations": {
+      "CREATE": "Criação",
+      "EDIT_QUESTIONS": "Alteração de questões",
+      "EDIT_QUESTION_TEXT": "Edição de uma questão",
+      "EDIT_POINTS": "Alteração de pontuações",
+      "EDIT_CONFIG": "Alteração de configuração",
+      "RESTORE": "Restauração",
+      "DEACTIVATE": "Desativação definitiva"
     }
   }
 }

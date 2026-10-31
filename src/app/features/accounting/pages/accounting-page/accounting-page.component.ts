@@ -50,7 +50,10 @@ import type {
   MovementScope,
   WalletMovement,
 } from '../../data-access/accounting-movements';
-import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
+import type {
+  BackendEquipSelectionItem,
+  BackendHistoryPage,
+} from '../../data-access/accounting-http/backend-accounting.dto';
 import {
   equipmentRejectionKey,
   equipmentSaveErrorKey,
@@ -67,12 +70,7 @@ import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-x
 import { courseSwitcherNames } from './course-switcher-names';
 import { toItemLedgerEntries } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
-import {
-  MovementItemService,
-  matchPurchaseOrders,
-  toMovementItem,
-} from '../../data-access/movement-item';
-import type { BackendMarketOrder } from '../../data-access/movement-item';
+import { MovementItemService, toMovementItem } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -599,30 +597,19 @@ export class AccountingPageComponent {
   }
   /** Movement whose detail is open in the full list. */
   private readonly openMovement = signal<WalletMovement | null>(null);
-  /** True once a purchase was opened: the Mercado orders are only read from then on. */
-  private readonly ordersWanted = signal(false);
-  private readonly ordersResource = this.movementItems.ordersResource(() =>
-    this.ordersWanted() ? this.courseId() : undefined,
+  /** Mercado order of the open purchase, read when it opens. */
+  private readonly openOrder = this.movementItems.orderResource(
+    () => this.openMovement()?.orderId ?? undefined,
   );
-  /** Mercado order of each purchase of the period, by movement id. */
-  private readonly purchaseOrders = computed(() =>
-    this.ordersResource.hasValue()
-      ? matchPurchaseOrders(this.movements(), this.ordersResource.value().content)
-      : new Map<string, BackendMarketOrder>(),
-  );
-  /** Item the open purchase bought; null while it loads, or when no order matches it. */
+  /** Item the open purchase bought; null while it loads, or when Mercado does not find it. */
   protected readonly openItem = computed(() => {
-    const movement = this.openMovement();
-    const order = movement ? this.purchaseOrders().get(movement.id) : undefined;
+    const order = this.openOrder.hasValue() ? this.openOrder.value() : undefined;
     return order ? toMovementItem(order) : null;
   });
-  protected readonly openItemLoading = computed(() => this.ordersResource.isLoading());
+  protected readonly openItemLoading = computed(() => this.openOrder.isLoading());
 
   protected onMovementOpened(movement: WalletMovement | null): void {
     this.openMovement.set(movement);
-    if (movement?.orderId) {
-      this.ordersWanted.set(true);
-    }
   }
 
   /** Translation that follows the active language. */
@@ -686,17 +673,17 @@ export class AccountingPageComponent {
   }
 
   /**
-   * Saves the whole equipment selection of the backpack. The answer says which instances are
-   * equipped now, so only the items change state, through their signals: rejected ones go back
-   * to their group. A failed save asks for the inventory again, keeping the page on screen.
+   * Saves the whole equipment selection of the backpack, each instance with its row. The answer
+   * says which instances are equipped now and in which row, so only the items change state,
+   * through their signals: rejected ones go back to their group. A failed save asks for the inventory again, keeping the page on screen.
    */
-  protected saveEquipment(itemInstanceIds: string[]): void {
+  protected saveEquipment(items: BackendEquipSelectionItem[]): void {
     const courseId = this.courseId();
     if (!courseId) return;
     this.savingEquipment.set(true);
     this.equipmentError.set(null);
     this.api
-      .replaceMyEquipment(courseId, itemInstanceIds)
+      .replaceMyEquipment(courseId, items)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -704,7 +691,7 @@ export class AccountingPageComponent {
           if (result.rejected.length > 0) {
             this.equipmentError.set(equipmentRejectionKey(result.rejected));
           }
-          this.accounting.applyEquipped(result.equipped);
+          this.accounting.applyEquipped(result.items);
         },
         error: (error: unknown) => {
           this.savingEquipment.set(false);

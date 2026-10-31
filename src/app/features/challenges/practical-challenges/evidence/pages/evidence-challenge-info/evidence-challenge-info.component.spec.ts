@@ -1,11 +1,29 @@
-import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { catchError, throwError } from 'rxjs';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { EvidenceChallengeInfoComponent } from './evidence-challenge-info.component';
+
+/** Like the auth interceptor: a problem+json answer reaches the screen as an `ApiError`. */
+const problemInterceptor: HttpInterceptorFn = (req, next) =>
+  next(req).pipe(
+    catchError((error: unknown) => {
+      const body = error instanceof HttpErrorResponse ? (error.error as unknown) : null;
+      const problem = typeof body === 'object' && body !== null && 'type' in body ? body : null;
+      return throwError(() => (problem ? new ApiError(problem as ProblemDetails, null) : error));
+    }),
+  );
 
 describe('EvidenceChallengeInfoComponent', () => {
   let fixture: ComponentFixture<EvidenceChallengeInfoComponent>;
@@ -22,7 +40,7 @@ describe('EvidenceChallengeInfoComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([problemInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
         provideRouter([]),
@@ -207,5 +225,31 @@ describe('EvidenceChallengeInfoComponent', () => {
     expect(root.textContent).toContain('No se pudo consultar el desafío');
     expect(root.textContent).toContain('Corrección no disponible');
     expect(root.textContent).toContain('21 oct');
+  });
+
+  it('explains a missing correction or delivery that arrives as a problem+json answer', async () => {
+    const missing = (instance: string): ProblemDetails => ({
+      type: '/problems/resource-not-found',
+      title: 'Not found',
+      status: 404,
+      detail: 'Backend detail.',
+      instance,
+      requestId: 'request-1',
+    });
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(url()).flush({ id: 'a1', challengeTitle: 'Versioned challenge', statement: '' });
+    http
+      .expectOne(url('a1', '/correction'))
+      .flush(missing('/correction'), { status: 404, statusText: 'Not found' });
+    http
+      .expectOne(url('a1', '/submission'))
+      .flush(missing('/submission'), { status: 404, statusText: 'Not found' });
+    await settle();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Corrección no disponible');
+    expect(root.textContent).toContain('Esto no indica que el alumno haya fallado');
+    expect(root.textContent).toContain('Entrega no disponible');
+    expect(root.textContent).not.toContain('No se pudo cargar esta información');
   });
 });

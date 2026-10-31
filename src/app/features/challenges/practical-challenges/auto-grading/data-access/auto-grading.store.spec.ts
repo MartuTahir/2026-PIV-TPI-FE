@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GradingProfilesWire, SANDBOX_API_PATH } from './auto-grading.models';
@@ -238,6 +239,8 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(fakeHttp.lastEndpoint).toBe(gradingProfilesEndpoint());
     expect(gradingProfilesEndpoint()).toBe(`${SANDBOX_API_PATH}/grading/profiles`);
     expect(fakeHttp.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The page explains a failure in its callout: the interceptor must not toast it too.
+    expect(fakeHttp.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     expect(store.profiles().length).toBe(2);
     expect(store.selectedProfileId()).toBe('java21-junit');
