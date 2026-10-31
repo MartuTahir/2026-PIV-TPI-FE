@@ -13,14 +13,17 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AdminSupportService } from '../../data-access/admin-support.service';
-import { DirectoryUser } from '../../data-access/admin-support.models';
+import { ADMIN_SEARCH_MIN_LENGTH, DirectoryUser } from '../../data-access/admin-support.models';
 
 const REASON_MAX_LENGTH = 100;
 
 /**
- * Admin support console (HU3/5 T08): the admin searches the platform directory
- * (filtered in the client, because the chat-side admin search endpoint does not
- * exist yet), writes a reason and opens the support conversation.
+ * Admin support console (HU3/5 T08): the admin types a query, the service searches
+ * the platform directory server-side (tpi-notifications `GET /api/chat/admin/users`),
+ * then the admin writes a reason and opens the support conversation.
+ *
+ * Search fires only when the query is at least {@link ADMIN_SEARCH_MIN_LENGTH} characters
+ * long, preventing a full-table scan on each keystroke.
  */
 @Component({
   selector: 'app-admin-support-page',
@@ -42,72 +45,77 @@ const REASON_MAX_LENGTH = 100;
         <p class="support__lead">{{ 'chat.adminSupport.lead' | t }}</p>
       </header>
 
-      @if (directory.isLoading()) {
+      <generic-input
+        [label]="'chat.adminSupport.searchLabel' | t"
+        [placeholder]="'chat.adminSupport.searchPlaceholder' | t"
+        [value]="service.search()"
+        (valueChange)="onSearchChange($event)"
+      />
+
+      @if (service.directory.isLoading()) {
         <generic-spinner [label]="'chat.adminSupport.loadingDirectory' | t" />
-      } @else if (directory.error()) {
+      } @else if (service.directory.error()) {
         <generic-callout tone="danger" [title]="'chat.adminSupport.errorTitle' | t">
           <p>{{ 'chat.adminSupport.loadError' | t }}</p>
-          <generic-button variant="ghost" size="sm" type="button" (click)="directory.reload()">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="service.directory.reload()"
+          >
             {{ 'chat.adminSupport.retry' | t }}
           </generic-button>
         </generic-callout>
-      } @else {
-        <generic-input
-          [label]="'chat.adminSupport.searchLabel' | t"
-          [placeholder]="'chat.adminSupport.searchPlaceholder' | t"
-          [value]="search()"
-          (valueChange)="search.set($event)"
+      } @else if (searchTooShort()) {
+        <p class="support__hint">{{ 'chat.adminSupport.searchHint' | t }}</p>
+      } @else if (service.users().length === 0) {
+        <generic-empty-state
+          [title]="'chat.adminSupport.noUsersTitle' | t"
+          [description]="'chat.adminSupport.noUsersDescription' | t"
         />
-
-        @if (filteredUsers().length === 0) {
-          <generic-empty-state
-            [title]="'chat.adminSupport.noUsersTitle' | t"
-            [description]="'chat.adminSupport.noUsersDescription' | t"
-          />
-        } @else {
-          <ul class="support__users">
-            @for (user of filteredUsers(); track user.id) {
-              <li>
-                <button
-                  type="button"
-                  class="support__user"
-                  [class.support__user--selected]="user.id === selectedUserId()"
-                  [attr.aria-pressed]="user.id === selectedUserId()"
-                  (click)="selectUser(user.id)"
-                >
-                  <span class="support__user-name">
-                    @if (user.id === selectedUserId()) {
-                      <generic-icon name="check" [size]="14" />
-                    }
-                    {{ fullName(user) }}
-                  </span>
-                  <generic-badge tone="neutral" size="sm">{{ user.role }}</generic-badge>
-                </button>
-              </li>
-            }
-          </ul>
-        }
-
-        @if (selectedUserId()) {
-          <generic-input
-            [label]="'chat.adminSupport.reasonLabel' | t"
-            [placeholder]="'chat.adminSupport.reasonPlaceholder' | t"
-            [maxlength]="reasonMaxLength"
-            [value]="reason()"
-            (valueChange)="reason.set($event)"
-          />
-          <p class="support__hint">{{ 'chat.adminSupport.reasonHint' | t }}</p>
-
-          @if (openError(); as message) {
-            <generic-callout tone="danger" [title]="'chat.adminSupport.errorTitle' | t">
-              <p>{{ message }}</p>
-            </generic-callout>
+      } @else {
+        <ul class="support__users">
+          @for (user of service.users(); track user.id) {
+            <li>
+              <button
+                type="button"
+                class="support__user"
+                [class.support__user--selected]="user.id === selectedUserId()"
+                [attr.aria-pressed]="user.id === selectedUserId()"
+                (click)="selectUser(user.id)"
+              >
+                <span class="support__user-name">
+                  @if (user.id === selectedUserId()) {
+                    <generic-icon name="check" [size]="14" />
+                  }
+                  {{ fullName(user) }}
+                </span>
+                <generic-badge tone="neutral" size="sm">{{ user.role }}</generic-badge>
+              </button>
+            </li>
           }
+        </ul>
+      }
 
-          <generic-button type="button" [disabled]="!canOpen()" (click)="openSupport()">
-            {{ 'chat.adminSupport.openSupport' | t }}
-          </generic-button>
+      @if (selectedUserId()) {
+        <generic-input
+          [label]="'chat.adminSupport.reasonLabel' | t"
+          [placeholder]="'chat.adminSupport.reasonPlaceholder' | t"
+          [maxlength]="reasonMaxLength"
+          [value]="reason()"
+          (valueChange)="reason.set($event)"
+        />
+        <p class="support__hint">{{ 'chat.adminSupport.reasonHint' | t }}</p>
+
+        @if (openError(); as message) {
+          <generic-callout tone="danger" [title]="'chat.adminSupport.errorTitle' | t">
+            <p>{{ message }}</p>
+          </generic-callout>
         }
+
+        <generic-button type="button" [disabled]="!canOpen()" (click)="openSupport()">
+          {{ 'chat.adminSupport.openSupport' | t }}
+        </generic-button>
       }
     </section>
   `,
@@ -177,30 +185,20 @@ const REASON_MAX_LENGTH = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminSupportPageComponent {
-  private readonly service = inject(AdminSupportService);
+  protected readonly service = inject(AdminSupportService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
-  readonly directory = this.service.directory;
-  readonly search = signal('');
   readonly reason = signal('');
   readonly selectedUserId = signal<string | null>(null);
   readonly openError = signal<string | null>(null);
 
   readonly reasonMaxLength = REASON_MAX_LENGTH;
 
-  readonly filteredUsers = computed<readonly DirectoryUser[]>(() => {
-    const term = this.search().trim().toLowerCase();
-    const users = this.directory.value() ?? [];
-    if (!term) {
-      return users;
-    }
-    return users.filter(user =>
-      `${user.firstNames} ${user.lastNames} ${user.email} ${user.legajo ?? ''}`
-        .toLowerCase()
-        .includes(term),
-    );
-  });
+  /** True when the query is too short to trigger a server search. */
+  readonly searchTooShort = computed(
+    () => this.service.search().trim().length < ADMIN_SEARCH_MIN_LENGTH,
+  );
 
   readonly canOpen = computed(() => {
     const reason = this.reason().trim();
@@ -209,18 +207,22 @@ export class AdminSupportPageComponent {
     );
   });
 
+  onSearchChange(value: string): void {
+    this.service.search.set(value);
+    // Clear the selected user when the query changes.
+    this.selectedUserId.set(null);
+  }
+
   selectUser(userId: string): void {
     this.selectedUserId.set(userId);
   }
 
   fullName(user: DirectoryUser): string {
-    return `${user.firstNames} ${user.lastNames}`.trim() || user.email;
+    return user.fullName || `${user.firstNames} ${user.lastNames}`.trim() || user.email;
   }
 
   openSupport(): void {
-    const recipient = (this.directory.value() ?? []).find(
-      user => user.id === this.selectedUserId(),
-    );
+    const recipient = this.service.users().find(user => user.id === this.selectedUserId());
     const reason = this.reason().trim();
     if (!recipient || !reason) {
       return;

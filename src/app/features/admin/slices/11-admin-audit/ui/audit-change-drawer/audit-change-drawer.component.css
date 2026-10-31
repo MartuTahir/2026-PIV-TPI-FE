@@ -1,3 +1,19 @@
+.summary {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.context {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
+.name-note {
+  margin-bottom: var(--space-3);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .title-row {
   display: flex;
   flex-shrink: 0;
@@ -7,34 +23,6 @@
   margin-bottom: var(--space-2);
 }
 
-.reason {
-  margin-top: var(--space-3);
-}
-
-.reason-label {
-  font-weight: 600;
-  margin-right: var(--space-1);
-}
-
 .no-detail {
   color: var(--tpi-text-secondary);
-}
-
-.meta {
-  display: block;
-  margin-top: var(--space-4);
-}
-
-.trace {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-/* The whole id, so support can read it; it wraps instead of widening the drawer. */
-.trace-id {
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  overflow-wrap: anywhere;
 }

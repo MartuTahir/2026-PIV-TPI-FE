@@ -1,0 +1,277 @@
+:host {
+  display: block;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+:host-context(main.content) {
+  padding: 0;
+}
+
+.chests-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) 0 0;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.head-text {
+  min-width: 0;
+}
+
+.page-title {
+  margin: 0;
+  color: var(--tpi-text);
+  font-family: var(--font-retro);
+  font-size: var(--fs-h1-px);
+  line-height: 1.2;
+}
+
+:host-context([data-appearance='sober']) .page-title {
+  font-size: var(--fs-h1);
+  line-height: 1.15;
+}
+
+.subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.loading-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) 0;
+}
+
+/* Chest picker view */
+.picker-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.pagination-wrapper {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+/* Open chest view */
+.open-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.open-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.open-head generic-icon {
+  rotate: 180deg;
+}
+
+.open-title {
+  margin: 0;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.open-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 5.5rem;
+}
+
+.action-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+}
+
+.won-banner-pending {
+  --rarity: var(--accent-primary-fill);
+
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.won-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--rarity);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--rarity) 10%, transparent);
+}
+
+.won-text {
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.rarity-common {
+  --rarity: var(--text-muted);
+}
+
+.rarity-rare {
+  --rarity: var(--accent-primary-fill);
+}
+
+.rarity-epic {
+  --rarity: var(--accent-danger-fill);
+}
+
+.rarity-legendary {
+  --rarity: var(--accent-gold-fill);
+}
+
+.muted {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+/* Only for people who asked for less motion: the roulette stands still, so the text says it is busy. */
+.busy-text {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy-text {
+    display: inline;
+  }
+}
+
+.error-text {
+  color: var(--accent-danger);
+}
+
+.buttons-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.prizes-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.prizes-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.prizes-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.limit-info {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.prizes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* Desktop: viewport fitting without page scrolling */
+@media (width > 900px) and (height > 600px) {
+  :host {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .chests-page {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .picker-view,
+  .open-view {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .grid {
+    flex: 1;
+  }
+
+  .prizes-section {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+@media (width <= 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+
+  .prizes-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

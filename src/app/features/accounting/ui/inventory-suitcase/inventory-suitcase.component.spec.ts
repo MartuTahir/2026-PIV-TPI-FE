@@ -83,7 +83,7 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.querySelector('.pack-meta')?.lastElementChild?.classList).toContain('meta');
   });
 
-  it('says the professor decides how many equipped items a challenge can use', () => {
+  it('says the row decides the challenges and the professor sets the maximum', () => {
     Array.from(host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'))
       .find(
         button => button.getAttribute('aria-label') === 'Ayuda: ¿Qué ítems se usan en un desafío?',
@@ -91,7 +91,12 @@ describe('InventorySuitcaseComponent', () => {
       ?.click();
     fixture.detectChanges();
 
-    expect(document.body.textContent).toContain('el profesor decide el máximo por desafío.');
+    expect(document.body.textContent).toContain(
+      'La fila donde equipás un ítem decide en qué desafíos se usa',
+    );
+    expect(document.body.textContent).toContain(
+      'hasta el máximo que fije el profesor para el desafío.',
+    );
   });
 
   it('has as many slots per row as effects that can be equipped', () => {

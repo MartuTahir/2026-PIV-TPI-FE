@@ -1,0 +1,80 @@
+<generic-drawer
+  side="right"
+  size="xl"
+  [open]="open()"
+  (openChange)="open.set($event)"
+  [title]="'autoGrading.listTools.importDrawer.title' | t"
+  [closeLabel]="'common.actions.close' | t"
+>
+  <div class="import-body">
+    <p class="import-help">{{ helpText() }}</p>
+
+    <div class="import-links">
+      <generic-button variant="secondary" size="sm" (click)="downloadTemplate('json')">
+        {{ 'autoGrading.listTools.importDrawer.downloadJson' | t }}
+      </generic-button>
+      <generic-button variant="secondary" size="sm" (click)="downloadTemplate('csv')">
+        {{ 'autoGrading.listTools.importDrawer.downloadCsv' | t }}
+      </generic-button>
+    </div>
+
+    <div
+      class="import-dropzone"
+      data-testid="import-dropzone"
+      [class.is-over]="dragging()"
+      (dragenter)="onDragEnter($event)"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave($event)"
+      (drop)="onDrop($event)"
+    >
+      <span>{{ 'autoGrading.listTools.importDrawer.dropzonePrompt' | t }}</span>
+      <generic-import-button
+        variant="secondary"
+        size="sm"
+        [accept]="acceptedTypes"
+        [label]="'autoGrading.listTools.importDrawer.chooseFile' | t"
+        (filesSelected)="onFilesSelected($event)"
+      />
+    </div>
+
+    <div class="import-result" role="status" aria-live="polite">
+      @if (errorText(); as error) {
+        <generic-callout tone="danger">{{ error }}</generic-callout>
+      } @else if (summary(); as summary) {
+        <p class="import-summary">{{ summary }}</p>
+      }
+    </div>
+
+    @if (replaceWarning(); as warning) {
+      <generic-callout tone="warning">
+        {{ warning }} {{ 'autoGrading.listTools.importDrawer.canUndo' | t }}
+      </generic-callout>
+    }
+
+    @if (tableRows().length > 0 && !errorText()) {
+      <div class="import-table">
+        <generic-table
+          [columns]="columns()"
+          [rows]="tableRows()"
+          rowKey="number"
+          [caption]="'autoGrading.listTools.importDrawer.title' | t"
+          [compact]="true"
+        />
+      </div>
+    }
+  </div>
+
+  <div footer class="import-actions">
+    <generic-button data-testid="import-cancel" variant="secondary" (click)="onCancel()">
+      {{ 'autoGrading.listTools.importDrawer.cancel' | t }}
+    </generic-button>
+    <generic-button
+      data-testid="import-confirm"
+      variant="primary"
+      [disabled]="!canImport()"
+      (click)="onConfirm()"
+    >
+      {{ confirmLabel() }}
+    </generic-button>
+  </div>
+</generic-drawer>

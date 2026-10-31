@@ -3,6 +3,24 @@
   display: block;
 }
 
+.rt-title-help-row {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.rt-title-help-row generic-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.rt-title-help-row app-help-hint {
+  flex-shrink: 0;
+}
+
 /* Title input with GenericInput */
 app-challenge-rich-text-field .rt-title {
   display: block;
@@ -114,10 +132,11 @@ app-challenge-rich-text-field .rt-doc generic-textarea .foot {
   display: none;
 }
 
-/* Manual mode textarea using GenericTextarea */
+/* Manual mode textarea using GenericTextarea. A min-height (not a fixed height) lets the box grow
+   when the user drags the resize handle, so the fields below move down instead of being covered. */
 app-challenge-rich-text-field .rt-manual {
   display: block;
-  height: 66px;
+  min-height: 66px;
 }
 
 app-challenge-rich-text-field .rt-manual .tpi-field {

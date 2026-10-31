@@ -10,13 +10,13 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { finalize, switchMap } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -96,6 +96,7 @@ const PRESENCE_OWNER = 'direct-conversation';
       [clearBusy]="clearing()"
       [blockable]="blockable()"
       [blockState]="blockState()"
+      [requestStatus]="requestStatus()"
       [blockBusy]="blockBusy()"
       [friendGroup]="isFriendGroup()"
       [replyingTo]="replyingTo()"
@@ -283,7 +284,9 @@ export class DirectConversationPageComponent {
   /** True while the clear request is in flight. */
   readonly clearing = signal(false);
 
-  readonly institutional = computed(() => this.accessResource.value()?.kind === 'STUDENT_TEACHER');
+  readonly institutional = computed(
+    () => valueOr(this.accessResource, undefined)?.kind === 'STUDENT_TEACHER',
+  );
 
   /**
    * The other member of the room. Null while the room is unknown or the two
@@ -364,8 +367,11 @@ export class DirectConversationPageComponent {
   /** True while a block or unblock of the other member is in flight. */
   readonly blockBusy = computed(() => this.blocks.isPending(this.peerId()));
 
+  /** The caller's message request in this room while nobody accepted it: waiting, or declined. */
+  readonly requestStatus = computed(() => this.panelData.sentRequestStatus(this.roomId()));
+
   readonly readOnly = computed(
-    () => this.accessResource.value()?.canWrite === false || this.forcedReadOnly(),
+    () => valueOr(this.accessResource, undefined)?.canWrite === false || this.forcedReadOnly(),
   );
 
   readonly isLoading = computed(
@@ -385,7 +391,7 @@ export class DirectConversationPageComponent {
    * stored flag, so the control is right even before the conversation list has loaded.
    */
   readonly muted = computed(() =>
-    this.mute.isMuted(this.roomId(), this.accessResource.value()?.muted ?? false),
+    this.mute.isMuted(this.roomId(), valueOr(this.accessResource, undefined)?.muted ?? false),
   );
   /** True while a mute change of this conversation is in flight. */
   readonly muteBusy = computed(() => this.mute.isPending(this.roomId()));
@@ -416,10 +422,11 @@ export class DirectConversationPageComponent {
       from: message.from,
       authorRole: this.roleFor(message.authorId),
       authorName: this.people.nameOf(message.authorId),
+      broadcast: message.broadcast === true,
       authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR'
-          ? courseAccent(this.accessResource.value()?.courseId ?? this.roomId() ?? '')
+          ? courseAccent(valueOr(this.accessResource, undefined)?.courseId ?? this.roomId() ?? '')
           : null,
       status: message.status,
       createdAt: message.createdAt,
@@ -476,7 +483,7 @@ export class DirectConversationPageComponent {
     effect(() => {
       const id = this.roomId();
       const viewerId = this.actorId();
-      const page = this.historyResource.value();
+      const page = valueOr(this.historyResource, undefined);
       if (id && viewerId && page) {
         this.channelState.seedDelivered(page.messages, viewerId);
       }
@@ -701,7 +708,7 @@ export class DirectConversationPageComponent {
 
   /** Why people could not be invited: a block, somebody no longer listed, or a full group. */
   private groupErrorText(error: unknown): string {
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const status = httpStatusOf(error);
     if (status === 403) return this.i18n.t('chat.newGroup.errors.blocked');
     if (status === 404) return this.i18n.t('chat.newGroup.errors.notFound');
     if (status === 400 || status === 422) return this.i18n.t('chat.friendGroup.full');
@@ -725,7 +732,7 @@ export class DirectConversationPageComponent {
     if (remembered) {
       return remembered;
     }
-    const kind = this.accessResource.value()?.kind;
+    const kind = valueOr(this.accessResource, undefined)?.kind;
     if (kind === 'STUDENT_PAIR') {
       return 'STUDENT';
     }

@@ -28,6 +28,8 @@ const DRAFT_URL = `${REQUEST_URL}/draft`;
 const ITEMS_URL = `${API}/theoretical-challenge/items`;
 const GENERATOR_PAGE = '/challenges/theoretical/generator';
 const REVIEW_PAGE = `${GENERATOR_PAGE}/${COHORT}/requests/${REQUEST}`;
+const COHORT_MEMBERSHIP_URL = `${API}/course/course-cohorts/${COHORT}/membership`;
+const COHORT_URL = `${API}/course/course-cohorts/${COHORT}`;
 
 /** What llm-service answers, on the wire (snake_case). */
 const wireRequest = (status: string): Record<string, unknown> => ({
@@ -86,6 +88,7 @@ const LAZY_PAGES_WARM_UP_MS = 60_000;
 describe('Question generator, from the request to the bank (HU92)', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
 
   // The router imports each lazy page on its first navigation. Done here, the scenarios
   // only time their own flow and do not depend on running first or on the suite's load.
@@ -96,6 +99,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   }, LAZY_PAGES_WARM_UP_MS);
 
   beforeEach(() => {
+    // jsdom has no layout; the flow still exercises the real navigation and HTTP contract.
+    Element.prototype.scrollIntoView = vi.fn();
     // Only the timers: Angular and the router rely on promises, which stay real.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     TestBed.configureTestingModule({
@@ -112,9 +117,14 @@ describe('Question generator, from the request to the bank (HU92)', () => {
           ],
           withComponentInputBinding(),
         ),
-        { provide: TokenStoreService, useValue: { hasAnyRole: (): boolean => true } },
+        TokenStoreService,
       ],
     });
+    // Keep the real session contract (organization storage and remote cleanup), faking only the identity boundary.
+    const tokenStore = TestBed.inject(TokenStoreService);
+    vi.spyOn(tokenStore, 'hasAnyRole').mockReturnValue(true);
+    vi.spyOn(tokenStore, 'isAuthenticated').mockReturnValue(true);
+    vi.spyOn(tokenStore, 'organizationId').mockReturnValue('00000000-0000-4000-8000-000000000092');
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -123,6 +133,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       http.verify();
     } finally {
       vi.useRealTimers();
+      vi.restoreAllMocks();
+      Element.prototype.scrollIntoView = originalScrollIntoView;
     }
   });
 
@@ -145,6 +157,35 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   /** Answers the one GET of a url, failing if there is none or more than one. */
   const answerGet = (url: string, body: object): void => {
     http.expectOne(request => request.method === 'GET' && request.url === url).flush(body);
+  };
+
+  /** Resolves the real professor guards used by the review route before it loads. */
+  const answerReviewRoute = async (): Promise<void> => {
+    const membershipRequest = await vi.waitFor(() => http.expectOne(COHORT_MEMBERSHIP_URL));
+    membershipRequest.flush({
+      courseCohortId: COHORT,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    await settle();
+
+    const cohortRequest = http.expectOne(COHORT_URL);
+    cohortRequest.flush({
+      id: COHORT,
+      courseBaseId: 'course-1',
+      courseBaseName: 'Test course',
+      status: 'ACTIVE',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+    });
+    await settle();
+
+    http.expectOne(`${COHORT_URL}/participants?role=PROFESSOR&size=50`).flush({ content: [] });
+    http
+      .expectOne(`${COHORT_URL}/participants?role=PROFESSOR_READ_ONLY&size=50`)
+      .flush({ content: [] });
+    await settle();
   };
 
   /** The list of requests is read again when the followed status changes. */
@@ -244,7 +285,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
 
   const openReview = async (): Promise<void> => {
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(REVIEW_PAGE);
+    const navigation = harness.navigateByUrl(REVIEW_PAGE);
+    await answerReviewRoute();
+    await navigation;
     await settle();
   };
 
@@ -310,6 +353,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       page().querySelector('[aria-labelledby="followed-heading"]')!,
     ).click();
     // The review page is lazy: wait for the router to get there.
+    await answerReviewRoute();
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(REVIEW_PAGE));
     await settle();
     answerGet(DRAFT_URL, wireDraft(['PENDING', 'PENDING', 'PENDING', 'PENDING', 'PENDING']));

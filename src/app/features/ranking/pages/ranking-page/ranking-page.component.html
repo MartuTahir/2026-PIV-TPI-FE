@@ -147,15 +147,12 @@
         <generic-skeleton variant="card" />
       </div>
     } @else if (myCourses.error()) {
-      <generic-empty-state
-        role="status"
+      <app-error-state
         [title]="'ranking.picker.errorTitle' | t"
         [description]="'ranking.picker.errorBody' | t"
-      >
-        <generic-button action variant="secondary" size="sm" (click)="myCourses.reload()">
-          {{ 'ranking.picker.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
+        [retryLabel]="'ranking.picker.retry' | t"
+        (retry)="myCourses.reload()"
+      />
     } @else if (choices().length === 0) {
       <generic-empty-state
         [title]="'ranking.picker.emptyTitle' | t"
@@ -410,7 +407,7 @@
                       <span class="podium-character">
                         @if (step.lead; as lead) {
                           @if (lead.isMe) {
-                            <app-ranking-own-character [height]="step.tier === 'gold' ? 150 : 128">
+                            <app-ranking-own-character [height]="step.tier === 'gold' ? 280 : 240">
                               <generic-avatar size="xl" [src]="photoOf(lead)" [name]="lead.label" />
                             </app-ranking-own-character>
                           } @else {

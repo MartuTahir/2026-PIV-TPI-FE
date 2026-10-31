@@ -15,13 +15,13 @@ import {
 
 import {
   GenericButton,
+  GenericCallout,
   GenericIconName,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
-  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -60,15 +60,7 @@ import {
 
 /** Collapsible sections of the settings screen, in display order. */
 export type CohortSettingsSection =
-  | 'general'
-  | 'appearance'
-  | 'schedule'
-  | 'enrollment'
-  | 'links'
-  | 'integrations'
-  | 'ai'
-  | 'advanced'
-  | 'danger';
+  'general' | 'appearance' | 'schedule' | 'enrollment' | 'links' | 'integrations' | 'danger';
 
 /** Icon shown next to the title of each section. */
 const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = {
@@ -78,8 +70,6 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   enrollment: 'users',
   links: 'chat',
   integrations: 'link',
-  ai: 'bot',
-  advanced: 'sliders',
   danger: 'alert',
 };
 
@@ -106,17 +96,14 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   enrollmentDeadline: 'enrollment',
   maxStudents: 'enrollment',
   invitationLinkTtlHours: 'enrollment',
-  registrationAlertDays: 'advanced',
-  aiEnabled: 'ai',
-  authoringEnabled: 'ai',
+  registrationAlertDays: 'enrollment',
 };
 
 /**
  * Presentational form to edit the configurable data of a Course Cohort, split in
  * collapsible sections of which only one stays open. It only emits the fields
  * that changed, so untouched settings are never overwritten. The page projects
- * the integrations panel (`[settingsIntegrations]`), the AI links
- * (`[settingsAi]`) and the destructive actions (`[settingsDanger]`).
+ * the integrations panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`).
  *
  * The container is not a `<form>`: the projected integrations panel has its own
  * form, and nesting them would submit this one too.
@@ -126,10 +113,10 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
+    GenericCallout,
     GenericInput,
     GenericRadioGroup,
     GenericSelect,
-    GenericSwitch,
     GenericTextarea,
     CohortColorPickerComponent,
     CohortGeneralLinksComponent,
@@ -370,6 +357,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [(value)]="invitationLinkTtlHours"
               />
             </div>
+
+            <div class="two-columns">
+              <generic-input
+                [label]="'cohort.settings.invitations.alertDays' | t"
+                type="number"
+                [hint]="
+                  'courses.settings.sections.advanced.alertDaysHint'
+                    | t
+                      : {
+                          min: minRegistrationAlertDays,
+                          max: maxRegistrationAlertDays,
+                          default: defaultRegistrationAlertDays,
+                        }
+                "
+                [error]="registrationAlertDaysError()"
+                [disabled]="locked()"
+                [(value)]="registrationAlertDays"
+              />
+            </div>
           </div>
         </app-cohort-settings-section>
 
@@ -405,68 +411,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </app-cohort-settings-section>
 
         <app-cohort-settings-section
-          data-section="ai"
-          [state]="sectionState('ai')"
-          [icon]="icons.ai"
-          [title]="'courses.settings.sections.ai.title' | t"
-          [summary]="summaries().ai"
-          [open]="openSection() === 'ai'"
-          (openChange)="toggleSection('ai', $event)"
-        >
-          <div class="group ai-group">
-            <p class="hint">{{ 'courses.settings.aiDesc' | t }}</p>
-            <generic-switch
-              [label]="'courses.settings.aiSwitch' | t"
-              [disabled]="locked()"
-              [(checked)]="aiSwitch"
-            />
-            @if (aiSwitch() && aiCalibrationHint()) {
-              <p class="hint">{{ aiCalibrationHint() }}</p>
-            }
-            <generic-switch
-              [label]="'courses.settings.authoringSwitch' | t"
-              [hint]="authoringHint()"
-              [disabled]="locked() || aiSwitch() !== true"
-              [(checked)]="authoringSwitch"
-            />
-            <ng-content select="[settingsAi]" />
-          </div>
-        </app-cohort-settings-section>
-
-        <app-cohort-settings-section
-          data-section="advanced"
-          [state]="sectionState('advanced')"
-          [icon]="icons.advanced"
-          [title]="'courses.settings.sections.advanced.title' | t"
-          [summary]="summaries().advanced"
-          [open]="openSection() === 'advanced'"
-          (openChange)="toggleSection('advanced', $event)"
-        >
-          <div class="group">
-            <div class="two-columns">
-              <generic-input
-                [label]="'cohort.settings.invitations.alertDays' | t"
-                type="number"
-                [error]="registrationAlertDaysError()"
-                [disabled]="locked()"
-                [(value)]="registrationAlertDays"
-              />
-            </div>
-            <p class="hint">
-              {{
-                'courses.settings.sections.advanced.alertDaysHint'
-                  | t
-                    : {
-                        min: minRegistrationAlertDays,
-                        max: maxRegistrationAlertDays,
-                        default: defaultRegistrationAlertDays,
-                      }
-              }}
-            </p>
-          </div>
-        </app-cohort-settings-section>
-
-        <app-cohort-settings-section
           data-section="danger"
           tone="danger"
           [icon]="icons.danger"
@@ -480,38 +424,48 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
       </div>
 
       @if (!readOnly()) {
-        <div class="save-bar" role="region" [attr.aria-label]="'courses.settings.saveBar.aria' | t">
-          <p class="save-status" [class.is-error]="!!saveError()" aria-live="polite">
-            @if (saveError()) {
-              {{ saveError() }}
-            } @else if (submitHint()) {
-              {{ submitHint() }}
-            } @else if (hasChanges()) {
-              <span class="dot" aria-hidden="true"></span>
-              {{ changeCountLabel() }}
-            } @else if (saveSuccess()) {
-              {{ 'courses.settings.saveBar.saved' | t }}
-            } @else {
-              {{ 'courses.settings.saveBar.none' | t }}
-            }
-          </p>
-          <div class="actions">
-            <generic-button
-              variant="ghost"
-              [disabled]="locked() || !hasChanges()"
-              (click)="discard()"
-            >
-              {{ 'courses.settingsForm.discard' | t }}
-            </generic-button>
-            <generic-button
-              variant="primary"
-              [disabled]="locked() || !hasChanges()"
-              (click)="submit()"
-            >
-              {{
-                (submitting() ? 'courses.common.saving' : 'courses.settingsForm.saveChanges') | t
-              }}
-            </generic-button>
+        <!-- The callout sticks with the bar: a failed save stays in view next to the buttons. -->
+        <div class="save-dock">
+          @if (saveError()) {
+            <generic-callout tone="danger" [title]="'courses.settings.saveBar.errorTitle' | t">
+              <p>{{ saveError() }}</p>
+            </generic-callout>
+          }
+          <div
+            class="save-bar"
+            role="region"
+            [attr.aria-label]="'courses.settings.saveBar.aria' | t"
+          >
+            <p class="save-status" aria-live="polite">
+              @if (submitHint()) {
+                {{ submitHint() }}
+              } @else if (hasChanges()) {
+                <span class="dot" aria-hidden="true"></span>
+                {{ changeCountLabel() }}
+              } @else if (saveSuccess()) {
+                {{ 'courses.settings.saveBar.saved' | t }}
+              } @else {
+                {{ 'courses.settings.saveBar.none' | t }}
+              }
+            </p>
+            <div class="actions">
+              <generic-button
+                variant="ghost"
+                [disabled]="locked() || !hasChanges()"
+                (click)="discard()"
+              >
+                {{ 'courses.settingsForm.discard' | t }}
+              </generic-button>
+              <generic-button
+                variant="primary"
+                [disabled]="locked() || !hasChanges()"
+                (click)="submit()"
+              >
+                {{
+                  (submitting() ? 'courses.common.saving' : 'courses.settingsForm.saveChanges') | t
+                }}
+              </generic-button>
+            </div>
           </div>
         </div>
       }
@@ -536,14 +490,6 @@ export class CohortSettingsFormComponent {
   readonly connectedGroups = input(0);
   /** Whether the cohort has a GitHub organization linked (canonical GET state). */
   readonly gitConnected = input(false);
-  /** Whether the cohort uses AI or has a pending AI request, as saved. */
-  readonly aiEnabled = input(true);
-  /** The saved preference is waiting for an active calibration. */
-  readonly aiRequested = input(false);
-  /** Whether the cohort keeps the practical-authoring preference, as saved. Missing means off. */
-  readonly authoringEnabled = input(false);
-  /** Reminder shown while AI is turned on and the calibration is not approved yet. */
-  readonly aiCalibrationHint = input('');
   /** Message of the last failed save, shown in the save bar. */
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
@@ -609,22 +555,9 @@ export class CohortSettingsFormComponent {
   readonly invitationLinkTtlHours = linkedSignal(() =>
     String(this.settings().invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
   );
-  readonly aiSwitch = linkedSignal(() => this.aiEnabled());
-  readonly authoringSwitch = linkedSignal(() => this.authoringEnabled());
   readonly registrationAlertDays = linkedSignal(() =>
     String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
   );
-
-  /**
-   * Explains that authoring needs the course AI. The saved preference stays as is when AI
-   * is off, so the hint tells the effective availability without resetting it.
-   */
-  readonly authoringHint = computed(() => {
-    this.i18n.lang();
-    return this.authoringSwitch() && !this.aiSwitch()
-      ? this.i18n.t('courses.settings.authoringNeedsAiHint')
-      : this.i18n.t('courses.settings.authoringHint');
-  });
 
   readonly submitHint = signal('');
 
@@ -760,10 +693,14 @@ export class CohortSettingsFormComponent {
     const invalid = new Set<CohortSettingsSection>();
     if (this.displayNameError()) invalid.add('general');
     if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
-    if (this.enrollmentDatesError() || this.maxStudentsError() || this.invitationLinkTtlError()) {
+    if (
+      this.enrollmentDatesError() ||
+      this.maxStudentsError() ||
+      this.invitationLinkTtlError() ||
+      this.registrationAlertDaysError()
+    ) {
       invalid.add('enrollment');
     }
-    if (this.registrationAlertDaysError()) invalid.add('advanced');
     return invalid;
   });
 
@@ -848,10 +785,6 @@ export class CohortSettingsFormComponent {
     const changes: UpdateCohortConfigurationRequest = {};
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
-    if (this.aiSwitch() !== this.aiEnabled()) changes.aiEnabled = this.aiSwitch();
-    if (this.authoringSwitch() !== this.authoringEnabled()) {
-      changes.authoringEnabled = this.authoringSwitch();
-    }
     if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
@@ -910,27 +843,6 @@ export class CohortSettingsFormComponent {
       enrollment: withPending('enrollment', this.enrollmentSummary()),
       links: withPending('links', this.linksSummary()),
       integrations: withPending('integrations', this.integrationsSummary()),
-      ai: withPending('ai', [
-        this.i18n.t(
-          this.aiSwitch()
-            ? this.aiRequested()
-              ? 'courses.settings.sections.ai.pending'
-              : 'courses.settings.sections.ai.on'
-            : 'courses.settings.sections.ai.off',
-        ),
-        this.i18n.t(
-          this.authoringSwitch()
-            ? this.aiSwitch()
-              ? 'courses.settings.sections.ai.authoringOn'
-              : 'courses.settings.sections.ai.authoringNeedsAi'
-            : 'courses.settings.sections.ai.authoringOff',
-        ),
-      ]),
-      advanced: withPending('advanced', [
-        this.i18n.t('courses.settings.sections.advanced.summary', {
-          days: this.parsedRegistrationAlertDays() ?? DEFAULT_REGISTRATION_ALERT_DAYS,
-        }),
-      ]),
     };
   });
 
@@ -1071,8 +983,6 @@ export class CohortSettingsFormComponent {
     this.registrationAlertDays.set(
       String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
     );
-    this.aiSwitch.set(this.aiEnabled());
-    this.authoringSwitch.set(this.authoringEnabled());
     this.submitHint.set('');
   }
 

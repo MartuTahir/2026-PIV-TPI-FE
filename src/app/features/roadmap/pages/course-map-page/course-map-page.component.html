@@ -26,9 +26,17 @@
           @if (item.hidden) {
             <span class="legend-hidden">{{ 'courseMap.hiddenEdge' | t }}</span>
           }
+          <generic-switch
+            [checked]="item.hidden"
+            [label]="'courseMap.hideTypeFromStudent' | t"
+            (checkedChange)="toggleHiddenType(item.type, $event)"
+          />
         </li>
       }
     </ul>
+    @if (requiresHidden()) {
+      <p class="legend-note" role="status">{{ 'courseMap.requiresHiddenNote' | t }}</p>
+    }
     <!-- What a circle means, written: the glyph alone is not a label. -->
     <ul class="map-legend" [attr.aria-label]="'courseMap.legendKinds' | t">
       @for (kind of kindLegend(); track kind.key) {
@@ -238,7 +246,7 @@
                 text-anchor="middle"
                 class="group-title"
               >
-                {{ g.parentId ? 'ðŸ—º' : 'ðŸŒ' }} {{ unitTitle(g.name) }}
+                {{ unitTitle(g.name) }}
                 @if (g.hidden) {
                   <tspan class="group-title-hidden">· {{ 'courseMap.hiddenEdge' | t }}</tspan>
                 }
@@ -474,7 +482,7 @@
                     >
                       <circle r="10" class="node-badge-bg" />
                       <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
-                        ðŸ”’
+                        🔒
                       </text>
                       <title>{{ 'courseMap.statusLocked' | t }}</title>
                     </g>
@@ -873,27 +881,6 @@
             />
           </div>
 
-          @if (removeDependents().length > 0) {
-            <generic-callout
-              tone="info"
-              density="compact"
-              class="side-note"
-              [title]="'courseMap.deleteConnectedTitle' | t"
-            >
-              <p class="side-text">
-                {{
-                  'courseMap.deleteConnectedBody'
-                    | t
-                      : {
-                          names: removeDependents()
-                            .map(item => item.name)
-                            .join(', '),
-                        }
-                }}
-              </p>
-            </generic-callout>
-          }
-
           <generic-disclosure
             class="side-fold"
             flush
@@ -1071,7 +1058,7 @@
           <button
             type="button"
             genericButton
-            variant="link"
+            variant="secondary"
             size="sm"
             (click)="shortcutsModalOpen.set(true)"
           >
@@ -1165,6 +1152,7 @@
     <app-entity-editor-dialog
       kind="node"
       [heading]="d.heading | t"
+      [nodeId]="d.nodeId"
       [isNew]="d.isNew"
       [initialTitle]="d.title"
       [initialDescription]="d.description"
@@ -1252,35 +1240,32 @@
   (cancelled)="zoneRemoveTarget.set(null)"
 />
 
+<!-- Only for a node other nodes depend on: one without dependents is removed at once. -->
 @if (removeTarget(); as target) {
-  <generic-confirm-modal
-    destructive
-    [title]="'courseMap.deleteConfirmTitle' | t"
-    [message]="'courseMap.deleteConfirmMessage' | t: { name: target.label }"
-    [confirmLabel]="'courseMap.delete' | t"
-    [cancelLabel]="'common.actions.cancel' | t"
+  <generic-modal
     [open]="true"
-    (confirmed)="confirmRemoveSelected()"
-    (cancelled)="cancelRemoveSelected()"
+    [title]="'courseMap.deleteDependentsTitle' | t: { name: target.label }"
+    size="lg"
+    [closeLabel]="'common.actions.cancel' | t"
+    (openChange)="!$event && cancelRemoveSelected()"
   >
-    @if (removeDependents().length > 0) {
-      <generic-callout
-        tone="warning"
-        density="compact"
-        [title]="'courseMap.deleteConnectedTitle' | t"
-      >
-        <p class="side-text">
-          {{
-            'courseMap.deleteConnectedBody'
-              | t
-                : {
-                    names: removeDependents()
-                      .map(item => item.name)
-                      .join(', '),
-                  }
-          }}
-        </p>
-      </generic-callout>
-    }
-  </generic-confirm-modal>
+    <p class="side-text">{{ 'courseMap.deleteDependentsLead' | t }}</p>
+    <ul class="delete-dependents">
+      @for (dependent of removeDependents(); track dependent.id) {
+        <li>{{ dependent.name }}</li>
+      }
+    </ul>
+    <p class="side-text">{{ 'courseMap.deleteDependentsAnywayNote' | t }}</p>
+    <div class="modal-actions" footer>
+      <generic-button variant="ghost" (click)="cancelRemoveSelected()">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" (click)="confirmRemoveSelected()">
+        {{ 'courseMap.deleteAnyway' | t }}
+      </generic-button>
+      <generic-button variant="primary" (click)="editRemoveDependents()">
+        {{ 'courseMap.editDependents' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
 }

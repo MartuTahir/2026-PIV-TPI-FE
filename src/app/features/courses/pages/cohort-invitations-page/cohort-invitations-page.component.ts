@@ -38,6 +38,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { cohortExportFileName } from '../../data-access/cohort-export-file-name';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -308,11 +309,7 @@ export class CohortInvitationsPageComponent {
   }
   readonly isExporting = signal(false);
   readonly confirmSendOpen = signal(false);
-  readonly actionMessage = signal<{
-    tone: 'success' | 'danger';
-    title: string;
-    text: string;
-  } | null>(null);
+  private readonly toast = inject(ToastService);
 
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), 30_000);
@@ -351,7 +348,6 @@ export class CohortInvitationsPageComponent {
 
   openSendConfirmation(): void {
     if (!this.canWrite() || this.isLoadingActions()) return;
-    this.actionMessage.set(null);
     this.confirmSendOpen.set(true);
   }
 
@@ -359,35 +355,29 @@ export class CohortInvitationsPageComponent {
     this.confirmSendOpen.set(false);
   }
 
-  /** Invites every roster entry nobody invited yet (backfill). */
+  /**
+   * Invites every roster entry nobody invited yet (backfill). Sending, resending and exporting
+   * are one-off actions: each outcome is one toast, and the requests skip the global one.
+   */
   sendPending(): void {
     const cohortId = this.effectiveCohortId();
     if (!cohortId || !this.canWrite() || this.isLoadingActions()) return;
 
     this.confirmSendOpen.set(false);
-    this.actionMessage.set(null);
     this.isLoadingActions.set(true);
     this.service
       .sendPendingInvitations(cohortId)
       .pipe(finalize(() => this.isLoadingActions.set(false)))
       .subscribe({
         next: response => {
-          this.actionMessage.set({
-            tone: 'success',
-            title: this.i18n.t('cohort.invitations.actions.sendSuccessTitle'),
-            text: this.i18n.t('cohort.invitations.actions.sendSuccess', {
-              count: response.invited,
-            }),
-          });
+          this.toast.success(
+            this.i18n.t('cohort.invitations.actions.sendSuccessTitle'),
+            this.i18n.t('cohort.invitations.actions.sendSuccess', { count: response.invited }),
+          );
           this.reload();
         },
-        error: (error: unknown) => {
-          this.actionMessage.set({
-            tone: 'danger',
-            title: this.i18n.t('cohort.invitations.actions.sendFailedTitle'),
-            text: backendErrorMessage(error, this.i18n.t('cohort.invitations.actions.sendFailed')),
-          });
-        },
+        // A failed request is the global toast; finalize frees the actions.
+        error: () => undefined,
       });
   }
 
@@ -399,7 +389,6 @@ export class CohortInvitationsPageComponent {
     const canResend = Boolean(row['canResend']);
     if (!cohortId || !this.canWrite() || !canResend || this.isLoadingActions()) return;
 
-    this.actionMessage.set(null);
     this.isLoadingActions.set(true);
     this.service
       .resendInvitations(cohortId, [entryId])
@@ -407,33 +396,20 @@ export class CohortInvitationsPageComponent {
       .subscribe({
         next: response => {
           if (response.resent > 0) {
-            this.actionMessage.set({
-              tone: 'success',
-              title: this.i18n.t('cohort.invitations.actions.resendSuccessTitle'),
-              text: this.i18n.t('cohort.invitations.actions.resendSuccess', { email }),
-            });
+            this.toast.success(
+              this.i18n.t('cohort.invitations.actions.resendSuccessTitle'),
+              this.i18n.t('cohort.invitations.actions.resendSuccess', { email }),
+            );
           } else {
-            const reason =
-              response.rejected[0]?.reason ??
-              this.i18n.t('cohort.invitations.actions.cannotResend');
-            this.actionMessage.set({
-              tone: 'danger',
-              title: this.i18n.t('cohort.invitations.actions.resendRejectedTitle'),
-              text: reason,
-            });
+            this.toast.error(
+              this.i18n.t('cohort.invitations.actions.resendRejectedTitle'),
+              this.rejectedReason(response.rejected[0]?.invitationStatus),
+            );
           }
           this.reload();
         },
-        error: (error: unknown) => {
-          this.actionMessage.set({
-            tone: 'danger',
-            title: this.i18n.t('cohort.invitations.actions.resendFailedTitle'),
-            text: backendErrorMessage(
-              error,
-              this.i18n.t('cohort.invitations.actions.resendFailed'),
-            ),
-          });
-        },
+        // A failed request is the global toast; finalize frees the actions.
+        error: () => undefined,
       });
   }
 
@@ -442,7 +418,6 @@ export class CohortInvitationsPageComponent {
     const cohortId = this.effectiveCohortId();
     if (!cohortId || this.isExporting()) return;
 
-    this.actionMessage.set(null);
     this.isExporting.set(true);
     this.service
       .exportInvitationReportCsv(cohortId)
@@ -457,16 +432,24 @@ export class CohortInvitationsPageComponent {
             ),
           ),
         error: (error: unknown) => {
-          this.actionMessage.set({
-            tone: 'danger',
-            title: this.i18n.t('cohort.invitations.actions.exportFailedTitle'),
-            text: backendErrorMessage(
-              error,
-              this.i18n.t('cohort.invitations.actions.exportFailed'),
-            ),
-          });
+          this.toast.error(
+            this.i18n.t('cohort.invitations.actions.exportFailedTitle'),
+            backendErrorMessage(error, this.i18n.t('cohort.invitations.actions.exportFailed')),
+          );
         },
       });
+  }
+
+  /**
+   * Why an entry was not invited again. The backend's `reason` is an English sentence, so the
+   * text is built from the status it reports instead.
+   */
+  private rejectedReason(status: InvitationStatus | null | undefined): string {
+    return status
+      ? this.i18n.t('cohort.invitations.actions.cannotResendStatus', {
+          status: this.i18n.t(INVITATION_STATUS_LABEL_KEYS[status]),
+        })
+      : this.i18n.t('cohort.invitations.actions.cannotResend');
   }
 
   goToRoster(): void {

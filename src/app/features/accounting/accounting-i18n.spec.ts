@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../../assets/i18n/en.json';
@@ -14,6 +15,7 @@ import {
   UNKNOWN_KIND_KEYS,
 } from './data-access/accounting-movements';
 import type { CustomRangeProblem } from './data-access/accounting-movements';
+import { ITEM_MOVEMENT_MEANINGS, UNKNOWN_ITEM_MOVEMENT_KEY } from './data-access/item-ledger';
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
 import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
 import { EconomyStatsComponent } from './ui/economy-stats/economy-stats.component';
@@ -57,6 +59,8 @@ const keysBuiltInCode = (): string[] => [
   ...Object.values(COIN_KIND_KEYS),
   ...Object.values(LIFE_KIND_KEYS),
   ...Object.values(UNKNOWN_KIND_KEYS),
+  ...Object.values(ITEM_MOVEMENT_MEANINGS).map(meaning => meaning.kindKey),
+  UNKNOWN_ITEM_MOVEMENT_KEY,
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
   'accounting.errors.busy.wait',
   'accounting.errors.general.title',
@@ -83,7 +87,9 @@ describe('accounting translations', () => {
 
   it('shows the copy and the numbers in English once the user picks it', async () => {
     const i18n = new FakeI18nPort(EN);
-    TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useValue: i18n }] });
+    TestBed.configureTestingModule({
+      providers: [{ provide: I18nPort, useValue: i18n }, provideRouter([])],
+    });
     await i18n.setLang('en');
     const fixture = TestBed.createComponent(EconomyStatsComponent);
     fixture.componentRef.setInput('course', { ...COURSES_FIXTURE[0], coins: 1234 });

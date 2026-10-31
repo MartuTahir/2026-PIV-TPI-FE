@@ -11,6 +11,7 @@ import {
   NewActivity,
   NewSection,
   NodeDetail,
+  NodeEditLogEntry,
   NodeRules,
   RuleGroup,
   PrerequisiteMode,
@@ -68,12 +69,6 @@ export abstract class RoadmapDataPort {
     groupId?: string,
     options?: RoadmapReadOptions,
   ): Observable<Roadmap>;
-  /**
-   * Builds the course's roadmap from the standard template (units with reading, practice and
-   * final challenge) — mirrors POST /courses/{courseId}/init-mvp. Idempotent: a course that
-   * already has a roadmap is left untouched.
-   */
-  abstract initFromTemplate(courseCohortId: string): Observable<void>;
   /**
    * Reconciles the units with the active sections of Courses (HU-37, T-37.2) and returns the
    * roadmap as it is left — mirrors POST /courses/{courseId}/sections/sync. Idempotent: nodes,
@@ -255,6 +250,16 @@ export abstract class RoadmapDataPort {
   abstract removeRelation(courseCohortId: string, relationId: string): Observable<void>;
 
   /**
+   * Replaces the relation types the student does not see — mirrors PUT
+   * /roadmaps/{roadmapId}/hidden-relation-types (HU-65 CA3). Hiding `REQUIRES` only changes the
+   * drawing, not the unlock.
+   */
+  abstract setHiddenRelationTypes(
+    courseCohortId: string,
+    types: readonly CatalogRelationType[],
+  ): Observable<void>;
+
+  /**
    * Replaces the rules of a unit — mirrors PATCH /sections/{sectionId}/rules: saves the mode and
    * leaves exactly `prerequisiteSectionIds` as the units to complete (every mandatory node passed)
    * before entering it. Fails with 400 if a unit is not in the same roadmap and with 409 if it
@@ -343,6 +348,8 @@ export abstract class RoadmapDataPort {
    * The student comes from the session, never from a parameter. A locked unit answers
    * `status: 'locked'` with no title nor material; a node of another course fails with 403.
    */
+  abstract getNodeEditLog(nodeId: string): Observable<NodeEditLogEntry[]>;
+
   abstract getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail>;
   /**
    * Real theory material of the course grouped by unit (T-46.2) — mirrors

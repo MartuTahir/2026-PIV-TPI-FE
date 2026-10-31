@@ -25,7 +25,8 @@ const STUDENT: User = { id: 's-1', email: 'a@b.c', firstName: 'A', lastName: 'B'
 const ENROLLMENTS_URL = '/api/course/enrollments/me';
 const ACCOUNT_URL = '/api/accounting/courses/c-1/accounts/me';
 const ITEMS_URL = '/api/accounting/courses/c-1/accounts/me/items';
-const XP_URL = '/api/roadmap/courses/c-1/students/s-1/progress';
+/** Roadmap resolves the level and the XP of the course against PAR-09; the front never does. */
+const XP_URL = '/api/roadmap/courses/c-1/students/me/level';
 
 const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnrollment => ({
   enrollmentId: `e-${cohortId}`,
@@ -62,7 +63,21 @@ const INVENTORY: BackendInventory = {
   ],
 };
 
-const XP = { data: { studentId: 's-1', courseId: 'c-1', xpTotal: 1250 }, success: true };
+/**
+ * Level as the code sees it: Roadmap sends snake_case and the case interceptor, which this spec
+ * does not install, hands it over in camelCase.
+ */
+const XP = {
+  data: {
+    level: 3,
+    totalXp: 1250,
+    currentLevelXp: 1200,
+    nextLevelXp: 2200,
+    xpToNextLevel: 950,
+    maxLevel: false,
+  },
+  success: true,
+};
 
 const NOT_FOUND = {
   status: 404,
@@ -143,6 +158,80 @@ describe('CourseAccountingService', () => {
   });
 
   describe('courseAccounting', () => {
+    it('reports the enrollment lookup as loading while it resolves the active course', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+
+      const loadingDuringEnrollmentLookup = course.isLoading();
+      const errorDuringEnrollmentLookup = course.error();
+      http.expectOne(ENROLLMENTS_URL).flush([enrollment('c-1', 'MSI')]);
+      await settle();
+      const loadingDuringAccountingReads = course.isLoading();
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
+      http.expectOne(XP_URL).flush(XP);
+      await settle();
+      expect(loadingDuringEnrollmentLookup).toBe(true);
+      expect(errorDuringEnrollmentLookup).toBeUndefined();
+      expect(loadingDuringAccountingReads).toBe(true);
+      expect(course.isLoading()).toBe(false);
+    });
+
+    it('exposes and retries a failed enrollment lookup for the active course', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+
+      http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      const surfacedError = course.error() instanceof HttpErrorResponse;
+      const stoppedLoading = !course.isLoading();
+
+      course.reload();
+      await settle();
+      const retry = http.match(ENROLLMENTS_URL);
+      expect(retry.length).toBe(1);
+      retry[0].flush([enrollment('c-1', 'MSI')]);
+      await settle();
+      const account = http.match(ACCOUNT_URL);
+      const items = http.match(ITEMS_URL);
+      const xp = http.match(XP_URL);
+      account.forEach(request => request.flush(ACCOUNT));
+      items.forEach(request => request.flush(INVENTORY));
+      xp.forEach(request => request.flush(XP));
+      await settle();
+      expect(surfacedError).toBe(true);
+      expect(stoppedLoading).toBe(true);
+      expect(course.value()?.courseName).toBe('MSI');
+    });
+
+    it('reports when the active course is absent from the resolved enrollment list', async () => {
+      await enrolled([]);
+      const course = openCourse('c-1');
+      await settle();
+
+      expect(course.noCourse()).toBe(true);
+      expect(course.value()).toBeUndefined();
+      expect(course.error()).toBeUndefined();
+      expect(course.isLoading()).toBe(false);
+      http.expectNone(() => true);
+    });
+
+    it('keeps enrollment failures separate from course accounting failures', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+      http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(course.error()).toBeInstanceOf(HttpErrorResponse);
+      expect(course.accountingError()).toBeUndefined();
+    });
+
     it('builds the course from Accounting and Roadmap', async () => {
       await enrolled([enrollment('c-1', 'MSI')]);
       const course = openCourse('c-1');
@@ -226,9 +315,17 @@ describe('CourseAccountingService', () => {
       picked.set('c-2');
       await settle();
       // Roadmap answers first; Accounting is still loading the new course.
-      http
-        .expectOne('/api/roadmap/courses/c-2/students/s-1/progress')
-        .flush({ data: { studentId: 's-1', courseId: 'c-2', xpTotal: 10 }, success: true });
+      http.expectOne('/api/roadmap/courses/c-2/students/me/level').flush({
+        data: {
+          level: 1,
+          totalXp: 10,
+          currentLevelXp: 0,
+          nextLevelXp: 500,
+          xpToNextLevel: 490,
+          maxLevel: false,
+        },
+        success: true,
+      });
       await settle();
 
       expect(course.value()).toBeUndefined();

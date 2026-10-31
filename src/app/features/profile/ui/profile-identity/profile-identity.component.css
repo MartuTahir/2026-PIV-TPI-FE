@@ -104,6 +104,11 @@
   flex-wrap: wrap;
 }
 
+/* Own profile: the "active account" badge is redundant, so only the warning states show. */
+.account-status-active {
+  display: none;
+}
+
 .name-row {
   display: flex;
   align-items: center;

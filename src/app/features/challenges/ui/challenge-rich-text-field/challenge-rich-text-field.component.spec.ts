@@ -14,6 +14,8 @@ describe('ChallengeRichTextFieldComponent', () => {
       providers: [
         provideSpanishI18n({
           'challengeCreate.richText.titleLabel': 'Título',
+          'challengeCreate.richText.challengeTitleHint': 'Título del catálogo.',
+          'challengeForm.inheritedTitleHint': 'Viene del nodo y se puede cambiar.',
           'challengeCreate.richText.descriptionLabel': 'Descripción',
           'challengeCreate.richText.preview': 'Vista previa',
         }),
@@ -54,6 +56,13 @@ describe('ChallengeRichTextFieldComponent', () => {
     host.querySelector<HTMLButtonElement>(`[data-cmd=${command}]`)!.click();
   }
 
+  it('places challenge-title help beside the field, outside its label', () => {
+    const help = host.querySelector('.rt-title-help-row app-help-hint');
+    const button = help?.querySelector('button');
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Título del desafío');
+    expect(button?.closest('label, legend, h1, h2, h3')).toBeNull();
+  });
+
   it('gives every toolbar button a hover tooltip instead of a native title', () => {
     const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>('.rt-bar button'));
     expect(buttons.length).toBe(6);
@@ -76,6 +85,16 @@ describe('ChallengeRichTextFieldComponent', () => {
     typeTitle('Árboles binarios');
     expect(component().title()).toBe('Árboles binarios');
     expect(component().description()).toBe('');
+  });
+
+  it('shows the inherited hint without locking a prefilled node title', () => {
+    fixture.componentRef.setInput('title', 'Nombre del nodo');
+    fixture.componentRef.setInput('titleFromNode', true);
+    fixture.detectChanges();
+    expect(titleInput().disabled).toBe(false);
+    expect(host.textContent).toContain('Viene del nodo y se puede cambiar.');
+    typeTitle('Título final');
+    expect(component().title()).toBe('Título final');
   });
 
   it('keeps the HTML as written in the box and stores it as the description', () => {
@@ -322,15 +341,27 @@ describe('ChallengeRichTextFieldComponent', () => {
     });
 
     it('closes with Escape, hands the focus back to the eye and stays open through mode changes', async () => {
-      await openPreview();
-      component().setMode('manual');
-      expect(component().previewOpen()).toBe(true);
-      previewPanel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      fixture.detectChanges();
-      await fixture.whenStable();
-      expect(component().previewOpen()).toBe(false);
-      expect(previewPanel()).toBeNull();
-      expect(document.activeElement?.closest('.rt-preview-toggle')).not.toBeNull();
+      document.body.appendChild(host);
+      try {
+        const eye = host.querySelector<HTMLButtonElement>('.rt-preview-toggle button')!;
+        eye.focus();
+        await openPreview();
+        component().setMode('manual');
+        expect(component().previewOpen()).toBe(true);
+        component().setMode('rich');
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(true);
+        previewPanel()!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component().previewOpen()).toBe(false);
+        expect(previewPanel()).toBeNull();
+        expect(document.activeElement?.closest('.rt-preview-toggle')).not.toBeNull();
+      } finally {
+        host.remove();
+      }
     });
 
     it('closes from its own close button', async () => {

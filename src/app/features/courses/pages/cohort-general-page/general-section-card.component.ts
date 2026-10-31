@@ -137,19 +137,19 @@ export class GeneralSectionCardComponent {
    * Courses section where a new reading waits for the teacher, back from uploading its resource.
    * Read once: the draft is taken as soon as the node editor of that section shows up.
    */
-  private readonly waitingDraftSectionId = inject(NodeDraftStorage).waitingCourseSectionId();
+  private readonly waitingDraftSectionIds = inject(NodeDraftStorage).waitingSectionIds();
 
   /**
    * Whether this section, or one of its subsections at any depth, holds the waiting reading: it
    * opens on its own, since its node editor (which reopens the dialog) only exists while open.
    */
   private readonly holdsWaitingDraft = computed(() => {
-    const waiting = this.waitingDraftSectionId;
-    if (!waiting) return false;
+    const waiting = this.waitingDraftSectionIds;
+    if (waiting.length === 0) return false;
     const pending = [this.section().id];
     while (pending.length > 0) {
       const id = pending.pop()!;
-      if (id === waiting) return true;
+      if (waiting.includes(id)) return true;
       pending.push(...this.subsectionsByParent()(id).map(child => child.id));
     }
     return false;
@@ -157,7 +157,12 @@ export class GeneralSectionCardComponent {
 
   /** HTML or plain text body for the expanded section body. */
   readonly sectionContent = computed(() => {
-    return this.section().settings.content.html || this.section().description || '';
+    const html = this.section().settings.content.html?.trim() || '';
+    const desc = this.section().description?.trim() || '';
+    if (!html || html === desc || html.replace(/<[^>]*>/g, '').trim() === desc) {
+      return '';
+    }
+    return html;
   });
 
   readonly sectionExpanded = linkedSignal({
@@ -377,9 +382,7 @@ export class GeneralSectionCardComponent {
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
     // The guided assistant is offered here: its floating button was removed (E-12).
-    const items = buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
-    // A repository is a content of Courses: a roadmap of its own publishes none.
-    return this.roadmapOnly() ? items.filter(item => item.id !== 'add-repository') : items;
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
   }
 
   /**
@@ -398,6 +401,11 @@ export class GeneralSectionCardComponent {
     // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
     if (item.id === 'add-resource') {
       if (resources.addContent() || this.roadmapOnly()) return;
+    }
+    // A unit of its own roadmap has no Courses section: the repository is the course's.
+    if (item.id === 'add-repository' && this.roadmapOnly() && !section.linkedCourseSectionId) {
+      resources.addRepository();
+      return;
     }
     this.action.emit({ section, item });
   }

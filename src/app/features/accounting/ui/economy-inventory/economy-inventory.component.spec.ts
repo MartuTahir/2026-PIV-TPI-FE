@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import {
@@ -122,7 +123,7 @@ describe('EconomyInventoryComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideRouter([]), provideSpanishI18n()],
       imports: [EconomyInventoryComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyInventoryComponent);
@@ -156,6 +157,14 @@ describe('EconomyInventoryComponent', () => {
     fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');
     fixture.detectChanges();
     expect(mood()).toBe('oops');
+  });
+
+  it('keeps the real course suitcase with the available catalog below it in menu mode', () => {
+    fixture.componentRef.setInput('menuLayout', true);
+    fixture.detectChanges();
+    expect(host.querySelector('app-inventory-suitcase')).not.toBeNull();
+    expect(host.querySelector('.catalog')).not.toBeNull();
+    expect(host.querySelector('.catalog generic-card')).toBeNull();
   });
 
   it('shows the backpack in 3D with no robot, under the "Ítems equipados" title, named after the course', () => {
@@ -247,6 +256,19 @@ describe('EconomyInventoryComponent', () => {
       titles('.compartment:nth-child(2)').some(title => title.startsWith('Libro de Signals')),
     ).toBe(true);
     expect(selection).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not place the picked item in a free slot while the page saves', () => {
+    click(poolTile('Libro de Signals'));
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    click(rows()[1].querySelector<HTMLButtonElement>('generic-item-slot button.tpi-ready'));
+
+    expect(
+      titles('.compartment:nth-child(2)').some(title => title.startsWith('Libro de Signals')),
+    ).toBe(false);
+    expect(selection).not.toHaveBeenCalled();
   });
 
   it('equips the double-clicked item in the slot the student chose, then the next free one', () => {

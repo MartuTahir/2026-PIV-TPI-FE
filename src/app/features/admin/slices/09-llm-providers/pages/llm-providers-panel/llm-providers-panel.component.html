@@ -9,15 +9,17 @@
       </div>
       <p class="note">{{ copy().note | t }}</p>
     </div>
-    <generic-button
-      variant="primary"
-      [disabled]="vaultDown() || protocols.isLoading() || protocols.error()"
-      [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
-      (click)="openAdd()"
-    >
-      <span aria-hidden="true">+</span>
-      {{ 'admin.llm.providers.add' | t }}
-    </generic-button>
+    @if (canEdit()) {
+      <generic-button
+        variant="primary"
+        [disabled]="vaultDown() || protocols.isLoading() || protocols.error()"
+        [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
+        (click)="openAdd()"
+      >
+        <span aria-hidden="true">+</span>
+        {{ 'admin.llm.providers.add' | t }}
+      </generic-button>
+    }
   </div>
 
   @if (protocols.error()) {
@@ -46,7 +48,7 @@
           <b>{{ 'admin.llm.providers.vault.down' | t }}</b>
         </span>
         <span class="muted">{{ 'admin.llm.providers.vault.downBody' | t }}</span>
-      } @else if (status.value() && !status.error()) {
+      } @else if (vaultStatus()) {
         <span>
           <span class="dot ok" aria-hidden="true"></span>
           <b>{{ 'admin.llm.providers.vault.up' | t }}</b>
@@ -99,6 +101,8 @@
             [test]="tests()[card.id] ?? null"
             [layout]="mode() === 'list' ? 'row' : 'card'"
             [detailOpen]="detailId() === card.id"
+            [editable]="canEdit()"
+            [fundsEditable]="canEditFunds()"
             (action)="onAction(card, $event)"
           />
         </li>

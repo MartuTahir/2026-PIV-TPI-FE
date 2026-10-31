@@ -1,6 +1,18 @@
-<app-page [title]="pageTitle()" [subtitle]="context()" [backLink]="backLink()">
-  <app-help-hint actions [topic]="helpTopic" />
+<!-- In a drawer the panel brings its own title and chrome; as a route it is a whole page. -->
+@if (embedded()) {
+  <div class="embedded-head">
+    <p class="embedded-context">{{ context() }}</p>
+    <app-help-hint [topic]="helpTopic" />
+  </div>
+  <ng-container [ngTemplateOutlet]="body" />
+} @else {
+  <app-page [title]="pageTitle()" [subtitle]="context()" [backLink]="backLink()">
+    <app-help-hint actions [topic]="helpTopic" />
+    <ng-container [ngTemplateOutlet]="body" />
+  </app-page>
+}
 
+<ng-template #body>
   <div class="page">
     @if (resource.isLoading() || loadingEdited()) {
       <generic-page-loading
@@ -13,6 +25,15 @@
         <p>{{ 'courses.repositorySelection.loadErrorBody' | t }}</p>
         <div class="callout-actions">
           <generic-button variant="secondary" size="sm" (click)="resource.reload()">
+            {{ 'courses.common.retry' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    } @else if (editedLoadFailed()) {
+      <generic-callout tone="danger" [title]="'courses.repositorySelection.loadErrorTitle' | t">
+        <p>{{ 'courses.repositorySelection.loadErrorBody' | t }}</p>
+        <div class="callout-actions">
+          <generic-button variant="secondary" size="sm" (click)="reloadEdited()">
             {{ 'courses.common.retry' | t }}
           </generic-button>
         </div>
@@ -244,7 +265,15 @@
         </div>
 
         @if (saveError()) {
-          <generic-callout tone="danger" [title]="'courses.repositorySelection.saveErrorTitle' | t">
+          <generic-callout
+            tone="danger"
+            [title]="
+              (editing()
+                ? 'courses.repositorySelection.updateErrorTitle'
+                : 'courses.repositorySelection.saveErrorTitle'
+              ) | t
+            "
+          >
             <p>{{ saveError() }}</p>
           </generic-callout>
         }
@@ -280,7 +309,7 @@
       }
     }
   </div>
-</app-page>
+</ng-template>
 
 <generic-confirm-modal
   [open]="leaveConfirmationOpen()"

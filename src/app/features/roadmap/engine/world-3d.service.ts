@@ -1,4 +1,5 @@
 import { Injectable, NgZone, inject } from '@angular/core';
+import { AudioService } from './audio.service';
 import * as THREE from 'three';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
@@ -7,6 +8,8 @@ import { disposeModelSkeletons } from './model-resources';
 import { WorldTextures } from './world-3d.textures';
 import { buildDesertDuel, type DesertDuel } from './desert-duel';
 import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-scenery';
+import { buildLavaScenery, LAVA_ATMOSPHERE, type LavaScenery } from './lava-scenery';
+import { buildSnowScenery, SNOW_NIGHT, type SnowScenery } from './snow-scenery';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
 import {
   DESERT_DUEL_CLASSES,
@@ -26,6 +29,8 @@ import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
 import { fitSpaceAnnex } from './space-annex-fit';
 import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
+import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
+import { fitSnowBuilding, isSnowBuilding } from './snow-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
@@ -89,8 +94,18 @@ import type { TileRef } from '../domain/world-gen/hex-math';
 import { hexPath } from '../domain/world-gen/hex-path';
 import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stand-spot';
 import { buildNeonOutlines } from './cyberpunk-neon';
+import {
+  buildCyberpunkArchitectureFx,
+  type CyberpunkArchitectureFx,
+  type CyberpunkArchitecturePlacement,
+} from './cyberpunk-architecture-fx';
 import { buildSkyline, driftClouds } from './cyberpunk-skyline';
-import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
+import {
+  buildCyberpunkTraffic,
+  type CyberpunkTraffic,
+  type CyberpunkTrafficBounds,
+} from './cyberpunk-traffic';
+import { CYBER, CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { colorizePanda } from './panda-color';
 import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
@@ -568,6 +583,49 @@ export interface WorldCallbacks {
 
 @Injectable()
 export class World3dService {
+  private readonly worldAudio = inject(AudioService);
+  private avatarRefreshGeneration = 0;
+
+  /** Replaces the player's appearance without rebuilding the stage or moving the character. */
+  async refreshAvatar(): Promise<void> {
+    const controller = this.charController;
+    const config = this.avatarModular.read();
+    if (!controller?.char || !config || !this.renderer) return;
+    const generation = ++this.avatarRefreshGeneration;
+    try {
+      const avatar = await this.avatarModular.buildAvatar(config);
+      if (
+        generation !== this.avatarRefreshGeneration ||
+        controller !== this.charController ||
+        !this.renderer
+      ) {
+        avatar.detach();
+        return;
+      }
+      await controller.setAvatar(avatar, this.scene);
+      controller.setViewFirst(this.camController?.view === 'first');
+    } catch (error: unknown) {
+      this.logger.error('Could not refresh the player avatar', error);
+    }
+  }
+
+  // Persist overlay state across async initialization and unit reloads.
+  private controlsBlocked = false;
+
+  setControlsBlocked(blocked: boolean): void {
+    this.controlsBlocked = blocked;
+    this.charController?.setInputBlocked(blocked);
+  }
+
+  /** Every new controller inherits the current overlay lock before input is bound. */
+  private createCharacterController(): CharacterController {
+    const controller = new CharacterController(this.assets, this.sx, this.sz, running =>
+      this.worldAudio.playFootstep(running),
+    );
+    controller.setInputBlocked(this.controlsBlocked);
+    return controller;
+  }
+
   private readonly textures = new WorldTextures();
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
@@ -624,6 +682,12 @@ export class World3dService {
   private embers: THREE.Points | null = null;
   private emberVel: Float32Array | null = null;
   private magmaMats: THREE.MeshStandardMaterial[] = [];
+  private lavaScenery: LavaScenery | null = null;
+  private snowScenery: SnowScenery | null = null;
+  private snowCameraFar: number | null = null;
+  /** Original projection belongs to the room; the volcanic sky borrows a wider far plane. */
+  private lavaCameraFar: number | null = null;
+  private lavaSurfaces: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] = [];
   /** Space void shader (see `starryVoid`): time, and 1/0 for the effects toggle. */
   private voidUniforms = { uVoidTime: { value: 0 }, uVoidOn: { value: 1 } };
   /** Space: moon dust puffs at the student's feet while walking (pooled sprites). */
@@ -633,6 +697,10 @@ export class World3dService {
   private neonGlow: THREE.MeshBasicMaterial[] = [];
   private neonObjs: THREE.Object3D[] = [];
   private skylineClouds: THREE.Sprite[] = [];
+  private cyberpunkArchitectureFx: CyberpunkArchitectureFx | null = null;
+  private cyberpunkArchitecturePlacements: readonly CyberpunkArchitecturePlacement[] = [];
+  private cyberpunkTraffic: CyberpunkTraffic | null = null;
+  private cyberpunkTrafficBounds: CyberpunkTrafficBounds | null = null;
   private tileTop = 0.5;
   private volcanoSmoke: { s: THREE.Sprite; seed: number; bx: number; by: number; bz: number }[] =
     [];
@@ -841,7 +909,7 @@ export class World3dService {
   private neonTile(g: THREE.Group, q: number, r: number): void {
     const n = CYBER_NEON.tiles.length;
     const i = (((q + 2 * r) % n) + n) % n;
-    this.neon(g, CYBER_NEON.tiles[i], CYBER_NEON.tileGlow[i], 0.16);
+    this.neon(g, CYBER_NEON.tiles[i], CYBER_NEON.tileGlow[i], 0.32);
   }
 
   /** Cyberpunk kit pieces differ in size and origin: scale and lift them onto the tile. */
@@ -849,6 +917,7 @@ export class World3dService {
     if (this.biome !== 'cyberpunk') return;
     const f = cyberFitOf(model);
     g.scale.multiplyScalar(f.s);
+    g.scale.y *= f.height ?? 1;
     g.position.y += f.lift;
   }
 
@@ -883,6 +952,7 @@ export class World3dService {
       mat.needsUpdate = true;
       mesh.material = mat;
       this.magmaMats.push(mat);
+      this.lavaSurfaces.push({ mesh, material: mat });
     });
   }
 
@@ -1004,6 +1074,8 @@ export class World3dService {
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
     if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
+    if (isLavaBuilding(model) || isSnowBuilding(model))
+      return this.assets.loadStaticBuilding(model);
     const g = await this.assets.load(model);
     const fit = zombieFitOf(model);
     return fit ? this.fitToHex(g, model, fit) : g;
@@ -1276,6 +1348,8 @@ export class World3dService {
     // Cyberpunk: neon halo and cloud sea (the outlines and skyline are scenery, they stay)
     for (const m of this.neonGlow) m.visible = on;
     for (const c of this.skylineClouds) c.visible = on;
+    this.syncCyberpunkArchitectureFx();
+    this.syncCyberpunkTraffic();
     for (const p of this.volcanoSmoke) p.s.visible = on;
     this.applyJapanVisibility();
     for (const v of this.volcanoes) v.light.visible = on;
@@ -1307,6 +1381,8 @@ export class World3dService {
     for (const z of this.zombieActors) this.applyZombieFx(z);
     this.applyMeadowEffectsState(on);
     this.applyDesertEffectsState(on);
+    this.applyLavaEffectsState(on);
+    this.applySnowEffectsState(on);
   }
 
   /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
@@ -1352,6 +1428,14 @@ export class World3dService {
       this.applyDesertEffectsState(this.effectsOn);
       return;
     }
+    if (this.biome === 'lava') {
+      this.applyLavaEffectsState(this.effectsOn);
+      return;
+    }
+    if (this.biome === 'snow') {
+      this.applySnowEffectsState(this.effectsOn);
+      return;
+    }
     if (this.biome === 'space') {
       if (this.environmentGroup) this.environmentGroup.visible = false;
       this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
@@ -1365,45 +1449,51 @@ export class World3dService {
       this.hemiLight?.groundColor.setHex(style.hemiGround);
       return;
     }
-    if (
-      this.biome === 'snow' ||
-      this.biome === 'lava' ||
-      this.biome === 'japan' ||
-      this.biome === 'zombie' ||
-      this.biome === 'cemetery'
-    ) {
+    if (this.biome === 'japan' || this.biome === 'zombie' || this.biome === 'cemetery') {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
       else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
     } else if (this.biome === 'cyberpunk') {
+      const { cx, cz, radius: islandR } = this.islandBounds();
+      const fogNear = Math.max(65, islandR * 2);
+      const fogFar = Math.max(180, islandR * 4.5);
       const fog = this.scene.fog as THREE.Fog | null;
-      if (fog) fog.color.setHex(style.sky);
-      else this.scene.fog = new THREE.Fog(style.sky, 40, 110);
+      if (fog) {
+        fog.color.setHex(style.sky);
+        fog.near = fogNear;
+        fog.far = fogFar;
+      } else this.scene.fog = new THREE.Fog(style.sky, fogNear, fogFar);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
-      // Dim, cool light: the kit pieces are near-white and burn out under the tabletop sun
+      // Compress white kit highlights while keeping dark meshes readable.
+      if (this.renderer) {
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+      }
       if (this.hemiLight) {
-        this.hemiLight.color.setHex(0x8b7cff);
-        this.hemiLight.intensity = 0.5;
+        this.hemiLight.color.setHex(0xa594fd);
+        this.hemiLight.intensity = 1.1;
       }
       if (this.dirLight) {
-        this.dirLight.color.setHex(0x9aa8ff);
-        this.dirLight.intensity = 0.55;
+        this.dirLight.color.setHex(0xd5dcff);
+        this.dirLight.intensity = 1.4;
       }
       // Night city void instead of the wooden table and the store backdrop
       this.scene.background = new THREE.Color(style.sky);
       if (this.environmentGroup) this.environmentGroup.visible = false;
       // Magenta / cyan rim lights from opposite sides, like neon signage
       if (this.accentLight1) {
-        this.accentLight1.position.set(-15, 10, 8);
+        this.accentLight1.position.set(cx - 20, 14, cz + 10);
         this.accentLight1.color.setHex(0x00e5ff);
-        this.accentLight1.intensity = 1.5;
+        this.accentLight1.intensity = 4.5;
+        this.accentLight1.distance = 90;
         this.accentLight1.visible = true;
       }
       if (this.accentLight2) {
-        this.accentLight2.position.set(15, 10, 8);
+        this.accentLight2.position.set(cx + 20, 14, cz + 10);
         this.accentLight2.color.setHex(0xff2bd6);
-        this.accentLight2.intensity = 1.5;
+        this.accentLight2.intensity = 4.5;
+        this.accentLight2.distance = 90;
         this.accentLight2.visible = true;
       }
     }
@@ -1418,6 +1508,92 @@ export class World3dService {
     const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
     const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
     return { cx, cz, radius: Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz))) };
+  }
+
+  /** Match the skyline's center while reserving space for tile edges and tower footprints. */
+  private configureCyberpunkTraffic(layout: WorldLayout): void {
+    const skylineTiles = [...layout.tiles, ...layout.islets, ...layout.ridge];
+    if (!skylineTiles.length) return;
+    const points = skylineTiles.map(tile => this.ax(tile.q, tile.r));
+    const centerX = points.reduce((sum, point) => sum + point[0], 0) / points.length;
+    const centerZ = points.reduce((sum, point) => sum + point[1], 0) / points.length;
+    const skylineReach = Math.max(
+      ...points.map(point => Math.hypot(point[0] - centerX, point[1] - centerZ)),
+    );
+    const playableTiles = [...layout.tiles, ...layout.islets, ...layout.roads, ...layout.waters];
+    const playableReach = Math.max(
+      skylineReach,
+      ...playableTiles.map(tile => {
+        const [x, z] = this.ax(tile.q, tile.r);
+        return Math.hypot(x - centerX, z - centerZ);
+      }),
+    );
+    const playableRadius = playableReach + this.sz / 1.5;
+    // The first tower centers are at skylineReach + 10 and can be seven units wide.
+    const skylineInnerRadius = skylineReach + 8;
+    if (skylineInnerRadius - playableRadius < 6) return;
+    this.cyberpunkTrafficBounds = {
+      centerX,
+      centerZ,
+      playableRadius,
+      skylineInnerRadius,
+      altitude: 11,
+      seed: layout.tiles.length * 7919 + layout.roads.length,
+    };
+    this.syncCyberpunkTraffic();
+  }
+
+  /** Attach lazily on FX ON; detaching on OFF retains each car's paused lane phase. */
+  private syncCyberpunkTraffic(): void {
+    if (this.biome !== 'cyberpunk' || !this.cyberpunkTrafficBounds) return;
+    if (!this.effectsOn) {
+      this.cyberpunkTraffic?.group.removeFromParent();
+      return;
+    }
+    this.cyberpunkTraffic ??= buildCyberpunkTraffic(this.cyberpunkTrafficBounds);
+    if (this.cyberpunkTraffic.group.parent !== this.scene) {
+      this.scene.add(this.cyberpunkTraffic.group);
+    }
+  }
+
+  private advanceCyberpunkTraffic(dt: number): void {
+    if (this.effectsOn && !this.reducedMotion) this.cyberpunkTraffic?.advance(dt);
+  }
+
+  private disposeCyberpunkTraffic(): void {
+    this.cyberpunkTraffic?.dispose();
+    this.cyberpunkTraffic = null;
+    this.cyberpunkTrafficBounds = null;
+  }
+
+  private disposeCyberpunkArchitectureFx(): void {
+    this.cyberpunkArchitectureFx?.dispose();
+    this.cyberpunkArchitectureFx = null;
+    this.cyberpunkArchitecturePlacements = [];
+  }
+
+  private syncCyberpunkArchitectureFx(): void {
+    if (this.biome !== 'cyberpunk') return;
+    if (!this.effectsOn) {
+      this.cyberpunkArchitectureFx?.setEnabled(false);
+      return;
+    }
+    if (!this.cyberpunkArchitectureFx && this.cyberpunkArchitecturePlacements.length) {
+      this.cyberpunkArchitectureFx = buildCyberpunkArchitectureFx(
+        this.scene,
+        this.cyberpunkArchitecturePlacements,
+      );
+    }
+    this.cyberpunkArchitectureFx?.setEnabled(true);
+  }
+
+  private configureCyberpunkArchitectureFx(
+    placements: readonly CyberpunkArchitecturePlacement[],
+  ): void {
+    this.disposeCyberpunkArchitectureFx();
+    if (this.biome !== 'cyberpunk') return;
+    this.cyberpunkArchitecturePlacements = [...placements];
+    this.syncCyberpunkArchitectureFx();
   }
 
   /**
@@ -1995,8 +2171,13 @@ export class World3dService {
     this.attachmentFogBounds.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
+    this.disposeLavaScenery();
+    this.disposeSnowScenery();
+    this.lavaSurfaces = [];
     this.disposeDesertScenery();
     this.disposeDesertDuel();
+    this.disposeCyberpunkTraffic();
+    this.disposeCyberpunkArchitectureFx();
     this.resetJapanState();
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
@@ -2060,7 +2241,7 @@ export class World3dService {
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
 
-    this.charController = new CharacterController(this.assets, this.sx, this.sz);
+    this.charController = this.createCharacterController();
     this.charController.bindInput();
 
     // Click-to-move: right click or tap (dragging does not move)
@@ -2152,7 +2333,7 @@ export class World3dService {
       else if (this.biome === 'space') this.starryVoid(m);
       else if (zombie)
         this.sand(m, style.water, false); // real grass texture, darkened
-      else if (cyber) this.neon(m, style.water, CYBER_NEON.waterGlow, 0.18);
+      else if (cyber) this.neon(m, style.water, CYBER_NEON.waterGlow, 0.32);
       else if (tinted) this.sand(m, style.water, true);
       shadowed(m);
       this.scene.add(m);
@@ -2169,6 +2350,8 @@ export class World3dService {
       tick();
     }
 
+    // Only static placed models reserve snow decoration space; actors and scene containers do not.
+    const snowStructures: THREE.Object3D[] = [];
     const volcanoTops: {
       x: number;
       y: number;
@@ -2215,6 +2398,7 @@ export class World3dService {
         }
       }
       this.scene.add(m);
+      if (snow) snowStructures.push(m);
       tick();
     }
 
@@ -2225,7 +2409,7 @@ export class World3dService {
       m.rotation.y = t.rotY;
       // Zombie: light trail over the dark ground (the trail is the darker part of the road tile).
       if (zombie) trailRoad(m, style.sand, style.road, true, true);
-      else if (tinted) trailRoad(m, style.sand, style.road);
+      else if (tinted) trailRoad(m, style.sand, style.road, false, false, cyber ? 0.4 : 0);
       shadowed(m);
       this.scene.add(m);
       this.groupAdd(this.groupKey(t.group ?? '__start'), m);
@@ -2251,6 +2435,7 @@ export class World3dService {
       this.neonObjs.push(...sky.objs);
       for (const m of this.neonGlow) m.visible = this.effectsOn;
       for (const c of this.skylineClouds) c.visible = this.effectsOn;
+      this.configureCyberpunkTraffic(layout);
     }
 
     // Street pieces laid over the field (zombie): the junk and barricades stand on them.
@@ -2263,6 +2448,7 @@ export class World3dService {
       this.scene.add(m);
     }
 
+    const architecturePlacements: CyberpunkArchitecturePlacement[] = [];
     const solid = async (
       q: number,
       r: number,
@@ -2272,23 +2458,27 @@ export class World3dService {
       rot: number,
       rad = this.sx * 0.42,
       scale = 1,
-    ): Promise<void> => {
+    ): Promise<THREE.Group> => {
       const [x, z] = this.ax(q, r, ox, oz);
       const m = await this.loadModel(model);
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
       fitDesertBuilding(m, model);
+      fitLavaBuilding(m, model);
+      fitSnowBuilding(m, model, this.tileTop);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
       shadowed(m);
       this.scene.add(m);
       this.colliders.push({ x, z, r: rad });
+      if (snow) snowStructures.push(m);
+      return m;
     };
 
     const castleScale = layout.castle.s ?? 1.3;
-    await solid(
+    const castleObject = await solid(
       layout.castle.q,
       layout.castle.r,
       layout.castle.ox,
@@ -2298,6 +2488,7 @@ export class World3dService {
       this.sx * 1.1 * castleScale,
       castleScale,
     );
+    if (cyber) architecturePlacements.push({ model: layout.castle.model, object: castleObject });
     const [ccx, ccz] = this.ax(layout.castle.q, layout.castle.r);
     this.castleXZ = { x: ccx, z: ccz };
     tick();
@@ -2324,8 +2515,14 @@ export class World3dService {
       this.fitCyber(g, m.model);
       this.fitCemetery(g, m.model);
       fitDesertBuilding(g, m.model);
+      fitLavaBuilding(g, m.model);
+      fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
+      if (snow) snowStructures.push(g);
+      if (cyber && m.model !== CYBER.market) {
+        architecturePlacements.push({ model: m.model, object: g });
+      }
       if (!m.moduleId.startsWith('__flag')) {
         this.colliders.push({ x, z, r: this.sx * 0.42 });
         // Market and Biblioteca live in the start stretch: never fogged
@@ -2355,6 +2552,8 @@ export class World3dService {
       tick();
     }
 
+    if (cyber) this.configureCyberpunkArchitectureFx(architecturePlacements);
+
     for (const x of layout.attachments) {
       const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
       // Space: characters hand the annexes, so their spot only gets scenery (no chest, no emoji)
@@ -2378,6 +2577,8 @@ export class World3dService {
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
       fitDesertBuilding(g, x.model);
+      fitLavaBuilding(g, x.model);
+      fitSnowBuilding(g, x.model, this.tileTop);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
@@ -2385,6 +2586,7 @@ export class World3dService {
       this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
+      if (snow) snowStructures.push(g);
       g.traverse(o => {
         if (o.name.toLowerCase().includes('fan')) this.spinners.push(o);
       });
@@ -2398,9 +2600,10 @@ export class World3dService {
         }),
       );
       spr.scale.set(0.55, 0.55, 1);
-      const iconY = isDesertBuilding(x.model)
-        ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
-        : 1.6;
+      const iconY =
+        isDesertBuilding(x.model) || isLavaBuilding(x.model) || isSnowBuilding(x.model)
+          ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
+          : 1.6;
       spr.position.set(px, iconY, pz);
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
@@ -2451,6 +2654,7 @@ export class World3dService {
       if (isZombieCharacter(d.model)) await this.rootZombie(g, d.model, d.rotY, d.wander);
       else if (d.model === ZOMBIE_CAMPFIRE || d.model === ZOMBIE_WRECK_FIRE)
         this.registerCampfire(g);
+      if (snow) snowStructures.push(g);
     }
 
     // Portals to the unit's zones (HU-58), open until the page passes the student's progress
@@ -2561,6 +2765,7 @@ export class World3dService {
       const smokeTex = this.textures.fogTexture();
       this.initVolcanoSystem(volcanoTops, smokeTex);
       this.startEmbers((layout.boundR ?? 14) * this.sx);
+      this.initLavaScenery();
     }
 
     // Space: twinkling starfield + planets slowly spinning around the board
@@ -2609,6 +2814,9 @@ export class World3dService {
 
     await this.charController.loadAnimations();
     await this.charController.setAvatar(avatar, this.scene);
+
+    // Reserve skating space only after the structures have their actual world-space bounds.
+    if (this.biome === 'snow') this.initSnowScenery(snowStructures);
 
     // Safe spawn outside colliders
     const free = (wx: number, wz: number): boolean =>
@@ -2744,6 +2952,8 @@ export class World3dService {
           if (
             this.effectsOn &&
             (this.biome === 'desert' ||
+              (this.biome === 'lava' && this.lavaScenery !== null) ||
+              (this.biome === 'snow' && this.snowScenery !== null) ||
               (this.biome === 'meadow' && this.currentTheme === 'tabletop'))
           ) {
             return;
@@ -2805,6 +3015,14 @@ export class World3dService {
       }
       this.camController.snapTo(char);
     }
+    return true;
+  }
+
+  /** Locate any map node, including locked ones, without changing access or progress. */
+  focusNode(nodeId: string): boolean {
+    const point = this.nodeRingPoint(nodeId);
+    if (!point || this.isDestroyed || !this.camController) return false;
+    this.camController.focusOn(point, { duration: this.reducedMotion ? 0 : 0.45, hold: 2 });
     return true;
   }
 
@@ -3592,6 +3810,8 @@ export class World3dService {
         this.updateDesertDuel(t, dt);
         this.updateDesertScenery(dt);
       }
+      if (this.biome === 'lava' && this.effectsOn) this.lavaScenery?.update(dt, this.reducedMotion);
+      if (this.biome === 'snow' && this.effectsOn) this.snowScenery?.update(dt, this.reducedMotion);
       // Storm sky: the clouds drift (still with the effects off or reduced motion)
       if (this.stormSkyTime && this.effectsOn && !this.reducedMotion) this.stormSkyTime.value = t;
 
@@ -3656,6 +3876,7 @@ export class World3dService {
         for (const m of this.neonGlow) m.opacity = 0.14 + Math.sin(t * 2.4) * 0.05;
         driftClouds(this.skylineClouds, t);
       }
+      this.advanceCyberpunkTraffic(dt);
       if (this.effectsOn) {
         for (const p of this.volcanoSmoke) {
           const nearV = this.volcanoes.find(v => Math.hypot(v.x - p.bx, v.z - p.bz) < 1.2);
@@ -4452,6 +4673,10 @@ export class World3dService {
   /** Shared room style for theme changes and immersive-biome FX resets. */
   private applyRoomLighting(theme: EnvironmentTheme): void {
     const arcade = theme === 'arcade';
+    if (this.renderer) {
+      this.renderer.toneMapping = THREE.NoToneMapping;
+      this.renderer.toneMappingExposure = 1;
+    }
     this.scene.background =
       (arcade ? this.arcadeBg : this.tabletopBg) ?? new THREE.Color(arcade ? 0x0f0b1a : 0x231610);
     this.scene.fog = new THREE.Fog(
@@ -6018,8 +6243,13 @@ export class World3dService {
     this.camController = null;
 
     // Remove independently owned backdrop resources before traversing shared scene assets.
+    this.disposeSnowScenery();
+    this.disposeLavaScenery();
+    this.lavaSurfaces = [];
     this.disposeDesertScenery();
     this.disposeDesertDuel();
+    this.disposeCyberpunkTraffic();
+    this.disposeCyberpunkArchitectureFx();
 
     // Dispose of all the Three.js scene resources
     this.scene.traverse(obj => {
@@ -6174,6 +6404,226 @@ export class World3dService {
       this.guideIndicator = null;
     }
     this.guideTarget = null;
+  }
+
+  /** Winter decorations reserve the bounds of explicitly placed static models, never actors. */
+  private initSnowScenery(structures: readonly THREE.Object3D[] = []): void {
+    this.disposeSnowScenery();
+    if (this.biome !== 'snow') return;
+    const { cx, cz, radius } = this.islandBounds();
+    const obstacles = structures
+      .map(object => new THREE.Box3().setFromObject(object))
+      .filter(box => !box.isEmpty());
+    try {
+      this.snowScenery = buildSnowScenery(cx, cz, radius, obstacles);
+      this.scene.add(this.snowScenery.group);
+    } catch (error) {
+      this.disposeSnowScenery();
+      this.logger.error('Failed to build snow surroundings', error);
+    }
+    this.applySnowEffectsState(this.effectsOn);
+  }
+
+  private applySnowEffectsState(on: boolean): void {
+    if (this.biome !== 'snow') return;
+    // Keep the room as a fallback before initialization and after a cosmetic construction failure.
+    const active = on && this.snowScenery !== null;
+    this.setSnowCameraRange(active);
+    if (this.environmentGroup) this.environmentGroup.visible = !active;
+    if (this.snowScenery) this.snowScenery.group.visible = active;
+    if (!active) {
+      this.applyRoomLighting(this.currentTheme);
+      return;
+    }
+    const { radius } = this.islandBounds();
+    this.scene.background = new THREE.Color(SNOW_NIGHT.sky);
+    this.scene.fog = new THREE.Fog(
+      SNOW_NIGHT.haze,
+      Math.max(45, radius + 15),
+      Math.max(190, radius + 155),
+    );
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(0xb6d6ff);
+      this.hemiLight.groundColor.setHex(0x536b8d);
+      this.hemiLight.intensity = 1.3;
+    }
+    if (this.dirLight) {
+      this.dirLight.color.setHex(0xc5d9ff);
+      this.dirLight.intensity = 1.5;
+    }
+    if (this.accentLight1) {
+      this.accentLight1.color.setHex(0xffc878);
+      this.accentLight1.intensity = 1.4;
+      this.accentLight1.visible = true;
+    }
+    if (this.accentLight2) this.accentLight2.visible = false;
+  }
+
+  private disposeSnowScenery(): void {
+    this.setSnowCameraRange(false);
+    this.snowScenery?.dispose();
+    this.snowScenery = null;
+  }
+
+  private setSnowCameraRange(on: boolean): void {
+    const camera = this.camController?.camera;
+    if (on && camera && this.snowScenery) {
+      this.snowCameraFar ??= camera.far;
+      const far = Math.max(this.snowCameraFar, this.snowScenery.cameraFar);
+      if (camera.far !== far) {
+        camera.far = far;
+        camera.updateProjectionMatrix();
+      }
+    } else if (this.snowCameraFar !== null) {
+      if (camera) {
+        camera.far = this.snowCameraFar;
+        camera.updateProjectionMatrix();
+      }
+      this.snowCameraFar = null;
+    }
+  }
+
+  /** Volcanic surroundings leave the playable graph, structures and movement colliders unchanged. */
+  private initLavaScenery(): void {
+    this.disposeLavaScenery();
+    const layout = this.layout;
+    if (!layout || this.biome !== 'lava') return;
+    const unique = (tiles: readonly TileRef[]): { x: number; z: number }[] => {
+      const seen = new Set<string>();
+      return tiles
+        .filter(tile => {
+          const key = `${tile.q},${tile.r}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .map(tile => {
+          const [x, z] = this.ax(tile.q, tile.r);
+          return { x, z };
+        });
+    };
+    const land = unique([
+      ...layout.tiles,
+      ...layout.roads,
+      ...layout.islets,
+      ...layout.ridge,
+      ...layout.waters,
+    ]);
+    const occupied = new Set(
+      [...layout.tiles, ...layout.roads, ...layout.islets, ...layout.ridge, ...layout.waters].map(
+        t => `${t.q},${t.r}`,
+      ),
+    );
+    const spills: { x: number; z: number; angle: number; top: number; width: number }[] = [];
+    for (const tile of layout.waters) {
+      if (spills.length >= 18) break;
+      if ((tile.q * 7 + tile.r * 11) % 5 !== 0) continue;
+      for (const [dq, dr] of [
+        [1, 0],
+        [0, 1],
+        [-1, 1],
+        [-1, 0],
+        [0, -1],
+        [1, -1],
+      ]) {
+        if (occupied.has(`${tile.q + dq},${tile.r + dr}`)) continue;
+        const [x, z] = this.ax(tile.q, tile.r);
+        const [nx, nz] = this.ax(tile.q + dq, tile.r + dr);
+        const angle = Math.atan2(nx - x, nz - z);
+        spills.push({
+          x: (x + nx) / 2,
+          z: (z + nz) / 2,
+          angle,
+          top: this.tileTop - 0.15,
+          width: this.sx * 0.48,
+        });
+        break;
+      }
+    }
+    try {
+      this.lavaScenery = buildLavaScenery({
+        ...this.islandBounds(),
+        tileSize: this.sx,
+        land,
+        spills,
+        footprint: land,
+      });
+      this.scene.add(this.lavaScenery.group, this.lavaScenery.glow);
+    } catch (error) {
+      // Scenery is cosmetic: an allocation failure must not prevent the playable world loading.
+      this.disposeLavaScenery();
+      this.logger.warn('Could not build the volcanic landscape; keeping the tabletop', error);
+    }
+    this.applyLavaEffectsState(this.effectsOn);
+  }
+
+  private applyLavaEffectsState(on: boolean): void {
+    if (this.biome !== 'lava') return;
+    // The table remains available before scenery is ready, or after a failed cosmetic build.
+    const active = on && this.lavaScenery !== null;
+    if (this.environmentGroup) this.environmentGroup.visible = !active;
+    if (this.lavaScenery) {
+      this.lavaScenery.group.visible = active;
+      // Keep the light outside the hidden scenery subtree to avoid shader variants on every toggle.
+      this.lavaScenery.glow.intensity = active ? 35 : 0;
+    }
+    this.setLavaCameraRange(active);
+    for (const entry of this.lavaSurfaces) {
+      entry.mesh.material = active && this.lavaScenery ? this.lavaScenery.surface : entry.material;
+    }
+    if (active) {
+      const { radius } = this.islandBounds();
+      this.scene.background = this.lavaScenery?.sky ?? new THREE.Color(LAVA_ATMOSPHERE.sky);
+      this.scene.fog = new THREE.Fog(
+        LAVA_ATMOSPHERE.haze,
+        Math.max(55, radius * 1.4),
+        Math.max(210, radius * 4 + 120),
+      );
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xd0bfd1);
+        this.hemiLight.groundColor.setHex(0xb74b28);
+        this.hemiLight.intensity = 1.65;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0xffc5a1);
+        this.dirLight.intensity = 1.9;
+      }
+      if (this.accentLight1) this.accentLight1.intensity = 0;
+      if (this.accentLight2) this.accentLight2.intensity = 0;
+    } else {
+      this.applyRoomLighting(this.currentTheme);
+      // Preserve the original volcanic tabletop tint.
+      this.scene.fog?.color.setHex(BIOME_STYLE.lava.sky);
+      this.hemiLight?.groundColor.setHex(BIOME_STYLE.lava.hemiGround);
+    }
+  }
+
+  private disposeLavaScenery(): void {
+    this.setLavaCameraRange(false);
+    // Restore borrowed materials before releasing the landscape's shared shader.
+    for (const entry of this.lavaSurfaces) entry.mesh.material = entry.material;
+    if (this.scene.background === this.lavaScenery?.sky) this.applyRoomLighting(this.currentTheme);
+    this.lavaScenery?.dispose();
+    this.lavaScenery = null;
+  }
+
+  /** Preserve custom camera projections across repeated FX toggles, theme changes and teardown. */
+  private setLavaCameraRange(on: boolean): void {
+    const camera = this.camController?.camera;
+    if (on && camera && this.lavaScenery) {
+      this.lavaCameraFar ??= camera.far;
+      const far = Math.max(this.lavaCameraFar, this.lavaScenery.cameraFar);
+      if (camera.far !== far) {
+        camera.far = far;
+        camera.updateProjectionMatrix();
+      }
+    } else if (this.lavaCameraFar !== null) {
+      if (camera) {
+        camera.far = this.lavaCameraFar;
+        camera.updateProjectionMatrix();
+      }
+      this.lavaCameraFar = null;
+    }
   }
 
   /**

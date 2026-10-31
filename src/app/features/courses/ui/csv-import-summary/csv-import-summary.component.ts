@@ -15,6 +15,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { CsvImportResult } from '../../data-access/csv-import.models';
+import { csvRowErrorKey } from '../../data-access/csv-row-error';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 interface SummaryMetric {
@@ -94,7 +95,7 @@ interface SummaryMetric {
               @for (error of skippedRows(); track $index) {
                 <li>
                   <strong>{{ 'courses.csvSummary.row' | t: { row: error.rowNumber } }}</strong>
-                  : {{ error.message }}
+                  : {{ rowErrorKey(error) | t }}
                 </li>
               }
             </ol>
@@ -201,6 +202,8 @@ export class CsvImportSummaryComponent {
    * rather than only the rejected ones, because duplicates are skipped rows too.
    */
   readonly skippedRows = computed(() => this.result().errors);
+  /** The translated reason of a skipped row; the backend text is never shown. */
+  protected readonly rowErrorKey = csvRowErrorKey;
 
   readonly hasWarnings = computed(
     () => this.result().duplicateCount > 0 || this.result().rejectedCount > 0,

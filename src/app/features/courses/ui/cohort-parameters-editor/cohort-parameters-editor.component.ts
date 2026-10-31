@@ -7,6 +7,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -17,7 +18,6 @@ import {
   GenericBadge,
   GenericCallout,
   GenericDrawer,
-  GenericEmptyState,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -27,6 +27,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ParameterValueComponent } from '../../../admin/slices/01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import {
   ParameterValueDraft,
@@ -54,7 +55,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
     GenericBadge,
     GenericCallout,
     GenericDrawer,
-    GenericEmptyState,
+    ErrorStateComponent,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -84,15 +85,12 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
           <span>{{ 'courses.parameters.loading' | t }}</span>
         </div>
       } @else if (error()) {
-        <generic-empty-state
-          role="status"
+        <app-error-state
           [title]="'courses.parameters.errorTitle' | t"
           [description]="error()!"
-        >
-          <generic-button action variant="secondary" size="sm" (click)="retryRequested.emit()">
-            {{ 'courses.parameters.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
+          [retryLabel]="'courses.parameters.retry' | t"
+          (retry)="retryRequested.emit()"
+        />
       } @else if (configuration(); as current) {
         <generic-table
           [columns]="columns()"
@@ -234,9 +232,14 @@ export class CohortParametersEditorComponent {
 
   readonly configuration = input<CohortParametersConfiguration>();
   readonly loading = input(false);
+  /** Why the parameters could not be loaded: replaces the table. */
   readonly error = input<string | null>(null);
+  /** Why the last save or restore failed: shown in the drawer, the table and draft stay. */
+  readonly mutationError = input<string | null>(null);
   readonly readOnly = input(false);
   readonly saving = input(false);
+  /** Incremented by the page after a successful save or restore so this drawer can close. */
+  readonly mutationSuccessVersion = input(0);
   readonly saveRequested = output<CohortParametersPatchRequest>();
   readonly restoreRequested = output<string>();
   readonly retryRequested = output<void>();
@@ -244,7 +247,7 @@ export class CohortParametersEditorComponent {
   readonly keys = COURSE_PARAMETER_KEYS;
   readonly metadata = COURSE_PARAMETER_METADATA;
   readonly selectedKey = signal<string | null>(null);
-  readonly saveError = signal('');
+  readonly saveError = linkedSignal(() => this.mutationError() ?? '');
   private readonly showDraftErrors = signal(false);
   private readonly editSource = computed<ParameterValueSource>(() => {
     const key = this.selectedKey();
@@ -291,7 +294,14 @@ export class CohortParametersEditorComponent {
       this.configuration();
       this.selectedKey();
       this.showDraftErrors.set(false);
-      this.saveError.set('');
+    });
+    // Another parameter starts clean; a reload after a stale revision keeps its explanation.
+    effect(() => {
+      this.selectedKey();
+      untracked(() => this.saveError.set(''));
+    });
+    effect(() => {
+      if (this.mutationSuccessVersion() > 0) this.selectedKey.set(null);
     });
   }
 

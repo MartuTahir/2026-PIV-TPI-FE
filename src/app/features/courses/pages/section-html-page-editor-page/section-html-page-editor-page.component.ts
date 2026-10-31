@@ -27,10 +27,10 @@ import {
   GenericSpinner,
   GenericTitle,
   ThemeService,
-  ToastService,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
@@ -51,7 +51,11 @@ import {
   removalCount,
   sanitizeHtmlPage,
 } from '../../data-access/html-page';
-import { errorDetail, errorStatus } from '../../data-access/http-error.utils';
+import {
+  courseCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../data-access/http-error.utils';
 import { SectionsService } from '../../data-access/sections.service';
 
 /**
@@ -67,7 +71,8 @@ function workspaceHeightPx(): number {
  * the section description (with its source code view), sees it as the students will while typing,
  * and saves it as an extra of the section, never a roadmap node. With `contentId` it edits a saved
  * page: its code comes already loaded, and saving replaces it with the new version in the same
- * section. No JavaScript: see `html-page.ts`.
+ * section. Without `sectionId` the page belongs to the course itself, as the materials of a unit
+ * that exists only in its roadmap. No JavaScript: see `html-page.ts`.
  */
 @Component({
   selector: 'app-section-html-page-editor-page',
@@ -107,6 +112,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   private readonly theme = inject(ThemeService);
 
   readonly sectionId = input<string>();
+  readonly cohortId = input<string>();
   /** The saved page to edit; absent for a new one. */
   readonly contentId = input<string>();
   /** The page the professor came from, to go back to it. */
@@ -123,14 +129,20 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
+  /** Course the page is saved in: its section's, or the route's when it has no section. */
+  private readonly courseCohortId = computed(() =>
+    this.sectionId() ? this.section()?.courseCohortId : this.cohortId(),
+  );
   readonly canWrite = this.facade.canWrite;
   readonly backUrl = computed(() => safeReturnUrl(this.returnUrl() ?? null));
   readonly editing = computed(() => !!this.contentId());
 
-  /** The section's materials, only to find the title of the page being edited. */
-  private readonly sectionContents = this.contents.listSectionContents(
-    () => (this.editing() ? this.section()?.courseCohortId : undefined),
+  /** The materials where the page lives, only to find the title of the page being edited. */
+  private readonly sectionContents = this.contents.listContents(
+    () => (this.editing() ? this.courseCohortId() : undefined),
     () => this.section()?.id,
+    undefined,
+    { quiet: true },
   );
   private readonly editedContent = computed(() => {
     const id = this.contentId();
@@ -207,7 +219,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   readonly canSave = computed(
     () =>
       this.canWrite() &&
-      !!this.section() &&
+      !!this.courseCohortId() &&
       !this.saving() &&
       !this.isEmpty() &&
       !this.tooLarge() &&
@@ -336,19 +348,19 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
 
   save(): void {
     this.triedToSave.set(true);
-    const section = this.section();
-    if (!section || !this.canSave() || this.titleError()) return;
+    const cohortId = this.courseCohortId();
+    const sectionId = this.sectionId();
+    if (!cohortId || !this.canSave() || this.titleError()) return;
     this.saving.set(true);
     this.saveError.set('');
     const title = this.title().trim();
     const previous = this.editing() ? this.contentId() : undefined;
     const done = (previousRemoved: boolean): void => {
-      this.toast.show(
+      this.toast.success(
         this.i18n.t(previous ? 'courses.htmlPage.updated' : 'courses.htmlPage.saved'),
-        { tone: 'success' },
       );
       if (!previousRemoved) {
-        this.toast.show(this.i18n.t('courses.htmlPage.previousNotRemoved'), { tone: 'warning' });
+        this.toast.warning(this.i18n.t('courses.htmlPage.previousNotRemoved'));
       }
       this.leaveAllowed = true;
       void this.router.navigateByUrl(this.exitUrl());
@@ -356,13 +368,13 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     const fail = (error: unknown): void => this.saveError.set(this.saveErrorMessage(error));
     if (previous) {
       this.pages
-        .replace(section.courseCohortId, section.id, previous, title, this.html())
+        .replace(cohortId, sectionId, previous, title, this.html())
         .pipe(finalize(() => this.saving.set(false)))
         .subscribe({ next: result => done(result.previousRemoved), error: fail });
       return;
     }
     this.pages
-      .publish(section.courseCohortId, section.id, title, this.html())
+      .publish(cohortId, sectionId, title, this.html())
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({ next: () => done(true), error: fail });
   }
@@ -379,28 +391,31 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
       }
       return reason;
     }
+    // Picked by code and status only: the backend detail is English and never shown.
+    const specific = courseCodeMessage(error, this.i18n);
+    if (specific) return specific;
     const status = errorStatus(error);
     if (status === 403) return this.i18n.t('courses.htmlPage.errors.forbidden');
-    if (status === 400 || status === 415) {
-      const detail = errorDetail(error, '');
-      // Courses lists the file types it accepts when HTML is not among them yet.
-      if (status === 415 || /allowed types|content.?type/i.test(detail)) {
-        return this.i18n.t('courses.htmlPage.errors.typeNotAllowed');
-      }
-      return detail || this.i18n.t('courses.htmlPage.errors.rejected');
-    }
-    return errorDetail(error, this.i18n.t('courses.htmlPage.errors.generic'));
+    if (status === 415) return this.i18n.t('courses.htmlPage.errors.typeNotAllowed');
+    if (status === 400) return this.i18n.t('courses.htmlPage.errors.rejected');
+    return userErrorMessage(error, this.i18n, this.i18n.t('courses.htmlPage.errors.generic'));
   }
 
   cancel(): void {
     void this.router.navigateByUrl(this.exitUrl());
   }
 
+  /** Reads the page being edited again after a failed load. */
+  reloadPage(): void {
+    this.sectionContents.reload();
+    this.savedSource.reload();
+  }
+
   /** Back to where the professor came from, or to the course content. */
   private exitUrl(): string {
     const back = this.backUrl();
     if (back) return back;
-    const cohortId = this.section()?.courseCohortId ?? this.facade.cohort()?.id;
+    const cohortId = this.courseCohortId() ?? this.facade.cohort()?.id;
     return cohortId ? `/courses/${cohortId}/general` : '/courses';
   }
 

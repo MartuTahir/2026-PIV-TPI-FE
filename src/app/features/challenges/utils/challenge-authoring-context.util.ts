@@ -15,6 +15,13 @@ export interface ChallengeAuthoringContext {
   readonly returnUrl?: string;
   /** Roadmap unit whose new challenge node waits for this challenge: created back on the course. */
   readonly nodeUnitId?: string;
+  /** Reusable Motor challenge title, optionally inherited from the roadmap node name. */
+  readonly title?: string;
+  /**
+   * Whether the roadmap node lets this challenge use the AI. Absent when the flow did not start from a
+   * node: the course's own AI setting then decides.
+   */
+  readonly usesAi?: boolean;
   /** Programming language chosen when the challenge was created; absent means the default (Java). */
   readonly language?: string;
 }
@@ -50,7 +57,9 @@ export function readChallengeAuthoringContext(
   const courseCohortId = readUuid(params, 'courseCohortId');
   const sectionId = readUuid(params, 'sectionId');
   const nodeUnitId = params.get('nodeUnitId')?.trim() ?? '';
+  const title = params.get('title')?.trim() ?? '';
   const language = params.get('language')?.trim().toUpperCase() ?? '';
+  const usesAi = params.get('usesAi')?.trim();
   let returnUrl = safeReturnUrl(params.get('returnUrl'));
   if (returnUrl) {
     try {
@@ -66,6 +75,8 @@ export function readChallengeAuthoringContext(
     ...(sectionId ? { sectionId } : {}),
     ...(returnUrl ? { returnUrl } : {}),
     ...(ID_PATTERN.test(nodeUnitId) ? { nodeUnitId } : {}),
+    ...(title.length > 0 && title.length <= 100 ? { title } : {}),
+    ...(usesAi === 'true' || usesAi === 'false' ? { usesAi: usesAi === 'true' } : {}),
     ...(LANGUAGE_PATTERN.test(language) ? { language } : {}),
   };
 }

@@ -96,6 +96,11 @@
   font-style: italic;
 }
 
+.legend-note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
 .legend-hidden {
   font-style: italic;
 }
@@ -722,4 +727,23 @@
 
 .side-rule p {
   margin: 0;
+}
+
+/* Dialog for a node other nodes depend on: who depends on it, then the three ways out. */
+.delete-dependents {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-4);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* On a phone the three buttons drop to a new line instead of leaving the dialog. */
+@media (width <= 40rem) {
+  .modal-actions {
+    flex-wrap: wrap;
+  }
 }

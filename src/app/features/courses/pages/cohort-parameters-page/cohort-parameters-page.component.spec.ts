@@ -6,6 +6,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import {
@@ -61,6 +62,7 @@ describe('CohortParametersPageComponent', () => {
   let component: CohortParametersPageComponent;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let successToast: ReturnType<typeof vi.fn>;
 
   const cohort: CourseCohortDetail = {
     id: 'cohort-1',
@@ -122,11 +124,13 @@ describe('CohortParametersPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    successToast = vi.fn();
     await TestBed.configureTestingModule({
       imports: [CohortParametersPageComponent],
       providers: [
         provideSpanishI18n(),
         CohortContextFacade,
+        { provide: ToastService, useValue: { success: successToast } },
         { provide: CoursesService, useValue: service },
       ],
     }).compileComponents();
@@ -157,19 +161,21 @@ describe('CohortParametersPageComponent', () => {
     expect(editor()).toBeNull();
   });
 
-  it('saves an override with the current revision and reloads the resource', () => {
+  it('saves an override without reloading the table and announces success', () => {
     service.patchCohortParameters.mockReturnValueOnce(of(saved));
 
     component.saveParameters(payload);
 
     expect(service.patchCohortParameters).toHaveBeenCalledWith('cohort-1', 3, payload);
     expect(component.parametersConfiguration()).toEqual(saved);
-    expect(service.reload).toHaveBeenCalled();
+    expect(service.reload).not.toHaveBeenCalled();
+    expect(component.mutationSuccessVersion()).toBe(1);
+    expect(successToast).toHaveBeenCalledWith(es.t('courses.parameters.saveSuccessToast'));
     expect(component.isSavingParameters()).toBe(false);
     expect(component.parametersError()).toBeNull();
   });
 
-  it('restores a parameter to its default and reloads the resource', () => {
+  it('restores a parameter to its default without reloading the resource', () => {
     const restored: CohortParametersConfiguration = { ...saved, revision: 5, parameters: {} };
     service.restoreCohortParameter.mockReturnValueOnce(of(restored));
 
@@ -177,7 +183,8 @@ describe('CohortParametersPageComponent', () => {
 
     expect(service.restoreCohortParameter).toHaveBeenCalledWith('cohort-1', 'PAR-03', 3);
     expect(component.parametersConfiguration()).toEqual(restored);
-    expect(service.reload).toHaveBeenCalled();
+    expect(service.reload).not.toHaveBeenCalled();
+    expect(successToast).toHaveBeenCalledWith(es.t('courses.parameters.restoreSuccessToast'));
   });
 
   it('wires the editor outputs to the save, restore and retry actions', () => {
@@ -190,7 +197,7 @@ describe('CohortParametersPageComponent', () => {
 
     expect(service.patchCohortParameters).toHaveBeenCalledTimes(1);
     expect(service.restoreCohortParameter).toHaveBeenCalledTimes(1);
-    expect(service.reload).toHaveBeenCalledTimes(3);
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('ignores a second request while one is still saving', () => {
@@ -232,7 +239,7 @@ describe('CohortParametersPageComponent', () => {
     ];
     for (const [status, key] of cases) {
       failSaveWith(status);
-      expect(component.parametersError()).toBe(es.t(`courses.parameters.errors.${key}`));
+      expect(component.parametersMutationError()).toBe(es.t(`courses.parameters.errors.${key}`));
       expect(component.isSavingParameters()).toBe(false);
     }
     expect(service.reload).not.toHaveBeenCalled();
@@ -240,13 +247,15 @@ describe('CohortParametersPageComponent', () => {
 
   it('reads the configuration again when the revision is stale', () => {
     failSaveWith(409);
-    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.conflict'));
+    expect(component.parametersMutationError()).toBe(es.t('courses.parameters.errors.conflict'));
 
     service.restoreCohortParameter.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 428 })),
     );
     component.restoreParameter('PAR-03');
-    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.revisionRequired'));
+    expect(component.parametersMutationError()).toBe(
+      es.t('courses.parameters.errors.revisionRequired'),
+    );
 
     expect(service.reload).toHaveBeenCalledTimes(2);
   });
@@ -257,7 +266,7 @@ describe('CohortParametersPageComponent', () => {
 
     component.saveParameters(payload);
 
-    expect(component.parametersError()).toBeNull();
+    expect(component.parametersMutationError()).toBeNull();
   });
 
   it('explains a failed load and falls back to a generic message', () => {
@@ -268,7 +277,7 @@ describe('CohortParametersPageComponent', () => {
     expect(component.parametersError()).toBe(es.t('courses.parameters.errors.forbidden'));
 
     service.error.set(new Error('offline'));
-    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.generic'));
+    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.loadGeneric'));
   });
 
   it('shows the load error instead of breaking when the backend is unavailable', () => {

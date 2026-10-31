@@ -1,0 +1,45 @@
+@if (totalStudents() === 0) {
+  <generic-empty-state
+    [title]="'badges.stats.noStudentsTitle' | t"
+    [description]="'badges.stats.noStudentsDescription' | t"
+  />
+} @else {
+  <div class="stats-summary">
+    <generic-stat [label]="'badges.stats.awarded' | t" [value]="awarded().toString()" />
+    <generic-stat [label]="'badges.stats.neverEarned' | t" [value]="neverEarned().toString()" />
+    <generic-stat
+      [label]="'badges.stats.mostEarned' | t"
+      [value]="mostEarned() || ('badges.stats.none' | t)"
+    />
+  </div>
+
+  <ul class="stats-list">
+    @for (row of rows(); track row.badgeId) {
+      <li class="stats-row">
+        <div class="stats-name">
+          <generic-text>{{ row.name }}</generic-text>
+          @if (row.hidden) {
+            <generic-badge tone="neutral" size="sm">
+              {{ 'badges.catalog.hiddenTag' | t }}
+            </generic-badge>
+          }
+        </div>
+        <generic-progress
+          class="stats-bar"
+          [value]="row.earned"
+          [max]="row.total"
+          [ariaLabel]="row.name"
+          [valueText]="'badges.stats.earnedOf' | t: { earned: row.earned, total: row.total }"
+          [showPercent]="true"
+        />
+        <generic-text class="stats-count" [muted]="true">
+          {{
+            row.earned === 0
+              ? ('badges.stats.nobody' | t)
+              : ('badges.stats.earnedOf' | t: { earned: row.earned, total: row.total })
+          }}
+        </generic-text>
+      </li>
+    }
+  </ul>
+}

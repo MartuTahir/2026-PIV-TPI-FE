@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
@@ -47,7 +48,10 @@ function sectionProblem(overrides: Partial<ProblemDetails>): ApiError {
 }
 
 class FacadeStub {
-  readonly cohort = signal<{ id: string } | null>({ id: 'cohort-1' });
+  readonly cohort = signal<{ id: string; courseBaseName: string } | null>({
+    id: 'cohort-1',
+    courseBaseName: 'Programación IV',
+  });
   readonly canWrite = signal(true);
   readonly isStudent = signal(false);
 }
@@ -60,6 +64,7 @@ class SectionsServiceStub {
   getSectionById(): HttpResourceRef<SectionResponse | undefined> {
     return {
       value: this.value,
+      hasValue: () => this.value() !== undefined,
       isLoading: this.loading,
       error: this.error,
       reload: () => true,
@@ -69,6 +74,7 @@ class SectionsServiceStub {
   listCohortSections(): HttpResourceRef<{ content: SectionResponse[] }> {
     return {
       value: signal({ content: [SECTION] }),
+      hasValue: () => signal({ content: [SECTION] })() !== undefined,
       isLoading: signal(false),
       error: signal<unknown>(undefined),
       reload: () => true,
@@ -77,6 +83,19 @@ class SectionsServiceStub {
 
   createSection(): Observable<SectionResponse> {
     return of(SECTION);
+  }
+
+  getSectionSettings(): HttpResourceRef<
+    import('../../data-access/section.models').SectionSettingsResponse | undefined
+  > {
+    return {
+      value: signal(undefined),
+      isLoading: signal(false),
+      error: signal<unknown>(undefined),
+      reload: () => true,
+    } as unknown as HttpResourceRef<
+      import('../../data-access/section.models').SectionSettingsResponse | undefined
+    >;
   }
 }
 
@@ -114,7 +133,7 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(compiled.textContent).not.toContain('Orden');
     expect(compiled.textContent).not.toContain('Actividades activas');
     expect(compiled.textContent).not.toContain('Visibilidad');
-    expect(compiled.textContent).toContain('Añadir contenido');
+    expect(compiled.textContent).toContain('Añadir a la sección');
   });
 
   it('shows the visibility badge to the teaching staff', () => {
@@ -176,6 +195,23 @@ describe('CohortSectionDetailPageComponent', () => {
 
     component.openInRoadmap();
     expect(navigated).toEqual(['/roadmap/play', 'cohort-1', 'sec-1']);
+  });
+
+  it('attaches a repository in a side sheet over the section instead of another page', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+
+    component.openRepositoryBoard(SECTION);
+    fixture.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(compiled.querySelector('app-repository-selection-drawer generic-drawer')).toBeTruthy();
+
+    component.onRepositoryFinished();
+    fixture.detectChanges();
+
+    expect(component.repositorySection()).toBeNull();
+    expect(compiled.querySelector('app-repository-selection-drawer')).toBeNull();
   });
 
   it('explains a refused subsection with the text of the backend code', () => {

@@ -62,14 +62,56 @@ describe('AuditDiffComponent (S3-15)', () => {
     ]);
   });
 
-  it('creation_readsNewRecordBefore', () => {
+  it('creation_ofAPlainValue_showsOnlyItsInitialValue', () => {
     // GIVEN a parameter created in the catalogue (PARAMETER_DEFINITION_CREATED)
 
     // WHEN
     const element = render(null, 'dd/MM/yyyy');
 
-    // THEN: a value a record starts with is not a change
-    expect(cells(element)).toEqual([['— (nuevo registro)', 'dd/MM/yyyy']]);
+    // THEN: nothing existed before, so there is no "Antes" to repeat "nuevo registro" in
+    expect(headers(element)).toEqual(['Valor inicial']);
+    expect(cells(element)).toEqual([['dd/MM/yyyy']]);
+    expect(element.textContent).not.toContain('nuevo registro');
+    expect(element.textContent).not.toContain('Antes');
+  });
+
+  it('creation_saysItIsANewRecordInAMutedLineAboveTheTable', () => {
+    // GIVEN / WHEN
+    const element = render(null, { name: 'Intentos' });
+
+    // THEN: one short line, before the table, says what the values are
+    const note = element.querySelector('p');
+    expect(note?.textContent?.trim()).toBe(
+      'Registro nuevo: estos son los valores con los que se creó.',
+    );
+    expect(note?.compareDocumentPosition(element.querySelector('table') as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('update_hasNoNewRecordLine', () => {
+    // GIVEN / WHEN
+    const element = render({ a: 1 }, { a: 2 });
+
+    // THEN
+    expect(element.querySelector('p')).toBeNull();
+    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después']);
+  });
+
+  it('updateAddingAField_saysThatFieldHadNoPreviousValueInMutedText', () => {
+    // GIVEN an update where only one of the lines has a previous value
+    // WHEN
+    const element = render({ a: 1 }, { a: 2, b: 3 });
+
+    // THEN
+    expect(cells(element)).toEqual([
+      ['a', '1', '2, Cambió'],
+      ['b', 'Sin valor previo', '3, Cambió'],
+    ]);
+    // AND only that one is muted
+    const muted = element.querySelectorAll('.muted');
+    expect(muted.length).toBe(1);
+    expect(muted[0].textContent?.trim()).toBe('Sin valor previo');
   });
 
   it('definitionCreated_listsEveryFieldWithoutMarkingAnyAsChanged', () => {
@@ -89,13 +131,15 @@ describe('AuditDiffComponent (S3-15)', () => {
     // WHEN
     const element = render(null, created, 'Intentos por desafío');
 
-    // THEN
+    // THEN each field has one value, with no "Antes" column to repeat "nuevo registro" in
     const lines = cells(element);
+    expect(headers(element)).toEqual(['Campo', 'Valor inicial']);
     expect(lines.length).toBe(9);
+    expect(lines.every(line => line.length === 2)).toBe(true);
     expect(element.textContent).not.toContain('Cambió');
-    expect(lines.every(line => line[1] === '— (nuevo registro)')).toBe(true);
+    expect(element.textContent).not.toContain('nuevo registro');
     // A field the record starts without was never removed
-    expect(lines[2]).toEqual(['Descripción', '— (nuevo registro)', '—']);
+    expect(lines[2]).toEqual(['Descripción', '—']);
   });
 
   it('removedKey_readsRemovedAfter', () => {
@@ -127,7 +171,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     const element = render({}, { a: null });
 
     // THEN
-    expect(cells(element)).toEqual([['a', '—', '—, Cambió']]);
+    expect(cells(element)).toEqual([['a', 'Sin valor previo', '—, Cambió']]);
   });
 
   it('removedObject_listsEveryFieldAsRemovedAndChanged', () => {
@@ -193,7 +237,7 @@ describe('AuditDiffComponent (S3-15)', () => {
       'Valor inicial',
       'Estado',
     ]);
-    expect(lines.map(line => line[2])).toEqual([
+    expect(lines.map(line => line[1])).toEqual([
       'PAR-30',
       'Largo del apodo',
       'Usuarios y Autenticación',
@@ -214,8 +258,8 @@ describe('AuditDiffComponent (S3-15)', () => {
 
     // THEN
     expect(lines).toEqual([
-      ['brand_new_flag', '— (nuevo registro)', 'WEIRD_CODE'],
-      ['Estado', '— (nuevo registro)', 'ON_HOLD'],
+      ['brand_new_flag', 'WEIRD_CODE'],
+      ['Estado', 'ON_HOLD'],
     ]);
   });
 
@@ -243,9 +287,13 @@ describe('AuditDiffComponent (S3-15)', () => {
     await TestBed.inject(I18nPort).setLang('en');
     fixture.detectChanges();
 
+    expect(headers(element)).toEqual(['Field', 'Initial value']);
+    expect(element.querySelector('p')?.textContent?.trim()).toBe(
+      'New record: these are the values it was created with.',
+    );
     expect(cells(element)).toEqual([
-      ['Responsible area', '— (new record)', 'Users and Authentication'],
-      ['Allowed limits', '— (new record)', 'Minimum: 3'],
+      ['Responsible area', 'Users and Authentication'],
+      ['Allowed limits', 'Minimum: 3'],
     ]);
   });
 

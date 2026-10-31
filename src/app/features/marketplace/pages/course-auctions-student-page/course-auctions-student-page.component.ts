@@ -1,3 +1,4 @@
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,11 +10,11 @@ import {
   signal,
 } from '@angular/core';
 import {
+  GenericItemIcon,
   GenericButton,
-  GenericCallout,
   GenericEmptyState,
   GenericIcon,
-  GenericInput,
+  GenericSearchField,
   GenericPagination,
   GenericRadioGroup,
   GenericRadioOption,
@@ -23,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -90,14 +92,15 @@ function writeViewPref(view: ViewMode): void {
   selector: 'app-course-auctions-student-page',
   host: { 'data-market-viewport': '' },
   imports: [
+    GenericItemIcon,
     AnnouncePaginationDirective,
+    ManageMarketFrameComponent,
     ErrorStateComponent,
     FitToWindowDirective,
     GenericButton,
-    GenericCallout,
     GenericEmptyState,
     GenericIcon,
-    GenericInput,
+    GenericSearchField,
     GenericPagination,
     GenericRadioGroup,
     GenericSkeleton,
@@ -128,7 +131,7 @@ function writeViewPref(view: ViewMode): void {
         <div class="head-actions">
           <div class="head-stats">
             <div class="stat-chip" [class.active]="myBidsCount() > 0">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <span>
                 {{ 'marketplace.studentAuctions.stats.myBids' | t: { count: myBidsCount() } }}
               </span>
@@ -142,35 +145,24 @@ function writeViewPref(view: ViewMode): void {
               </span>
             </div>
           </div>
-
-          <div class="head-search">
-            <generic-input
-              name="auction-search"
-              type="search"
-              [label]="'marketplace.studentAuctions.searchLabel' | t"
-              [labelHidden]="true"
-              [ariaLabel]="'marketplace.studentAuctions.searchLabel' | t"
-              [placeholder]="'marketplace.studentAuctions.searchPlaceholder' | t"
-              [value]="search()"
-              (valueChange)="setSearch($event)"
-            />
-          </div>
-
-          <generic-view-toggle
-            size="control"
-            [mode]="viewMode()"
-            [groupLabel]="'marketplace.studentAuctions.viewToggle.group' | t"
-            [cardsLabel]="'marketplace.studentAuctions.viewToggle.cards' | t"
-            [cardsTitle]="'marketplace.studentAuctions.viewToggle.cardsTitle' | t"
-            [listLabel]="'marketplace.studentAuctions.viewToggle.list' | t"
-            [listTitle]="'marketplace.studentAuctions.viewToggle.listTitle' | t"
-            (modeChange)="setViewMode($event)"
-          />
         </div>
       </div>
 
-      <div class="body">
-        <aside class="filters" [attr.aria-label]="'marketplace.studentAuctions.filtersAria' | t">
+      <app-manage-market-frame
+        [filtersLabel]="'marketplace.studentAuctions.filtersAria' | t"
+        [resultsLabel]="'marketplace.studentAuctions.title' | t"
+        [activeFilters]="(scope() !== 'ALL' ? 1 : 0) + (mode() !== 'ALL' ? 1 : 0)"
+        (filtersCleared)="clearFilters()"
+      >
+        <generic-search-field
+          search
+          [label]="'marketplace.studentAuctions.searchLabel' | t"
+          [placeholder]="'marketplace.studentAuctions.searchPlaceholder' | t"
+          [clearLabel]="'marketplace.catalog.store.clearSearch' | t"
+          [value]="search()"
+          (valueChange)="setSearch($event)"
+        />
+        <ng-container filters>
           <generic-radio-group
             name="auction-scope"
             [label]="'marketplace.studentAuctions.scopeLabel' | t"
@@ -186,31 +178,32 @@ function writeViewPref(view: ViewMode): void {
             [value]="mode()"
             (valueChange)="setMode($event)"
           />
-
-          <generic-callout
-            tone="info"
-            density="compact"
-            [title]="'marketplace.studentAuctions.reservedTitle' | t"
-          >
-            {{ 'marketplace.studentAuctions.reservedNote' | t }}
-          </generic-callout>
-
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="scope() === 'ALL' && mode() === 'ALL'"
-            (click)="clearFilters()"
-          >
-            {{ 'marketplace.studentAuctions.clearFilters' | t }}
-          </generic-button>
-        </aside>
-
-        <section class="results" aria-labelledby="auctions-count">
+        </ng-container>
+        <ng-container toolbar>
+          <p class="count" role="status">
+            {{ 'marketplace.studentAuctions.results' | t: { n: shown().length } }}
+          </p>
+          <generic-view-toggle
+            size="control"
+            [mode]="viewMode()"
+            [groupLabel]="'marketplace.studentAuctions.viewToggle.group' | t"
+            [cardsLabel]="'marketplace.studentAuctions.viewToggle.cards' | t"
+            [cardsTitle]="'marketplace.studentAuctions.viewToggle.cardsTitle' | t"
+            [listLabel]="'marketplace.studentAuctions.viewToggle.list' | t"
+            [listTitle]="'marketplace.studentAuctions.viewToggle.listTitle' | t"
+            (modeChange)="setViewMode($event)"
+          />
+        </ng-container>
+        <section
+          class="results"
+          aria-labelledby="auctions-count"
+          [attr.aria-busy]="auctionsResource.isLoading()"
+        >
           <p id="auctions-count" class="tpi-sr-only" role="status">
             {{ 'marketplace.studentAuctions.results' | t: { n: shown().length } }}
           </p>
 
-          @if (auctionsResource.isLoading()) {
+          @if (auctionsResource.isLoading() && !auctionsResource.hasValue()) {
             <div class="loading-grid">
               @for (item of loadingPlaceholders; track item) {
                 <generic-skeleton variant="card" />
@@ -291,7 +284,7 @@ function writeViewPref(view: ViewMode): void {
             }
           }
         </section>
-      </div>
+      </app-manage-market-frame>
     </section>
   `,
   styleUrl: './course-auctions-student-page.component.css',
@@ -342,14 +335,14 @@ export class CourseAuctionsStudentPageComponent {
 
   protected readonly auctionsResource = this.auctionService.openAuctions(() => this.courseId());
 
+  /** Coins available in the course, or `null` while the wallet loads or is unavailable (never 0). */
   protected readonly balance = computed(
-    () => this.headerData.walletOf(this.courseId())?.available ?? 0,
+    () => this.headerData.walletOf(this.courseId())?.available ?? null,
   );
 
-  protected readonly auctions = computed<StudentAuctionItem[]>(() => {
-    if (this.auctionsResource.error()) return [];
-    return this.auctionsResource.value() ?? [];
-  });
+  protected readonly auctions = computed<StudentAuctionItem[]>(
+    () => valueOr(this.auctionsResource, undefined) ?? [],
+  );
 
   private readonly now = signal(Date.now());
 
@@ -463,14 +456,25 @@ export class CourseAuctionsStudentPageComponent {
   });
 
   constructor() {
+    this.toast.show(
+      'info',
+      this.i18n.t('marketplace.studentAuctions.reservedTitle'),
+      this.i18n.t('marketplace.studentAuctions.reservedNote'),
+      10_000,
+    );
+
     const timer = setInterval(() => this.now.set(Date.now()), 5000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
 
+    // A reload (after each bid) keeps the bids on screen until their new answer arrives, so the
+    // "my bids" count does not drop to 0 in between; no auctions (another course loading) clears them.
     effect(onCleanup => {
       const items = this.auctions();
       const cid = this.courseId();
-      this.ownBids.set({});
-      if (!cid || items.length === 0) return;
+      if (!cid || items.length === 0) {
+        this.ownBids.set({});
+        return;
+      }
 
       const ids = items.map(a => a.id);
       const sub = this.auctionService.fetchOwnBids(cid, ids).subscribe({

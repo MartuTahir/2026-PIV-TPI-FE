@@ -153,7 +153,7 @@ describe('countPlanChanges', () => {
 });
 
 describe('planNavItems', () => {
-  it('splits system and AI items and ends the AI list with the instructions row', () => {
+  it('splits system and AI items', () => {
     const document = documentOf(
       [
         system('correctness', 50),
@@ -175,10 +175,8 @@ describe('planNavItems', () => {
     expect(systemItems[0].literal).toBeFalsy();
     expect(systemItems[1].label).toBe('Short functions');
     expect(systemItems[1].literal).toBe(true);
-    expect(aiItems.map(entry => entry.key)).toEqual(['item:names', 'instructions']);
+    expect(aiItems.map(entry => entry.key)).toEqual(['item:names']);
     expect(aiItems[0].share).toBe(30);
-    expect(aiItems[1].share).toBeNull();
-    expect(aiItems[1].count).toBe(1);
   });
 
   it('marks the items an issue points at and every item for a total that does not add up', () => {
@@ -194,10 +192,6 @@ describe('planNavItems', () => {
     expect(
       [...total.systemItems, ...total.aiItems.slice(0, 1)].every(entry => entry.hasIssues),
     ).toBe(true);
-    const section = planNavItems(document, [
-      { target: 'section', index: 0, field: 'title', key: 'sectionTitleRequired' },
-    ]);
-    expect(section.aiItems.at(-1)?.hasIssues).toBe(true);
   });
 });
 

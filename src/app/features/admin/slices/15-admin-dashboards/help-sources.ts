@@ -31,4 +31,5 @@ export const ADMIN_DASHBOARDS_HELP_SOURCES: Readonly<
   coursesOverview: [`${DASHBOARD_PAGE} (L56-105)`, `${COURSE_CATALOG} (L1-60)`, OWNER],
   usersOverview: [`${DASHBOARD_PAGE} (L108-158)`, `${USER_SERVICE} (L1-80)`, OWNER],
   accountingOverview: [`${DASHBOARD_PAGE} (L161-190)`, `${DASHBOARD_SERVICE} (L80-120)`, OWNER],
+  marketOverview: [`${DASHBOARD_PAGE} (L192-240)`, `${DASHBOARD_SERVICE} (L140-180)`, OWNER],
 };

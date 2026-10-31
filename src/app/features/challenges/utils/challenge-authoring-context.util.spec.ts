@@ -48,11 +48,31 @@ describe('readChallengeAuthoringContext', () => {
     });
   });
 
+  it('reads whether the node uses the AI, and ignores any other value', () => {
+    expect(readChallengeAuthoringContext(convertToParamMap({ usesAi: 'true' }))).toEqual({
+      usesAi: true,
+    });
+    expect(readChallengeAuthoringContext(convertToParamMap({ usesAi: ' false ' }))).toEqual({
+      usesAi: false,
+    });
+    expect(readChallengeAuthoringContext(convertToParamMap({ usesAi: 'yes' }))).toEqual({});
+  });
+
   it('reads the roadmap unit that waits for the challenge, dropping unsafe values', () => {
     expect(readChallengeAuthoringContext(convertToParamMap({ nodeUnitId: 'unit-7' }))).toEqual({
       nodeUnitId: 'unit-7',
     });
     expect(readChallengeAuthoringContext(convertToParamMap({ nodeUnitId: '../x?y' }))).toEqual({});
+  });
+
+  it('keeps a trimmed challenge title only within the form length limit', () => {
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: '  Shared node  ' }))).toEqual({
+      title: 'Shared node',
+    });
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: '   ' }))).toEqual({});
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: 'x'.repeat(101) }))).toEqual(
+      {},
+    );
   });
 
   it('never returns the modality, which travels outside this context', () => {

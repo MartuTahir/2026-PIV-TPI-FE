@@ -193,6 +193,7 @@ export interface CorrectionRubric {
 export interface Correction {
   correctionId?: string | null;
   challengeId?: string | null;
+  variantId?: string | null;
   attemptId: string;
   status: string;
   verdict?: string | null;
@@ -273,6 +274,8 @@ export interface SubmissionDiff {
 export interface MotorAttemptResult {
   attemptId: string;
   challengeId: string;
+  /** Variant of the pool the student drew; equals `challengeId` when the challenge has no pool. */
+  variantId?: string | null;
   /** Course of the attempt; the history and the progress are read for this course only. */
   courseId: string | null;
   /** Student who owns the attempt. The teacher route reads the history and progress of this student. */
@@ -435,6 +438,8 @@ export interface CountedAttemptRef {
   courseId: string;
   nodeId: string;
   challengeId: string;
+  /** The reviewed student, for a teacher review; absent reads the caller's own (`students/me`). */
+  studentId?: string;
 }
 
 /** One attempt of the challenge, taken from the student's own attempt list. */

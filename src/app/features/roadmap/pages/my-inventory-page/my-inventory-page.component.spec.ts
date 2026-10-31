@@ -3,9 +3,9 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -99,6 +99,8 @@ describe('MyInventoryPageComponent', () => {
               }),
               isLoading: computed((): boolean => false),
               error: computed((): unknown => accountingError()),
+              accountingError: computed((): unknown => accountingError()),
+              noCourse: computed((): boolean => false),
               reload: (): void => {
                 reloads++;
               },
@@ -149,6 +151,70 @@ describe('MyInventoryPageComponent', () => {
     return fixture;
   }
 
+  it('returns the student to the archipelago of the inventory course', () => {
+    const fixture = render();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+    ).toBe(`/roadmap/play/${ROUTED_COURSE_ID}`);
+  });
+
+  it('preserves roadmap/group selection on return and ignores arbitrary destinations', () => {
+    const fixture = render();
+    queryParams.next(
+      convertToParamMap({
+        course: ROUTED_COURSE_ID,
+        roadmap: 'r-2',
+        group: 'g-2',
+        returnTo: 'https://outside.invalid',
+      }),
+    );
+    fixture.detectChanges();
+    const href = (fixture.nativeElement as HTMLElement)
+      .querySelector('.bar a')!
+      .getAttribute('href')!;
+    expect(href).toBe(`/roadmap/play/${ROUTED_COURSE_ID}?roadmap=r-2&group=g-2`);
+    expect(href).not.toContain('outside.invalid');
+  });
+
+  it('updates the return course when the same inventory page changes course', () => {
+    const fixture = render();
+    queryParams.next(convertToParamMap({ course: 'cohort-next' }));
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+    ).toBe('/roadmap/play/cohort-next');
+  });
+
+  it('returns to the same organization without losing roadmap or group selection', () => {
+    const url = vi
+      .spyOn(TestBed.inject(Router), 'url', 'get')
+      .mockReturnValue('/o/tup/roadmap/student/inventory');
+    try {
+      const fixture = render();
+      queryParams.next(
+        convertToParamMap({ course: ROUTED_COURSE_ID, roadmap: 'r-2', group: 'g-2' }),
+      );
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+      ).toBe(`/o/tup/roadmap/play/${ROUTED_COURSE_ID}?roadmap=r-2&group=g-2`);
+    } finally {
+      url.mockRestore();
+    }
+  });
+
+  it.each(['no-course', 'not-student'] as const)(
+    'returns %s sessions to course selection',
+    state => {
+      if (state === 'not-student') sessionRole = 'teacher';
+      const fixture = render(state === 'no-course' ? null : ROUTED_COURSE_ID);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+      ).toBe('/courses');
+    },
+  );
+
   function text(fixture: ComponentFixture<MyInventoryPageComponent>): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
@@ -168,6 +234,15 @@ describe('MyInventoryPageComponent', () => {
 
   it('follows the course id from the route', () => {
     render(OTHER_COURSE_ID);
+    expect(askedFor).toContain(OTHER_COURSE_ID);
+    expect(askedFor).not.toContain(ROUTED_COURSE_ID);
+  });
+
+  it('uses the menu course instead of the current route without navigating', () => {
+    queryParams.next(convertToParamMap({ course: ROUTED_COURSE_ID }));
+    const fixture = TestBed.createComponent(MyInventoryPageComponent);
+    fixture.componentRef.setInput('embeddedCourseId', OTHER_COURSE_ID);
+    fixture.detectChanges();
     expect(askedFor).toContain(OTHER_COURSE_ID);
     expect(askedFor).not.toContain(ROUTED_COURSE_ID);
   });

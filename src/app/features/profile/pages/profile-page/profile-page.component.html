@@ -6,7 +6,6 @@
       [me]="me"
       [photoAccept]="photoAccept"
       [photoBusy]="photoBusy()"
-      [photoError]="photoError()"
       [bannerAccept]="bannerAccept"
       [bannerBusy]="bannerBusy()"
       [bannerError]="bannerError()"
@@ -29,12 +28,28 @@
     </app-profile-identity>
 
     @if (bannerDraft(); as draft) {
-      <app-banner-crop-dialog
+      <app-image-crop-dialog
         [source]="draft"
         [uploading]="bannerBusy()"
         [uploadError]="bannerUploadError()"
         (applied)="applyBanner($event)"
         (cancelled)="cancelBannerAdjust()"
+      />
+    }
+
+    @if (photoDraft(); as draft) {
+      <app-image-crop-dialog
+        [source]="draft"
+        [aspectRatio]="1"
+        [outputWidth]="512"
+        [maxFrameWidth]="360"
+        [round]="true"
+        fileName="avatar.jpg"
+        keyPrefix="profile.photo"
+        [uploading]="photoBusy()"
+        [uploadError]="photoUploadError()"
+        (applied)="applyPhoto($event)"
+        (cancelled)="cancelPhotoAdjust()"
       />
     }
 
@@ -60,15 +75,6 @@
     >
       @switch (activeTab()) {
         @case ('account') {
-          @if (me.role === 'STUDENT') {
-            <app-profile-courses-panel
-              [enrollments]="enrollments()"
-              [loading]="enrollmentsLoading()"
-              (enter)="openCourse($event)"
-              (retry)="loadEnrollments()"
-            />
-          }
-
           @if (permissions.can('requestWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-whitelist-title">
@@ -361,6 +367,20 @@
                         }}
                       </generic-button>
                     </div>
+                  </generic-callout>
+                }
+                @if (currentTermsResource.error()) {
+                  <!-- Without the version in force there is no grace, upcoming or accept to offer. -->
+                  <generic-callout tone="danger">
+                    {{ 'termsAcceptance.loadError' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="currentTermsResource.reload()"
+                    >
+                      {{ 'common.actions.retry' | t }}
+                    </generic-button>
                   </generic-callout>
                 }
                 @if (currentGracePending(); as current) {

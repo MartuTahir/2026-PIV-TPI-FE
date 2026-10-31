@@ -34,7 +34,7 @@ export class MarketHeaderDataService {
     loader: async ({ abortSignal }) => {
       const courses: MyCohortSummary[] = [];
       let page = 0;
-      let totalPages = 1;
+      let totalPages: number;
       do {
         const result = await firstValueFrom(
           this.http

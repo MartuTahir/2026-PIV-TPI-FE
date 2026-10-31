@@ -1,0 +1,189 @@
+<app-page [title]="'organization.platformAccounts.title' | t">
+  @if (!canRead()) {
+    <generic-empty-state
+      [title]="'organization.platformAccounts.readDeniedTitle' | t"
+      [description]="'organization.platformAccounts.readDeniedDescription' | t"
+    />
+  } @else if (page.error()) {
+    <generic-empty-state
+      [title]="'organization.platformAccounts.errorTitle' | t"
+      [description]="'organization.platformAccounts.errorDescription' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="retry()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (!page.hasValue()) {
+    <div class="loading" role="status" aria-busy="true">
+      <span class="visually-hidden">{{ 'organization.platformAccounts.loading' | t }}</span>
+      <generic-skeleton variant="text" aria-hidden="true" />
+      <generic-skeleton variant="text" aria-hidden="true" />
+    </div>
+  } @else {
+    @if (incomplete()) {
+      <generic-callout tone="warning" [title]="'organization.platform.incompleteTitle' | t">
+        {{ incompleteDescription() }}
+      </generic-callout>
+    }
+    <div class="toolbar" role="search">
+      <generic-search-field
+        class="toolbar-search"
+        [label]="'organization.platform.filters.search' | t"
+        [placeholder]="'organization.platformAccounts.table.search' | t"
+        [clearLabel]="'organization.platform.filters.clearSearch' | t"
+        [(value)]="query"
+      />
+      <generic-filter-chips
+        class="toolbar-filter"
+        [label]="'organization.platform.filters.status' | t"
+        [multiple]="true"
+        [options]="statusOptions()"
+        [value]="statusFilter()"
+        (valueChange)="statusFilter.set($event)"
+      />
+      @if (canManage()) {
+        <generic-button class="toolbar-new" variant="primary" (click)="openCreate()">
+          {{ 'organization.platformAccounts.createAction' | t }}
+        </generic-button>
+      }
+    </div>
+    @if (rows().length === 0) {
+      <generic-empty-state
+        [title]="
+          (hasFilters()
+            ? 'organization.platform.filters.noResultsTitle'
+            : 'organization.platformAccounts.emptyTitle'
+          ) | t
+        "
+        [description]="
+          hasFilters() ? ('organization.platform.filters.noResultsDescription' | t) : ''
+        "
+      >
+        @if (hasFilters()) {
+          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+            {{ 'common.actions.clearFilters' | t }}
+          </generic-button>
+        }
+      </generic-empty-state>
+    } @else {
+      <generic-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [searchable]="false"
+        [pageSize]="pageSize"
+        [rowKey]="'id'"
+        [emptyMessage]="'organization.platformAccounts.emptyTitle' | t"
+        [caption]="'organization.platformAccounts.listLabel' | t"
+      >
+        <ng-template genericTableCell="status" let-row>
+          <generic-badge [tone]="row['active'] ? 'success' : 'neutral'">
+            {{ row['status'] }}
+          </generic-badge>
+        </ng-template>
+        <ng-template genericTableCell="createdAt" let-row>
+          {{ row['createdAt'] | localDateTime }}
+        </ng-template>
+        <ng-template genericTableCell="actions" let-row>
+          @if (accountFromRow(row); as account) {
+            <generic-dropdown
+              [iconOnly]="true"
+              [label]="menuLabel(account)"
+              [menuLabel]="menuLabel(account)"
+              [items]="menuItems(account)"
+              align="right"
+              (itemSelect)="runMenu(account, $event)"
+            />
+          }
+        </ng-template>
+      </generic-table>
+    }
+  }
+
+  @if (createOpen()) {
+    <generic-drawer
+      [open]="true"
+      (openChange)="closeCreate($event)"
+      [title]="'organization.platformAccounts.createTitle' | t"
+      [subtitle]="'organization.platformAccounts.createDescription' | t"
+      [closeLabel]="'common.actions.close' | t"
+    >
+      <form id="create-account-form" class="form" (submit)="createAccount($event)">
+        <generic-input
+          name="firstNames"
+          autocomplete="given-name"
+          [label]="'organization.platformAccounts.firstNamesLabel' | t"
+          [value]="firstNames()"
+          (valueChange)="firstNames.set($event)"
+          [error]="shows('firstNames') ? nameError() : ''"
+          (focusout)="touch('firstNames')"
+          [disabled]="creating()"
+          [required]="true"
+        />
+        <generic-input
+          name="lastNames"
+          autocomplete="family-name"
+          [label]="'organization.platformAccounts.lastNamesLabel' | t"
+          [value]="lastNames()"
+          (valueChange)="lastNames.set($event)"
+          [error]="shows('lastNames') ? lastNameError() : ''"
+          (focusout)="touch('lastNames')"
+          [disabled]="creating()"
+          [required]="true"
+        />
+        <generic-input
+          name="email"
+          type="email"
+          autocomplete="email"
+          [label]="'organization.platformAccounts.emailLabel' | t"
+          [value]="email()"
+          (valueChange)="email.set($event)"
+          [error]="shows('email') ? emailError() : ''"
+          (focusout)="touch('email')"
+          [disabled]="creating()"
+          [required]="true"
+        />
+      </form>
+      @if (createdAccount(); as account) {
+        <generic-callout tone="success" [title]="'organization.platformAccounts.createdTitle' | t">
+          <p>
+            {{ 'organization.platformAccounts.createdDescription' | t: { email: account.email } }}
+          </p>
+          <p class="password-warning">{{ 'organization.platformAccounts.passwordOneTime' | t }}</p>
+          <code class="temporary-password" tabindex="0">{{ account.temporaryPassword }}</code>
+          <p>{{ 'organization.platformAccounts.mustChangePassword' | t }}</p>
+        </generic-callout>
+      }
+      <div footer class="actions">
+        <generic-button variant="ghost" [disabled]="creating()" (click)="closeCreate(false)">
+          {{ 'common.actions.close' | t }}
+        </generic-button>
+        <generic-button
+          type="submit"
+          form="create-account-form"
+          variant="primary"
+          [disabled]="creating()"
+        >
+          {{
+            (creating()
+              ? 'organization.platformAccounts.creating'
+              : 'organization.platformAccounts.createAction'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+    </generic-drawer>
+  }
+
+  @if (suspendConfirmationOpen()) {
+    <generic-confirm-modal
+      [(open)]="suspendConfirmationOpen"
+      [title]="suspendTitle()"
+      [message]="'organization.platformAccounts.suspendConfirmDescription' | t"
+      [confirmLabel]="'organization.platformAccounts.confirmSuspend' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      [closeOnConfirm]="false"
+      (confirmed)="confirmSuspend()"
+    />
+  }
+</app-page>

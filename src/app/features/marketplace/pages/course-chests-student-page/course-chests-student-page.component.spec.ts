@@ -1,0 +1,524 @@
+import { WritableSignal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Subject, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  ChestOrderStatusEvent,
+  ChestPurchaseOrderResponse,
+  ChestPurchaseRequest,
+  ChestStudentView,
+  OrderChestReward,
+} from '../../data-access/chest.models';
+import { ChestStudentService } from '../../data-access/chest-student.service';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import {
+  CourseWallet,
+  MarketHeaderDataService,
+} from '../../data-access/market-header-data.service';
+import { CourseChestsStudentPageComponent } from './course-chests-student-page.component';
+
+describe('CourseChestsStudentPageComponent', () => {
+  let fixture: ComponentFixture<CourseChestsStudentPageComponent>;
+  let component: CourseChestsStudentPageComponent;
+
+  let chestsSignal: WritableSignal<readonly ChestStudentView[] | undefined>;
+  let isLoadingSignal: WritableSignal<boolean>;
+  let errorSignal: WritableSignal<unknown>;
+
+  let mockWallet: CourseWallet | null;
+  let mockLives: { currentLives: number; maxLives: number } | undefined;
+  let reloadAccountSpy: () => void;
+  let reloadChestsSpy: () => void;
+
+  let purchaseSubject: Subject<ChestPurchaseOrderResponse>;
+  let trackOrderSubject: Subject<ChestOrderStatusEvent>;
+  let toastSpy: {
+    error: (title: string, message: string) => void;
+    success: (title: string, message: string) => void;
+    info: (title: string, message: string) => void;
+  };
+
+  const mockChests: readonly ChestStudentView[] = [
+    {
+      chestId: 10,
+      courseId: 'course-1',
+      name: 'Cofre Novato',
+      coinPrice: 100,
+      showProbabilities: true,
+      purchaseLimit: {
+        maxPerStudent: 3,
+        period: 'WEEK',
+        remainingInPeriod: 2,
+      },
+      prizes: [
+        {
+          prizeId: 1,
+          rewardKind: 'ITEM',
+          rarity: 'COMMON',
+          probability: 80,
+          itemType: 'SHIELD',
+          name: 'Escudo Simple',
+        },
+        {
+          prizeId: 2,
+          rewardKind: 'ITEM',
+          rarity: 'RARE',
+          probability: 20,
+          itemType: 'BOOST_XP',
+          name: 'Poción Pequeña',
+        },
+      ],
+    },
+    {
+      chestId: 20,
+      courseId: 'course-1',
+      name: 'Cofre Épico',
+      coinPrice: 500,
+      showProbabilities: false,
+      prizes: [
+        {
+          prizeId: 3,
+          rewardKind: 'ITEM',
+          rarity: 'EPIC',
+          itemType: 'LIFE',
+          name: 'Corazón Adicional',
+        },
+      ],
+    },
+  ];
+
+  const mockDrawnPrize: OrderChestReward = {
+    rewardId: 501,
+    chestId: 10,
+    chestName: 'Cofre Novato',
+    rewardName: 'Poción Pequeña',
+    rarity: 'RARE',
+    itemType: 'BOOST_XP',
+    itemValue: 200,
+    iconShape: 1,
+    iconVariant: 'azure',
+  };
+
+  beforeEach(async () => {
+    chestsSignal = signal<readonly ChestStudentView[] | undefined>(mockChests);
+    isLoadingSignal = signal(false);
+    errorSignal = signal(undefined);
+
+    mockWallet = { available: 300, reserved: 0 };
+    mockLives = undefined;
+    reloadAccountSpy = vi.fn();
+    reloadChestsSpy = vi.fn();
+
+    purchaseSubject = new Subject();
+    trackOrderSubject = new Subject();
+    toastSpy = { error: vi.fn(), success: vi.fn(), info: vi.fn() };
+
+    const mockChestService = {
+      chests: vi.fn().mockReturnValue({
+        value: chestsSignal.asReadonly(),
+        hasValue: () => chestsSignal() !== undefined,
+        isLoading: isLoadingSignal.asReadonly(),
+        error: errorSignal.asReadonly(),
+        reload: reloadChestsSpy,
+      }),
+      purchase: vi.fn().mockImplementation(() => purchaseSubject.asObservable()),
+      trackOrder: vi.fn().mockImplementation(() => trackOrderSubject.asObservable()),
+      getOrder: vi.fn().mockReturnValue(
+        of({
+          orderId: 'ord-pending',
+          courseId: 'course-1',
+          coinPrice: 100,
+          status: 'CONFIRMED',
+          createdAt: '2026-10-26T12:00:00Z',
+          drawnPrize: mockDrawnPrize,
+        }),
+      ),
+    };
+
+    const mockHeaderData = {
+      walletOf: vi.fn().mockImplementation(() => mockWallet),
+      accountOf: vi.fn().mockImplementation(() => mockLives),
+      reloadAccount: reloadAccountSpy,
+      openAccount: vi.fn(),
+      assigned: { isLoading: signal(false) },
+      courses: signal([]),
+    };
+
+    const mockContext = {
+      courseName: vi.fn().mockReturnValue(signal('Testing Course')),
+      canSeeOwnInventory: signal(true),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [CourseChestsStudentPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ChestStudentService, useValue: mockChestService },
+        { provide: MarketHeaderDataService, useValue: mockHeaderData },
+        { provide: CourseMarketContextService, useValue: mockContext },
+        { provide: ToastService, useValue: toastSpy },
+        provideFakeI18n({
+          'marketplace.chests.student.title': 'Cofres de recompensa',
+          'marketplace.chests.student.subtitle': 'Abrí cofres del curso',
+          'marketplace.chests.student.emptyTitle': 'No hay cofres disponibles',
+          'marketplace.chests.student.emptyDescription': 'El docente todavía no publicó cofres.',
+          'marketplace.chests.student.errorTitle': 'Error al cargar los cofres',
+          'marketplace.chests.student.orderFailed': 'No se pudo completar la apertura.',
+          'marketplace.chests.student.pick': 'Elegir',
+          'marketplace.chests.student.pickAria': 'Elegir cofre {{ name }}',
+          'marketplace.chests.student.back': 'Volver a los cofres',
+          'marketplace.chests.student.prizesTitle': 'Qué puede tocar',
+          'marketplace.chests.student.remainingInPeriod': '{{ remaining }} restantes',
+          'marketplace.chests.student.openFor': 'Abrir por {{ price }} monedas',
+          'marketplace.chests.student.openAnother': 'Abrir otro por {{ price }} monedas',
+          'marketplace.chests.student.insufficientBalance':
+            'No tenés monedas suficientes (precio: {{ price }}, disponible: {{ balance }})',
+          'marketplace.chests.student.limitReached': 'Alcanzaste el límite de compras permitido.',
+          'marketplace.chests.student.youWon': '¡Obtuviste: {{ name }}!',
+          'marketplace.chests.student.lifeNotCredited':
+            'Te tocó {{ name }}, pero no se pudo acreditar: ya tenés el máximo de vidas.',
+          'marketplace.chests.student.spinning': 'Sorteando recompensa...',
+          'marketplace.chests.student.announcementWon':
+            '¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.',
+          'marketplace.chests.student.confirmedTitle': '¡Compra confirmada!',
+          'marketplace.chests.student.confirmedPrizePending':
+            '¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.',
+          'marketplace.chests.student.retryLoadPrize': 'Reintentar cargar premio',
+          'marketplace.chests.rarity.COMMON': 'Común',
+          'marketplace.chests.rarity.RARE': 'Raro',
+          'marketplace.chests.rarity.EPIC': 'Épico',
+          'marketplace.chests.rarity.LEGENDARY': 'Legendario',
+        }),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CourseChestsStudentPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+  });
+
+  it('renders loading state when resource is loading', () => {
+    chestsSignal.set(undefined);
+    isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.loading-grid')).toBeTruthy();
+  });
+
+  it('keeps the open chest on screen while the catalog reloads', () => {
+    component.selectChest(mockChests[0]);
+    isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.loading-grid')).toBeNull();
+    expect(root.querySelector('.open-view')).toBeTruthy();
+  });
+
+  it('renders error state with retry on failure', () => {
+    errorSignal.set(new Error('Network error'));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-error-state')).toBeTruthy();
+  });
+
+  it('renders empty state when no chests exist', () => {
+    chestsSignal.set([]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.empty')).toBeTruthy();
+    expect(root.textContent).toContain('No hay cofres disponibles');
+  });
+
+  it('renders chest cards in the picker and navigates into open view', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = root.querySelectorAll('app-chest-card');
+    expect(cards.length).toBe(2);
+
+    // Pick first chest
+    component.selectChest(mockChests[0]);
+    fixture.detectChanges();
+
+    expect(root.querySelector('.open-view')).toBeTruthy();
+    expect(root.textContent).toContain('Cofre Novato');
+    expect(root.textContent).toContain('Qué puede tocar');
+
+    // Click back button
+    component.closeChest();
+    fixture.detectChanges();
+
+    expect(root.querySelector('.picker-view')).toBeTruthy();
+  });
+
+  it('disables purchase and warns if balance is insufficient', () => {
+    // Chest 2 costs 500, wallet has 300
+    component.selectChest(mockChests[1]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('No tenés monedas suficientes');
+
+    const button = root.querySelector<HTMLButtonElement>('.buttons-row button');
+    expect(button?.disabled).toBe(true);
+  });
+
+  it('runs complete purchase flow: opens chest, tracks order, spins roulette and reveals prize', () => {
+    component.selectChest(mockChests[0]);
+    fixture.detectChanges();
+
+    // Student clicks Open (costs 100, wallet has 300)
+    component.openChest(mockChests[0]);
+    fixture.detectChanges();
+
+    expect(component.purchasing()).toBe(true);
+
+    // Backend accepts purchase order
+    purchaseSubject.next({
+      orderId: 'ord-123',
+      status: 'ACCEPTED',
+      courseId: 'course-1',
+      sseStreamUrl: '/stream',
+      createdAt: new Date().toISOString(),
+    });
+    fixture.detectChanges();
+
+    expect(component.tracking()).toBe(true);
+    expect(component.spinning()).toBe(true);
+
+    // SSE event delivers the drawn prize
+    trackOrderSubject.next({
+      orderId: 'ord-123',
+      courseId: 'course-1',
+      offerId: 0,
+      status: 'CONFIRMED',
+      createdAt: new Date().toISOString(),
+      drawnPrize: mockDrawnPrize,
+    });
+    fixture.detectChanges();
+
+    expect(component.tracking()).toBe(false);
+    expect(component.round()?.winner).toEqual(mockDrawnPrize);
+
+    // Roulette stops
+    component.onRouletteStopped(mockDrawnPrize);
+    fixture.detectChanges();
+
+    expect(component.spinning()).toBe(false);
+    expect(component.wonPrize()).toEqual(mockDrawnPrize);
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('¡Obtuviste: Poción Pequeña!');
+    expect(root.textContent).toContain('Abrir otro por 100 monedas');
+
+    expect(reloadAccountSpy).toHaveBeenCalled();
+    expect(reloadChestsSpy).toHaveBeenCalled();
+  });
+
+  it('says a drawn life was not credited when the student already had every life', () => {
+    mockLives = { currentLives: 3, maxLives: 3 };
+    const life = { ...mockDrawnPrize, itemType: 'LIFE' as const, rewardName: 'Vidilla' };
+    component.selectChest(mockChests[0]);
+    component.openChest(mockChests[0]);
+    component.onRouletteStopped(life);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('ya tenés el máximo de vidas');
+    expect(root.textContent).not.toContain('¡Obtuviste: Vidilla!');
+    expect(component.announcement()).toContain('no se pudo acreditar');
+  });
+
+  it('uses refreshed limits and prices for the selected chest after an opening', () => {
+    component.selectChest(mockChests[0]);
+    component.onRouletteStopped(mockDrawnPrize);
+    chestsSignal.set([
+      {
+        ...mockChests[0],
+        coinPrice: 150,
+        purchaseLimit: { maxPerStudent: 3, period: 'WEEK', remainingInPeriod: 0 },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.selected()?.coinPrice).toBe(150);
+    expect(component.selected()?.purchaseLimit?.remainingInPeriod).toBe(0);
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.buttons-row button',
+    );
+    expect(button?.disabled).toBe(true);
+    component.openChest(component.selected()!);
+    expect(TestBed.inject(ChestStudentService).purchase).not.toHaveBeenCalled();
+  });
+
+  it('prevents another purchase while the catalog refreshes', () => {
+    component.selectChest(mockChests[0]);
+    isLoadingSignal.set(true);
+    component.openChest(mockChests[0]);
+    expect(TestBed.inject(ChestStudentService).purchase).not.toHaveBeenCalled();
+  });
+
+  it('clears a selected chest removed from the refreshed catalog', () => {
+    component.selectChest(mockChests[0]);
+    chestsSignal.set([mockChests[1]]);
+    expect(component.selected()).toBeNull();
+    component.openChest(mockChests[0]);
+    expect(TestBed.inject(ChestStudentService).purchase).not.toHaveBeenCalled();
+  });
+
+  it('handles order failure gracefully with toast message', () => {
+    component.selectChest(mockChests[0]);
+    fixture.detectChanges();
+
+    component.openChest(mockChests[0]);
+
+    purchaseSubject.next({
+      orderId: 'ord-failed',
+      status: 'ACCEPTED',
+      courseId: 'course-1',
+      sseStreamUrl: '/stream',
+      createdAt: new Date().toISOString(),
+    });
+    fixture.detectChanges();
+
+    // Order failed in settlement
+    trackOrderSubject.next({
+      orderId: 'ord-failed',
+      courseId: 'course-1',
+      offerId: 0,
+      status: 'REJECTED',
+      createdAt: new Date().toISOString(),
+    });
+    fixture.detectChanges();
+
+    expect(component.spinning()).toBe(false);
+    expect(toastSpy.error).toHaveBeenCalled();
+    expect(reloadAccountSpy).toHaveBeenCalled();
+  });
+
+  function getPurchaseKey(purchaseMock: ReturnType<typeof vi.fn>, callIndex: number): string {
+    const call = purchaseMock.mock.calls[callIndex] as unknown as [
+      string,
+      number,
+      ChestPurchaseRequest,
+    ];
+    return call[2].idempotencyKey;
+  }
+
+  it('reuses the same idempotency key when retrying after timeout or network error', () => {
+    component.selectChest(mockChests[0]);
+    fixture.detectChanges();
+
+    component.openChest(mockChests[0]);
+    const mockService = TestBed.inject(ChestStudentService);
+    const purchaseMock = mockService.purchase as unknown as ReturnType<typeof vi.fn>;
+    expect(purchaseMock).toHaveBeenCalledTimes(1);
+    const firstKey = getPurchaseKey(purchaseMock, 0);
+    expect(firstKey).toBeTruthy();
+
+    // Simulate network error on purchase
+    purchaseSubject.error(new Error('Network error'));
+    fixture.detectChanges();
+
+    expect(component.purchasing()).toBe(false);
+
+    // Recreate purchaseSubject for retry
+    purchaseSubject = new Subject();
+    purchaseMock.mockImplementation(() => purchaseSubject.asObservable());
+
+    // User retries
+    component.openChest(mockChests[0]);
+    expect(purchaseMock).toHaveBeenCalledTimes(2);
+    const secondKey = getPurchaseKey(purchaseMock, 1);
+    expect(secondKey).toBe(firstKey);
+  });
+
+  it('generates a new idempotency key for a new intention after a final result', () => {
+    component.selectChest(mockChests[0]);
+    fixture.detectChanges();
+
+    component.openChest(mockChests[0]);
+    const mockService = TestBed.inject(ChestStudentService);
+    const purchaseMock = mockService.purchase as unknown as ReturnType<typeof vi.fn>;
+    const firstKey = getPurchaseKey(purchaseMock, 0);
+
+    purchaseSubject.next({
+      orderId: 'ord-1',
+      status: 'ACCEPTED',
+      courseId: 'course-1',
+      sseStreamUrl: '/stream',
+      createdAt: new Date().toISOString(),
+    });
+    trackOrderSubject.next({
+      orderId: 'ord-1',
+      courseId: 'course-1',
+      offerId: 0,
+      status: 'CONFIRMED',
+      createdAt: new Date().toISOString(),
+      drawnPrize: mockDrawnPrize,
+    });
+    component.onRouletteStopped(mockDrawnPrize);
+    fixture.detectChanges();
+
+    // Reset purchaseSubject for next purchase
+    purchaseSubject = new Subject();
+    purchaseMock.mockImplementation(() => purchaseSubject.asObservable());
+
+    // Student opens another chest
+    component.openChest(mockChests[0]);
+    expect(purchaseMock).toHaveBeenCalledTimes(2);
+    const secondKey = getPurchaseKey(purchaseMock, 1);
+    expect(secondKey).not.toBe(firstKey);
+  });
+
+  it('renders confirmed-without-prize state as success and provides retry action', () => {
+    component.selectChest(mockChests[0]);
+    fixture.detectChanges();
+
+    component.openChest(mockChests[0]);
+    purchaseSubject.next({
+      orderId: 'ord-pending',
+      status: 'ACCEPTED',
+      courseId: 'course-1',
+      sseStreamUrl: '/stream',
+      createdAt: new Date().toISOString(),
+    });
+    fixture.detectChanges();
+
+    // Server confirms order but prize read failed
+    trackOrderSubject.next({
+      orderId: 'ord-pending',
+      courseId: 'course-1',
+      offerId: 0,
+      status: 'CONFIRMED',
+      createdAt: new Date().toISOString(),
+      prizePending: true,
+    });
+    fixture.detectChanges();
+
+    expect(component.spinning()).toBe(false);
+    expect(toastSpy.error).not.toHaveBeenCalled();
+    expect(toastSpy.success).toHaveBeenCalledWith(
+      '¡Compra confirmada!',
+      '¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.',
+    );
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.won-banner-pending')).toBeTruthy();
+    expect(root.textContent).toContain('¡Compra realizada con éxito!');
+    expect(root.textContent).toContain('Reintentar cargar premio');
+    expect(root.textContent).toContain('Abrir otro por 100 monedas');
+
+    // Click retry
+    component.retryLoadPrize();
+    const mockService = TestBed.inject(ChestStudentService);
+    expect(mockService.getOrder).toHaveBeenCalledWith('ord-pending');
+  });
+});

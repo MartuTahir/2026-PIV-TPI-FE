@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map, switchMap } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { MeResponse, PublicProfile } from '../../../core/models/auth.model';
@@ -101,11 +101,15 @@ export class ProfileService {
     }));
   }
 
-  /** Partial update of the caller's extended profile; answers the profile after the change. */
+  /**
+   * Partial update of the caller's extended profile; answers the profile after the change. The
+   * bio and the details card explain a failure next to what was being saved.
+   */
   updateProfileDetails(body: UpdateProfileDetailsRequest): Observable<ProfileDetails> {
     return this.httpService.patch<ProfileDetails, UpdateProfileDetailsRequest>(
       API.profileDetails,
       body,
+      { context: skipErrorToast() },
     );
   }
 
@@ -141,10 +145,13 @@ export class ProfileService {
    * NOTE: the call lives here, duplicated from `AdminUsersService`, because
    * this is the self-service request (any professor/gestor asking for an
    * email), not the admin review of it — different roles, different vertical
-   * slice, per the Container/Presentational + feature-slice convention.
+   * slice, per the Container/Presentational + feature-slice convention. The drawer explains a
+   * failure in its own callout.
    */
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
-    return this.httpService.post<WhitelistRequest>(API.whitelistRequests, body);
+    return this.httpService.post<WhitelistRequest>(API.whitelistRequests, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Step 1: ask users-service for a presigned PUT url. */
@@ -156,11 +163,13 @@ export class ProfileService {
     return this.requestImageUpload(API.bannerUploadUrl, file);
   }
 
+  /** Every photo and banner request below is explained by the profile next to the image. */
   private requestImageUpload(endpoint: string, file: File): Observable<ProfileImageUploadUrl> {
-    return this.httpService.post<ProfileImageUploadUrl>(endpoint, {
-      contentType: file.type,
-      size: file.size,
-    });
+    return this.httpService.post<ProfileImageUploadUrl>(
+      endpoint,
+      { contentType: file.type, size: file.size },
+      { context: skipErrorToast() },
+    );
   }
 
   /**
@@ -187,19 +196,19 @@ export class ProfileService {
 
   /** Step 3: tell users-service the object is uploaded. */
   confirmAvatar(key: string): Observable<MeResponse> {
-    return this.httpService.put<MeResponse>(API.avatar, { key });
+    return this.httpService.put<MeResponse>(API.avatar, { key }, { context: skipErrorToast() });
   }
 
   confirmBanner(key: string): Observable<MeResponse> {
-    return this.httpService.put<MeResponse>(API.banner, { key });
+    return this.httpService.put<MeResponse>(API.banner, { key }, { context: skipErrorToast() });
   }
 
   deleteAvatar(): Observable<void> {
-    return this.httpService.delete<void>(API.avatar);
+    return this.httpService.delete<void>(API.avatar, { context: skipErrorToast() });
   }
 
   deleteBanner(): Observable<void> {
-    return this.httpService.delete<void>(API.banner);
+    return this.httpService.delete<void>(API.banner, { context: skipErrorToast() });
   }
 
   /**
@@ -222,9 +231,14 @@ export class ProfileService {
     }));
   }
 
-  /** Active enrollments of the signed-in student (STUDENT only). */
+  /**
+   * Active enrollments of the signed-in student (STUDENT only). The profile shows its own
+   * failure state with a retry, so the interceptor does not toast it.
+   */
   myEnrollments(): Observable<StudentEnrollment[]> {
-    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
+    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /** Request url, PUT bytes, confirm; emits the updated profile. */

@@ -197,6 +197,34 @@ const MESSAGES = {
       created_at: '2026-10-22T09:20:00Z',
     },
     {
+      id: 'msg-c-agent-001',
+      author_id: '00000000-0000-4000-8000-000000000099',
+      author_role: 'AGENT',
+      author_type: 'AGENT',
+      kind: 'TEXT',
+      content:
+        'El reconnect con backoff exponencial funciona así: ante una desconexión, el cliente espera un tiempo base (p.ej. 1 s), y lo duplica con cada intento fallido hasta un máximo (p.ej. 32 s). El objetivo es no saturar el servidor con reintentos simultáneos de muchos clientes. En STOMP la librería `@stomp/stompjs` lo gestiona automáticamente con `reconnectDelay`.',
+      created_at: '2026-10-22T09:22:00Z',
+      citations: [
+        {
+          document_id: 'doc-stomp-001',
+          document_name: 'WebSockets y STOMP — Módulo 3',
+          page_number: 12,
+          chunk_index: 4,
+          excerpt:
+            'El backoff exponencial duplica el tiempo de espera en cada reintento (base × 2ⁿ), con un techo máximo para evitar esperas indefinidas. Esto distribuye los reconectos en el tiempo y protege el servidor de picos de carga.',
+        },
+        {
+          document_id: 'doc-stomp-002',
+          document_name: 'WebSockets y STOMP — Módulo 3',
+          page_number: 15,
+          chunk_index: 7,
+          excerpt:
+            'La propiedad `reconnectDelay` de @stomp/stompjs acepta un número de milisegundos o una función que devuelve el delay dinámicamente, lo que permite implementar estrategias de backoff personalizadas.',
+        },
+      ],
+    },
+    {
       id: 'msg-c-006',
       author_id: '00000000-0000-4000-8000-000000000002',
       author_role: 'PROFESSOR',
@@ -665,6 +693,14 @@ app.get('/api/course/course-cohorts/:cohortId/attendance/me', (_req, res) => {
 app.get('/api/engine-challenge/attempts/me', (_req, res) => {
   res.json({ content: [], total_elements: 0, total_pages: 0, number: 0, size: 10 });
 });
+
+// ── Stub: endpoints the app loads but the chat mock doesn't implement ────────
+app.get('/api/notifications/external-invitations', (_req, res) => res.json([]));
+app.get('/api/notifications/bell', (_req, res) => res.json({ count: 0, items: [] }));
+app.get('/api/notifications/wellbeing', (_req, res) => res.json([]));
+app.get('/api/notifications/chat/directory/people', (_req, res) => res.json([]));
+app.get('/api/users/me/activity', (_req, res) => res.json([]));
+app.get('/api/users/preferences', (_req, res) => res.json({}));
 
 // Catch-all for any other /api/notifications path
 app.use((req, res, next) => {

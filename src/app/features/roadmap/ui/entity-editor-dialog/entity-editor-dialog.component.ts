@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -22,17 +23,17 @@ import {
   GenericConfirmModal,
   GenericDateTimeField,
   GenericDrawer,
+  GenericDropdown,
   GenericIcon,
   GenericInput,
   GenericImportButton,
-  GenericItemIcon,
-  type ItemKind,
   GenericModal,
   GenericOptionCards,
   type GenericOptionCard,
   GenericSearchField,
   GenericSegmented,
   type GenericSegmentedOption,
+  type GenericMenuItem,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
@@ -41,11 +42,17 @@ import {
   type GenericTabItem,
   GenericTabs,
   GenericTextarea,
+  GenericToast,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CONTENT_FILE_ACCEPT } from '../../../courses/data-access/course-content.models';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  CONTENT_FILE_ACCEPT,
+  MAX_CONTENT_FILE_BYTES,
+  validateContentFile,
+} from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import {
@@ -59,13 +66,14 @@ import type { ContentPreview } from '../../../courses/data-access/content-previe
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
-import { auctionItemKind } from '../../../marketplace/data-access/auction-manage-view';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import {
   challengePoolTypeOf,
   emptyChallengePoolCatalog,
   type ChallengePoolCatalog,
   type ChallengePoolChoices,
+  type ChallengePoolItem,
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
@@ -77,11 +85,13 @@ import {
   ITEM_EFFECTS,
   type LivesPolicy,
   type MaterialChoices,
+  type NodeEditLogEntry,
   type NodeType,
   type PrerequisiteMode,
   type RuleGroup,
   type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   addDraftLeaf,
   draftFromRule,
@@ -107,6 +117,7 @@ import {
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
+import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
 import {
   RequirementsRulePanelComponent,
@@ -119,6 +130,12 @@ import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { QuizEditActionComponent } from '../../../challenges/ui/quiz-edit-action/quiz-edit-action.component';
+import {
+  QuizEditAvailability,
+  offersQuizEdit,
+  quizEditAvailability,
+} from '../../../challenges/utils/quiz-edit-availability.util';
 import {
   countIsInvalid,
   countOf,
@@ -157,10 +174,15 @@ function normalizeBiome(value: string): Biome {
   return (BIOME_VALUES as readonly string[]).includes(value) ? (value as Biome) : 'meadow';
 }
 
+/** Course-level publications must omit an empty Courses section id. */
+function normalizeCourseSectionId(value: string | undefined): string | undefined {
+  return value === '' ? undefined : value;
+}
+
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
-export type NodeEditorTab = 'identity' | 'availability' | 'rules';
+export type NodeEditorTab = 'identity' | 'availability' | 'rules' | 'history';
 
 /**
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
@@ -171,6 +193,7 @@ const TAB_PREFIX = 'node-editor';
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
 
 export interface EditorResult {
+  /** Roadmap node name; challenge nodes use the Motor challenge title. */
   title: string;
   description: string;
   color?: string;
@@ -219,6 +242,13 @@ export interface EditorResult {
   usesAi?: boolean;
 }
 
+/** Edit the challenge of the node at the Motor: the form to give back, and which challenge. */
+export interface EditChallengeRequest {
+  readonly result: EditorResult;
+  readonly challengeTitle: string;
+  readonly challengeType: 'PRACTICAL' | 'THEORETICAL';
+}
+
 /**
  * A new reading coming back from uploading its resource: the dialog links it on its own once the
  * unit's files show one that was not there when the teacher left (`knownIds`).
@@ -247,6 +277,9 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    DatePipe,
+    AllowedItemsPickerComponent,
+    QuizEditActionComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -257,10 +290,10 @@ interface PublishedResource {
     GenericConfirmModal,
     GenericDateTimeField,
     GenericDrawer,
+    GenericDropdown,
     GenericIcon,
     GenericInput,
     GenericImportButton,
-    GenericItemIcon,
     GenericModal,
     GenericOptionCards,
     GenericSearchField,
@@ -271,7 +304,9 @@ interface PublishedResource {
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
+    GenericToast,
     GenericTooltip,
+    HelpHintComponent,
     MonacoEditorComponent,
     ContentPreviewComponent,
     HtmlPageFrameComponent,
@@ -281,9 +316,10 @@ interface PublishedResource {
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
-  styleUrl: './entity-editor-dialog.component.css',
+  styleUrls: ['./entity-editor-dialog.component.css', './entity-editor-dialog.fields.css'],
 })
 export class EntityEditorDialogComponent implements OnInit {
+  protected readonly help = ROADMAP_HELP_TOPICS;
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -296,11 +332,17 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialChallengeId = input('');
   /** Title the Motor answered for a challenge that may not be in the pool yet (hand-back). */
   readonly initialChallengeTitle = input('');
+  /** Whether the challenge was just created and returned to this drawer (announcement). */
+  readonly initialChallengeCreatedNotice = input(false);
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
   /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
   readonly challengeUnavailable = input(false);
+  /** Who is editing the node: the quiz questions of a challenge are offered only to its author. */
+  readonly currentUserId = input<string | null>(null);
+  /** An administrator manages every challenge, as in the catalog. */
+  readonly isAdmin = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
@@ -355,10 +397,12 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
-  /** HTML pages are published inside a Courses section, unlike cohort-level OWN materials. */
+  /** The Courses section for publications; absent for course-level OWN-unit content. */
   readonly allowHtmlPage = input(true);
   /** Destination for an inline upload started from this drawer. */
   readonly courseCohortId = input<string | null>(null);
+  /** Saved node being edited; its edit history is read from here. Absent on a new node. */
+  readonly nodeId = input<string>();
   readonly courseSectionId = input<string>();
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
@@ -379,19 +423,26 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly retryChallengePool = output<void>();
   /**
    * The teacher asks to author a new challenge for this node, starting from what the dialog
-   * already holds (title, description and node type); the entry URL locks that modality. The node
-   * name is not required here: it is only asked for when the node is saved.
+   * already holds (node name, description and node type); the entry URL locks that modality.
+   * A non-empty node name becomes the Motor challenge title.
    */
   readonly createChallenge = output<EditorResult>();
+  /** The teacher asks to edit the challenge chosen on the node, at the Motor. */
+  readonly editChallenge = output<EditChallengeRequest>();
   /** Another challenge was picked (or the type cleared it): the host reads its Motor retries. */
   readonly challengeSelected = output<string>();
 
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
 
+  /** Name students see on the roadmap node. */
   readonly title = signal('');
+  private lastInitialTitle = '';
+  private lastHandledChallengeId = '';
+  private userEditedTitle = false;
   readonly description = signal('');
   readonly color = signal('#6366f1');
   readonly biome = signal<Biome>('meadow');
@@ -399,6 +450,14 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
+  readonly titleHint = computed(() => {
+    this.i18n.lang();
+    if (this.kind() !== 'node') return '';
+    if (this.isChallengeType() && !!this.challengeId().trim()) {
+      return this.i18n.t('entityEditor.linkedChallengeNameHint');
+    }
+    return this.i18n.t('entityEditor.nodeNameHint');
+  });
   readonly isMandatory = signal(true);
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
   /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
@@ -428,13 +487,11 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly itemEffects = signal<ItemEffect[]>([]);
   readonly itemOffers = input<readonly CourseCatalogManageOffer[]>([]);
 
-  /** Market items the Motor can actually restrict: life items are used outside an attempt. */
-  readonly selectableItemOffers = computed(() =>
-    this.itemOffers().filter(offer => this.itemEffectOf(offer) !== undefined),
-  );
-
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
+  /** Edit log of the node, read the first time the history tab opens. */
+  readonly editLog = signal<readonly NodeEditLogEntry[] | null>(null);
+  readonly editLogFailed = signal(false);
   /** Prefix `GenericTabs` derives the tab and panel ids from; the panels below repeat them. */
   protected readonly tabPrefix = TAB_PREFIX;
 
@@ -442,10 +499,14 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeSearch = signal('');
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
   readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
+  readonly challengeCreatedNotice = signal(false);
+  /** The handed-back challenge whose "created" notice was already raised. */
+  private noticedChallengeId: string | null = null;
 
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
   readonly uploadModalOpen = signal(false);
+  readonly isUploadDragging = signal(false);
   readonly selectedUploadFiles = signal<File[]>([]);
   readonly uploadingResource = signal(false);
   readonly uploadError = signal('');
@@ -503,7 +564,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly htmlCanSave = computed(
     () =>
       !!this.courseCohortId() &&
-      !!this.courseSectionId() &&
       !!this.title().trim() &&
       !this.htmlLoading() &&
       !this.htmlSaving() &&
@@ -697,10 +757,30 @@ export class EntityEditorDialogComponent implements OnInit {
     if (PRACTICAL.status === 'loading' || THEORETICAL.status === 'loading') {
       return { status: 'loading', challenges: [] };
     }
-    const challenges = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    const pooled = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    const linked = this.linkedOutOfPool();
+    const challenges =
+      linked && !pooled.some(c => c.challengeId === linked.challengeId)
+        ? [linked, ...pooled]
+        : pooled;
     if (challenges.length) return { status: 'ready', challenges };
     const failed = PRACTICAL.status === 'error' || THEORETICAL.status === 'error';
     return { status: failed ? 'error' : 'empty', challenges };
+  });
+
+  /**
+   * The challenge the node arrives linked to when the pool cannot list it: the pool only holds
+   * published challenges, so one just authored from this node (still a draft) is listed from what
+   * the node knows, and shows selected instead of an empty catalog. Null without a known title,
+   * type and difficulty, or when the challenge is archived (its own notice covers it).
+   */
+  private readonly linkedOutOfPool = computed<ChallengePoolItem | null>(() => {
+    const challengeId = this.initialChallengeId();
+    const title = this.initialChallengeTitle().trim();
+    const type = challengePoolTypeOf(this.initialNodeType());
+    const difficulty = this.initialDifficulty();
+    if (!challengeId || !title || !type || !difficulty || this.challengeUnavailable()) return null;
+    return { challengeId, type, title, difficulty, authorId: '' };
   });
 
   /**
@@ -714,8 +794,8 @@ export class EntityEditorDialogComponent implements OnInit {
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
     if (!this.isChallengeType()) return '';
-    if (this.challengeTab() === 'new') {
-      return read('entityEditor.newChallengeTitle', 'entityEditor.newChallengeBody');
+    if (this.challengeCreatedNotice()) {
+      return read('entityEditor.challengeCreatedTitle', 'entityEditor.challengeCreatedBody');
     }
     switch (this.challengeCatalog().status) {
       case 'error':
@@ -727,14 +807,24 @@ export class EntityEditorDialogComponent implements OnInit {
     }
   });
 
+  /** Whether the list can be searched and filtered: not while loading, failed or empty. */
+  readonly challengeListShown = computed(() => {
+    const status = this.challengeCatalog().status;
+    return status !== 'loading' && status !== 'error' && status !== 'empty';
+  });
+
   /** Challenges that pass the filters, ordered by type and then by name. */
   readonly filteredChallenges = computed(() => {
     const query = this.challengeSearch().trim().toLowerCase();
     const type = this.challengeTypeFilter();
     const difficulty = this.challengeDifficultyFilter();
+    // The one the node lost is not offered again: the pool does not say which are dados de baja,
+    // but this one is known to be (the node arrives flagged), and picking it would change nothing.
+    const lost = this.challengeUnavailable() ? this.initialChallengeId() : '';
     return this.challengeCatalog()
       .challenges.filter(
         c =>
+          c.challengeId !== lost &&
           (type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty === difficulty) &&
           (!query || c.title.toLowerCase().includes(query)),
@@ -761,6 +851,41 @@ export class EntityEditorDialogComponent implements OnInit {
     ];
   });
 
+  /** Entries of the menu of a column title: the options of its filter, the first one clears it. */
+  private filterItems(options: readonly GenericSelectOption[]): GenericMenuItem[] {
+    return options.map(option => ({ id: option.value, label: option.label }));
+  }
+
+  /** Title of a column that filters: its name, or just the option chosen once the filter is on. */
+  private columnLabel(
+    column: string,
+    options: readonly GenericSelectOption[],
+    current: string,
+  ): string {
+    this.i18n.lang();
+    if (current === 'ALL') return column;
+    return options.find(option => option.value === current)?.label ?? current;
+  }
+
+  readonly challengeTypeItems = computed(() => this.filterItems(this.challengeTypeOptions()));
+  readonly challengeDifficultyItems = computed(() =>
+    this.filterItems(this.challengeDifficultyOptions()),
+  );
+  readonly typeColumnLabel = computed(() =>
+    this.columnLabel(
+      this.i18n.t('entityEditor.challengeList.columns.type'),
+      this.challengeTypeOptions(),
+      this.challengeTypeFilter(),
+    ),
+  );
+  readonly difficultyColumnLabel = computed(() =>
+    this.columnLabel(
+      this.i18n.t('entityEditor.challengeList.columns.difficulty'),
+      this.challengeDifficultyOptions(),
+      this.challengeDifficultyFilter(),
+    ),
+  );
+
   setChallengeDifficultyFilter(value: string): void {
     if (value === 'ALL' || value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
       this.challengeDifficultyFilter.set(value);
@@ -773,16 +898,70 @@ export class EntityEditorDialogComponent implements OnInit {
     }
   }
 
-  /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
-  readonly selectedChallengeLabel = computed(() => {
-    this.i18n.lang();
+  /** Motor title remains authoritative while a newly authored challenge is absent from the pool. */
+  readonly selectedChallengeTitle = computed(() => {
     const id = this.challengeId();
     const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
-    if (match?.title) return match.title;
-    return (
-      this.challengeOptions().find(o => o.value === id)?.label ??
-      this.i18n.t('entityEditor.challengeList.untitled')
-    );
+    if (match?.title?.trim()) return match.title;
+    return id && id === this.initialChallengeId() ? this.initialChallengeTitle().trim() : '';
+  });
+
+  /** The teacher asked to pick another challenge instead of the one chosen. */
+  private readonly choosingAnotherChallenge = signal(false);
+
+  /**
+   * The chosen challenge as a summary instead of the whole list, whichever it is: just created in
+   * the Motor, picked from the list, or already on a saved node. "Cambiar" brings the list back.
+   * An archived one keeps the list on screen, so another can be picked.
+   */
+  readonly showChallengeSummary = computed(
+    () =>
+      !!this.challengeId() && !this.archivedChallengeChosen() && !this.choosingAnotherChallenge(),
+  );
+
+  readonly createdChallengeType = computed(() =>
+    this.nodeType() === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+  );
+
+  /**
+   * The "Editar preguntas" action of the chosen theoretical challenge, with the same rule as the
+   * catalog panel: only its author or an administrator gets it, and an archived one shows it closed
+   * while it is still the chosen one; a replacement picked for it is judged on its own.
+   * Null when the action is not offered, so the generic "Editar" stays for practical challenges.
+   */
+  readonly chosenQuizEdit = computed<QuizEditAvailability | null>(() => {
+    if (!this.canAuthorChallenge() || this.createdChallengeType() !== 'THEORETICAL') return null;
+    const id = this.challengeId();
+    const item = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+    const canManage = this.isAdmin() || (!!item && item.authorId === this.currentUserId());
+    if (!offersQuizEdit({ type: 'THEORETICAL' }, canManage)) return null;
+    return quizEditAvailability({
+      status: this.archivedChallengeChosen() ? 'ARCHIVED' : 'PUBLISHED',
+    });
+  });
+
+  /** A theoretical challenge someone else authored: neither its data nor its questions are ours. */
+  readonly chosenChallengeLocked = computed(
+    () =>
+      this.canAuthorChallenge() &&
+      this.createdChallengeType() === 'THEORETICAL' &&
+      this.chosenQuizEdit() === null,
+  );
+
+  chooseAnotherChallenge(): void {
+    this.choosingAnotherChallenge.set(true);
+  }
+
+  /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
+  readonly selectedChallengeLabel = computed(() => {
+    const selectedTitle = this.selectedChallengeTitle();
+    this.i18n.lang();
+    const id = this.challengeId();
+    if (selectedTitle) return selectedTitle;
+    const label = this.challengeOptions().find(o => o.value === id)?.label;
+    return label !== undefined && label !== ''
+      ? label
+      : this.i18n.t('entityEditor.challengeList.untitled');
   });
 
   /**
@@ -825,6 +1004,9 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
+  /** A node that was never saved has no history, so the tab does not exist for it. */
+  readonly showHistory = computed(() => this.kind() === 'node' && !this.isNew() && !!this.nodeId());
+
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the
    * icon, the lives policy and the difficulty live with the rest of the node configuration.
@@ -836,6 +1018,9 @@ export class EntityEditorDialogComponent implements OnInit {
       { id: 'availability', label: this.i18n.t('entityEditor.tabs.availability') },
     ];
     if (this.showRules()) tabs.push({ id: 'rules', label: this.i18n.t('entityEditor.tabs.rules') });
+    if (this.showHistory()) {
+      tabs.push({ id: 'history', label: this.i18n.t('entityEditor.tabs.history') });
+    }
     return tabs;
   });
 
@@ -852,6 +1037,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Portal creation may precede input binding; initialize only once Angular bound the inputs. */
   ngOnInit(): void {
     this.title.set(this.initialTitle());
+    this.lastInitialTitle = this.initialTitle();
     this.description.set(this.initialDescription());
     this.color.set(this.initialColor());
     this.biome.set(this.initialBiome());
@@ -859,6 +1045,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.url.set(this.initialUrl());
     this.nodeType.set(this.initialNodeType());
     this.challengeId.set(this.initialChallengeId());
+    this.lastHandledChallengeId = this.initialChallengeId();
+    this.userEditedTitle = !this.isNew();
     this.isMandatory.set(this.initialIsMandatory());
     // The editor never shows nor saves the LLM policy: a node saved with it falls back to
     // consuming a life, which is the explicit choice the teacher sees here.
@@ -892,7 +1080,11 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
-    this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
+    // No list means no override, which the Motor reads as every item allowed: a new challenge
+    // and a node saved without one open with everything ticked. A saved or restored list (even an
+    // empty one) is kept as it is.
+    const initialEffects = this.initialItemEffects();
+    this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
     this.initialized.set(true);
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -901,6 +1093,48 @@ export class EntityEditorDialogComponent implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
+    });
+    effect(() => {
+      const nodeId = this.nodeId();
+      if (this.activeTab() !== 'history' || !this.showHistory() || !nodeId) return;
+      untracked(() => {
+        if (this.editLog() !== null) return;
+        this.editLogFailed.set(false);
+        this.port?.getNodeEditLog(nodeId).subscribe({
+          next: entries => this.editLog.set(entries),
+          error: () => this.editLogFailed.set(true),
+        });
+      });
+    });
+    effect(() => {
+      if (!this.initialized() || this.kind() !== 'node' || !this.isChallengeType()) return;
+      const id = this.challengeId().trim();
+      if (!id) {
+        this.lastHandledChallengeId = '';
+        this.userEditedTitle = false;
+        return;
+      }
+      const selectedTitle = this.selectedChallengeTitle();
+      const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX_LENGTH) : '';
+
+      if (id !== this.lastHandledChallengeId) {
+        this.lastHandledChallengeId = id;
+        this.userEditedTitle = false;
+        if (normalizedTitle) {
+          untracked(() => this.title.set(normalizedTitle));
+        }
+      } else if (!this.userEditedTitle && !this.title().trim() && normalizedTitle) {
+        untracked(() => this.title.set(normalizedTitle));
+      }
+    });
+    // The parent can change the title while the dialog stays open after challenge authoring.
+    effect(() => {
+      const title = this.initialTitle();
+      if (!this.initialized() || title === this.lastInitialTitle) return;
+      this.lastInitialTitle = title;
+      untracked(() => {
+        if (this.title() !== title) this.title.set(title);
+      });
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
     // (hand-back from the authoring flow). The initial inputs are copied only once above, so
@@ -912,13 +1146,24 @@ export class EntityEditorDialogComponent implements OnInit {
       const difficulty = this.initialDifficulty();
       const aiEnabled = this.aiEnabled();
       const initialUsesAi = this.initialUsesAi();
+      const challengeCreatedNotice = this.initialChallengeCreatedNotice();
+      const initialChallengeTitle = this.initialChallengeTitle().trim();
       if (!this.initialized()) return;
       untracked(() => {
+        // Once per challenge handed back: a later change of any other input must not bring the
+        // notice back after the user picked another challenge or dismissed it.
+        if (challengeCreatedNotice && challengeId !== this.noticedChallengeId) {
+          this.noticedChallengeId = challengeId;
+          this.challengeCreatedNotice.set(true);
+        }
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
         if (this.nodeType() !== nodeType) this.nodeType.set(nodeType);
         if (this.available() !== available) this.available.set(available);
         if (difficulty !== undefined && this.difficulty() !== difficulty) {
           this.difficulty.set(difficulty);
+        }
+        if (initialChallengeTitle && this.isNew() && !this.userEditedTitle) {
+          this.title.set(initialChallengeTitle.slice(0, NAME_MAX_LENGTH));
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
         const allowed = aiEnabled ? initialUsesAi : false;
@@ -1082,12 +1327,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   saveHtmlEditor(): void {
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const htmlService = this.courseHtmlPageService;
     const contentService = this.courseContentService;
     if (
       !cohortId ||
-      !sectionId ||
       !this.htmlCanSave() ||
       (this.richContentFormat() === 'html' && !htmlService) ||
       (this.richContentFormat() === 'markdown' && !contentService)
@@ -1140,13 +1384,46 @@ export class EntityEditorDialogComponent implements OnInit {
   closeUploadModal(): void {
     if (this.uploadingResource()) return;
     this.uploadModalOpen.set(false);
+    this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
+    this.uploadError.set('');
     this.clearMaterialSourceSelection();
   }
 
   onUploadModalOpenChange(open: boolean): void {
     if (open) this.uploadModalOpen.set(true);
     else this.closeUploadModal();
+  }
+
+  onUploadDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.uploadingResource()) {
+      this.isUploadDragging.set(true);
+    }
+  }
+
+  onUploadDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const currentTarget = event.currentTarget as HTMLElement | null;
+    const relatedTarget = event.relatedTarget as Node | null;
+    if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
+      return;
+    }
+    this.isUploadDragging.set(false);
+  }
+
+  onUploadDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isUploadDragging.set(false);
+    if (this.uploadingResource()) return;
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      this.selectUploadFiles(Array.from(files));
+    }
   }
 
   closeExternalModal(): void {
@@ -1162,11 +1439,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   submitExternalResource(): void {
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const title = this.title().trim();
     const url = this.externalUrl().trim();
     const service = this.courseContentService;
-    if (!cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!cohortId || !service || this.uploadingResource()) return;
     if (!this.isValidExternalUrl(url)) {
       this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
       return;
@@ -1180,9 +1457,9 @@ export class EntityEditorDialogComponent implements OnInit {
       .subscribe({
         next: content => {
           this.contentId.set(content.id);
-          // Keep the URL on the roadmap node as well as on the Courses resource. This makes
-          // external links/videos immediately openable and lets older node contracts resolve them.
-          this.url.set(url);
+          // The published Courses resource is the node's single source of truth. Keeping the raw
+          // URL here as well would make the roadmap save two representations of the same resource.
+          this.url.set('');
           this.recordPublishedResource(content.id, content.title);
           this.externalModalOpen.set(false);
           this.clearMaterialSourceSelection();
@@ -1202,6 +1479,17 @@ export class EntityEditorDialogComponent implements OnInit {
 
   selectUploadFiles(files: File[]): void {
     const selected = files.slice(0, 1);
+    const [file] = selected;
+    if (file) {
+      const fileErrorKey = validateContentFile(file);
+      if (fileErrorKey) {
+        this.uploadError.set(
+          this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+        );
+        this.selectedUploadFiles.set([]);
+        return;
+      }
+    }
     this.selectedUploadFiles.set(selected);
     if (selected[0]) this.adoptTitleFromFile(selected[0]);
     this.uploadError.set('');
@@ -1210,9 +1498,17 @@ export class EntityEditorDialogComponent implements OnInit {
   submitUpload(): void {
     const [file] = this.selectedUploadFiles();
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const service = this.courseContentService;
-    if (!file || !cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!file || !cohortId || !service || this.uploadingResource()) return;
+
+    const fileErrorKey = validateContentFile(file);
+    if (fileErrorKey) {
+      this.uploadError.set(
+        this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+      );
+      return;
+    }
 
     this.uploadingResource.set(true);
     this.uploadError.set('');
@@ -1320,17 +1616,33 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Picks a challenge of the list; its modality becomes the node type. */
   selectChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
+    if (this.challengeId() !== challenge.challengeId) {
+      this.challengeCreatedNotice.set(false);
+    }
     this.nodeType.set(
       challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
     );
     this.challengeId.set(challenge.challengeId);
+    // A pick from the list closes it: the choice shows as the summary row.
+    this.choosingAnotherChallenge.set(false);
     // The chosen challenge proposes its difficulty; the teacher can change it in the dialog.
     const match = this.challengeCatalog().challenges.find(
       entry => entry.challengeId === challenge.challengeId,
     );
-    if (match) this.difficulty.set(match.difficulty);
+    if (match) {
+      this.difficulty.set(match.difficulty);
+      const slicedTitle = match.title ? match.title.trim().slice(0, NAME_MAX_LENGTH) : '';
+      if (slicedTitle) this.title.set(slicedTitle);
+      this.lastHandledChallengeId = challenge.challengeId;
+      this.userEditedTitle = false;
+    }
     // Its own attempts are what an empty field inherits: the host reads them from the Motor.
     this.challengeSelected.emit(challenge.challengeId);
+  }
+
+  onTitleInput(value: string): void {
+    this.userEditedTitle = true;
+    this.title.set(value);
   }
 
   /**
@@ -1344,7 +1656,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!this.title().trim() || this.titleError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
-    if (this.isChallengeType()) return this.challengeTab() === 'existing' && !!this.challengeId();
+    if (this.isChallengeType()) return !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
   });
 
@@ -1421,6 +1733,7 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly blockingError = computed(() => {
     this.i18n.lang();
+    if (!this.title().trim()) return this.i18n.t('entityEditor.titleRequired');
     if (this.titleError()) return this.titleError();
     if (this.kind() !== 'node') return '';
     if (this.materialError()) return this.materialError();
@@ -1564,52 +1877,6 @@ export class EntityEditorDialogComponent implements OnInit {
     if (type !== this.nodeType()) this.changeNodeType(type);
   }
 
-  /**
-   * Motor effect an offer enables. A life item has none: it is a consumable the student uses at
-   * any moment, so it is not offered as an item the challenge allows.
-   */
-  itemEffectOf(offer: CourseCatalogManageOffer): ItemEffect | undefined {
-    if (offer.itemType === 'SHIELD') return 'ABSORB_FAILURE';
-    if (offer.itemType === 'BOOST_XP') return 'XP_MULTIPLIER';
-    if (offer.itemType === 'BOOST_COINS') return 'COIN_MULTIPLIER';
-    return undefined;
-  }
-
-  itemKindOf(offer: CourseCatalogManageOffer): ItemKind {
-    return auctionItemKind(offer.itemType);
-  }
-
-  itemKindOfEffect(effect: ItemEffect): ItemKind {
-    if (effect === 'ABSORB_FAILURE') return 'shield';
-    if (effect === 'XP_MULTIPLIER') return 'xp-boost';
-    return 'coins-boost';
-  }
-
-  hasItemOfferEffect(offer: CourseCatalogManageOffer): boolean {
-    const effect = this.itemEffectOf(offer);
-    return effect !== undefined && this.itemEffects().includes(effect);
-  }
-
-  toggleItemOffer(offer: CourseCatalogManageOffer): void {
-    const effect = this.itemEffectOf(offer);
-    if (effect) this.toggleItemEffect(effect);
-  }
-
-  hasItemEffect(effect: ItemEffect): boolean {
-    return this.itemEffects().includes(effect);
-  }
-
-  toggleItemEffect(effect: ItemEffect): void {
-    this.itemEffects.update(current =>
-      current.includes(effect) ? current.filter(item => item !== effect) : [...current, effect],
-    );
-  }
-
-  /** Catalog shown when the course has no offers yet: the effects the Motor understands. */
-  readonly itemEffectOptions = computed<{ effect: ItemEffect; labelKey: string }[]>(() =>
-    ITEM_EFFECTS.map(effect => ({ effect, labelKey: `entityEditor.itemEffects.${effect}` })),
-  );
-
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
   inputValue(e: Event): string {
     return (e.target as HTMLInputElement | null)?.value ?? '';
@@ -1632,9 +1899,24 @@ export class EntityEditorDialogComponent implements OnInit {
     }
   }
 
-  /** Whether the rule section applies: an existing node with something it can require. */
-  readonly showRules = computed(
-    () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
+  /**
+   * Whether the rule section applies: a node with something it can require. A node that does not
+   * exist yet has no id to take candidates from, so the host offers it the full picker options.
+   */
+  readonly showRules = computed(() => {
+    if (this.kind() !== 'node') return false;
+    return this.isNew() ? this.ruleOptions().elements.length > 0 : this.ruleCandidates().length > 0;
+  });
+
+  /**
+   * Whether the rule travels in the result. A saved node always sends it; a new one only once the
+   * teacher touched the rules tab (or came back from the Motor with rules already chosen), so an
+   * untouched tab leaves the default (unlock after the previous node of the unit) as it was.
+   */
+  private readonly sendsRule = computed(
+    () =>
+      this.showsRulePicker() &&
+      (!this.isNew() || this.ruleDraft() !== null || this.initialRuleIds().length > 0),
   );
 
   /** The full picker options, or a flat list built from the host's candidates. */
@@ -1901,33 +2183,55 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
   /**
-   * Hands the current choices to the challenge creation form; nothing is saved here. The node name
-   * is deliberately not checked: it is asked for when the node is saved, so a teacher can author
-   * the challenge first and name the node afterwards.
+   * Hands the current choices to challenge creation without saving the node. A blank node name
+   * leaves the challenge title blank even when the same-name option is checked.
    */
-  readonly challengeTab = signal<'existing' | 'new'>('existing');
-  readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'existing', label: this.i18n.t('entityEditor.challengeTabs.existing') },
-      { value: 'new', label: this.i18n.t('entityEditor.challengeTabs.new') },
-    ];
-  });
   readonly canAuthorChallenge = computed(
     () => this.kind() === 'node' && this.isChallengeType() && this.canCreateChallenge(),
   );
-
-  setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
-  }
 
   requestNewChallenge(): void {
     if (!this.canAuthorChallenge() || this.challengeAuthoring()) return;
     this.createChallenge.emit(this.snapshot());
   }
 
+  /** Leaves to the Motor to edit the chosen challenge; the form is handed over as it is. */
+  requestEditChallenge(): void {
+    if (!this.canAuthorChallenge() || this.challengeAuthoring() || !this.challengeId()) return;
+    this.editChallenge.emit({
+      result: this.snapshot(),
+      challengeTitle: this.selectedChallengeLabel(),
+      challengeType: this.createdChallengeType(),
+    });
+  }
+
+  /**
+   * Saving is offered from the start: a first attempt with something missing shows what, next to
+   * each field, instead of leaving the button dead and the reason in the footer from the opening.
+   */
+  readonly submitted = signal(false);
+
+  /** A request is in flight (a new challenge in the Motor, an upload): saving waits for it. */
+  readonly saveBlocked = computed(() => this.challengeAuthoring() || this.uploadingResource());
+
+  /**
+   * What the title field says after a first attempt to save: that it is missing (every form needs
+   * one, and an empty field is not an error until then), or why the one typed is not valid.
+   */
+  readonly titleFieldError = computed(() => {
+    this.i18n.lang();
+    if (!this.submitted()) return '';
+    return this.title().trim() ? this.titleError() : this.i18n.t('entityEditor.titleRequired');
+  });
+
   save(): void {
-    if (!this.canSave()) return;
+    if (this.saveBlocked()) return;
+    if (!this.canSave()) {
+      this.submitted.set(true);
+      // A reading without material only says so once its field was left: leaving is trying.
+      this.materialTouched.set(true);
+      return;
+    }
     this.saveResult.emit(this.snapshot());
   }
 
@@ -1966,15 +2270,15 @@ export class EntityEditorDialogComponent implements OnInit {
           : this.materials().status === 'ready'
             ? null
             : undefined,
-      ruleIds: this.showsRulePicker() ? this.ruleLeafIds() : undefined,
-      ruleMode: this.showsRulePicker() ? this.ruleModeOfSave() : undefined,
-      rule: this.showsRulePicker() ? this.ruleTree() : undefined,
+      ruleIds: this.sendsRule() ? this.ruleLeafIds() : undefined,
+      ruleMode: this.sendsRule() ? this.ruleModeOfSave() : undefined,
+      rule: this.sendsRule() ? this.ruleTree() : undefined,
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),
       allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
       timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
-      allowedItemEffects: [...this.itemEffects()],
+      allowedItemEffects: this.isChallengeType() ? [...this.itemEffects()] : undefined,
       // A course with the AI off never gets it on: the switch is locked off in that case.
       usesAi: this.aiAllowed() ? this.usesAi() : false,
     };

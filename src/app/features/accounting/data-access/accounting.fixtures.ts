@@ -139,6 +139,7 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     courseName: 'Angular Avanzado',
     level: 8,
     coins: 450,
+    reservedCoins: 120,
     lives: 4,
     maxLives: 5,
     totalXp: 4540,
@@ -164,6 +165,7 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     courseName: 'Node API',
     level: 6,
     coins: 820,
+    reservedCoins: 0,
     lives: 3,
     maxLives: 5,
     totalXp: 3510,
@@ -179,6 +181,7 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     courseName: 'Testing QA',
     level: 5,
     coins: 350,
+    reservedCoins: 0,
     lives: 5,
     maxLives: 5,
     totalXp: 2120,
@@ -194,15 +197,20 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
   },
 ];
 
-/** Spanish text of an i18n key, from the real dictionary; the key when it is missing. */
-export function translateEs(key: string): string {
+/**
+ * Spanish text of an i18n key, from the real dictionary; the key when it is missing. `{{ name }}`
+ * placeholders are filled from `params`.
+ */
+export function translateEs(key: string, params: Record<string, string> = {}): string {
   const value = key
     .split('.')
     .reduce<unknown>(
       (node, part) => (node as Record<string, unknown> | undefined)?.[part],
       es as unknown,
     );
-  return typeof value === 'string' ? value : key;
+  return typeof value === 'string'
+    ? value.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => params[name] ?? '')
+    : key;
 }
 
 /** Day names of the movements list in Spanish. */

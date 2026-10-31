@@ -1,6 +1,6 @@
 <div class="bar">
   <h2 class="bar-title title-font">{{ 'inventoryRm.page' | t }}</h2>
-  <a genericButton variant="ghost" size="sm" routerLink="/courses">
+  <a genericButton variant="ghost" size="sm" [routerLink]="backLink()" [queryParams]="backQuery()">
     {{ 'inventoryRm.back' | t }}
   </a>
 </div>
@@ -8,7 +8,7 @@
 @if (blocked() === 'no-course') {
   <generic-callout tone="info" [title]="'inventoryRm.blocked.noCourseTitle' | t">
     <p>{{ 'inventoryRm.blocked.noCourseBody' | t }}</p>
-    <a genericButton action variant="secondary" size="sm" routerLink="/courses">
+    <a genericButton action variant="secondary" size="sm" [routerLink]="scopePath('/courses')">
       {{ 'inventoryRm.blocked.chooseCourse' | t }}
     </a>
   </generic-callout>

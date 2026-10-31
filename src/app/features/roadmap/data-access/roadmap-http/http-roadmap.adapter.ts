@@ -32,8 +32,10 @@ import {
   NewActivity,
   NewSection,
   NodeDetail,
+  NodeEditLogEntry,
   NodeRules,
   RuleGroup,
+  CatalogRelationType,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -284,8 +286,8 @@ function fieldErrorsOf(raw: unknown): RoadmapFieldError[] {
 
 /**
  * HTTP implementation of `RoadmapDataPort` against `tpi-roadmap`.
- * Inactive until the providers switch (one line in `roadmap.providers.ts`);
- * the mock stays the default. Name translation lives in `roadmap-mapper.ts`.
+ * Registered by the production providers in `roadmap.providers.ts`. In-memory data is limited
+ * to explicitly configured tests/demos. Name translation lives in `roadmap-mapper.ts`.
  */
 @Injectable()
 export class HttpRoadmapAdapter extends RoadmapDataPort {
@@ -336,15 +338,6 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             error instanceof RoadmapApiError ? error : toRoadmapApiError(operation, error),
           ),
         ),
-      );
-  }
-
-  override initFromTemplate(courseCohortId: string): Observable<void> {
-    return this.http
-      .post<unknown>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/init-mvp`, {})
-      .pipe(
-        map(() => undefined),
-        this.fail('initFromTemplate'),
       );
   }
 
@@ -1175,6 +1168,34 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(this.fail('removeRelation'));
   }
 
+  /** PUT /roadmaps/{roadmapId}/hidden-relation-types: the full list of hidden types replaces the old one. */
+  override setHiddenRelationTypes(
+    courseCohortId: string,
+    types: readonly CatalogRelationType[],
+  ): Observable<void> {
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'setHiddenRelationTypes',
+            404,
+            'roadmap.not-found-by-id',
+            courseCohortId,
+          ),
+      );
+    }
+    // The case converter turns `hiddenTypes` into `hidden_types` on the wire.
+    return this.http
+      .put<unknown>(`${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/hidden-relation-types`, {
+        hiddenTypes: types.map(type => CATALOG_TO_WIRE_RELATION[type]),
+      })
+      .pipe(
+        map(() => undefined),
+        this.fail('setHiddenRelationTypes'),
+      );
+  }
+
   /** Unit rules (PATCH /sections/{sectionId}/rules): the units to complete before this one. */
   override updateSectionRules(
     courseCohortId: string,
@@ -1365,6 +1386,16 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
    * 403 `node.out-of-course` and a non-content node 409 `node.not-content`.
    */
+  /** GET /nodes/{nodeId}/edit-log: the edits of the node, the most recent first (HU-41 CA6). */
+  override getNodeEditLog(nodeId: string): Observable<NodeEditLogEntry[]> {
+    return this.http
+      .get<ApiResponse<NodeEditLogEntry[]>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/edit-log`)
+      .pipe(
+        map(response => response.data),
+        this.fail('getNodeEditLog'),
+      );
+  }
+
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
       .get<ApiResponse<BackendNodeDetail>>(`${this.roadmapPath(courseCohortId)}/nodes/${nodeId}`)

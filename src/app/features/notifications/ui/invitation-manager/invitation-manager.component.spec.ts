@@ -29,6 +29,7 @@ function course(id: string, name: string, telegram: string | null): ManagedCours
 describe('InvitationManagerComponent', () => {
   let fixture: ComponentFixture<InvitationManagerComponent>;
   const courses = signal<ManagedCourse[]>([]);
+  const coursesFailure = signal<unknown>(undefined);
   let queryParamsMap = convertToParamMap({});
 
   function host(): HTMLElement {
@@ -38,6 +39,7 @@ describe('InvitationManagerComponent', () => {
   beforeEach(() => {
     queryParamsMap = convertToParamMap({});
     courses.set([course('c1', 'Programación II', 'https://t.me/+a'), course('c2', 'Inglés', null)]);
+    coursesFailure.set(undefined);
     TestBed.configureTestingModule({
       imports: [InvitationManagerComponent],
       providers: [
@@ -55,10 +57,15 @@ describe('InvitationManagerComponent', () => {
         {
           provide: ExternalInvitationsService,
           useValue: {
+            // Like an Angular resource: reading the value of one that failed throws.
             managedCourses: (): Record<string, unknown> => ({
-              value: courses,
+              value: (): ManagedCourse[] => {
+                if (coursesFailure()) throw new Error('The resource is in error');
+                return courses();
+              },
+              hasValue: (): boolean => !coursesFailure(),
               isLoading: (): boolean => false,
-              error: (): undefined => undefined,
+              error: coursesFailure,
               reload: (): void => undefined,
             }),
           },
@@ -81,6 +88,7 @@ describe('InvitationManagerComponent', () => {
           provide: ExternalGroupsService,
           useValue: {
             watch: (): Record<string, unknown> => ({
+              hasValue: (): boolean => false,
               value: (): undefined => undefined,
               isLoading: (): boolean => false,
               error: (): undefined => undefined,
@@ -108,6 +116,14 @@ describe('InvitationManagerComponent', () => {
     expect(items[0].getAttribute('aria-current')).toBe('true');
     expect(host().querySelector('.panel-title')?.textContent).toContain('Programación II');
     expect(host().querySelector('app-external-groups-panel')).not.toBeNull();
+  });
+
+  it('shows the load error with a retry when the courses cannot be read', () => {
+    coursesFailure.set(new Error('down'));
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-callout')).not.toBeNull();
+    expect(host().querySelectorAll('.course').length).toBe(0);
   });
 
   it('switches the configured course when another one is picked', () => {

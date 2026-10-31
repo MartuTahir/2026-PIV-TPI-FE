@@ -346,7 +346,8 @@ export class RoadmapStore {
   private readonly progressQuery = computed(() => ({
     courseCohortId: this._courseCohortId(),
     // Tracked so switching accounts refetches instead of keeping the previous student's XP/level.
-    studentId: this.studentId,
+    // Only a student has a progress: Roadmap answers it to the STUDENT role, a teacher gets 403.
+    studentId: this.studentReading ? this.studentId : undefined,
     tick: this._progressTick(),
     opened: this._hasOpened(),
     // The same group the roadmap is read with (the chosen one or the backend's).
@@ -406,7 +407,8 @@ export class RoadmapStore {
   private readonly levelRetry = signal(0);
   private readonly levelQuery = computed(() => ({
     retry: this.levelRetry(),
-    courseCohortId: this._courseCohortId(),
+    // `LevelController.myLevel` is `hasRole('STUDENT')`: a teacher opening the map does not ask.
+    courseCohortId: this.studentReading ? this._courseCohortId() : null,
     tick: this._progressTick(),
     opened: this._hasOpened(),
   }));
@@ -733,20 +735,6 @@ export class RoadmapStore {
     this.reload();
   }
 
-  /** Builds the open course's roadmap from the standard template (init-mvp) and reloads it. */
-  initFromTemplate(): void {
-    const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
-    this.port.initFromTemplate(courseCohortId).subscribe({
-      next: () => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.templateOk'));
-      },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.templateFailed'))),
-    });
-  }
-
   /**
    * `onOk` closes the form that triggered the mutation — only when the save was
    * confirmed. That way an error leaves the form open with what the teacher typed, instead
@@ -1064,7 +1052,9 @@ export class RoadmapStore {
               this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
             );
           }
-          if (dto.allowedItemEffects?.length) {
+          // An empty list is sent too: it means "no item", while leaving the field out means no
+          // override, which the Motor reads as every item allowed.
+          if (dto.allowedItemEffects !== undefined) {
             rules.push(
               this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(
                 catchError((err: unknown) => {
@@ -1501,6 +1491,23 @@ export class RoadmapStore {
       },
       error: err => {
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationRemoveFailed')));
+        onError?.(err);
+      },
+    });
+  }
+
+  /** Replaces the relation types the student does not see (HU-65 CA3). */
+  setHiddenRelationTypes(
+    types: readonly CatalogRelationType[],
+    onOk?: () => void,
+    onError?: (err: unknown) => void,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.setHiddenRelationTypes(courseCohortId, types).subscribe({
+      next: () => onOk?.(),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.hiddenTypesFailed')));
         onError?.(err);
       },
     });

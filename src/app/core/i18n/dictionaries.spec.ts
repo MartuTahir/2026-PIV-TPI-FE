@@ -36,25 +36,37 @@ describe('translation dictionaries', () => {
     expect(ptKeys).toEqual(esKeys);
   });
 
-  it('never use a {{ placeholder }} in English that the Spanish text does not take', () => {
-    // Spanish is the source of the values a call passes. English may leave one out (plural words
-    // like `lateWord` only Spanish needs), but a name Spanish lacks would show up unfilled.
-    const spanish = new Map(flattenEntries(es));
-    const unknown = flattenEntries(en)
-      .filter(([key, text]) => {
-        const source = spanish.get(key);
-        if (source === undefined) return false;
-        const allowed = placeholdersOf(source);
-        return placeholdersOf(text).some(name => !allowed.includes(name));
-      })
-      .map(([key]) => key);
-    expect(unknown).toEqual([]);
-  });
+  it.each([
+    ['English', en],
+    ['Portuguese', pt],
+  ])(
+    'never use a {{ placeholder }} in %s that the Spanish text does not take',
+    (_language, dictionary) => {
+      // Spanish is the source of the values a call passes. English may leave one out (plural words
+      // like `lateWord` only Spanish needs), but a name Spanish lacks would show up unfilled.
+      const spanish = new Map(flattenEntries(es));
+      const unknown = flattenEntries(dictionary)
+        .filter(([key, text]) => {
+          const source = spanish.get(key);
+          if (source === undefined) return false;
+          const allowed = placeholdersOf(source);
+          return placeholdersOf(text).some(name => !allowed.includes(name));
+        })
+        .map(([key]) => key);
+      expect(unknown).toEqual([]);
+    },
+  );
 
   it('have no empty translations', () => {
     for (const dictionary of [es, en, pt]) {
       const values = JSON.stringify(dictionary).match(/:\s*""/g);
       expect(values).toBeNull();
+    }
+  });
+
+  it('have no Unicode replacement characters', () => {
+    for (const dictionary of [es, en, pt]) {
+      expect(JSON.stringify(dictionary)).not.toContain('\uFFFD');
     }
   });
 

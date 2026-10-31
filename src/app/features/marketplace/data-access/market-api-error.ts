@@ -30,6 +30,8 @@ interface MarketProblemBody {
   status?: number;
   type?: string;
   slug?: string;
+  code?: string;
+  error?: string;
   detail?: string;
   errors?: readonly unknown[];
 }
@@ -84,6 +86,39 @@ export function extractMarketSlug(error: unknown): string | undefined {
   }
   if ('cause' in obj && obj['cause']) {
     return extractMarketSlug(obj['cause']);
+  }
+  return undefined;
+}
+
+/**
+ * Extracts problem code from an error (ApiError, ProblemDetails, HttpErrorResponse, or object with code/error).
+ */
+export function extractMarketCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
+  if (error instanceof ApiError) {
+    const raw = error.problem as unknown as Record<string, unknown>;
+    return (raw['code'] as string) ?? (raw['error'] as string) ?? error.code ?? undefined;
+  }
+  if (error instanceof HttpErrorResponse) {
+    const body =
+      typeof error.error === 'object' && error.error !== null
+        ? (error.error as Record<string, unknown>)
+        : undefined;
+    if (typeof body?.['code'] === 'string') return body['code'];
+    if (typeof body?.['error'] === 'string') return body['error'];
+  }
+  const obj = error as Record<string, unknown>;
+  if (typeof obj['code'] === 'string') return obj['code'];
+  if (typeof obj['error'] === 'string') return obj['error'];
+  const problem = obj['problem'] as Record<string, unknown> | undefined;
+  if (problem) {
+    if (typeof problem['code'] === 'string') return problem['code'];
+    if (typeof problem['error'] === 'string') return problem['error'];
+  }
+  if ('cause' in obj && obj['cause']) {
+    return extractMarketCode(obj['cause']);
   }
   return undefined;
 }
@@ -197,6 +232,66 @@ export const GOAL_SLUG_KEYS: Record<string, string> = {
   [GOAL_ERROR_SLUGS.CANNOT_DISCARD]: 'marketplace.goals.manage.errors.goalCannotDiscard',
   [GOAL_ERROR_SLUGS.ALREADY_PUBLISHED]: 'marketplace.goals.manage.errors.goalAlreadyPublished',
 };
+
+/** Known error codes for chests in tpi-market (MarketErrorCode). */
+export const CHEST_ERROR_CODES = {
+  LIMIT_REACHED: 'MARKET_CHEST_LIMIT_REACHED',
+  VERSION_CONFLICT: 'MARKET_CHEST_VERSION_CONFLICT',
+  STATE_CONFLICT: 'MARKET_CHEST_STATE_CONFLICT',
+  NOT_FOUND: 'MARKET_CHEST_NOT_FOUND',
+  INSUFFICIENT_FUNDS: 'MARKET_INSUFFICIENT_FUNDS',
+} as const;
+
+/** Known problem type slugs for chests in tpi-market. */
+export const CHEST_ERROR_SLUGS = {
+  LIMIT_REACHED: 'chest-limit-reached',
+  VERSION_CONFLICT: 'chest-version-conflict',
+  STATE_CONFLICT: 'chest-state-conflict',
+  NOT_FOUND: 'chest-not-found',
+  INSUFFICIENT_FUNDS: 'insufficient-funds',
+} as const;
+
+/** Dictionary keys for chest error messages under marketplace.chests.errors.* */
+export const CHEST_ERROR_KEYS = {
+  LIMIT_REACHED: 'marketplace.chests.errors.limitReached',
+  VERSION_CONFLICT: 'marketplace.chests.errors.versionConflict',
+  STATE_CONFLICT: 'marketplace.chests.errors.stateConflict',
+  NOT_FOUND: 'marketplace.chests.errors.notFound',
+  INSUFFICIENT_FUNDS: 'marketplace.chests.errors.insufficientFunds',
+} as const;
+
+/** Mapping from chest error code or slug to i18n key. */
+export const CHEST_ERROR_MAP: Record<string, string> = {
+  [CHEST_ERROR_CODES.LIMIT_REACHED]: CHEST_ERROR_KEYS.LIMIT_REACHED,
+  [CHEST_ERROR_SLUGS.LIMIT_REACHED]: CHEST_ERROR_KEYS.LIMIT_REACHED,
+  [CHEST_ERROR_CODES.VERSION_CONFLICT]: CHEST_ERROR_KEYS.VERSION_CONFLICT,
+  [CHEST_ERROR_SLUGS.VERSION_CONFLICT]: CHEST_ERROR_KEYS.VERSION_CONFLICT,
+  [CHEST_ERROR_CODES.STATE_CONFLICT]: CHEST_ERROR_KEYS.STATE_CONFLICT,
+  [CHEST_ERROR_SLUGS.STATE_CONFLICT]: CHEST_ERROR_KEYS.STATE_CONFLICT,
+  [CHEST_ERROR_CODES.NOT_FOUND]: CHEST_ERROR_KEYS.NOT_FOUND,
+  [CHEST_ERROR_SLUGS.NOT_FOUND]: CHEST_ERROR_KEYS.NOT_FOUND,
+  [CHEST_ERROR_CODES.INSUFFICIENT_FUNDS]: CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS,
+  [CHEST_ERROR_SLUGS.INSUFFICIENT_FUNDS]: CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS,
+};
+
+/**
+ * Resolves a chest error (by code or slug) to its user-facing translated message.
+ */
+export function chestErrorMessage(i18n: I18nPort, error: unknown, defaultMessage?: string): string {
+  const code = extractMarketCode(error);
+  if (code && CHEST_ERROR_MAP[code]) {
+    return i18n.t(CHEST_ERROR_MAP[code]);
+  }
+  const slug = extractMarketSlug(error);
+  if (slug && CHEST_ERROR_MAP[slug]) {
+    return i18n.t(CHEST_ERROR_MAP[slug]);
+  }
+  return marketErrorMessage(
+    i18n,
+    error,
+    defaultMessage ?? i18n.t('marketplace.errors.market.status', { status: 500 }),
+  );
+}
 
 /**
  * A UUID, or a number or token labelled as an id (`id 42`, `ID: abc-1`, `#42`), anywhere in a text.

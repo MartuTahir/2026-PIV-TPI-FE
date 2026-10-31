@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -5,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AttendanceService } from '../../../courses/data-access/attendance/attendance.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -114,6 +116,12 @@ describe('StudentHomeComponent', () => {
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
+
+  it('reads the results quietly: the card shows its own error with a retry', () => {
+    fixture.detectChanges();
+    const context = attemptsResourceSpy.mock.calls[0]?.[1] as () => HttpContext;
+    expect(context().get(SKIP_ERROR_TOAST)).toBe(true);
+  });
 
   it('render_whenThereAreCourses_doesNotShowProgressCardOnDashboard', () => {
     fixture.detectChanges();
@@ -269,6 +277,26 @@ describe('StudentHomeComponent', () => {
     instance.openRoadmap.emit('cohort-1');
     expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
     expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'cohort-1']);
+  });
+
+  it('render_whenTheBrowserKeepsTheRemovedAdventureSwitch_theCardStillOpensTheCourse', () => {
+    // The "open in Adventure Mode" switch is gone: a value it saved long ago must not keep
+    // sending the student to the roadmap with no way to turn it off.
+    const key = 'tpi.courses.card-opens-adventure';
+    localStorage.setItem(key, 'true');
+    try {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const stale = TestBed.createComponent(StudentHomeComponent);
+      stale.componentRef.setInput('cohorts', [cohort]);
+      stale.detectChanges();
+      const card = stale.debugElement.query(By.css('app-student-course-card article'));
+      (card.nativeElement as HTMLElement).click();
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
+      expect(navigate).not.toHaveBeenCalledWith(['/roadmap/play', 'cohort-1']);
+    } finally {
+      localStorage.removeItem(key);
+    }
   });
 
   it('render_whenAListItemEmits_opensTheAttempt', () => {

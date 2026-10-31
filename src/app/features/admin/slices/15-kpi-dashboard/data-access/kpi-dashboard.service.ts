@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { ReportExportFormat } from '../../07-admin-dashboard-shell/services/report-export.models';
 
 import { CsatKpi } from './csat-kpi.models';
@@ -68,14 +69,25 @@ export function kpiExportFileName(
 @Injectable({ providedIn: 'root' })
 export class KpiDashboardService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly session = inject(TokenStoreService);
 
   /**
    * Platform KPIs: consolidated first, then one entry per course. Both screens that read them (the
    * KPI dashboard and the overview) tell a failure themselves, so no global toast repeats it.
+   *
+   * The service is a root singleton that outlives a sign-out, so the request follows the session:
+   * nothing is asked while nobody is signed in, and a new account or organization (a new scope
+   * revision) starts over instead of showing the previous person's KPIs.
    */
   readonly platformKpis: HttpResourceRef<CsatKpi[] | undefined> = this.httpService.resource<
     CsatKpi[]
-  >(() => ({ url: KPI_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }));
+  >(() => {
+    this.session.scopeRevision();
+    if (!this.session.isAuthenticated()) {
+      return undefined;
+    }
+    return { url: KPI_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+  });
 
   /** The KPIs of each course: the platform view without its consolidated entry. */
   readonly courseKpis = computed<CsatKpi[]>(() => {
@@ -104,7 +116,8 @@ export class KpiDashboardService {
 
   /**
    * Downloads the KPIs of a course, or of the platform, in a format (HU22). The KPIs have no
-   * period, so no date travels with the request.
+   * period, so no date travels with the request. The page words any failure in its own toast (a
+   * refused one included), so the global toast is skipped.
    *
    * @param courseId course identifier; null downloads the platform
    * @param format file format
@@ -113,6 +126,9 @@ export class KpiDashboardService {
   downloadKpisExport(courseId: string | null, format: ReportExportFormat): Observable<Blob> {
     const endpoint =
       courseId === null ? PLATFORM_KPIS_EXPORT_ENDPOINT : courseKpisExportEndpoint(courseId);
-    return this.httpService.getBlob(endpoint, { params: { format } });
+    return this.httpService.getBlob(endpoint, {
+      params: { format },
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 }
