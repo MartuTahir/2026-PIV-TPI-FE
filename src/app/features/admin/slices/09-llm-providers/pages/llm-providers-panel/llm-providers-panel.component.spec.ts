@@ -25,7 +25,7 @@ import {
   ProviderProtocol,
   SecretStoreStatus,
 } from '../../data-access/llm-provider.models';
-import { FakeResource, fakeResource } from '../../data-access/fake-resource.testing';
+import { FakeHttpResource, fakeHttpResource } from '../../data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LlmProvidersPanelComponent } from './llm-providers-panel.component';
 import { AiConsumptionService } from '../../../17-ai-consumption/data-access/ai-consumption.service';
@@ -46,9 +46,9 @@ describe('LlmProvidersPanelComponent', () => {
   let fixture: ComponentFixture<LlmProvidersPanelComponent>;
   let panel: LlmProvidersPanelComponent;
   let navigation: Subject<RouterEvent>;
-  let cards: FakeResource<readonly ProviderCard[]>;
-  let protocols: FakeResource<readonly ProviderProtocol[]>;
-  let status: FakeResource<SecretStoreStatus | undefined>;
+  let cards: FakeHttpResource<readonly ProviderCard[]>;
+  let protocols: FakeHttpResource<readonly ProviderProtocol[]>;
+  let status: FakeHttpResource<SecretStoreStatus | undefined>;
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let granted: ReadonlySet<string>;
@@ -61,9 +61,9 @@ describe('LlmProvidersPanelComponent', () => {
   ): HTMLElement {
     granted = new Set(capabilities);
     navigation = new Subject<RouterEvent>();
-    cards = fakeResource<readonly ProviderCard[]>(list);
-    status = fakeResource<SecretStoreStatus | undefined>({ store: 'VAULT', reachable: true });
-    protocols = fakeResource<readonly ProviderProtocol[]>([
+    cards = fakeHttpResource<readonly ProviderCard[]>(list);
+    status = fakeHttpResource<SecretStoreStatus | undefined>({ store: 'VAULT', reachable: true });
+    protocols = fakeHttpResource<readonly ProviderProtocol[]>([
       ...PROTOCOLS,
       { key: 'fake', displayName: 'Fake (modo de prueba)', credentialFields: [] },
     ]);
@@ -278,6 +278,24 @@ describe('LlmProvidersPanelComponent', () => {
     ).find(button => button.textContent?.includes('Reintentar'));
     retry?.click();
     expect(status.reload).toHaveBeenCalledTimes(1);
+    expect(host.textContent).not.toContain('Vault conectado');
+  });
+
+  it('providersReadFailureShowsItsRetryInsteadOfThrowingFromTheHeader', () => {
+    const host = render();
+    cards.error.set(new Error('SECRET: provider list internals'));
+    fixture.detectChanges();
+
+    expect(panel.total()).toBe(0);
+    expect(host.textContent).toContain('No se pudieron cargar los proveedores');
+    expect(host.textContent).not.toContain('SECRET: provider list internals');
+    expect(host.querySelector('app-llm-provider-card')).toBeNull();
+
+    const retry = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-empty-state generic-button button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+    expect(cards.reload).toHaveBeenCalledTimes(1);
   });
 
   it('addTestsFirst_andARejectedKeyStoresNothing', () => {

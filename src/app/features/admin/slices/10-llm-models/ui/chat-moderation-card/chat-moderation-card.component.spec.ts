@@ -244,6 +244,29 @@ describe('ChatModerationCardComponent', () => {
       expect(card.dirty()).toBe(false);
     });
 
+    it('closingTheDrawerWithUnsavedChanges_asksFirst', () => {
+      render({
+        choices: CHOICES,
+        saved: { principal: 'p1|openai/gpt-oss-safeguard-20b', backups: [] },
+      });
+      card.drawerOpen.set(true);
+      card.pickPrincipal('p2|omni-moderation-latest');
+      fixture.detectChanges();
+
+      // The kit drawer closes itself on X, Esc and the backdrop, then says so.
+      card.drawerOpen.set(false);
+      card.requestClose();
+
+      expect(card.drawerOpen()).toBe(true);
+      expect(card.confirmingDiscard()).toBe(true);
+      expect(card.principal()).toBe('p2|omni-moderation-latest');
+
+      card.confirmDiscard();
+
+      expect(card.principal()).toBe('p1|openai/gpt-oss-safeguard-20b');
+      expect(card.drawerOpen()).toBe(false);
+    });
+
     it('sendsToLoadAKey_whenThereAreNoClassifiers', () => {
       const host = render({ choices: [CHOICES[2]] });
       card.drawerOpen.set(true);

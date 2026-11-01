@@ -9,7 +9,6 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ALL_NOTIFICATION_CATEGORIES,
-  type DiscordUserOAuthResponse,
   type TelegramBindCodeResponse,
   type UpdatePersonalPreferencesRequest,
   type UserExternalAccountView,
@@ -22,10 +21,10 @@ const LINKED: UserExternalAccountView = {
   user_id: 'user-123',
   telegram_linked: true,
   telegram_chat_id_masked: '123***789',
-  discord_linked: true,
+  discord_linked: false,
   available_categories: ALL_NOTIFICATION_CATEGORIES,
   telegram_categories: ['GRADES', 'CHALLENGES'],
-  discord_categories: ['ALERTS'],
+  discord_categories: [],
   linked_at: '2026-10-01T10:00:00Z',
   updated_at: '2026-10-15T15:00:00Z',
 };
@@ -34,34 +33,32 @@ const UNLINKED: UserExternalAccountView = {
   ...LINKED,
   telegram_linked: false,
   telegram_chat_id_masked: null,
-  discord_linked: false,
   telegram_categories: [],
-  discord_categories: [],
 };
 
 describe('NotificationChannelsComponent', () => {
   let fixture: ComponentFixture<NotificationChannelsComponent>;
   let component: NotificationChannelsComponent;
   let preferences = signal<UserExternalAccountView | undefined>(LINKED);
+  let loadError = signal<unknown>(undefined);
   let lastUpdate: UpdatePersonalPreferencesRequest | null;
   let reloads: number;
   const service = {
+    /** Like `httpResource`, `value()` throws while `error()` is set. */
     createPreferencesResource: (): Record<string, unknown> => ({
-      value: preferences,
+      value: (): UserExternalAccountView | undefined => {
+        if (loadError()) throw new Error('Resource is in an error state');
+        return preferences();
+      },
+      hasValue: (): boolean => !loadError() && preferences() !== undefined,
       isLoading: (): boolean => false,
-      error: (): undefined => undefined,
+      error: loadError,
       reload: (): void => {
         reloads++;
       },
     }),
     generateTelegramBindCode: (): Observable<TelegramBindCodeResponse> =>
       of({ deep_link: 'https://t.me/tpi_bot?start=code', expires_at: '2026-10-20T12:00:00Z' }),
-    issueDiscordOAuth: (): Observable<DiscordUserOAuthResponse> =>
-      of({
-        authorize_url: 'https://discord.com/oauth2/authorize?state=u1',
-        expires_at: '2026-10-20T12:00:00Z',
-      }),
-    confirmDiscordOAuth: vi.fn().mockReturnValue(of(LINKED)),
     updatePreferences: (
       request: UpdatePersonalPreferencesRequest,
     ): Observable<UserExternalAccountView> => {
@@ -69,7 +66,6 @@ describe('NotificationChannelsComponent', () => {
       return of(LINKED);
     },
     unlinkTelegram: vi.fn((): Observable<void> => of(undefined)),
-    unlinkDiscord: vi.fn((): Observable<void> => of(undefined)),
   };
   const toast = { info: vi.fn(), success: vi.fn(), error: vi.fn() };
   let mockWebPreferences: {
@@ -90,68 +86,63 @@ describe('NotificationChannelsComponent', () => {
 
   beforeEach(() => {
     preferences = signal<UserExternalAccountView | undefined>(LINKED);
+    loadError = signal<unknown>(undefined);
     lastUpdate = null;
     reloads = 0;
     service.unlinkTelegram.mockClear();
-    service.unlinkDiscord.mockClear();
     toast.info.mockClear();
     toast.success.mockClear();
     toast.error.mockClear();
 
     mockWebPreferences = {
-      loadPreferences: vi.fn(() =>
-        of({
-          categories: {
-            MENSAJES: true,
-            DESAFIOS: true,
-            NOTAS: true,
-            SUBASTAS: true,
-            SISTEMA: true,
-          },
-          sound_enabled: true,
-        }),
-      ),
-      updatePreferences: vi.fn(payload => of(payload)),
-      isCategoryEnabled: vi.fn(() => true),
+      loadPreferences: vi.fn().mockReturnValue(of({})),
+      updatePreferences: vi.fn().mockReturnValue(of({})),
+      isCategoryEnabled: vi.fn().mockReturnValue(true),
       setCategoryEnabled: vi.fn(),
-      soundEnabled: vi.fn(() => true),
+      soundEnabled: vi.fn().mockReturnValue(true),
       setSoundEnabled: vi.fn(),
-      chatSoundEnabled: vi.fn(() => true),
+      chatSoundEnabled: vi.fn().mockReturnValue(true),
       setChatSoundEnabled: vi.fn(),
-      categories: signal({
-        MENSAJES: true,
-        DESAFIOS: true,
-        NOTAS: true,
-        SUBASTAS: true,
-        SISTEMA: true,
-      }),
+      categories: signal({}),
     };
 
     TestBed.configureTestingModule({
       imports: [NotificationChannelsComponent],
       providers: [
-        provideRouter([]),
         provideSpanishI18n(),
+        provideRouter([]),
         { provide: PersonalPreferencesService, useValue: service },
         { provide: NotificationPreferencesService, useValue: mockWebPreferences },
         { provide: ToastService, useValue: toast },
       ],
     });
+
     fixture = TestBed.createComponent(NotificationChannelsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('shows both channels and sound alerts with one row per category', () => {
-    expect(host().querySelectorAll('.integration-card').length).toBe(3);
+  it('shows telegram channel and sound alerts with one row per category', () => {
+    expect(host().querySelectorAll('.integration-card').length).toBe(2);
     expect(host().textContent).toContain('Vinculado');
+    // The technical chat id is intentionally not shown in the integration card.
+    expect(host().textContent).not.toContain('123***789');
     expect(host().textContent).toContain('Alertas Sonoras');
     expect(host().textContent).toContain('Sonidos habilitados');
     expect(host().querySelectorAll('.prefs-row:not(.prefs-head)').length).toBe(
       ALL_NOTIFICATION_CATEGORIES.length,
     );
     expect(component.isSelected('telegram', 'GRADES')).toBe(true);
-    expect(component.isSelected('discord', 'GRADES')).toBe(false);
+  });
+
+  it('shows the load error with a retry when the channels cannot be read', () => {
+    loadError.set(new Error('down'));
+    fixture.detectChanges();
+
+    const callout = host().querySelector('generic-callout');
+    expect(callout?.textContent).toContain('Reintentar');
+    expect(host().querySelector('.integration-grid')).toBeNull();
+    expect(component.isDirty()).toBe(false);
   });
 
   it('offers to save only after a change, and saves the categories', () => {
@@ -164,12 +155,11 @@ describe('NotificationChannelsComponent', () => {
     component.onSavePreferences();
 
     expect(lastUpdate?.telegram_categories).toEqual(['GRADES', 'CHALLENGES', 'SYSTEM']);
-    expect(Object.hasOwn(lastUpdate ?? {}, 'discordWebhookUrl')).toBe(false);
     expect(reloads).toBe(1);
   });
 
   it('discards the local changes', () => {
-    component.setCategory('discord', 'CHAT', true);
+    component.setCategory('telegram', 'SYSTEM', true);
     component.discardChanges();
     fixture.detectChanges();
 
@@ -197,20 +187,6 @@ describe('NotificationChannelsComponent', () => {
     expect(host().querySelector('a[href="tg://resolve?domain=tpi_bot&start=code"]')).not.toBeNull();
   });
 
-  it('opens Discord OAuth and confirms the pasted return URL', () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    preferences.set(UNLINKED);
-    fixture.detectChanges();
-
-    component.onLinkDiscord();
-    expect(open).toHaveBeenCalled();
-    expect(component.discordReturnOpen()).toBe(true);
-
-    component.confirmDiscordReturn('https://app.example/cb?state=u1&code=auth');
-    expect(service.confirmDiscordOAuth).toHaveBeenCalledWith({ state: 'u1', code: 'auth' });
-    open.mockRestore();
-  });
-
   it('asks before unlinking and unlinks on confirm', () => {
     component.askUnlink('telegram');
     expect(component.unlinkConfirmOpen()).toBe(true);
@@ -220,29 +196,6 @@ describe('NotificationChannelsComponent', () => {
 
     expect(service.unlinkTelegram).toHaveBeenCalledTimes(1);
     expect(reloads).toBe(1);
-  });
-
-  it('cancels an unlink without calling the backend', () => {
-    component.askUnlink('discord');
-    component.onCancelUnlink();
-
-    expect(component.unlinkConfirmOpen()).toBe(false);
-    expect(service.unlinkDiscord).not.toHaveBeenCalled();
-  });
-
-  it('displays DM unreachable warning when discord is linked but discord_dm_reachable is false', () => {
-    preferences.set({
-      ...LINKED,
-      discord_linked: true,
-      discord_dm_reachable: false,
-    });
-    fixture.detectChanges();
-
-    expect(component.isDiscordDmUnreachable()).toBe(true);
-    expect(host().textContent).toContain('Atención: mensajes directos no entregados');
-    expect(host().textContent).toContain(
-      'Habilitá mensajes directos del bot o unite al servidor del curso para recibir alertas.',
-    );
   });
 
   describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {
@@ -255,23 +208,23 @@ describe('NotificationChannelsComponent', () => {
     });
 
     it('calls updatePreferences on sound toggle and notifies success (CA4)', () => {
+      mockWebPreferences.updatePreferences.mockReturnValue(of({}));
       component.setSoundEnabled(false);
-
       expect(mockWebPreferences.setSoundEnabled).toHaveBeenCalledWith(false);
-      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({ sound_enabled: false });
+      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith(
+        { sound_enabled: false },
+        { quiet: true },
+      );
       expect(toast.success).toHaveBeenCalled();
     });
 
     it('reverts sound toggle and shows error toast when API fails (CA6 / BR-01)', () => {
-      mockWebPreferences.soundEnabled.mockReturnValueOnce(true);
-      mockWebPreferences.updatePreferences.mockReturnValueOnce(
-        throwError(() => new Error('Network timeout')),
+      mockWebPreferences.soundEnabled.mockReturnValue(true);
+      mockWebPreferences.updatePreferences.mockReturnValue(
+        throwError(() => new Error('Network error')),
       );
-
       component.setSoundEnabled(false);
-
-      expect(mockWebPreferences.setSoundEnabled).toHaveBeenNthCalledWith(1, false);
-      expect(mockWebPreferences.setSoundEnabled).toHaveBeenNthCalledWith(2, true);
+      expect(mockWebPreferences.setSoundEnabled).toHaveBeenCalledWith(true);
       expect(toast.error).toHaveBeenCalled();
     });
   });

@@ -1,6 +1,6 @@
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -22,7 +22,9 @@ import { caseConverterInterceptor } from '../../../../../core/interceptors/case-
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { meWithRole } from '../../../../../testing/me-with-role.testing';
 import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
@@ -42,6 +44,8 @@ import { ScaffoldPreviewWire } from '../../data-access/component-add.wire';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { sha256Hex } from '../../data-access/sha256-hex';
+import { languageDefinition } from '../../data-access/language-registry';
+import { refactoringSourceHash } from '../../data-access/refactoring-source-hash';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -73,7 +77,10 @@ import {
   buildSampleChallenge,
 } from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
-import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import {
+  RubricAuthoringService,
+  RubricWriteError,
+} from '../../data-access/rubric-authoring.service';
 import { RubricLibraryService } from '../../data-access/rubric-library.service';
 import {
   TEST_CATALOG,
@@ -85,6 +92,7 @@ import { RubricDocument } from '../../data-access/rubric-document.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -93,6 +101,9 @@ import {
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
+import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
+import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
@@ -130,10 +141,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
     show: vi.fn(),
   };
   const canConfigureAutoGrading = signal(true);
+  const canAuthorChallenges = signal(true);
+  const canManageChallengeGitAuthorizations = signal(true);
   const permissionsStub = {
-    can: vi.fn((cap: string) =>
-      cap === 'configureAutoGrading' ? canConfigureAutoGrading() : true,
-    ),
+    can: vi.fn((cap: string) => {
+      if (cap === 'configureAutoGrading') return canConfigureAutoGrading();
+      if (cap === 'authorChallenges') return canAuthorChallenges();
+      if (cap === 'manageChallengeGitAuthorizations') return canManageChallengeGitAuthorizations();
+      return true;
+    }),
   };
 
   const autoGradingProfilesSignal = signal<GradingProfile[]>([
@@ -326,7 +342,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
   /** The teacher's membership and the course, read by the calibration tab for its permission. */
   const memberships = {
-    getMembership: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
+    getMembership: vi.fn(
+      (_cohortId: string, _options?: { context?: HttpContext }): Observable<unknown> =>
+        of(undefined),
+    ),
   };
   const coursesApi = {
     getCohortById: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
@@ -581,6 +600,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       })),
     });
     canConfigureAutoGrading.set(true);
+    canAuthorChallenges.set(true);
+    canManageChallengeGitAuthorizations.set(true);
     autoGradingSelectedProfileIdSignal.set('java21-junit');
     autoGradingTimeoutSecSignal.set(120);
     autoGradingMemoryMbSignal.set(1024);
@@ -592,6 +613,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
         { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
         { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
         { provide: PracticalAuthoringService, useValue: copilotApi },
@@ -606,10 +628,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: DRAFT_STORAGE, useValue: storage },
         { provide: PermissionsService, useValue: permissionsStub },
         { provide: AutoGradingStore, useValue: autoGradingStoreMock },
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
+        provideChallengeRetestStub(),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -736,7 +759,316 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(authoringRoute?.redirectTo).toBe('edit/:challengeId');
   });
 
-  it('discards a stale local draft when server file paths changed', () => {
+  describe('local clone drawer (B2)', () => {
+    const FILES = [{ path: 'src/main/java/Main.java', content: 'class Main {}' }];
+    const ENDPOINT = '/api/practical-challenge/challenges/challenge-1/git-local/authorizations';
+    const cta = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="open-git-local-clone"] button',
+      );
+
+    it('places the clone CTA between the return and the save actions with the short label', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const host = fixture.nativeElement as HTMLElement;
+      const group = host.querySelector<HTMLElement>('[data-testid="action-group-save"]')!;
+      const exit = group.querySelector<HTMLElement>('[data-testid="exit-without-saving"]')!;
+      const clone = group.querySelector<HTMLElement>('[data-testid="open-git-local-clone"]')!;
+      const save = group.querySelector<HTMLElement>('generic-popover, button.save-button')!;
+
+      expect(clone.textContent?.trim()).toBe('Clonar');
+      expect(exit.compareDocumentPosition(clone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(clone.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('offers the clone CTA only when the repository is ready and the exact write code is granted', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      expect(cta()).not.toBeNull();
+
+      canManageChallengeGitAuthorizations.set(false);
+      fixture.detectChanges();
+      expect(cta()).toBeNull();
+
+      canManageChallengeGitAuthorizations.set(true);
+      canAuthorChallenges.set(false);
+      fixture.detectChanges();
+      expect(cta()).not.toBeNull();
+
+      canAuthorChallenges.set(true);
+      fixture.componentInstance.provisioning.markProvisioning('challenge-1');
+      fixture.detectChanges();
+      expect(cta()).toBeNull();
+      expect(fixture.componentInstance.cloneReady()).toBe(false);
+      fixture.componentInstance.provisioning.stop();
+    });
+
+    it('generates the command with a single POST and never reads the public list', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+
+      fixture.componentInstance.generateCloneCommand('  Notebook  ');
+      fixture.componentInstance.generateCloneCommand('Notebook');
+
+      const requests = http.match(request => request.url === ENDPOINT);
+      expect(requests.length).toBe(1);
+      expect(requests[0].request.method).toBe('POST');
+      expect(requests[0].request.body).toEqual({ device_label: 'Notebook' });
+      expect(http.match(request => request.method === 'GET')).toEqual([]);
+
+      requests[0].flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneLoading()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('short windows');
+    });
+
+    it('lets the drawer close while generating without starting a second POST', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.generateCloneCommand('Notebook');
+
+      fixture.componentInstance.closeCloneDrawer();
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.generateCloneCommand('Notebook');
+
+      const pending = http.match(request => request.url === ENDPOINT);
+      expect(pending.length).toBe(1);
+      expect(pending[0].request.method).toBe('POST');
+
+      pending[0].flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+      expect(fixture.componentInstance.cloneLoading()).toBe(false);
+
+      fixture.componentInstance.generateCloneCommand('Notebook');
+      const replacement = http.expectOne(ENDPOINT);
+      expect(replacement.request.method).toBe('POST');
+      replacement.flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneAuthorization()).not.toBeNull();
+    });
+
+    it('forgets the one-use command when the drawer closes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.generateCloneCommand('Notebook');
+      http.expectOne(ENDPOINT).flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.cloneAuthorization()).not.toBeNull();
+
+      fixture.componentInstance.closeCloneDrawer();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneDrawerOpen()).toBe(false);
+      expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+    });
+
+    it('keeps the device label to retry after a failure', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.generateCloneCommand('Notebook');
+
+      http
+        .expectOne(ENDPOINT)
+        .flush(
+          { status: 500, code: 'SERVICE_UNAVAILABLE' },
+          { status: 500, statusText: 'Server Error' },
+        );
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneError()).toBeTruthy();
+      expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+
+      fixture.componentInstance.retryCloneCommand();
+      const retry = http.expectOne(ENDPOINT);
+      expect(retry.request.body).toEqual({ device_label: 'Notebook' });
+      retry.flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneError()).toBeNull();
+      expect(fixture.componentInstance.cloneAuthorization()).not.toBeNull();
+    });
+
+    it('regenerates an expired authorization with the same device label', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.generateCloneCommand('Notebook');
+      http.expectOne(ENDPOINT).flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2000-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'old windows',
+        short_bash_command: 'old bash',
+      });
+      fixture.detectChanges();
+
+      fixture.componentInstance.regenerateCloneCommand();
+      const regenerate = http.expectOne(ENDPOINT);
+      expect(regenerate.request.body).toEqual({ device_label: 'Notebook' });
+      regenerate.flush({
+        bootstrap_code: 'new-boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'new windows',
+        short_bash_command: 'new bash',
+      });
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('new windows');
+    });
+
+    it('closes the drawer and forgets the one-use command when the challenge changes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.generateCloneCommand('Notebook');
+      http.expectOne(ENDPOINT).flush({
+        bootstrap_code: 'boot',
+        clone_url: 'https://git.example.test/r.git',
+        exchange_url: 'https://api.example.test/exchange',
+        expires_at: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bash_command: 'full bash',
+        short_command: 'short windows',
+        short_bash_command: 'short bash',
+      });
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneDrawerOpen()).toBe(false);
+      expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+      expect(fixture.componentInstance.cloneError()).toBeNull();
+    });
+
+    it('closes the drawer and forgets the one-use command when the person changes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.cloneAuthorization.set({
+        bootstrapCode: 'boot',
+        cloneUrl: 'https://git.example.test/r.git',
+        exchangeUrl: 'https://api.example.test/exchange',
+        expiresAt: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bashCommand: 'full bash',
+        shortCommand: 'short windows',
+        shortBashCommand: 'short bash',
+      });
+      fixture.detectChanges();
+
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'user-2',
+        email: 'teacher@example.test',
+        firstName: 'Ana',
+        lastName: 'Perez',
+        role: 'PROFESSOR',
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneDrawerOpen()).toBe(false);
+      expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+    });
+
+    it('closes the drawer and forgets the one-use command when the organization changes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const tokenStore = TestBed.inject(TokenStoreService);
+      tokenStore.setFromMe({ ...meWithRole('PROFESSOR'), organizationId: 'org-a' });
+      fixture.detectChanges();
+
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.cloneAuthorization.set({
+        bootstrapCode: 'boot',
+        cloneUrl: 'https://git.example.test/r.git',
+        exchangeUrl: 'https://api.example.test/exchange',
+        expiresAt: '2099-01-01T00:00:00Z',
+        command: 'full windows',
+        bashCommand: 'full bash',
+        shortCommand: 'short windows',
+        shortBashCommand: 'short bash',
+      });
+      fixture.detectChanges();
+      const previousContext = fixture.componentInstance.cloneContextKey();
+      expect(previousContext).toContain('org-a');
+
+      tokenStore.setFromMe({ ...meWithRole('PROFESSOR'), organizationId: 'org-b' });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneContextKey()).toContain('org-b');
+      expect(fixture.componentInstance.cloneContextKey()).not.toBe(previousContext);
+      expect(fixture.componentInstance.cloneDrawerOpen()).toBe(false);
+      expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+    });
+  });
+
+  it('re-bases a local draft when the server added files since, keeping the local edits', () => {
     writeAuthoringDraft(storage, {
       version: AUTHORING_DRAFT_VERSION,
       challengeId: 'challenge-1',
@@ -753,14 +1085,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     render(files);
 
-    expect(fixture.componentInstance.draftFiles()).toEqual(files);
-    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+    // Nothing the teacher wrote is lost: the edit stays and the new file is taken.
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'local edit' },
+      { path: 'Helper.java', content: 'added remotely' },
+    ]);
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual(
+      fixture.componentInstance.draftFiles(),
+    );
     expect(toast.info).toHaveBeenCalledWith(
-      'La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.',
+      'La plantilla cambió en el servidor desde que empezaste este borrador. Conservamos tus cambios sobre la versión nueva.',
     );
   });
 
-  it('discards a local draft when the server changed a file without changing its path', () => {
+  it('keeps the local edit of a file the server also changed, and marks it as a conflict', () => {
     writeAuthoringDraft(storage, {
       version: AUTHORING_DRAFT_VERSION,
       challengeId: 'challenge-1',
@@ -774,9 +1113,56 @@ describe('TemplateAuthoringV2PageComponent', () => {
     render([{ path: 'Main.java', content: 'updated remotely' }]);
 
     expect(fixture.componentInstance.draftFiles()).toEqual([
-      { path: 'Main.java', content: 'updated remotely' },
+      { path: 'Main.java', content: 'local edit' },
     ]);
-    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+    expect(fixture.componentInstance.conflictPaths()).toEqual(['Main.java']);
+    expect(readAuthoringDraft(storage, 'challenge-1')).not.toBeNull();
+  });
+
+  it('confirms a save of the files alone with a visible success toast', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.editContent('class Main { int x; }', 'Main.java');
+
+    saveWithPrompt();
+
+    expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith('Cambios guardados');
+  });
+
+  it('asks before replacing the conflicting files with the repository version', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-15T00:00:00.000Z',
+      files: [{ path: 'Main.java', content: 'local edit' }],
+      originalPaths: ['Main.java'],
+      originalFiles: [{ path: 'Main.java', content: 'previous server version' }],
+    });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'updated remotely' }]);
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    const button = (text: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(candidate =>
+        candidate.textContent?.includes(text),
+      );
+
+    button('Usar la versión del repositorio')!.click();
+    fixture.detectChanges();
+
+    // Nothing is replaced until the teacher confirms.
+    expect(page.useRepositoryConfirmOpen()).toBe(true);
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'local edit' }]);
+    const confirm = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(candidate => candidate.textContent?.includes('Usar la versión del repositorio'));
+    confirm!.click();
+    fixture.detectChanges();
+
+    expect(page.useRepositoryConfirmOpen()).toBe(false);
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'updated remotely' }]);
+    expect(page.conflictPaths()).toEqual([]);
   });
 
   it('keeps the workspace panes visible in the empty integration-invalid state', () => {
@@ -984,14 +1370,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
-  it('renders a fetch error with a retry action', () => {
+  it('renders a fetch error with a retry action, in the callout alone', () => {
     api.templateFiles.error = (): unknown => new Error('unavailable');
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
+    TestBed.tick();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'No se pudieron cargar los archivos',
     );
+    expect(toast.error).not.toHaveBeenCalled();
     (fixture.nativeElement as HTMLElement)
       .querySelector<HTMLButtonElement>('generic-callout button')
       ?.click();
@@ -1138,7 +1526,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
   });
 
-  it('exits a clean standalone editor to the challenges list without a back link', async () => {
+  it('exits a clean standalone editor to the basic data of the challenge without a back link', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
@@ -1150,13 +1538,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(host.querySelector('.challenge-heading a')).toBeNull();
     expect(exit.disabled).toBe(false);
-    expect(exit.textContent?.trim()).toBe('Volver a desafíos');
-    expect(fixture.componentInstance.exitHint()).toContain('listado de desafíos');
+    expect(exit.textContent?.trim()).toBe('Volver a la edición');
+    expect(fixture.componentInstance.exitHint()).toContain('datos básicos');
 
     exit.click();
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
   });
 
   it('exits a clean course editor through its return URL with the node hand-back state', async () => {
@@ -2002,6 +2392,22 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.isDirty()).toBe(true);
     });
 
+    it('drops the answer of a saved-validation retry once the page is gone', () => {
+      const answer = new Subject<{ status: string }>();
+      api.retryStoredBugFixBaseline.mockReturnValueOnce(answer);
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing();
+      fixture.componentInstance.retryStoredBugFixBaseline();
+
+      fixture.destroy();
+      answer.error(new Error('down'));
+
+      // No toast of this page shows up on the next screen.
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(answer.observed).toBe(false);
+    });
+
     it('clears the previous preview error while retrying the saved validation', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenRun({ status: 'FAILED' });
@@ -2697,6 +3103,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(previewButton()?.disabled).toBe(true);
     });
 
+    it('keeps a reused baseline current after a documentation-only save', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({
+        status: 'READY',
+        templateCommitSha: 'old-sha',
+        sourceHash,
+      });
+      api.templateResourceRefs.mockReturnValue([
+        { ref: 'refs/heads/main', sha: 'doc-only-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
+      fixture.destroy();
+    });
+
+    it('keeps the preview enabled after an unsaved source edit', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY', sourceHash });
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(previewButton()?.disabled).toBe(false);
+
+      fixture.componentInstance.editContent('class Main { int a; }');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false);
+      expect(previewButton()?.disabled).toBe(false);
+      fixture.destroy();
+    });
+
     it('tells about the refactoring policy when the save is refused as incomplete', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
@@ -2779,6 +3231,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('retries a failed starter validation', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'FAILED' });
+      renderRefactoring();
+
+      fixture.componentInstance.retryStoredRefactoringBaseline();
+
+      expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
+    });
+
+    it('retries an invalid starter validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'INVALID' });
       renderRefactoring();
 
       fixture.componentInstance.retryStoredRefactoringBaseline();
@@ -3272,7 +3734,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.cancelHeader();
     await fixture.whenStable();
     expect(page.discardTarget()).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
     navigate.mockClear();
 
     page.editContent('main edited');
@@ -3299,7 +3763,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
     expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      state: undefined,
+    });
     expect(api.syncTemplate).not.toHaveBeenCalled();
   });
 
@@ -3455,7 +3921,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
-      Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button')).filter(
+        button => !button.closest('[data-testid="open-git-local-clone"]'),
+      );
 
     const saveFromHeader = (host: HTMLElement): void => {
       headerButtons(host)[1].click();
@@ -3578,7 +4046,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+        state: undefined,
+      });
     });
 
     it('keeps the content actions on the content tab', () => {
@@ -3875,8 +4345,32 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
         expect(fixture.componentInstance.isDirty()).toBe(true);
         expect(toast.success).not.toHaveBeenCalled();
-        expect(toast.error).toHaveBeenCalledTimes(1);
-        expect(toast.error).toHaveBeenCalledWith('No se pudieron guardar los cambios');
+        // The danger callout next to the editor is the one message: no toast repeats it.
+        expect(fixture.componentInstance.saveError()).toBe('No se pudieron guardar los cambios');
+        expect(toast.error).not.toHaveBeenCalled();
+      });
+
+      it('points to the Rubric tab when its refused save is only marked there', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        rubricApi.saveDocument.mockReturnValueOnce(
+          throwError(
+            () =>
+              new RubricWriteError(422, 'invalid', undefined, [
+                { field: 'criteria.pending_policy', code: 'RUBRIC_UNKNOWN_VALUE' },
+              ]),
+          ),
+        );
+
+        saveFromHeader(host);
+
+        expect(fixture.componentInstance.rubricDirty()).toBe(true);
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(toast.warning).toHaveBeenCalledWith(
+          'La rúbrica no se guardó: tiene problemas marcados en la pestaña Rúbrica.',
+        );
       });
 
       it('keeps the rubric dirty and the files saved when the rubric save fails', () => {
@@ -3915,7 +4409,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.rubricDirty()).toBe(false);
         expect(statusText(host)).toContain('Sin cambios');
         expect(navigate).toHaveBeenCalledTimes(1);
-        expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+          state: undefined,
+        });
       });
     });
 
@@ -4163,6 +4659,24 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
+  it('reads the course once for the breadcrumb, the AI check and the copilot permission', () => {
+    memberships.getMembership.mockReturnValue(
+      of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+    );
+    coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.copilotOpen.set(true);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.calibrationCanWrite()).toBe(true);
+    expect(coursesApi.getCohortById).toHaveBeenCalledTimes(1);
+    expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, { quiet: true });
+  });
+
   it('uses the challenge cohort when the URL carries no course', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     api.challenge.hasValue = (): boolean => true;
@@ -4175,16 +4689,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.calibrationCourseId()).toBe(COHORT_ID);
   });
 
-  it('takes every AI option away when the node was configured without AI', () => {
+  it('keeps the authoring copilot when the node was configured without AI', () => {
     params.next(
       convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, usesAi: 'false' }),
     );
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
 
-    expect(fixture.componentInstance.copilotOffered()).toBe(false);
+    expect(fixture.componentInstance.copilotOffered()).toBe(true);
     expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).not.toBeNull();
   });
 
   it('keeps the AI options when the node was configured with AI', () => {
@@ -4307,6 +4821,76 @@ describe('TemplateAuthoringV2PageComponent', () => {
     canConfigureAutoGrading.set(true);
     const tabIdsWith = fixture.componentInstance.tabItems().map(tab => tab.id);
     expect(tabIdsWith).toEqual(['content', 'execution', 'rubric']);
+  });
+
+  it('hides the execution and rubric tabs in a variant, which inherits them from its base', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.baseRow.set({ id: 'base-1' } as ChallengeVariantRow);
+    variants.isVariantSelected.set(true);
+
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+    page.selectTab('rubric');
+    page.selectTab('execution');
+    expect(page.activeTab()).toBe('content');
+    expect(page.baseEditorLink()).toEqual(['/challenges/practical/edit', 'base-1']);
+  });
+
+  it('keeps the evaluation tabs hidden until the pool says the challenge is not a variant', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.loadState.set('loading');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+
+    variants.loadState.set('ready');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content', 'execution', 'rubric']);
+  });
+
+  it('keeps them hidden and offers a retry when the pool cannot be read', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+
+    variants.loadState.set('error');
+    fixture.detectChanges();
+
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['content']);
+    expect(page.poolUnreadable()).toBe(true);
+    page.selectTab('rubric');
+    expect(page.activeTab()).toBe('content');
+  });
+
+  it('leaves the rubric tab when the pool turns out to say it is a variant', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const variants = TestBed.inject(ChallengeVariantsService) as unknown as ReturnType<
+      typeof challengeVariantsStub
+    >;
+    const page = fixture.componentInstance;
+    page.selectTab('rubric');
+    expect(page.activeTab()).toBe('rubric');
+
+    variants.baseRow.set({ id: 'base-1' } as ChallengeVariantRow);
+    variants.isVariantSelected.set(true);
+    fixture.detectChanges();
+
+    expect(page.activeTab()).toBe('content');
   });
 
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
@@ -5043,6 +5627,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
+    it('is not offered outside Java, whose project the sample is', () => {
+      challenge.language = 'JAVASCRIPT';
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'src/index.js', content: 'export const answer = 42;' }]);
+
+        expect(sampleButton()).toBeNull();
+        fixture.componentInstance.requestSampleLoad();
+        expect(fixture.componentInstance.sampleConfirmOpen()).toBe(false);
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'src/index.js',
+        ]);
+      } finally {
+        challenge.language = 'JAVA';
+      }
+    });
+
     it('is rendered whenever the editor has files and still asks before overwriting them', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);
@@ -5446,6 +6047,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           provideFakeLanguageCatalog(),
           { provide: ToastService, useValue: toast },
           { provide: ChallengeAuthoringService, useValue: api },
+          { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
           { provide: RubricAuthoringService, useValue: rubricApi },
           { provide: LlmGradingRubricService, useValue: llmRubricApi },
           { provide: ChallengeCalibrationService, useValue: calibrationApi },
@@ -5460,6 +6062,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           provideSpanishI18n(),
+          provideChallengeRetestStub(),
           {
             provide: ActivatedRoute,
             useValue: {
@@ -5838,6 +6441,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('[data-testid="copilot-preview-path"]')?.textContent?.trim()).toBe(
         'Main.java',
       );
+      // The file is shown on screen, not only to screen readers.
+      expect(host.querySelector('.diff-review-path .sr-status')).toBeNull();
+      expect(host.querySelector('.diff-review-path code')?.textContent?.trim()).toBe('Main.java');
 
       page.copilotPreviewPath.set('src/old.txt');
       fixture.detectChanges();
@@ -5875,7 +6481,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(rows[0].textContent).not.toContain('src/main/');
       expect(rows[1].textContent).not.toContain('src/test/');
 
-      rows[1].querySelector<HTMLButtonElement>('button')!.click();
+      rows[1]
+        .querySelector<HTMLButtonElement>('[data-testid="copilot-file-preview"] button')!
+        .click();
       fixture.detectChanges();
 
       expect(page.copilotPreviewPath()).toBe('src/test/Main.java');
@@ -5936,7 +6544,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
-      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID);
+      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, { quiet: true });
       expect(page.copilotGateReason()).toBeNull();
       expect(page.copilotEnabled()).toBe(true);
     });
@@ -5963,6 +6571,43 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.calibrationCanWrite()).toBe(false);
       expect(page.copilotGateReason()).toContain('No tenés permiso');
       expect(page.copilotEnabled()).toBe(false);
+    });
+
+    it('without a membership record, follows the teacher role in the course like the course page', () => {
+      // The interceptor turns the problem+json 404 into an ApiError.
+      memberships.getMembership.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: '/problems/resource-not-found',
+                title: 'Not found',
+                status: 404,
+                detail: 'No membership record.',
+                instance: `/course/course-cohorts/${COHORT_ID}/membership`,
+                requestId: 'request-1',
+              },
+              'resource-not-found',
+            ),
+        ),
+      );
+      coursesApi.getCohortById.mockReturnValue(
+        of({
+          id: COHORT_ID,
+          status: 'ACTIVE',
+          professorRole: 'PROFESSOR',
+          aiEnabled: true,
+          authoringEnabled: true,
+        }),
+      );
+      const page = renderCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.calibrationCanWrite()).toBe(true);
+      expect(page.copilotGateReason()).toBeNull();
     });
 
     it('keeps the disabled reason when the lazy permission read fails', () => {

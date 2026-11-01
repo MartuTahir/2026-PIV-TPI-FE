@@ -2,7 +2,7 @@
   display: block;
 }
 
-/* minmax(0, 1fr) keeps the events table scrolling inside its own box. */
+/* minmax(0, 1fr) keeps the tables scrolling inside their own box. */
 .ingestion-monitor-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -30,15 +30,23 @@
   font-size: var(--fs-ui);
 }
 
-.view-head {
+.page-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  min-height: 2.5rem;
 }
 
-.view-age {
-  font-size: var(--fs-ui);
+.updated-at {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* Each view (sources, errors, received events) takes the whole width under the views bar. */
+.sources,
+.view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }

@@ -7,12 +7,21 @@ import { Observable, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { RepositoryFile, RepositoryFolder } from '../../data-access/repository-browser.models';
 import { RepositoryViewerPageComponent } from './repository-viewer-page.component';
+
+/** Texts of the toasts on screen. */
+function toastMessages(): string {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message)
+    .join(' ');
+}
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 
@@ -175,7 +184,7 @@ describe('RepositoryViewerPageComponent', () => {
     fixture.componentInstance.refresh(REPOSITORY);
 
     expect(service.refreshRepository).toHaveBeenCalledWith('repo-1', undefined);
-    expect(host().textContent).toContain('ya estaba en el último commit');
+    expect(toastMessages()).toContain('ya estaba en el último commit');
     expect(service.contents.reload).not.toHaveBeenCalled();
   });
 
@@ -188,7 +197,7 @@ describe('RepositoryViewerPageComponent', () => {
 
     fixture.componentInstance.refresh(REPOSITORY);
 
-    expect(host().textContent).toContain('commit fedcba9');
+    expect(toastMessages()).toContain('commit fedcba9');
     expect(service.contents.reload).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(
       [],
@@ -213,7 +222,8 @@ describe('RepositoryViewerPageComponent', () => {
 
     fixture.componentInstance.refresh(REPOSITORY);
 
-    expect(host().textContent).toContain('Esperá 40 segundos');
+    // The request skips the global toast, which stays silent on a 429: the page toasts it.
+    expect(toastMessages()).toContain('Esperá 40 segundos');
   });
 
   describe('a private repository', () => {

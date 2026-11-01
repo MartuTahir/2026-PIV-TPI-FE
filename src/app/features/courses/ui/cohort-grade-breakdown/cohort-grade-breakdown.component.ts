@@ -29,6 +29,7 @@ import {
   myAttemptAction,
   MyAttemptAction,
 } from '../../../challenges/data-access/my-attempts.models';
+import { isDelivered } from '../../../challenges/data-access/submission-tracking.models';
 import {
   AttemptCategory,
   CourseGradeAttempt,
@@ -75,6 +76,8 @@ interface AttemptView {
   closureLabel: string | null;
   counted: boolean;
   pendingManual: boolean;
+  /** Whether the student delivered it: the teacher view answers 404 for an attempt in progress. */
+  delivered: boolean;
   action: MyAttemptAction | null;
 }
 
@@ -191,6 +194,8 @@ export class CohortGradeBreakdownComponent {
   readonly columns = input<GradebookColumn[]>([]);
   readonly cohortId = input<string>();
   readonly studentView = input(false);
+  /** Whether the session may enter the manual correction queue this breakdown links to. */
+  readonly canCorrectTheory = input(false);
   /** Cards view of the gradebook: the breakdown keeps the same vertical list there. */
   readonly cards = input(false);
   /** Challenge requested by the route (a deep link), highlighted instead of collapsed. */
@@ -389,6 +394,7 @@ export class CohortGradeBreakdownComponent {
       closureLabel: attempt.closureReason ? t('closure.' + attempt.closureReason) : null,
       counted,
       pendingManual: attempt.status === 'PENDING_MANUAL',
+      delivered: isDelivered(attempt),
       action: null,
     };
   }

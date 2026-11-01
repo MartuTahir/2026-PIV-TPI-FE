@@ -56,4 +56,15 @@ describe('AuthShell', () => {
     // THEN
     expect(prefs?.querySelectorAll('generic-segmented').length).toBe(2);
   });
+
+  it('render_beforeSigningIn_includesTheLanguageSwitch', () => {
+    // GIVEN
+    const root = render();
+
+    // WHEN
+    const prefs = root.querySelector('app-auth-prefs');
+
+    // THEN
+    expect(prefs?.querySelector('app-language-switcher generic-select')).not.toBeNull();
+  });
 });

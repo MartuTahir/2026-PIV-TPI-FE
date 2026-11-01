@@ -34,6 +34,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AppDateTimePipe } from '../../../../core/format';
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -43,6 +44,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { addedAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
 import { ThreadAttachmentsCoordinator } from '../../data-access/thread-attachments';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
   communityAttachmentContentType,
@@ -50,6 +52,7 @@ import {
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
@@ -103,6 +106,13 @@ import { tagTone } from '../../ui/community-post-card/community-post-card.compon
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 
+/** Status the backend always leaves after these actions; UNLOCK restores a previous one, so it refreshes. */
+const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>> = {
+  CLOSE: 'CLOSED',
+  REOPEN: 'OPEN',
+  LOCK: 'LOCKED',
+};
+
 /**
  * Container page displaying a complete community question thread,
  * its answers with accepted solution marking, and an answer submission form.
@@ -150,8 +160,9 @@ import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
   templateUrl: './thread-page.component.html',
   styleUrl: './thread-page.component.css',
 })
-export class ThreadPageComponent implements OnInit {
+export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   readonly store = inject(CommunityStore);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly communityService = inject(CommunityService);
   private readonly cohortChallenges = inject(CohortChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -262,7 +273,9 @@ export class ThreadPageComponent implements OnInit {
   readonly postAgentNotes = computed(() => this.agent.postAgentNotes(this.post()?.agentNotes));
 
   /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
-  readonly canMentionAgent = computed(() => this.agent.canMentionAgent(this.post()));
+  readonly canMentionAgent = computed(
+    () => this.agent.canMentionAgent(this.post()) && this.agentAvailable(),
+  );
 
   /**
    * What the one live region of the page says about the agent: that it is writing, that its note
@@ -270,6 +283,18 @@ export class ThreadPageComponent implements OnInit {
    * is never read out whole.
    */
   readonly agentAnnouncement = this.agent.agentAnnouncement;
+
+  /**
+   * The reads ran out with a note still pending: the notes say the agent is taking longer and
+   * offer to keep waiting. The backend fails a note that never gets an answer later on.
+   */
+  readonly agentTimedOut = this.agent.agentTimedOut;
+
+  /**
+   * The reads ran out and the note of a mention never showed up, so there is no note to hang the
+   * "keep waiting" action on: the page offers it by itself.
+   */
+  readonly agentNoteMissing = this.agent.agentNoteMissing;
 
   /** True while the notes are being read again. */
   private readonly refreshingAgent = this.agent.refreshingAgent;
@@ -310,6 +335,11 @@ export class ThreadPageComponent implements OnInit {
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       this.route.snapshot.paramMap.get('cohortId') ??
       '',
+  );
+
+  /** Whether the teacher left the course @agente on, so the thread offers it. */
+  private readonly agentAvailable = inject(AgentAvailabilityService).availability(
+    () => this.cohortId() || undefined,
   );
 
   /** Current post UUID from route params. */
@@ -585,6 +615,42 @@ export class ThreadPageComponent implements OnInit {
   }
 
   private readonly answerEditTriggers = new Map<string, HTMLElement | null>();
+
+  /**
+   * Something typed in the thread that leaving would lose: an answer being edited or an answer
+   * draft. Posts are edited in the editor route (`posts/:postId/edit`), which has its own guard.
+   */
+  readonly hasUnsavedWork = computed(
+    () => this.isAnswerEditDirty() || this.answerText().trim() !== '',
+  );
+
+  /** True while the "leave without saving?" confirmation is up. */
+  readonly confirmLeave = signal(false);
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
+  /** Set once the post is deleted: the page leaves on its own and nothing is left to keep. */
+  private postDeleted = false;
+
+  /**
+   * Asked by the route guard before leaving the thread. With unsaved work it asks with a
+   * confirmation and lets the navigation go on only if the person agrees.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.postDeleted || !this.hasUnsavedWork()) return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+
   isAnswerEditDirty(): boolean {
     return this.moderation.isAnswerEditDirty(this.currentEditingAnswer());
   }
@@ -734,6 +800,7 @@ export class ThreadPageComponent implements OnInit {
       _id => {
         // Untracked toast: it must outlive the thread, which is left for the forum feed.
         this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
+        this.postDeleted = true;
         void this.router.navigate(['/courses', this.cohortId(), 'community'], {
           queryParams: { foro: this.post()?.forumId ?? null },
         });
@@ -782,7 +849,12 @@ export class ThreadPageComponent implements OnInit {
             isDuplicate ? 'community.duplicate.toast' : `community.postModeration.toast.${action}`,
           ),
         );
-        this.refreshPostState(post.id);
+        const status = STATUS_AFTER_ACTION[action];
+        if (status) {
+          this.post.update(p => (p ? { ...p, status } : p));
+        } else {
+          this.refreshPostState(post.id);
+        }
         this.focusPostHeading();
       },
       is409 => {
@@ -862,6 +934,9 @@ export class ThreadPageComponent implements OnInit {
         this.commentComposerTarget.set(null);
         this.toastService.success(this.i18n.t('community.thread.comments.success'));
         this.focusComment(created.id);
+        if (this.canMentionAgent() && mentionsAgent(text)) {
+          this.waitForAgent(created.id);
+        }
       },
       error: err => {
         this.isCommenting.set(false);
@@ -1048,6 +1123,17 @@ export class ThreadPageComponent implements OnInit {
       this.agent.reset();
       this.attachments.reset();
     });
+    // Warns before the tab is closed or reloaded with unsaved work. In-app navigation is covered
+    // by the leave guard; the browser shows its own text for this event.
+    effect(onCleanup => {
+      if (!this.hasUnsavedWork() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
     // The tick does nothing unless a note of the agent may still arrive.
     pollEvery(
       () => {
@@ -1132,6 +1218,11 @@ export class ThreadPageComponent implements OnInit {
     this.agent.refreshAgentNotes(this.postId(), this.agentNotes(), notes => {
       this.post.update(p => (p ? { ...p, agentNotes: notes } : p));
     });
+  }
+
+  /** Waits for the agent again after the reads ran out, from the note that is taking longer. */
+  keepWaitingForAgent(): void {
+    this.agent.keepWaiting();
   }
 
   /** Starts waiting for a note of the agent and says so in the live region. */
@@ -1283,6 +1374,7 @@ export class ThreadPageComponent implements OnInit {
     pending: AttachmentUploadItem[],
     index: number,
     uploaded: PostAttachment[],
+    failed: string[] = [],
   ): void {
     if (index >= pending.length) {
       const finalAnswer: ThreadAnswer = {
@@ -1291,6 +1383,14 @@ export class ThreadPageComponent implements OnInit {
       };
       this.answerAttachmentUploads.set([]);
       this.finishAnswerCreation(finalAnswer, this.answerText().trim());
+      if (failed.length > 0) {
+        this.showPageToast(
+          'error',
+          this.i18n.t('community.thread.errors.answerAttachmentsFailed', {
+            filenames: failed.join(', '),
+          }),
+        );
+      }
       return;
     }
 
@@ -1310,10 +1410,13 @@ export class ThreadPageComponent implements OnInit {
       .subscribe({
         next: att => {
           this.loadUploadedAttachmentPreview(att);
-          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att]);
+          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att], failed);
         },
         error: () => {
-          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded);
+          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded, [
+            ...failed,
+            item.file.name,
+          ]);
         },
       });
   }
@@ -1341,6 +1444,16 @@ export class ThreadPageComponent implements OnInit {
       },
       { injector: this.injector },
     );
+  }
+
+  /** Loads the cohort again. The button leaves the page, so focus moves to the post. */
+  retryCohort(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    this.cohortLoader.retry(cohortId, null);
+    afterNextRender(() => this.document.getElementById('thread-main')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /**

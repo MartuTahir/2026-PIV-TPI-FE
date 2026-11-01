@@ -87,65 +87,81 @@
         </generic-callout>
       }
 
-      <div class="summary-grid">
-        <generic-card>
-          <div class="card-inner">
-            <h3 class="card-title">{{ 'marketplace.chests.manage.detail.summaryTitle' | t }}</h3>
-            @if (c.description) {
-              <p class="description-text">{{ c.description }}</p>
-            }
-            <dl class="data-list">
-              <div class="data-item">
-                <dt>{{ 'marketplace.chests.manage.form.priceLabel' | t }}</dt>
-                <dd class="price-val">
-                  <generic-icon name="coin" [size]="16" />
-                  <strong>{{ c.coinPrice }}</strong>
-                </dd>
-              </div>
-
-              <div class="data-item">
-                <dt>{{ 'marketplace.chests.manage.detail.limitTitle' | t }}</dt>
-                <dd>{{ limitText() }}</dd>
-              </div>
-
-              <div class="data-item">
-                <dt>{{ 'marketplace.chests.manage.form.showProbabilitiesLabel' | t }}</dt>
-                <dd>
-                  {{
-                    c.showProbabilities
-                      ? ('marketplace.chests.manage.detail.showProbabilitiesOn' | t)
-                      : ('marketplace.chests.manage.detail.showProbabilitiesOff' | t)
-                  }}
-                </dd>
-              </div>
-            </dl>
+      <generic-card>
+        <div class="card-inner">
+          <div class="summary-head">
+            <generic-item-icon
+              class="summary-art"
+              [kind]="chestIcon().kind"
+              [variant]="chestIcon().variant"
+              [size]="40"
+            />
+            <h2 class="card-title">{{ 'marketplace.chests.manage.detail.summaryTitle' | t }}</h2>
           </div>
-        </generic-card>
+          @if (c.description) {
+            <p class="description-text">{{ c.description }}</p>
+          }
 
-        <generic-card>
-          <div class="card-inner">
-            <h3 class="card-title">{{ 'marketplace.chests.manage.detail.weightsTitle' | t }}</h3>
-            <div class="weights-grid">
-              <div class="weight-item rarity-common">
-                <span class="weight-name">{{ 'marketplace.chests.rarity.common' | t }}</span>
-                <span class="weight-val">{{ c.rarityWeights.common }}</span>
-              </div>
-              <div class="weight-item rarity-rare">
-                <span class="weight-name">{{ 'marketplace.chests.rarity.rare' | t }}</span>
-                <span class="weight-val">{{ c.rarityWeights.rare }}</span>
-              </div>
-              <div class="weight-item rarity-epic">
-                <span class="weight-name">{{ 'marketplace.chests.rarity.epic' | t }}</span>
-                <span class="weight-val">{{ c.rarityWeights.epic }}</span>
-              </div>
-              <div class="weight-item rarity-legendary">
-                <span class="weight-name">{{ 'marketplace.chests.rarity.legendary' | t }}</span>
-                <span class="weight-val">{{ c.rarityWeights.legendary }}</span>
-              </div>
+          <dl class="stats tpi-stat-strip">
+            <div>
+              <dt class="tpi-k">{{ 'marketplace.chests.manage.form.priceLabel' | t }}</dt>
+              <dd class="tpi-v tpi-num price-val">
+                <generic-icon name="coin" [size]="16" />
+                {{ priceValue() }}
+              </dd>
             </div>
-          </div>
-        </generic-card>
-      </div>
+            <div>
+              <dt class="tpi-k">{{ 'marketplace.chests.manage.detail.groups.prizesLabel' | t }}</dt>
+              <dd class="tpi-v stat-text">{{ prizesValue() }}</dd>
+            </div>
+            <div>
+              <dt class="tpi-k">
+                {{ 'marketplace.chests.manage.detail.groups.averageLabel' | t }}
+              </dt>
+              <dd class="tpi-v average-val">
+                @if (averageView(); as avg) {
+                  <span class="tpi-num average-coins">
+                    <generic-icon name="coin" [size]="16" />
+                    {{ avg.value }}
+                  </span>
+                  <span class="stat-hint">{{ avg.ofPrice }}</span>
+                  @if (avg.abovePrice) {
+                    <generic-badge size="sm" tone="gold">
+                      {{ 'marketplace.chests.manage.detail.groups.abovePrice' | t }}
+                    </generic-badge>
+                  }
+                } @else {
+                  <span class="stat-hint">
+                    {{ 'marketplace.chests.manage.detail.groups.noAverage' | t }}
+                  </span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt class="tpi-k">{{ 'marketplace.chests.manage.detail.weightsTitle' | t }}</dt>
+              <dd class="tpi-v stat-text">{{ weightsValue() }}</dd>
+            </div>
+          </dl>
+
+          <dl class="data-list">
+            <div class="data-item">
+              <dt>{{ 'marketplace.chests.manage.detail.limitTitle' | t }}</dt>
+              <dd>{{ limitText() }}</dd>
+            </div>
+
+            <div class="data-item">
+              <dt>{{ 'marketplace.chests.manage.form.showProbabilitiesLabel' | t }}</dt>
+              <dd>
+                {{
+                  c.showProbabilities
+                    ? ('marketplace.chests.manage.detail.showProbabilitiesOn' | t)
+                    : ('marketplace.chests.manage.detail.showProbabilitiesOff' | t)
+                }}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </generic-card>
 
       <div class="prizes-section">
         <h2 class="section-title">{{ 'marketplace.chests.manage.detail.prizesTitle' | t }}</h2>
@@ -156,48 +172,76 @@
           </generic-callout>
         }
 
-        <div class="prizes-table">
-          @for (prize of c.prizes; track prize.prizeId) {
-            <div [class]="'prize-row ' + rarityCss(prize.rarity)">
-              <div class="prize-info">
+        <generic-table
+          rowKey="id"
+          [searchable]="false"
+          [columns]="prizeColumns()"
+          [rows]="prizeRows()"
+          [pageSize]="prizeCount() || 1"
+          [separatorRow]="isSeparatorRow"
+          [compact]="narrow()"
+          [caption]="'marketplace.chests.manage.detail.groups.caption' | t"
+          [emptyMessage]="'marketplace.chests.manage.detail.groups.empty' | t"
+        >
+          <ng-template genericTableSeparator let-row>
+            @if (groupOf(row); as group) {
+              <span class="group-head">
+                <generic-badge size="sm" [tone]="rarityTone(group.rarity)">
+                  {{ rarityLabel(group.rarity) }}
+                </generic-badge>
+                <span>{{ groupShareText(group) }}</span>
+              </span>
+            }
+          </ng-template>
+
+          <ng-template genericTableCell="name" let-row>
+            @if (prizeOf(row); as prize) {
+              <span class="prize-info">
                 <generic-item-icon
                   [kind]="prize.itemType === 'LIFE' ? 'heart' : 'shield'"
-                  [size]="32"
+                  [size]="28"
                 />
-                <div class="prize-texts">
-                  <span class="prize-name">{{ prize.name }}</span>
+                <span class="prize-texts">
+                  <span class="prize-name">
+                    <!-- ui-kit#297: drop once the group separator is a th scope="rowgroup". -->
+                    <span class="tpi-sr-only">{{ rarityLabel(prize.rarity) }}:</span>
+                    {{ prize.name }}
+                    @if (prize.itemValue > c.coinPrice) {
+                      <span class="worth-more">
+                        <generic-icon name="alert" [size]="14" />
+                        <span class="tpi-sr-only">
+                          {{ 'marketplace.chests.manage.detail.groups.worthMore' | t }}
+                        </span>
+                      </span>
+                    }
+                  </span>
                   @if (prize.description) {
                     <span class="prize-desc">{{ prize.description }}</span>
                   }
-                </div>
-              </div>
+                  @if (prize.suggestedRarity !== prize.rarity) {
+                    <span class="suggested-tag">
+                      {{
+                        'marketplace.chests.manage.form.prizeSuggestedRarity'
+                          | t: { rarity: rarityLabel(prize.suggestedRarity) }
+                      }}
+                    </span>
+                  }
+                </span>
+              </span>
+            }
+          </ng-template>
 
-              <div class="prize-badges">
-                <generic-badge size="sm" [tone]="rarityTone(prize.rarity)">
-                  {{ rarityLabel(prize.rarity) }}
-                </generic-badge>
-                @if (prize.suggestedRarity !== prize.rarity) {
-                  <span class="suggested-tag">
-                    {{
-                      'marketplace.chests.manage.form.prizeSuggestedRarity'
-                        | t: { rarity: rarityLabel(prize.suggestedRarity) }
-                    }}
-                  </span>
-                }
-              </div>
+          <ng-template genericTableCell="value" let-row>
+            <span class="item-value tpi-num">
+              <generic-icon name="coin" [size]="14" />
+              {{ row['value'] }}
+            </span>
+          </ng-template>
 
-              <div class="prize-meta">
-                <div class="prize-value">
-                  <generic-icon name="coin" [size]="14" />
-                  <span>{{ prize.itemValue }}</span>
-                </div>
-                <div class="prize-prob">
-                  <strong>{{ probabilityText(prize.probability) }}</strong>
-                </div>
-              </div>
-            </div>
-          }
-        </div>
+          <ng-template genericTableCell="probability" let-row>
+            <strong class="tpi-num">{{ row['probability'] }}</strong>
+          </ng-template>
+        </generic-table>
       </div>
     }
   </app-page>

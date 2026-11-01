@@ -1,6 +1,6 @@
 import { By } from '@angular/platform-browser';
 import { ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Observable, of, throwError } from 'rxjs';
@@ -9,6 +9,7 @@ import { GenericInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import {
   CreatePlatformOrganizationRequest,
   PlatformOrganization,
@@ -36,9 +37,13 @@ const createdOrganization: PlatformOrganization = {
 
 describe('PlatformOrganizationCreatePageComponent', () => {
   let create: ReturnType<typeof vi.fn>;
+  let navigate: ReturnType<typeof vi.spyOn>;
+  const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   let fixture: ComponentFixture<PlatformOrganizationCreatePageComponent>;
 
   beforeEach(() => {
+    toast.success.mockClear();
+    toast.error.mockClear();
     create = vi.fn((_: CreatePlatformOrganizationRequest): Observable<PlatformOrganization> =>
       of(createdOrganization),
     );
@@ -47,9 +52,11 @@ describe('PlatformOrganizationCreatePageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: ToastService, useValue: toast },
         { provide: PlatformOrganizationsService, useValue: { create } },
       ],
     });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(PlatformOrganizationCreatePageComponent);
     fixture.detectChanges();
   });
@@ -82,8 +89,8 @@ describe('PlatformOrganizationCreatePageComponent', () => {
       initialAdminEmail: 'admin@example.com',
       allowedEmailDomains: [],
     });
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Organización creada');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('admin@example.com');
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('quedó registrada'));
+    expect(navigate).toHaveBeenCalledWith(['/platform']);
     expect(localStorage.getItem('tpi.invitation.token')).toBeNull();
   });
 
@@ -107,9 +114,10 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     fillForm();
     submitForm();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Ese identificador o email ya está en uso.',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Ese identificador o email ya está en uso.'),
     );
+    expect(navigate).not.toHaveBeenCalled();
     expect((fixture.nativeElement as HTMLElement).querySelector('form')).not.toBeNull();
     const fields = fixture.debugElement
       .queryAll(By.directive(GenericInput))
@@ -137,8 +145,8 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     fillForm();
     submitForm();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Tu cuenta no tiene el permiso necesario.',
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Tu cuenta no tiene el permiso necesario.'),
     );
   });
 
@@ -304,7 +312,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
 
     expect(fieldInputs()[0]?.error()).toContain('entre 3 y 40 caracteres');
     expect(fieldInputs()[2]?.error()).toBe('Ingresá un email válido.');
-    expect(root().textContent).toContain('Revisá los campos marcados e intentá de nuevo.');
+    expect(toast.error).toHaveBeenCalledWith('Revisá los campos marcados e intentá de nuevo.');
     fixture.debugElement
       .queryAll(By.directive(GenericInput))[0]
       ?.triggerEventHandler('valueChange', 'other');
@@ -312,10 +320,13 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(fieldInputs()[0]?.error()).toBe('');
   });
 
-  it('warns right away when the administrator email is outside the allowed domains', () => {
+  it('warns once the administrator email field is left outside the allowed domains', () => {
     fillForm();
     fixture.componentInstance.allowedEmailDomains.set(['example.com']);
     fieldInputs()[2]?.value.set('admin@other.example');
+    fixture.debugElement
+      .queryAll(By.directive(GenericInput))[2]
+      ?.triggerEventHandler('focusout', {});
     fixture.detectChanges();
 
     expect(fieldInputs()[2]?.error()).toContain('debe usar uno de los dominios permitidos');

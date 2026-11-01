@@ -229,6 +229,9 @@ function readProblemBody(body: unknown): unknown {
  */
 export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
 
+/** Longest wait the automatic 503 retry will honour, in seconds. */
+const MAX_RETRY_AFTER_SECONDS = 30;
+
 /**
  * Keeps `Retry-After` available to the authoring flows that read it (the silent
  * polling GET and the opted-out decision) even though the interceptor replaces
@@ -442,9 +445,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }
           return throwError(() => apiError);
         }
-        const rawRetry = error.headers.get('Retry-After');
-        const retryAfterSeconds =
-          rawRetry !== null && !isNaN(Number(rawRetry)) ? Math.max(0, Number(rawRetry)) : 1;
+        // The contract puts the wait in the body (`params.retryAfterSeconds`); the header is the
+        // fallback. The wait is capped: a service asking for an hour is retried after the cap
+        // instead of leaving the request hanging for an hour.
+        const bodyParam = apiError.params['retryAfterSeconds'];
+        const headerRaw = error.headers.get('Retry-After');
+        const bodyRetry = bodyParam === undefined ? Number.NaN : Number(bodyParam);
+        const headerRetry = headerRaw === null ? Number.NaN : Number(headerRaw);
+        const asked = Number.isFinite(bodyRetry)
+          ? Math.max(0, bodyRetry)
+          : Number.isFinite(headerRetry)
+            ? Math.max(0, headerRetry)
+            : 1;
+        const retryAfterSeconds = Math.min(asked, MAX_RETRY_AFTER_SECONDS);
         const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
         return timer(retryAfterSeconds * 1000).pipe(
           switchMap(() =>

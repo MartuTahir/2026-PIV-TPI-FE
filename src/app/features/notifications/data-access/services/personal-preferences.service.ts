@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import {
   DiscordUserCallbackRequest,
@@ -13,9 +13,14 @@ import {
   UserExternalAccountView,
 } from '../models/personal-preferences.model';
 
-const ACCOUNT_REQUEST_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
+/**
+ * Bodies keep the snake_case of the wire, and every screen that calls this service shows its own
+ * failure (the channels tab, the Discord callback), so the global toast is skipped. A new context
+ * per call, because the interceptor writes to it.
+ */
+function accountRequestOptions(): { context: HttpContext } {
+  return { context: skipErrorToast(new HttpContext().set(SKIP_CASE_CONVERSION, true)) };
+}
 
 /**
  * Personal 1:1 Telegram and Discord accounts and category preferences.
@@ -29,14 +34,14 @@ export class PersonalPreferencesService {
   getPreferences(): Observable<UserExternalAccountView> {
     return this.http.get<UserExternalAccountView>(
       '/notifications/users/me/external-account',
-      ACCOUNT_REQUEST_OPTIONS,
+      accountRequestOptions(),
     );
   }
 
   createPreferencesResource(): HttpResourceRef<UserExternalAccountView | undefined> {
     return this.http.resource<UserExternalAccountView>(() => ({
       url: '/notifications/users/me/external-account',
-      context: ACCOUNT_REQUEST_OPTIONS.context,
+      context: accountRequestOptions().context,
     }));
   }
 
@@ -44,7 +49,7 @@ export class PersonalPreferencesService {
     return this.http.post<TelegramBindCodeResponse, Record<string, never>>(
       '/notifications/users/me/external-account/telegram/bind-code',
       {},
-      ACCOUNT_REQUEST_OPTIONS,
+      accountRequestOptions(),
     );
   }
 
@@ -52,7 +57,7 @@ export class PersonalPreferencesService {
     return this.http.post<DiscordUserOAuthResponse, Record<string, never>>(
       '/notifications/users/me/external-account/discord/oauth',
       {},
-      ACCOUNT_REQUEST_OPTIONS,
+      accountRequestOptions(),
     );
   }
 
@@ -60,7 +65,7 @@ export class PersonalPreferencesService {
     return this.http.put<UserExternalAccountView, DiscordUserCallbackRequest>(
       '/notifications/users/me/external-account/discord/callback',
       request,
-      ACCOUNT_REQUEST_OPTIONS,
+      accountRequestOptions(),
     );
   }
 
@@ -68,21 +73,21 @@ export class PersonalPreferencesService {
     return this.http.put<UserExternalAccountView, UpdatePersonalPreferencesRequest>(
       '/notifications/users/me/external-account/preferences',
       req,
-      ACCOUNT_REQUEST_OPTIONS,
+      accountRequestOptions(),
     );
   }
 
   unlinkTelegram(): Observable<void> {
     return this.http.delete<void>(
       '/notifications/users/me/external-account/telegram',
-      ACCOUNT_REQUEST_OPTIONS,
+      accountRequestOptions(),
     );
   }
 
   unlinkDiscord(): Observable<void> {
     return this.http.delete<void>(
       '/notifications/users/me/external-account/discord',
-      ACCOUNT_REQUEST_OPTIONS,
+      accountRequestOptions(),
     );
   }
 }

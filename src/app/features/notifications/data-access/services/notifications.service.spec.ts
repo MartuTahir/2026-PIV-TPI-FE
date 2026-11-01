@@ -216,7 +216,9 @@ describe('NotificationsService', () => {
     expect(service.hasMore()).toBe(false);
 
     const listCall = http.calls.find(call => call.endpoint === '/api/notifications');
-    expect(listCall?.options?.context).toBeUndefined();
+    expect(listCall?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+    // The bell and the history page show the feed's own load error: no global toast on top.
+    expect(listCall?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('filters blocked chat notifications from history pages', () => {
@@ -525,6 +527,36 @@ describe('NotificationsService', () => {
     arrive('n-3', 'CHALLENGE_PUBLISHED');
 
     expect(service.termsNotices()).toBe(2);
+  });
+
+  it('counts the notices that tell a message request was declined', () => {
+    service.connectStream();
+    const arrive = (id: string, notificationType: string): void => {
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-09-29T12:00:00.000Z',
+          unread_count: 1,
+          notification: {
+            id,
+            user_id: 'user-1',
+            title: 'Bruno rechazó tu solicitud',
+            body: '',
+            is_read: false,
+            created_at: '2026-09-29T12:00:00.000Z',
+            target_url: '/chat',
+            notification_type: notificationType,
+          },
+        }),
+      );
+    };
+    expect(service.requestDeclinedNotices()).toBe(0);
+
+    arrive('n-1', 'CHAT_MESSAGE_REQUEST_DECLINED');
+    arrive('n-2', 'CHAT_MESSAGE_REQUEST');
+
+    expect(service.requestDeclinedNotices()).toBe(1);
   });
 
   it('reads a snake_case stream event as camelCase', () => {

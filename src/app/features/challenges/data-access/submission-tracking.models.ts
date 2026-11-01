@@ -1,6 +1,7 @@
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { RosterStudent } from '../../courses/data-access/roster.models';
+import { ChallengeVariant } from '../practical-challenges/data-access/challenge-variants.models';
 import { ChallengeType } from '../types/challenge-response';
 
 /** Header of the tracked challenge, assembled from the catalogue and the owned versions. */
@@ -34,7 +35,44 @@ export interface TrackingAttempt {
   closureReason: string | null;
   /** Submission after the effective deadline (G09-HU33). */
   late: boolean;
+  /** Variant of the pool the student drew (F4); equals `challengeId` when the challenge has no pool. */
+  variantId?: string;
 }
+
+/** An attempt ran on a variant of its base: its variant id is not the base id. */
+export function isVariantAttempt(
+  attempt: Pick<TrackingAttempt, 'challengeId' | 'variantId'>,
+): boolean {
+  return !!attempt.variantId && attempt.variantId !== attempt.challengeId;
+}
+
+/**
+ * The `GET` that lists every attempt of a challenge in a course, whoever made it: Motor's professor
+ * view, which names the student of each attempt.
+ * @param cohortId the course
+ * @param challengeId the challenge
+ * @returns the endpoint
+ */
+export const courseAttemptsEndpoint = (cohortId: string, challengeId: string): string =>
+  `/engine-challenge/courses/${encodeURIComponent(cohortId)}/challenges/${encodeURIComponent(challengeId)}/attempts`;
+
+/** An item of that list; what Motor does not send is absent. */
+export type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' | 'status'> &
+  Partial<
+    Pick<
+      TrackingAttempt,
+      | 'attemptNumber'
+      | 'startedAt'
+      | 'submittedAt'
+      | 'completedAt'
+      | 'score'
+      | 'effectiveScore'
+      | 'verdict'
+      | 'closureReason'
+      | 'late'
+      | 'variantId'
+    >
+  >;
 
 export interface TrackingSnapshot {
   context: TrackingContext;
@@ -45,6 +83,11 @@ export interface TrackingSnapshot {
   roster: RosterStudent[];
   /** The official roster failed, so names are unavailable but attempts remain valid. */
   rosterUnavailable: boolean;
+  /**
+   * Pool rows of the tracked base, read only when an attempt ran on a variant. Null when no
+   * attempt needs it or the pool could not be read: the variant is then named by its id.
+   */
+  variantPool?: readonly ChallengeVariant[] | null;
 }
 
 export interface TrackingRow {
@@ -98,6 +141,32 @@ export function trackingState(attempt: TrackingAttempt | null): TrackingState {
     default:
       return 'unknown';
   }
+}
+
+/** The statuses of an attempt not yet delivered: `teacher-review` answers 404 for them. */
+const NOT_DELIVERED = new Set(['PROVISIONING', 'STARTED']);
+
+/** The reasons an attempt can be closed without the student delivering it. */
+const CLOSED_WITHOUT_DELIVERY = new Set(['CANCELLED', 'EXPIRED', 'ABANDONED']);
+
+/**
+ * Whether the student delivered the attempt, so the professor has a view of it (`teacher-review`
+ * answers 404 otherwise). A failed attempt closed by cancellation, expiry or abandonment is only
+ * delivered when it carries a delivery date: `submittedAt` is null when it never was.
+ * @param attempt the status of the attempt, why it was closed and when it was delivered
+ * @returns false while the attempt has no delivery to open
+ */
+export function isDelivered(attempt: {
+  status: string;
+  closureReason?: string | null;
+  submittedAt?: string | null;
+}): boolean {
+  if (NOT_DELIVERED.has(attempt.status)) return false;
+  return !(
+    attempt.status === 'FAILED' &&
+    CLOSED_WITHOUT_DELIVERY.has(attempt.closureReason ?? '') &&
+    attempt.submittedAt === null
+  );
 }
 
 export function canAnnulAttempt(attempt: TrackingAttempt | null): boolean {

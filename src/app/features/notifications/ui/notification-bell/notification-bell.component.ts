@@ -25,6 +25,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -33,6 +34,7 @@ import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-na
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import { type UserNotification } from '../../data-access/models/notification.model';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
@@ -128,6 +130,7 @@ export class NotificationBellComponent {
   private readonly notices = inject(ChatNoticeDetails);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
+  private readonly navigator = inject(NotificationNavigatorService);
   private readonly tokens = inject(TokenStoreService);
   private readonly invitationsApi = inject(ExternalInvitationsService);
   readonly routePrefix = input('');
@@ -136,7 +139,7 @@ export class NotificationBellComponent {
   private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
   /** Pending course-group invites, shown on the invitations shortcut. */
   protected readonly invitationCount = computed(() =>
-    this.isStudent() ? (this.pendingInvitations.value()?.length ?? 0) : 0,
+    this.isStudent() ? (valueOr(this.pendingInvitations, undefined)?.length ?? 0) : 0,
   );
 
   /**
@@ -237,7 +240,7 @@ export class NotificationBellComponent {
   /** Leaves the panel for the full history page. */
   openHistory(): void {
     this.service.closePanel();
-    void this.router.navigateByUrl(HISTORY_ROUTE);
+    void this.router.navigateByUrl(scopeOrganizationPath(this.routePrefix(), HISTORY_ROUTE));
   }
 
   itemBody(item: UserNotification): string {
@@ -291,16 +294,7 @@ export class NotificationBellComponent {
     this.peek.set(null);
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    if (!item.targetUrl) return;
-    // A chat notice opens the chat panel on its conversation, including the mentioned message.
-    // One without a conversation (a message request) opens the panel on its list.
-    // A role without the panel never reaches this click: those notices are not listed.
-    if (this.chatPanel.openFromUrl(item.targetUrl)) return;
-    if (isChatUrl(item.targetUrl)) {
-      this.chatPanel.open();
-      return;
-    }
-    void this.router.navigateByUrl(scopeOrganizationPath(this.routePrefix(), item.targetUrl));
+    this.navigator.navigate(item, this.routePrefix());
   }
 
   /** Leaves the panel for the channel settings tab of the history page. */

@@ -43,6 +43,7 @@ import {
 import { RubricDocument } from '../../data-access/rubric-document.models';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
+import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { RubricAuthoringTabComponent } from './rubric-authoring-tab.component';
@@ -644,18 +645,29 @@ describe('RubricAuthoringTabComponent', () => {
       fixture.componentInstance.saveChanges();
 
       expect(fixture.componentInstance.validation().status).toBe('invalid');
-      expect(toast.error.mock.calls.length).toBe(1);
+      // The marks and the summary on the rubric are the one message.
+      expect(toast.error.mock.calls.length).toBe(0);
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
-    it('reads the stored rubric again and warns when it changed meanwhile', () => {
+    it('lets the teacher choose between the current rubric and the edits when it changed meanwhile', () => {
       edit();
       api.saveDocument.mockReturnValue(throwError(() => new RubricWriteError(409, 'conflict')));
 
       fixture.componentInstance.saveChanges();
+      fixture.detectChanges();
+
+      // The edits are not dropped by reading the rubric again on its own.
+      expect(api.document.reload.mock.calls.length).toBe(0);
+      expect(fixture.componentInstance.conflictNotice()).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'La rúbrica cambió mientras la editabas',
+      );
+
+      fixture.componentInstance.loadCurrentRubric();
 
       expect(api.document.reload.mock.calls.length).toBe(1);
-      expect(toast.warning.mock.calls.length).toBe(1);
+      expect(fixture.componentInstance.conflictNotice()).toBe(false);
     });
 
     describe('save errors never show the backend text (UUID-010)', () => {
@@ -756,9 +768,10 @@ describe('RubricAuthoringTabComponent', () => {
           ]),
         );
 
-        expect(toast.error).toHaveBeenCalledWith(
-          'La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.',
-        );
+        // The problems are marked on the rubric and summarized there: no toast repeats them.
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.validation().status).toBe('invalid');
+        expect(fixture.componentInstance.saveFailureInline()).toBe(true);
         expect(shown()).not.toContain('RUBRIC_UNKNOWN_VALUE');
       });
     });
@@ -1464,6 +1477,16 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
     expect(legacy.select.mock.calls.every(([id]) => id === undefined)).toBe(true);
     const evaluatorIds = llm.evaluator.mock.calls as unknown as (() => unknown)[][];
     expect(evaluatorIds.every(([id]) => id() === undefined)).toBe(true);
+  });
+
+  it('passes the challenge type to the grading plan', () => {
+    fixture.componentRef.setInput('challengeType', 'REFACTORING');
+    fixture.detectChanges();
+
+    const planTab = fixture.debugElement.query(By.directive(GradingPlanTabComponent))
+      .componentInstance as GradingPlanTabComponent;
+
+    expect(planTab.challengeType()).toBe('REFACTORING');
   });
 
   it('keeps the public API the page header uses, answered by the plan', () => {

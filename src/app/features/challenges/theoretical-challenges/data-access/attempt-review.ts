@@ -58,13 +58,17 @@ const optionAt = (
     ? options[index]
     : t('theoretical.attempt.review.noChoice');
 
+/** A response value as text; a missing one is shown empty instead of as "undefined". */
+const shown = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
 const matchingLines = (payload: MatchingPayload | null, response: unknown): ReviewAnswerLine[] => {
   const pairs = responseField(response, 'pairs');
   if (!Array.isArray(pairs)) {
     return [];
   }
   const chosen = new Map<string, string>(
-    pairs.map(pair => [String(responseField(pair, 'left')), String(responseField(pair, 'right'))]),
+    pairs.map(pair => [shown(responseField(pair, 'left')), shown(responseField(pair, 'right'))]),
   );
   const lefts = payload?.left ?? [...chosen.keys()];
   return lefts.flatMap(left => {
@@ -129,7 +133,7 @@ export const describeResponse = (
     case 'ORDERING': {
       const order = responseField(response, 'order');
       return Array.isArray(order)
-        ? order.map((item, index) => line(String(item), String(index + 1)))
+        ? order.map((item, index) => line(shown(item), String(index + 1)))
         : [];
     }
     case 'MATCHING':
@@ -152,6 +156,126 @@ export const describeResponse = (
     default:
       return [];
   }
+};
+
+/**
+ * Describes the correct answer of one question (its criterion, the key the professor's view sends)
+ * as readable lines, with the same labels as the student's answer. It covers the types whose key can be read
+ * off the criterion; a type it does not know reads as no key to show. For an open answer the key is the
+ * rubric, which is what the professor needs when rectifying.
+ * @param type      the question type
+ * @param criterion the criterion of the question, as the back sends it (camelCase after the converter)
+ * @param payload   the payload the question was graded with, for the option texts
+ * @param t         the translator
+ * @returns the lines of the key, empty when there is nothing readable
+ */
+export const describeCriterion = (
+  type: string,
+  criterion: unknown,
+  payload: unknown,
+  t: ReviewTranslate,
+): ReviewAnswerLine[] => {
+  if (criterion === undefined || criterion === null) {
+    return [];
+  }
+  switch (type) {
+    case 'MULTIPLE_CHOICE': {
+      const options = (payload as MultipleChoicePayload | null)?.options;
+      const many = responseField(criterion, 'correctIndexes');
+      const indexes = Array.isArray(many) ? many : [responseField(criterion, 'correctIndex')];
+      return indexes
+        .filter(index => typeof index === 'number')
+        .map(index => line(optionAt(options, index, t)));
+    }
+    case 'TRUE_FALSE': {
+      const value = responseField(criterion, 'correctValue');
+      return typeof value === 'boolean'
+        ? [line(t(value ? 'theoretical.attempt.review.true' : 'theoretical.attempt.review.false'))]
+        : [];
+    }
+    case 'SHORT_ANSWER': {
+      const answers = responseField(criterion, 'answers');
+      return Array.isArray(answers)
+        ? answers
+            .filter(
+              (answer): answer is string => typeof answer === 'string' && answer.trim() !== '',
+            )
+            .map(answer => line(answer))
+        : [];
+    }
+    case 'NUMERIC': {
+      const expected = responseField(criterion, 'expectedValue');
+      return typeof expected === 'number' ? [line(formatCalculatedValue(expected))] : [];
+    }
+    case 'MISSING_WORD': {
+      const gaps = (payload as MissingWordPayload | null)?.gaps ?? [];
+      const keys = responseField(criterion, 'gaps');
+      return Array.isArray(keys)
+        ? keys.map((gap, position) =>
+            line(
+              optionAt(gaps[position]?.options, responseField(gap, 'correctIndex'), t),
+              t('theoretical.attempt.review.gap', { number: position + 1 }),
+            ),
+          )
+        : [];
+    }
+    case 'OPEN_ANSWER': {
+      const rubric = responseField(criterion, 'rubric');
+      const instructions = responseField(criterion, 'gradingInstructions');
+      const text = [rubric, instructions].find(
+        (each): each is string => typeof each === 'string' && each.trim() !== '',
+      );
+      return text === undefined ? [] : [line(text)];
+    }
+    case 'ORDERING': {
+      const order = responseField(criterion, 'order');
+      return Array.isArray(order)
+        ? order.map((item, index) => line(shown(item), String(index + 1)))
+        : [];
+    }
+    case 'MATCHING':
+    case 'RANDOM_MATCHING': {
+      const pairs = responseField(criterion, 'pairs');
+      return Array.isArray(pairs)
+        ? pairs.map(pair =>
+            line(shown(responseField(pair, 'right')), shown(responseField(pair, 'left'))),
+          )
+        : [];
+    }
+    case 'CALCULATED':
+    case 'CALCULATED_SIMPLE':
+    case 'CALCULATED_MULTIPLE_CHOICE': {
+      const formula = responseField(criterion, 'formula');
+      return typeof formula === 'string' && formula.trim() !== '' ? [line(formula)] : [];
+    }
+    case 'CLOZE':
+      return clozeKeyLines(criterion, payload as ClozePayloadView | null, t);
+    default:
+      return [];
+  }
+};
+
+/** The key of a CLOZE, blank by blank, each read as the criterion of its own subtype (HU40). */
+const clozeKeyLines = (
+  criterion: unknown,
+  payload: ClozePayloadView | null,
+  t: ReviewTranslate,
+): ReviewAnswerLine[] => {
+  const blanks = responseField(criterion, 'blanks');
+  if (!Array.isArray(blanks)) {
+    return [];
+  }
+  return blanks.flatMap((blank, index) => {
+    const view = payload?.blanks?.[index];
+    const declared = responseField(blank, 'type');
+    const blankType = typeof declared === 'string' ? declared : (view?.type ?? '');
+    const text = describeCriterion(blankType, responseField(blank, 'criterion'), view?.payload, t)
+      .map(each => each.text)
+      .join(', ');
+    return text === ''
+      ? []
+      : [line(text, t('theoretical.attempt.review.blank', { number: index + 1 }))];
+  });
 };
 
 /** A CLOZE answers blank by blank, each in the shape of its own subtype (HU40). */
@@ -251,6 +375,7 @@ export const buildAttemptReview = (
     submitted: result.submitted,
     grade:
       result.status === 'GRADED' ? formatInScale(result.grade ?? 0, scale, i18n.locale()) : null,
+    manuallyAdjusted: result.manuallyAdjusted,
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
     questions,

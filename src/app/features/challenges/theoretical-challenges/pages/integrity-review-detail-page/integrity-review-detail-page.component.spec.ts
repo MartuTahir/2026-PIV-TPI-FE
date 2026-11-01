@@ -2,10 +2,12 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
@@ -172,15 +174,34 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   };
 
+  // The course context the page reads to know whether this professor can write in it.
+  const cohort = signal<{ id: string } | null>(null);
+  const canWrite = signal(true);
+  const failed = signal(false);
+  // The query of the link, so a test can say which course (if any) the alert was opened from.
+  let queryMap: BehaviorSubject<ParamMap>;
+
   beforeEach(() => {
+    cohort.set(null);
+    canWrite.set(true);
+    failed.set(false);
+    queryMap = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
     reload = vi.fn();
     const service = {
       challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
+      cohortId: signal(''),
+      titleOf: (id: string | null): string | undefined =>
+        id === 'challenge-1' ? 'Parcial de Java' : undefined,
+      // Like a real resource: reading `value()` in error throws, and `hasValue()` says if it can be read.
       detail: vi.fn(() => ({
-        value: detail,
+        value: (): IntegrityReviewDetail | undefined => {
+          if (failed()) throw new Error('resource in error');
+          return detail();
+        },
+        hasValue: (): boolean => !failed() && detail() !== undefined,
         isLoading: signal(false),
-        error: signal(undefined),
+        error: (): Error | undefined => (failed() ? new Error('boom') : undefined),
         reload,
       })),
     };
@@ -189,11 +210,19 @@ describe('IntegrityReviewDetailPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: CohortContextFacade, useValue: { cohort, canWrite, loadCohort: vi.fn() } },
         {
           provide: ActivatedRoute,
           useValue: {
             paramMap: of(convertToParamMap({ evaluationId: 'eval-1' })),
-            snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
+            queryParamMap: queryMap.asObservable(),
+            snapshot: {
+              paramMap: convertToParamMap({ evaluationId: 'eval-1' }),
+              get queryParamMap(): ParamMap {
+                return queryMap.value;
+              },
+            },
           },
         },
         provideHttpClient(),
@@ -220,6 +249,13 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(text).toContain('Ana Pérez');
   });
 
+  it('shows the retry state instead of breaking when the detail fails to load', () => {
+    failed.set(true);
+    expect(() => fixture.detectChanges()).not.toThrow();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos cargar el detalle de este intento');
+  });
+
   it('shows the unavailable-student label when the name is null', () => {
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();
@@ -241,6 +277,24 @@ describe('IntegrityReviewDetailPageComponent', () => {
     detail.update(value => value && { ...value, snapshotsPurgedAt: null });
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('.snapshots-purged')).toBeNull();
+  });
+
+  it('keeps the decisions out of the course of the link where the professor cannot write', () => {
+    queryMap.next(convertToParamMap({ cohortId: 'cohort-1' }));
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(buttonWith(host, 'Descartar')).toBeUndefined();
+  });
+
+  it('does not judge an alert opened without a course by the last course visited', () => {
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+
+    expect(buttonWith(fixture.nativeElement as HTMLElement, 'Descartar')).toBeTruthy();
   });
 
   it('offers the decisions for an OPEN alert and not for a DISMISSED one (HU116)', () => {

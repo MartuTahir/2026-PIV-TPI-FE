@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   GoldenSetCase,
@@ -49,6 +51,10 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
   let service: { addCase: ReturnType<typeof vi.fn>; updateCase: ReturnType<typeof vi.fn> };
   let navigate: ReturnType<typeof vi.fn>;
 
+  const writeGranted = signal(true);
+
+  beforeEach(() => writeGranted.set(true));
+
   function render(caseId: string, detail: GoldenSetDetail = version('DRAFT')): HTMLElement {
     resource = fakeResource<GoldenSetDetail | undefined>(detail);
     service = {
@@ -59,6 +65,7 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
       imports: [GoldenSetCasePageComponent],
       providers: [
         provideFakeI18n(),
+        { provide: PermissionsService, useValue: { can: (): boolean => writeGranted() } },
         provideRouter([]),
         {
           provide: InstitutionalGoldenSetsService,
@@ -80,6 +87,18 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('keeps an existing draft case readable but blocks save when write permission is revoked', () => {
+    const host = render('case-1');
+    writeGranted.set(false);
+    fixture.detectChanges();
+    expect(page.messages()).toHaveLength(2);
+    expect(page.editable()).toBe(false);
+    expect(host.querySelector('generic-textarea textarea')?.hasAttribute('disabled')).toBe(true);
+    page.save();
+    expect(service.updateCase).not.toHaveBeenCalled();
+    expect(service.addCase).not.toHaveBeenCalled();
+  });
 
   it('editing round-trips every field, including the ones the screen does not show', () => {
     render('case-1');
@@ -196,6 +215,54 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
     expect(page.saveErrorKey()).toBe('courses.calibration.caseEditor.errors.conflict');
     expect(host.textContent).toContain('courses.calibration.caseEditor.errors.conflict');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('lets the admin leave at once while nothing changed', () => {
+    render('case-1');
+
+    expect(page.dirty()).toBe(false);
+    expect(page.canLeave()).toBe(true);
+  });
+
+  it('asks before leaving with unsaved changes, and keeps them when the admin stays', async () => {
+    const host = render('case-1');
+    page.setNote('CLARITY', 'Explica con ejemplos');
+    expect(page.dirty()).toBe(true);
+
+    const answer = page.canLeave();
+    fixture.detectChanges();
+
+    expect(answer).toBeInstanceOf(Promise);
+    expect(host.textContent).toContain('admin.goldenSetCases.case.leave.title');
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+      .find(button => button.textContent?.includes('admin.goldenSetCases.case.leave.stay'))!
+      .click();
+
+    await expect(answer).resolves.toBe(false);
+    expect(page.noteOf('CLARITY')).toBe('Explica con ejemplos');
+  });
+
+  it('leaves without saving when the admin confirms it', async () => {
+    const host = render('case-1');
+    page.setScore('CLARITY', '10');
+
+    const answer = page.canLeave();
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+      .find(button => button.textContent?.includes('admin.goldenSetCases.case.leave.confirm'))!
+      .click();
+
+    await expect(answer).resolves.toBe(true);
+  });
+
+  it('does not ask on the way back after a save', () => {
+    render('case-1');
+    page.setScore('CLARITY', '65');
+
+    page.save();
+
+    expect(page.dirty()).toBe(false);
+    expect(page.canLeave()).toBe(true);
   });
 
   it('a case the version does not hold is reported as not found', () => {

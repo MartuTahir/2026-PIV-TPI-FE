@@ -67,6 +67,21 @@ describe('ChestCardComponent', () => {
     expect(text).toContain('Restantes este período: 3 de 5');
   });
 
+  it('draws the classic chest until the professor picks another icon', () => {
+    const artOf = (chest: ChestStudentView): string => {
+      fixture.componentRef.setInput('chest', chest);
+      fixture.detectChanges();
+      return (
+        (fixture.nativeElement as HTMLElement).querySelector('.chest-art svg')?.innerHTML ?? ''
+      );
+    };
+    const classic = artOf(mockChest);
+
+    expect(classic).not.toBe('');
+    expect(artOf({ ...mockChest, iconShape: 3 })).not.toBe(classic);
+    expect(artOf({ ...mockChest, iconVariant: 'emerald' })).not.toBe(classic);
+  });
+
   it('emits selected when the pick button is clicked', () => {
     let emitted: ChestStudentView | null = null;
     component.selected.subscribe(chest => {

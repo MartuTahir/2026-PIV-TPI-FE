@@ -5,6 +5,7 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { contentErrorMessage } from '../../data-access/course-content-error';
 import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CONTENT_URL_MAX_LENGTH,
@@ -21,60 +22,8 @@ import {
   selector: 'app-cohort-material-create-page',
   standalone: true,
   imports: [GenericButton, GenericCallout, SectionResourcesEditorComponent, TPipe],
-  template: `
-    <main class="material-page">
-      <header>
-        <h1>{{ 'courses.resourcesEditor.addTitle' | t }}</h1>
-        <p>{{ 'courses.resourcesEditor.subtitle' | t }}</p>
-      </header>
-      @if (returnUrl()) {
-        <generic-callout tone="info" [title]="'courses.sectionSettings.nodeDraftTitle' | t">
-          <p>{{ 'courses.sectionSettings.nodeDraftBody' | t }}</p>
-        </generic-callout>
-      }
-      @if (requestError()) {
-        <generic-callout tone="danger" [title]="'courses.resourcesEditor.errorTitle' | t">
-          <p>{{ requestError() }}</p>
-        </generic-callout>
-      }
-      <app-section-resources-editor
-        [creationOnly]="true"
-        [allowHtmlPage]="false"
-        [uploading]="uploading()"
-        [requestError]="''"
-        (fileSelected)="publishFile($event)"
-        (externalSubmitted)="publishExternal($event)"
-      />
-      <footer>
-        <generic-button variant="secondary" (click)="goBack()">
-          {{ 'courses.sectionSettings.backShort' | t }}
-        </generic-button>
-      </footer>
-    </main>
-  `,
-  styles: `
-    .material-page {
-      display: grid;
-      gap: 1rem;
-      max-width: 56rem;
-      margin: 0 auto;
-    }
-    header h1,
-    header p {
-      margin: 0;
-    }
-    header {
-      display: grid;
-      gap: 0.5rem;
-    }
-    header p {
-      color: var(--tpi-text-secondary);
-    }
-    footer {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `,
+  templateUrl: './cohort-material-create-page.component.html',
+  styleUrl: './cohort-material-create-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortMaterialCreatePageComponent {
@@ -120,9 +69,9 @@ export class CohortMaterialCreatePageComponent {
     this.requestError.set('');
     this.contentService.publish(cohortId, draft).subscribe({
       next: () => this.goBack(),
-      error: () => {
+      error: (error: unknown) => {
         this.uploading.set(false);
-        this.requestError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
+        this.requestError.set(contentErrorMessage(error, this.i18n));
       },
     });
   }

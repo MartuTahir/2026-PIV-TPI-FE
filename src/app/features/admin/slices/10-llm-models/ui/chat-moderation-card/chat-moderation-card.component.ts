@@ -18,6 +18,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericDrawer,
   GenericPopover,
   GenericSelect,
@@ -52,6 +53,7 @@ import {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericDrawer,
     GenericPopover,
     GenericSelect,
@@ -94,6 +96,8 @@ export class ChatModerationCardComponent {
   readonly retry = output<void>();
 
   readonly drawerOpen = signal(false);
+  /** The "discard the unsaved changes?" question is open. */
+  readonly confirmingDiscard = signal(false);
   readonly helpOpen = signal(false);
   readonly drawerHelpOpen = signal(false);
   readonly pipelineHelpOpen = signal(false);
@@ -241,6 +245,31 @@ export class ChatModerationCardComponent {
 
   openDrawer(): void {
     this.drawerOpen.set(true);
+  }
+
+  /**
+   * The drawer's X, Esc and backdrop, and "Descartar": closes it, or asks first when it holds
+   * changes that were not saved, so they are never dropped without a word.
+   */
+  requestClose(): void {
+    if (!this.busy() && !this.saving() && this.dirty()) {
+      // The kit drawer closes itself on X, Esc and the backdrop: it stays for the question.
+      this.drawerOpen.set(true);
+      this.confirmingDiscard.set(true);
+      return;
+    }
+    this.closeDrawer();
+  }
+
+  /** "Descartar" in the question: the changes go and the drawer closes. */
+  confirmDiscard(): void {
+    this.confirmingDiscard.set(false);
+    this.closeDrawer();
+  }
+
+  /** Back to the drawer, with the changes kept. */
+  keepEditing(): void {
+    this.confirmingDiscard.set(false);
   }
 
   closeDrawer(): void {

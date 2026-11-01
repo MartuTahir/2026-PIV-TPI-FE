@@ -11,6 +11,7 @@ import { it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
@@ -240,6 +241,8 @@ describe('ChallengeAuthoringService', () => {
 
       expect(status.status).toBe('PROVISIONING');
       expect(lastPost?.path).toBe('/practical-challenge/challenges/challenge-1/provisioning/retry');
+      // The banner says when the retry failed; a 409 only means it already moved on.
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('remembers the provisioning state announced by the create response', async () => {
@@ -301,6 +304,7 @@ describe('ChallengeAuthoringService', () => {
         '/practical-challenge/challenges/challenge-1/bug-fix-baseline/runs',
       );
       expect(lastPost?.body).toEqual({});
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(result.status).toBe('PENDING');
     });
 
@@ -316,6 +320,7 @@ describe('ChallengeAuthoringService', () => {
       expect(lastPost?.path).toBe(
         '/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews',
       );
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(lastPost?.body).toEqual({
         files: [{ path: 'Main.java', content: 'class Main {}' }],
         testSource: 'draft',
@@ -550,6 +555,8 @@ describe('ChallengeAuthoringService', () => {
         courseCohortId: 'cohort-1',
         language: 'JAVASCRIPT',
       });
+      // The setup and create pages explain a failed preparation themselves: no toast.
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('sends the technologies the backend resolved with its version and execution function', async () => {
@@ -779,8 +786,8 @@ describe('ChallengeAuthoringService', () => {
         courseId: 'course-1',
         type: 'REFACTORING',
       });
-      // No opt-out: the shared case-converter interceptor converts this body to the snake wire.
-      expect(lastPost?.options).toBeUndefined();
+      // No case opt-out: the shared case-converter interceptor converts this body to the snake wire.
+      expect(lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
     });
 
     it('includes the course cohort in the Motor hand-off when the caller knows it', async () => {
@@ -808,8 +815,10 @@ describe('ChallengeAuthoringService', () => {
 
       expect(lastPatch?.path).toBe('/practical-challenge/challenges/challenge-1');
       expect(lastPatch?.body).toEqual({ statement: 'Edited' });
-      // No opt-out: the interceptor converts this body to the snake wire.
-      expect(lastPatch?.options).toBeUndefined();
+      // No case opt-out: the interceptor converts this body to the snake wire.
+      expect(lastPatch?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+      // The setup page reports the failure of its save: no toast.
+      expect(lastPatch?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('posts the files and the deleted paths to the template sync endpoint', async () => {
@@ -826,6 +835,7 @@ describe('ChallengeAuthoringService', () => {
       );
 
       expect(lastPost?.path).toBe('/practical-challenge/challenges/challenge-1/template/sync');
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(lastPost?.body).toEqual({
         files: [{ path: 'template/starter/Main.java', content: 'x' }],
         deletedPaths: ['template/tests/private/case-2.json'],
@@ -923,6 +933,7 @@ describe('ChallengeAuthoringService', () => {
         expect((post.mock.calls[0][1] as { commitMessage?: string }).commitMessage).toBe(
           'Fix the starter',
         );
+        expect(get.mock.calls[0][1]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
         get.mockReturnValue(of({ status: 'READY' }));
         await vi.advanceTimersByTimeAsync(4000);
@@ -932,6 +943,7 @@ describe('ChallengeAuthoringService', () => {
           operationId: 'save-1',
           commitMessage: 'Fix the starter',
         });
+        expect(post.mock.calls[1][2]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       } finally {
         vi.restoreAllMocks();
         vi.useRealTimers();

@@ -4,100 +4,65 @@
 
 .page {
   display: grid;
-  gap: var(--space-6);
-  width: min(100%, 60rem);
-  margin: 0 auto;
-  padding: var(--space-6);
+  gap: var(--page-gap);
 }
 
-.page-header,
-.domain-policy,
-.section-heading,
-.editor {
+.policy,
+.loading {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
-.section-heading {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.field {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* The directive places it beside the label and shows it; until then it stays hidden. */
+.hint {
+  position: absolute;
+  visibility: hidden;
+  margin-left: var(--space-3);
 }
 
 h1,
-h2,
-h3,
 p {
   margin: 0;
 }
 
 h1 {
-  font-size: var(--fs-h1);
-}
-
-h2 {
   font-size: var(--fs-h2);
 }
 
-h3 {
-  font-size: var(--fs-h3);
-}
-
-.page-header p,
-.section-heading p,
-.read-only,
-.empty-note,
-.dialog-text {
+.meta {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
-.preview-required {
-  color: var(--tpi-warning);
-  font-weight: 600;
-}
-
-.editor {
-  padding: var(--space-4);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-.editor-actions,
-.modal-actions {
+.add {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-3);
+  align-items: flex-end;
+  gap: var(--space-2);
 }
 
-.save-actions {
-  border-top: 1px solid var(--tpi-border);
-  padding-top: var(--space-3);
+.add .field {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.loading {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.modal-actions {
-  margin-top: var(--space-2);
-}
-
-.dialog-text {
-  line-height: 1.5;
-}
-
-@media (width <= 40rem) {
-  .page {
-    padding: var(--space-4);
-  }
-
-  .section-heading {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .editor-actions > generic-button {
-    flex: 1 1 100%;
-  }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

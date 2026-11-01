@@ -16,6 +16,13 @@ import {
 import { javaAuthoringTemplate } from './java-authoring-templates';
 import type { AuthoringTemplate } from './authoring-file-templates';
 
+/** Rubric metadata one challenge type of a language can produce. */
+export interface EvaluationDescriptor {
+  readonly applicableDimensions: readonly RubricDimension[];
+  readonly availableStyleChecks: readonly RubricStyleCheck[];
+  readonly defaultStyleChecks: readonly RubricStyleCheck[];
+}
+
 /** Authoring metadata of one available language in GET /technology-catalog, read by `parseTechnologyCatalog`. */
 export interface LanguageDescriptor {
   readonly code: string;
@@ -26,6 +33,8 @@ export interface LanguageDescriptor {
   readonly availableStyleChecks: readonly RubricStyleCheck[];
   readonly defaultStyleChecks: readonly RubricStyleCheck[];
   readonly availableFrontendKinds: readonly string[];
+  /** Refactoring-specific metadata, absent when the language has no refactoring analyzer. */
+  readonly refactoring?: EvaluationDescriptor | null;
 }
 
 export interface LanguageDefinition {
@@ -73,6 +82,48 @@ const javascript_test = (hidden: boolean): string =>
 /** Same runner configuration as the base template: visible and hidden suites, both name patterns. */
 const javascript_vitest_config =
   "import { defineConfig } from 'vitest/config';\n\nexport default defineConfig({\n  test: { include: ['visible/**/*.{test,spec}.js', 'tests/hidden/**/*.{test,spec}.js'] },\n});\n";
+
+const csharp_source =
+  'namespace Exercise;\n\npublic static class Solution\n{\n    public static int Add(int left, int right) => left + right;\n}\n';
+const csharp_test = (hidden: boolean): string =>
+  `using Microsoft.VisualStudio.TestTools.UnitTesting;\n\n[assembly: DoNotParallelize]\n\nnamespace Exercise.${hidden ? 'Hidden' : 'Visible'};\n\n[TestClass]\npublic sealed class AdditionTests\n{\n    [TestMethod]\n    public void AddingZeroKeepsTheLeftOperand() => Assert.AreEqual(1, Solution.Add(1, 0));\n${
+    hidden
+      ? '\n    [TestMethod]\n    public void AddingTwoNumbersReturnsTheirSum() => Assert.AreEqual(5, Solution.Add(2, 3));\n'
+      : ''
+  }}\n`;
+const csharp_project = '<Project Sdk="Microsoft.NET.Sdk">\n';
+const csharp_exercise_project = `${csharp_project}
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+</Project>
+`;
+const csharp_test_project = (hidden: boolean): string => `${csharp_project}
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.0.2" />
+    <PackageReference Include="MSTest.TestFramework" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="${hidden ? '../../' : '../'}src/Exercise/Exercise.csproj" />
+  </ItemGroup>
+
+</Project>
+`;
 
 /** One entry owns every local language-specific editor and layout decision. */
 export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
@@ -181,6 +232,70 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
       { path: 'src/index.js', content: javascript_source },
       { path: 'visible/index.test.js', content: javascript_test(false) },
       { path: 'tests/hidden/index.spec.js', content: javascript_test(true) },
+    ],
+  },
+  CSHARP: {
+    authoringTemplate: (template, path) => {
+      if (template === 'readme')
+        return '# Challenge\n\nDescribe the task, inputs and expected outputs.\n';
+      if (!/\.cs$/i.test(path)) return null;
+      return template === 'java' ? csharp_source : csharp_test(template === 'private-test');
+    },
+    code: 'CSHARP',
+    label: 'C#',
+    monacoId: 'csharp',
+    gradingProfile: 'dotnet10-mstest',
+    // The Java card selectors parse JUnit sources; C# tests are authored as files.
+    javaTestSelectors: false,
+    extensions: ['cs'],
+    mainSource: 'src/Exercise/Solution.cs',
+    descriptor: 'src/Exercise/Exercise.csproj',
+    publicTests: 'visible',
+    privateTests: 'tests/hidden',
+    testFile: 'AdditionTests.cs',
+    testExtension: '.cs',
+    testNamePattern: /Tests?\.cs$/i,
+    testNameEndings: ['Tests.cs', 'Test.cs'],
+    setupPaths: {
+      readme: 'README.md',
+      pom: 'src/Exercise/Exercise.csproj',
+      main: 'src/Exercise/Solution.cs',
+      'test-public': 'visible',
+      'test-private': 'tests/hidden',
+    },
+    setupExamples: {
+      readme: 'README.md',
+      pom: 'Exercise.csproj',
+      main: 'Solution.cs',
+      'test-public': 'AdditionTests.cs',
+      'test-private': 'AdditionTests.cs',
+    },
+    setupPath: (kind, name) => {
+      const base = LANGUAGE_REGISTRY['CSHARP'].setupPaths[kind];
+      return kind === 'test-public' || kind === 'test-private'
+        ? `${base}/${/Tests?\.cs$/.test(name) ? name : name + 'Tests.cs'}`
+        : base;
+    },
+    setupContent: kind => {
+      const definition = LANGUAGE_REGISTRY['CSHARP'];
+      return kind === 'test-private' || kind === 'test-public'
+        ? csharp_test(kind === 'test-private')
+        : (definition.scaffolding.find(file => file.path === definition.setupPaths[kind])
+            ?.content ?? '');
+    },
+    setupExampleContent: kind => LANGUAGE_REGISTRY['CSHARP'].setupContent(kind),
+    scaffolding: [
+      { path: 'src/Exercise/Exercise.csproj', content: csharp_exercise_project },
+      { path: 'src/Exercise/Solution.cs', content: csharp_source },
+      {
+        path: 'README.md',
+        content:
+          '# Challenge\n\nImplement `src/Exercise/Solution.cs`. Run `dotnet test visible/VisibleTests.csproj`.\n',
+      },
+      { path: 'visible/VisibleTests.csproj', content: csharp_test_project(false) },
+      { path: 'visible/AdditionTests.cs', content: csharp_test(false) },
+      { path: 'tests/hidden/HiddenTests.csproj', content: csharp_test_project(true) },
+      { path: 'tests/hidden/AdditionTests.cs', content: csharp_test(true) },
     ],
   },
   SQL: {

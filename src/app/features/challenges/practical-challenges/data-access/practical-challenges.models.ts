@@ -14,6 +14,7 @@ import { LANGUAGE_REGISTRY } from './language-registry';
 export enum ProgrammingLanguage {
   Java = 'JAVA',
   JavaScript = 'JAVASCRIPT',
+  CSharp = 'CSHARP',
   /** Language of the SQL query challenges, and of nothing else. */
   Sql = 'SQL',
 }
@@ -82,6 +83,14 @@ export interface AttemptDetail {
    */
   readonly resolutionMode?: ResolutionMode;
   readonly creationDatetime: string;
+  /**
+   * True when `statement` is the text the student was given when the attempt started. False for an
+   * attempt that predates the snapshot: `statement` is then the current text and may differ. Absent
+   * while the backend does not send it, which is read as "not recorded".
+   */
+  readonly statementFrozen?: boolean;
+  /** Commit of the challenge when the attempt started; null when it was not recorded. */
+  readonly statementChallengeSha?: string | null;
 }
 
 /**
@@ -197,6 +206,9 @@ export enum CorrectionReason {
  */
 export interface EvaluationResult {
   readonly attemptId: string;
+  /** Base challenge of the attempt, and the variant it was drawn on (equal when there is no pool). */
+  readonly challengeId?: string | null;
+  readonly variantId?: string | null;
   readonly status: EvaluationStatus;
   readonly verdict: EvaluationVerdict | null;
   readonly quality: number | null;

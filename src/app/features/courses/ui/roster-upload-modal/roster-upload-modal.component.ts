@@ -28,6 +28,7 @@ import {
   CSV_MIME_TYPES,
   CsvImportResult,
 } from '../../data-access/csv-import.models';
+import { csvRowErrorKey } from '../../data-access/csv-row-error';
 import {
   ManualEnrollmentResult,
   RosterUploadChannel,
@@ -96,7 +97,7 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
                   @if (result.errors.length > 0) {
                     <ul class="detail-list">
                       @for (error of result.errors; track error.rowNumber) {
-                        <li>{{ error.message }}</li>
+                        <li>{{ rowErrorKey(error) | t }}</li>
                       }
                     </ul>
                   }
@@ -175,7 +176,7 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
               </label>
 
               @if (fileError()) {
-                <generic-callout tone="gold" [title]="'courses.rosterUpload.fileErrorTitle' | t">
+                <generic-callout tone="danger" [title]="'courses.rosterUpload.fileErrorTitle' | t">
                   <p>{{ fileError() }}</p>
                 </generic-callout>
               }
@@ -293,6 +294,9 @@ export class RosterUploadModalComponent {
    * instead of emitting a request the backend would reject.
    */
   readonly readOnly = input(false);
+
+  /** The translated reason of a skipped row; the backend text is never shown. */
+  protected readonly rowErrorKey = csvRowErrorKey;
 
   /** Whether the page has a manual enrollment in flight. */
   readonly manualSubmitting = input(false);

@@ -314,6 +314,42 @@ describe('LlmFunctionCardComponent', () => {
     expect(card.dirty()).toBe(false);
   });
 
+  it('closingTheDrawerWithUnsavedChanges_asksFirstAndKeepsThemOnGoingBack', () => {
+    render('MODERATOR', { saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] } });
+    card.drawerOpen.set(true);
+    card.pick(0, 'p2|claude-haiku-5-5');
+    fixture.detectChanges();
+
+    // The kit drawer closes itself on X, Esc and the backdrop, then says so.
+    card.drawerOpen.set(false);
+    card.requestClose();
+    fixture.detectChanges();
+
+    expect(card.drawerOpen()).toBe(true);
+    expect(card.confirmingDiscard()).toBe(true);
+    expect(card.dirty()).toBe(true);
+
+    card.keepEditing();
+    expect(card.confirmingDiscard()).toBe(false);
+    expect(card.dirty()).toBe(true);
+
+    card.requestClose();
+    card.confirmDiscard();
+    expect(card.dirty()).toBe(false);
+    expect(card.drawerOpen()).toBe(false);
+  });
+
+  it('closingTheDrawerWithoutChanges_closesAtOnce', () => {
+    render('MODERATOR', { saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] } });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    card.requestClose();
+
+    expect(card.confirmingDiscard()).toBe(false);
+    expect(card.drawerOpen()).toBe(false);
+  });
+
   it('aNewSavedObjectWithTheSameModelsKeepsTheModelBeingPicked', () => {
     render('MODERATOR', { saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] } });
     card.pick(0, 'p2|claude-haiku-5-5');

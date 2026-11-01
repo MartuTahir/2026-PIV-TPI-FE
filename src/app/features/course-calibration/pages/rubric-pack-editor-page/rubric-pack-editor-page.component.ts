@@ -26,6 +26,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -59,6 +60,23 @@ const emptyAnchors = (): RubricAnchors => ({
   high: emptyAnchor(),
 });
 
+/**
+ * @param name the pack's name
+ * @param dimensions its dimensions while editing
+ * @returns what a save would send, as text, to tell whether the editor holds unsaved edits
+ */
+function snapshotOf(name: string, dimensions: readonly PackDimension[]): string {
+  return JSON.stringify({
+    name: name.trim(),
+    dimensions: dimensions.map(dimension => ({
+      ...dimension,
+      key: dimension.key.trim(),
+      label: dimension.label.trim(),
+      criterion: dimension.criterion.trim(),
+    })),
+  });
+}
+
 /** A dimension while editing: every anchor level exists. */
 function editable(dimension: PackDimension): PackDimension {
   const anchors = dimension.anchors ?? emptyAnchors();
@@ -73,7 +91,7 @@ function editable(dimension: PackDimension): PackDimension {
 }
 
 /**
- * Editor of a course rubric pack (`/courses/:cohortId/settings/calibration/rubric-packs/:versionId`).
+ * Editor of a course rubric pack (`/courses/:cohortId/ai-consumption/calibration/rubric-packs/:versionId`).
  *
  * A pack is a modular rubric: the teacher names each dimension, its criterion, its weight and the
  * three anchors (behavior, example and score are all required, also in a draft). Weights only
@@ -99,8 +117,9 @@ function editable(dimension: PackDimension): PackDimension {
   templateUrl: './rubric-pack-editor-page.component.html',
   styleUrl: './rubric-pack-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class RubricPackEditorPageComponent {
+export class RubricPackEditorPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly packs = inject(CourseRubricPacksService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
@@ -129,12 +148,17 @@ export class RubricPackEditorPageComponent {
     (this.pack.value()?.dimensions ?? []).map(editable),
   );
   readonly revision = linkedSignal(() => this.pack.value()?.revision ?? 0);
+  /** The pack as it was last read or saved; a new read of the pack starts from it again. */
+  private readonly savedSnapshot = linkedSignal(() => {
+    const pack = this.pack.value();
+    return pack ? snapshotOf(pack.name, pack.dimensions.map(editable)) : null;
+  });
 
   readonly state = computed(() => this.pack.value()?.state ?? null);
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.facade.canWrite() && this.state() === 'PUBLISHED');
   readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration/rubric-packs`,
+    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/rubric-packs`,
   );
 
   readonly totalWeight = computed(() => weightTotal(this.dimensions()).total);
@@ -171,6 +195,50 @@ export class RubricPackEditorPageComponent {
       this.creatingNext() ||
       this.removing(),
   );
+  /** The draft holds edits not saved yet. */
+  readonly dirty = computed(() => {
+    const saved = this.savedSnapshot();
+    return (
+      this.editable() && saved !== null && snapshotOf(this.name(), this.dimensions()) !== saved
+    );
+  });
+  /** Whether the question about losing the unsaved edits is open, because the teacher is leaving. */
+  readonly leaving = signal(false);
+  private leaveAnswer?: (canLeave: boolean) => void;
+
+  /**
+   * Asked by the route guard before any navigation leaves the page (the sidebar, the breadcrumb,
+   * the Back button): with unsaved edits it waits for the teacher's answer.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.dirty()) {
+      return true;
+    }
+    return new Promise<boolean>(resolve => {
+      this.leaveAnswer?.(false);
+      this.leaveAnswer = resolve;
+      this.leaving.set(true);
+    });
+  }
+
+  stayOnPage(): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(false);
+    this.leaveAnswer = undefined;
+  }
+
+  leavePage(): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(true);
+    this.leaveAnswer = undefined;
+  }
+
+  /** Closing or reloading the tab with unsaved edits asks the browser first. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) {
+      event.preventDefault();
+    }
+  }
 
   /** @param level anchor level @returns the i18n key of its heading */
   levelKey(level: string): string {
@@ -316,7 +384,7 @@ export class RubricPackEditorPageComponent {
           void this.router.navigate([
             '/courses',
             courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'golden-sets',
             derived.id,
@@ -345,7 +413,7 @@ export class RubricPackEditorPageComponent {
           void this.router.navigate([
             '/courses',
             courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'rubric-packs',
             created.id,
@@ -372,6 +440,8 @@ export class RubricPackEditorPageComponent {
         next: () => {
           this.removing.set(false);
           this.removeOpen.set(false);
+          // The pack is gone: there is nothing left to save, so leaving asks nothing.
+          this.savedSnapshot.set(null);
           this.toast.success(this.i18n.t('courses.calibration.packs.editor.removed'));
           void this.router.navigateByUrl(this.backHref());
         },
@@ -396,10 +466,12 @@ export class RubricPackEditorPageComponent {
     this.saving.set(true);
     this.stale.set(false);
     this.actionError.set(null);
-    return this.packs.save(courseId, this.versionId(), this.revision(), this.input()).pipe(
+    const sent = this.input();
+    return this.packs.save(courseId, this.versionId(), this.revision(), sent).pipe(
       map(saved => {
         this.saving.set(false);
         this.revision.set(saved.revision);
+        this.savedSnapshot.set(snapshotOf(sent.name, sent.dimensions));
         return true;
       }),
       catchError((failure: unknown) => {

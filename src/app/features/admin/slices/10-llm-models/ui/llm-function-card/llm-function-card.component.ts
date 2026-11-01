@@ -28,6 +28,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericDrawer,
   GenericPopover,
   GenericSelect,
@@ -106,6 +107,7 @@ export interface EvaluatorState {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericDrawer,
     GenericPopover,
     GenericSelect,
@@ -184,6 +186,8 @@ export class LlmFunctionCardComponent {
   /** Course variant: the teacher opened the selectors of an inherited function. */
   readonly customizing = signal(false);
   readonly drawerOpen = signal(false);
+  /** The "discard the unsaved changes?" question is open. */
+  readonly confirmingDiscard = signal(false);
   readonly helpOpen = signal(false);
   readonly drawerHelpOpen = signal(false);
   readonly pipelineHelpOpen = signal(false);
@@ -582,6 +586,31 @@ export class LlmFunctionCardComponent {
     // Only here: with the drawer closing, the focus belongs to the overlay that is going away.
     this.chatTrigger?.focus();
     this.chatTrigger = null;
+  }
+
+  /**
+   * The drawer's X, Esc and backdrop, and "Descartar": closes it, or asks first when it holds
+   * changes that were not saved, so they are never dropped without a word.
+   */
+  requestClose(): void {
+    if (!this.busy() && !this.saving() && this.dirty()) {
+      // The kit drawer closes itself on X, Esc and the backdrop: it stays for the question.
+      this.drawerOpen.set(true);
+      this.confirmingDiscard.set(true);
+      return;
+    }
+    this.closeDrawer();
+  }
+
+  /** "Descartar" in the question: the changes go and the drawer closes. */
+  confirmDiscard(): void {
+    this.confirmingDiscard.set(false);
+    this.closeDrawer();
+  }
+
+  /** Back to the drawer, with the changes kept. */
+  keepEditing(): void {
+    this.confirmingDiscard.set(false);
   }
 
   closeDrawer(): void {

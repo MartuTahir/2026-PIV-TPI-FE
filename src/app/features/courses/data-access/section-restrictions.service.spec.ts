@@ -1,10 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../core/http';
 
 import { SectionRestrictionConfiguration } from './course-section.models';
 import { SectionRestrictionsService } from './section-restrictions.service';
@@ -18,6 +18,12 @@ class HttpGenericServiceStub {
     of({}),
   );
   readonly get = vi.fn((_endpoint: string): Observable<unknown> => of({}));
+}
+
+/** A request of the service: its URL and the context that skips the global toast. */
+interface QuietRequest {
+  url: string;
+  context: HttpContext;
 }
 
 describe('SectionRestrictionsService', () => {
@@ -39,21 +45,27 @@ describe('SectionRestrictionsService', () => {
   it('builds the section list query from the cohort id signal', () => {
     service.listSections(() => 'cohort-1');
     const requestFactory = http.resource.mock.calls[0][0];
+    const request = requestFactory() as unknown as QuietRequest;
 
-    expect(requestFactory()).toBe('/course/course-cohorts/cohort-1/sections?page=0&size=50');
+    expect(request.url).toBe('/course/course-cohorts/cohort-1/sections?page=0&size=50');
+    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the restriction query from the section id signal', () => {
     service.restrictions(() => 'section-1');
     const requestFactory = http.resource.mock.calls[0][0];
+    const request = requestFactory() as unknown as QuietRequest;
 
-    expect(requestFactory()).toBe('/course/course-sections/section-1/restrictions');
+    expect(request.url).toBe('/course/course-sections/section-1/restrictions');
+    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('retrieves restrictions by section id for read-only summaries', () => {
     service.getRestrictions('section-1').subscribe();
 
-    expect(http.get).toHaveBeenCalledWith('/course/course-sections/section-1/restrictions');
+    const [endpoint, options] = http.get.mock.calls[0] as unknown as [string, QuietRequest];
+    expect(endpoint).toBe('/course/course-sections/section-1/restrictions');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('unwraps the standard API response envelope when reading restrictions', () => {
@@ -84,10 +96,11 @@ describe('SectionRestrictionsService', () => {
 
     service.replaceRestrictions('section-1', configuration);
 
-    expect(http.put.mock.calls[0]).toEqual([
-      '/course/course-sections/section-1/restrictions',
-      configuration,
-    ]);
+    const [endpoint, body, options] = http.put.mock.calls[0];
+    expect(endpoint).toBe('/course/course-sections/section-1/restrictions');
+    expect(body as unknown).toEqual(configuration);
+    // The editor shows a failed save itself.
+    expect((options as { context: HttpContext }).context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('keeps requiredSectionId in the completed-section condition', () => {
@@ -104,9 +117,10 @@ describe('SectionRestrictionsService', () => {
 
     service.replaceRestrictions('section-1', configuration);
 
-    expect(http.put.mock.calls[0]).toEqual([
-      '/course/course-sections/section-1/restrictions',
-      configuration,
-    ]);
+    const [endpoint, body, options] = http.put.mock.calls[0];
+    expect(endpoint).toBe('/course/course-sections/section-1/restrictions');
+    expect(body as unknown).toEqual(configuration);
+    // The editor shows a failed save itself.
+    expect((options as { context: HttpContext }).context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

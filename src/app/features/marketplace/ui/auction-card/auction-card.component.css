@@ -4,8 +4,10 @@
   min-width: 0;
 }
 
-/* generic-card draws the only frame; as a grid it stretches to the cell, so a row ends level. */
+/* generic-card draws the only frame; as a grid it stretches to the cell, so a row ends level.
+   It is also the containing block of the stretched lot link. */
 generic-card {
+  position: relative;
   display: grid;
   height: 100%;
   border-radius: var(--radius-card);
@@ -84,6 +86,23 @@ generic-card {
   line-clamp: 2;
 }
 
+/* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
+.lot-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.lot-link:focus-visible {
+  outline: none;
+}
+
+.lot-link:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .lot-link:hover .lot-name {
   color: var(--tpi-primary);
 }
@@ -138,7 +157,9 @@ generic-card {
 
 .bid-value,
 .rules-value {
+  min-width: 0;
   font-size: var(--fs-lead);
+  overflow-wrap: anywhere;
 }
 
 .rules-increment {
@@ -167,6 +188,13 @@ generic-card {
   font-size: var(--fs-small);
 }
 
+/* ui-kit#313: the kit countdown has no size; it is the main time cue of the card. */
+.when-row generic-countdown-timer ::ng-deep .tpi-countdown {
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-ui);
+}
+
 .when-row:empty {
   display: none;
 }
@@ -178,6 +206,8 @@ generic-card {
 }
 
 .card-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
