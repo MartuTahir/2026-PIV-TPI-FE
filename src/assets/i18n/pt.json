@@ -4404,6 +4404,7 @@
       "loading": "Validando convite…",
       "confirm": "Pressione o botão para continuar. Por segurança, não validamos o link ao abri-lo.",
       "registerTitle": "Convite para {{ role }}",
+      "platformRole": "a plataforma",
       "expires": "O link expira em {{ date }}.",
       "emailLabel": "E-mail institucional",
       "emailHint": "É o e-mail que recebeu o convite: não pode ser alterado.",

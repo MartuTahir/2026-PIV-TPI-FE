@@ -4388,6 +4388,7 @@
       "loading": "Validando invitación…",
       "confirm": "Presioná el botón para continuar. Por seguridad, no validamos el enlace al abrirlo.",
       "registerTitle": "Invitación para {{ role }}",
+      "platformRole": "la plataforma",
       "expires": "El enlace vence el {{ date }}.",
       "emailLabel": "Email institucional",
       "emailHint": "Es el email que recibió la invitación: no se puede cambiar.",

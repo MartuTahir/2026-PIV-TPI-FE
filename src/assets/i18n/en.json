@@ -4388,6 +4388,7 @@
       "loading": "Validating invitation…",
       "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
       "registerTitle": "Invitation for {{ role }}",
+      "platformRole": "the platform",
       "expires": "The link expires on {{ date }}.",
       "emailLabel": "Institutional email",
       "emailHint": "This is the email address that received the invitation and cannot be changed.",
