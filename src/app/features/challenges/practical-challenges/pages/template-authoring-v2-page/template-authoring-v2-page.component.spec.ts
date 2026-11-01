@@ -3460,7 +3460,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.rerunRefactoringBaseline();
 
       expect(toast.error).toHaveBeenCalledWith(
-        'El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.',
+        'El borrador fue rechazado. Revisá que tenga código, el test privado, tests/grading.yml y tests/refactoring.yml, y las rutas y los límites de los archivos. No se guardó nada.',
       );
       expect(fixture.componentInstance.rerunningRefactoringBaseline()).toBe(false);
     });
