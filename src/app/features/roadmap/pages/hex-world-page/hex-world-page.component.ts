@@ -40,6 +40,7 @@ import {
   type Section,
   type SectionReadingProgress,
   type UnlockedNodeDetail,
+  activitiesOf,
   sectionPath,
   unitWithZoneNodes,
   withSubsections,
@@ -787,13 +788,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly prerequisiteIdsByNode = computed(() => {
     const connections = this.worldConnections();
     const result = new Map<string, readonly string[]>();
-    for (const section of this.store.roadmap()?.sections ?? []) {
-      for (const activity of section.activities) {
-        result.set(
-          activity.id,
-          activity.rule ? ruleLeaves(activity.rule) : prerequisitesOf(connections, activity.id),
-        );
-      }
+    for (const activity of activitiesOf(this.store.roadmap()?.sections ?? [])) {
+      result.set(
+        activity.id,
+        activity.rule ? ruleLeaves(activity.rule) : prerequisitesOf(connections, activity.id),
+      );
     }
     return result;
   });
@@ -1030,13 +1029,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly localPassed = signal<string[]>([]);
   // Chest and tower ids of this island's layout, so a completed node is counted only where it is.
   private readonly layoutIds = signal({ chests: new Set<string>(), towers: new Set<string>() });
-  private readonly activitiesByNodeId = computed(() => {
-    const activities = new Map<string, Activity>();
-    for (const section of this.store.roadmap()?.sections ?? []) {
-      for (const activity of section.activities) activities.set(activity.id, activity);
-    }
-    return activities;
-  });
+  private readonly activitiesByNodeId = computed(
+    () =>
+      new Map(
+        activitiesOf(this.store.roadmap()?.sections ?? []).map(activity => [activity.id, activity]),
+      ),
+  );
   readonly visitedIds = computed(() =>
     this.mergeWithCompleted(this.localVisited(), this.layoutIds().chests),
   );
@@ -1674,18 +1672,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Whether a chest is a content node of the open course (the only kind with a node detail). */
   protected isContentNode(nodeId: string): boolean {
-    return (this.store.roadmap()?.sections ?? []).some(section =>
-      section.activities.some(activity => activity.id === nodeId && activity.type === 'theory'),
-    );
+    return this.activityOf(nodeId)?.type === 'theory';
   }
 
   /** Real Activity (type, challengeId) behind a tower's moduleId — towers keep the node id (see worldSectionOf). */
   activityOf(nodeId: string): Activity | undefined {
-    for (const section of this.store.roadmap()?.sections ?? []) {
-      const found = section.activities.find(activity => activity.id === nodeId);
-      if (found) return found;
-    }
-    return undefined;
+    return this.activitiesByNodeId().get(nodeId);
   }
 
   /** Icon the teacher chose for the tower's node, or its type's default (HU-43, T-43.4, CA4). */
