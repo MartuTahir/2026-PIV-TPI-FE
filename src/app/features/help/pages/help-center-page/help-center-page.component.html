@@ -1,0 +1,140 @@
+<section class="help-center">
+  @if (article(); as guide) {
+    <a
+      genericButton
+      variant="link"
+      [routerLink]="[]"
+      [queryParams]="{ article: null }"
+      queryParamsHandling="merge"
+    >
+      <generic-icon name="arrow-left" [size]="18" />
+      {{ 'helpCenter.back' | t }}
+    </a>
+    <article class="guide">
+      <header class="intro">
+        <p class="section-label">{{ 'helpCenter.categories.' + guide.category + '.title' | t }}</p>
+        <h1 #heading tabindex="-1">{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</h1>
+        <p class="lead">
+          <strong>{{ 'helpCenter.goal' | t }}</strong>
+          {{ 'helpCenter.guides.' + guide.id + '.goal' | t }}
+        </p>
+      </header>
+      <ol class="steps">
+        @for (step of steps; track step) {
+          <li>
+            <span class="step-number" aria-hidden="true">{{ step + 1 }}</span>
+            <div class="step-content">
+              <h2>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.title' | t }}</h2>
+              <p>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.body' | t }}</p>
+              @if (step === 1) {
+                <app-help-preview [kind]="guide.preview" />
+              }
+            </div>
+          </li>
+        }
+      </ol>
+      <generic-callout tone="info" [title]="'helpCenter.tip' | t">
+        {{ 'helpCenter.guides.' + guide.id + '.tip' | t }}
+      </generic-callout>
+    </article>
+  } @else if (articleId()) {
+    <h1 #heading tabindex="-1">{{ 'helpCenter.title' | t }}</h1>
+    <generic-empty-state
+      [title]="'helpCenter.unavailableTitle' | t"
+      [description]="'helpCenter.unavailableBody' | t"
+    >
+      <a
+        action
+        genericButton
+        variant="primary"
+        [routerLink]="[]"
+        [queryParams]="{ article: null }"
+        queryParamsHandling="merge"
+      >
+        {{ 'helpCenter.back' | t }}
+      </a>
+    </generic-empty-state>
+  } @else {
+    <header class="intro">
+      <p class="section-label">{{ 'helpCenter.title' | t }}</p>
+      <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
+      <p class="lead">{{ 'helpCenter.subtitle' | t }}</p>
+    </header>
+    <generic-search-field
+      [label]="'helpCenter.searchLabel' | t"
+      [showLabel]="true"
+      [placeholder]="'helpCenter.searchPlaceholder' | t"
+      [clearLabel]="'helpCenter.clearSearch' | t"
+      [value]="query()"
+      (valueChange)="query.set($event)"
+    />
+    @if (guides().length) {
+      <section aria-labelledby="help-categories">
+        <h2 id="help-categories">{{ 'helpCenter.browse' | t }}</h2>
+        <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
+        <ul class="categories">
+          @for (item of categories(); track item) {
+            <li>
+              <generic-card padding="md">
+                <h3>
+                  <button
+                    genericButton
+                    variant="link"
+                    [attr.aria-pressed]="category() === item"
+                    (click)="category.set(category() === item ? null : item)"
+                  >
+                    {{ 'helpCenter.categories.' + item + '.title' | t }}
+                  </button>
+                </h3>
+                <p>{{ 'helpCenter.categories.' + item + '.description' | t }}</p>
+              </generic-card>
+            </li>
+          }
+        </ul>
+      </section>
+      <section aria-labelledby="help-tasks">
+        <div class="results-heading">
+          <h2 id="help-tasks">
+            {{ (query() || category() ? 'helpCenter.results' : 'helpCenter.tasks') | t }}
+          </h2>
+          @if (query() || category()) {
+            <generic-button variant="ghost" size="sm" (click)="clearFilters()">
+              {{ 'helpCenter.clearFilters' | t }}
+            </generic-button>
+          }
+        </div>
+        <p class="muted" role="status">
+          {{ 'helpCenter.resultCount' | t: { count: results().length } }}
+        </p>
+        @if (results().length) {
+          <ul class="tasks">
+            @for (guide of results(); track guide.id) {
+              <li>
+                <a
+                  genericButton
+                  variant="ghost"
+                  [routerLink]="[]"
+                  [queryParams]="{ article: guide.id }"
+                  queryParamsHandling="merge"
+                >
+                  <span>{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</span>
+                  <generic-icon name="chevron" [size]="20" />
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <generic-empty-state
+            [title]="'helpCenter.noResultsTitle' | t"
+            [description]="'helpCenter.noResultsBody' | t"
+          />
+        }
+      </section>
+    } @else {
+      <generic-empty-state
+        [title]="'helpCenter.noGuidesTitle' | t"
+        [description]="'helpCenter.noGuidesBody' | t"
+      />
+    }
+  }
+</section>

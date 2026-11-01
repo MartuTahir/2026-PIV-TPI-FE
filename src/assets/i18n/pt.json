@@ -33042,5 +33042,199 @@
       "RESTORE": "Restauração",
       "DEACTIVATE": "Desativação definitiva"
     }
+  },
+  "helpCenter": {
+    "title": "Central de ajuda",
+    "question": "Como podemos ajudar?",
+    "subtitle": "Guias passo a passo, organizados de acordo com o que você precisa fazer.",
+    "searchLabel": "Buscar na central de ajuda",
+    "searchPlaceholder": "Busque uma tarefa, por exemplo: convidar alunos",
+    "clearSearch": "Limpar busca",
+    "browse": "Explore os guias",
+    "personalized": "Estes guias correspondem às funções habilitadas para sua conta.",
+    "tasks": "Tarefas para começar",
+    "results": "Resultados da busca",
+    "clearFilters": "Mostrar todos os guias",
+    "resultCount": "{{ count }} guias disponíveis",
+    "back": "Voltar à central de ajuda",
+    "goal": "O que você vai conseguir:",
+    "tip": "Lembre-se",
+    "noResultsTitle": "Nenhum guia corresponde a esses filtros",
+    "noResultsBody": "Tente outras palavras ou mostre todos os guias.",
+    "noGuidesTitle": "Ainda não há guias para suas funções",
+    "noGuidesBody": "A central de ajuda adicionará conteúdo para as funções habilitadas em sua conta.",
+    "unavailableTitle": "Este guia não está disponível",
+    "unavailableBody": "O link pode ter mudado ou a função pode não estar habilitada para sua conta. Volte à central de ajuda para ver os guias disponíveis.",
+    "preview": {
+      "caption": "Visualização de exemplo com dados fictícios. Os controles desta visualização não podem ser usados.",
+      "courseName": "Programação IV · Curso de exemplo",
+      "courseDescription": "Conteúdo e atividades do curso.",
+      "studentName": "Estudante de exemplo",
+      "sendInvitation": "Enviar convite",
+      "reportTitle": "Exportar relatório",
+      "format": "Formato do arquivo",
+      "download": "Baixar"
+    },
+    "categories": {
+      "courses": {
+        "title": "Cursos e conteúdo",
+        "description": "Encontre seus cursos e explore o conteúdo."
+      },
+      "students": {
+        "title": "Alunos",
+        "description": "Compartilhe o código de convite do seu curso."
+      },
+      "users": {
+        "title": "Usuários",
+        "description": "Convide professores e funcionários para a instituição."
+      },
+      "roles": {
+        "title": "Papéis e acesso",
+        "description": "Revise o papel de uma pessoa antes de alterá-lo."
+      },
+      "reports": {
+        "title": "Relatórios",
+        "description": "Prepare um relatório e exporte seus resultados."
+      },
+      "challenges": {
+        "title": "Desafios",
+        "description": "Crie desafios e defina seu conteúdo."
+      }
+    },
+    "guides": {
+      "explore-course": {
+        "title": "Como explorar um curso",
+        "goal": "encontrar o curso e localizar o conteúdo.",
+        "tip": "Se você tiver acesso somente de leitura, algumas ações de edição não estarão disponíveis.",
+        "steps": {
+          "0": {
+            "title": "Acesse Cursos",
+            "body": "Abra Cursos no menu principal. Você encontrará os cursos aos quais tem acesso."
+          },
+          "1": {
+            "title": "Escolha o curso",
+            "body": "Busque o curso pelo nome e abra-o. Verifique seu estado para distinguir um curso ativo de um arquivado."
+          },
+          "2": {
+            "title": "Explore o conteúdo",
+            "body": "Abra as seções e atividades disponíveis no curso. As opções dependem de sua participação e de suas permissões."
+          }
+        }
+      },
+      "invite-students": {
+        "title": "Como convidar alunos para um curso",
+        "goal": "encontrar o código que os alunos podem usar para se inscrever.",
+        "tip": "O código deste guia é fictício. Use sempre o código do seu curso e compartilhe-o apenas com quem deve se inscrever.",
+        "steps": {
+          "0": {
+            "title": "Abra seu curso",
+            "body": "Em Cursos, escolha o curso para o qual deseja convidar alunos."
+          },
+          "1": {
+            "title": "Encontre o código de convite",
+            "body": "Acesse Participantes. Se seu acesso permitir, você verá o código do curso e a opção para copiá-lo."
+          },
+          "2": {
+            "title": "Compartilhe o código",
+            "body": "Envie o código aos alunos para que se inscrevam usando suas contas. Depois, você poderá revisar a lista de participantes."
+          }
+        }
+      },
+      "review-grades": {
+        "title": "Como consultar as notas",
+        "goal": "revisar o resultado de um aluno e entender seus detalhes.",
+        "tip": "Uma nota com correção pendente ainda pode mudar. Verifique o estado antes de interpretar o resultado.",
+        "steps": {
+          "0": {
+            "title": "Escolha o curso",
+            "body": "Acesse Cursos e abra o curso que deseja revisar."
+          },
+          "1": {
+            "title": "Abra Notas",
+            "body": "Acesse Notas e busque o aluno. Use os filtros disponíveis para restringir as informações."
+          },
+          "2": {
+            "title": "Consulte os detalhes",
+            "body": "Use Ver detalhes para revisar o resultado. Se houver correções pendentes, revise-as antes de considerar a nota definitiva."
+          }
+        }
+      },
+      "invite-user": {
+        "title": "Como convidar um usuário",
+        "goal": "enviar um convite para que uma pessoa complete seu acesso.",
+        "tip": "Confira o e-mail e o papel antes de enviar o convite. As opções disponíveis dependem dos seus privilégios.",
+        "steps": {
+          "0": {
+            "title": "Abra Usuários",
+            "body": "Entre no Backoffice e abra Usuários."
+          },
+          "1": {
+            "title": "Preencha o convite",
+            "body": "Abra a opção para criar um usuário. Escolha o papel e informe seu e-mail institucional."
+          },
+          "2": {
+            "title": "Envie o convite",
+            "body": "Revise os dados e confirme o envio. A pessoa deverá seguir as instruções do e-mail para completar seu acesso."
+          }
+        }
+      },
+      "change-role": {
+        "title": "Como alterar o papel de um usuário",
+        "goal": "atualizar o papel de uma pessoa usando as opções que você pode atribuir.",
+        "tip": "Alterar um papel modifica o acesso da pessoa. Nem todas as contas podem modificar os mesmos usuários ou atribuir os mesmos papéis.",
+        "steps": {
+          "0": {
+            "title": "Encontre o usuário",
+            "body": "No Backoffice, abra Usuários e busque a pessoa que deseja modificar."
+          },
+          "1": {
+            "title": "Revise o papel",
+            "body": "Abra a ação para alterar o papel e escolha uma das opções habilitadas para sua conta."
+          },
+          "2": {
+            "title": "Salve a alteração",
+            "body": "Revise a seleção e salve. Este fluxo altera o papel; as permissões da conta são administradas separadamente."
+          }
+        }
+      },
+      "export-report": {
+        "title": "Como exportar um relatório",
+        "goal": "preparar um relatório e baixar seus resultados.",
+        "tip": "Revise o escopo e os filtros antes de exportar. Compartilhe o arquivo apenas com as pessoas que devem acessar essas informações.",
+        "steps": {
+          "0": {
+            "title": "Abra o construtor de relatórios",
+            "body": "No Backoffice, entre no construtor de relatórios e prepare o relatório de que precisa."
+          },
+          "1": {
+            "title": "Escolha a exportação",
+            "body": "Abra a aba de exportação. Revise a configuração e escolha um dos formatos disponíveis."
+          },
+          "2": {
+            "title": "Baixe o arquivo",
+            "body": "Inicie a exportação e aguarde o resultado. Se a tela informar um problema, corrija os dados indicados antes de tentar novamente."
+          }
+        }
+      },
+      "create-challenge": {
+        "title": "Como criar um desafio",
+        "goal": "definir um desafio e avançar para seu conteúdo.",
+        "tip": "As opções disponíveis dependem do tipo de desafio e das permissões do curso.",
+        "steps": {
+          "0": {
+            "title": "Abra a criação",
+            "body": "No percurso de um curso, abra a opção para criar um desafio."
+          },
+          "1": {
+            "title": "Defina o desafio",
+            "body": "Preencha o título e a descrição e escolha o tipo e a dificuldade."
+          },
+          "2": {
+            "title": "Salve e continue",
+            "body": "Revise as opções disponíveis, salve e continue para o conteúdo do desafio."
+          }
+        }
+      }
+    }
   }
 }

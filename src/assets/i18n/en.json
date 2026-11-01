@@ -32921,5 +32921,199 @@
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
       "action": "Retest attempts"
     }
+  },
+  "helpCenter": {
+    "title": "Help center",
+    "question": "How can we help you?",
+    "subtitle": "Step-by-step guides, organized around what you need to do.",
+    "searchLabel": "Search the help center",
+    "searchPlaceholder": "Search for a task, such as inviting students",
+    "clearSearch": "Clear search",
+    "browse": "Explore the guides",
+    "personalized": "These guides cover the features enabled for your account.",
+    "tasks": "Tasks to get started",
+    "results": "Search results",
+    "clearFilters": "Show all guides",
+    "resultCount": "{{ count }} guides available",
+    "back": "Back to the help center",
+    "goal": "What you will achieve:",
+    "tip": "Keep in mind",
+    "noResultsTitle": "No guides match these filters",
+    "noResultsBody": "Try different words or show all guides.",
+    "noGuidesTitle": "There are no guides for your features yet",
+    "noGuidesBody": "The help center will add content for the features enabled for your account.",
+    "unavailableTitle": "This guide is unavailable",
+    "unavailableBody": "The link may have changed or the feature may not be enabled for your account. Return to the help center to see available guides.",
+    "preview": {
+      "caption": "Example view with fictional data. Controls in this view cannot be used.",
+      "courseName": "Programming IV · Example course",
+      "courseDescription": "Course content and activities.",
+      "studentName": "Example student",
+      "sendInvitation": "Send invitation",
+      "reportTitle": "Export report",
+      "format": "File format",
+      "download": "Download"
+    },
+    "categories": {
+      "courses": {
+        "title": "Courses and content",
+        "description": "Find your courses and explore their content."
+      },
+      "students": {
+        "title": "Students",
+        "description": "Share your course invitation code."
+      },
+      "users": {
+        "title": "Users",
+        "description": "Invite teachers and staff to your institution."
+      },
+      "roles": {
+        "title": "Roles and access",
+        "description": "Review a person’s role before changing it."
+      },
+      "reports": {
+        "title": "Reports",
+        "description": "Prepare a report and export its results."
+      },
+      "challenges": {
+        "title": "Challenges",
+        "description": "Create challenges and define their content."
+      }
+    },
+    "guides": {
+      "explore-course": {
+        "title": "How to explore a course",
+        "goal": "find a course and locate its content.",
+        "tip": "Some editing actions will be unavailable if you have read-only access.",
+        "steps": {
+          "0": {
+            "title": "Open Courses",
+            "body": "Open Courses from the main menu to find the courses you can access."
+          },
+          "1": {
+            "title": "Choose a course",
+            "body": "Find the course by name and open it. Check its status to distinguish an active course from an archived one."
+          },
+          "2": {
+            "title": "Explore the content",
+            "body": "Open the available sections and activities inside the course. Each course’s options depend on your membership and permissions."
+          }
+        }
+      },
+      "invite-students": {
+        "title": "How to invite students to a course",
+        "goal": "find the code students can use to join.",
+        "tip": "The code in this guide is fictional. Always use your course’s code and share it only with people who should enroll.",
+        "steps": {
+          "0": {
+            "title": "Open your course",
+            "body": "From Courses, choose the course you want students to join."
+          },
+          "1": {
+            "title": "Find the invitation code",
+            "body": "Open Participants. If your access allows it, you will see the course code and the option to copy it."
+          },
+          "2": {
+            "title": "Share the code",
+            "body": "Send the code to your students so they can enroll from their accounts. You can then review the participant list."
+          }
+        }
+      },
+      "review-grades": {
+        "title": "How to review grades",
+        "goal": "review a student’s result and understand its breakdown.",
+        "tip": "A grade awaiting correction can still change. Check its status before interpreting the result.",
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "Open Courses and select the course you want to review."
+          },
+          "1": {
+            "title": "Open Grades",
+            "body": "Open Grades and find the student. Narrow down the information with the available filters."
+          },
+          "2": {
+            "title": "Review the breakdown",
+            "body": "Use View breakdown to inspect the result in detail. Review pending corrections before treating a grade as final."
+          }
+        }
+      },
+      "invite-user": {
+        "title": "How to invite a user",
+        "goal": "send an invitation so a person can complete their access setup.",
+        "tip": "Check the email address and role before sending. Available options depend on your privileges.",
+        "steps": {
+          "0": {
+            "title": "Open Users",
+            "body": "Enter the Backoffice and open Users."
+          },
+          "1": {
+            "title": "Complete the invitation",
+            "body": "Open the option to create a user. Choose a role and enter their institutional email address."
+          },
+          "2": {
+            "title": "Send the invitation",
+            "body": "Review the details and confirm. The person must follow the email instructions to complete their access setup."
+          }
+        }
+      },
+      "change-role": {
+        "title": "How to change a user’s role",
+        "goal": "update a person’s role using the options you can assign.",
+        "tip": "Changing a role affects access. Accounts cannot all edit the same users or assign the same roles.",
+        "steps": {
+          "0": {
+            "title": "Find the user",
+            "body": "In the Backoffice, open Users and find the person you want to edit."
+          },
+          "1": {
+            "title": "Review their role",
+            "body": "Open the action to change the role and choose one of the options enabled for your account."
+          },
+          "2": {
+            "title": "Save the change",
+            "body": "Review your selection and save. This flow changes the role; account permission assignments are managed separately."
+          }
+        }
+      },
+      "export-report": {
+        "title": "How to export a report",
+        "goal": "prepare a report and download its results.",
+        "tip": "Check the scope and filters before exporting. Share the file only with people who should access that information.",
+        "steps": {
+          "0": {
+            "title": "Open the report builder",
+            "body": "In the Backoffice, open the report builder and prepare the report you need."
+          },
+          "1": {
+            "title": "Choose export settings",
+            "body": "Open the export tab. Review the configuration and select an available format."
+          },
+          "2": {
+            "title": "Download the file",
+            "body": "Start the export and wait for its result. If the screen reports a problem, correct the indicated details before trying again."
+          }
+        }
+      },
+      "create-challenge": {
+        "title": "How to create a challenge",
+        "goal": "define a challenge and continue to its content.",
+        "tip": "Available options depend on the challenge type and course permissions.",
+        "steps": {
+          "0": {
+            "title": "Open challenge creation",
+            "body": "From a course roadmap, open the option to create a challenge."
+          },
+          "1": {
+            "title": "Define the challenge",
+            "body": "Enter the title and description, and choose the type and difficulty."
+          },
+          "2": {
+            "title": "Save and continue",
+            "body": "Review the available options, save and continue to the challenge content."
+          }
+        }
+      }
+    }
   }
 }

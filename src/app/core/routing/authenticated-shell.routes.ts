@@ -78,6 +78,10 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
       canActivate: [gatesGuard],
       children: [
         {
+          path: 'help',
+          loadChildren: () => import('../../features/help/help.routes').then(m => m.HELP_ROUTES),
+        },
+        {
           path: 'profile',
           loadChildren: () =>
             import('../../features/profile/profile.routes').then(m => m.PROFILE_ROUTES),

@@ -30,6 +30,7 @@ describe('SidebarComponent', () => {
         ]),
         provideSystemSettingsTesting(),
         provideFakeI18n({
+          'helpCenter.title': 'Centro de ayuda',
           'navbar.mainNav': 'Navegación principal',
           'navbar.items.courses': 'Cursos',
           'organization.platform.navigation.brand': 'Plataforma',
@@ -49,7 +50,16 @@ describe('SidebarComponent', () => {
     fixture.detectChanges();
 
     const { primary, secondary } = NAVIGATION_BY_ROLE.PROFESSOR;
-    expect(railLinks()).toHaveLength(primary.length + secondary.length);
+    expect(railLinks()).toHaveLength(primary.length + secondary.length + 1);
+  });
+
+  it('links to the scoped help center at the bottom of the rail', () => {
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.PROFESSOR);
+    fixture.componentRef.setInput('routePrefix', '/o/uba');
+    fixture.detectChanges();
+    const help = railLinks().at(-1);
+    expect(help?.getAttribute('href')).toBe('/o/uba/help');
+    expect(help?.getAttribute('aria-label')).toBe('Centro de ayuda');
   });
 
   it('gives the wallet link a wallet icon and tooltip for students', () => {
