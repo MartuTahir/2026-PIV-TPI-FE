@@ -1,4 +1,27 @@
 {
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Nome do nó",
+        "step1": "O nome do nó é o que os estudantes veem no mapa do curso.",
+        "step2": "Alterá-lo afeta apenas este nó; não renomeia o desafio no catálogo.",
+        "step3": "Em um nó de desafio, o nome começa com o título do desafio que você vincula; depois você pode alterá-lo."
+      }
+    },
+    "sectionNodes": {
+      "requirements": {
+        "label": "Requer",
+        "node": "Nó: {{ name }}",
+        "section": "Seção: {{ name }}"
+      },
+      "connections": {
+        "title": "Conexões",
+        "requirements": "Requisitos",
+        "dependents": "Dependentes",
+        "none": "Nenhum"
+      }
+    }
+  },
   "termsAcceptance": {
     "loading": "Carregando os termos atuais…",
     "loadError": "Não foi possível carregar os termos atuais. Tente novamente em alguns segundos.",
@@ -150,6 +173,7 @@
       "ROADMAP_NODE_PREREQUISITE_OUT_OF_SCOPE": "Um pré-requisito não pertence ao percurso permitido. Abra Regras e escolha os elementos anteriores disponíveis.",
       "ROADMAP_RULE_EMPTY_GROUP": "Há um grupo de regras vazio. Adicione uma condição ou remova o grupo antes de salvar.",
       "ROADMAP_RULE_DUPLICATE_OPERAND": "Há uma condição repetida. Remova a repetição e salve as regras de novo.",
+      "ROADMAP_RULE_MIN_XP_INVALID": "O XP mínimo deve ser um número inteiro. Corrija e salve novamente.",
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "O XP mínimo não pode ser negativo. Corrija e salve novamente.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "As novas tentativas excedem o limite permitido. Verifique o valor em Editar e salve novamente.",
       "ROADMAP_COURSE_ARCHIVED": "O curso está arquivado: seus roteiros são somente leitura.",
@@ -4270,7 +4294,7 @@
       "currentTermsLoadFailed": "Não foi possível carregar os termos e condições atuais. Recarregue a página."
     },
     "stage": {
-      "appearance": "Aparência",
+      "preferences": "Preferências",
       "theme": "Tema",
       "dark": "Escuro",
       "light": "Claro",
@@ -6027,10 +6051,10 @@
       "coinsMultiplierTerm": "Multiplicador de moedas",
       "modeTerm": "Modo e duração",
       "livesTerm": "Vidas que você recupera",
-      "chargesHint": "Cada falha coberta não desconta vida.",
+      "chargesHint": "Cada falha coberta não desconta vida. Até 99.",
       "wherePlaceholder": "Escolha onde se aplica",
-      "livesHint": "Nunca excede o número máximo de vidas do curso.",
-      "multiplierHint": "Por exemplo, 1.5 dá 50% a mais de XP.",
+      "livesHint": "Nunca ultrapassa o máximo de vidas do curso. Até 10.",
+      "multiplierHint": "Por exemplo, 1.5 dá 50% mais de XP. Até x10.",
       "boostModeLabel": "Modo do potenciador",
       "boostModePlaceholder": "Escolha o modo",
       "durationLabel": "Duração em minutos",
@@ -6077,19 +6101,20 @@
         "publicationInvalid": "A duração deve ser um número inteiro positivo de dias.",
         "publicationMax": "A duração pode ser de até {{ max }} dias.",
         "chargesRequired": "As cargas são obrigatórias.",
-        "chargesInvalid": "As cargas precisam ser um número inteiro de pelo menos {{ min }}.",
+        "chargesInvalid": "As cargas precisam ser um número inteiro de {{ min }} a {{ max }}.",
         "whereRequired": "Escolha onde isso se aplica.",
         "multiplierRequired": "O multiplicador é obrigatório.",
         "multiplierPositive": "O multiplicador deve ser maior que 0.",
         "multiplierMin": "O multiplicador deve ser pelo menos {{ min }}.",
         "modeRequired": "Escolha o modo do potenciador.",
         "durationRequired": "A duração é obrigatória.",
-        "durationInvalid": "A duração deve ser um número inteiro positivo.",
+        "durationInvalid": "A duração deve ser um número inteiro de 1 a {{ max }}.",
         "attemptsRequired": "As tentativas são obrigatórias.",
-        "attemptsInvalid": "As tentativas devem ser um número inteiro positivo.",
+        "attemptsInvalid": "As tentativas devem ser um número inteiro de 1 a {{ max }}.",
         "ruleRequired": "Escolha a regra de consumo.",
         "livesRequired": "As vidas são obrigatórias.",
-        "livesInvalid": "As vidas devem ser um número inteiro positivo."
+        "livesInvalid": "As vidas devem ser um número inteiro de 1 a {{ max }}.",
+        "multiplierMax": "O multiplicador pode ser até x{{ max }}, com até 2 casas decimais."
       },
       "perExamAttemptsOne": "Por exame ({{ n }} tentativa)",
       "perExamAttemptsMany": "Por exame ({{ n }} tentativas)",
@@ -6145,7 +6170,10 @@
           "emerald": "Esmeralda",
           "crimson": "Carmesim"
         }
-      }
+      },
+      "durationHint": "Até 20.160 minutos (14 dias).",
+      "attemptsHint": "Até 99 tentativas.",
+      "coinsMultiplierHint": "Por exemplo, 1.5 dá 50% mais de moedas. Até x10."
     },
     "errors": {
       "cancel": {
@@ -6929,7 +6957,11 @@
             "closesAtRequired": "A data de encerramento deve ser no futuro.",
             "minContributionInvalid": "A contribuição mínima não pode superar o valor objetivo.",
             "maxPerStudentInvalid": "A contribuição máxima deve ser maior ou igual à contribuição mínima."
-          }
+          },
+          "chargesHint": "De 1 a 99.",
+          "attemptsHint": "De 1 a 99.",
+          "multiplierHint": "De x1.10 a x10.",
+          "amountMaxHint": "Até 9.999.999.999 moedas."
         },
         "cohortFailedCreate": "Sem isso não sabemos se você pode criar metas aqui.",
         "cohortFailedEdit": "Sem isso não sabemos se você pode editar metas aqui.",
@@ -7002,7 +7034,10 @@
         "minContributionOnlyDownward": "A contribuição mínima só pode ser reduzida em uma meta com contribuições.",
         "cannotAddMaxPerStudent": "O limite por aluno não pode ser restringido quando a meta já possui contribuições.",
         "maxPerStudentOnlyUpward": "O limite por aluno só pode ser aumentado em meta com contribuições.",
-        "rewardCustomDescriptionRequired": "Falta a descrição do item do template."
+        "rewardCustomDescriptionRequired": "Falta a descrição do item do template.",
+        "chargesMax": "As cargas não podem passar de 99.",
+        "multiplierMax": "O multiplicador pode ser até x10, com até 2 casas decimais.",
+        "attemptsMax": "As tentativas não podem passar de 99."
       },
       "student": {
         "title": "Metas do curso",
@@ -7487,7 +7522,7 @@
           "charges": "Cargas",
           "applies": "Desafios que protege",
           "multiplier": "Multiplicador",
-          "multiplierHint": "De x1.10.",
+          "multiplierHint": "De x1,10 a x10.",
           "boostMode": "Como entregar",
           "boostTtl": "Por tempo",
           "boostPerExam": "Por tentativa de exame",
@@ -7506,9 +7541,9 @@
           "hours": "Horas",
           "durationHint": "De 1 hora a 14 dias.",
           "base": "Base (opcional)",
-          "baseHint": "Valor inicial em moedas. Não tem relação com o preço da loja.",
+          "baseHint": "Valor inicial em moedas, até 999.999. Não tem relação com o preço da loja.",
           "increment": "Incremento mínimo por lance (opcional)",
-          "incrementHint": "Em moedas. Só no lance visível.",
+          "incrementHint": "Em moedas, até 999.999. Só no lance visível.",
           "finalPhase": "Fase final cega (minutos)",
           "finalPhaseHint": "Obrigatória no lance visível e menor que a duração.",
           "reservedTitle": "Moedas reservadas",
@@ -7544,13 +7579,13 @@
             "template": "Escolha um template base.",
             "name": "Use até 150 caracteres.",
             "description": "Use até 500 caracteres.",
-            "charges": "Insira pelo menos 1 carga.",
-            "multiplier": "Insira um multiplicador de x1,10.",
-            "boostDuration": "Insira pelo menos 1 minuto.",
-            "attempts": "Insira pelo menos 1 tentativa.",
+            "charges": "Digite de 1 a 99 cargas.",
+            "multiplier": "Digite um multiplicador de x1,10 a x10, com até 2 casas decimais.",
+            "boostDuration": "Digite de 1 a 20.160 minutos.",
+            "attempts": "Digite de 1 a 99 tentativas.",
             "duration": "A duração deve ir de 1 hora a 14 dias.",
-            "base": "Insira um valor de 0 ou mais.",
-            "increment": "Insira pelo menos 1 moeda.",
+            "base": "Digite um valor inteiro de 0 a 999.999 moedas.",
+            "increment": "Digite de 1 a 999.999 moedas.",
             "finalPhase": "Insira os minutos da fase final; Tem que ser menor que a duração.",
             "start": "Escolha uma abertura no futuro."
           },
@@ -7560,7 +7595,10 @@
           "startDate": "Data",
           "startTime": "Hora (24 h)",
           "hourLabel": "Hora",
-          "minuteLabel": "Minutos"
+          "minuteLabel": "Minutos",
+          "chargesHint": "De 1 a 99.",
+          "attemptsHint": "De 1 a 99.",
+          "boostDurationHint": "Até 20.160 minutos (14 dias)."
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {
@@ -7722,7 +7760,7 @@
           "limitSectionTitle": "Limite de compra",
           "limitEnable": "Definir limite de compra por estudante",
           "limitMaxLabel": "Quantidade máxima",
-          "limitMaxError": "Digite um número inteiro maior que zero.",
+          "limitMaxError": "Digite um número inteiro de 1 a 999.",
           "limitPeriodLabel": "Período",
           "prizesSectionTitle": "Prêmios disponíveis",
           "prizesSectionDescription": "Selecione ofertas do curso do tipo equipamento ou vida para incluir como prêmios.",
@@ -7744,7 +7782,10 @@
           "reload": "Recarregar",
           "cancel": "Cancelar",
           "saveSuccess": "Baú salvo com sucesso.",
-          "noPrizesError": "O baú precisa de pelo menos um prêmio."
+          "noPrizesError": "O baú precisa de pelo menos um prêmio.",
+          "weightRangeError": "Digite um número de 0 a 1000.",
+          "priceHint": "De 1 a 999.999 moedas.",
+          "limitMaxHint": "De 1 a 999."
         },
         "list": {
           "countOne": "1 baú",
@@ -7891,7 +7932,6 @@
           "review": "Revisar"
         },
         "pending": {
-          "prizes": "Aqui você vai escolher os prêmios do baú. Esta etapa ainda não está disponível.",
           "rarities": "Aqui você vai definir o peso de cada raridade. Esta etapa ainda não está disponível.",
           "review": "Aqui você vai revisar o baú antes de salvá-lo ou publicá-lo. Esta etapa ainda não está disponível."
         },
@@ -7917,6 +7957,33 @@
             "COHORT": "Por turma"
           }
         },
+        "prizes": {
+          "count": "{{ count }} de {{ max }} prêmios",
+          "full": "Você chegou ao máximo de {{ max }} prêmios. Remova um para adicionar outro.",
+          "filtersLabel": "Buscar e filtrar ofertas",
+          "searchLabel": "Buscar oferta",
+          "searchPlaceholder": "Buscar pelo nome",
+          "searchClear": "Limpar busca",
+          "typeLabel": "Tipo de oferta",
+          "typeAll": "Todas",
+          "types": {
+            "LIFE": "Vidas",
+            "SHIELD": "Escudos",
+            "BOOST_XP": "Boost de XP",
+            "BOOST_COINS": "Boost de moedas"
+          },
+          "gridLabel": "Ofertas do curso",
+          "noun": "ofertas",
+          "add": "Adicionar",
+          "remove": "Remover",
+          "addAria": "Adicionar {{ name }} aos prêmios",
+          "removeAria": "Remover {{ name }} dos prêmios",
+          "suggested": "Raridade sugerida: {{ rarity }}",
+          "blocked": "Não pode ser escolhida: {{ reason }}.",
+          "repeated": "Está {{ count }} vezes no baú.",
+          "keptCopy": "Está no baú com a cópia salva. Se você remover, não vai poder escolher de novo.",
+          "emptyTitle": "O curso não tem ofertas para dar como prêmio"
+        },
         "help": {
           "showProbabilities": {
             "title": "Mostrar probabilidades",
@@ -7935,7 +8002,10 @@
           "probabilitiesHidden": "Probabilidades ocultas",
           "prizesCountOne": "1 prêmio",
           "prizesCountMany": "{{ count }} prêmios",
-          "noPrizes": "Nenhum prêmio ainda"
+          "noPrizes": "Nenhum prêmio ainda",
+          "prizesTitle": "Prêmios do baú",
+          "removeAria": "Remover {{ name }} do baú",
+          "blockedPrize": "Precisa ser removido: {{ reason }}"
         },
         "errors": {
           "nameRequired": "O nome é obrigatório.",
@@ -7943,7 +8013,10 @@
           "descriptionTooLong": "A descrição não pode ter mais de 500 caracteres.",
           "priceRequired": "O preço é obrigatório.",
           "priceRange": "O preço deve ser um número inteiro entre 1 e 999.999 moedas.",
-          "limitMaxRequired": "Insira um número inteiro maior que zero."
+          "limitMaxRequired": "Insira um número inteiro maior que zero.",
+          "prizesRequired": "Escolha pelo menos um prêmio para o baú.",
+          "prizesTooMany": "Um baú pode ter até {{ max }} prêmios.",
+          "prizesBlocked": "Remova {{ names }}: boosts por tempo não podem ser prêmio."
         }
       }
     }
@@ -17102,7 +17175,8 @@
       "subtitles": {
         "edit": "Modifique o título, a descrição ou a visibilidade.",
         "subsection": "É criado dentro da seção selecionada e adicionado ao final.",
-        "section": "É criada oculta e adicionada ao final do curso."
+        "section": "É criada oculta e adicionada ao final do curso.",
+        "sectionVisible": "É criada visível, para aparecer no mapa, e adicionada ao final do curso."
       },
       "errorEdit": {
         "section": "Não foi possível salvar a seção",
@@ -22027,9 +22101,10 @@
       "sectionForm": "2. Unidade",
       "prerequisites": "5. Pré-requisitos"
     },
-    "kindQuestion": "O que você deseja criar?",
+    "kindQuestion": "Que nó você quer criar?",
     "kindLabel": "Criar",
     "kind": {
+      "subsection": "Subseção",
       "node": "Um nó",
       "section": "Uma unidade"
     },
@@ -22147,26 +22222,6 @@
     "positionEndEmpty": "Último da unidade"
   },
   "courseMap": {
-    "zoneRules": "Regras",
-    "zoneRulesOf": "Regras da zona {{ name }}",
-    "newZone": "+ Subseção",
-    "newZoneOf": "Nova zona de {{ name }}",
-    "zoneName": "Nome da zona",
-    "zoneNameHint": "Entre {{ min }} e {{ max }} caracteres",
-    "createZone": "Criar zona",
-    "cancelZone": "Cancelar",
-    "courseOverviewSub": "Estrutura do curso e grafo curricular",
-    "contextRoadmap": "Roteiro",
-    "contextCommission": "Comissão",
-    "allCommissions": "Todas as comissões",
-    "viewMaterial": "Ver material",
-    "prerequisites": "Pré-requisitos",
-    "ruleSummaryTitle": "Regra de desbloqueio",
-    "dropInsideUnit": "O nó deve estar dentro de uma unidade",
-    "dragHint": "Arraste um nó sobre um irmão para trocá-los, ou para dentro de outra unidade para movê-lo.",
-    "dragOnSibling": "Solte para trocar com «{{ name }}»",
-    "dragOnUnit": "Solte para mover o nó para «{{ name }}»",
-    "draggingNode": "Movendo «{{ name }}»",
     "swapSaved": "Trocamos a ordem dos nós; seus pré-requisitos não mudaram",
     "swapFailed": "Não foi possível trocar os nós",
     "moveSaved": "O nó mudou de unidade",
@@ -22232,39 +22287,8 @@
       "RELATED_TO": "Relacionado a"
     },
     "hiddenEdge": "(oculta)",
-    "hiddenUnit": "Unidade oculta para os alunos",
-    "viewChallenge": "Ver desafio",
-    "unitStartNode": "Início da unidade",
-    "unitEndNode": "Fim da unidade",
-    "boundaryReadOnly": "Este nó é criado pelo sistema no início e no fim da unidade: não é editado, não é apagado e não é conectado.",
-    "minimap": "Minimapa",
-    "fit": "Enquadrar",
-    "connect": "Conectar",
-    "connecting": "Modo Unir: selecione o nó de destino (Enter para confirmar, Esc para cancelar)",
     "connected": "Relação criada com sucesso",
     "cannotConnect": "Não é possível conectar esses nós",
-    "cycleError": "A relação não pode ser criada: formaria um ciclo",
-    "deleteEdge": "Excluir relacionamento",
-    "edgeDetails": "Detalhe do relacionamento",
-    "edgeSource": "Origem",
-    "edgeTarget": "Destino",
-    "edgeType": "Tipo de relacionamento",
-    "edgeLabel": "Etiqueta",
-    "connectTypeSelected": "Tipo de relação: {{ type }}",
-    "hideTypeFromStudent": "Ocultar do aluno",
-    "requiresHiddenNote": "Ocultar «requer» só muda o desenho, não o desbloqueio.",
-    "legendRelationTypes": "Tipos de relacionamento",
-    "shortcuts": "Atalhos de teclado",
-    "shortcutOpenPanel": "Abrir o painel do nó",
-    "shortcutHelp": "Tab: entrar no grafo · Setas: navegar pelos nós · Espaço: selecionar · Enter: editar · C: unir · E: percorrer arestas · Del: apagar · +/-/0: zoom",
-    "viewPath": "Caminho de aprendizagem",
-    "viewGraph": "Grafo do autor",
-    "nextStepTitle": "Seu próximo passo",
-    "continueButton": "Continuar",
-    "startActivity": "Iniciar atividade",
-    "statusLocked": "Bloqueado",
-    "statusAvailable": "Disponível",
-    "statusInProgress": "Em andamento",
     "statusCompleted": "Concluído",
     "requiresPrefix": "Requer:",
     "emptyUnitNotice": "Nenhum nó ainda",
@@ -27337,16 +27361,6 @@
       "validationError": "Confira os valores: os dias devem estar entre 1 e 90, e a porcentagem entre 1 e 100."
     }
   },
-  "roadmap": {
-    "help": {
-      "nodeName": {
-        "title": "Nome do nó",
-        "step1": "O nome do nó é o que os estudantes veem no mapa do curso.",
-        "step2": "Alterá-lo afeta apenas este nó; não renomeia o desafio no catálogo.",
-        "step3": "Em um nó de desafio, o nome começa com o título do desafio que você vincula; depois você pode alterá-lo."
-      }
-    }
-  },
   "challenges": {
     "help": {
       "challengeTitle": {
@@ -31551,6 +31565,172 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
+    "visibility": {
+      "title": "Relações para o aluno",
+      "hide": "Ocultar",
+      "requiresNote": "Ocultar «requer» só muda o desenho, não o desbloqueio."
+    },
+    "batch": {
+      "start": "Conectar várias fontes",
+      "close": "Fechar conexão de requisitos",
+      "heading": "Conectar requisitos",
+      "instructions": "Selecione fontes no mapa ou na lista e escolha um destino.",
+      "target": "Destino",
+      "chooseTarget": "Escolher destino",
+      "pickTarget": "Escolher destino no mapa",
+      "operator": "Combinar as fontes",
+      "and": "Todas (E)",
+      "or": "Qualquer (OU)",
+      "sourceList": "Escolher fontes na lista",
+      "selectedCount": "Fontes selecionadas: {{ count }}",
+      "targetSelected": "Destino selecionado: {{ name }}",
+      "preview": "Destino: {{ target }} · {{ count }} fontes · {{ operator }}",
+      "save": "Salvar requisitos",
+      "pickTargetInstructions": "Toque ou selecione o nó ou a seção de destino."
+    },
+    "nodeActions": {
+      "menu": "Ações de {{ name }}",
+      "edit": "Editar nó",
+      "change": "Alterar tipo",
+      "changeHeading": "Alterar tipo de nó",
+      "move": "Mover para seção",
+      "up": "Subir",
+      "down": "Descer",
+      "delete": "Remover nó",
+      "confirmDelete": "Remover este nó do mapa? O material publicado não será excluído.",
+      "saveFailed": "Não foi possível salvar todo o nó. Algumas alterações podem ter sido salvas; revise antes de tentar novamente.",
+      "deleteFailed": "Não foi possível remover o nó.",
+      "saved": "Alterações do nó salvas.",
+      "deleted": "Nó removido do mapa."
+    },
+    "sectionActions": {
+      "biome": "Tema / bioma",
+      "rule": "Regra da seção",
+      "menu": "Ações de {{ name }}",
+      "add": "Adicionar subseção",
+      "rename": "Renomear",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "up": "Subir",
+      "down": "Descer",
+      "delete": "Excluir",
+      "save": "Salvar",
+      "saved": "Alteração da seção salva.",
+      "failed": "Não foi possível salvar a alteração da seção.",
+      "confirmDelete": "Excluir esta seção e suas subseções?",
+      "new": "Nova seção",
+      "created": "Seção “{{ name }}” criada e selecionada.",
+      "createdPending": "Seção criada no curso. Ela aparece no mapa quando o roadmap terminar de sincronizar."
+    },
+    "mobile": {
+      "new": "Novo",
+      "menu": "Opções do mapa",
+      "connect": "Conectar",
+      "moveUp": "Subir",
+      "moveDown": "Descer"
+    },
+    "context": {
+      "roadmap": "Roteiro",
+      "commission": "Comissão",
+      "allCommissions": "Todas as comissões"
+    },
+    "nodeShape": {
+      "label": "Forma do nó",
+      "card": "Cartões",
+      "circle": "Círculos",
+      "changed": "Forma do nó: {{ shape }}."
+    },
+    "search": {
+      "label": "Buscar nós e seções",
+      "noResults": "Nenhum resultado encontrado.",
+      "position": "Resultado {{ current }} de {{ total }}."
+    },
+    "panels": {
+      "treeClosedStatus": "Estrutura fechada.",
+      "treeOpenStatus": "Estrutura aberta.",
+      "sideClosedStatus": "Painel fechado.",
+      "sideOpenStatus": "Painel aberto.",
+      "treeOpen": "Abrir estrutura",
+      "treeClosed": "Fechar estrutura",
+      "sideOpen": "Abrir painel",
+      "sideClosed": "Fechar painel"
+    },
+    "save": {
+      "sectionTooDeep": "A seção atingiu a profundidade máxima de cinco níveis. Escolha uma seção menos profunda.",
+      "sectionPartial": "A seção foi criada, mas o requisito não foi salvo: {{ reason }}",
+      "nodePartial": "O nó foi criado, mas o requisito não foi salvo: {{ reason }}",
+      "unsaved": "Salve ou descarte as alterações da regra antes de adicionar um requisito.",
+      "refreshFailed": "O servidor aceitou a alteração, mas não foi possível atualizar o mapa. Tente ler novamente.",
+      "saving": "Salvando o requisito…",
+      "saved": "Requisito salvo.",
+      "busy": "Aguarde o salvamento terminar.",
+      "duplicate": "Este requisito já está na regra.",
+      "failed": "O requisito não foi salvo. Tente novamente.",
+      "retry": "Tentar novamente",
+      "cycle": "O requisito criaria um ciclo. Altere a seleção e tente novamente.",
+      "containment": "A seção contém este elemento. Escolha outro requisito.",
+      "invalid": "O requisito é inválido ou não está mais disponível. Confira a seleção e tente novamente.",
+      "forbidden": "Você não tem permissão para alterar esta regra. Peça acesso e tente novamente.",
+      "archived": "O curso está arquivado e não pode ser alterado. Consulte quem o administra.",
+      "malformed": "A regra é inválida. Revise os grupos e tente novamente."
+    },
+    "tree": {
+      "label": "Estrutura",
+      "resize": "Redimensionar painel de estrutura",
+      "expandAll": "Expandir tudo",
+      "collapseAll": "Recolher tudo"
+    },
+    "frame": {
+      "addSection": "Adicionar nó em {{ name }}",
+      "addAfterNode": "Adicionar nó que exige {{ name }}",
+      "level": "Nível {{ n }}"
+    },
+    "overview": {
+      "title": "Resumo do mapa",
+      "units": "Unidades",
+      "subsections": "Subseções",
+      "rules": "Regras",
+      "review": "Para revisar",
+      "emptySection": "“{{ name }}” não tem nós",
+      "nodeWithoutRules": "Nó sem regras:",
+      "nothingToReview": "Não há itens para revisar.",
+      "shortcuts": "Atalhos de teclado",
+      "connect": "Conectar",
+      "newNode": "Novo nó",
+      "panels": "Abrir ou fechar painéis",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar",
+      "nodes": "Nós",
+      "relations": "Relações",
+      "sections": "Seções",
+      "unconnected": "“{{ name }}” não está conectado",
+      "add": "Adicionar",
+      "view": "Ver",
+      "howto": {
+        "title": "Como se monta",
+        "relate": "Arraste do ponto direito de um nó até outro para relacioná-los. Ao soltar, você escolhe o tipo.",
+        "dropEmpty": "Se você soltar a seta em um espaço vazio, é criado um novo nó que já a requer.",
+        "add": "Com “+” em uma seção você adiciona um desafio, conteúdo ou subseção com os mesmos passos da visão simples.",
+        "move": "Arraste um cartão para outra seção para movê-lo. Seus requisitos são mantidos."
+      }
+    },
+    "connect": {
+      "remove": {
+        "action": "Remover requisito",
+        "confirm": "Remover este requisito? {{ text }}",
+        "cancel": "Cancelar"
+      },
+      "nodePort": "Conectar de ou para {{ name }}",
+      "sectionPort": "Conectar de ou para a seção {{ name }}",
+      "pickTarget": "Escolha um destino para o pré-requisito; Escape cancela.",
+      "sameEndpoint": "Um item não pode depender de si mesmo.",
+      "valid": "Destino válido",
+      "invalid": "Não é possível conectar a este destino.",
+      "requested": "Conexão solicitada.",
+      "create": "Criar nó com este pré-requisito",
+      "createHere": "Criar aqui",
+      "createRequested": "Criação de nó solicitada."
+    },
     "title": "Mapa de aprendizagem",
     "subtitle": "Escolha um nó para ver e editar sua regra de desbloqueio. As setas mostram as regras salvas.",
     "loading": "Carregando o mapa de aprendizagem…",
@@ -31589,6 +31769,8 @@
       "cancelled": "Relação cancelada",
       "selected": "Selecionado",
       "minimap": "Minimapa",
+      "minimapShow": "Mostrar minimapa",
+      "minimapHide": "Ocultar minimapa",
       "rejected": {
         "self": "Um nó não pode se relacionar consigo mesmo.",
         "duplicate": "Essa relação já está desenhada.",
@@ -31647,7 +31829,18 @@
       "errorTitle": "Os dados não foram salvos",
       "saveFailed": "Os dados não foram salvos. Tente novamente; o que você escreveu continua aqui.",
       "save": "Salvar dados",
-      "saving": "Salvando…"
+      "saving": "Salvando…",
+      "moveSection": {
+        "label": "Mover para seção",
+        "action": "Mover nó",
+        "choose": "Escolha outra seção.",
+        "saving": "Movendo nó…",
+        "saved": "Nó movido.",
+        "failed": "Não foi possível mover o nó. Confira a seção e tente novamente.",
+        "moveRejected": "Não é possível mover o nó: {{ reason }}.",
+        "blockedByDependency": "Você está tentando mover um nó com dependências para fora da sua seção. Ação não permitida.",
+        "dragOnUnit": "Solte para mover o nó para «{{ name }}»"
+      }
     },
     "rule": {
       "root": "Principal",
@@ -31747,6 +31940,18 @@
       "stay": "Continuar editando"
     },
     "canvas": {
+      "infoActions": "Informações e ações",
+      "section": "Seção",
+      "subsection": "Subseção",
+      "optional": "Opcional",
+      "add": "Adicionar",
+      "connect": "Conectar",
+      "edit": "Editar",
+      "change": "Alterar",
+      "resetRoute": "Redefinir trajeto",
+      "routeSegment": "Mover segmento com as setas",
+      "routeSource": "Mover origem com as setas",
+      "routeTarget": "Mover destino com as setas",
       "collapsed": "«{{ unit }}» recolhida: seus nós ficam ocultos.",
       "expanded": "«{{ unit }}» expandida.",
       "unlocksWith": "Desbloqueia com {{ rule }}",
@@ -31755,6 +31960,13 @@
       "source": "Origem da relação",
       "pickTarget": "Origem: «{{ name }}». Escolha o destino.",
       "nodeCount": "{{ n }} nós",
+      "moveSection": "Mover seção {{ name }}. Use as setas do teclado para ajustar sua posição",
+      "moveEdge": "Mover trajeto de {{ name }}. Use as setas do teclado para ajustar sua posição",
+      "edgeRouteBlocked": "O trajeto não pode atravessar um nó nem sair do mapa.",
+      "sectionPosition": "Seção {{ name }} movida para X {{ x }}, Y {{ y }}.",
+      "sectionOverlapReverted": "As seções não podem se sobrepor: voltou à sua posição.",
+      "edgePosition": "Trajeto movido para X {{ x }}, Y {{ y }}.",
+      "resetLayout": "Restaurar mapa",
       "emptyUnit": "Ainda sem nós.",
       "view": {
         "collapsedAnnounce": "«{{ unit }}» recolhida.",
@@ -31782,7 +31994,8 @@
       "label": "Tipos de linha",
       "requires": "Requer",
       "recommends": "Recomenda",
-      "related": "Relacionado"
+      "related": "Relacionado",
+      "hud": "Requer · cada seta é uma regra de desbloqueio"
     },
     "unit": {
       "kind": "Região do mapa",
@@ -31801,7 +32014,19 @@
     },
     "inspector": {
       "open": "Inspetor",
-      "close": "Ocultar o inspetor"
+      "close": "Ocultar o inspetor",
+      "pick": "Escolher requisitos no mapa",
+      "pickInstructions": "Selecione requisitos no mapa. Enter confirma e Esc cancela.",
+      "prerequisites": "Requisitos",
+      "dependents": "Dependentes",
+      "empty": "Sem conexões.",
+      "node": "Nó",
+      "section": "Seção",
+      "removeAria": "Remover conexão com {{ name }}",
+      "remove": "Remover",
+      "confirm": "Remover a conexão com {{ name }}?",
+      "confirmAria": "Confirmar remoção da conexão com {{ name }}",
+      "cancel": "Cancelar"
     },
     "unlock": {
       "stateLabel": "Estado",
@@ -31856,6 +32081,76 @@
       "saving": "Salvando…",
       "discard": "Descartar",
       "save": "Salvar"
+    },
+    "wizard": {
+      "contextFreePrerequisite": "Novo nó com {{ prerequisite }} como requisito; escolha sua seção.",
+      "sectionRequired": "Exige a seção {{ name }}",
+      "clearPrerequisite": "Remover requisito",
+      "contextSection": "Novo nó em {{ section }}.",
+      "contextPrerequisite": "Novo nó em {{ section }}, com {{ prerequisite }} como requisito.",
+      "openGeneral": "Criar unidades em Geral",
+      "noLinkedSection": "Esta seção não está vinculada a Courses; selecione um material existente.",
+      "uploadFailed": "Não foi possível enviar o conteúdo. Confira os dados e tente novamente.",
+      "newZone": "+ Subseção",
+      "newZoneOf": "Nova zona de {{ name }}",
+      "zoneName": "Nome da zona",
+      "zoneNameHint": "Entre {{ min }} e {{ max }} caracteres",
+      "createZone": "Criar zona"
+    },
+    "ownership": {
+      "zoneInCourses": "Esta subseção vem de Geral: o nome dela é editado e excluído lá.",
+      "zoneDeleteInnerFirst": "Para excluí-la, primeiro exclua as subseções que ela contém.",
+      "renameZoneOf": "Editar o nome de {{ name }}",
+      "zoneDeleteTitle": "Excluir a subseção?",
+      "zoneDeleteMessage": "«{{ name }}» e seus nós serão desativados."
+    },
+    "create": {
+      "title": "O que você quer criar?",
+      "where": "Onde vai?",
+      "kind": {
+        "theory": {
+          "title": "Conteúdo teórico",
+          "hint": "Um arquivo da seção ou um link"
+        },
+        "practical-challenge": {
+          "title": "Desafio prático",
+          "hint": "Do banco de desafios, com XP e dificuldade"
+        },
+        "theoretical-challenge": {
+          "title": "Desafio teórico",
+          "hint": "Perguntas ou questionário do banco"
+        },
+        "subsection": {
+          "title": "Subseção",
+          "hint": "Um grupo dentro de uma unidade, com suas próprias regras"
+        },
+        "section": {
+          "title": "Seção",
+          "hint": "Uma nova unidade do roadmap"
+        }
+      }
+    },
+    "topbar": {
+      "saved": "Tudo salvo",
+      "saving": "Salvando…",
+      "more": "Mais opções do mapa",
+      "new": "Novo",
+      "searchPlaceholder": "Buscar nó ou seção",
+      "hiddenOn": "Ocultar relações ocultas",
+      "hiddenOff": "Mostrar relações ocultas"
+    },
+    "missing": {
+      "title": "Este curso ainda não tem mapa de aprendizagem",
+      "body": "Crie o mapa para montar as unidades, os nós e suas regras de desbloqueio.",
+      "create": "Criar mapa do curso",
+      "creating": "Criando…",
+      "viewMaps": "Ver mapas do curso",
+      "failed": "Não foi possível criar o mapa. Tente novamente em alguns minutos.",
+      "defaultName": "Roadmap principal"
+    },
+    "emptyMap": {
+      "title": "Este mapa ainda não tem seções",
+      "body": "Crie a primeira seção para começar a adicionar nós e regras."
     }
   },
   "organization": {

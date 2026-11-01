@@ -1,10 +1,25 @@
-<generic-drawer
-  [closeLabel]="'common.actions.close' | t"
-  [open]="true"
-  [size]="htmlEditorOpen() ? 'xl' : 'lg'"
-  [ariaLabel]="heading() || ('entityEditor.defaultHeading' | t)"
-  (closed)="requestCancel()"
->
+@if (presentation() === 'drawer') {
+  <generic-drawer
+    [closeLabel]="'common.actions.close' | t"
+    [open]="true"
+    [size]="htmlEditorOpen() ? 'xl' : 'lg'"
+    [ariaLabel]="heading() || ('entityEditor.defaultHeading' | t)"
+    (closed)="requestCancel()"
+  >
+    <ng-container [ngTemplateOutlet]="editorBody" />
+    <div footer><ng-container [ngTemplateOutlet]="editorFooter" /></div>
+  </generic-drawer>
+} @else {
+  <section
+    class="inline-editor"
+    [attr.aria-label]="heading() || ('entityEditor.defaultHeading' | t)"
+  >
+    <div class="inline-editor-body"><ng-container [ngTemplateOutlet]="editorBody" /></div>
+    <ng-container [ngTemplateOutlet]="editorFooter" />
+  </section>
+}
+
+<ng-template #editorBody>
   <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
   <p class="tpi-sr-only" aria-live="polite">{{ liveNotice() }}</p>
 
@@ -234,12 +249,14 @@
         />
 
         <div class="window-grid">
-          <generic-select
-            [label]="'entityEditor.challengeList.type' | t"
-            [options]="challengeTypeOptions()"
-            [value]="challengeTypeFilter()"
-            (valueChange)="setChallengeTypeFilter($event)"
-          />
+          @if (!lockChallengeType()) {
+            <generic-select
+              [label]="'entityEditor.challengeList.type' | t"
+              [options]="challengeTypeOptions()"
+              [value]="challengeTypeFilter()"
+              (valueChange)="setChallengeTypeFilter($event)"
+            />
+          }
           <generic-select
             [label]="'entityEditor.challengeList.difficulty' | t"
             [options]="challengeDifficultyOptions()"
@@ -1348,8 +1365,10 @@
       </section>
     }
   }
+</ng-template>
 
-  <div footer class="dialog-actions" [class.html-editor-actions]="htmlEditorOpen()">
+<ng-template #editorFooter>
+  <div class="dialog-actions" [class.html-editor-actions]="htmlEditorOpen()">
     @if (htmlEditorOpen()) {
       <p class="field-hint">
         {{ (htmlCanSave() ? 'courses.htmlPage.readyNote' : 'courses.htmlPage.pendingNote') | t }}
@@ -1405,7 +1424,7 @@
       }
     }
   </div>
-</generic-drawer>
+</ng-template>
 <generic-confirm-modal
   [open]="richContentLeaveConfirmationOpen()"
   [title]="'courses.htmlPage.leave.title' | t"

@@ -111,7 +111,9 @@ describe('prerequisiteOptionsOf', () => {
   });
 
   it('leaves out the node of the rule, the optional nodes and the boundaries', () => {
-    const ids = optionIdsOf(prerequisiteOptionsOf(SECTIONS, [], 'd'));
+    const ids = new Set(
+      optionIdsOf(prerequisiteOptionsOf(SECTIONS, [], 'd'), true).map(ref => ref.id),
+    );
 
     expect(ids.has('d')).toBe(false);
     expect(ids.has('o')).toBe(false);
@@ -195,7 +197,50 @@ describe('prerequisiteOptionsOf', () => {
   it('tells whether a rule names a section, which only the tree form can say', () => {
     const options = prerequisiteOptionsOf(SECTIONS, [], 'd');
 
-    expect(ruleNamesSection(options, ['a', 'e'])).toBe(false);
-    expect(ruleNamesSection(options, ['a', 'u2'])).toBe(true);
+    expect(
+      ruleNamesSection(options, [
+        { id: 'a', kind: 'node' },
+        { id: 'e', kind: 'node' },
+      ]),
+    ).toBe(false);
+    expect(
+      ruleNamesSection(options, [
+        { id: 'a', kind: 'node' },
+        { id: 'u2', kind: 'section' },
+      ]),
+    ).toBe(true);
+  });
+});
+
+describe('mixed prerequisite options', () => {
+  it('blocks a node whose dependency through a typed section rule creates a cycle', () => {
+    const sections = [
+      section('u1', [node('a')]),
+      section('u2', [node('b')], {
+        rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+      }),
+    ];
+    const options = prerequisiteOptionsOf(sections, [], 'a');
+    expect(options.elements.find(item => item.kind === 'node' && item.id === 'b')?.blocked).toBe(
+      true,
+    );
+  });
+});
+
+describe('typed prerequisite identities', () => {
+  it('keeps node and section identities distinct when their ids coincide', () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'same', kind: 'node' as const, name: 'Node', path: '', blocked: false },
+        { id: 'same', kind: 'section' as const, name: 'Section', path: '', blocked: false },
+      ],
+    };
+    expect(optionIdsOf(options, true)).toEqual([
+      { id: 'same', kind: 'node' },
+      { id: 'same', kind: 'section' },
+    ]);
+    expect(ruleNamesSection(options, [{ id: 'same', kind: 'node' }])).toBe(false);
+    expect(ruleNamesSection(options, [{ id: 'same', kind: 'section' }])).toBe(true);
   });
 });
