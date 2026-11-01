@@ -5,7 +5,13 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { TheoryItem, TheoryItemType } from '../../data-access/theory-bank.models';
+import {
+  OpenAnswerCriterion,
+  OpenAnswerGradingCriterion,
+  TheoryItem,
+  TheoryItemType,
+} from '../../data-access/theory-bank.models';
+import { OpenAnswerCriteriaEditorComponent } from '../open-answer-criteria-editor/open-answer-criteria-editor.component';
 import { provideOpenAnswerRubricStub } from '../open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from './theory-item-form.component';
 
@@ -123,6 +129,94 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       form.openInstructions.set('   ');
 
       expect(form.buildRequest().payload).toEqual({});
+    });
+  });
+
+  describe('weighted criteria of the rubric (D24)', () => {
+    const CRITERIA: OpenAnswerGradingCriterion[] = [
+      { key: 'concept', name: 'Concept', description: 'Explains the principle', weight: 33.3 },
+      { key: 'example', name: 'Example', description: 'Gives an example of its own', weight: 33.3 },
+      { key: 'clarity', name: 'Clarity', description: 'Writes clearly', weight: 33.4 },
+    ];
+
+    const withCriteria = (over: Partial<OpenAnswerCriterion> = {}): TheoryItem => ({
+      ...aiOpenAnswer(),
+      criterion: { criteria: CRITERIA.map(each => ({ ...each })), ...over },
+    });
+
+    it('sends the criteria in the criterion and keeps their decimals', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openCriteria.set(CRITERIA.map(each => ({ ...each, name: `  ${each.name}  ` })));
+
+      const criterion = form.buildRequest().criterion as OpenAnswerCriterion;
+
+      expect(criterion).toEqual({ criteria: CRITERIA });
+      expect(criterion.criteria?.map(each => each.weight)).toEqual([33.3, 33.3, 33.4]);
+      expect(criterion).not.toHaveProperty('savedRubricRef');
+    });
+
+    it('leaves the criteria key out when there are none, never an empty array', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openGradingInstructions.set('Mentions abstractions');
+
+      const criterion = form.buildRequest().criterion as OpenAnswerCriterion;
+
+      expect(criterion).toEqual({ gradingInstructions: 'Mentions abstractions' });
+      expect(criterion).not.toHaveProperty('criteria');
+    });
+
+    it('sends the criteria and the general instruction together', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openCriteria.set(CRITERIA);
+      form.openGradingInstructions.set('  Be lenient with spelling  ');
+
+      expect(form.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Be lenient with spelling',
+        criteria: CRITERIA,
+      });
+    });
+
+    it('loads the criteria of a saved question and keeps their keys when they are renamed', () => {
+      const fixture = render('OPEN_ANSWER', withCriteria());
+      const form = fixture.componentInstance;
+      const editor = fixture.debugElement.query(By.directive(OpenAnswerCriteriaEditorComponent))
+        .componentInstance as OpenAnswerCriteriaEditorComponent;
+
+      expect(form.openCriteria()).toEqual(CRITERIA);
+      editor.rename(0, 'Main idea');
+      fixture.detectChanges();
+
+      const sent = (form.buildRequest().criterion as OpenAnswerCriterion).criteria;
+      expect(sent?.map(each => each.key)).toEqual(['concept', 'example', 'clarity']);
+      expect(sent?.[0].name).toBe('Main idea');
+    });
+
+    it('relabels the text as the optional general instruction while there are criteria', () => {
+      const fixture = render('OPEN_ANSWER', withCriteria());
+
+      expect(element(fixture).querySelector('app-open-answer-criterion')?.textContent).toContain(
+        'Instrucción general (opcional)',
+      );
+    });
+
+    it('shows a problem of one criterion on its row and a problem of all of them on the block', () => {
+      const fixture = render('OPEN_ANSWER', withCriteria());
+      fixture.componentRef.setInput('fieldErrors', {
+        'criterion.criteria[1].weight': 'El peso tiene que ser mayor que 0 y hasta 100',
+        'criterion.criteria': 'Los pesos tienen que sumar 100',
+      });
+      fixture.detectChanges();
+
+      const rows = element(fixture).querySelectorAll('.criterion-row');
+      expect(rows[1].textContent).toContain('El peso tiene que ser mayor que 0 y hasta 100');
+      expect(rows[0].textContent).not.toContain('El peso tiene que ser mayor que 0 y hasta 100');
+      const textarea = element(fixture).querySelector(
+        'app-open-answer-criterion > generic-textarea',
+      );
+      expect(textarea?.textContent).toContain('Los pesos tienen que sumar 100');
     });
   });
 

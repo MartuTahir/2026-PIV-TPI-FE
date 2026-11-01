@@ -1,0 +1,114 @@
+@if (criteria().length === 0) {
+  <button
+    genericButton
+    variant="secondary"
+    size="sm"
+    type="button"
+    class="add-criterion"
+    (click)="add()"
+  >
+    {{ 'theoretical.rubric.criteria.add' | t }}
+  </button>
+} @else {
+  <fieldset class="criteria">
+    <legend class="criteria-legend">{{ 'theoretical.rubric.criteria.legend' | t }}</legend>
+    <p class="muted">{{ 'theoretical.rubric.criteria.intro' | t }}</p>
+
+    <ol class="criteria-list">
+      @for (criterion of criteria(); track $index; let i = $index) {
+        <li class="criterion-row">
+          <div class="criterion-head">
+            <span class="criterion-title">
+              {{ 'theoretical.rubric.criteria.row' | t: { position: i + 1 } }}
+            </span>
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              [attr.aria-label]="'theoretical.rubric.criteria.remove' | t: { position: i + 1 }"
+              (click)="remove(i)"
+            >
+              <generic-icon name="trash" [size]="16" />
+            </button>
+          </div>
+          <div class="criterion-fields">
+            <generic-input
+              class="criterion-name"
+              [label]="'theoretical.rubric.criteria.nameLabel' | t: { position: i + 1 }"
+              [placeholder]="'theoretical.rubric.criteria.namePlaceholder' | t"
+              [required]="true"
+              [value]="criterion.name"
+              [error]="rowError(i, 'name')"
+              (valueChange)="rename(i, $event)"
+            />
+            <generic-input
+              class="criterion-weight"
+              type="number"
+              inputmode="decimal"
+              unit="%"
+              min="0.01"
+              max="100"
+              step="0.01"
+              [label]="'theoretical.rubric.criteria.weightLabel' | t: { position: i + 1 }"
+              [required]="true"
+              [ariaDescribedBy]="sumId"
+              [value]="weightText(criterion.weight)"
+              [error]="rowError(i, 'weight')"
+              (valueChange)="weigh(i, $event)"
+            />
+          </div>
+          <generic-textarea
+            [label]="'theoretical.rubric.criteria.descriptionLabel' | t: { position: i + 1 }"
+            [placeholder]="'theoretical.rubric.criteria.descriptionPlaceholder' | t"
+            [required]="true"
+            [rows]="2"
+            [value]="criterion.description"
+            [error]="rowError(i, 'description')"
+            (valueChange)="describe(i, $event)"
+          />
+        </li>
+      }
+    </ol>
+
+    <div class="criteria-footer">
+      <button
+        genericButton
+        variant="ghost"
+        size="sm"
+        type="button"
+        class="add-criterion"
+        [disabled]="full()"
+        (click)="add()"
+      >
+        {{ 'theoretical.rubric.criteria.addRow' | t }}
+      </button>
+      @if (full()) {
+        <p class="muted">{{ 'theoretical.rubric.criteria.limit' | t: { max: maxCriteria } }}</p>
+      }
+    </div>
+
+    <div class="criteria-status">
+      <generic-status-label
+        [id]="sumId"
+        class="criteria-sum"
+        [tone]="sumIsValid() ? 'success' : 'danger'"
+        [label]="'theoretical.rubric.criteria.sum' | t: { sum: sumText() }"
+        [detail]="
+          sumIsValid()
+            ? ''
+            : ('theoryBank.errors.item.criterion.open_answer.criteria_weights_sum' | t)
+        "
+      />
+      <generic-status-label
+        class="criteria-total"
+        [tone]="textLength() > maxText ? 'danger' : 'neutral'"
+        [label]="'theoretical.rubric.criteria.total' | t: { count: textLength(), max: maxText }"
+        [detail]="
+          textLength() > maxText
+            ? ('theoryBank.errors.item.criterion.open_answer.criteria_text_too_long' | t)
+            : ('theoretical.rubric.criteria.totalHint' | t)
+        "
+      />
+    </div>
+  </fieldset>
+}

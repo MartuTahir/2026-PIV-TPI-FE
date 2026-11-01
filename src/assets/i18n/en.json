@@ -8361,6 +8361,25 @@
       "proposalStale": "The proposal was asked with a different statement or criterion, so it is out of date. Ask for another one or discard it.",
       "catalogFailedTitle": "We could not load the predefined rubrics",
       "catalogFailedBody": "You can write the criterion by hand and save the question anyway.",
+      "criteria": {
+        "add": "Add criteria",
+        "addRow": "Add criterion",
+        "legend": "Weighted criteria",
+        "intro": "Split the grade into criteria. The AI scores each one by its weight. The student never sees them.",
+        "row": "Criterion {{ position }}",
+        "nameLabel": "Name of criterion {{ position }}",
+        "namePlaceholder": "E.g.: Explains the concept",
+        "descriptionLabel": "What criterion {{ position }} expects",
+        "descriptionPlaceholder": "What the answer needs to meet it",
+        "weightLabel": "Weight of criterion {{ position }}",
+        "remove": "Remove criterion {{ position }}",
+        "sum": "Sum: {{ sum }} / 100",
+        "limit": "You reached the maximum of {{ max }} criteria.",
+        "total": "Total text: {{ count }} / {{ max }}",
+        "totalHint": "It adds up the names, the descriptions and the general instruction.",
+        "generalLabel": "General instruction (optional)",
+        "generalHint": "The AI applies it to the whole answer, on top of the criteria. The student never sees it."
+      },
       "hints": {
         "courseWithoutAi": "This course does not use AI, so the assistant is not available.",
         "noCourse": "Open the question from a course to use the assistant.",
@@ -23373,7 +23392,19 @@
           },
           "open_answer": {
             "must_be_object": "The rubric is not valid",
-            "rubric_must_be_text": "The rubric must be text"
+            "rubric_must_be_text": "The rubric must be text",
+            "criteria_must_be_array": "The criteria are not valid",
+            "criteria_count": "The rubric must have between 1 and 10 criteria",
+            "criteria_key_invalid": "The key of the criterion is not valid",
+            "criteria_key_repeated": "Two criteria have the same key",
+            "criteria_name_required": "Give the criterion a name",
+            "criteria_name_too_long": "The name allows up to 100 characters",
+            "criteria_description_required": "Describe the criterion",
+            "criteria_description_too_long": "The description allows up to 1000 characters",
+            "criteria_weight_invalid": "The weight must be greater than 0 and up to 100",
+            "criteria_weights_sum": "The weights must add up to 100",
+            "criteria_text_too_long": "The criteria and the general instruction go over 4000 characters",
+            "saved_rubric_ref_invalid": "The saved rubric is not valid"
           },
           "short_answer": {
             "answers_min_size": "Enter at least one accepted answer.",

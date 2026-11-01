@@ -8361,6 +8361,25 @@
       "proposalStale": "A proposta foi pedida com outro enunciado ou critério, então ficou desatualizada. Peça outra ou descarte-a.",
       "catalogFailedTitle": "Não foi possível trazer as rubricas predefinidas",
       "catalogFailedBody": "Você pode escrever o critério à mão e salvar a pergunta mesmo assim.",
+      "criteria": {
+        "add": "Adicionar critérios",
+        "addRow": "Adicionar critério",
+        "legend": "Critérios com peso",
+        "intro": "Divida a nota em critérios. A IA pontua cada um segundo seu peso. O aluno nunca os vê.",
+        "row": "Critério {{ position }}",
+        "nameLabel": "Nome do critério {{ position }}",
+        "namePlaceholder": "Ex.: Explica o conceito",
+        "descriptionLabel": "O que se espera no critério {{ position }}",
+        "descriptionPlaceholder": "O que a resposta precisa ter para cumpri-lo",
+        "weightLabel": "Peso do critério {{ position }}",
+        "remove": "Remover o critério {{ position }}",
+        "sum": "Soma: {{ sum }} / 100",
+        "limit": "Você chegou ao máximo de {{ max }} critérios.",
+        "total": "Texto total: {{ count }} / {{ max }}",
+        "totalHint": "Soma os nomes, as descrições e a instrução geral.",
+        "generalLabel": "Instrução geral (opcional)",
+        "generalHint": "A IA a aplica à resposta toda, além dos critérios. O aluno nunca a vê."
+      },
       "hints": {
         "courseWithoutAi": "Este curso não utiliza IA, portanto o assistente não está disponível.",
         "noCourse": "Abra a pergunta a partir de um curso para usar o assistente.",
@@ -23373,7 +23392,19 @@
           },
           "open_answer": {
             "must_be_object": "A rubrica não é válida",
-            "rubric_must_be_text": "A rubrica precisa ser texto"
+            "rubric_must_be_text": "A rubrica precisa ser texto",
+            "criteria_must_be_array": "Os critérios não são válidos",
+            "criteria_count": "A rubrica precisa ter entre 1 e 10 critérios",
+            "criteria_key_invalid": "A chave do critério não é válida",
+            "criteria_key_repeated": "Há dois critérios com a mesma chave",
+            "criteria_name_required": "Dê um nome ao critério",
+            "criteria_name_too_long": "O nome aceita até 100 caracteres",
+            "criteria_description_required": "Descreva o critério",
+            "criteria_description_too_long": "A descrição aceita até 1000 caracteres",
+            "criteria_weight_invalid": "O peso precisa ser maior que 0 e até 100",
+            "criteria_weights_sum": "Os pesos precisam somar 100",
+            "criteria_text_too_long": "Os critérios e a instrução geral passam de 4000 caracteres",
+            "saved_rubric_ref_invalid": "A rubrica salva não é válida"
           },
           "short_answer": {
             "answers_min_size": "Informe pelo menos uma resposta válida.",

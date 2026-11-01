@@ -452,10 +452,20 @@
           [(text)]="openGradingInstructions"
           [(rubricRef)]="openRubricRef"
           (defaultApplied)="onDefaultCriterion()"
+          [withCriteria]="openCriteria().length > 0"
           [error]="
-            getFieldError('criterion.grading_instructions') || getFieldError('criterion.rubric_ref')
+            getFieldError('criterion.grading_instructions') ||
+            getFieldError('criterion.rubric_ref') ||
+            getFieldError('criterion.criteria')
           "
-        />
+        >
+          <!-- D24: weighted criteria; each row shows the back's problems of criterion.criteria[i]. -->
+          <app-open-answer-criteria-editor
+            [(criteria)]="openCriteria"
+            [errors]="fieldErrors()"
+            [generalInstructions]="openGradingInstructions()"
+          />
+        </app-open-answer-criterion>
         <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->
         @if (courseHasAi()) {
           <generic-switch

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { RubricRef } from '../../data-access/open-answer-rubric.models';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
+import { OpenAnswerCriteriaEditorComponent } from '../open-answer-criteria-editor/open-answer-criteria-editor.component';
 import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
 import { QuestionHeaderComponent } from '../question-header/question-header.component';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
@@ -67,6 +68,7 @@ import {
   MultipleChoiceScoringMode,
   normalizeTypedBlanks,
   OpenAnswerCriterion,
+  OpenAnswerGradingCriterion,
   OpenAnswerPayload,
   PENALTY_FLOOR,
   QuestionScoring,
@@ -471,6 +473,7 @@ interface FormSeed {
   openRubric: string;
   openGradingInstructions: string;
   openRubricRef: RubricRef | null;
+  openCriteria: OpenAnswerGradingCriterion[];
   aiCorrection: boolean;
   clozeText: string;
   clozeBlanks: ClozeBlankDraft[];
@@ -507,6 +510,7 @@ const BLANK_SEED: FormSeed = {
   openRubric: '',
   openGradingInstructions: '',
   openRubricRef: null,
+  openCriteria: [],
   aiCorrection: true,
   clozeText: '',
   clozeBlanks: [],
@@ -633,6 +637,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       seed.openRubric = criterion?.rubric ?? '';
       seed.openGradingInstructions = criterion?.gradingInstructions ?? '';
       seed.openRubricRef = criterion?.gradingInstructions ? (criterion.rubricRef ?? null) : null;
+      seed.openCriteria = (criterion?.criteria ?? []).map(each => ({ ...each }));
       seed.aiCorrection = item.aiCorrection === true;
       break;
     }
@@ -679,6 +684,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   selector: 'app-theory-item-form',
   imports: [
     OpenAnswerCriterionComponent,
+    OpenAnswerCriteriaEditorComponent,
     TheoryClozeEditorComponent,
     TheoryChoiceEditorComponent,
     TheoryMatchingEditorComponent,
@@ -849,6 +855,8 @@ export class TheoryItemFormComponent {
   readonly openGradingInstructions = linkedSignal(() => this.seed().openGradingInstructions);
   /** The predefined rubric the grading criterion still is, if any. */
   readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
+  /** The weighted criteria of the rubric (D24); empty when it has none. The student never sees them. */
+  readonly openCriteria = linkedSignal(() => this.seed().openCriteria);
   /**
    * Whether the question already carries what the student reads or the corrector's texts, as one
    * made by AI, an import or an earlier save does. Such a question shows them in a folded section;
@@ -859,7 +867,8 @@ export class TheoryItemFormComponent {
     return (
       seed.openInstructions.trim() !== '' ||
       seed.openRubric.trim() !== '' ||
-      seed.openGradingInstructions.trim() !== ''
+      seed.openGradingInstructions.trim() !== '' ||
+      seed.openCriteria.length > 0
     );
   });
   /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
@@ -1044,6 +1053,7 @@ export class TheoryItemFormComponent {
       openRubric: this.openRubric(),
       openGradingInstructions: this.openGradingInstructions(),
       openRubricRef: this.openRubricRef(),
+      openCriteria: this.openCriteria(),
       aiCorrection: this.aiCorrection(),
       clozeText: this.clozeText(),
       clozeBlanks: this.clozeBlanks(),
@@ -1808,15 +1818,24 @@ export class TheoryItemFormComponent {
         const rubric = this.openRubric().trim();
         const gradingInstructions = this.openGradingInstructions().trim();
         const rubricRef = this.openRubricRef();
+        // Sent trimmed, as the back counts them; without criteria the key is left out (never []).
+        // savedRubricRef waits for the saved library (T-R4).
+        const criteria = this.openCriteria().map(each => ({
+          key: each.key,
+          name: each.name.trim(),
+          description: each.description.trim(),
+          weight: each.weight,
+        }));
         // The instructions are optional: without them the student reads the statement. Left out, not empty.
         const instructions = this.openInstructions().trim();
         payload = (instructions ? { instructions } : {}) satisfies OpenAnswerPayload;
         criterion =
-          rubric || gradingInstructions
+          rubric || gradingInstructions || criteria.length
             ? ({
                 ...(rubric ? { rubric } : {}),
                 ...(gradingInstructions ? { gradingInstructions } : {}),
                 ...(gradingInstructions && rubricRef ? { rubricRef } : {}),
+                ...(criteria.length ? { criteria } : {}),
               } satisfies OpenAnswerCriterion)
             : undefined;
         break;

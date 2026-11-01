@@ -8361,6 +8361,25 @@
       "proposalStale": "La propuesta se pidió con otro enunciado o criterio, así que quedó vieja. Pedí otra o descartala.",
       "catalogFailedTitle": "No pudimos traer las rúbricas predefinidas",
       "catalogFailedBody": "Podés escribir el criterio a mano y guardar la pregunta igual.",
+      "criteria": {
+        "add": "Agregar criterios",
+        "addRow": "Agregar criterio",
+        "legend": "Criterios con peso",
+        "intro": "Repartí la nota en criterios. La IA puntúa cada uno según su peso. El alumno nunca los ve.",
+        "row": "Criterio {{ position }}",
+        "nameLabel": "Nombre del criterio {{ position }}",
+        "namePlaceholder": "Ej.: Explica el concepto",
+        "descriptionLabel": "Qué se espera en el criterio {{ position }}",
+        "descriptionPlaceholder": "Qué tiene que tener la respuesta para cumplirlo",
+        "weightLabel": "Peso del criterio {{ position }}",
+        "remove": "Quitar el criterio {{ position }}",
+        "sum": "Suma: {{ sum }} / 100",
+        "limit": "Llegaste al máximo de {{ max }} criterios.",
+        "total": "Texto total: {{ count }} / {{ max }}",
+        "totalHint": "Suma los nombres, las descripciones y la instrucción general.",
+        "generalLabel": "Instrucción general (opcional)",
+        "generalHint": "La IA la aplica a toda la respuesta, además de los criterios. El alumno nunca la ve."
+      },
       "hints": {
         "courseWithoutAi": "Este curso no usa IA, así que el asistente no está disponible.",
         "noCourse": "Abrí la pregunta desde un curso para usar el asistente.",
@@ -23373,7 +23392,19 @@
           },
           "open_answer": {
             "must_be_object": "La rúbrica no es válida",
-            "rubric_must_be_text": "La rúbrica tiene que ser texto"
+            "rubric_must_be_text": "La rúbrica tiene que ser texto",
+            "criteria_must_be_array": "Los criterios no son válidos",
+            "criteria_count": "La rúbrica tiene que tener entre 1 y 10 criterios",
+            "criteria_key_invalid": "La clave del criterio no es válida",
+            "criteria_key_repeated": "Hay dos criterios con la misma clave",
+            "criteria_name_required": "Poné un nombre al criterio",
+            "criteria_name_too_long": "El nombre admite hasta 100 caracteres",
+            "criteria_description_required": "Describí el criterio",
+            "criteria_description_too_long": "La descripción admite hasta 1000 caracteres",
+            "criteria_weight_invalid": "El peso tiene que ser mayor que 0 y hasta 100",
+            "criteria_weights_sum": "Los pesos tienen que sumar 100",
+            "criteria_text_too_long": "Entre criterios e instrucción general se pasan de 4000 caracteres",
+            "saved_rubric_ref_invalid": "La rúbrica guardada no es válida"
           },
           "short_answer": {
             "answers_min_size": "Ingresá al menos una respuesta válida.",
