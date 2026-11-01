@@ -22,12 +22,12 @@ import {
   GenericMenuItem,
   GenericPagination,
   GenericSkeleton,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { errorStatus, userErrorMessage } from '../../../../../../core/http/user-error-message';
 import {
   failureAnswer,
@@ -78,7 +78,7 @@ function savedView(): ViewMode {
     GenericInput,
     GenericPagination,
     GenericSkeleton,
-    GenericTitle,
+    PageComponent,
     GenericViewToggle,
     TPipe,
   ],

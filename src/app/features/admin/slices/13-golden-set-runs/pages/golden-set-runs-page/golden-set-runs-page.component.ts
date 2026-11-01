@@ -31,6 +31,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
@@ -104,6 +105,7 @@ const DISABLED_CANDIDATE = 'DISABLED';
     GenericTableCell,
     GenericTextarea,
     GenericTitle,
+    PageComponent,
     CalibrationVerdictBadgeComponent,
     HelpHintComponent,
     OverlayFocusDirective,

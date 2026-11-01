@@ -1,9 +1,6 @@
-<section class="page golden-set-runs-page">
-  <header class="head">
-    <div class="title-row">
-      <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
-      <app-help-hint [topic]="help.calibrationRuns" />
-    </div>
+<app-page [title]="'admin.calibration.runs.title' | t">
+  <app-help-hint titleAside [topic]="help.calibrationRuns" />
+  <div actions>
     @if (canStart()) {
       <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
         {{
@@ -11,166 +8,171 @@
         }}
       </generic-button>
     }
-  </header>
+  </div>
 
-  @if (calloutMessage(); as message) {
-    <generic-callout [tone]="calloutTone()" [title]="'admin.calibration.runs.operationFailed' | t">
-      <p>{{ message }}</p>
-    </generic-callout>
-  }
-
-  @if (successMessage(); as message) {
-    <generic-callout tone="success" [title]="'admin.calibration.runs.successTitle' | t">
-      <p>{{ message }}</p>
-    </generic-callout>
-  }
-
-  <section
-    class="candidates"
-    aria-labelledby="h-candidates"
-    [attr.aria-busy]="candidates.isLoading()"
-  >
-    <generic-title id="h-candidates" [level]="2">
-      {{ 'admin.calibration.runs.candidates.title' | t }}
-    </generic-title>
-    <p class="hint">{{ 'admin.calibration.runs.candidates.intro' | t }}</p>
-    @if (modelsFailed()) {
+  <div class="golden-set-runs-page">
+    @if (calloutMessage(); as message) {
       <generic-callout
-        tone="danger"
-        [title]="'admin.calibration.runs.candidates.modelsLoadError' | t"
+        [tone]="calloutTone()"
+        [title]="'admin.calibration.runs.operationFailed' | t"
       >
-        <generic-button action variant="ghost" size="sm" (click)="reloadModels()">
-          {{ 'admin.calibration.runs.retry' | t }}
-        </generic-button>
-      </generic-callout>
-    } @else {
-      <dl class="models">
-        <div>
-          <dt>{{ 'admin.calibration.runs.candidates.active' | t }}</dt>
-          <dd>
-            {{
-              active.isLoading()
-                ? ('admin.calibration.runs.candidates.loading' | t)
-                : modelName(activeModel())
-            }}
-          </dd>
-        </div>
-        <div>
-          <dt>{{ 'admin.calibration.runs.candidates.target' | t }}</dt>
-          <dd>
-            {{
-              target.isLoading()
-                ? ('admin.calibration.runs.candidates.loading' | t)
-                : modelName(targetModel())
-            }}
-          </dd>
-        </div>
-      </dl>
-    }
-    <p class="hint" role="status">
-      @if (selecting(); as candidate) {
-        {{ 'admin.calibration.runs.candidates.selecting' | t: { model: modelName(candidate) } }}
-      }
-    </p>
-    <!-- Only the first load shows a skeleton: a reload keeps the table, its page and its focus. -->
-    @if (candidates.isLoading() && !candidates.value()) {
-      <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
-    } @else if (candidates.error()) {
-      <generic-callout tone="danger" [title]="'admin.calibration.runs.candidates.loadError' | t">
-        <generic-button action variant="ghost" size="sm" (click)="candidates.reload()">
-          {{ 'admin.calibration.runs.retry' | t }}
-        </generic-button>
-      </generic-callout>
-    } @else if (candidateRows().length === 0) {
-      <p class="hint">{{ 'admin.calibration.runs.candidates.empty' | t }}</p>
-    } @else {
-      <generic-table
-        class="candidates-table"
-        [columns]="candidateColumns()"
-        [rows]="candidateRows()"
-        [searchable]="false"
-        [pageSize]="6"
-        [caption]="'admin.calibration.runs.candidates.title' | t"
-        [actionsHeader]="'admin.calibration.runs.candidates.columns.actions' | t"
-        actionsMode="menu"
-        actionsLabelKey="model"
-        [actions]="candidateActions()"
-        (actionClick)="onCandidateAction($event.row, $event.action)"
-      >
-        <ng-template genericTableCell="model" let-row>
-          <span class="model-cell">
-            {{ row['modelId'] }}
-            @if (row['isTarget']) {
-              <generic-badge tone="success" size="sm">
-                {{ 'admin.calibration.runs.candidates.isTarget' | t }}
-              </generic-badge>
-            }
-          </span>
-        </ng-template>
-        <ng-template genericTableCell="chat" let-row>
-          <generic-badge [tone]="row['chatVerified'] ? 'success' : 'neutral'" size="sm">
-            {{
-              (row['chatVerified']
-                ? 'admin.calibration.runs.candidates.chatVerified'
-                : 'admin.calibration.runs.candidates.chatPending'
-              ) | t
-            }}
-          </generic-badge>
-        </ng-template>
-      </generic-table>
-    }
-  </section>
-
-  <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
-    <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>
-    <!-- Always mounted, so the start of a load is announced; the skeleton is hidden from readers. -->
-    <p class="tpi-sr-only" role="status">
-      @if (runsFirstLoad()) {
-        {{ 'admin.calibration.runs.loading' | t }}
-      }
-    </p>
-    @if (runsFirstLoad()) {
-      <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
-    } @else if (loadError(); as message) {
-      <generic-callout tone="danger" [title]="'admin.calibration.runs.loadErrorTitle' | t">
         <p>{{ message }}</p>
-        <generic-button action variant="ghost" size="sm" (click)="reloadRuns()">
-          {{ 'admin.calibration.runs.retry' | t }}
-        </generic-button>
       </generic-callout>
-    } @else if (runRows().length === 0) {
-      <generic-empty-state
-        [title]="'admin.calibration.runs.emptyTitle' | t"
-        [description]="'admin.calibration.runs.emptyDescription' | t"
-      />
-    } @else {
-      <generic-table
-        class="runs-table"
-        [columns]="runColumns()"
-        [rows]="tableRows()"
-        [searchable]="false"
-        [pageSize]="6"
-        [emptyMessage]="'admin.calibration.runs.emptyTable' | t"
-        [caption]="'admin.calibration.runs.tableCaption' | t"
-      >
-        <ng-template genericTableCell="verdict" let-row>
-          <app-calibration-verdict-badge [verdict]="row.verdict" />
-        </ng-template>
-        <!-- One row action: a ghost sm button in its own cell (standards.md §2), named per run. -->
-        <ng-template genericTableCell="actions" let-row>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [ariaLabel]="'admin.calibration.runs.showDetailOf' | t: { date: row.date }"
-            (click)="showDetailAt(row.index)"
-          >
-            {{ 'admin.calibration.runs.showDetail' | t }}
-          </generic-button>
-        </ng-template>
-      </generic-table>
     }
-  </section>
-</section>
+
+    @if (successMessage(); as message) {
+      <generic-callout tone="success" [title]="'admin.calibration.runs.successTitle' | t">
+        <p>{{ message }}</p>
+      </generic-callout>
+    }
+
+    <section
+      class="candidates"
+      aria-labelledby="h-candidates"
+      [attr.aria-busy]="candidates.isLoading()"
+    >
+      <generic-title id="h-candidates" [level]="2">
+        {{ 'admin.calibration.runs.candidates.title' | t }}
+      </generic-title>
+      <p class="hint">{{ 'admin.calibration.runs.candidates.intro' | t }}</p>
+      @if (modelsFailed()) {
+        <generic-callout
+          tone="danger"
+          [title]="'admin.calibration.runs.candidates.modelsLoadError' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="reloadModels()">
+            {{ 'admin.calibration.runs.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <dl class="models">
+          <div>
+            <dt>{{ 'admin.calibration.runs.candidates.active' | t }}</dt>
+            <dd>
+              {{
+                active.isLoading()
+                  ? ('admin.calibration.runs.candidates.loading' | t)
+                  : modelName(activeModel())
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.calibration.runs.candidates.target' | t }}</dt>
+            <dd>
+              {{
+                target.isLoading()
+                  ? ('admin.calibration.runs.candidates.loading' | t)
+                  : modelName(targetModel())
+              }}
+            </dd>
+          </div>
+        </dl>
+      }
+      <p class="hint" role="status">
+        @if (selecting(); as candidate) {
+          {{ 'admin.calibration.runs.candidates.selecting' | t: { model: modelName(candidate) } }}
+        }
+      </p>
+      <!-- Only the first load shows a skeleton: a reload keeps the table, its page and its focus. -->
+      @if (candidates.isLoading() && !candidates.value()) {
+        <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
+      } @else if (candidates.error()) {
+        <generic-callout tone="danger" [title]="'admin.calibration.runs.candidates.loadError' | t">
+          <generic-button action variant="ghost" size="sm" (click)="candidates.reload()">
+            {{ 'admin.calibration.runs.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (candidateRows().length === 0) {
+        <p class="hint">{{ 'admin.calibration.runs.candidates.empty' | t }}</p>
+      } @else {
+        <generic-table
+          class="candidates-table"
+          [columns]="candidateColumns()"
+          [rows]="candidateRows()"
+          [searchable]="false"
+          [pageSize]="6"
+          [caption]="'admin.calibration.runs.candidates.title' | t"
+          [actionsHeader]="'admin.calibration.runs.candidates.columns.actions' | t"
+          actionsMode="menu"
+          actionsLabelKey="model"
+          [actions]="candidateActions()"
+          (actionClick)="onCandidateAction($event.row, $event.action)"
+        >
+          <ng-template genericTableCell="model" let-row>
+            <span class="model-cell">
+              {{ row['modelId'] }}
+              @if (row['isTarget']) {
+                <generic-badge tone="success" size="sm">
+                  {{ 'admin.calibration.runs.candidates.isTarget' | t }}
+                </generic-badge>
+              }
+            </span>
+          </ng-template>
+          <ng-template genericTableCell="chat" let-row>
+            <generic-badge [tone]="row['chatVerified'] ? 'success' : 'neutral'" size="sm">
+              {{
+                (row['chatVerified']
+                  ? 'admin.calibration.runs.candidates.chatVerified'
+                  : 'admin.calibration.runs.candidates.chatPending'
+                ) | t
+              }}
+            </generic-badge>
+          </ng-template>
+        </generic-table>
+      }
+    </section>
+
+    <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
+      <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>
+      <!-- Always mounted, so the start of a load is announced; the skeleton is hidden from readers. -->
+      <p class="tpi-sr-only" role="status">
+        @if (runsFirstLoad()) {
+          {{ 'admin.calibration.runs.loading' | t }}
+        }
+      </p>
+      @if (runsFirstLoad()) {
+        <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
+      } @else if (loadError(); as message) {
+        <generic-callout tone="danger" [title]="'admin.calibration.runs.loadErrorTitle' | t">
+          <p>{{ message }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="reloadRuns()">
+            {{ 'admin.calibration.runs.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (runRows().length === 0) {
+        <generic-empty-state
+          [title]="'admin.calibration.runs.emptyTitle' | t"
+          [description]="'admin.calibration.runs.emptyDescription' | t"
+        />
+      } @else {
+        <generic-table
+          class="runs-table"
+          [columns]="runColumns()"
+          [rows]="tableRows()"
+          [searchable]="false"
+          [pageSize]="6"
+          [emptyMessage]="'admin.calibration.runs.emptyTable' | t"
+          [caption]="'admin.calibration.runs.tableCaption' | t"
+        >
+          <ng-template genericTableCell="verdict" let-row>
+            <app-calibration-verdict-badge [verdict]="row.verdict" />
+          </ng-template>
+          <!-- One row action: a ghost sm button in its own cell (standards.md §2), named per run. -->
+          <ng-template genericTableCell="actions" let-row>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [ariaLabel]="'admin.calibration.runs.showDetailOf' | t: { date: row.date }"
+              (click)="showDetailAt(row.index)"
+            >
+              {{ 'admin.calibration.runs.showDetail' | t }}
+            </generic-button>
+          </ng-template>
+        </generic-table>
+      }
+    </section>
+  </div>
+</app-page>
 
 @if (selectedRun(); as run) {
   <generic-drawer

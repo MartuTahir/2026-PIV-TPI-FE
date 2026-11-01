@@ -8,22 +8,6 @@
   gap: var(--page-gap);
 }
 
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  align-items: center;
-  justify-content: space-between;
-}
-
-/* The title may wrap at narrow widths, so the help never falls off the screen. */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .hint {
   max-width: 70ch;
   margin: 0;
