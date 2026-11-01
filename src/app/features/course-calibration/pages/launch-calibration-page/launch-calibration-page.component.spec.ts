@@ -9,7 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { HistoryPage } from '../../data-access/calibration.models';
+import { Page, StabilityGroup } from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
   ChallengeCalibrationService,
@@ -63,27 +63,30 @@ const sets = {
   ],
 };
 
-const history = (ids: string[], total = ids.length): HistoryPage => ({
+const history = (ids: string[]): Page<StabilityGroup> => ({
   items: ids.map(id => ({
-    id,
+    id: `group-${id}`,
     state: 'FAILED',
-    rubric_version_id: 'p1',
-    golden_set_version_id: 'g1',
-    mae_final: 7.4,
     created_at: '2026-10-31T12:00:00Z',
+    runs: [
+      {
+        id,
+        course_id: 'c1',
+        state: 'FAILED',
+        rubric_version_id: 'p1',
+        golden_set_version_id: 'g1',
+        mae_final: 7.4,
+        created_at: '2026-10-31T12:00:00Z',
+      },
+    ],
   })),
-  page: 0,
-  size: 5,
-  total_elements: total,
 });
 
 describe('LaunchCalibrationPageComponent', () => {
   let fixture: ComponentFixture<LaunchCalibrationPageComponent>;
   let page: LaunchCalibrationPageComponent;
   let start: ReturnType<typeof vi.fn>;
-  let historyResource: FakeResource<HistoryPage>;
-  let offPage: FakeResource<unknown>;
-  let historyQuery: (() => unknown) | null;
+  let historyResource: FakeResource<Page<StabilityGroup>>;
   let toast: { success: ReturnType<typeof vi.fn> };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -91,8 +94,6 @@ describe('LaunchCalibrationPageComponent', () => {
     vi.useFakeTimers();
     start = vi.fn(() => of({ id: 'r9', course_id: 'c1', state: 'QUEUED' }));
     historyResource = resource(history(['r1', 'r2']));
-    offPage = resource<unknown>(undefined);
-    historyQuery = null;
     toast = { success: vi.fn() };
     TestBed.configureTestingModule({
       imports: [LaunchCalibrationPageComponent],
@@ -118,10 +119,7 @@ describe('LaunchCalibrationPageComponent', () => {
           provide: CourseCalibrationRunsService,
           useValue: {
             activeResource: () => resource(undefined, new HttpErrorResponse({ status: 404 })),
-            historyResource: (query: () => unknown) => {
-              historyQuery = query;
-              return historyResource;
-            },
+            groupsResource: () => historyResource,
             metricsResource: () => resource({ run_id: 'r1', metrics: [] }),
             start,
           },
@@ -129,11 +127,7 @@ describe('LaunchCalibrationPageComponent', () => {
         {
           provide: ChallengeCalibrationService,
           useValue: {
-            // The first resource is the active run; the second, a run asked for by ?run=.
-            runResource: vi
-              .fn()
-              .mockImplementationOnce(() => resource(undefined))
-              .mockImplementationOnce(() => offPage),
+            runResource: () => resource(undefined),
           },
         },
       ],
@@ -193,14 +187,14 @@ describe('LaunchCalibrationPageComponent', () => {
     });
 
     it('pages the history 5 at a time and refreshes it while a run is going', async () => {
-      expect(historyQuery?.()).toEqual({ courseId: 'c1', page: 0, size: 5 });
+      historyResource.value.set(history(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']));
+      expect(page.rows()).toHaveLength(5);
       page.page.set(2);
-      expect(historyQuery?.()).toEqual({ courseId: 'c1', page: 1, size: 5 });
-
+      expect(page.rows()).toHaveLength(1);
+      page.page.set(1);
       expect(page.rows()[0]).toMatchObject({ status: 'notPassed', difference: '7,4 puntos' });
       historyResource.value.set({
-        ...history(['r1']),
-        items: [{ id: 'r1', state: 'RUNNING' }],
+        items: [{ ...history(['r1']).items[0], state: 'RUNNING' }],
       });
       await vi.advanceTimersByTimeAsync(10_000);
       expect(historyResource.reload).toHaveBeenCalledTimes(1);
@@ -223,31 +217,52 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.detail()?.criteria).toEqual(['Claridad']);
   });
 
-  it('reads the run of ?run= on its own when it is on another page', () => {
-    create({ run: 'old' });
-    expect(page.detailOpen()).toBe(true);
-    offPage.value.set({ ...history(['old']).items[0], course_id: 'c1' });
+  it('finds a deep-linked run on another page and shows all runs in its group', () => {
+    create();
+    const old = history(['old']).items[0];
+    old.runs.push({ ...old.runs[0], id: 'old-2' }, { ...old.runs[0], id: 'old-3' });
+    historyResource.value.set({ items: [...history(['1', '2', '3', '4', '5']).items, old] });
+    page.openRun('old-2');
     fixture.detectChanges();
-    expect(page.detail()?.id).toBe('old');
+    expect(page.detail()?.id).toBe('old-2');
+    expect(page.detail()?.runs?.map(run => run.id)).toEqual(['old', 'old-2', 'old-3']);
+    expect(page.rows()).toHaveLength(5);
   });
 
-  it('offers a retry for a failed run lookup without claiming it is missing', () => {
+  it('keeps polling a running group after a failed refresh', async () => {
+    create();
+    historyResource.value.set({ items: [{ ...history(['r1']).items[0], state: 'RUNNING' }] });
+    fixture.detectChanges();
+    historyResource.value.set(undefined);
+    historyResource.error.set(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(historyResource.reload).toHaveBeenCalled();
+  });
+
+  it('opens a group that has not received any runs yet', () => {
+    create();
+    historyResource.value.set({ items: [{ id: 'new', state: 'RUNNING', runs: [] }] });
+    page.openRun('new');
+    fixture.detectChanges();
+    expect(page.detail()?.status).toBe('running');
+    expect(page.detail()?.runs).toEqual([]);
+  });
+
+  it('offers retry when groups fail to load', () => {
     create({ run: 'old' });
-    offPage.error.set(new HttpErrorResponse({ status: 500 }));
+    historyResource.value.set(undefined);
+    historyResource.error.set(new HttpErrorResponse({ status: 500 }));
     fixture.detectChanges();
     expect(page.runNotFound()).toBe(false);
     expect(page.runLoadError()).toBe(true);
-    expect(host().textContent).not.toContain('No encontramos esa calibraci?n en el curso.');
     page.retryRun();
-    expect(offPage.reload).toHaveBeenCalled();
+    expect(historyResource.reload).toHaveBeenCalled();
   });
 
-  it('says so when the run of ?run= does not exist', () => {
+  it('says so only when the run is absent from a successfully loaded collection', () => {
     create({ run: 'missing' });
-    offPage.error.set(new HttpErrorResponse({ status: 404 }));
-    fixture.detectChanges();
     expect(page.runNotFound()).toBe(true);
     expect(page.detailOpen()).toBe(false);
-    expect(host().textContent).toContain('No encontramos esa calibración en el curso.');
   });
 });

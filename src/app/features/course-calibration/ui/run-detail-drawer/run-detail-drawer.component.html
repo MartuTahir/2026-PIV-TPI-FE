@@ -19,6 +19,19 @@
         {{ 'calibrationFlow.history.explain.' + run.status | t }}
       </generic-callout>
 
+      @if (run.runs?.length) {
+        <ol>
+          @for (item of run.runs; track item.id; let index = $index) {
+            <li>
+              {{ 'courses.calibration.run.label' | t: { n: index + 1, total: run.runs!.length } }}
+              <generic-badge size="sm" [tone]="tone[item.status]">
+                {{ 'calibrationFlow.history.status.' + item.status | t }}
+              </generic-badge>
+            </li>
+          }
+        </ol>
+      }
+
       <generic-data-list [items]="facts()" [columns]="1" dense />
 
       @if (run.status === 'running') {

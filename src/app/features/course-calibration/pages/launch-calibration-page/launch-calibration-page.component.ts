@@ -51,7 +51,7 @@ import {
   calibrationErrorCode,
   HistoryRun,
   isFinalRun,
-  isNotFound,
+  StabilityGroup,
 } from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
@@ -127,10 +127,15 @@ export class LaunchCalibrationPageComponent {
   private readonly active = this.runs.activeResource(this.courseId, QUIET_WIRE);
 
   readonly page = signal(1);
-  readonly history = this.runs.historyResource(() => {
-    const courseId = this.courseId();
-    return courseId ? { courseId, page: this.page() - 1, size: PAGE_SIZE } : undefined;
-  }, QUIET_WIRE);
+  readonly history = this.runs.groupsResource(this.courseId, QUIET_WIRE);
+  private readonly knownGroups = linkedSignal<
+    { courseId: string | undefined; items: StabilityGroup[] | undefined },
+    StabilityGroup[]
+  >({
+    source: () => ({ courseId: this.courseId(), items: this.history.value()?.items }),
+    computation: ({ courseId, items }, previous) =>
+      items ?? (previous && previous.source.courseId === courseId ? previous.value : []),
+  });
 
   // ---- Choosing ---------------------------------------------------------------------------
 
@@ -223,7 +228,7 @@ export class LaunchCalibrationPageComponent {
     () => this.activeRun.value()?.rubric_version_id ?? null,
   );
 
-  readonly total = computed(() => this.history.value()?.total_elements ?? 0);
+  readonly total = computed(() => this.knownGroups().length);
   readonly firstLoad = computed(() => !this.history.value() && this.history.isLoading());
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -244,20 +249,38 @@ export class LaunchCalibrationPageComponent {
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const activeId = this.active.value()?.calibration_run_id ?? null;
-    return (this.history.value()?.items ?? []).map(run => ({
-      id: run.id,
-      date: this.date(run.created_at),
-      rubric: this.rubricLabel(run),
-      status: runStatus(run, activeId),
-      difference:
-        run.mae_final === undefined
-          ? '—'
-          : this.i18n.t(`calibrationFlow.history.points.${run.mae_final === 1 ? 'one' : 'many'}`, {
-              count: this.number(run.mae_final),
-            }),
-      detail: '',
-    }));
+    const start = (this.page() - 1) * PAGE_SIZE;
+    return this.knownGroups()
+      .slice(start, start + PAGE_SIZE)
+      .map(group => {
+        const run = group.runs[0];
+        return {
+          id: group.id,
+          date: this.date(group.created_at ?? run?.created_at),
+          rubric: this.rubricLabel(run ?? {}),
+          status: this.groupStatus(group, activeId),
+          difference:
+            run?.mae_final === undefined
+              ? '?'
+              : this.i18n.t(
+                  `calibrationFlow.history.points.${run.mae_final === 1 ? 'one' : 'many'}`,
+                  {
+                    count: this.number(run.mae_final),
+                  },
+                ),
+          detail: '',
+        };
+      });
   });
+
+  private groupStatus(group: StabilityGroup, activeId: string | null): RunStatus {
+    if (group.runs.some(run => run.id === activeId)) return 'active';
+    if (group.state === 'RUNNING') return 'running';
+    if (group.state === 'STABLE_PASSED') return 'passed';
+    return group.runs.some(run => runStatus(run, null) === 'serverFailed')
+      ? 'serverFailed'
+      : 'notPassed';
+  }
 
   /** @returns the badge tone of a status of the table */
   protected statusTone(status: unknown): StatusTone {
@@ -268,28 +291,30 @@ export class LaunchCalibrationPageComponent {
 
   readonly detailOpen = signal(false);
   readonly selectedId = signal<string | null>(null);
-  private readonly onPage = computed(
-    () => this.history.value()?.items.find(item => item.id === this.selectedId()) ?? null,
+  private readonly selectedGroup = computed(
+    () =>
+      this.knownGroups().find(
+        group =>
+          group.id === this.selectedId() || group.runs.some(run => run.id === this.selectedId()),
+      ) ?? null,
   );
-  /** A run asked for by `?run=` that is not on the page on display is read on its own. */
-  private readonly offPage = inject(ChallengeCalibrationService).runResource(() => {
-    const courseId = this.courseId();
-    const id = this.selectedId();
-    return courseId && id && this.history.value() && !this.onPage()
-      ? { courseId, runId: id }
-      : undefined;
-  }, QUIET_WIRE);
-  private readonly selected = computed<HistoryRun | null>(
-    () => this.onPage() ?? this.offPage.value() ?? null,
+  private readonly selected = computed<HistoryRun | null>(() => {
+    const group = this.selectedGroup();
+    return group?.runs.find(run => run.id === this.selectedId()) ?? group?.runs[0] ?? null;
+  });
+  readonly runNotFound = computed(
+    () =>
+      !!this.selectedId() &&
+      !!this.history.value() &&
+      !this.history.isLoading() &&
+      !this.history.error() &&
+      !this.selectedGroup(),
   );
-  /** The run of `?run=` does not exist (any more) in this course. */
-  readonly runNotFound = computed(() => isNotFound(this.offPage.error()) && !this.onPage());
-  readonly runLoadError = computed(
-    () => !!this.offPage.error() && !this.runNotFound() && !this.onPage(),
-  );
+  readonly selectedGroupId = computed(() => this.selectedGroup()?.id ?? null);
+  readonly runLoadError = computed(() => !!this.selectedId() && !!this.history.error());
 
   retryRun(): void {
-    this.offPage.reload();
+    this.history.reload();
   }
   private openedFromQuery: string | null = null;
   private readonly metrics = this.runs.metricsResource(() => {
@@ -301,19 +326,24 @@ export class LaunchCalibrationPageComponent {
   readonly detail = computed<RunDetail | null>(() => {
     this.i18n.lang();
     const run = this.selected();
+    const group = this.selectedGroup();
     const courseId = this.courseId();
-    if (!run || !courseId) return null;
-    const pack = this.packs.value()?.items.find(item => item.id === run.rubric_version_id);
+    if (!group || !courseId) return null;
+    const pack = this.packs.value()?.items.find(item => item.id === run?.rubric_version_id);
     const labels = new Map((pack?.dimensions ?? []).map(item => [item.key, item.label]));
     const metrics = this.metrics.value()?.metrics ?? [];
-    const set = this.sets.value()?.items.find(item => item.id === run.golden_set_version_id);
+    const set = this.sets.value()?.items.find(item => item.id === run?.golden_set_version_id);
     return {
-      id: run.id,
-      status: runStatus(run, this.active.value()?.calibration_run_id ?? null),
-      rubric: this.rubricLabel(run),
-      date: this.date(run.created_at),
-      difference: run.mae_final ?? null,
-      progress: run.progress ?? null,
+      id: run?.id ?? group.id,
+      status: this.groupStatus(group, this.active.value()?.calibration_run_id ?? null),
+      runs: group.runs.map(item => ({
+        id: item.id,
+        status: runStatus(item, this.active.value()?.calibration_run_id ?? null),
+      })),
+      rubric: this.rubricLabel(run ?? {}),
+      date: this.date(group.created_at ?? run?.created_at),
+      difference: run?.mae_final ?? null,
+      progress: run?.progress ?? null,
       caseCount: set?.cases?.length ?? null,
       criteria: (pack?.dimensions ?? []).map(item => item.label),
       byCriterion: differenceByCriterion(metrics).map(item => ({
@@ -321,7 +351,7 @@ export class LaunchCalibrationPageComponent {
         name: labels.get(item.key) ?? item.key,
       })),
       byCase: comparisonByCase(metrics),
-      runLink: ['/courses', courseId, 'ai-consumption', 'calibration', 'runs', run.id],
+      runLink: ['/courses', courseId, 'ai-consumption', 'calibration', 'runs', run?.id ?? ''],
     };
   });
 
@@ -339,9 +369,7 @@ export class LaunchCalibrationPageComponent {
     });
     // A run takes minutes: the history follows it while one is going.
     const refresh = interval(REFRESH_MS).subscribe(() => {
-      const running = this.history
-        .value()
-        ?.items.some(item => item.state === 'QUEUED' || item.state === 'RUNNING');
+      const running = this.knownGroups().some(item => item.state === 'RUNNING');
       if (running && !this.history.isLoading()) this.history.reload();
     });
     inject(DestroyRef).onDestroy(() => refresh.unsubscribe());
@@ -379,7 +407,7 @@ export class LaunchCalibrationPageComponent {
   protected readonly canChange = AUTHORING_SERVER_SUPPORT.nextVersion;
 
   private rubricLabel(run: Pick<HistoryRun, 'rubric_version_id'>): string {
-    const pack = this.packs.value()?.items.find(item => item.id === run.rubric_version_id);
+    const pack = this.packs.value()?.items.find(item => item.id === run?.rubric_version_id);
     return pack
       ? `${pack.name} · v${pack.version}`
       : this.i18n.t('calibrationFlow.history.unknownRubric');

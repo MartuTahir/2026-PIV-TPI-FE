@@ -96,6 +96,21 @@ describe('RunDetailDrawerComponent', () => {
     expect(text()).toContain('0 puntos');
   });
 
+  it('shows every run supplied by the stability group', () => {
+    show(
+      detail({
+        runs: [
+          { id: 'a', status: 'passed' },
+          { id: 'b', status: 'running' },
+          { id: 'c', status: 'notPassed' },
+        ],
+      }),
+    );
+    expect(text()).toContain('Corrida 1 de 3');
+    expect(text()).toContain('Corrida 2 de 3');
+    expect(text()).toContain('Corrida 3 de 3');
+  });
+
   it('never reads a server failure as the rubric failing, and offers to launch it again', () => {
     const relaunch = vi.fn();
     fixture.componentInstance.relaunch.subscribe(relaunch);

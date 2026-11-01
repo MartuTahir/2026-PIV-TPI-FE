@@ -96,7 +96,7 @@
           [columns]="columns()"
           [rows]="rows()"
           [searchable]="false"
-          [selectedRowKey]="detailOpen() ? selectedId() : null"
+          [selectedRowKey]="detailOpen() ? selectedGroupId() : null"
           [caption]="'calibrationFlow.history.caption' | t"
         >
           <ng-template genericTableCell="status" let-row>

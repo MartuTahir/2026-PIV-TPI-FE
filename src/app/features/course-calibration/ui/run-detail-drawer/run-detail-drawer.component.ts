@@ -40,6 +40,7 @@ import { MAX_FINAL_MAE } from '../../data-access/calibration.models';
 export interface RunDetail {
   id: string;
   status: RunStatus;
+  runs?: { id: string; status: RunStatus }[];
   rubric: string;
   date: string;
   /** Average distance to the teacher's scores, in points; null while there is none. */
