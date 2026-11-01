@@ -9446,7 +9446,21 @@
     "framework": "Framework: {{ framework }}",
     "persistence": "Persistência: {{ persistence }}",
     "noPersistence": "Sem persistência",
-    "notOffered": "Não é oferecido para este tipo de desafio"
+    "noStack": "Sem stack específico",
+    "noStackDescription": "A plataforma usa o stack padrão dela para o backend.",
+    "notOffered": "Não é oferecido para este tipo de desafio",
+    "unavailable": "Não disponível agora",
+    "loading": "Carregando os stacks do backend…",
+    "failed": "Não foi possível carregar os stacks do backend",
+    "failedHint": "Nada foi alterado. Tente novamente antes de criar o desafio.",
+    "retry": "Tentar novamente",
+    "empty": "A plataforma não oferece stacks do backend",
+    "emptyHint": "O desafio usa o stack padrão da plataforma.",
+    "reasons": {
+      "STACK_NOT_ENABLED": "A plataforma ainda não habilitou este stack.",
+      "TEMPLATE_PIN_MISSING": "Falta ao stack o template verificado.",
+      "GRADING_PROFILE_MISMATCH": "O perfil de correção do stack não corresponde ao do desafio."
+    }
   },
   "teachingDestination": {
     "title": "Destino do template",

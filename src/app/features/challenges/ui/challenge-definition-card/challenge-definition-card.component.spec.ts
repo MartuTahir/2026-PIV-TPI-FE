@@ -350,7 +350,7 @@ describe('ChallengeDefinitionCardComponent', () => {
       persistence: 'h2',
       mode: 'server',
       available: false,
-      unavailable_reason: 'The base image is not published',
+      unavailable_reason: 'TEMPLATE_PIN_MISSING',
     };
 
     it('offers the backend stacks the platform publishes, below the technology selection', async () => {
@@ -362,7 +362,7 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(selector).not.toBeNull();
       expect(selector?.textContent).toContain('Java');
       expect(selector?.textContent).toContain('Framework: spring-boot');
-      expect(selector?.textContent).toContain('The base image is not published');
+      expect(selector?.textContent).toContain('Al stack le falta la plantilla verificada.');
       expect(
         root.querySelector('app-technology-selector')!.compareDocumentPosition(selector!) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -383,9 +383,56 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(elementOf(fixture).querySelector('app-web-stack-selector')).toBeNull();
     });
 
-    it('keeps the stack the author picks', async () => {
+    it('shows no stack selector for a challenge solved in one file, which has no backend', async () => {
+      await serveStacks([SPRING]);
+      expect(elementOf(fixture).querySelector('app-web-stack-selector')).not.toBeNull();
+
+      TestBed.inject(TechnologySelectionStore).challengeType.set('BUG_HUNTING');
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(elementOf(fixture).querySelector('app-web-stack-selector')).toBeNull();
+    });
+
+    it('tells a failed stack read from a platform that offers none, and lets the professor ask again', async () => {
+      const http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+      http.expectOne(STACKS_URL).flush('boom', { status: 500, statusText: 'Server error' });
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      const notice = elementOf(fixture).querySelector('app-web-stack-catalog-notice');
+      expect(notice?.textContent).toContain('No se pudieron cargar los stacks del backend');
+      expect(elementOf(fixture).querySelector('app-web-stack-selector')).toBeNull();
+
+      notice?.querySelector<HTMLButtonElement>('generic-button button')?.click();
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      // The retry asks once: a failure is not a reason for the card to ask again on its own.
+      http.expectOne(STACKS_URL);
+    });
+
+    it('reads no stack catalog while the card is read only', () => {
+      const http = TestBed.inject(HttpTestingController);
+      // The card created by the setup already asked once; a read-only one must not add a second.
+      http.match(STACKS_URL);
+
+      const readOnly = TestBed.createComponent(ChallengeDefinitionCardComponent);
+      readOnly.componentRef.setInput('readOnly', true);
+      readOnly.detectChanges();
+
+      http.expectNone(STACKS_URL);
+    });
+
+    it('keeps the stack the author picks while its technology is in the selection', async () => {
       const store = TestBed.inject(TechnologySelectionStore);
       await serveStacks([SPRING, JAVALIN]);
+      store.replace(['java']);
+      fixture.detectChanges();
 
       const cards = fixture.debugElement.query(debug => debug.name === 'generic-option-cards')
         .componentInstance as { value: { set: (value: string) => void } };

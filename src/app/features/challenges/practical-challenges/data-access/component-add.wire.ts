@@ -7,7 +7,7 @@ import {
   ComponentFunction,
   ExistingComponentRef,
 } from './component-add.models';
-import { WebStackOption } from './technology-selection.models';
+import { WebStackOption, readableTechnologyName } from './technology-selection.models';
 
 /** Public composition document of a challenge, on the `main` branch. */
 export const COMPOSITION_PATH = '.tpi/composition.json';
@@ -154,9 +154,9 @@ export function toAddTechnologies(
 /**
  * Web stacks the platform offers for a backend, exactly as the capability model publishes them.
  * An entry without an id names no stack to send, so it is dropped; an entry the backend does not
- * offer is kept, unavailable, with the reason it gave.
+ * offer is kept, unavailable, with the code of the reason it gave for the screen to translate.
  * @param wire the capability model, absent while it was not read
- * @param names display names by catalog id; an id without a name is labelled by the id
+ * @param names display names by catalog id; an id without a name reads as a readable fallback
  * @returns the stacks in the order the backend listed them, empty when it published none
  */
 export function toWebStacks(
@@ -169,11 +169,12 @@ export function toWebStacks(
     return [
       {
         id: stack.stackId,
-        technology: names.get(stack.technologyId) ?? stack.technologyId,
+        technologyId: stack.technologyId,
+        technology: names.get(stack.technologyId) ?? readableTechnologyName(stack.technologyId),
         framework: stack.framework ?? null,
         persistence: stack.persistence ?? null,
         available,
-        reason: available ? null : (stack.unavailableReason ?? null),
+        reasonCode: available ? null : (stack.unavailableReason ?? null),
       },
     ];
   });

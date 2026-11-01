@@ -60,10 +60,14 @@ import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcil
 import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
 import { TemplateFileKind, isTestKind } from '../../data-access/java-setup-templates';
-import { ChallengeComposition } from '../../data-access/technology-selection.models';
+import {
+  ChallengeComposition,
+  toChallengeComposition,
+} from '../../data-access/technology-selection.models';
 import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
 import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
 import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
+import { WebStackCatalogNoticeComponent } from '../../ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { WebStackSelectorComponent } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import {
@@ -332,6 +336,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     LanguageCatalogNoticeComponent,
     TechnologySelectorComponent,
     TechnologyCompositionSummaryComponent,
+    WebStackCatalogNoticeComponent,
     WebStackSelectorComponent,
     TPipe,
   ],
@@ -408,7 +413,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
               </generic-callout>
             }
-            @if (selection.stackOptions().length) {
+            @if (!selection.singleTechnology() && selection.stackOptions().length) {
               <app-web-stack-selector
                 [stacks]="selection.stackOptions()"
                 [value]="selection.chosenStackId()"
@@ -416,6 +421,11 @@ const writeEditorHeight = (key: string, height: number): void => {
                 (chosen)="selection.chooseStack($event)"
               />
             }
+            <app-web-stack-catalog-notice
+              [state]="selection.stacksState()"
+              [count]="selection.stackOptions().length"
+              (retry)="selection.retryStacks()"
+            />
             <app-language-catalog-notice
               [state]="languageCatalog.state()"
               [availableCount]="availableTechnologyCount()"
@@ -3189,13 +3199,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     return [
       answer.language,
       answer.frontendKind ?? undefined,
-      {
-        technologies: answer.selection,
-        compositionVersion: answer.compositionVersion,
-        executionFunction: answer.executionFunction,
-        persistenceKind: answer.persistenceKind,
-        ...(this.selection.chosenStackId() ? { stackId: this.selection.chosenStackId() } : {}),
-      },
+      toChallengeComposition(answer, this.selection.chosenStackId()),
     ];
   }
 

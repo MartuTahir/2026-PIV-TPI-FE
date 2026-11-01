@@ -46,15 +46,20 @@ export type SelectionStatus = 'RESOLVED' | 'NEEDS_CLARIFICATION' | 'UNSUPPORTED'
 export interface WebStackOption {
   /** Stable stack id; the only value the creation body ever carries. */
   readonly id: string;
-  /** Display name of the stack technology, from the catalog; its id when the catalog has no name. */
+  /** Catalog id of the technology the stack backs (`java`); the pick travels only while it is picked. */
+  readonly technologyId: string;
+  /** Readable name of the stack technology, from the catalog; never the raw catalog id. */
   readonly technology: string;
   /** Framework the stack runs, as the backend names it; null when it publishes none. */
   readonly framework: string | null;
   /** Persistence the stack ships, as the backend names it; null when it has none. */
   readonly persistence: string | null;
   readonly available: boolean;
-  /** Text already prepared for the author while the stack is unavailable. */
-  readonly reason: string | null;
+  /**
+   * Code of why the platform does not offer the stack (`STACK_NOT_ENABLED`,
+   * `TEMPLATE_PIN_MISSING`, ...); the screen translates it. Null when the backend gave none.
+   */
+  readonly reasonCode: string | null;
 }
 
 /** The function a standalone JavaScript challenge executes as. */
@@ -325,4 +330,38 @@ export interface ChallengeComposition {
   readonly persistenceKind?: string | null;
   /** Web stack chosen for the backend; sent only when the professor chose one. */
   readonly stackId?: string | null;
+}
+
+/**
+ * The composition the backend resolved, in the shape creation sends it. One builder for every
+ * screen that creates a challenge, so the two of them cannot drift apart.
+ * @param answer the backend's answer for the current pick
+ * @param stackId the web stack the author chose, or null when none
+ * @returns the composition; `stack_id` travels only when a stack was chosen
+ */
+export function toChallengeComposition(
+  answer: SelectionResolution,
+  stackId: string | null,
+): ChallengeComposition {
+  return {
+    technologies: answer.selection,
+    compositionVersion: answer.compositionVersion,
+    executionFunction: answer.executionFunction,
+    persistenceKind: answer.persistenceKind,
+    ...(stackId ? { stackId } : {}),
+  };
+}
+
+/**
+ * Readable name of a technology whose catalog entry is not loaded yet. The screen shows it instead
+ * of the raw catalog id (`spring-boot` would read badly next to the catalog names).
+ * @param id catalog id, such as `java` or `sql-query`
+ * @returns the id with its separators read as spaces, each word capitalized
+ */
+export function readableTechnologyName(id: string): string {
+  const words = id
+    .split(/[-_\s]+/)
+    .filter(word => word.length > 0)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
+  return words.join(' ');
 }

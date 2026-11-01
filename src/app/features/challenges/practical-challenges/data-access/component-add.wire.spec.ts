@@ -68,7 +68,7 @@ describe('component add wire', () => {
               persistence: 'h2',
               mode: 'server',
               available: false,
-              unavailableReason: 'The base image is not published',
+              unavailableReason: 'TEMPLATE_PIN_MISSING',
             },
             { stackId: '', technologyId: 'java', framework: 'none', available: true },
           ],
@@ -78,43 +78,53 @@ describe('component add wire', () => {
     ).toEqual([
       {
         id: 'java-spring-boot-h2',
+        technologyId: 'java',
         technology: 'Java',
         framework: 'spring-boot',
         persistence: 'h2',
         available: true,
-        reason: null,
+        reasonCode: null,
       },
       {
         id: 'java-javalin-h2',
+        technologyId: 'java',
         technology: 'Java',
         framework: 'javalin',
         persistence: 'h2',
         available: false,
-        reason: 'The base image is not published',
+        reasonCode: 'TEMPLATE_PIN_MISSING',
       },
     ]);
   });
 
-  it('labels a stack whose technology the catalog does not name by its id', () => {
-    const [stack] = toWebStacks(
+  it('reads a readable name for a stack whose technology the catalog does not name yet', () => {
+    const stacks = toWebStacks(
       {
         maxComponents: 4,
         capabilities: [],
         webStacks: [
           { stackId: 'node-express', technologyId: 'node', framework: 'express', available: true },
+          {
+            stackId: 'sql-query-h2',
+            technologyId: 'sql-query',
+            framework: 'none',
+            available: true,
+          },
         ],
       },
       new Map(),
     );
 
-    expect(stack).toEqual({
+    expect(stacks[0]).toEqual({
       id: 'node-express',
-      technology: 'node',
+      technologyId: 'node',
+      technology: 'Node',
       framework: 'express',
       persistence: null,
       available: true,
-      reason: null,
+      reasonCode: null,
     });
+    expect(stacks[1]?.technology).toBe('Sql Query');
   });
 
   it('sends the zero sha for an absent branch and the observed sha otherwise', () => {

@@ -28,6 +28,7 @@ import { ChallengeType as PracticalChallengeType } from '../../practical-challen
 import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyCompositionSummaryComponent } from '../../practical-challenges/ui/technology-composition-summary/technology-composition-summary.component';
 import { TechnologySelectorComponent } from '../../practical-challenges/ui/technology-selector/technology-selector.component';
+import { WebStackCatalogNoticeComponent } from '../../practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { WebStackSelectorComponent } from '../../practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 
 @Component({
@@ -46,6 +47,7 @@ import { WebStackSelectorComponent } from '../../practical-challenges/ui/web-sta
     LanguageCatalogNoticeComponent,
     TechnologyCompositionSummaryComponent,
     TechnologySelectorComponent,
+    WebStackCatalogNoticeComponent,
     WebStackSelectorComponent,
   ],
   templateUrl: './challenge-definition-card.component.html',
@@ -76,9 +78,12 @@ export class ChallengeDefinitionCardComponent {
   protected readonly availableCount = computed(
     () => this.selection.options().filter(option => option.available).length,
   );
-  /** Whether the card shows the practical creation fields, and with them the stack selector. */
+  /**
+   * Whether the card reads and shows the stacks of the backend: only a practical challenge being
+   * authored shows them, and a read-only card pays nothing for a catalog it cannot change.
+   */
   protected readonly offersStacks = computed(
-    () => this.type() === 'PRACTICAL' && !this.hidePracticalFields(),
+    () => this.type() === 'PRACTICAL' && !this.hidePracticalFields() && !this.readOnly(),
   );
 
   readonly disabled = input(false);

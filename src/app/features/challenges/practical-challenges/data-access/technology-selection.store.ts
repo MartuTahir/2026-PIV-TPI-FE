@@ -32,6 +32,9 @@ const COMPOSITION_ENDPOINT = '/practical-challenge/technology-catalog/compositio
 /** What the screen shows about the resolver: waiting, failed (retryable) or answered. */
 export type SelectionState = 'idle' | 'loading' | 'error' | 'answered';
 
+/** What the screen shows about the stack catalog: not asked for, waiting, failed or answered. */
+export type StackCatalogState = 'idle' | 'loading' | 'error' | 'ready';
+
 /**
  * The technologies an author picked and the backend's answer for them. The answer is always the
  * backend's: the client never deduces a language, a frontend or an execution function.
@@ -91,13 +94,24 @@ export class TechnologySelectionStore {
     return toWebStacks(this.stacks.hasValue() ? this.stacks.value() : undefined, names);
   });
 
+  /** Whether the stack catalog is waiting, failed or answered, so the screen can say which. */
+  readonly stacksState = computed<StackCatalogState>(() => {
+    if (!this.stacksStarted()) return 'idle';
+    if (this.stacks.error()) return 'error';
+    return this.stacks.hasValue() && !this.stacks.isLoading() ? 'ready' : 'loading';
+  });
+
   /**
    * Id of the stack the author chose, or null. A stack the platform no longer offers names nothing,
-   * so a stale pick never travels to creation.
+   * and neither does a stack whose technology is not picked: a Java stack never travels with a
+   * JavaScript-only selection. A single-file challenge has no backend, so it carries no stack.
    */
   readonly chosenStackId = computed<string | null>(() => {
     const chosen = this.stackChoice();
-    return chosen != null && this.stackOptions().some(stack => stack.id === chosen) ? chosen : null;
+    if (chosen == null || this.singleTechnology()) return null;
+    const stack = this.stackOptions().find(option => option.id === chosen);
+    if (!stack || !this.selection().includes(stack.technologyId)) return null;
+    return chosen;
   });
 
   /**
@@ -144,6 +158,17 @@ export class TechnologySelectionStore {
         this.picked.set(new Set(next));
         this.answer.set(null);
       });
+    });
+
+    // A stack survives only while the technology it backs stays picked. Changing the pick to
+    // another language forgets it instead of hiding it, so bringing the technology back later
+    // never sends a stack the author did not pick again.
+    effect(() => {
+      const chosen = this.stackChoice();
+      if (chosen == null) return;
+      const stack = this.stackOptions().find(option => option.id === chosen);
+      if (!stack || this.selection().includes(stack.technologyId)) return;
+      untracked(() => this.stackChoice.set(null));
     });
   }
 
@@ -289,10 +314,21 @@ export class TechnologySelectionStore {
   /**
    * Starts reading the web stacks the platform offers. Only a screen that shows the stack selector
    * calls it, so an authoring screen that never creates a challenge pays nothing.
+   *
+   * The caller is usually an `effect` that tracks what its screen offers, so the failure is read
+   * untracked: a failed read is not a reason for that effect to run again, and asking again from
+   * inside it would reload, fail and loop.
    */
   openStacks(): void {
     this.stacksStarted.set(true);
-    if (this.stacks.error()) this.stacks.reload();
+    untracked(() => {
+      if (this.stacks.error()) this.stacks.reload();
+    });
+  }
+
+  /** Asks for the stack catalog again after a failed read. */
+  retryStacks(): void {
+    this.stacks.reload();
   }
 
   /**

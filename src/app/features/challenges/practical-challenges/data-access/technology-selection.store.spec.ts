@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -555,19 +556,21 @@ describe('TechnologySelectionStore', () => {
       expect(store.stackOptions()).toEqual([
         {
           id: 'java-spring-boot-h2',
+          technologyId: 'java',
           technology: 'Java',
           framework: 'spring-boot',
           persistence: 'h2',
           available: true,
-          reason: null,
+          reasonCode: null,
         },
         {
           id: 'java-javalin-h2',
+          technologyId: 'java',
           technology: 'Java',
           framework: 'javalin',
           persistence: 'h2',
           available: false,
-          reason: 'The base image is not published',
+          reasonCode: 'The base image is not published',
         },
       ]);
     });
@@ -578,8 +581,17 @@ describe('TechnologySelectionStore', () => {
       expect(store.stackOptions()).toEqual([]);
     });
 
+    /** Picks Java, so the stack of its backend has a technology to back. */
+    async function pickJava(): Promise<void> {
+      store.replace(['java']);
+      await settle();
+      http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+      await settle();
+    }
+
     it('keeps one stack and forgets an id the platform does not offer', async () => {
       await readStacks();
+      await pickJava();
 
       store.chooseStack('java-spring-boot-h2');
       expect(store.chosenStackId()).toBe('java-spring-boot-h2');
@@ -592,6 +604,64 @@ describe('TechnologySelectionStore', () => {
       store.chooseStack('java-spring-boot-h2');
 
       expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('does not ask again on its own when the read fails', async () => {
+      // The card reads the stacks from an effect that tracks the fields it offers, like this one.
+      TestBed.runInInjectionContext(() => {
+        effect(() => {
+          store.openStacks();
+        });
+      });
+      await settle();
+      http.expectOne(STACKS_URL).flush('boom', { status: 500, statusText: 'Server error' });
+      await settle();
+
+      // Reading the failure while the caller's effect tracked it would ask again and fail again.
+      http.expectNone(STACKS_URL);
+      expect(store.stacksState()).toBe('error');
+    });
+
+    it('forgets a stack whose technology is no longer picked', async () => {
+      await readStacks();
+      await pickJava();
+      store.chooseStack('java-spring-boot-h2');
+      expect(store.chosenStackId()).toBe('java-spring-boot-h2');
+
+      store.replace(['javascript']);
+      await settle();
+      expect(store.chosenStackId()).toBeNull();
+      http.expectOne(URL).flush(resolved(['javascript'], { language: 'JAVASCRIPT' }));
+      await settle();
+
+      // The pick is forgotten, not just hidden: picking Java again does not revive a Java stack.
+      await pickJava();
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('names no stack while the challenge takes a single file, which has no backend', async () => {
+      await readStacks();
+      await pickJava();
+      store.chooseStack('java-spring-boot-h2');
+
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+      http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+      await settle();
+
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('reports the read of the stacks as loading, ready or failed', async () => {
+      expect(store.stacksState()).toBe('idle');
+
+      store.openStacks();
+      await settle();
+      expect(store.stacksState()).toBe('loading');
+
+      http.expectOne(STACKS_URL).flush(STACKS);
+      await settle();
+      expect(store.stacksState()).toBe('ready');
     });
   });
 

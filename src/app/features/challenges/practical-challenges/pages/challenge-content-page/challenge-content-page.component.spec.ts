@@ -382,11 +382,12 @@ describe('ChallengeContentPageComponent', () => {
     selection().stackOptions.set([
       {
         id: 'java-spring-boot-h2',
+        technologyId: 'java',
         technology: 'Java',
         framework: 'spring-boot',
         persistence: 'h2',
         available: true,
-        reason: null,
+        reasonCode: null,
       },
     ]);
     fixture.detectChanges();
