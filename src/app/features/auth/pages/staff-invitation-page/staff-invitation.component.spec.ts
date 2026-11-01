@@ -405,6 +405,10 @@ describe('StaffInvitationComponent', () => {
     component.submitRegistration();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Verificá tu correo');
+    const verify = (fixture.nativeElement as HTMLElement).querySelector(
+      '.verify-actions button[type="submit"]',
+    );
+    expect(verify?.classList).toContain('tpi-btn-block');
     expect(api.register).toHaveBeenCalledWith({
       token: 'private-token',
       firstNames: 'Ana',
@@ -525,7 +529,11 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
     expect(api.peek).not.toHaveBeenCalled();
     continueFromLink();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('no es válido o venció');
+    expect(host.querySelector('h1')?.textContent).toContain('No se pudo validar la invitación');
+    expect(host.querySelector('app-error-state [role="alert"]')).not.toBeNull();
+    expect(host.querySelector('app-error-state a')?.getAttribute('href')).toBe('/login');
   });
 
   it('keeps the link step and offers a retry when the network fails on peek', () => {

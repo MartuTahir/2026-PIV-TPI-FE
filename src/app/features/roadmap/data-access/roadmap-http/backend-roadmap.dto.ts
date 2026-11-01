@@ -418,4 +418,6 @@ export interface BackendContentRead {
   studentId: string;
   nodeId: string;
   readAt: string;
+  /** Badges this first reading granted; empty when the node was already read. */
+  awardedBadgeIds?: string[];
 }

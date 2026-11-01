@@ -18,6 +18,7 @@ import { GenericCallout, GenericConfirmModal, GenericPageLoading } from '@2026-p
 
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -41,7 +42,6 @@ import {
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
-import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
 import { QuestionErrors, QuestionField } from '../../data-access/question-editor.models';
 import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
@@ -321,7 +321,14 @@ export class PostEditorPageComponent {
   );
 
   constructor() {
-    bindCohortCrumb();
+    // The route title ends the trail; Comunidad goes in front of it. The feed drawer hosts the
+    // editor on the feed itself, where Comunidad already is the last crumb.
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohortId = this.cohortId();
+      return this.embedded() || !cohortId
+        ? []
+        : [{ label: this.i18n.t('community.title'), path: `/courses/${cohortId}/community` }];
+    }, 'before');
     toObservable(this.tagPrefix)
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(prefix => this.debouncedPrefix.set(prefix));
