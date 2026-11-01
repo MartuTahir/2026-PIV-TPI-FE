@@ -1,3 +1,5 @@
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -79,6 +81,7 @@ function defaultStart(now: Date): string {
 @Component({
   selector: 'app-auction-form',
   imports: [
+    HelpHintComponent,
     AuctionCardComponent,
     GenericButton,
     GenericCallout,
@@ -106,8 +109,10 @@ function defaultStart(now: Date): string {
           @switch (step()) {
             @case (0) {
               <fieldset class="pane" tabindex="-1">
-                <legend class="pane-title">{{ t('typeTitle') }}</legend>
-                <p class="pane-sub">{{ t('typeHint') }}</p>
+                <legend class="pane-title">
+                  <span>{{ t('typeTitle') }}</span>
+                  <app-help-hint [topic]="helpTopics.auctionType" />
+                </legend>
                 <!-- TODO(ui-kit#pending): GenericOptionCards has no disabled option, so the life
                      template is left out instead of shown as "No disponible". -->
                 <generic-option-cards
@@ -126,8 +131,10 @@ function defaultStart(now: Date): string {
             }
             @case (1) {
               <fieldset class="pane" tabindex="-1">
-                <legend class="pane-title">{{ t('infoTitle') }}</legend>
-                <p class="pane-sub">{{ t('infoHint') }}</p>
+                <legend class="pane-title">
+                  <span>{{ t('infoTitle') }}</span>
+                  <app-help-hint [topic]="helpTopics.auctionInfo" />
+                </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
                 <div class="grid">
                   <generic-input
@@ -218,8 +225,11 @@ function defaultStart(now: Date): string {
             }
             @case (2) {
               <fieldset class="pane" tabindex="-1">
-                <legend class="pane-title">{{ t('rulesTitle') }}</legend>
-                <p class="pane-sub">{{ t('rulesHint') }} {{ t('requiredNote') }}</p>
+                <legend class="pane-title">
+                  <span>{{ t('rulesTitle') }}</span>
+                  <app-help-hint [topic]="helpTopics.auctionRules" />
+                </legend>
+                <p class="pane-sub">{{ t('requiredNote') }}</p>
                 <generic-option-cards
                   name="auction-mode"
                   [label]="t('modeLabel')"
@@ -305,8 +315,10 @@ function defaultStart(now: Date): string {
             }
             @default {
               <fieldset class="pane" tabindex="-1">
-                <legend class="pane-title">{{ t('launchTitle') }}</legend>
-                <p class="pane-sub">{{ t('launchHint') }}</p>
+                <legend class="pane-title">
+                  <span>{{ t('launchTitle') }}</span>
+                  <app-help-hint [topic]="helpTopics.auctionLaunch" />
+                </legend>
                 <generic-radio-group
                   name="auction-launch"
                   [label]="t('launchLabel')"
@@ -380,6 +392,7 @@ function defaultStart(now: Date): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionFormComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   protected readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);

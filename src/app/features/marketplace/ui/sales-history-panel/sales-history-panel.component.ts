@@ -16,6 +16,8 @@ import {
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { offerDisplayName, salesNumberFormat } from '../../data-access/sales-summary.format';
 import {
   SalesHistoryPage,
@@ -40,6 +42,7 @@ const SORT_KEYS: Readonly<Record<SalesHistorySort, string>> = {
 @Component({
   selector: 'app-sales-history-panel',
   imports: [
+    HelpHintComponent,
     AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
@@ -53,8 +56,10 @@ const SORT_KEYS: Readonly<Record<SalesHistorySort, string>> = {
   template: `
     <section class="history" aria-labelledby="sales-history-title">
       <div class="section-head">
-        <h3 id="sales-history-title">{{ 'salesSummary.history.title' | t }}</h3>
-        <p class="muted">{{ 'salesSummary.history.hint' | t }}</p>
+        <div class="section-title-row">
+          <h3 id="sales-history-title">{{ 'salesSummary.history.title' | t }}</h3>
+          <app-help-hint [topic]="helpTopics.salesHistory" />
+        </div>
       </div>
 
       <div class="filters">
@@ -156,6 +161,7 @@ const SORT_KEYS: Readonly<Record<SalesHistorySort, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SalesHistoryPanelComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 

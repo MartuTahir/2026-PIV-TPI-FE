@@ -26,6 +26,8 @@ import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { ItemType } from '../../data-access/catalog-manage.models';
 import { publicationState } from '../../data-access/offer-publication';
@@ -78,6 +80,7 @@ function isoDay(date: Date): string {
   selector: 'app-sales-summary-page',
   imports: [
     ErrorStateComponent,
+    HelpHintComponent,
     GenericButton,
     GenericCallout,
     GenericIcon,
@@ -103,8 +106,10 @@ function isoDay(date: Date): string {
 
         <div class="analysis-head">
           <div class="section-head">
-            <h2>{{ 'marketplace.professor.analysis.title' | t }}</h2>
-            <p class="muted">{{ 'marketplace.professor.analysis.subtitle' | t }}</p>
+            <div class="section-title-row">
+              <h2>{{ 'marketplace.professor.analysis.title' | t }}</h2>
+              <app-help-hint [topic]="helpTopics.salesAnalysis" />
+            </div>
           </div>
           <div class="period">
             @if (preset() === 'custom') {
@@ -147,8 +152,10 @@ function isoDay(date: Date): string {
 
         <section class="catalog-stats" aria-labelledby="analysis-catalog">
           <div class="section-head">
-            <h3 id="analysis-catalog">{{ 'marketplace.professor.analysis.catalogTitle' | t }}</h3>
-            <p class="muted">{{ 'marketplace.professor.analysis.catalogHint' | t }}</p>
+            <div class="section-title-row">
+              <h3 id="analysis-catalog">{{ 'marketplace.professor.analysis.catalogTitle' | t }}</h3>
+              <app-help-hint [topic]="helpTopics.salesCatalog" />
+            </div>
           </div>
           @if (catalogFailed()) {
             <generic-callout
@@ -289,6 +296,7 @@ function isoDay(date: Date): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SalesSummaryPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly salesService = inject(SalesSummaryService);
   private readonly permissions = inject(PermissionsService);
   protected readonly i18n = inject(I18nPort);

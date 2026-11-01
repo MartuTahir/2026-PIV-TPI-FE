@@ -39,6 +39,8 @@ import {
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -50,6 +52,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   selector: 'app-publish-goal-page',
   standalone: true,
   imports: [
+    HelpHintComponent,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
@@ -72,10 +75,12 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
               [to]="link(courseId(), 'goals')"
               [label]="'marketplace.professor.goals.backToSection' | t"
             />
-            <generic-title [level]="1">
-              {{ 'marketplace.goals.manage.createTitle' | t }}
-            </generic-title>
-            <p class="subtitle">{{ subtitle() }}</p>
+            <div class="title-with-hint">
+              <generic-title [level]="1">
+                {{ 'marketplace.goals.manage.createTitle' | t }}
+              </generic-title>
+              <app-help-hint [topic]="helpTopics.manageGoals" />
+            </div>
           </header>
         </div>
 
@@ -158,6 +163,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PublishGoalPageComponent implements LeaveConfirmable {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);

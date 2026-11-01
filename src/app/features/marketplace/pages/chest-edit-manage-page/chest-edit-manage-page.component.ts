@@ -19,6 +19,8 @@ import {
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -54,6 +56,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   selector: 'app-chest-edit-manage-page',
   standalone: true,
   imports: [
+    HelpHintComponent,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -71,6 +74,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestEditManagePageComponent implements LeaveConfirmable {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly chestService = inject(ChestManageService);
   private readonly catalogManage = inject(CatalogManageService);

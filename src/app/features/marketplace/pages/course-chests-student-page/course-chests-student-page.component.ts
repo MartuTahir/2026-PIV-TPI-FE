@@ -52,6 +52,8 @@ import {
   ChestSpinRound,
 } from '../../ui/chest-roulette/chest-roulette.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
   SHIELD: 'shield',
@@ -82,6 +84,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
     GenericSkeleton,
     GenericSpinner,
     MarketHeaderComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -94,8 +97,10 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
     <section class="chests-page" [attr.aria-label]="'marketplace.chests.student.title' | t">
       <header class="page-head">
         <div class="head-text">
-          <h2 class="page-title">{{ 'marketplace.chests.student.title' | t }}</h2>
-          <p class="subtitle">{{ 'marketplace.chests.student.subtitle' | t }}</p>
+          <div class="title-with-hint">
+            <h2 class="page-title">{{ 'marketplace.chests.student.title' | t }}</h2>
+            <app-help-hint [topic]="helpTopics.chests" />
+          </div>
         </div>
       </header>
 
@@ -286,6 +291,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseChestsStudentPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly chestsService = inject(ChestStudentService);
   private readonly headerData = inject(MarketHeaderDataService);
   private readonly context = inject(CourseMarketContextService);

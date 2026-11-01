@@ -1,24 +1,32 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 /**
  * Head of the market editor pages (offers, goals, auctions): a way back to the section they
- * hang from, the page title and a subtitle. Presentational; the container decides what to say
- * and where the back link goes (no back link when `backLink` is left out).
+ * hang from, the page title, an optional help button and a subtitle.
  */
 @Component({
   selector: 'app-offer-editor-head',
   standalone: true,
-  imports: [BackLinkComponent],
+  imports: [BackLinkComponent, HelpHintComponent],
   template: `
     <div class="head-block">
       <header>
         @if (backLink(); as link) {
           <app-back-link [to]="link" [label]="backLabel()" />
         }
-        <h1>{{ title() }}</h1>
-        <p class="subtitle">{{ subtitle() }}</p>
+        <div class="title-with-hint">
+          <h1>{{ title() }}</h1>
+          @if (helpTopic(); as topic) {
+            <app-help-hint [topic]="topic" />
+          }
+        </div>
+        @if (!helpTopic() && subtitle()) {
+          <p class="subtitle">{{ subtitle() }}</p>
+        }
       </header>
     </div>
   `,
@@ -27,7 +35,8 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 })
 export class OfferEditorHeadComponent {
   readonly title = input.required<string>();
-  readonly subtitle = input.required<string>();
+  readonly subtitle = input('');
+  readonly helpTopic = input<HelpTopic | null>(null);
   /** Route of the section this editor hangs from. */
   readonly backLink = input<readonly unknown[] | undefined>(undefined);
   /** Names the destination of the back link ("Volver a Tienda"). */

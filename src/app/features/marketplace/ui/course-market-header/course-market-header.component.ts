@@ -5,6 +5,8 @@ import { GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { filter, map } from 'rxjs';
 
 /** A section of the course market, under `/courses/:courseId/market`. */
@@ -31,6 +33,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
     RouterLink,
     CourseSwitcherComponent,
     GenericItemIcon,
+    HelpHintComponent,
     GenericTooltip,
     TPipe,
   ],
@@ -63,6 +66,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
               }
             </a>
           </generic-tooltip>
+          <app-help-hint [topic]="helpTopics.reservedCoins" />
         }
         <!-- Only once the courses are known: an empty list while they load would show the
              name as text and then jump to the dropdown. -->
@@ -96,6 +100,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseMarketHeaderComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   readonly courseId = input.required<string>();
   readonly courseName = input<string | null>(null);
   readonly showInventory = input(true);

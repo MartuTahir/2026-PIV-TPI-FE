@@ -3,10 +3,10 @@
 } @else {
   <app-page
     [title]="'marketplace.chests.manage.createTitle' | t"
-    [subtitle]="'marketplace.chests.manage.createSubtitle' | t"
     [backLink]="link(courseId(), 'chests')"
     [backLabel]="'marketplace.chests.manage.backToSection' | t"
   >
+    <app-help-hint titleAside [topic]="helpTopics.manageChests" />
     @if (errorDetail(); as message) {
       <generic-callout tone="danger" [title]="'marketplace.chests.manage.createFailedTitle' | t">
         <p>{{ message }}</p>

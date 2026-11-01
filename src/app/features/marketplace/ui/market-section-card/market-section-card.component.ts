@@ -22,6 +22,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 let nextId = 0;
 
@@ -37,7 +39,15 @@ const MIN_SCALE = 0.9;
  */
 @Component({
   selector: 'app-market-section-card',
-  imports: [RouterLink, GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, TPipe],
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButtonStyle,
+    GenericCard,
+    GenericIcon,
+    HelpHintComponent,
+    TPipe,
+  ],
   template: `
     <generic-card padding="sm" [style.zoom]="scale()">
       <section
@@ -48,13 +58,20 @@ const MIN_SCALE = 0.9;
         [attr.aria-labelledby]="titleId"
       >
         <header class="heading">
-          <h2 [id]="titleId">{{ heading() }}</h2>
+          <div class="title-row">
+            <h2 [id]="titleId">{{ heading() }}</h2>
+            @if (helpTopic(); as topic) {
+              <app-help-hint [topic]="topic" placement="left" />
+            }
+          </div>
         </header>
         <div #frame class="soon" [class.live]="link()">
           <generic-icon [name]="icon()" [size]="36" />
           <div #text>
             @if (link(); as route) {
-              <p>{{ description() }}</p>
+              @if (!helpTopic() && description()) {
+                <p>{{ description() }}</p>
+              }
               <a
                 genericButton
                 variant="secondary"
@@ -68,7 +85,9 @@ const MIN_SCALE = 0.9;
               <generic-badge tone="gold" appearance="soft" size="md">
                 {{ 'marketplace.dashboard.comingSoon' | t }}
               </generic-badge>
-              <p>{{ description() }}</p>
+              @if (!helpTopic() && description()) {
+                <p>{{ description() }}</p>
+              }
             }
           </div>
         </div>
@@ -86,6 +105,7 @@ export class MarketSectionCardComponent {
   readonly link = input<readonly (string | number)[] | null>(null);
   /** Text of the link, e.g. "Ver metas". */
   readonly linkLabel = input('');
+  readonly helpTopic = input<HelpTopic | null>(null);
 
   protected readonly titleId = `market-section-title-${nextId++}`;
 

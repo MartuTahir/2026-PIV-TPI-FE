@@ -3,10 +3,10 @@
 } @else {
   <app-page
     [title]="'marketplace.chests.manage.editTitle' | t"
-    [subtitle]="'marketplace.chests.manage.editSubtitle' | t"
     [backLink]="link(courseId(), 'chests', chestId())"
     [backLabel]="'marketplace.chests.manage.detail.titleFallback' | t"
   >
+    <app-help-hint titleAside [topic]="helpTopics.manageChests" />
     @if (isConflict()) {
       <generic-callout tone="danger" [title]="'marketplace.chests.manage.form.conflictTitle' | t">
         <p>{{ 'marketplace.chests.manage.form.conflictMessage' | t }}</p>

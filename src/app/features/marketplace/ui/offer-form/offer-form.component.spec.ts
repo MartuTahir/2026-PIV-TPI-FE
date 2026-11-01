@@ -776,7 +776,7 @@ describe('OfferFormComponent', () => {
       ]);
       expect(stepButtons().map(b => b.disabled)).toEqual([false, true, true, true]);
       expect(text()).toContain('Elegí qué vas a vender');
-      expect(text()).toContain('Cada tipo trae su mecánica.');
+      expect(host().querySelector('app-help-hint')).not.toBeNull();
     });
 
     it('renders one radio card per template, named after the template', () => {

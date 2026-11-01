@@ -1,3 +1,5 @@
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -172,6 +174,7 @@ function cardOf(
   selector: 'app-offer-form',
   standalone: true,
   imports: [
+    HelpHintComponent,
     TPipe,
     GenericRadioGroup,
     GenericInput,
@@ -199,8 +202,10 @@ function cardOf(
         @switch (activeStepId()) {
           @case ('template') {
             <fieldset class="offer-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.pickTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.pickSub' | t }}</p>
+              <legend class="pane-title">
+                <span>{{ 'marketplace.offerForm.pickTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerPick" />
+              </legend>
               <app-template-picker
                 [cards]="cards()"
                 [selectedId]="templateId()"
@@ -213,7 +218,8 @@ function cardOf(
           @case ('general') {
             <fieldset class="offer-pane has-aside">
               <legend class="pane-title beside-aside">
-                {{ 'marketplace.offerForm.generalTitle' | t }}
+                <span>{{ 'marketplace.offerForm.generalTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerGeneral" />
               </legend>
               <app-item-icon-picker
                 class="pane-aside"
@@ -225,7 +231,6 @@ function cardOf(
                 (shapeSelect)="iconShape.set($event)"
                 (variantSelect)="iconVariant.set($event)"
               />
-              <p class="pane-sub beside-aside">{{ 'marketplace.offerForm.generalSub' | t }}</p>
               <!-- Always rendered so the notice is announced when it fills in. -->
               <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
@@ -258,8 +263,10 @@ function cardOf(
 
           @case ('pricing') {
             <fieldset class="offer-pane pricing-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.pricingTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.pricingSub' | t }}</p>
+              <legend class="pane-title">
+                <span>{{ 'marketplace.offerForm.pricingTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerPricing" />
+              </legend>
               <div class="tpi-form-grid pricing-grid">
                 <div class="price-field">
                   <generic-input
@@ -298,8 +305,8 @@ function cardOf(
                 <fieldset class="duration-fields tpi-full">
                   <legend class="duration-heading">
                     <span>{{ 'marketplace.offerForm.duration.title' | t }}</span>
+                    <app-help-hint [topic]="helpTopics.offerDuration" />
                   </legend>
-                  <p class="duration-hint">{{ 'marketplace.offerForm.duration.hint' | t }}</p>
                   <div class="duration-row">
                     <div class="duration-grid">
                       @for (unit of durationUnits; track unit) {
@@ -643,6 +650,7 @@ function cardOf(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferFormComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
 
   readonly cohortEndDate = input<string | null>(null);

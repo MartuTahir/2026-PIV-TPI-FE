@@ -37,6 +37,8 @@ import { MarketHeaderDataService } from '../../data-access/market-header-data.se
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 type ScopeFilter = 'ALL' | 'MINE';
 type ModeFilter = 'ALL' | 'VISIBLE' | 'BLIND';
@@ -105,6 +107,7 @@ function writeViewPref(view: ViewMode): void {
     GenericSkeleton,
     GenericViewToggle,
     MarketHeaderComponent,
+    HelpHintComponent,
     StudentAuctionCardComponent,
     TPipe,
   ],
@@ -123,8 +126,10 @@ function writeViewPref(view: ViewMode): void {
     >
       <div class="page-head">
         <div class="head-text">
-          <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
-          <p class="subtitle">{{ 'marketplace.studentAuctions.subtitle' | t }}</p>
+          <div class="title-with-hint">
+            <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
+            <app-help-hint [topic]="helpTopics.auctions" />
+          </div>
         </div>
 
         <div class="head-actions">
@@ -286,6 +291,7 @@ function writeViewPref(view: ViewMode): void {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseAuctionsStudentPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);

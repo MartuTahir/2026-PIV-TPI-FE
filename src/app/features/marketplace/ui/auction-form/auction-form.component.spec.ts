@@ -83,7 +83,7 @@ describe('AuctionFormComponent', () => {
     expect(steps.join(' | ')).toContain('Tipo de ítem');
     expect(steps.join(' | ')).toContain('Apertura');
     expect(text()).toContain('Elegí qué vas a subastar');
-    expect(text()).toContain('Las vidas no se subastan');
+    expect(elementOf(fixture).querySelector('app-help-hint')).not.toBeNull();
   });
 
   it('cancels from the first step and asks for a template before moving on', () => {

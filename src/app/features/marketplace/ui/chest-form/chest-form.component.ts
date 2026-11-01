@@ -1,3 +1,5 @@
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -70,6 +72,7 @@ let nextPrizeId = 1;
   selector: 'app-chest-form',
   standalone: true,
   imports: [
+    HelpHintComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -89,6 +92,7 @@ let nextPrizeId = 1;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestFormComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
 
   readonly courseId = input.required<string>();

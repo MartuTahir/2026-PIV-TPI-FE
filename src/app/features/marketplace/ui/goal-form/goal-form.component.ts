@@ -1,3 +1,5 @@
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -80,6 +82,7 @@ function parseAmount(raw: string): number | undefined {
   selector: 'app-goal-form',
   standalone: true,
   imports: [
+    HelpHintComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -104,7 +107,8 @@ function parseAmount(raw: string): number | undefined {
       <generic-card class="form-section">
         <fieldset class="pane">
           <legend class="pane-title">
-            {{ 'marketplace.goals.manage.form.legend' | t }}
+            <span>{{ 'marketplace.goals.manage.form.legend' | t }}</span>
+            <app-help-hint [topic]="helpTopics.goalInfo" />
           </legend>
 
           <generic-input
@@ -147,7 +151,10 @@ function parseAmount(raw: string): number | undefined {
       <!-- Step 2: Benefit Type & Details -->
       <generic-card class="form-section">
         <fieldset class="pane">
-          <legend class="pane-title">{{ 'marketplace.goals.manage.form.benefitType' | t }}</legend>
+          <legend class="pane-title">
+            <span>{{ 'marketplace.goals.manage.form.benefitType' | t }}</span>
+            <app-help-hint [topic]="helpTopics.goalBenefit" />
+          </legend>
 
           <!-- The kit control has no description input: the wrapper group carries it. -->
           <div
@@ -550,6 +557,7 @@ function parseAmount(raw: string): number | undefined {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalFormComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
 
   readonly courseId = input.required<string>();

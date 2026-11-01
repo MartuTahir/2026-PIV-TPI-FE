@@ -23,6 +23,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
 import { MarketSectionCardComponent } from '../../ui/market-section-card/market-section-card.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 
@@ -116,6 +117,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [description]="'marketplace.dashboard.auctionDescription' | t"
           [link]="marketLink(courseId(), 'auctions')"
           [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
+          [helpTopic]="helpTopics.auctions"
         />
         <app-market-section-card
           icon="users"
@@ -123,11 +125,13 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           [description]="'marketplace.dashboard.communityDescription' | t"
           [link]="marketLink(courseId(), 'goals')"
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
+          [helpTopic]="helpTopics.communityGoals"
         />
         <app-market-section-card
           icon="key"
           [heading]="'marketplace.dashboard.teasers.chest' | t"
           [description]="'marketplace.dashboard.chestsDescription' | t"
+          [helpTopic]="helpTopics.chests"
         />
       </div>
     </section>
@@ -136,6 +140,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketDashboardPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   protected readonly catalog = viewChild(CatalogPageComponent);
   readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);
