@@ -23204,6 +23204,8 @@
     "groupPickBody": "Estás en más de una comisión: elegí con cuál querés ver el recorrido. Tu XP es la misma en todas.",
     "back": "← Mis cursos",
     "backTitle": "Volver a Mis cursos",
+    "backHarbor": "← Muelle",
+    "backHarborTitle": "Volver al muelle",
     "title": "Archipiélago {{ name }}",
     "titleUnknown": "Archipiélago de la materia",
     "hint": "Clic o arrastra en el agua para navegar · Acércate a una isla para seleccionarla",
@@ -29558,7 +29560,8 @@
     "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibración del curso",
     "notificationTriggers": "Disparadores de notificaciones",
-    "chest": "Cofre"
+    "chest": "Cofre",
+    "harbor": "Muelle"
   },
   "surveys": {
     "header": {

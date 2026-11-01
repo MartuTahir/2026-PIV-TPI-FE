@@ -23204,6 +23204,8 @@
     "groupPickBody": "Você está em mais de uma comissão: escolha com qual deseja ver o percurso. Seu XP é o mesmo em todas.",
     "back": "← Meus cursos",
     "backTitle": "Voltar para Meus cursos",
+    "backHarbor": "← Cais",
+    "backHarborTitle": "Voltar ao cais",
     "title": "Arquipélago {{ name }}",
     "titleUnknown": "Arquipélago da disciplina",
     "hint": "Clique ou arraste na água para navegar · Aproxime-se de uma ilha para selecioná-la",
@@ -29691,7 +29693,8 @@
     "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibração do Curso",
     "notificationTriggers": "Gatilhos de notificação",
-    "chest": "Baú"
+    "chest": "Baú",
+    "harbor": "Cais"
   },
   "surveys": {
     "header": {
