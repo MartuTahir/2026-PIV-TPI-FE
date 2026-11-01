@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -11,6 +12,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { PlatformOrganization } from '../../data-access/platform-organizations.models';
+import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
 import { PlatformOrganizationDetailPageComponent } from './platform-organization-detail-page.component';
 
@@ -40,6 +42,8 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   const domainPermission = signal(false);
   const brandPermission = signal(false);
   let updateBranding: ReturnType<typeof vi.fn>;
+  let uploadLogo: ReturnType<typeof vi.fn>;
+  let deleteLogo: ReturnType<typeof vi.fn>;
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   const resource = {
     value: signal<PlatformOrganization | undefined>(activeOrganization),
@@ -47,6 +51,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     hasValue: signal(true),
     isLoading: signal(false),
     reload: vi.fn(),
+    set: vi.fn((value: PlatformOrganization) => resource.value.set(value)),
   };
 
   beforeEach(() => {
@@ -55,12 +60,17 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     resource.hasValue.set(true);
     resource.isLoading.set(false);
     resource.reload.mockClear();
+    resource.set.mockClear();
     toast.success.mockClear();
     toast.error.mockClear();
     suspendPermission.set(true);
     domainPermission.set(false);
     brandPermission.set(false);
     updateBranding = vi.fn((): Observable<void> => of(undefined));
+    uploadLogo = vi.fn((): Observable<PlatformOrganization> =>
+      of({ ...activeOrganization, logoUrl: '/logo/2' }),
+    );
+    deleteLogo = vi.fn((): Observable<void> => of(undefined));
     suspend = vi.fn((): Observable<void> => of(undefined));
     reactivate = vi.fn((): Observable<void> => of(undefined));
     const updateAllowedEmailDomains = vi.fn((): Observable<void> => of(undefined));
@@ -91,6 +101,8 @@ describe('PlatformOrganizationDetailPageComponent', () => {
             reactivate,
             updateAllowedEmailDomains,
             updateBranding,
+            uploadLogo,
+            deleteLogo,
           },
         },
       ],
@@ -267,25 +279,24 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(element.querySelector('app-organization-brand-preview')?.textContent).toContain(
       'Ingeniería UTN',
     );
-    expect(element.querySelector('input[name="logoUrl"]')).toBeNull();
+    expect(element.querySelector('app-organization-logo-picker')).toBeNull();
   });
 
-  it('saves the display name and logo of the organization', () => {
+  it('saves the display name without sending the logo', () => {
     brandPermission.set(true);
     resource.value.set({ ...activeOrganization, primaryColor: '#123456' });
     fixture.detectChanges();
     internals().startEdit();
     fixture.componentInstance.displayName.set(' Ingeniería ');
-    fixture.componentInstance.logoUrl.set('https://cdn.example.com/logo.png');
     fixture.detectChanges();
     internals().save();
     fixture.detectChanges();
 
     expect(updateBranding).toHaveBeenCalledWith('org-1', {
       displayName: 'Ingeniería',
-      logoUrl: 'https://cdn.example.com/logo.png',
       primaryColor: '#123456',
     });
+    expect(updateBranding.mock.calls[0][1]).not.toHaveProperty('logoUrl');
     expect(resource.reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledOnce();
   });
@@ -331,15 +342,131 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(service.updateAllowedEmailDomains).toHaveBeenCalledTimes(2);
   });
 
-  it('does not send an invalid logo URL', () => {
+  function picker(): OrganizationLogoPickerComponent {
+    return fixture.debugElement.query(By.directive(OrganizationLogoPickerComponent))
+      .componentInstance as OrganizationLogoPickerComponent;
+  }
+
+  function pickLogo(file = new File(['x'], 'logo.png', { type: 'image/png' })): void {
+    picker().fileSelected.emit(file);
+    fixture.detectChanges();
+  }
+
+  it('shows the logo picker only while editing the brand', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    expect(root().querySelector('app-organization-logo-picker')).toBeNull();
+
+    internals().startEdit();
+    fixture.detectChanges();
+    expect(root().querySelector('app-organization-logo-picker')).not.toBeNull();
+  });
+
+  it('uploads the picked logo, confirms it and shows the updated organization', () => {
     brandPermission.set(true);
     fixture.detectChanges();
     internals().startEdit();
-    fixture.componentInstance.logoUrl.set('javascript:alert(1)');
-    internals().save();
     fixture.detectChanges();
 
-    expect(updateBranding).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledOnce();
+    pickLogo();
+
+    expect(uploadLogo).toHaveBeenCalledWith('org-1', expect.any(File));
+    expect(resource.set).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: '/logo/2' }));
+    expect(picker().logoUrl()).toBe('/logo/2');
+    expect(toast.success).toHaveBeenCalledWith('El logo quedó actualizado.');
+  });
+
+  it('rejects a wrong file type or size without calling the API', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    pickLogo(new File(['x'], 'logo.svg', { type: 'image/svg+xml' }));
+    expect(uploadLogo).not.toHaveBeenCalled();
+    expect(root().textContent).toContain('JPG, PNG o WebP');
+  });
+
+  it('explains an upload failure and keeps the current logo', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, logoUrl: '/logo/1' });
+    uploadLogo.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    pickLogo();
+
+    expect(root().textContent).toContain('almacenamiento de imágenes no está disponible');
+    expect(picker().logoUrl()).toBe('/logo/1');
+    expect(resource.set).not.toHaveBeenCalled();
+  });
+
+  it('ignores an upload or removal answered after the route changed to another organization', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, logoUrl: '/logo/1' });
+    const upload = new Subject<PlatformOrganization>();
+    const removal = new Subject<void>();
+    uploadLogo.mockReturnValueOnce(upload);
+    deleteLogo.mockReturnValueOnce(removal);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    pickLogo();
+    fixture.componentRef.setInput('organizationId', 'org-2');
+    upload.next({ ...activeOrganization, logoUrl: '/late' });
+    expect(resource.set).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(picker().uploading()).toBe(false);
+
+    fixture.componentRef.setInput('organizationId', 'org-1');
+    fixture.detectChanges();
+    picker().removed.emit();
+    fixture.componentRef.setInput('organizationId', 'org-2');
+    removal.next();
+    expect(resource.set).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late answer after the page was destroyed', () => {
+    brandPermission.set(true);
+    const upload = new Subject<PlatformOrganization>();
+    uploadLogo.mockReturnValueOnce(upload);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    pickLogo();
+    fixture.destroy();
+    upload.next({ ...activeOrganization, logoUrl: '/late' });
+
+    expect(resource.set).not.toHaveBeenCalled();
+  });
+
+  it('tells the person the logo is saved right away while editing', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('El logo se guarda al instante');
+  });
+
+  it('removes the logo and shows the organization without it', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, logoUrl: '/logo/1' });
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    picker().removed.emit();
+    fixture.detectChanges();
+
+    expect(deleteLogo).toHaveBeenCalledWith('org-1');
+    expect(resource.set).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: null }));
+    expect(picker().logoUrl()).toBe('');
+    expect(toast.success).toHaveBeenCalledWith('El logo se quitó.');
   });
 });

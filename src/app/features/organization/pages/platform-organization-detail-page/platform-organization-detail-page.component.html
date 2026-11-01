@@ -126,27 +126,16 @@
                 [steps]="['organization.platform.brand.displayNameHint' | t]"
               />
             </div>
-            <div class="field">
-              <generic-input
-                name="logoUrl"
-                type="url"
-                autocomplete="off"
-                [label]="'organization.platform.brand.logoUrl' | t"
-                [placeholder]="'organization.platform.brand.logoUrlPlaceholder' | t"
-                [disabled]="saving()"
-                [value]="logoUrl()"
-                (valueChange)="updateLogoUrl($event)"
-                [error]="shows('logoUrl') && logoUrlErrorText() ? (logoUrlErrorText() | t) : ''"
-                (focusout)="touch('logoUrl')"
-              />
-              <app-help-hint
-                class="hint"
-                appHelpHintBesideTitle="label"
-                [title]="'organization.platform.brand.logoUrl' | t"
-                [steps]="['organization.platform.brand.logoUrlHint' | t]"
-              />
-            </div>
-            <app-organization-brand-preview [name]="previewName()" [logoUrl]="previewLogoUrl()" />
+            <app-organization-logo-picker
+              [name]="previewName()"
+              [logoUrl]="organizationValue.logoUrl || ''"
+              [uploading]="logoUploading()"
+              [disabled]="saving() || logoRemoving()"
+              [error]="logoError()"
+              (fileSelected)="uploadLogo($event)"
+              (removed)="removeLogo()"
+            />
+            <p class="logo-saved-hint">{{ 'organization.platform.brand.logoSavedHint' | t }}</p>
           } @else {
             <app-organization-brand-preview
               [name]="organizationValue.displayName || organizationValue.name"

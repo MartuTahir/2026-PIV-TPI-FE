@@ -15,15 +15,18 @@
   } @else if (logoEnabled) {
     <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
   }
-  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
-  <generic-breadcrumb
-    [items]="breadcrumb.items()"
-    [showHome]="true"
-    [homeLabel]="'navbar.breadcrumbHome' | t"
-    [navLabel]="'navbar.breadcrumb' | t"
-    (homeClick)="goHome()"
-    (itemClick)="breadcrumb.go($event)"
-  />
+  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. On platform
+       there is no home shortcut, so an empty trail would leave an empty navigation landmark. -->
+  @if (!isPlatform() || breadcrumb.items().length) {
+    <generic-breadcrumb
+      [items]="breadcrumb.items()"
+      [showHome]="!isPlatform()"
+      [homeLabel]="'navbar.breadcrumbHome' | t"
+      [navLabel]="'navbar.breadcrumb' | t"
+      (homeClick)="goHome()"
+      (itemClick)="breadcrumb.go($event)"
+    />
+  }
 
   <div end class="actions">
     @if (hasOrganizationContext()) {

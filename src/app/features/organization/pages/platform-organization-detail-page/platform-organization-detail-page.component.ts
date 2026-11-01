@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
   signal,
   WritableSignal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { concat, Observable, toArray } from 'rxjs';
 
@@ -32,11 +34,10 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { latched } from '../../data-access/latched-permission';
 import { OrganizationBrandPreviewComponent } from '../../ui/organization-brand-preview/organization-brand-preview.component';
+import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
-import {
-  DISPLAY_NAME_MAX_LENGTH,
-  logoUrlProblem,
-} from '../../data-access/organization-branding.models';
+import { DISPLAY_NAME_MAX_LENGTH } from '../../data-access/organization-branding.models';
+import { logoFileProblem, logoUploadErrorKey } from '../../data-access/organization-logo.models';
 import {
   platformOrganizationErrorKind,
   platformOrganizationFieldErrors,
@@ -72,6 +73,7 @@ const DOMAINS_MAX_COUNT = 100;
     HelpHintComponent,
     LocalDateTimePipe,
     OrganizationBrandPreviewComponent,
+    OrganizationLogoPickerComponent,
     PageComponent,
     TPipe,
   ],
@@ -84,6 +86,7 @@ export class PlatformOrganizationDetailPageComponent {
   private readonly organizations = inject(PlatformOrganizationsService);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly organizationId = input<string>();
   /** `?edit=1` opens the screen already in edit mode (from the list's row menu). */
@@ -95,9 +98,12 @@ export class PlatformOrganizationDetailPageComponent {
   readonly allowedDomainDraft = signal('');
   readonly allowedDomainDraftError = signal<string | null>(null);
   readonly brandServerFields = signal<readonly string[]>([]);
+  /** The logo is saved on its own as soon as it is picked, apart from the rest of the form. */
+  readonly logoUploading = signal(false);
+  readonly logoRemoving = signal(false);
+  readonly logoError = signal('');
   protected readonly organization = this.organizations.organization(() => this.organizationId());
   readonly displayName = this.draftOf(organization => organization?.displayName ?? '');
-  readonly logoUrl = this.draftOf(organization => organization?.logoUrl ?? '');
   readonly allowedEmailDomains = this.draftOf(organization => [
     ...(organization?.allowedEmailDomains ?? []),
   ]);
@@ -137,21 +143,10 @@ export class PlatformOrganizationDetailPageComponent {
       ? 'organization.platform.brand.displayNameTooLong'
       : '',
   );
-  protected readonly logoUrlErrorText = computed(() => {
-    const problem = logoUrlProblem(this.logoUrl());
-    if (problem === 'tooLong') return 'organization.platform.brand.logoUrlTooLong';
-    if (problem || this.brandServerFields().includes('logoUrl')) {
-      return 'organization.platform.brand.logoUrlInvalid';
-    }
-    return '';
-  });
   protected readonly previewName = computed(() => {
     const displayName = this.displayName().trim();
     return displayName ? displayName : (this.organization.value()?.name ?? '');
   });
-  protected readonly previewLogoUrl = computed(() =>
-    logoUrlProblem(this.logoUrl()) ? '' : this.logoUrl().trim(),
-  );
   /** The entry error: the one from the last add, or a domain that is not valid while typing. */
   protected readonly domainEntryError = computed(() => {
     const draft = this.allowedDomainDraft().trim();
@@ -166,10 +161,7 @@ export class PlatformOrganizationDetailPageComponent {
   );
   protected readonly brandChanged = computed(() => {
     const organization = this.organization.value();
-    return (
-      this.displayName().trim() !== (organization?.displayName ?? '') ||
-      this.logoUrl().trim() !== (organization?.logoUrl ?? '')
-    );
+    return this.displayName().trim() !== (organization?.displayName ?? '');
   });
   protected readonly domainsChanged = computed(() => {
     const saved = this.organization.value()?.allowedEmailDomains ?? [];
@@ -226,11 +218,11 @@ export class PlatformOrganizationDetailPageComponent {
   protected cancelEdit(): void {
     const organization = this.organization.value();
     this.displayName.set(organization?.displayName ?? '');
-    this.logoUrl.set(organization?.logoUrl ?? '');
     this.allowedEmailDomains.set([...(organization?.allowedEmailDomains ?? [])]);
     this.allowedDomainDraft.set('');
     this.allowedDomainDraftError.set(null);
     this.brandServerFields.set([]);
+    this.logoError.set('');
     this.attempted.set(false);
     this.touchedFields.set([]);
     this.editing.set(false);
@@ -272,9 +264,61 @@ export class PlatformOrganizationDetailPageComponent {
     this.brandServerFields.set([]);
   }
 
-  protected updateLogoUrl(value: string): void {
-    this.logoUrl.set(value);
-    this.brandServerFields.set([]);
+  /** Validates the picked image, then uploads and confirms it; the page shows the response. */
+  protected uploadLogo(file: File): void {
+    const id = this.organizationId();
+    if (!id || this.logoUploading() || this.logoRemoving() || !this.canEditBrand()) return;
+    const problem = logoFileProblem(file);
+    if (problem) {
+      this.logoError.set(
+        problem === 'type'
+          ? 'organization.platform.brand.logoErrorType'
+          : 'organization.platform.brand.logoErrorSize',
+      );
+      return;
+    }
+    this.logoError.set('');
+    this.logoUploading.set(true);
+    this.organizations
+      .uploadLogo(id, file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.logoUploading.set(false);
+          if (this.organizationId() !== id) return;
+          this.organization.set(updated);
+          this.toast.success(this.i18n.t('organization.platform.brand.logoUpdated'));
+        },
+        error: (error: unknown) => {
+          this.logoUploading.set(false);
+          if (this.organizationId() === id) this.logoError.set(logoUploadErrorKey(error));
+        },
+      });
+  }
+
+  protected removeLogo(): void {
+    const id = this.organizationId();
+    const current = this.organization.value();
+    if (!id || !current || this.logoUploading() || this.logoRemoving() || !this.canEditBrand()) {
+      return;
+    }
+    this.logoError.set('');
+    this.logoRemoving.set(true);
+    this.organizations
+      .deleteLogo(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.logoRemoving.set(false);
+          if (this.organizationId() !== id) return;
+          this.organization.set({ ...current, logoUrl: null });
+          this.toast.success(this.i18n.t('organization.platform.brand.logoRemoved'));
+        },
+        error: (error: unknown) => {
+          this.logoRemoving.set(false);
+          if (this.organizationId() === id) this.logoError.set(logoUploadErrorKey(error));
+        },
+      });
   }
 
   protected save(): void {
@@ -287,7 +331,6 @@ export class PlatformOrganizationDetailPageComponent {
       this.allowedDomainDraft().trim() ||
       this.allowedDomainDraftError() ||
       this.displayNameErrorText() ||
-      this.logoUrlErrorText() ||
       this.parsedDomains().invalid.length > 0
     ) {
       this.toast.error(this.i18n.t('organization.platform.detail.fixFields'));
@@ -299,7 +342,6 @@ export class PlatformOrganizationDetailPageComponent {
       requests.push(
         this.organizations.updateBranding(id, {
           displayName: this.displayName().trim() || null,
-          logoUrl: this.logoUrl().trim() || null,
           primaryColor: this.organization.value()?.primaryColor ?? null,
         }),
       );

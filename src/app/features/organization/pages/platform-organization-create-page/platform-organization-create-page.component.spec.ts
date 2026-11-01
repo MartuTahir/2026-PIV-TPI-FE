@@ -1,9 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { GenericInput } from '@2026-p4-fe/ui';
 
@@ -15,6 +16,7 @@ import {
   PlatformOrganization,
 } from '../../data-access/platform-organizations.models';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
+import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { PlatformOrganizationCreatePageComponent } from './platform-organization-create-page.component';
 
 const createdOrganization: PlatformOrganization = {
@@ -37,6 +39,7 @@ const createdOrganization: PlatformOrganization = {
 
 describe('PlatformOrganizationCreatePageComponent', () => {
   let create: ReturnType<typeof vi.fn>;
+  let uploadLogoForCreate: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.spyOn>;
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   let fixture: ComponentFixture<PlatformOrganizationCreatePageComponent>;
@@ -47,13 +50,16 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     create = vi.fn((_: CreatePlatformOrganizationRequest): Observable<PlatformOrganization> =>
       of(createdOrganization),
     );
+    uploadLogoForCreate = vi.fn((_: File): Observable<string> => of('logos/key-1'));
+    URL.createObjectURL = vi.fn(() => 'blob:logo');
+    URL.revokeObjectURL = vi.fn();
     TestBed.configureTestingModule({
       imports: [PlatformOrganizationCreatePageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
-        { provide: PlatformOrganizationsService, useValue: { create } },
+        { provide: PlatformOrganizationsService, useValue: { create, uploadLogoForCreate } },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -336,35 +342,37 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('sends the optional display name and logo and previews them', () => {
+  function picker(): OrganizationLogoPickerComponent {
+    return fixture.debugElement.query(By.directive(OrganizationLogoPickerComponent))
+      .componentInstance as OrganizationLogoPickerComponent;
+  }
+
+  function pickLogo(file = new File(['x'], 'logo.png', { type: 'image/png' })): void {
+    picker().fileSelected.emit(file);
+    fixture.detectChanges();
+  }
+
+  it('sends the optional display name and the key of the uploaded logo, and previews it', () => {
     fillForm();
     fixture.componentInstance.displayName.set(' Ingeniería ');
-    fixture.componentInstance.logoUrl.set(' https://cdn.example.com/logo.png ');
-    fixture.detectChanges();
+    pickLogo();
 
-    const preview = (fixture.nativeElement as HTMLElement).querySelector(
-      'app-organization-brand-preview',
-    );
+    expect(uploadLogoForCreate).toHaveBeenCalled();
+    const preview = root().querySelector('app-organization-brand-preview');
     expect(preview?.textContent).toContain('Ingeniería');
-    expect(preview?.querySelector('img')?.getAttribute('src')).toBe(
-      'https://cdn.example.com/logo.png',
-    );
+    expect(preview?.querySelector('img')?.getAttribute('src')).toBe('blob:logo');
 
     submitForm();
 
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        displayName: 'Ingeniería',
-        logoUrl: 'https://cdn.example.com/logo.png',
-      }),
-    );
+    const request = create.mock.calls[0][0] as CreatePlatformOrganizationRequest;
+    expect(request.displayName).toBe('Ingeniería');
+    expect(request.logoKey).toBe('logos/key-1');
+    expect(request).not.toHaveProperty('logoUrl');
   });
 
   it('omits branding when empty and falls back to the name in the preview', () => {
     fillForm();
-    const preview = (fixture.nativeElement as HTMLElement).querySelector(
-      'app-organization-brand-preview',
-    );
+    const preview = root().querySelector('app-organization-brand-preview');
     expect(preview?.textContent).toContain('Engineering');
     expect(preview?.querySelector('img')).toBeNull();
 
@@ -372,23 +380,77 @@ describe('PlatformOrganizationCreatePageComponent', () => {
 
     const request = create.mock.calls[0][0] as CreatePlatformOrganizationRequest;
     expect(request.displayName).toBeUndefined();
-    expect(request.logoUrl).toBeUndefined();
+    expect(request.logoKey).toBeUndefined();
   });
 
-  it('blocks a non-https logo URL with a field error and does not preview it', () => {
+  it('blocks submit while the logo is uploading', () => {
+    const pending = new Subject<string>();
+    uploadLogoForCreate.mockReturnValueOnce(pending);
     fillForm();
-    fixture.componentInstance.logoUrl.set('http://cdn.example.com/logo.png');
+    pickLogo();
+
+    expect(picker().uploading()).toBe(true);
+    submitForm();
+    expect(create).not.toHaveBeenCalled();
+
+    pending.next('logos/key-2');
+    pending.complete();
     fixture.detectChanges();
     submitForm();
-
-    expect(create).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Ingresá una URL válida que empiece con https://.',
+    expect((create.mock.calls[0][0] as CreatePlatformOrganizationRequest).logoKey).toBe(
+      'logos/key-2',
     );
-    expect((fixture.nativeElement as HTMLElement).querySelector('.organization-logo')).toBeNull();
   });
 
-  it('maps a 400 on logo_url to the logo field', () => {
+  it('rejects a file of the wrong type or size without uploading it', () => {
+    fillForm();
+    pickLogo(new File(['x'], 'logo.svg', { type: 'image/svg+xml' }));
+    expect(uploadLogoForCreate).not.toHaveBeenCalled();
+    expect(root().textContent).toContain('JPG, PNG o WebP');
+
+    const big = new File(['x'], 'logo.png', { type: 'image/png' });
+    Object.defineProperty(big, 'size', { value: 3 * 1024 * 1024 });
+    pickLogo(big);
+    expect(uploadLogoForCreate).not.toHaveBeenCalled();
+    expect(root().textContent).toContain('2 MB');
+  });
+
+  it('explains an upload failure and keeps the form submittable without a logo', () => {
+    uploadLogoForCreate.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    fillForm();
+    pickLogo();
+
+    expect(root().textContent).toContain('almacenamiento de imágenes no está disponible');
+    submitForm();
+    expect((create.mock.calls[0][0] as CreatePlatformOrganizationRequest).logoKey).toBeUndefined();
+  });
+
+  it('ignores an upload that finishes after the page was destroyed', () => {
+    const pending = new Subject<string>();
+    uploadLogoForCreate.mockReturnValueOnce(pending);
+    fillForm();
+    pickLogo();
+    fixture.destroy();
+
+    pending.next('logos/late');
+
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('removing the logo drops the key and the preview', () => {
+    fillForm();
+    pickLogo();
+    picker().removed.emit();
+    fixture.detectChanges();
+
+    expect(root().querySelector('app-organization-brand-preview img')).toBeNull();
+    submitForm();
+    expect((create.mock.calls[0][0] as CreatePlatformOrganizationRequest).logoKey).toBeUndefined();
+  });
+
+  it('maps a 400 on logo_key to the logo error', () => {
     create.mockReturnValueOnce(
       throwError(
         () =>
@@ -400,18 +462,16 @@ describe('PlatformOrganizationCreatePageComponent', () => {
               detail: 'invalid',
               instance: '/api/users/platform/organizations',
               requestId: 'request-2',
-              errors: [{ field: 'logo_url', code: 'VALIDATION_INVALID_FORMAT' }],
+              errors: [{ field: 'logo_key', code: 'VALIDATION_INVALID_FORMAT' }],
             } as never,
             null,
           ),
       ),
     );
     fillForm();
-    fixture.componentInstance.logoUrl.set('https://cdn.example.com/logo.png');
+    pickLogo();
     submitForm();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Ingresá una URL válida que empiece con https://.',
-    );
+    expect(root().textContent).toContain('No pudimos aceptar esa imagen');
   });
 });

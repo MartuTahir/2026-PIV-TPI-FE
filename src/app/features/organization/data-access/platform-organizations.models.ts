@@ -46,13 +46,23 @@ export interface CreatePlatformOrganizationRequest {
   readonly initialAdminEmail: string;
   readonly allowedEmailDomains?: readonly string[];
   readonly displayName?: string;
-  readonly logoUrl?: string;
+  /** Storage key of a logo already uploaded with a presigned url. */
+  readonly logoKey?: string;
 }
 
-/** Request body for PUT /platform/organizations/{id}/branding. Empty values clear the field. */
+/** Presigned upload target returned by users-service for an organization logo PUT. */
+export interface OrganizationLogoUploadUrl {
+  readonly url: string;
+  readonly key: string;
+  readonly expiresAt: string;
+}
+
+/**
+ * Request body for PUT /platform/organizations/{id}/branding. Empty values clear the field.
+ * The logo is not part of it: the field is omitted so the stored logo stays untouched.
+ */
 export interface UpdatePlatformOrganizationBrandingRequest {
   readonly displayName: string | null;
-  readonly logoUrl: string | null;
   readonly primaryColor: string | null;
 }
 

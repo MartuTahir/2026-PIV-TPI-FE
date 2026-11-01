@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import { GenericButton, GenericButtonStyle, GenericCard, GenericInput } from '@2026-p4-fe/ui';
@@ -9,7 +17,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
-import { OrganizationBrandPreviewComponent } from '../../ui/organization-brand-preview/organization-brand-preview.component';
+import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
 import {
   PlatformOrganizationField,
@@ -17,10 +25,8 @@ import {
   platformOrganizationErrorKind,
   platformOrganizationFieldErrors,
 } from '../../data-access/platform-organizations.errors';
-import {
-  DISPLAY_NAME_MAX_LENGTH,
-  logoUrlProblem,
-} from '../../data-access/organization-branding.models';
+import { DISPLAY_NAME_MAX_LENGTH } from '../../data-access/organization-branding.models';
+import { logoFileProblem, logoUploadErrorKey } from '../../data-access/organization-logo.models';
 import {
   normalizeAllowedEmailDomain,
   parseAllowedEmailDomains,
@@ -48,7 +54,7 @@ const DOMAINS_MAX_COUNT = 100;
     GenericInput,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
-    OrganizationBrandPreviewComponent,
+    OrganizationLogoPickerComponent,
     PageComponent,
     RouterLink,
     TPipe,
@@ -62,11 +68,17 @@ export class PlatformOrganizationCreatePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly slug = signal('');
   readonly name = signal('');
   readonly displayName = signal('');
-  readonly logoUrl = signal('');
+  /** Storage key of the logo uploaded for the new organization, sent with the create request. */
+  readonly logoKey = signal<string | null>(null);
+  /** Local object URL of the picked file, so the preview works before the organization exists. */
+  readonly logoPreviewUrl = signal('');
+  readonly logoUploading = signal(false);
+  readonly logoError = signal('');
   readonly initialAdminEmail = signal('');
   readonly allowedDomainDraft = signal('');
   readonly allowedEmailDomains = signal<string[]>([]);
@@ -94,17 +106,10 @@ export class PlatformOrganizationCreatePageComponent {
     }
     return this.serverFieldErrorKey('displayName');
   });
-  protected readonly logoUrlErrorText = computed(() => {
-    const problem = logoUrlProblem(this.logoUrl());
-    if (problem === 'tooLong') return 'organization.platform.brand.logoUrlTooLong';
-    if (problem) return 'organization.platform.brand.logoUrlInvalid';
-    return this.serverFieldErrorKey('logoUrl');
-  });
-  /** Brand preview inputs: only a valid https logo is previewed. */
-  protected readonly previewName = computed(() => this.displayName().trim() || this.name().trim());
-  protected readonly previewLogoUrl = computed(() =>
-    logoUrlProblem(this.logoUrl()) ? '' : this.logoUrl().trim(),
+  protected readonly logoErrorText = computed(
+    () => this.logoError() || this.serverFieldErrorKey('logoKey'),
   );
+  protected readonly previewName = computed(() => this.displayName().trim() || this.name().trim());
   protected readonly emailError = computed(() => {
     const email = this.initialAdminEmail().trim();
     return email ? !EMAIL_PATTERN.test(email) : true;
@@ -162,7 +167,7 @@ export class PlatformOrganizationCreatePageComponent {
       this.name().trim().length > 0 &&
       this.name().trim().length <= NAME_MAX_LENGTH &&
       !this.displayNameErrorText() &&
-      !this.logoUrlErrorText() &&
+      !this.logoUploading() &&
       EMAIL_PATTERN.test(this.initialAdminEmail().trim()) &&
       this.initialAdminEmail().trim().length <= EMAIL_MAX_LENGTH &&
       this.allowedEmailDomains().length <= DOMAINS_MAX_COUNT &&
@@ -174,6 +179,7 @@ export class PlatformOrganizationCreatePageComponent {
   );
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.releasePreview());
     // The parent crumb carries the same name as the list screen it comes from.
     inject(BreadcrumbService).bindPageCrumbs(
       () => [{ label: this.i18n.t('organization.platform.title'), path: '/platform' }],
@@ -208,9 +214,49 @@ export class PlatformOrganizationCreatePageComponent {
     this.clearServerFieldError('displayName');
   }
 
-  protected updateLogoUrl(value: string): void {
-    this.logoUrl.set(value);
-    this.clearServerFieldError('logoUrl');
+  /** Validates the picked image, uploads it and keeps its storage key for the create request. */
+  protected selectLogo(file: File): void {
+    if (this.logoUploading()) return;
+    const problem = logoFileProblem(file);
+    if (problem) {
+      this.logoError.set(
+        problem === 'type'
+          ? 'organization.platform.brand.logoErrorType'
+          : 'organization.platform.brand.logoErrorSize',
+      );
+      return;
+    }
+    this.logoError.set('');
+    this.clearServerFieldError('logoKey');
+    this.logoUploading.set(true);
+    this.organizations
+      .uploadLogoForCreate(file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: key => {
+          this.logoUploading.set(false);
+          this.releasePreview();
+          this.logoKey.set(key);
+          this.logoPreviewUrl.set(URL.createObjectURL(file));
+        },
+        error: (error: unknown) => {
+          this.logoUploading.set(false);
+          this.logoError.set(logoUploadErrorKey(error));
+        },
+      });
+  }
+
+  protected removeLogo(): void {
+    this.releasePreview();
+    this.logoKey.set(null);
+    this.logoError.set('');
+    this.clearServerFieldError('logoKey');
+  }
+
+  private releasePreview(): void {
+    const url = this.logoPreviewUrl();
+    if (url) URL.revokeObjectURL(url);
+    this.logoPreviewUrl.set('');
   }
 
   protected updateInitialAdminEmail(value: string): void {
@@ -255,7 +301,7 @@ export class PlatformOrganizationCreatePageComponent {
     this.submitted.set(true);
     this.serverFieldErrors.set([]);
     if (this.allowedDomainDraft().trim()) this.addAllowedDomain();
-    if (!this.isValid() || this.loading()) return;
+    if (!this.isValid() || this.loading() || this.logoUploading()) return;
 
     const request: CreatePlatformOrganizationRequest = {
       slug: this.normalizedSlug(),
@@ -263,7 +309,7 @@ export class PlatformOrganizationCreatePageComponent {
       initialAdminEmail: this.initialAdminEmail().trim(),
       allowedEmailDomains: this.allowedEmailDomains(),
       ...(this.displayName().trim() && { displayName: this.displayName().trim() }),
-      ...(this.logoUrl().trim() && { logoUrl: this.logoUrl().trim() }),
+      ...(this.logoKey() && { logoKey: this.logoKey() ?? undefined }),
     };
 
     this.loading.set(true);
@@ -306,8 +352,8 @@ export class PlatformOrganizationCreatePageComponent {
           : 'organization.platform.nameTooLong';
       case 'displayName':
         return 'organization.platform.brand.displayNameTooLong';
-      case 'logoUrl':
-        return 'organization.platform.brand.logoUrlInvalid';
+      case 'logoKey':
+        return 'organization.platform.brand.logoErrorInvalid';
       case 'initialAdminEmail':
         return item.code === 'required'
           ? 'organization.platform.required'

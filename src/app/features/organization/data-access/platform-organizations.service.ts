@@ -2,18 +2,21 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable } from 'rxjs';
+import { Observable, from, map, switchMap } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
-import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
+import { putFileToPresignedUrl } from '../../../core/http/presigned-upload';
 import {
   CreatePlatformOrganizationRequest,
+  OrganizationLogoUploadUrl,
   PlatformOrganization,
   PlatformOrganizationPage,
   PlatformOrganizationsQuery,
   UpdatePlatformOrganizationBrandingRequest,
 } from './platform-organizations.models';
 import { UpdateOrganizationEmailDomainsRequest } from './organization-domains.models';
+import { downscaleLogo } from './organization-logo.models';
 import { readAllItems } from './read-all-items';
 
 /** Rows asked per request when the whole directory is read. */
@@ -90,6 +93,45 @@ export class PlatformOrganizationsService {
     return this.http.put<void, UpdatePlatformOrganizationBrandingRequest>(
       API.platformOrganizationBranding(id),
       body,
+    );
+  }
+
+  /** Step 1 of a logo upload: asks users-service for a presigned PUT url. The form shows the error. */
+  requestLogoUpload(file: File): Observable<OrganizationLogoUploadUrl> {
+    return this.http.post<OrganizationLogoUploadUrl>(
+      API.platformOrganizationLogoUploadUrl,
+      { contentType: file.type, size: file.size },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /** Step 3: tells users-service the object is uploaded; it replaces the previous logo. */
+  confirmLogo(id: string, key: string): Observable<PlatformOrganization> {
+    return this.http.put<PlatformOrganization>(
+      API.platformOrganizationLogo(id),
+      { key },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /** Removes the stored logo; the organization falls back to its initials. */
+  deleteLogo(id: string): Observable<void> {
+    return this.http.delete<void>(API.platformOrganizationLogo(id), { context: skipErrorToast() });
+  }
+
+  /** Existing organization: presign, PUT the bytes, confirm; emits the updated organization. */
+  uploadLogo(id: string, file: File): Observable<PlatformOrganization> {
+    return this.uploadLogoForCreate(file).pipe(switchMap(key => this.confirmLogo(id, key)));
+  }
+
+  /** New organization: shrink, presign and PUT the bytes; emits the key the create request carries. */
+  uploadLogoForCreate(file: File): Observable<string> {
+    return from(downscaleLogo(file)).pipe(
+      switchMap(small =>
+        this.requestLogoUpload(small).pipe(
+          switchMap(({ url, key }) => putFileToPresignedUrl(url, small).pipe(map(() => key))),
+        ),
+      ),
     );
   }
 }
