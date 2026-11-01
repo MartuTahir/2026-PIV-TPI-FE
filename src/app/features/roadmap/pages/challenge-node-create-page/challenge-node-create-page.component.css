@@ -341,6 +341,146 @@ app-challenge-node-create-page .cn-grid-even {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* «Contenido», practical: how it is built (wider, the technologies) and generating it beside,
+   both as tall as the step, as the cards of the steps before. */
+app-challenge-node-create-page .cn-grid-practical {
+  flex: 1;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+}
+
+@media (width <= 64rem) {
+  app-challenge-node-create-page .cn-grid-practical {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* How it is built: the modality and what it means, then the technologies by row. The card's
+   reset of the editor root keeps `.create-page` for the field styles only. */
+app-challenge-node-create-page .create-page.cn-cards.cn-practical-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Once generated, the setup stays in place, dimmed: the challenge keeps what it was created with. */
+app-challenge-node-create-page .cn-practical-setup[inert] {
+  opacity: 0.6;
+}
+
+/* The modality select at a field's width, and what it asks of the teacher beside it. */
+app-challenge-node-create-page .cn-modality-row {
+  display: grid;
+  grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+app-challenge-node-create-page .cn-field-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--tpi-text-secondary);
+}
+
+@media (width <= 40rem) {
+  app-challenge-node-create-page .cn-modality-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The state of the pick at the end of the technologies label. */
+app-challenge-node-create-page .lbl.cn-tech-head {
+  align-self: stretch;
+}
+
+app-challenge-node-create-page .cn-tech-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
+/* One row per technology in a framed list: the pick, what it runs as, and what it is for, in
+   three columns of the same width on every row so the checkboxes, badges and texts line up. */
+app-challenge-node-create-page .cn-tech-rows {
+  display: grid;
+  border: 1px solid var(--tpi-border);
+  border-radius: 8px;
+}
+
+app-challenge-node-create-page .cn-tech-row {
+  display: grid;
+  grid-template-columns: 8.5rem 10.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-4);
+}
+
+app-challenge-node-create-page .cn-tech-row + .cn-tech-row {
+  border-top: 1px solid var(--tpi-border);
+}
+
+app-challenge-node-create-page .cn-tech-kind {
+  display: flex;
+  align-items: center;
+}
+
+app-challenge-node-create-page .cn-tech-description {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--tpi-text-secondary);
+}
+
+@media (width <= 40rem) {
+  app-challenge-node-create-page .cn-tech-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+
+  app-challenge-node-create-page .cn-tech-description {
+    grid-column: 1 / -1;
+  }
+}
+
+app-challenge-node-create-page .cn-tech-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The catalog notice only takes room when it has something to say. */
+app-challenge-node-create-page .cn-catalog-notice:not(:has(*)) {
+  display: none;
+}
+
+/* Generating: its state and, at the end, the action. */
+app-challenge-node-create-page .cn-generate {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+app-challenge-node-create-page .cn-generate-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--tpi-danger);
+}
+
+/* The card's action at its end, on the right as every action of the page. */
+app-challenge-node-create-page .cn-generate-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
 /* Review: the badge, then the challenge's settings (wider: its four figures) and the node's,
    each wide enough for its data list to pair its values in two columns. */
 app-challenge-node-create-page .cn-grid.cn-grid-review {

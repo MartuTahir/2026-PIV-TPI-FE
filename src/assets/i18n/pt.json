@@ -20284,7 +20284,9 @@
     "repositoryFailedBody": "Tente novamente a criação para poder montar o conteúdo do desafio.",
     "repositoryFailedFinal": "Esta criação não pode ser repetida daqui: consulte o suporte.",
     "statementRequired": "Escreva o enunciado antes de salvar: é a primeira coisa que o aluno lê.",
-    "comingSoon": "(em breve)"
+    "comingSoon": "(em breve)",
+    "backToContent": "Voltar a «Conteúdo»",
+    "saveAndReturnToContent": "Salvar e voltar a «Conteúdo»"
   },
   "arcadeWalkway": {
     "true": "Verdadeiro",
@@ -24867,7 +24869,9 @@
     "exitChallenges": "Voltar aos desafios",
     "exitChallengesHint": "Fecha a edição e volta à lista de desafios. Se houver alterações não salvas, pergunta antes.",
     "saveConflict": "O template mudou no repositório desde que você o abriu. Combinamos suas alterações com a versão atual: revise-as e salve novamente.",
-    "saveRefsUnavailable": "Não foi possível ler a versão atual do template. Não salvamos para não sobrescrever alterações. Recarregue a página e tente novamente."
+    "saveRefsUnavailable": "Não foi possível ler a versão atual do template. Não salvamos para não sobrescrever alterações. Recarregue a página e tente novamente.",
+    "exitContent": "Voltar a «Conteúdo»",
+    "exitContentHint": "Fecha o editor e volta à etapa «Conteúdo» do novo desafio. Com alterações não salvas, pergunta antes."
   },
   "sokoban": {
     "routeTitle": "Repositório — Blocos de Código",
@@ -31590,13 +31594,15 @@
         "configured": "Configurado · {{ count }} perguntas · {{ total }} pts",
         "invalid": "Sem terminar: revise os pontos das perguntas",
         "empty": "Sem configurar: ainda não tem perguntas",
-        "practicalEditor": "Montado no editor prático ao salvar",
-        "later": "Sem configurar: montado mais tarde"
-      }
+        "later": "Sem configurar: montado mais tarde",
+        "generated": "Gerado no editor prático",
+        "notGenerated": "Ainda não gerado"
+      },
+      "modality": "Modalidade",
+      "technologies": "Tecnologias"
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",
-      "createPractical": "Salvar e montar o enunciado",
       "back": "Voltar",
       "save": "Salvar"
     },
@@ -31606,7 +31612,8 @@
       "unitMissing": "Esta seção ainda não está no percurso do curso. Volte ao conteúdo do curso e tente de novo.",
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
       "hideFailed": "O desafio e seu nó foram salvos, mas não conseguimos ocultar o nó. Toque em «Tentar de novo»: nada é criado de novo.",
-      "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo."
+      "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
+      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo ou deixe o conteúdo para depois."
     },
     "toast": {
       "added": "«{{ name }}» foi adicionado à seção."
@@ -31627,12 +31634,52 @@
       "now": "Montar agora",
       "later": "Mais tarde",
       "quizHint": "Adicione perguntas do banco ou crie novas; os pontos têm que chegar ao total.",
-      "practicalHint": "O enunciado prático é montado no seu editor, que abre ao salvar.",
+      "practicalHint": "Escolha a modalidade e as tecnologias e gere o desafio no editor.",
       "laterHint": "O desafio fica em rascunho e seu nó oculto até montar o conteúdo.",
-      "practicalTitle": "O enunciado é montado no editor prático",
-      "practicalDescription": "Ao salvar, o desafio é criado e seu editor abre para montar o enunciado e os testes.",
       "laterTitle": "O conteúdo fica para mais tarde",
-      "laterDescription": "Monte depois pelo conteúdo do curso, editando o desafio deste nó."
-    }
+      "laterDescription": "Monte depois pelo conteúdo do curso, editando o desafio deste nó.",
+      "practical": {
+        "setupTitle": "Como é montado",
+        "generateTitle": "Gerar o desafio",
+        "generateDescription": "Você o monta no editor e volta a esta etapa.",
+        "generate": "Gerar desafio",
+        "openEditor": "Abrir o editor",
+        "checking": "Verificando o desafio…",
+        "readyTitle": "O desafio foi gerado com sucesso",
+        "readyBody": "O repositório está pronto. Siga para a revisão ou abra o editor para alterá-lo.",
+        "provisioningTitle": "O repositório ainda está sendo criado",
+        "provisioningBody": "Pode levar alguns segundos. Verifique de novo em um momento.",
+        "checkAgain": "Verificar de novo",
+        "failedTitle": "Não foi possível gerar o repositório",
+        "failedBody": "Abra o editor para tentar de novo ou deixe o conteúdo para depois.",
+        "required": "Gere o desafio ou escolha «Depois» para continuar.",
+        "missing": "Falta escolher",
+        "resolved": "Combinação verificada",
+        "runs": "Como é executado",
+        "runsPending": "Confirmado ao verificar as tecnologias",
+        "starts": "Fica",
+        "startsDraft": "Em rascunho, com o nó oculto",
+        "modalities": {
+          "ALGORITHMS_WITH_AUTOMATIC_TESTS": "O aluno escreve a solução e os testes ocultos a corrigem.",
+          "BUG_FIXING": "O código traz um bug: o aluno o corrige até os testes passarem.",
+          "REFACTORING": "O código funciona: o aluno melhora sua qualidade sem mudar o que ele faz.",
+          "ARCHITECTURE_AND_MICROSERVICES_MODELING": "O aluno projeta e monta serviços que se comunicam entre si.",
+          "BUG_HUNTING": "O aluno lê um arquivo e marca onde está o erro.",
+          "CODE_COMPLETION": "O aluno completa as lacunas que você deixa no código.",
+          "SQL_QUERY": "O aluno escreve uma consulta que roda contra os dados que você carregar."
+        },
+        "queryTitle": "Consulta SQL",
+        "technologies": {
+          "java": "Linguagem do servidor: o aluno programa e os testes o corrigem.",
+          "javascript": "Roda no servidor (Node) ou no navegador: escolha como.",
+          "typescript": "JavaScript com tipos, para a interface web.",
+          "csharp": "Linguagem de servidor do .NET; escolhida sozinha.",
+          "angular": "Interface web em TypeScript; precisa de um backend que a sirva.",
+          "h2": "Banco de dados em memória para uma aplicação Java.",
+          "sql-query": "Desafio de consulta: escolhido sozinho, muda a modalidade para «Consulta SQL»."
+        }
+      }
+    },
+    "lockedHint": "O desafio já foi criado como rascunho para gerar seu conteúdo: seus dados e regras são alterados na edição dele."
   }
 }

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { DefaultUrlSerializer, Router, type UrlTree } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,8 +14,15 @@ import { provideFakeAuthoringParameters } from '../../../challenges/data-access/
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
-import { provideFakeLanguageCatalog } from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
-import { provideFakeTechnologySelection } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
+import {
+  provideFakeLanguageCatalog,
+  publishingOption,
+} from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
+import { JAVA_LANGUAGE } from '../../../challenges/practical-challenges/data-access/language-registry';
+import {
+  type FakeTechnologySelectionStore,
+  provideFakeTechnologySelection,
+} from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
 import { CREATED_CHALLENGE_STATE_KEY } from '../../../challenges/utils/challenge-authoring-context.util';
 import type {
@@ -35,6 +42,8 @@ const COHORT_ID = '865d70ba-e2e5-44d0-9f13-95e1bc70c65a';
 const SECTION_ID = 'bee7aff8-0a62-4b01-bea1-f29f7a188376';
 const UNIT_ID = 'unit-1';
 const RETURN_URL = `/courses/${COHORT_ID}/general`;
+/** Session key of the page draft for this course and unit. */
+const DRAFT_KEY = `challenge-node-create:${COHORT_ID}:${UNIT_ID}`;
 
 const CREATED: Challenge = {
   id: 'challenge-1',
@@ -119,6 +128,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
   >;
   const navigate = vi.fn<Router['navigate']>();
   const navigateByUrl = vi.fn<Router['navigateByUrl']>();
+  const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
+  const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
+  const urls = new DefaultUrlSerializer();
   const success = vi.fn();
 
   beforeEach(async () => {
@@ -126,7 +138,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
     createChallenge = vi.fn(() => of(CREATED));
     navigate.mockReset().mockResolvedValue(true);
     navigateByUrl.mockReset().mockResolvedValue(true);
+    ensureFromMotor.mockClear();
+    provisioningStatus.mockClear();
     success.mockReset();
+    sessionStorage.clear();
 
     TestBed.overrideComponent(ChallengeNodeCreatePageComponent, {
       set: {
@@ -142,20 +157,30 @@ describe('ChallengeNodeCreatePageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeLanguageCatalog(),
+        // Java, publishing the modality a practical challenge of the page is generated in.
+        provideFakeLanguageCatalog([JAVA_LANGUAGE], {
+          options: [
+            publishingOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name, [
+              'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+            ]),
+          ],
+        }),
         provideFakeAuthoringParameters(),
         provideSpanishI18n(),
         { provide: RoadmapStore, useValue: store },
         { provide: ChallengePoolStore, useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn() } },
         { provide: ChallengesService, useValue: { createChallenge } },
-        { provide: ChallengeAuthoringService, useValue: { ensureFromMotor: vi.fn() } },
+        { provide: ChallengeAuthoringService, useValue: { ensureFromMotor, provisioningStatus } },
         {
           provide: TeachingOptionsService,
           useValue: {
             enabled: signal(true),
             loading: signal(false),
             error: signal(undefined),
-            options: signal({ courses: [], cohorts: [] }),
+            options: signal({
+              courses: [],
+              cohorts: [{ value: COHORT_ID, label: 'Programación', courseId: 'course-1' }],
+            }),
             load: vi.fn(),
           },
         },
@@ -184,7 +209,16 @@ describe('ChallengeNodeCreatePageComponent', () => {
           provide: RegionalFormatService,
           useValue: { dateTime: (value: string): string => value },
         },
-        { provide: Router, useValue: { navigate, navigateByUrl } },
+        {
+          provide: Router,
+          useValue: {
+            navigate,
+            navigateByUrl,
+            url: `/courses/${COHORT_ID}/general/challenge/new?nodeUnitId=${UNIT_ID}`,
+            parseUrl: (url: string): UrlTree => urls.parse(url),
+            serializeUrl: (tree: UrlTree): string => urls.serialize(tree),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -226,6 +260,105 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('challenge');
     expect(page.titleError()).not.toBe('');
+  });
+
+  /** Fills the challenge step with a practical challenge and walks to «Contenido». */
+  function reachPracticalContent(): void {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    for (let step = 0; step < 3; step++) page.next();
+    expect(page.step()).toBe('content');
+  }
+
+  it('asks the practical modality and technologies in «Contenido», not on the first step', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    (page.form.selection as unknown as FakeTechnologySelectionStore).state.set('loading');
+
+    page.next();
+
+    expect(page.step()).toBe('rules');
+  });
+
+  it('does not go on from «Contenido» with a practical challenge written now and not generated', () => {
+    reachPracticalContent();
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentError()).not.toBe('');
+
+    page.setContentTiming('later');
+    page.next();
+    expect(page.step()).toBe('review');
+  });
+
+  it('generates the practical challenge: saves it, prepares its workspace and opens its editor', async () => {
+    reachPracticalContent();
+    // The Motor answers with the practical challenge it created.
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+
+    page.generatePractical();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    const [commands, extras] = navigate.mock.calls[0] ?? [];
+    expect(commands).toEqual(['/challenges', 'practical', 'edit', CREATED.id]);
+    const query = extras?.queryParams as Record<string, string>;
+    expect(query['returnTo']).toBe('content');
+    expect(query['returnUrl']).toContain('resume=content');
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Parcial"');
+  });
+
+  it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
+    sessionStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        title: 'Parcial',
+        description: '',
+        descriptionMode: 'rich',
+        type: 'PRACTICAL',
+        difficulty: 'MEDIUM',
+        retries: '0',
+        approvalThreshold: '60',
+        settings: page.form.settings(),
+        practicalType: page.form.practicalType(),
+        aiEvaluator: false,
+        technologies: ['java'],
+        executionFunction: null,
+        iconKey: page.iconKey(),
+        hasWindow: false,
+        availableFrom: page.availableFrom(),
+        availableUntil: page.availableUntil(),
+        isMandatory: true,
+        publishVisible: true,
+        livesMode: 'STANDARD',
+        livesAmount: 1,
+        prerequisiteIds: [],
+        prerequisiteMode: 'AND',
+        lastItemEffects: [],
+        reached: 3,
+        progress: {
+          challenge: { ...CREATED, type: 'PRACTICAL' },
+          practicalReady: true,
+          nodeId: null,
+          nodeHidden: false,
+          contentSaved: false,
+        },
+      }),
+    );
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.step()).toBe('content');
+    expect(page.form.title()).toBe('Parcial');
+    expect(page.challengeLocked()).toBe(true);
+    expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
   });
 
   it('refuses a node name longer than the roadmap accepts', () => {
@@ -438,6 +571,36 @@ describe('ChallengeNodeCreatePageComponent', () => {
     await settle();
 
     expect(createChallenge.mock.calls[0][0].settings).toMatchObject({ xp: 800 });
+  });
+
+  it('gives by default the XP the course configured for the difficulty (PAR-01), read only', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    http
+      .match(request => request.url.endsWith(`/course-cohorts/${COHORT_ID}/configuration`))
+      .forEach(request =>
+        request.flush({
+          courseCohortId: COHORT_ID,
+          revision: 1,
+          parameters: { 'PAR-01': { value: { easy: 120, medium: 300, hard: 600 } } },
+        }),
+      );
+    await settle();
+    TestBed.tick();
+    fillTheoretical();
+    page.form.difficulty.set('MEDIUM');
+
+    expect(page.defaultXp()).toBe(300);
+    reachReview();
+    page.submit();
+    await settle();
+
+    expect(createChallenge.mock.calls[0][0].settings).toMatchObject({
+      xp: 300,
+      xpSemantics: 'FLAT',
+    });
+    // Only read: nothing is written to the course's parameters.
+    expect(http.match(request => request.method !== 'GET')).toEqual([]);
   });
 
   it('keeps the challenges and the units of the rule apart, and «none» empties only its select', () => {

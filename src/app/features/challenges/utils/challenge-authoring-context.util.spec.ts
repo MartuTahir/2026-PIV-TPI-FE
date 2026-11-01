@@ -65,6 +65,20 @@ describe('readChallengeAuthoringContext', () => {
     expect(readChallengeAuthoringContext(convertToParamMap({ nodeUnitId: '../x?y' }))).toEqual({});
   });
 
+  it('reads the «Contenido» step waiting on the return page, only with a way back', () => {
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ returnTo: 'content', returnUrl: '/courses/12/general' }),
+      ),
+    ).toEqual({ returnTo: 'content', returnUrl: '/courses/12/general' });
+    expect(readChallengeAuthoringContext(convertToParamMap({ returnTo: 'content' }))).toEqual({});
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ returnTo: 'review', returnUrl: '/courses/12/general' }),
+      ),
+    ).toEqual({ returnUrl: '/courses/12/general' });
+  });
+
   it('never returns the modality, which travels outside this context', () => {
     const context = readChallengeAuthoringContext(
       convertToParamMap({ origin: 'course', type: 'THEORETICAL' }),

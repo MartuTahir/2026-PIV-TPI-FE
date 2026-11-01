@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -11,6 +12,7 @@ import {
   effect,
   inject,
   input,
+  type OnInit,
   signal,
   untracked,
   viewChild,
@@ -38,7 +40,11 @@ import {
   type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
+  GenericRadioGroup,
+  type GenericRadioOption,
+  GenericSpinner,
   GenericStatusIcon,
+  type GenericStatusTone,
   type GenericStep,
   GenericSwitch,
   GenericBadge,
@@ -81,12 +87,23 @@ import {
 import { AuthoringParametersService } from '../../../challenges/data-access/authoring-parameters.service';
 import type {
   Challenge,
+  ChallengeDifficulty,
+  ChallengeType,
   CreateChallengeRequest,
 } from '../../../challenges/types/challenge-response';
 import {
   CHALLENGE_ITEM_EFFECTS,
+  type ChallengeSettings,
   type SettingsContext,
 } from '../../../challenges/types/challenge-settings';
+import {
+  EXECUTION_FUNCTION_QUESTION,
+  type ExecutionFunction,
+  type TechnologyKind,
+} from '../../../challenges/practical-challenges/data-access/technology-selection.models';
+import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
+import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
@@ -97,9 +114,11 @@ import {
 } from '../../../challenges/utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../../challenges/utils/challenge-authoring-destination.util';
 import { htmlToPlain } from '../../../challenges/utils/challenge-html.util';
+import { baseXpFor } from '../../../challenges/utils/challenge-authoring.util';
 import { courseAiPermission } from '../../../challenges/utils/course-ai-permission';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
   CatalogManageService,
   mapOffer,
@@ -152,10 +171,74 @@ const EXISTING_SKIPS: readonly ChallengeNodeStep[] = ['rules', 'content'];
 type ContentTiming = 'now' | 'later';
 
 /**
- * Where the content stands, for the review: written and valid, started but with something to fix,
- * left empty, written in the practical editor after saving, or left for later.
+ * Where the content stands, for the review: a quiz written and valid, started but with something to
+ * fix, or left empty; a practical challenge generated in its editor or not yet; or left for later.
  */
-type ContentState = 'configured' | 'invalid' | 'empty' | 'practicalEditor' | 'later';
+type ContentState = 'configured' | 'invalid' | 'empty' | 'generated' | 'notGenerated' | 'later';
+
+/**
+ * The practical challenge of «Contenido»: not generated yet, its repository being checked after
+ * the editor handed it back, ready, still being created, or failed.
+ */
+type PracticalGeneration = 'idle' | 'checking' | 'ready' | 'provisioning' | 'failed';
+
+/**
+ * Everything the page holds, kept in the browser session while the teacher generates the practical
+ * challenge in its editor, so «Contenido» opens again as it was left when the editor hands it back.
+ */
+interface PageDraft {
+  readonly title: string;
+  readonly description: string;
+  readonly descriptionMode: 'rich' | 'manual';
+  readonly type: ChallengeType;
+  readonly difficulty: ChallengeDifficulty;
+  readonly retries: string;
+  readonly approvalThreshold: string;
+  readonly settings: ChallengeSettings;
+  readonly practicalType: string;
+  readonly aiEvaluator: boolean;
+  readonly technologies: readonly string[];
+  readonly executionFunction: ExecutionFunction | null;
+  readonly iconKey: IconKey;
+  readonly hasWindow: boolean;
+  readonly availableFrom: string;
+  readonly availableUntil: string;
+  readonly isMandatory: boolean;
+  readonly publishVisible: boolean;
+  readonly livesMode: LivesMode;
+  readonly livesAmount: number;
+  readonly prerequisiteIds: readonly string[];
+  readonly prerequisiteMode: PrerequisiteMode;
+  readonly lastItemEffects: readonly string[];
+  readonly reached: number;
+  readonly progress: Progress;
+}
+
+/** Query value the editor hands back with, so the page reopens «Contenido» from its draft. */
+const RESUME_CONTENT = 'content';
+
+/** Order of the technologies in «Contenido»: what runs on the server first, then the browser. */
+const TECHNOLOGY_KIND_ORDER: readonly TechnologyKind[] = [
+  'backend',
+  'frontend',
+  'dual',
+  'persistence',
+  'neutral',
+];
+
+/** One technology as «Contenido» lists it: the pick, what it runs as and what it is for. */
+interface TechnologyRow {
+  readonly value: string;
+  readonly label: string;
+  readonly kind: TechnologyKind;
+  /** Backend, frontend…; JavaScript shows its backend or frontend choice instead. */
+  readonly kindLabel: string;
+  readonly description: string;
+  readonly picked: boolean;
+  readonly disabled: boolean;
+  /** The option alone, as the kit radio group takes it (a mutable list). */
+  readonly radio: GenericRadioOption[];
+}
 
 /** Where the challenge comes from: written here, or one the teacher already has. */
 type ChallengeSource = 'new' | 'existing';
@@ -249,6 +332,7 @@ const NOTHING_SAVED: Progress = {
     GenericSectionCard,
     GenericSegmented,
     GenericSelect,
+    GenericSpinner,
     GenericStatusIcon,
     GenericSwitch,
     GenericBadge,
@@ -256,13 +340,18 @@ const NOTHING_SAVED: Progress = {
     GenericDataValue,
     GenericItemIcon,
     GenericStat,
+    FieldHelpComponent,
+    GenericRadioGroup,
+    HelpHintComponent,
     Icon3dComponent,
+    LanguageCatalogNoticeComponent,
     PageComponent,
     MultiSelectDropdownComponent,
+    NgTemplateOutlet,
     SearchableSelectComponent,
     TPipe,
   ],
-  // The definition card and the shared form read the technologies picked for a practical challenge.
+  // The shared form and «Contenido» read the technologies picked for a practical challenge.
   providers: [TechnologySelectionStore],
   templateUrl: './challenge-node-create-page.component.html',
   // The challenge cards are styled by the challenge editor's sheets (unencapsulated, under
@@ -285,7 +374,7 @@ const NOTHING_SAVED: Progress = {
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
+export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnInit {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -309,6 +398,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   readonly nodeUnitId = input<string>();
   /** Query `returnUrl`: the course page the teacher came from. */
   readonly returnUrl = input<string>();
+  /** Query `resume`: the practical editor handed the challenge back; «Contenido» opens from the draft. */
+  readonly resume = input<string>();
 
   /** The challenge's definition and rules: the same values and validation as the challenge editor. */
   readonly form = createChallengeDraftForm();
@@ -436,13 +527,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       ? this.i18n.t('challengeNodeCreate.existing.required')
       : '';
   });
+  /** The practical modality and technologies are asked in «Contenido», where the challenge is generated. */
   readonly challengeStepValid = computed(() =>
     this.source() === 'existing'
       ? !!this.existing()
-      : this.form.definitionValid() &&
-        !this.nodeNameError() &&
-        (this.form.type() !== 'PRACTICAL' || this.form.practicalChoiceValid()),
+      : this.form.definitionValid() && !this.nodeNameError(),
   );
+  /**
+   * The challenge already exists in the Motor (it was created to generate its practical content):
+   * its definition and rules are kept as created, out of reach on their steps.
+   */
+  readonly challengeLocked = computed(() => !!this.progress().challenge);
 
   // ---- AI of the course: read fresh, the teaching list is not trusted for it.
   private readonly aiCohortResource = inject(HttpGenericService).resource<CourseCohortDetail>(
@@ -470,8 +565,31 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     return Array.from({ length: ceiling + 1 }, (_, retries) => retries);
   });
   readonly timeLimitMax = TIME_LIMIT_MAX;
-  /** XP the course gives for the chosen difficulty when the field is left empty. */
-  readonly defaultXp = computed(() => XP_BY_DIFFICULTY[this.form.difficulty()]);
+  /**
+   * The course's own parameters (Courses `configuration`), read only: the XP for each difficulty
+   * (PAR-01) is what a challenge of this course gives by default. Nothing here writes them.
+   */
+  private readonly courseParameters = inject(CoursesService).getCohortParametersResource(() =>
+    this.cohortId(),
+  );
+  /** XP per difficulty the course configured, or null while it is unknown or unreadable. */
+  private readonly courseXp = computed(() => {
+    const value = this.courseParameters.hasValue()
+      ? this.courseParameters.value()?.parameters['PAR-01']?.value
+      : undefined;
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Readonly<Record<string, number>>)
+      : null;
+  });
+  /**
+   * XP the challenge gives for the chosen difficulty when the field is left empty: the course's
+   * PAR-01, else the platform's default. A value the teacher types is this challenge's only.
+   */
+  readonly defaultXp = computed(
+    () =>
+      baseXpFor(this.courseXp(), this.form.difficulty()) ??
+      XP_BY_DIFFICULTY[this.form.difficulty()],
+  );
   /** The rules card reads the XP default and range of this page, not the engine's PAR-01 window. */
   readonly rulesContext = computed<SettingsContext>(() => ({
     ...this.form.settingsContext(),
@@ -692,14 +810,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   readonly quizQuestionCount = computed(() => this.composer()?.selected().length ?? 0);
   readonly contentState = computed<ContentState>(() => {
     if (this.contentTiming() === 'later') return 'later';
-    if (!this.composesQuiz()) return 'practicalEditor';
+    if (!this.composesQuiz()) {
+      return this.practicalGeneration() === 'ready' ? 'generated' : 'notGenerated';
+    }
     const composer = this.composer();
     if (!composer || composer.selected().length === 0) return 'empty';
     return composer.contentProblem() ? 'invalid' : 'configured';
   });
-  /** A quiz started has to add up before going on; an empty one simply waits for later. */
+  /**
+   * A quiz started has to add up before going on; an empty one simply waits for later. A practical
+   * challenge written now has to be generated first: otherwise «Más tarde» leaves it for later.
+   */
   readonly contentStepValid = computed(
-    () => this.source() === 'existing' || this.contentState() !== 'invalid',
+    () =>
+      this.source() === 'existing' ||
+      (this.contentState() !== 'invalid' && this.contentState() !== 'notGenerated'),
+  );
+  /** The content is done: a quiz that adds up, or a practical challenge generated in its editor. */
+  readonly contentReady = computed(
+    () => this.contentState() === 'configured' || this.contentState() === 'generated',
   );
   /** What the review says about the content, with the figures of a configured quiz. */
   readonly reviewContent = computed(() => {
@@ -711,6 +840,194 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       total: composer?.totalLabel() ?? '',
     });
   });
+
+  // ---- 4b. A practical challenge: its modality and technologies, then generated in its editor.
+  /** Where the practical challenge stands; «ready» once its editor handed it back generated. */
+  readonly practicalGeneration = signal<PracticalGeneration>('idle');
+  /** The modality the challenge is solved in, as the practical editor offers it. */
+  readonly practicalTypeOptions = computed<GenericSelectOption[]>(() =>
+    this.form.practicalTypeOptions(),
+  );
+  /**
+   * The technologies the catalog offers today: one it cannot offer yet is left out (unless already
+   * picked, so it can be removed), so the teacher never reads why a technology is missing.
+   */
+  readonly practicalTechnologies = computed(() => {
+    const selection = this.form.selection;
+    const picked = selection.selection();
+    return selection
+      .options()
+      .filter(option => picked.includes(option.id) || selection.disabledReason(option) === null);
+  });
+  /**
+   * The technologies, one row each: the pick, what it runs as and what it is for. One the modality
+   * cannot take (a framework when it takes a single language) stays, disabled.
+   */
+  private readonly technologyRowsAll = computed<TechnologyRow[]>(() => {
+    this.i18n.lang();
+    const picked = this.form.selection.selection();
+    const blocked = this.form.selection.notStandaloneIds();
+    return [...this.practicalTechnologies()]
+      .sort((a, b) => TECHNOLOGY_KIND_ORDER.indexOf(a.kind) - TECHNOLOGY_KIND_ORDER.indexOf(b.kind))
+      .map(option => {
+        const disabled = blocked.includes(option.id) && !picked.includes(option.id);
+        const description = 'challengeNodeCreate.content.practical.technologies.' + option.id;
+        return {
+          value: option.id,
+          label: option.name,
+          kind: option.kind,
+          kindLabel: this.i18n.t('technologySelector.kind.' + option.kind),
+          description: this.i18n.has(description) ? this.i18n.t(description) : '',
+          picked: picked.includes(option.id),
+          disabled,
+          radio: [{ value: option.id, label: option.name, disabled }],
+        };
+      });
+  });
+  /** The languages and frameworks the challenge is written in. */
+  readonly technologyRows = computed(() =>
+    this.technologyRowsAll().filter(row => row.kind !== 'neutral'),
+  );
+  /** A query (SQL): a challenge of its own, apart from the languages. */
+  readonly queryRows = computed(() =>
+    this.technologyRowsAll().filter(row => row.kind === 'neutral'),
+  );
+  /** What the chosen modality asks of the teacher, under its select; empty when nothing to add. */
+  readonly modalityHint = computed(() => {
+    this.i18n.lang();
+    const key = 'challengeNodeCreate.content.practical.modalities.' + this.form.practicalType();
+    return this.i18n.has(key) ? this.i18n.t(key) : '';
+  });
+  /** What generating creates, as the review will show it: it follows the pick as it changes. */
+  readonly generateSummary = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(key);
+    const result = this.form.selection.resolved() ? this.form.selection.result() : undefined;
+    const runs = (result?.components ?? [])
+      .map(component => {
+        const role = `technologySelector.role.${component.role}`;
+        return `${this.technologyName(component.technology)} · ${
+          this.i18n.has(role) ? t(role) : component.role
+        }`;
+      })
+      .join(' · ');
+    // Only what the card beside does not show: how it runs, and how it is left.
+    return [
+      {
+        label: t('challengeNodeCreate.content.practical.runs'),
+        value: runs || t('challengeNodeCreate.content.practical.runsPending'),
+      },
+      {
+        label: t('challengeNodeCreate.content.practical.starts'),
+        value: t('challengeNodeCreate.content.practical.startsDraft'),
+      },
+    ];
+  });
+  /** What the technologies mean, in the help beside their label instead of on the card. */
+  readonly technologyHelp = computed(() => {
+    this.i18n.lang();
+    return [
+      this.i18n.t(
+        this.form.selection.singleTechnology()
+          ? 'technologySelector.singleHint'
+          : 'technologySelector.hint',
+      ),
+      this.i18n.t('technologySelector.group.queryHint'),
+    ];
+  });
+  /** The state of the pick in a few words, at the end of the technologies' label. */
+  readonly technologyStatus = computed<{ tone: GenericStatusTone; text: string }>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(key);
+    const selection = this.form.selection;
+    if (selection.selection().length === 0) {
+      return { tone: 'warning', text: t('challengeNodeCreate.content.practical.missing') };
+    }
+    if (selection.resolved()) {
+      return { tone: 'success', text: t('challengeNodeCreate.content.practical.resolved') };
+    }
+    const state = selection.state();
+    if (state === 'loading') return { tone: 'info', text: t('technologySelector.summary.loading') };
+    if (state === 'error') return { tone: 'danger', text: t('technologySelector.summary.failed') };
+    if (selection.questions().length > 0) {
+      return { tone: 'warning', text: t('technologySelector.summary.needsTitle') };
+    }
+    const answer = selection.result();
+    const key = `technologySelector.unsupported.${answer?.unsupportedReason ?? 'generic'}`;
+    return {
+      tone: 'danger',
+      text: this.i18n.has(key) ? t(key) : t('technologySelector.unsupported.generic'),
+    };
+  });
+  /** The functions a standalone JavaScript pick can run as, as the backend offers them. */
+  readonly functionOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const offered = this.form.selection
+      .questions()
+      .find(question => question.id === EXECUTION_FUNCTION_QUESTION)?.options;
+    // Always on screen; it only answers once JavaScript is picked.
+    const javascript = this.technologyRows().some(row => row.kind === 'dual' && row.picked);
+    return (offered?.length ? offered : ['BACKEND', 'FRONTEND'])
+      .filter(isExecutionFunction)
+      .map(value => ({
+        value,
+        label: this.i18n.t(`technologySelector.kind.${value.toLowerCase()}`),
+        disabled: !javascript || this.saving() || this.challengeLocked(),
+      }));
+  });
+  /** The function chosen, or the backend's own answer while there is none. */
+  readonly shownFunction = computed(
+    () =>
+      this.form.selection.chosenFunction() ?? this.form.selection.result()?.executionFunction ?? '',
+  );
+  /**
+   * Technologies that answer what the backend asked (the backend a frontend needs), each offered
+   * as one short action. Any other question is only explained by the state.
+   */
+  readonly technologyAnswers = computed(() => {
+    const selection = this.form.selection;
+    if (selection.state() !== 'answered') return [];
+    const known = new Set(selection.options().map(option => option.id));
+    return selection
+      .questions()
+      .filter(
+        question =>
+          question.id !== EXECUTION_FUNCTION_QUESTION &&
+          question.options.length > 0 &&
+          question.options.every(id => known.has(id)),
+      )
+      .flatMap(question => question.options);
+  });
+  /** Technologies offered by the catalog, for its notice. */
+  readonly availableTechnologyCount = computed(
+    () => this.form.selection.options().filter(option => option.available).length,
+  );
+  /** The modality and technologies resolved and a course to prepare the repository in. */
+  readonly canGenerate = computed(
+    () => this.form.practicalChoiceValid() && !!this.practicalDestination(),
+  );
+  /** Why «Contenido» cannot go on yet, once the teacher tried: generate it or leave it for later. */
+  readonly contentError = computed(() => {
+    this.i18n.lang();
+    return this.triedStep() === 'content' && this.contentState() === 'notGenerated'
+      ? this.i18n.t('challengeNodeCreate.content.practical.required')
+      : '';
+  });
+  /** The modality and technologies chosen, in words, for the review. */
+  readonly reviewPractical = computed(() => {
+    this.i18n.lang();
+    const picked = this.form.selection.selection();
+    const names = this.form.selection
+      .options()
+      .filter(option => picked.includes(option.id))
+      .map(option => option.name);
+    return {
+      modality: this.form.typeLabel(this.form.practicalType()),
+      technologies: names.join(', ') || this.i18n.t('challengeNodeCreate.review.none'),
+    };
+  });
+  /** Whether saving or generating aims at the editor (generate) or at the course (save). */
+  private target: 'save' | 'generate' = 'save';
   /** Whether saving writes the quiz too: a theoretical challenge with questions that add up. */
   private readonly savesQuiz = computed(() => this.contentState() === 'configured');
   /** Waiting for the composer to report the save of the quiz it was asked for. */
@@ -763,7 +1080,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     this.i18n.lang();
     const t = (key: string, params?: I18nParams): string => this.i18n.t(key, params);
     const settings = this.form.settings();
+    // A practical challenge says how it is solved and what it is written in.
+    const practical: GenericDataItem[] =
+      this.form.type() === 'PRACTICAL' && this.contentTiming() === 'now'
+        ? [
+            {
+              label: t('challengeNodeCreate.review.modality'),
+              value: this.reviewPractical().modality,
+            },
+            {
+              label: t('challengeNodeCreate.review.technologies'),
+              value: this.reviewPractical().technologies,
+            },
+          ]
+        : [];
     return [
+      ...practical,
       {
         label: t('challengeNodeCreate.review.timeLimit'),
         value: settings.timeLimitMinutes
@@ -898,11 +1230,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   readonly triedStep = signal<ChallengeNodeStep | null>(null);
   readonly submitLabelKey = computed(() => {
     if (this.saving()) return 'common.actions.saving';
-    if (this.progress().challenge || this.progress().nodeId) return 'common.actions.retry';
+    // A challenge generated in «Contenido» is already saved: only a failed save asks to retry.
+    if (this.errorMessage() && (this.progress().challenge || this.progress().nodeId)) {
+      return 'common.actions.retry';
+    }
     if (this.source() === 'existing') return 'challengeNodeCreate.actions.addToCourse';
-    return this.contentState() === 'practicalEditor'
-      ? 'challengeNodeCreate.actions.createPractical'
-      : 'challengeNodeCreate.actions.save';
+    return 'challengeNodeCreate.actions.save';
   });
 
   /** Cohort the practical challenge is prepared in: this course, resolved from the teaching list. */
@@ -952,6 +1285,193 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
         });
       }
     });
+  }
+
+  /** Handed back by the practical editor: the page opens «Contenido» as the teacher left it. */
+  ngOnInit(): void {
+    if (this.resume() !== RESUME_CONTENT) return;
+    const draft = this.readDraft();
+    if (!draft) return;
+    this.restoreDraft(draft);
+    this.checkPracticalGeneration();
+  }
+
+  // ---- 4b. Generating the practical challenge in its editor, and coming back.
+  /**
+   * Generates the practical challenge: saves it as a draft and prepares its repository (each only
+   * once), then opens its editor. The editor hands it back to «Contenido» on this same page.
+   */
+  generatePractical(): void {
+    if (this.saving()) return;
+    const invalid = (['challenge', 'rules', 'course'] as const).find(
+      step => !this.skipped(step) && !this.stepValid(step),
+    );
+    if (invalid) {
+      this.show(invalid);
+      this.next();
+      return;
+    }
+    if (!this.canGenerate()) return;
+    this.errorMessage.set('');
+    this.saving.set(true);
+    this.target = 'generate';
+    this.saveChallenge();
+  }
+
+  /** Reads again whether the repository of the generated challenge is ready. */
+  checkPracticalGeneration(): void {
+    const challenge = this.progress().challenge;
+    if (!challenge) return;
+    this.practicalGeneration.set('checking');
+    this.practicalAuthoring
+      .provisioningStatus(challenge.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: answer =>
+          this.practicalGeneration.set(
+            answer.status === 'READY'
+              ? 'ready'
+              : answer.status === 'FAILED'
+                ? 'failed'
+                : 'provisioning',
+          ),
+        error: () => this.practicalGeneration.set('failed'),
+      });
+  }
+
+  /** Saves the page and opens the editor of the practical challenge, which comes back here. */
+  private openPracticalEditor(): void {
+    const challenge = this.progress().challenge;
+    if (!challenge) {
+      this.fail(this.i18n.t('challengeForm.openFailed'));
+      return;
+    }
+    if (!this.writeDraft()) {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
+      return;
+    }
+    const context: ChallengeAuthoringContext = {
+      origin: 'course',
+      courseCohortId: this.cohortId(),
+      ...(this.sectionId() ? { sectionId: this.sectionId() } : {}),
+      returnUrl: this.resumeUrl(),
+      returnTo: 'content',
+      nodeUnitId: this.unit()?.id,
+      usesAi: Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed',
+    };
+    const { commands, queryParams } = challengeAuthoringDestination({
+      challenge,
+      context,
+      practicalType: this.form.practicalType(),
+      programmingLanguage: this.form.programmingLanguage(),
+      destinationCohortId: this.practicalDestination()?.cohortId,
+      aiEvaluator:
+        this.aiPermission() === 'allowed' && !this.aiHidden() ? this.form.aiEvaluator() : undefined,
+    });
+    this.leaveConfirmed = true;
+    void this.router
+      .navigate(commands, { queryParams })
+      .then(navigated => {
+        if (!navigated) this.fail(this.i18n.t('challengeForm.openFailed'));
+      })
+      .catch(() => this.fail(this.i18n.t('challengeForm.openFailed')))
+      .finally(() => this.saving.set(false));
+  }
+
+  /** This page's own address, asking it to reopen «Contenido» from its draft. */
+  private resumeUrl(): string {
+    const tree = this.router.parseUrl(this.router.url);
+    tree.queryParams = { ...tree.queryParams, resume: RESUME_CONTENT };
+    return this.router.serializeUrl(tree);
+  }
+
+  /** Session key of this page's draft: one per course and unit. */
+  private draftKey(): string {
+    return `challenge-node-create:${this.cohortId()}:${this.nodeUnitId() ?? ''}`;
+  }
+
+  /** Keeps the whole page in the browser session; false when the browser refuses to. */
+  private writeDraft(): boolean {
+    const draft: PageDraft = {
+      title: this.form.title(),
+      description: this.form.description(),
+      descriptionMode: this.form.descriptionMode(),
+      type: this.form.type(),
+      difficulty: this.form.difficulty(),
+      retries: this.form.retries(),
+      approvalThreshold: this.form.approvalThreshold(),
+      settings: this.form.settings(),
+      practicalType: this.form.practicalType(),
+      aiEvaluator: this.form.aiEvaluator(),
+      technologies: this.form.selection.selection(),
+      executionFunction: this.form.selection.chosenFunction(),
+      iconKey: this.iconKey(),
+      hasWindow: this.hasWindow(),
+      availableFrom: this.availableFrom(),
+      availableUntil: this.availableUntil(),
+      isMandatory: this.isMandatory(),
+      publishVisible: this.publishVisible(),
+      livesMode: this.livesMode(),
+      livesAmount: this.livesAmount(),
+      prerequisiteIds: this.prerequisiteIds(),
+      prerequisiteMode: this.prerequisiteMode(),
+      lastItemEffects: this.lastItemEffects,
+      reached: this.reached(),
+      progress: this.progress(),
+    };
+    try {
+      sessionStorage.setItem(this.draftKey(), JSON.stringify(draft));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private readDraft(): PageDraft | null {
+    try {
+      const raw = sessionStorage.getItem(this.draftKey());
+      return raw ? (JSON.parse(raw) as PageDraft) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private clearDraft(): void {
+    try {
+      sessionStorage.removeItem(this.draftKey());
+    } catch {
+      // Nothing kept: nothing to clear.
+    }
+  }
+
+  private restoreDraft(draft: PageDraft): void {
+    this.form.title.set(draft.title);
+    this.form.description.set(draft.description);
+    this.form.descriptionMode.set(draft.descriptionMode);
+    this.form.type.set(draft.type);
+    this.form.difficulty.set(draft.difficulty);
+    this.form.retries.set(draft.retries);
+    this.form.approvalThreshold.set(draft.approvalThreshold);
+    this.form.settings.set(draft.settings);
+    this.form.practicalType.set(draft.practicalType);
+    this.form.aiEvaluator.set(draft.aiEvaluator);
+    this.form.selection.replace(draft.technologies);
+    if (draft.executionFunction) this.form.selection.chooseFunction(draft.executionFunction);
+    this.iconKey.set(draft.iconKey);
+    this.hasWindow.set(draft.hasWindow);
+    this.availableFrom.set(draft.availableFrom);
+    this.availableUntil.set(draft.availableUntil);
+    this.isMandatory.set(draft.isMandatory);
+    this.publishVisible.set(draft.publishVisible);
+    this.livesMode.set(draft.livesMode);
+    this.livesAmount.set(draft.livesAmount);
+    this.prerequisiteIds.set(draft.prerequisiteIds);
+    this.prerequisiteMode.set(draft.prerequisiteMode);
+    this.lastItemEffects = draft.lastItemEffects;
+    this.contentTiming.set('now');
+    this.reached.set(Math.max(draft.reached, STEPS.indexOf('content')));
+    this.progress.set(draft.progress);
+    this.step.set('content');
   }
 
   /**
@@ -1030,6 +1550,28 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     return this.source() === 'existing' && EXISTING_SKIPS.includes(step);
   }
 
+  /** A radio picked for a single-language modality: the selection replaces the pick with it. */
+  pickTechnology(id: string | undefined): void {
+    if (id) this.form.selection.toggle(id, true);
+  }
+
+  /** Hands the function picked to the selection, which asks the backend again. */
+  chooseFunction(value: string): void {
+    if (isExecutionFunction(value)) this.form.selection.chooseFunction(value);
+  }
+
+  /** Tone of what a technology runs as: the colours the practical editor gives them. */
+  kindTone(kind: TechnologyKind): 'danger' | 'primary' | 'secondary' | 'neutral' {
+    if (kind === 'backend') return 'danger';
+    if (kind === 'frontend') return 'primary';
+    return kind === 'dual' ? 'secondary' : 'neutral';
+  }
+
+  /** Name of a catalog technology, as its cell shows it. */
+  technologyName(id: string): string {
+    return this.form.selection.options().find(option => option.id === id)?.name ?? id;
+  }
+
   setContentTiming(value: string): void {
     this.contentTiming.set(value === 'later' ? 'later' : 'now');
   }
@@ -1083,6 +1625,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     }
     this.errorMessage.set('');
     this.saving.set(true);
+    this.target = 'save';
     this.saveChallenge();
   }
 
@@ -1131,7 +1674,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       ...request,
       settings: {
         ...settings,
-        xp: XP_BY_DIFFICULTY[request.difficulty],
+        // The course's PAR-01 for the difficulty: the course's parameters stay untouched.
+        xp: this.defaultXp(),
         xpSemantics: 'FLAT',
       },
     };
@@ -1140,7 +1684,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   private preparePractical(): void {
     const challenge = this.progress().challenge;
     if (challenge?.type !== 'PRACTICAL' || this.progress().practicalReady) {
-      this.saveNode();
+      this.afterPractical();
       return;
     }
     const destination = this.practicalDestination();
@@ -1166,7 +1710,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
             return;
           }
           this.progress.update(progress => ({ ...progress, practicalReady: true }));
-          this.saveNode();
+          this.afterPractical();
         },
         error: (error: unknown) =>
           this.fail(
@@ -1179,6 +1723,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
             ),
           ),
       });
+  }
+
+  /** With the challenge and its workspace saved: generating opens its editor, saving goes on. */
+  private afterPractical(): void {
+    if (this.target === 'generate') {
+      this.openPracticalEditor();
+      return;
+    }
+    this.saveNode();
   }
 
   private saveNode(): void {
@@ -1292,13 +1845,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Everything is saved. An existing challenge, or a new one whose content was written here or is
-   * left for later, goes back to the course; a practical one written now opens its editor.
+   * Everything is saved: the page goes back to the course. A new challenge travels with it, as the
+   * content editors hand it back; a practical one was already generated in «Contenido».
    */
   private finish(): void {
     const challenge = this.progress().challenge;
     const nodeId = this.progress().nodeId;
     this.leaveConfirmed = true;
+    this.clearDraft();
     if (!challenge || !nodeId) {
       this.toast.success(this.i18n.t('challengeNodeCreate.toast.added', { name: this.nodeName() }));
       void this.router.navigateByUrl(this.exitUrl()).finally(() => this.saving.set(false));
@@ -1314,29 +1868,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
       publishVisible: this.publishVisible(),
       usesAi: Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed',
     };
-    if (this.contentState() !== 'practicalEditor') {
-      // Back to the course with the challenge, as the content editors hand it back: the course
-      // reports it and keeps its node hidden while it is a draft.
-      void this.router
-        .navigateByUrl(this.exitUrl(), { state: nodeHandBackState(context, challenge.id) })
-        .then(navigated => {
-          if (!navigated) this.fail(this.i18n.t('challengeForm.openFailed'));
-        })
-        .catch(() => this.fail(this.i18n.t('challengeForm.openFailed')))
-        .finally(() => this.saving.set(false));
-      return;
-    }
-    const { commands, queryParams } = challengeAuthoringDestination({
-      challenge,
-      context,
-      practicalType: this.form.practicalType(),
-      programmingLanguage: this.form.programmingLanguage(),
-      destinationCohortId: this.practicalDestination()?.cohortId,
-      aiEvaluator:
-        this.aiPermission() === 'allowed' && !this.aiHidden() ? this.form.aiEvaluator() : undefined,
-    });
+    // Back to the course with the challenge, as the content editors hand it back: the course
+    // reports it and keeps its node hidden while it is a draft.
     void this.router
-      .navigate(commands, { queryParams })
+      .navigateByUrl(this.exitUrl(), { state: nodeHandBackState(context, challenge.id) })
       .then(navigated => {
         if (!navigated) this.fail(this.i18n.t('challengeForm.openFailed'));
       })
@@ -1397,7 +1932,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     if (!pending) return;
     this.leaveConfirmed = true;
     void this.router.navigateByUrl(pending.url).then(departed => {
-      if (!departed) this.leaveConfirmed = false;
+      if (departed) this.clearDraft();
+      else this.leaveConfirmed = false;
     });
   }
 
@@ -1410,4 +1946,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
     event.preventDefault();
     event.returnValue = '';
   }
+}
+
+function isExecutionFunction(value: unknown): value is ExecutionFunction {
+  return value === 'BACKEND' || value === 'FRONTEND';
 }

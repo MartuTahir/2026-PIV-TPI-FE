@@ -20343,7 +20343,9 @@
     "repositoryFailedBody": "Reintentá la creación para poder armar el contenido del desafío.",
     "repositoryFailedFinal": "Esta creación no se puede reintentar desde acá: consultá con soporte.",
     "statementRequired": "Escribí la consigna antes de guardar: es lo primero que lee el alumno.",
-    "comingSoon": "(próximamente)"
+    "comingSoon": "(próximamente)",
+    "backToContent": "Volver a «Contenido»",
+    "saveAndReturnToContent": "Guardar y volver a «Contenido»"
   },
   "arcadeWalkway": {
     "true": "Verdadero",
@@ -24793,7 +24795,9 @@
     "exitBlockedPrompt": "Tenés un prompt de IA pendiente de aprobación. Revisalo y aprobalo para poder salir.",
     "exitCourseHint": "Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.",
     "exitChallenges": "Volver a desafíos",
-    "exitChallengesHint": "Cierra la edición y vuelve al listado de desafíos. Si hay cambios sin guardar, te pregunta antes."
+    "exitChallengesHint": "Cierra la edición y vuelve al listado de desafíos. Si hay cambios sin guardar, te pregunta antes.",
+    "exitContent": "Volver a «Contenido»",
+    "exitContentHint": "Cierra el editor y vuelve al paso «Contenido» del desafío nuevo. Si hay cambios sin guardar, te pregunta antes."
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -31649,13 +31653,15 @@
         "configured": "Configurado · {{ count }} preguntas · {{ total }} pts",
         "invalid": "Sin terminar: revisá los puntos de las preguntas",
         "empty": "Sin configurar: no tiene preguntas todavía",
-        "practicalEditor": "Se arma en el editor práctico al guardar",
-        "later": "Sin configurar: lo armás más tarde"
-      }
+        "later": "Sin configurar: lo armás más tarde",
+        "generated": "Generado en el editor práctico",
+        "notGenerated": "Sin generar todavía"
+      },
+      "modality": "Modalidad",
+      "technologies": "Tecnologías"
     },
     "actions": {
       "addToCourse": "Agregar al curso",
-      "createPractical": "Guardar y armar el enunciado",
       "back": "Atrás",
       "save": "Guardar"
     },
@@ -31665,7 +31671,8 @@
       "unitMissing": "Esta sección todavía no está en el recorrido del curso. Volvé al contenido del curso y probá de nuevo.",
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
       "hideFailed": "El desafío y su nodo se guardaron, pero no pudimos ocultar el nodo. Tocá «Reintentar»: no se crea nada de nuevo.",
-      "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar."
+      "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
+      "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo o dejá el contenido para más tarde."
     },
     "toast": {
       "added": "«{{ name }}» se agregó a la sección."
@@ -31686,12 +31693,52 @@
       "now": "Armar ahora",
       "later": "Más tarde",
       "quizHint": "Sumá preguntas del banco o creá nuevas; los puntos tienen que llegar al total.",
-      "practicalHint": "El enunciado práctico se arma en su editor, que se abre al guardar.",
+      "practicalHint": "Elegí la modalidad y las tecnologías, y generá el desafío en su editor.",
       "laterHint": "El desafío queda en borrador y su nodo oculto hasta que armes el contenido.",
-      "practicalTitle": "El enunciado se arma en el editor práctico",
-      "practicalDescription": "Al guardar se crea el desafío y se abre su editor para armar el enunciado y las pruebas.",
       "laterTitle": "El contenido queda para más tarde",
-      "laterDescription": "Lo armás después desde el contenido del curso, editando el desafío de este nodo."
-    }
+      "laterDescription": "Lo armás después desde el contenido del curso, editando el desafío de este nodo.",
+      "practical": {
+        "setupTitle": "Cómo se arma",
+        "generateTitle": "Generar el desafío",
+        "generateDescription": "Lo armás en su editor y volvés a este paso.",
+        "generate": "Generar desafío",
+        "openEditor": "Abrir el editor",
+        "checking": "Comprobando el desafío…",
+        "readyTitle": "El desafío se generó con éxito",
+        "readyBody": "Su repositorio está listo. Seguí a la revisión o abrí el editor para cambiarlo.",
+        "provisioningTitle": "El repositorio todavía se está creando",
+        "provisioningBody": "Puede tardar unos segundos. Volvé a comprobarlo en un momento.",
+        "checkAgain": "Comprobar de nuevo",
+        "failedTitle": "No se pudo generar el repositorio",
+        "failedBody": "Abrí el editor para reintentarlo, o dejá el contenido para más tarde.",
+        "required": "Generá el desafío o elegí «Más tarde» para seguir.",
+        "missing": "Falta elegir",
+        "resolved": "Combinación verificada",
+        "runs": "Cómo se ejecuta",
+        "runsPending": "Se confirma al verificar las tecnologías",
+        "starts": "Queda",
+        "startsDraft": "En borrador, con su nodo oculto",
+        "modalities": {
+          "ALGORITHMS_WITH_AUTOMATIC_TESTS": "El alumno escribe la solución y los tests ocultos la corrigen.",
+          "BUG_FIXING": "El código trae un bug: el alumno lo arregla hasta que pasen los tests.",
+          "REFACTORING": "El código funciona: el alumno mejora su calidad sin cambiar lo que hace.",
+          "ARCHITECTURE_AND_MICROSERVICES_MODELING": "El alumno diseña y arma servicios que se comunican entre sí.",
+          "BUG_HUNTING": "El alumno lee un archivo y marca dónde está el error.",
+          "CODE_COMPLETION": "El alumno completa los huecos que dejás en el código.",
+          "SQL_QUERY": "El alumno escribe una consulta que se corre contra los datos que cargues."
+        },
+        "queryTitle": "Consulta SQL",
+        "technologies": {
+          "java": "Lenguaje del servidor: el alumno programa y los tests lo corrigen.",
+          "javascript": "Corre en el servidor (Node) o en el navegador: elegí cómo.",
+          "typescript": "JavaScript con tipos, para la interfaz web.",
+          "csharp": "Lenguaje del servidor de .NET; se elige solo.",
+          "angular": "Interfaz web en TypeScript; necesita un backend que la sirva.",
+          "h2": "Base de datos en memoria para una aplicación Java.",
+          "sql-query": "Desafío de consulta: se elige solo y pasa la modalidad a «Consulta SQL»."
+        }
+      }
+    },
+    "lockedHint": "El desafío ya se creó en borrador para generar su contenido: sus datos y reglas se cambian desde su edición."
   }
 }

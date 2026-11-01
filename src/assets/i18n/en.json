@@ -20343,7 +20343,9 @@
     "repositoryFailedBody": "Retry the creation to author the challenge content.",
     "repositoryFailedFinal": "This creation cannot be retried from here: contact support.",
     "statementRequired": "Write the statement before saving: it is the first thing the student reads.",
-    "comingSoon": "(coming soon)"
+    "comingSoon": "(coming soon)",
+    "backToContent": "Back to «Content»",
+    "saveAndReturnToContent": "Save and go back to «Content»"
   },
   "arcadeWalkway": {
     "true": "True",
@@ -24793,7 +24795,9 @@
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to challenges",
-    "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first."
+    "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first.",
+    "exitContent": "Back to «Content»",
+    "exitContentHint": "Closes the editor and goes back to the «Content» step of the new challenge. With unsaved changes, it asks first."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -31649,13 +31653,15 @@
         "configured": "Configured · {{ count }} questions · {{ total }} pts",
         "invalid": "Unfinished: check the points of the questions",
         "empty": "Not configured: it has no questions yet",
-        "practicalEditor": "Written in the practical editor once saved",
-        "later": "Not configured: written later"
-      }
+        "later": "Not configured: written later",
+        "generated": "Generated in the practical editor",
+        "notGenerated": "Not generated yet"
+      },
+      "modality": "Modality",
+      "technologies": "Technologies"
     },
     "actions": {
       "addToCourse": "Add to the course",
-      "createPractical": "Save and write the statement",
       "back": "Back",
       "save": "Save"
     },
@@ -31665,7 +31671,8 @@
       "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "hideFailed": "The challenge and its node were saved, but we could not hide the node. Select «Retry»: nothing is created again.",
-      "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again."
+      "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
+      "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
     },
     "toast": {
       "added": "«{{ name }}» was added to the section."
@@ -31686,12 +31693,52 @@
       "now": "Write now",
       "later": "Later",
       "quizHint": "Add questions from the bank or write new ones; the points must add up to the total.",
-      "practicalHint": "The practical statement is written in its editor, which opens once saved.",
+      "practicalHint": "Choose the modality and the technologies, then generate the challenge in its editor.",
       "laterHint": "The challenge stays a draft and its node hidden until its content is written.",
-      "practicalTitle": "The statement is written in the practical editor",
-      "practicalDescription": "Saving creates the challenge and opens its editor to write the statement and the tests.",
       "laterTitle": "The content is left for later",
-      "laterDescription": "Write it later from the course content, editing the challenge of this node."
-    }
+      "laterDescription": "Write it later from the course content, editing the challenge of this node.",
+      "practical": {
+        "setupTitle": "How it is built",
+        "generateTitle": "Generate the challenge",
+        "generateDescription": "You build it in its editor and come back to this step.",
+        "generate": "Generate challenge",
+        "openEditor": "Open the editor",
+        "checking": "Checking the challenge…",
+        "readyTitle": "The challenge was generated",
+        "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
+        "provisioningTitle": "The repository is still being created",
+        "provisioningBody": "It may take a few seconds. Check again in a moment.",
+        "checkAgain": "Check again",
+        "failedTitle": "The repository could not be generated",
+        "failedBody": "Open the editor to try again, or leave the content for later.",
+        "required": "Generate the challenge or choose «Later» to go on.",
+        "missing": "Not chosen yet",
+        "resolved": "Combination verified",
+        "runs": "How it runs",
+        "runsPending": "Confirmed once the technologies are verified",
+        "starts": "Stays",
+        "startsDraft": "As a draft, with its node hidden",
+        "modalities": {
+          "ALGORITHMS_WITH_AUTOMATIC_TESTS": "The student writes the solution and hidden tests grade it.",
+          "BUG_FIXING": "The code has a bug: the student fixes it until the tests pass.",
+          "REFACTORING": "The code works: the student improves its quality without changing what it does.",
+          "ARCHITECTURE_AND_MICROSERVICES_MODELING": "The student designs and builds services that talk to each other.",
+          "BUG_HUNTING": "The student reads a file and marks where the error is.",
+          "CODE_COMPLETION": "The student fills in the gaps you leave in the code.",
+          "SQL_QUERY": "The student writes a query that runs against the data you load."
+        },
+        "queryTitle": "SQL query",
+        "technologies": {
+          "java": "Server language: the student codes and the tests grade it.",
+          "javascript": "Runs on the server (Node) or in the browser: choose which.",
+          "typescript": "JavaScript with types, for the web interface.",
+          "csharp": ".NET server language; picked alone.",
+          "angular": "Web interface in TypeScript; it needs a backend to serve it.",
+          "h2": "In-memory database for a Java application.",
+          "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."
+        }
+      }
+    },
+    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page."
   }
 }

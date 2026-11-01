@@ -126,45 +126,24 @@
                 @if (source() === 'new') {
                   <div class="create-page cn-cards">
                     <div class="board">
+                      <!-- The practical modality and technologies are asked in «Contenido». -->
                       <app-challenge-definition-card
                         [(title)]="form.title"
                         [(description)]="form.description"
                         [(mode)]="form.descriptionMode"
                         [(type)]="form.type"
                         [(difficulty)]="form.difficulty"
-                        [(practicalType)]="form.practicalType"
-                        [(programmingLanguage)]="form.programmingLanguage"
-                        [(frontendKind)]="form.frontendKind"
-                        [practicalTypeOptions]="form.practicalTypeOptions()"
-                        [disabled]="saving()"
+                        [hidePracticalFields]="true"
+                        [disabled]="saving() || challengeLocked()"
+                        [isTypeLocked]="challengeLocked()"
                         [titleError]="titleError()"
                         [descriptionError]="form.descriptionError()"
                         [typeError]="form.typeError()"
                         [difficultyError]="form.difficultyError()"
                       />
-                      @if (form.pendingType(); as replacement) {
-                        <generic-callout
-                          tone="warning"
-                          [title]="'technologySelector.typeReplace.title' | t"
-                        >
-                          <p>
-                            {{
-                              'technologySelector.typeReplace.body'
-                                | t: { type: form.typeLabel(replacement) }
-                            }}
-                          </p>
-                          <generic-button
-                            action
-                            variant="secondary"
-                            size="sm"
-                            type="button"
-                            (click)="form.confirmTypeReplacement()"
-                          >
-                            {{
-                              'technologySelector.typeReplace.confirm'
-                                | t: { type: form.typeLabel(replacement) }
-                            }}
-                          </generic-button>
+                      @if (challengeLocked()) {
+                        <generic-callout tone="info" density="compact" [live]="false">
+                          <p>{{ 'challengeNodeCreate.lockedHint' | t }}</p>
                         </generic-callout>
                       }
                     </div>
@@ -247,7 +226,8 @@
                   fill
                   stack
                 >
-                  <div class="cn-stack cn-fill">
+                  <!-- Once the challenge is created its items are the Motor's: they stay, out of reach. -->
+                  <div class="cn-stack cn-fill" [attr.inert]="challengeLocked() ? '' : null">
                     <div class="create-page cn-cards cn-source">
                       <generic-segmented
                         class="type-seg"
@@ -286,7 +266,7 @@
                       [itemsField]="false"
                       [aiSwitches]="true"
                       [type]="form.type()"
-                      [disabled]="saving()"
+                      [disabled]="saving() || challengeLocked()"
                       [validationErrors]="{
                         approvalThreshold: form.approvalThresholdError(),
                         retries: form.retriesError(),
@@ -487,22 +467,299 @@
                   }}
                 </p>
               </div>
-              @if (contentTiming() === 'later' || !composesQuiz()) {
+              @if (contentTiming() === 'later') {
                 <generic-section-card
-                  [title]="
-                    (contentTiming() === 'later'
-                      ? 'challengeNodeCreate.content.laterTitle'
-                      : 'challengeNodeCreate.content.practicalTitle'
-                    ) | t
-                  "
-                  [description]="
-                    (contentTiming() === 'later'
-                      ? 'challengeNodeCreate.content.laterDescription'
-                      : 'challengeNodeCreate.content.practicalDescription'
-                    ) | t
-                  "
+                  [title]="'challengeNodeCreate.content.laterTitle' | t"
+                  [description]="'challengeNodeCreate.content.laterDescription' | t"
                   [headingLevel]="3"
                 />
+              } @else if (!composesQuiz()) {
+                <!-- A practical challenge: how it is built on the left, generating it on the right. -->
+                <div class="cn-grid cn-grid-practical">
+                  <!-- How it is built: the modality and what it means, then the technologies by row. -->
+                  <generic-section-card
+                    [title]="'challengeNodeCreate.content.practical.setupTitle' | t"
+                    [headingLevel]="3"
+                    fill
+                    stack
+                  >
+                    <!-- Once generated, the modality and technologies are the challenge's own. -->
+                    <div
+                      class="create-page cn-cards cn-practical-setup"
+                      [attr.inert]="challengeLocked() ? '' : null"
+                    >
+                      <div class="field cn-modality-field">
+                        <div class="lbl">
+                          <label for="cnModality">
+                            {{ 'challengeCreate.ui.definition.modality' | t }}
+                            <span class="req">*</span>
+                          </label>
+                          <app-field-help placement="right" field="modality" />
+                        </div>
+                        <div class="cn-modality-row">
+                          <generic-select
+                            id="cnModality"
+                            class="field-select"
+                            [label]="'challengeCreate.ui.definition.modality' | t"
+                            [labelHidden]="true"
+                            [value]="form.practicalType()"
+                            (valueChange)="form.practicalType.set($event)"
+                            [options]="practicalTypeOptions()"
+                            [disabled]="saving() || challengeLocked()"
+                            [required]="true"
+                          />
+                          @if (modalityHint()) {
+                            <p class="cn-field-hint">{{ modalityHint() }}</p>
+                          }
+                        </div>
+                      </div>
+
+                      <div class="field cn-tech-field" role="group" aria-labelledby="cnTechLabel">
+                        <div class="lbl cn-tech-head">
+                          <span id="cnTechLabel">
+                            {{ 'technologySelector.legend' | t }}
+                            <span class="req">*</span>
+                          </span>
+                          <app-help-hint
+                            [title]="'technologySelector.legend' | t"
+                            [steps]="technologyHelp()"
+                          />
+                          <!-- The state of the pick, at the end of the label. -->
+                          <span class="cn-tech-state" role="status">
+                            <generic-status-icon
+                              [tone]="technologyStatus().tone"
+                              aria-hidden="true"
+                            />
+                            {{ technologyStatus().text }}
+                          </span>
+                        </div>
+                        <!-- One row per technology: the pick first, what it runs as in the middle
+                             and what it is for at the end, every column aligned. -->
+                        <div class="cn-tech-rows">
+                          @for (row of technologyRows(); track row.value) {
+                            <ng-container
+                              [ngTemplateOutlet]="technologyRow"
+                              [ngTemplateOutletContext]="{ $implicit: row }"
+                            />
+                          }
+                        </div>
+                      </div>
+
+                      <!-- A query is a challenge of its own: SQL in a frame apart from the languages;
+                           its row says «Query», the group name is for assistive technology. -->
+                      @if (queryRows().length) {
+                        <div
+                          class="field cn-tech-field"
+                          role="group"
+                          [attr.aria-label]="'challengeNodeCreate.content.practical.queryTitle' | t"
+                        >
+                          <div class="cn-tech-rows">
+                            @for (row of queryRows(); track row.value) {
+                              <ng-container
+                                [ngTemplateOutlet]="technologyRow"
+                                [ngTemplateOutletContext]="{ $implicit: row }"
+                              />
+                            }
+                          </div>
+                        </div>
+                      }
+
+                      <!-- What the backend still needs that a pick answers, on one line. -->
+                      @if (technologyAnswers().length || form.selection.state() === 'error') {
+                        <div class="cn-tech-answers">
+                          @for (id of technologyAnswers(); track id) {
+                            <generic-button
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              (click)="form.selection.answerWithTechnology(id)"
+                            >
+                              {{
+                                'technologySelector.question.add' | t: { name: technologyName(id) }
+                              }}
+                            </generic-button>
+                          }
+                          @if (form.selection.state() === 'error') {
+                            <generic-button
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              (click)="form.selection.retry()"
+                            >
+                              {{ 'technologySelector.summary.retry' | t }}
+                            </generic-button>
+                          }
+                        </div>
+                      }
+                    </div>
+
+                    <!-- One technology: the pick, what it runs as (JavaScript: its choice, always on
+                         screen and enabled once picked), and what it is for. -->
+                    <ng-template #technologyRow let-row>
+                      <div class="cn-tech-row" [class.is-picked]="row.picked">
+                        <div class="cn-tech-pick">
+                          @if (form.selection.singleTechnology()) {
+                            <generic-radio-group
+                              name="cnTechnology"
+                              [options]="row.radio"
+                              [value]="form.selection.selection()[0]"
+                              (valueChange)="pickTechnology($event)"
+                            />
+                          } @else {
+                            <generic-checkbox
+                              [label]="row.label"
+                              [checked]="row.picked"
+                              [disabled]="row.disabled || saving() || challengeLocked()"
+                              (checkedChange)="form.selection.toggle(row.value, $event)"
+                            />
+                          }
+                        </div>
+                        <div class="cn-tech-kind">
+                          @if (row.kind === 'dual') {
+                            <generic-segmented
+                              size="sm"
+                              [label]="'technologySelector.function.label' | t"
+                              [options]="functionOptions()"
+                              [value]="row.picked ? shownFunction() : ''"
+                              (valueChange)="chooseFunction($event)"
+                            />
+                          } @else {
+                            <generic-badge appearance="soft" size="sm" [tone]="kindTone(row.kind)">
+                              {{ row.kindLabel }}
+                            </generic-badge>
+                          }
+                        </div>
+                        <p class="cn-tech-description">{{ row.description }}</p>
+                      </div>
+                    </ng-template>
+                    @if (form.pendingType(); as replacement) {
+                      <generic-callout
+                        tone="warning"
+                        density="compact"
+                        [title]="'technologySelector.typeReplace.title' | t"
+                      >
+                        <p>
+                          {{
+                            'technologySelector.typeReplace.body'
+                              | t: { type: form.typeLabel(replacement) }
+                          }}
+                        </p>
+                        <generic-button
+                          action
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          (click)="form.confirmTypeReplacement()"
+                        >
+                          {{
+                            'technologySelector.typeReplace.confirm'
+                              | t: { type: form.typeLabel(replacement) }
+                          }}
+                        </generic-button>
+                      </generic-callout>
+                    }
+                    @if (form.selection.droppedNames()) {
+                      <generic-callout tone="info" density="compact" [live]="true">
+                        <p>
+                          {{
+                            'technologySelector.dropped'
+                              | t: { names: form.selection.droppedNames() }
+                          }}
+                        </p>
+                      </generic-callout>
+                    }
+                    <app-language-catalog-notice
+                      class="cn-catalog-notice"
+                      [state]="form.languageCatalog.state()"
+                      [availableCount]="availableTechnologyCount()"
+                      [unavailable]="[]"
+                      (retry)="form.languageCatalog.reload()"
+                    />
+                  </generic-section-card>
+
+                  <!-- Generating: what it creates (live), its state, and the action at the end. -->
+                  <generic-section-card
+                    [title]="'challengeNodeCreate.content.practical.generateTitle' | t"
+                    [description]="'challengeNodeCreate.content.practical.generateDescription' | t"
+                    [headingLevel]="3"
+                    fill
+                    stack
+                  >
+                    <div class="cn-generate">
+                      <generic-data-list
+                        class="cn-generate-summary"
+                        [items]="generateSummary()"
+                        [columns]="1"
+                      />
+                      @switch (practicalGeneration()) {
+                        @case ('checking') {
+                          <generic-spinner
+                            [label]="'challengeNodeCreate.content.practical.checking' | t"
+                          />
+                        }
+                        @case ('ready') {
+                          <generic-callout
+                            tone="success"
+                            density="compact"
+                            [title]="'challengeNodeCreate.content.practical.readyTitle' | t"
+                          >
+                            <p>{{ 'challengeNodeCreate.content.practical.readyBody' | t }}</p>
+                          </generic-callout>
+                        }
+                        @case ('provisioning') {
+                          <generic-callout
+                            tone="info"
+                            density="compact"
+                            [title]="'challengeNodeCreate.content.practical.provisioningTitle' | t"
+                          >
+                            <p>
+                              {{ 'challengeNodeCreate.content.practical.provisioningBody' | t }}
+                            </p>
+                            <generic-button
+                              action
+                              variant="secondary"
+                              size="sm"
+                              type="button"
+                              (click)="checkPracticalGeneration()"
+                            >
+                              {{ 'challengeNodeCreate.content.practical.checkAgain' | t }}
+                            </generic-button>
+                          </generic-callout>
+                        }
+                        @case ('failed') {
+                          <generic-callout
+                            tone="danger"
+                            density="compact"
+                            [title]="'challengeNodeCreate.content.practical.failedTitle' | t"
+                          >
+                            <p>{{ 'challengeNodeCreate.content.practical.failedBody' | t }}</p>
+                          </generic-callout>
+                        }
+                      }
+                      @if (contentError()) {
+                        <p class="cn-generate-error" role="alert">
+                          <generic-status-icon tone="danger" aria-hidden="true" />
+                          {{ contentError() }}
+                        </p>
+                      }
+                      <div class="cn-generate-actions">
+                        <generic-button
+                          variant="secondary"
+                          type="button"
+                          [disabled]="saving() || (!challengeLocked() && !canGenerate())"
+                          (click)="generatePractical()"
+                        >
+                          {{
+                            (challengeLocked()
+                              ? 'challengeNodeCreate.content.practical.openEditor'
+                              : 'challengeNodeCreate.content.practical.generate'
+                            ) | t
+                          }}
+                        </generic-button>
+                      </div>
+                    </div>
+                  </generic-section-card>
+                </div>
               }
             }
 
@@ -548,14 +805,8 @@
                         <span class="cn-field-label">
                           {{ 'challengeNodeCreate.review.contentLabel' | t }}
                         </span>
-                        <span
-                          class="cn-content-state"
-                          [class.is-done]="contentState() === 'configured'"
-                        >
-                          <generic-icon
-                            [name]="contentState() === 'configured' ? 'check' : 'clock'"
-                            [size]="16"
-                          />
+                        <span class="cn-content-state" [class.is-done]="contentReady()">
+                          <generic-icon [name]="contentReady() ? 'check' : 'clock'" [size]="16" />
                           {{ reviewContent() }}
                         </span>
                         <generic-button variant="ghost" size="sm" (click)="goTo(3)">

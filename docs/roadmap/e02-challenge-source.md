@@ -8,9 +8,10 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
 `/courses/:cohortId/general[/sections/:sectionId]/challenge/new?nodeUnitId=…&returnUrl=…`
 (`roadmap/pages/challenge-node-create-page`), a full page with five steps:
 
-1. **Desafío**: create a new one (definition card of the challenge editor) or use an
-   existing one from the Motor pool; plus the node icon. The challenge title is the
-   node name, validated with the stricter rule (2 to 80 characters).
+1. **Desafío**: create a new one (definition card of the challenge editor, without its
+   practical fields) or use an existing one from the Motor pool; plus the node icon. The
+   challenge title is the node name, validated with the stricter rule (2 to 80
+   characters).
 2. **Reglas**: the rules card of the challenge editor and, when items are allowed, the
    item picker. Skipped for an existing challenge: its rules are already set.
 3. **Curso**: availability window, lives, mandatory, visible once published and
@@ -23,11 +24,22 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
    the course from `courseCohortId`, and `save(id)` reporting `saved` instead of
    leaving). It stays on the page from the first step, hidden outside this one, so its
    questions survive going back and forth. A quiz started must add up to go on; an
-   empty one counts as not configured. A practical challenge only chooses: now opens
-   its editor after saving, later goes back to the course. Skipped for an existing
-   challenge.
+   empty one counts as not configured. A practical challenge written now asks here its
+   modality (with what it asks of the student) and its technologies, one row each: the
+   pick, what it runs as (JavaScript shows its backend or frontend choice there, always
+   on screen and enabled once it is picked) and what it is for; SQL, a query challenge,
+   sits apart. A technology the catalog does not offer yet is left out; its meaning is
+   in the field help. «Generar el desafío» saves the challenge as a draft, prepares its
+   workspace and opens its editor with `returnTo=content`: the editor names the way
+   back «Volver a «Contenido»» and returns to this page with `resume=content`. The page
+   keeps itself in the browser session meanwhile and reopens «Contenido» as it was left,
+   reading whether the repository is ready (generated, still being created, or failed).
+   From then on the definition and rules are the Motor's: those steps stay, out of
+   reach. A practical challenge written now has to be generated to go on; «Más tarde»
+   leaves it for later. Skipped for an existing challenge.
 5. **Revisión**: a summary per step with a way back to each, the content configured
-   (with a check, its questions and points) or not, and one action.
+   (with a check: its questions and points, or generated in the practical editor) or
+   not, the modality and technologies of a practical challenge, and one action.
 
 Every value is asked once and has one owner. The Motor keeps the challenge's rules
 (attempts, time, items, AI, XP, coins, passing grade); the node inherits them, so
@@ -40,8 +52,8 @@ the challenge as a draft, its practical workspace when practical, its node hidde
 (`available=false`) and already linked, and then the quiz written in «Contenido»
 (the composer writes its questions and composes the content for the new challenge).
 The challenge always stays a draft: nothing is published. A practical challenge
-written now opens its editor last; every other new challenge goes back to the course
-with the same hand-back state the content editors use (`nodeHandBackState`, with
+generated in «Contenido» is already saved, so saving goes on from its node. Every new
+challenge goes back to the course with the same hand-back state the content editors use (`nodeHandBackState`, with
 `nodeId` and `publishVisible`): the course reports it and keeps its node hidden
 until the challenge is published. An existing challenge goes straight back to the
 course.

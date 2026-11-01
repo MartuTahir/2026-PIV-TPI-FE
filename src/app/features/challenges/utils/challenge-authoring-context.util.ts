@@ -29,6 +29,11 @@ export interface ChallengeAuthoringContext {
   readonly usesAi?: boolean;
   /** Programming language chosen when the challenge was created; absent means the default (Java). */
   readonly language?: string;
+  /**
+   * The course page that opened the editor waits for it on a step of its own: `content` is the
+   * «Contenido» step of the page that adds a challenge to a section. The way back names it.
+   */
+  readonly returnTo?: 'content';
 }
 
 /** Canonical UUID form: eight-four-four-four-twelve hexadecimal digits. */
@@ -66,6 +71,7 @@ export function readChallengeAuthoringContext(
   const language = params.get('language')?.trim().toUpperCase() ?? '';
   const usesAi = params.get('usesAi')?.trim();
   const publishVisible = params.get('publishVisible')?.trim();
+  const returnTo = params.get('returnTo')?.trim();
   let returnUrl = safeReturnUrl(params.get('returnUrl'));
   if (returnUrl) {
     try {
@@ -87,6 +93,8 @@ export function readChallengeAuthoringContext(
       ? { publishVisible: publishVisible === 'true' }
       : {}),
     ...(LANGUAGE_PATTERN.test(language) ? { language } : {}),
+    // Only with a way back: the step it names is on the return page.
+    ...(returnTo === 'content' && returnUrl ? { returnTo } : {}),
   };
 }
 
