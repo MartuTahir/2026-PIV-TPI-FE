@@ -85,6 +85,20 @@ describe('AdminAuditService', () => {
     service = TestBed.inject(AdminAuditService);
   });
 
+  it('buildAuditRequest_textAndSort_travelOnlyWhenTheyAreSet', () => {
+    // GIVEN / WHEN
+    const asked = buildAuditRequest({
+      filters: { ...EMPTY_AUDIT_FILTERS, q: '  umbral ' },
+      offset: 0,
+      sort: 'entity_key,asc',
+    });
+    const plain = buildAuditRequest({ filters: { ...EMPTY_AUDIT_FILTERS, q: '  ' }, offset: 0 });
+
+    // THEN
+    expect(asked.params).toEqual({ limit: 10, offset: 0, q: 'umbral', sort: 'entity_key,asc' });
+    expect(plain.params).toEqual({ limit: 10, offset: 0 });
+  });
+
   it('auditResource_noFilters_queriesFirstPageOfTheAuditEndpoint', () => {
     // GIVEN
     const query: AuditQuery = { filters: EMPTY_AUDIT_FILTERS, offset: 0 };
@@ -206,6 +220,18 @@ describe('AdminAuditService.fetchForExport', () => {
         candidate.params.get('offset') === String(offset),
     );
   }
+
+  it('fetchForExport_withSort_asksEveryPageInTheOrderOnScreen', () => {
+    // GIVEN
+    service.fetchForExport(EMPTY_AUDIT_FILTERS, 'entity_key,asc').subscribe();
+
+    // WHEN
+    const first = expectPage(0);
+    first.flush({ items: [], total: 0, next_offset: null });
+
+    // THEN: the file keeps the order the ADMIN picked, not the newest first of the backend
+    expect(first.request.params.get('sort')).toBe('entity_key,asc');
+  });
 
   it('fetchForExport_twoPages_concatenatesThemInOrderWithTheLargestPageSize', () => {
     // GIVEN

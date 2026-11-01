@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -27,9 +27,10 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
 @Component({
   selector: 'app-course-market-header',
   imports: [
-    GenericIcon,
     RouterLink,
     CourseSwitcherComponent,
+    GenericButtonStyle,
+    GenericIcon,
     GenericItemIcon,
     GenericTooltip,
     TPipe,
@@ -37,6 +38,13 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   template: `
     <header class="head">
       <div class="tools">
+        <!-- #1369: only when the market was opened from the 3D world, back to the same unit. -->
+        @if (returnLink(); as back) {
+          <a genericButton variant="secondary" size="sm" [routerLink]="back">
+            <generic-icon name="arrow-left" [size]="16" label="" />
+            {{ 'marketplace.misc.header.backToWorld' | t }}
+          </a>
+        }
         <!-- Available coins (already net of the reserved ones) and, only when there are
              any, the coins held by purchases still in progress. -->
         @if (hasWallet()) {
@@ -104,8 +112,15 @@ export class CourseMarketHeaderComponent {
   readonly courses = input<readonly { readonly id: string; readonly name: string }[]>([]);
   /** True while the student's courses load; the course switcher waits for them. */
   readonly coursesLoading = input(false);
+  /** Local URL of the 3D world unit the market was opened from, or null. */
+  readonly returnTo = input<string | null>(null);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  /** The world URL carries its own query string, so the link takes it as a parsed tree. */
+  protected readonly returnLink = computed(() => {
+    const url = this.returnTo();
+    return url ? this.router.parseUrl(url) : null;
+  });
   readonly sections = COURSE_MARKET_SECTIONS;
   private readonly currentUrl = toSignal(
     this.router.events.pipe(

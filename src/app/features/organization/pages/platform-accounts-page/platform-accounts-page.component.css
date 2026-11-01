@@ -19,18 +19,43 @@ p {
   margin: 0;
 }
 
-.password-warning {
+.packs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.packs-hint {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.pack-permissions {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-small);
+}
+
+.invitations {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.invitations-title {
+  margin: 0;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
-.temporary-password {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  font-family: var(--font-mono);
-  overflow-wrap: anywhere;
-  user-select: all;
+.invitation-actions {
+  display: flex;
+  gap: var(--space-1);
 }
 
 .toolbar {
