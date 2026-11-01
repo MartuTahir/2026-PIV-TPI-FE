@@ -136,42 +136,43 @@ const isQuiet = (view: QuestionView): boolean =>
       backLink="/challenges/theoretical/integrity"
       [backLabel]="'integrity.title' | t"
     >
-      @if (attemptTarget(); as target) {
-        <app-integrity-flag-actions
-          actions
-          [flag]="target"
-          [decisions]="annulAttempt"
-          [groupLabel]="'integrityResolution.attemptActionsLabel' | t"
-          [busy]="stateOf(attemptScope).busy"
-          [errorKey]="stateOf(attemptScope).errorKey"
-          (resolveRequested)="resolve(target.flagId, $event, attemptScope)"
-        />
-      } @else if (allReviewed()) {
-        <!-- Nothing left to decide: the header says so where the actions were, adding no height. -->
-        <div actions class="all-reviewed" role="status">
-          <generic-badge tone="success" appearance="soft" size="sm">
-            {{ 'integrity.allReviewed.title' | t }}
-          </generic-badge>
-          <a
-            genericButton
-            variant="secondary"
-            size="sm"
-            routerLink="/challenges/theoretical/integrity"
-          >
-            {{ 'integrity.allReviewed.back' | t }}
-          </a>
-        </div>
-      }
-      <div class="detail-page" [attr.aria-busy]="detail.isLoading()">
+      <!-- Every action of the attempt in one row of the header: the utility first, the decision last. -->
+      <div actions class="header-actions">
         <generic-button
-          class="refresh-state"
-          variant="secondary"
+          variant="ghost"
           size="sm"
           [disabled]="detail.isLoading()"
           (click)="detail.reload()"
         >
           {{ (detail.isLoading() ? 'integrity.refreshingState' : 'integrity.refreshState') | t }}
         </generic-button>
+        @if (attemptTarget(); as target) {
+          <app-integrity-flag-actions
+            [flag]="target"
+            [decisions]="annulAttempt"
+            [groupLabel]="'integrityResolution.attemptActionsLabel' | t"
+            [busy]="stateOf(attemptScope).busy"
+            [errorKey]="stateOf(attemptScope).errorKey"
+            (resolveRequested)="resolve(target.flagId, $event, attemptScope)"
+          />
+        } @else if (allReviewed()) {
+          <!-- Nothing left to decide: the header says so where the actions were, adding no height. -->
+          <div class="all-reviewed" role="status">
+            <generic-badge tone="success" appearance="soft" size="sm">
+              {{ 'integrity.allReviewed.title' | t }}
+            </generic-badge>
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              routerLink="/challenges/theoretical/integrity"
+            >
+              {{ 'integrity.allReviewed.back' | t }}
+            </a>
+          </div>
+        }
+      </div>
+      <div class="detail-page" [attr.aria-busy]="detail.isLoading()">
         @if (detail.isLoading() && !detail.value()) {
           <generic-spinner [label]="'integrity.loading' | t" />
         } @else if (detail.error()) {
@@ -399,8 +400,17 @@ const isQuiet = (view: QuestionView): boolean =>
         justify-content: flex-end;
         gap: var(--space-2);
       }
-      .refresh-state {
-        justify-self: end;
+      .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-2);
+      }
+      /* The decision of each alert sits on the right, centred on its row, the same size everywhere. */
+      .flag-actions {
+        flex: 0 0 auto;
+        align-self: center;
       }
       .quiet-questions {
         margin: 0;
@@ -416,7 +426,7 @@ const isQuiet = (view: QuestionView): boolean =>
       }
       .flag {
         display: flex;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
         gap: var(--space-2) var(--space-4);
         flex-wrap: wrap;
