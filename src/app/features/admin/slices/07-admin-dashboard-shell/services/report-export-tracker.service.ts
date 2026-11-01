@@ -6,10 +6,12 @@ import { I18nPort } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { CourseLookupService } from '../../../data-access/course-lookup.service';
+import { backofficeErrorText } from '../../08-resilience-error-api/data-access/backoffice-error-text';
 
 import { ExportService } from '../../../../../core/services/export.service';
 import {
   isPlatformOnly,
+  needsDefinition,
   ReportExportJob,
   ReportExportNotice,
   ReportExportRequest,
@@ -59,13 +61,15 @@ export class ReportExportTracker {
    * Requests an export and follows it until it ends; a second request while
    * one is being sent is ignored.
    *
-   * @param request report type and, when it needs one, the course
+   * @param request report type and, when it needs one, the course or the report to run
    */
   request(request: ReportExportRequest): void {
     if (this.submitting()) {
       return;
     }
-    const hasCourse = !isPlatformOnly(request.exportType) && Boolean(request.courseId?.trim());
+    const hasCourse =
+      !isPlatformOnly(request.exportType) &&
+      Boolean(request.config?.courseId ?? request.courseId?.trim());
     this.error.set(null);
     this.submitting.set(true);
     this.api
@@ -80,7 +84,7 @@ export class ReportExportTracker {
         },
         error: error => {
           this.submitting.set(false);
-          this.error.set(this.messageOf(error, hasCourse));
+          this.error.set(this.requestMessage(request, error, hasCourse));
         },
       });
   }
@@ -184,7 +188,11 @@ export class ReportExportTracker {
       // as in the list, and the detail stays in the server log.
       this.toast.error(
         this.i18n.t('admin.reportExport.toast.failed', { format: job.format }),
-        this.i18n.t('admin.reportExport.failedDetail'),
+        this.i18n.t(
+          needsDefinition(job.exportType)
+            ? 'admin.reportExport.failedDynamicDetail'
+            : 'admin.reportExport.failedDetail',
+        ),
       );
     }
   }
@@ -208,6 +216,24 @@ export class ReportExportTracker {
       }
       return next;
     });
+  }
+
+  /**
+   * Message of a failed request. A report the backend refuses to run (400, 422) says why in the
+   * words of its error code, e.g. a period that is too long; every other failure keeps the generic
+   * message of its status.
+   *
+   * @param request what was asked
+   * @param error the thrown value
+   * @param hasCourse whether the request targeted a specific course
+   * @returns the message in the active language
+   */
+  private requestMessage(request: ReportExportRequest, error: unknown, hasCourse: boolean): string {
+    const status = statusOf(error);
+    if (needsDefinition(request.exportType) && (status === 400 || status === 422)) {
+      return backofficeErrorText(error, this.i18n).message;
+    }
+    return this.messageOf(error, hasCourse);
   }
 
   /**

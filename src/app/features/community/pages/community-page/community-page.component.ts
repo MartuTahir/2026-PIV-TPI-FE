@@ -7,13 +7,13 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { map } from 'rxjs';
@@ -42,6 +42,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunitySideStore } from '../../data-access/community-side.store';
@@ -49,10 +50,13 @@ import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-fo
 import { Forum, UpdateForumRequest, VoteValue } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { ActiveFilter, activeFilters, statusOfQuery } from '../../data-access/feed-filters';
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
+import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
 import { moderationErrorKey } from '../../data-access/post-moderation';
+import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import {
   loadRecentSearches,
   pushRecentSearch,
@@ -153,6 +157,7 @@ export class CommunityPageComponent {
   readonly side = inject(CommunitySideStore);
   readonly discovery = inject(CommunityDiscoveryStore);
   private readonly communityService = inject(CommunityService);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
@@ -206,6 +211,7 @@ export class CommunityPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    bindCohortCrumb();
     afterNextRender(() => {
       // jsdom and old browsers: keep the wide layout.
       if (typeof ResizeObserver === 'undefined') return;
@@ -263,12 +269,7 @@ export class CommunityPageComponent {
   readonly status = computed(() => statusOfQuery(this.feed.query()));
 
   /** The viewer's recent searches in this community, newest first (kept in this browser only). */
-  readonly recentSearches = signal<string[]>([]);
-
-  private readonly restoreRecentSearches = effect(() => {
-    const cohortId = this.cohortId();
-    untracked(() => this.recentSearches.set(loadRecentSearches(cohortId)));
-  });
+  readonly recentSearches = linkedSignal(() => loadRecentSearches(this.cohortId()));
 
   /** A search that reached the URL is worth remembering; typing that never settles is not. */
   private readonly rememberSearch = effect(() => {
@@ -296,6 +297,9 @@ export class CommunityPageComponent {
 
   /** Create/edit drawer state. `editingForum` is null while creating. */
   readonly isFormOpen = signal(false);
+  private readonly forumForm = viewChild(CommunityForumFormComponent);
+  /** True while the "discard the changes?" confirmation of the forum drawer is up. */
+  readonly isForumDiscardConfirmOpen = signal(false);
   readonly editingForum = signal<Forum | null>(null);
   readonly isSubmitting = signal(false);
   readonly fieldErrors = signal<ForumFieldErrors>({});
@@ -304,6 +308,11 @@ export class CommunityPageComponent {
   /** Forum waiting for the archive confirmation. */
   readonly isArchiveConfirmOpen = signal(false);
   readonly forumToArchive = signal<Forum | null>(null);
+
+  /** Forum waiting for the delete confirmation (the post delete below has its own state). */
+  readonly isForumDeleteConfirmOpen = signal(false);
+  readonly forumToDelete = signal<Forum | null>(null);
+  private readonly isForumDeleting = signal(false);
 
   /** Question editor drawer. The editor page is rendered only while it is open. */
   readonly isQuestionDrawerOpen = signal(false);
@@ -339,20 +348,36 @@ export class CommunityPageComponent {
   });
 
   /**
-   * «Gestión» links, each with the permission its page checks: the moderation tray needs
-   * `canManageReports`, the moderators panel `canAssignModerators`. Only the permissions
-   * decide, not the role: a student moderator gets the tray but never the moderators panel.
+   * The single «Gestión» entry: the moderation screen holds reports, audit and moderators in
+   * tabs, each behind its own permission, so one link reaches all of them. It shows with
+   * `canManageReports` (the screen needs it); only the permissions decide, not the role.
    */
   readonly managementLinks = computed(() => {
     const permissions = this.store.me()?.permissions;
-    const base = ['/courses', this.cohortId(), 'community'];
+    if (permissions?.canManageReports !== true) return [];
     return [
-      { key: 'moderation', icon: 'alert' as const, allowed: permissions?.canManageReports },
-      { key: 'moderators', icon: 'users' as const, allowed: permissions?.canAssignModerators },
-    ]
-      .filter(item => item.allowed === true)
-      .map(item => ({ key: item.key, icon: item.icon, link: [...base, item.key] }));
+      {
+        key: 'moderation',
+        icon: 'alert' as const,
+        link: ['/courses', this.cohortId(), 'community', 'moderation'],
+      },
+    ];
   });
+
+  /**
+   * Pending reports of the cohort, read only by who may moderate: one report per page is
+   * enough, the total is the number the «Gestión» entry shows.
+   */
+  private readonly pendingReports = this.communityService.reportPage(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.store.me()?.permissions.canManageReports !== true) return undefined;
+    return { cohortId, status: 'PENDING', page: 0, size: 1 };
+  });
+
+  /** How many reports wait for a decision; `0` while unknown or when the count failed. */
+  readonly pendingReportsCount = computed(() =>
+    this.pendingReports.hasValue() ? (this.pendingReports.value()?.total ?? 0) : 0,
+  );
 
   /** Same gate as the ⋮ of the thread: the permission, and never in read only. */
   readonly canFeature = computed(
@@ -366,6 +391,68 @@ export class CommunityPageComponent {
   readonly featureAction = computed(() =>
     this.featureTarget()?.isFeatured ? 'UNFEATURE' : 'FEATURE',
   );
+
+  /** Who is looking, for the ⋮ menu of each card (the cards decide what they may offer). */
+  readonly viewer = computed<ThreadViewerContext | null>(() => {
+    const me = this.store.me();
+    if (!me) return null;
+    return {
+      userId: me.userId,
+      cohortRole: me.cohortRole,
+      isStaff:
+        me.cohortRole === 'PROFESSOR' || me.cohortRole === 'ADMIN' || me.cohortRole === 'GESTOR',
+      isReadOnly: this.isReadOnly(),
+      permissions: me.permissions,
+    };
+  });
+
+  /** «Editar» of a card: the unified editor, which brings the person back to the thread. */
+  editPost(postId: string): void {
+    void this.router.navigate(['/courses', this.cohortId(), 'community', 'posts', postId, 'edit']);
+  }
+
+  /** Post waiting for the delete confirmation, or null. */
+  readonly deleteTargetId = signal<string | null>(null);
+  readonly isDeleteConfirmOpen = signal(false);
+  private readonly isDeleting = signal(false);
+
+  requestDelete(postId: string): void {
+    this.deleteTargetId.set(postId);
+    this.isDeleteConfirmOpen.set(true);
+  }
+
+  cancelDelete(): void {
+    this.isDeleteConfirmOpen.set(false);
+    this.deleteTargetId.set(null);
+  }
+
+  /** Deletes the post and drops it from the lists in place: no reload, so the scroll stays. */
+  confirmDelete(): void {
+    const postId = this.deleteTargetId();
+    if (!postId || this.isDeleting()) return;
+    this.isDeleting.set(true);
+    this.communityService
+      .deletePost(postId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.finishDelete();
+          this.feed.removePost(postId);
+          this.discovery.removePost(postId);
+          this.notify('community.thread.deleteConfirm.successPost', {});
+        },
+        error: (err: unknown) => {
+          this.finishDelete();
+          this.notify(postDeleteErrorKey(err), {}, 'danger');
+        },
+      });
+  }
+
+  private finishDelete(): void {
+    this.isDeleting.set(false);
+    this.isDeleteConfirmOpen.set(false);
+    this.deleteTargetId.set(null);
+  }
 
   /** Asking needs the permission, a writable community and a forum that is not archived. */
   readonly canAskInForum = computed(
@@ -438,9 +525,26 @@ export class CommunityPageComponent {
     this.isFormOpen.set(true);
   }
 
+  /**
+   * Cancel, or the drawer's own close (X, Escape, backdrop). A draft with changes is only dropped
+   * after the person confirms it.
+   */
   closeForm(): void {
     if (this.isSubmitting()) return;
+    if (this.forumForm()?.dirty()) {
+      this.isForumDiscardConfirmOpen.set(true);
+      return;
+    }
     this.isFormOpen.set(false);
+  }
+
+  confirmForumDiscard(): void {
+    this.isForumDiscardConfirmOpen.set(false);
+    this.isFormOpen.set(false);
+  }
+
+  cancelForumDiscard(): void {
+    this.isForumDiscardConfirmOpen.set(false);
   }
 
   submitForm(value: ForumFormValue): void {
@@ -498,6 +602,48 @@ export class CommunityPageComponent {
     if (forum?.isArchived) this.changeArchivedState(forum, false);
   }
 
+  /** Deleting cannot be undone, so it is always confirmed. The backend refuses a forum with posts. */
+  requestForumDelete(): void {
+    const forum = this.selectedForum();
+    if (!forum) return;
+    this.forumToDelete.set(forum);
+    this.isForumDeleteConfirmOpen.set(true);
+  }
+
+  cancelForumDelete(): void {
+    this.isForumDeleteConfirmOpen.set(false);
+    this.forumToDelete.set(null);
+  }
+
+  /**
+   * Deletes the forum and drops it from the list in place. If it was the selected one the page goes
+   * to «All forums», the only view that still exists for it; the list is not reloaded.
+   */
+  confirmForumDelete(): void {
+    const forum = this.forumToDelete();
+    this.cancelForumDelete();
+    if (!forum || this.isForumDeleting()) return;
+    this.isForumDeleting.set(true);
+    this.communityService
+      .deleteForum(forum.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isForumDeleting.set(false);
+          const wasSelected = this.store.selectedForumId() === forum.id;
+          this.store.removeForum(forum.id);
+          if (wasSelected) this.navigateToForum(null);
+          this.notify('community.forums.toast.deleted', { title: forum.title });
+        },
+        error: (err: unknown) => {
+          this.isForumDeleting.set(false);
+          const failure = toForumMutationError(err);
+          const key = failure.kind === 'unknown' ? null : failure.messageKey;
+          this.notify(key ?? 'community.forums.errors.deleteUnknown', {}, 'danger');
+        },
+      });
+  }
+
   /** Forum and tab the editor sends the user back to. */
   readonly editorReturnParams = computed(() =>
     toFeedReturnParams(this.selectedForumId(), this.feed.query().tab),
@@ -537,11 +683,11 @@ export class CommunityPageComponent {
     this.requestCloseQuestionDrawer();
   }
 
-  /** The editor already toasts; the list and the discovery sections reload to show the new post. */
+  /** The editor already toasts; only the visible view reloads and the URL stays. */
   onQuestionPublished(): void {
     this.isQuestionDrawerOpen.set(false);
-    this.feed.reload();
-    this.discovery.reloadAll();
+    if (this.feed.isDiscovery()) this.discovery.reloadAll();
+    else this.feed.reload();
   }
 
   /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */
@@ -556,31 +702,16 @@ export class CommunityPageComponent {
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
-
-    this.store.setLoading(true);
-    this.store.setError(null);
-
-    this.communityService.loadCohortData(cohortId).subscribe({
-      next: data => {
-        this.store.applyCohortData(data, this.forumParam());
-        this.store.setLoading(false);
-      },
-      error: (err: unknown) => {
-        this.store.setLoading(false);
-        if (err instanceof HttpErrorResponse && err.status === 403) {
-          void this.router.navigate(['/courses', cohortId, 'community', 'access-denied']);
-        } else {
-          this.store.setError('community.errorState');
-        }
-      },
-    });
+    this.cohortLoader.retry(cohortId, this.forumParam());
   }
 
   private changeArchivedState(forum: Forum, isArchived: boolean): void {
     const request: UpdateForumRequest = { isArchived };
     this.communityService.updateForum(forum.id, request).subscribe({
       next: saved => {
-        this.refreshForums(saved, null);
+        // The server order does not depend on the archived flag, so the forum is swapped in place:
+        // no list request, and the feed behind the selected forum keeps its results.
+        this.store.upsertForum(saved);
         this.notify(
           isArchived ? 'community.forums.toast.archived' : 'community.forums.toast.restored',
           { title: saved.title },

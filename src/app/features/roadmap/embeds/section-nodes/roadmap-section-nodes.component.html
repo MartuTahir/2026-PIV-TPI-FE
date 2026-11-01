@@ -45,7 +45,7 @@
             <generic-icon [name]="iconOf(row)" [size]="20" />
           </span>
           <div class="node-copy">
-            @if (resource?.kind === 'FILE' && resource) {
+            @if (resource && (resource.kind === 'FILE' || resource.richContentFormat)) {
               <button
                 genericButton
                 type="button"
@@ -69,7 +69,7 @@
                 {{ node?.name ?? resource?.title }}
                 <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
               </a>
-            } @else if (node?.challengeId) {
+            } @else if (node?.challengeId && !node?.challengeUnavailable) {
               <button
                 genericButton
                 type="button"
@@ -85,7 +85,7 @@
             }
             @if (node) {
               <span class="node-type">
-                {{ nodeTypeLabel[node.type] | t }}
+                {{ nodeTypeText(node) }}
                 @if (resource?.kindLabel; as kind) {
                   · {{ kind }}
                 }
@@ -93,36 +93,28 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
-            @if (node && prerequisiteChips().get(node.id); as dependencies) {
-              <app-prerequisite-chips
-                [prerequisites]="dependencies.chips"
-                [modeKey]="dependencies.modeKey"
-                (chosen)="goToPrerequisite($event)"
-              />
+            @if (node && savedConnections().get(node.id); as connections) {
+              @if (!node.rule && prerequisiteChips().get(node.id); as dependencies) {
+                <app-prerequisite-chips
+                  [prerequisites]="dependencies.chips"
+                  [modeKey]="dependencies.modeKey"
+                  (chosen)="goToPrerequisite($event)"
+                />
+              } @else if (connections.requirements.length) {
+                <generic-badge tone="neutral" size="sm">
+                  {{ 'roadmap.sectionNodes.requirements.label' | t }}:
+                  {{ connections.requirements.join(', ') }}
+                </generic-badge>
+              }
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
             }
-            @if (node) {
-              <span class="sr-only dep-sr">{{ dependencyTexts().get(node.id) }}</span>
-            }
           </div>
           @if (canWrite()) {
             <span class="node-actions">
-              @if (node) {
-                <!-- Single-pointer alternative to dragging (WCAG 2.5.7) without a button per
-                     direction on every row: the moves live in the node's actions menu. -->
-                <generic-dropdown
-                  class="move-menu"
-                  iconOnly
-                  align="right"
-                  [label]="'roadmapNodes.moveMenuAria' | t: { name: titleOf(row) }"
-                  [items]="moveMenus().get(rowKey(row)) ?? []"
-                  (itemSelect)="onMoveMenuPick($event, row)"
-                />
-              }
               @if (resource?.richContentFormat) {
                 <generic-button
                   variant="ghost"
@@ -133,27 +125,45 @@
                   {{ 'roadmapNodes.editHtml' | t }}
                 </generic-button>
               }
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!un"
-                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
-                (click)="edit(row)"
-              >
-                {{ 'courseBuilder.edit' | t }}
-              </generic-button>
-              <generic-button
-                variant="danger"
-                size="sm"
-                [disabled]="node ? !un : false"
-                [ariaLabel]="
-                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
+              @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
+                <!-- Single-pointer alternative to dragging (WCAG 2.5.7): two small arrows. -->
+                <span class="move-arrows">
+                  <generic-button
+                    class="move-up"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [disabled]="!canMoveUp(row) || isDropping()"
+                    [ariaLabel]="'roadmapNodes.moveUpAria' | t: { name: titleOf(row) }"
+                    (click)="onMoveClick(row, 'up')"
+                  >
+                    <generic-icon name="arrow-up" [size]="14" />
+                  </generic-button>
+                  <generic-button
+                    class="move-down"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [disabled]="!canMoveDown(row) || isDropping()"
+                    [ariaLabel]="'roadmapNodes.moveDownAria' | t: { name: titleOf(row) }"
+                    (click)="onMoveClick(row, 'down')"
+                  >
+                    <generic-icon name="arrow-down" [size]="14" />
+                  </generic-button>
+                </span>
+              }
+              <!-- Editing and removing live in the row's ⋮ menu, at the right end of the card. -->
+              <generic-dropdown
+                class="row-menu"
+                iconOnly
+                align="right"
+                [label]="
+                  (node ? 'roadmapNodes.actionsAria' : 'roadmapNodes.actionsResourceAria')
                     | t: { name: titleOf(row) }
                 "
-                (click)="removeRow(row)"
-              >
-                {{ 'common.actions.delete' | t }}
-              </generic-button>
+                [items]="rowMenus().get(rowKey(row)) ?? []"
+                (itemSelect)="onRowMenuPick($event, row)"
+              />
             </span>
           }
           @if (resource && expands(resource) && expandedResources().has(resource.id)) {
@@ -180,6 +190,7 @@
     <app-entity-editor-dialog
       kind="node"
       [heading]="e.heading | t"
+      [nodeId]="e.nodeId"
       [initialTitle]="e.title"
       [initialDescription]="e.description"
       [initialBiome]="e.biome"
@@ -187,13 +198,19 @@
       [initialUrl]="e.url"
       [initialChallengeId]="e.challengeId ?? ''"
       [initialChallengeTitle]="e.challengeTitle ?? ''"
+      [initialChallengeCreatedNotice]="e.challengeCreatedNotice ?? false"
       [initialIsMandatory]="e.isMandatory ?? true"
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
       [challengeUnavailable]="e.challengeUnavailable ?? false"
+      [currentUserId]="currentUserId()"
+      [isAdmin]="isAdmin()"
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [initialAvailableFrom]="e.availableFrom"
       [initialAvailableUntil]="e.availableUntil"
       [initialAllowedRetries]="e.allowedRetries"
@@ -210,9 +227,6 @@
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
       [challengeAuthoring]="challengeAuthoring()"
-      [hideNodeType]="
-        e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
-      "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [ruleOptions]="editingRuleOptions()"
       [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"
@@ -220,6 +234,7 @@
       [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
+      [challengeDefaults]="challengeDefaultsFromMotor()"
       [canAddResource]="canLeaveToCreate()"
       [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"
@@ -228,6 +243,7 @@
       (retryChallengePool)="challengePoolStore.reload()"
       (saveResult)="onSave($event)"
       (createChallenge)="onCreateChallenge(e.sectionId, $event)"
+      (editChallenge)="onEditChallenge(e.sectionId, $event)"
       (challengeSelected)="onChallengeSelected($event)"
       (addResource)="leaveToAddResource($event)"
       (addHtmlPage)="leaveToAddResource($event, 'html')"
@@ -246,6 +262,9 @@
       [challengeAuthoring]="challengeAuthoring()"
       (createChallenge)="onWizardCreateChallenge($event)"
       [challengePool]="challengePoolStore.catalog()"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
       [courseCohortId]="store.courseCohortId() ?? ''"
@@ -286,29 +305,51 @@
   }
 
   @if (pendingRemoval(); as row) {
-    <!-- A node only leaves the map; a material without node is deleted from Courses. -->
-    @let removal = removalTexts(row);
-    <generic-modal
-      [open]="true"
-      [title]="removal.title | t"
-      [subtitle]="titleOf(row)"
-      size="sm"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelRemoval()"
-    >
-      <p class="remove-confirm-lead">{{ removal.lead | t }}</p>
-      <div class="modal-actions" footer>
-        <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button
-          variant="danger"
-          [attr.aria-label]="removal.aria | t: { name: titleOf(row) }"
-          (click)="confirmRemoval()"
-        >
-          {{ removal.confirm | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+    @if (row.kind === 'node') {
+      <!-- Only a node other nodes require gets here: one without dependents is removed at once. -->
+      <generic-modal
+        [open]="true"
+        [title]="'courseMap.deleteDependentsTitle' | t: { name: titleOf(row) }"
+        size="lg"
+        [closeLabel]="'courses.common.close' | t"
+        (closed)="cancelRemoval()"
+      >
+        <p class="remove-confirm-lead">{{ 'courseMap.deleteDependentsLead' | t }}</p>
+        <ul class="remove-dependents">
+          @for (dependent of dependentsOf(row.node.id); track dependent.id) {
+            <li>{{ dependent.name }}</li>
+          }
+        </ul>
+        <p class="remove-confirm-lead">{{ 'courseMap.deleteDependentsAnywayNote' | t }}</p>
+        <div class="modal-actions" footer>
+          <generic-button variant="ghost" (click)="cancelRemoval()">
+            {{ 'courses.common.cancel' | t }}
+          </generic-button>
+          <generic-button
+            variant="danger"
+            [attr.aria-label]="'roadmapNodes.removeConfirmAria' | t: { name: titleOf(row) }"
+            (click)="confirmRemoval()"
+          >
+            {{ 'courseMap.deleteAnyway' | t }}
+          </generic-button>
+          <generic-button variant="primary" cdkFocusInitial (click)="editDependents(row)">
+            {{ 'courseMap.editDependents' | t }}
+          </generic-button>
+        </div>
+      </generic-modal>
+    } @else {
+      <!-- A simple destructive action gets the kit's two-choice confirmation. -->
+      @let removal = removalTexts(row);
+      <generic-confirm-modal
+        [open]="true"
+        [title]="removal.title | t"
+        [message]="removal.lead | t"
+        [confirmLabel]="removal.confirm | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        [destructive]="true"
+        (confirmed)="confirmRemoval()"
+        (cancelled)="cancelRemoval()"
+      />
+    }
   }
 </ng-template>

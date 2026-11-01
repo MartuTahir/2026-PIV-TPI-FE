@@ -120,6 +120,11 @@ export interface SectionResponse {
   settings: SectionSettingsResponse;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Only on a unit of a non-primary roadmap drawn as a section: the Courses section it follows.
+   * Missing when the unit belongs only to its roadmap.
+   */
+  linkedCourseSectionId?: string;
 }
 
 /**
@@ -197,7 +202,7 @@ export function toSectionPaginatedResponse(
 export interface VisibilityConfig {
   /** i18n key of the visible label. */
   label: string;
-  tone: 'green' | 'neutral';
+  tone: 'success' | 'neutral';
   icon: 'check' | 'lock';
   /** i18n key of the screen-reader label. */
   ariaLabel: string;
@@ -210,7 +215,7 @@ export function visibilityConfig(isVisible: boolean): VisibilityConfig {
   return isVisible
     ? {
         label: 'courses.visibility.visible',
-        tone: 'green',
+        tone: 'success',
         icon: 'check',
         ariaLabel: 'courses.visibility.visibleAria',
       }

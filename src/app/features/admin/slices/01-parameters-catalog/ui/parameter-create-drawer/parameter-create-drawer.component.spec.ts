@@ -65,7 +65,7 @@ describe('ParameterCreateDrawerComponent', () => {
     // THEN: a legend cannot hold the button, so the group takes its name from the heading
     expect(group?.getAttribute('role')).toBe('group');
     expect(group?.querySelector('legend')).toBeNull();
-    expect(nameElement?.textContent?.trim()).toBe('Restricciones de validación (opcional)');
+    expect(nameElement?.textContent?.trim()).toBe('Límites (opcional)');
     expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
       'Ayuda: Restricciones de validación',
     ]);
@@ -724,7 +724,7 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Esta área todavía no informó');
+    expect(element.textContent).toContain('Todavía no hay ajustes de esta área en la lista');
     expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
@@ -838,6 +838,161 @@ describe('ParameterCreateDrawerComponent', () => {
       expect(element.querySelector('.rules-fieldset')).toBeNull();
       expect(element.querySelector('generic-data-list')).toBeTruthy();
     }
+  });
+
+  it('explains the selected setting on the first step and keeps its rules fixed', () => {
+    const capability: ParameterCapability = {
+      param_key: 't07.chat.daily_queries_per_student',
+      name: 'Consultas diarias',
+      description: 'Cantidad de consultas que puede hacer cada alumno por día.',
+      parameter_type: 'COURSE',
+      value_type: 'INTEGER',
+      default_value: 60,
+      validation_rules: { min: 1, max: 10000 },
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    };
+    fixture.componentRef.setInput('capabilities', [capability]);
+    fixture.detectChanges();
+
+    component.onCapabilityChange(capability.param_key);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.selected-setting-explanation')?.textContent).toContain(
+      capability.description,
+    );
+    component.goToStep(1);
+    fixture.detectChanges();
+    expect(element.querySelector('.declared-setting-details')?.textContent).not.toContain(
+      capability.description,
+    );
+    component.goToStep(2);
+    fixture.detectChanges();
+    expect(element.querySelector('.declared-limits')?.textContent).toContain('10000');
+  });
+
+  it('keeps the announcement region ready before a setting is selected', () => {
+    const announcement = element.querySelector('.selection-announcement');
+
+    expect(announcement?.getAttribute('aria-live')).toBe('polite');
+    expect(announcement?.textContent?.trim()).toBe('');
+
+    const capability: ParameterCapability = {
+      param_key: 't07.chat.daily_queries_per_student',
+      name: 'Consultas diarias',
+      description: 'Cantidad de consultas que puede hacer cada alumno por día.',
+      parameter_type: 'COURSE',
+      value_type: 'INTEGER',
+      default_value: 60,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    };
+    fixture.componentRef.setInput('capabilities', [capability]);
+    fixture.detectChanges();
+    component.onCapabilityChange(capability.param_key);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.selection-announcement')).toBe(announcement);
+    expect(announcement?.textContent).toContain(capability.description);
+    expect(element.querySelector('.selected-setting-explanation h4')).toBeTruthy();
+  });
+
+  it('hides the declared limits card when a setting has no rules', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't07.chat.enabled',
+        name: 'Activado',
+        parameter_type: 'COURSE',
+        value_type: 'BOOLEAN',
+        default_value: false,
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+    component.onCapabilityChange('t07.chat.enabled');
+    component.goToStep(2);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.declared-limits')).toBeNull();
+  });
+
+  it('starts an own boolean setting at false and lets it be created', () => {
+    component.paramKey.set('t07.chat.enabled');
+    component.name.set('Activado');
+    component.onValueTypeChange('BOOLEAN');
+    const created = vi.fn<(payload: ParameterDefinitionRequest) => void>();
+    component.created.subscribe(created);
+
+    expect(component.defaultValue()).toBe('false');
+    expect(component.defaultValueError()).toBe('');
+    component.onSubmit();
+
+    expect(created).toHaveBeenCalledOnce();
+    expect(created.mock.calls[0][0].default_value).toBe(false);
+    expect(element.querySelector('.rules-fieldset h4')).toBeTruthy();
+  });
+
+  it('includes the first step in the overall form validity', () => {
+    component.paramKey.set('t07.chat.enabled');
+    component.name.set('Activado');
+    component.defaultValue.set('1');
+    component.ownerMicroservice.set('');
+
+    expect(component.isStep1Valid()).toBe(true);
+    expect(component.isStep2Valid()).toBe(true);
+    expect(component.isValid()).toBe(false);
+  });
+
+  it('lets a person set an own setting range on the final step', () => {
+    fixture.detectChanges();
+    component.goToStep(1);
+    fixture.detectChanges();
+    expect(element.querySelector('.step-pane:not([hidden]) .rules-fieldset')).toBeNull();
+
+    component.paramKey.set('t07.chat.daily_queries_per_student');
+    component.name.set('Consultas diarias');
+    component.goToStep(2);
+    fixture.detectChanges();
+    expect(element.querySelector('.step-pane:not([hidden]) .rules-fieldset')).not.toBeNull();
+  });
+
+  it('names the courses area in everyday language', () => {
+    const courses = component
+      .ownerMicroserviceOptions()
+      .find(option => option.value === 'T02_COURSES');
+    expect(courses?.label).toBe('Cursos y Materias');
+  });
+
+  it('allows an own setting when the list of available settings cannot load', () => {
+    fixture.componentRef.setInput('capabilitiesFailed', true);
+    fixture.detectChanges();
+
+    expect(component.isManualMode()).toBe(true);
+    expect(component.isStep0Valid()).toBe(true);
+    component.nextStep();
+    expect(component.currentStep()).toBe(1);
+  });
+
+  it('checks an own setting limits on the final step before creating it', () => {
+    component.paramKey.set('t07.chat.daily_queries_per_student');
+    component.name.set('Consultas diarias');
+    component.defaultValue.set('5');
+    component.minVal.set('10');
+    component.maxVal.set('2');
+    component.goToStep(2);
+    const created = vi.fn();
+    component.created.subscribe(created);
+
+    expect(component.currentStep()).toBe(2);
+    expect(component.isStep1Valid()).toBe(true);
+    expect(component.isStep2Valid()).toBe(false);
+    component.onSubmit();
+    expect(created).not.toHaveBeenCalled();
+    expect(component.currentStep()).toBe(2);
   });
 
   describe('classification of the offered capabilities', () => {
@@ -1151,5 +1306,157 @@ describe('ParameterCreateDrawerComponent', () => {
 
     expect(element.textContent).toContain('Seleccioná un área');
     expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
+  });
+
+  describe('organization mode', () => {
+    const capabilityOf = (
+      param_key: string,
+      scope?: 'PLATFORM' | 'ORGANIZATION',
+    ): ParameterCapability => ({
+      param_key,
+      name: `Name of ${param_key}`,
+      parameter_type: 'COURSE',
+      ...(scope ? { scope } : {}),
+      value_type: 'INTEGER',
+      default_value: 6,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    });
+
+    const useOrganizationMode = (): void => {
+      fixture.componentRef.setInput('organizationMode', true);
+      fixture.componentRef.setInput('defaultClassification', 'COURSE');
+      fixture.componentRef.setInput('lockClassification', true);
+      fixture.detectChanges();
+    };
+
+    const emitted = (): ParameterDefinitionRequest => {
+      const created = vi.fn<(payload: ParameterDefinitionRequest) => void>();
+      component.created.subscribe(created);
+      component.onSubmit();
+      expect(created).toHaveBeenCalledOnce();
+      return created.mock.calls[0][0];
+    };
+
+    it('keeps the first step and offers only the capabilities that admit an organization', () => {
+      useOrganizationMode();
+      fixture.componentRef.setInput('capabilities', [
+        capabilityOf('t10.open'),
+        capabilityOf('t10.explicit', 'ORGANIZATION'),
+        capabilityOf('t10.platform_only', 'PLATFORM'),
+      ]);
+      fixture.detectChanges();
+
+      expect(component.steps().map(step => step.id)).toEqual([
+        'source',
+        'details',
+        'initial_value',
+      ]);
+      expect(element.querySelector('generic-select')).toBeTruthy();
+      expect(component.capabilityOptions().map(option => option.value)).toEqual([
+        '__manual__',
+        't10.open',
+        't10.explicit',
+      ]);
+      expect(component.capabilityOptions()[0].label).toContain('de la organización');
+    });
+
+    it('offers the platform-only capabilities again outside organization mode', () => {
+      fixture.componentRef.setInput('capabilities', [
+        capabilityOf('t10.platform_only', 'PLATFORM'),
+      ]);
+      fixture.detectChanges();
+
+      expect(component.capabilityOptions().map(option => option.value)).toContain(
+        't10.platform_only',
+      );
+    });
+
+    it('will not pair with a platform-only capability even if asked for it by key', () => {
+      useOrganizationMode();
+      fixture.componentRef.setInput('capabilities', [
+        capabilityOf('t10.platform_only', 'PLATFORM'),
+      ]);
+      fixture.detectChanges();
+
+      component.onCapabilityChange('t10.platform_only');
+
+      expect(component.isManualMode()).toBe(true);
+      expect(component.selectedCapability()).toBeUndefined();
+    });
+
+    it('draws the fixed org. prefix before the key and keeps the 50 characters in total', () => {
+      useOrganizationMode();
+      component.currentStep.set(1);
+      fixture.detectChanges();
+
+      expect(component.keyPrefix()).toBe('org.');
+      expect(component.keyInputMaxLength()).toBe(46);
+      component.paramKey.set('a'.repeat(46));
+      expect(component.keyError()).toBe('');
+      component.paramKey.set('a'.repeat(47));
+      expect(component.keyError()).toContain('50');
+      component.paramKey.set('');
+      expect(component.keyError()).toContain('obligatoria');
+    });
+
+    it('sends a free parameter as org.<key>, COURSE, with no owner microservice', () => {
+      useOrganizationMode();
+      component.paramKey.set('extra_quota');
+      component.name.set('Extra quota');
+      component.valueType.set('INTEGER');
+      component.defaultValue.set('3');
+
+      const payload = emitted();
+
+      expect(payload).toEqual({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        description: undefined,
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+        validation_rules: null,
+      });
+      expect(payload).not.toHaveProperty('owner_microservice');
+    });
+
+    it('classifies a free parameter as COURSE even when the screen classification is SYSTEM', () => {
+      fixture.componentRef.setInput('organizationMode', true);
+      fixture.componentRef.setInput('defaultClassification', 'SYSTEM');
+      fixture.componentRef.setInput('lockClassification', true);
+      fixture.detectChanges();
+      component.paramKey.set('extra_quota');
+      component.name.set('Extra quota');
+      component.defaultValue.set('3');
+
+      expect(emitted().parameter_type).toBe('COURSE');
+    });
+
+    it('pairs with a capability using its own key and the owner that declares it', () => {
+      useOrganizationMode();
+      component.ownerMicroservice.set('T10_ROADMAP');
+      fixture.componentRef.setInput('capabilities', [capabilityOf('t10.open')]);
+      fixture.detectChanges();
+      component.onCapabilityChange('t10.open');
+
+      const payload = emitted();
+
+      expect(payload.param_key).toBe('t10.open');
+      expect(payload.owner_microservice).toBe('T10_ROADMAP');
+      expect(payload.parameter_type).toBe('COURSE');
+    });
+
+    it('keeps sending the owner and the typed key outside organization mode', () => {
+      component.paramKey.set('t10.custom');
+      component.name.set('Custom');
+      component.defaultValue.set('3');
+
+      const payload = emitted();
+
+      expect(payload.param_key).toBe('t10.custom');
+      expect(payload.owner_microservice).toBe('T12_BACKOFFICE');
+    });
   });
 });

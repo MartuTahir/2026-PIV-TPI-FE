@@ -1,19 +1,25 @@
 <main class="stage">
   <app-auth-prefs class="prefs" />
 
-  <div class="wrap">
+  <div class="wrap" [class.wide]="wide()">
     <div
       class="rig"
-      [class.plain]="!showMascot()"
-      [class.spin]="showMascot() && controller.spinning()"
+      [class.spin]="controller.spinning()"
       (focusin)="onFocusIn($event)"
       (focusout)="onFocusOut($event)"
       (input)="onInput($event)"
     >
-      @if (showMascot()) {
       <app-mascot [mood]="mood()" [hanging]="controller.spinning()" />
-      }
       <section class="card" #card>
+        @if (organizationBrand(); as brand) {
+        <app-organization-brand
+          class="organization-brand"
+          [homePath]="brand.homePath"
+          [customBrand]="true"
+          [organizationName]="brand.name"
+          [organizationLogoUrl]="brand.logoUrl"
+        />
+        }
         <router-outlet />
       </section>
     </div>

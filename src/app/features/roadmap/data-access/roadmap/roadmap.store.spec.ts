@@ -140,6 +140,38 @@ describe('RoadmapStore', () => {
     ]);
   });
 
+  it('persists an empty item list after creating a challenge node, so it allows no item', () => {
+    store.open(COURSE_SEED_ID);
+    const sectionId = store.sections()[0].id;
+    const effects = vi.spyOn(port, 'updateItemEffects');
+
+    store.addActivityAfterPrevious(sectionId, {
+      name: 'Without items',
+      type: 'practical-challenge',
+      isMandatory: true,
+      challengeId: 'challenge-1',
+      allowedItemEffects: [],
+    });
+
+    // Leaving the field out would mean no override, which the Motor reads as every item allowed.
+    expect(effects).toHaveBeenCalledWith(COURSE_SEED_ID, expect.any(String), []);
+    expect(store.sectionById(sectionId)?.activities.at(-1)?.allowedItemEffects).toEqual([]);
+  });
+
+  it('leaves a new node without an item override when it brings no list', () => {
+    store.open(COURSE_SEED_ID);
+    const sectionId = store.sections()[0].id;
+    const effects = vi.spyOn(port, 'updateItemEffects');
+
+    store.addActivityAfterPrevious(sectionId, {
+      name: 'Reading',
+      type: 'theory',
+      isMandatory: true,
+    });
+
+    expect(effects).not.toHaveBeenCalled();
+  });
+
   it('loadCourses() lists the courses with the real size of their roadmap', async () => {
     store.open(COURSE_SEED_ID);
     await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
@@ -191,6 +223,24 @@ describe('RoadmapStore', () => {
       nodes: 0,
     });
     expect(feedback).not.toHaveBeenCalled();
+  });
+
+  describe('subsection creation callbacks', () => {
+    it('reports the created section on success', () => {
+      store.open(COURSE_SEED_ID);
+      const created = vi.fn();
+      store.addZone(store.sections()[0].id, 'New zone', () => undefined, { onCreated: created });
+      expect(created).toHaveBeenCalledOnce();
+    });
+
+    it('reports an error so the caller can unlock retry', () => {
+      store.open(COURSE_SEED_ID);
+      const error = new Error('failed');
+      vi.spyOn(port, 'addSection').mockReturnValue(throwError(() => error));
+      const failed = vi.fn();
+      store.addZone(store.sections()[0].id, 'New zone', () => undefined, { onError: failed });
+      expect(failed).toHaveBeenCalledWith(error);
+    });
   });
 
   describe('failed operations tell the teacher what happened and what to do (audit ERR-241)', () => {
@@ -301,15 +351,10 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
-  it('flags a course without roadmap (404) and builds it from the template', () => {
+  it('flags a course without roadmap (404)', () => {
     store.open(OTHER_COURSE);
     expect(store.roadmap()).toBeNull();
     expect(store.roadmapMissing()).toBe(true);
-
-    store.initFromTemplate();
-
-    expect(store.roadmap()?.courseCohortId).toBe(OTHER_COURSE);
-    expect(store.roadmapMissing()).toBe(false);
   });
 
   it('does not offer the template when the roadmap fails for another reason', () => {
@@ -516,6 +561,9 @@ describe('RoadmapStore', () => {
       expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', [other.id]);
 
       flat.mockClear();
+      // The previous save left its own edge. Compare the whole set so an existing connection of
+      // another node is not mistaken for a rule saved for this empty one.
+      const connectionsBeforeEmpty = store.connections().map(connection => ({ ...connection }));
       store.addActivityAt(first.id, reading, '__end', undefined, undefined, {
         op: 'AND',
         operands: [],
@@ -523,7 +571,7 @@ describe('RoadmapStore', () => {
       const empty = store.sectionById(first.id)?.activities.at(-1);
       expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, empty?.id, 'AND', expect.anything());
       expect(tree).not.toHaveBeenCalled();
-      expect(store.connections().some(c => c.nodeDestinationId === empty?.id)).toBe(false);
+      expect(store.connections()).toEqual(connectionsBeforeEmpty);
     });
   });
 
@@ -1145,6 +1193,13 @@ describe('RoadmapStore', () => {
       maxLevel: false,
     };
     const spy = vi.spyOn(port, 'getMyLevel').mockReturnValue(of(level));
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'student-1',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
 
     expect(store.level()).toBeUndefined(); // nothing is fetched before a screen opens a course
     store.open(OTHER_COURSE);
@@ -1154,8 +1209,36 @@ describe('RoadmapStore', () => {
     expect(store.level()).toEqual(level);
   });
 
+  it('does not ask a teacher for the student-only level and progress', () => {
+    const getMyLevel = vi.spyOn(port, 'getMyLevel');
+    const getProgress = vi.spyOn(port, 'getProgress');
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'prof-1',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'teacher',
+    });
+
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(getMyLevel).not.toHaveBeenCalled();
+    expect(getProgress).not.toHaveBeenCalled();
+    expect(store.level()).toBeUndefined();
+    expect(store.progress()).toBeUndefined();
+  });
+
   it('level() stays empty when the backend refuses it (teacher, or student not enrolled)', () => {
     vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 403 })));
+    // Only a student asks for the level (`LevelController.myLevel` is `hasRole('STUDENT')`).
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu-demo',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
 
     store.open(OTHER_COURSE);
     TestBed.tick();
@@ -1166,6 +1249,14 @@ describe('RoadmapStore', () => {
 
   it('exposes a failed level read and retries it without reopening the course', () => {
     const read = vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 503 })));
+    // Only a student asks for the level (`LevelController.myLevel` is `hasRole('STUDENT')`).
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu-demo',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
     store.open(OTHER_COURSE);
     TestBed.tick();
     expect(store.levelFailed()).toBe(true);
@@ -1671,6 +1762,28 @@ describe('RoadmapStore', () => {
       Object.assign(new Error('material rejected'), { code: CONTENT_LINK_FAILED });
     const reading = { name: 'Lectura', type: 'theory', isMandatory: true, allowedRetries: 0 };
 
+    it('reports the created id to the optional callback', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const created = vi.fn();
+      store.addActivity(section.id, reading as NewActivity, () => undefined, {
+        onCreated: created,
+      });
+      expect(created).toHaveBeenCalledOnce();
+      expect(typeof created.mock.calls[0][0]).toBe('string');
+    });
+
+    it('reports a failed creation to the optional callback', () => {
+      store.open(COURSE_SEED_ID);
+      const error = new Error('failed');
+      vi.spyOn(port, 'addActivity').mockReturnValue(throwError(() => error));
+      const failed = vi.fn();
+      store.addActivity(store.sections()[0].id, reading as NewActivity, () => undefined, {
+        onError: failed,
+      });
+      expect(failed).toHaveBeenCalledWith(error);
+    });
+
     it('preserves the confirmed save and explains why the material was rejected', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
@@ -2023,6 +2136,95 @@ describe('RoadmapStore', () => {
       expect(removeRelation).toHaveBeenCalledWith(COURSE_SEED_ID, relationId);
       expect(ok).toHaveBeenCalledWith(expect.any(String));
       expect(store.roadmap()?.relations).toEqual([]);
+    });
+  });
+
+  describe('removeSection() and the recovery node', () => {
+    it('refuses to delete the unit that keeps the last recovery node', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const recovery: Activity = {
+        ...unit.activities[0],
+        livesPolicy: 'RECOVERY',
+        challengeId: 'challenge-recovery',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({ ...current, sections: [{ ...unit, activities: [recovery] }] }),
+      );
+      store.syncSections();
+      const remove = vi.spyOn(port, 'removeSection');
+      const failure = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.removeSection(unit.id, vi.fn(), onError);
+
+      expect(remove).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalled();
+      expect(failure.mock.calls[0][0]).toContain('recuperación');
+    });
+  });
+
+  describe('sectionsMissingRecovery (one per unit)', () => {
+    it('asks for a recovery node in every top-level unit, not once per roadmap', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      expect(store.sectionsMissingRecovery().map(section => section.id)).toEqual(
+        store.sections().map(section => section.id),
+      );
+
+      const recovery = {
+        ...current.sections[0].activities[0],
+        livesPolicy: 'RECOVERY' as const,
+        challengeId: 'challenge-recovery',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map((section, index) =>
+            index === 0 ? { ...section, activities: [recovery] } : section,
+          ),
+        }),
+      );
+      store.syncSections();
+
+      // The first unit is covered; the rest still owe theirs.
+      expect(store.sectionsMissingRecovery().map(section => section.id)).not.toContain(
+        current.sections[0].id,
+      );
+      expect(store.sectionsMissingRecovery().length).toBe(store.sections().length - 1);
+      expect(store.needsRecoveryNode()).toBe(true);
+    });
+
+    it('does not count a recovery node that lives in a subsection of the unit', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const recovery = {
+        ...current.sections[0].activities[0],
+        livesPolicy: 'RECOVERY' as const,
+        challengeId: 'challenge-recovery',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map((section, index) =>
+            index === 0
+              ? {
+                  ...section,
+                  subsections: [{ ...section, id: 'zone-1', activities: [recovery] }],
+                }
+              : section,
+          ),
+        }),
+      );
+      store.syncSections();
+
+      expect(store.sectionsMissingRecovery().map(section => section.id)).toContain(
+        current.sections[0].id,
+      );
     });
   });
 });

@@ -34,7 +34,9 @@ import {
   PermissionsService,
 } from '../../../../../../core/services/permissions.service';
 
+import { ChallengeLookupService } from '../../../../data-access/challenge-lookup.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/pages/report-export-section/report-export-section.component';
 import {
   ReportConfig,
   ReportMetricInfo,
@@ -195,9 +197,17 @@ describe('ReportBuilderPageComponent', () => {
   let component: ReportBuilderPageComponent;
   let service: ReportBuilderServiceStub;
   let settings: WritableSignal<SystemSettings>;
+  let requestCourses: ReturnType<typeof vi.fn<(ids: Iterable<string>) => void>>;
+  let requestChallenges: ReturnType<typeof vi.fn<(ids: Iterable<string>) => void>>;
 
-  async function render(isAdmin = true): Promise<void> {
+  async function render(
+    isAdmin = true,
+    canSaveTemplates = true,
+    canPreviewChallenges = true,
+  ): Promise<void> {
     service = new ReportBuilderServiceStub();
+    requestCourses = vi.fn<(ids: Iterable<string>) => void>();
+    requestChallenges = vi.fn<(ids: Iterable<string>) => void>();
     settings = signal({ ...DEFAULT_SYSTEM_SETTINGS });
     await TestBed.configureTestingModule({
       imports: [ReportBuilderPageComponent],
@@ -210,7 +220,12 @@ describe('ReportBuilderPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: Capability): boolean => isAdmin && capability === 'editGlobalConfig',
+            can: (capability: Capability): boolean =>
+              capability === 'saveReportTemplates'
+                ? canSaveTemplates
+                : capability === 'previewChallenges'
+                  ? canPreviewChallenges
+                  : isAdmin && capability === 'editGlobalConfig',
           },
         },
       ],
@@ -222,8 +237,15 @@ describe('ReportBuilderPageComponent', () => {
               provide: CourseLookupService,
               useValue: {
                 names: signal(new Map<string, string>()),
-                request: vi.fn(),
+                request: requestCourses,
                 label: vi.fn((id: string) => id),
+              },
+            },
+            {
+              provide: ChallengeLookupService,
+              useValue: {
+                names: signal(new Map<string, string>()),
+                request: requestChallenges,
               },
             },
           ],
@@ -290,6 +312,98 @@ describe('ReportBuilderPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-report-export-section'),
     ).toBeNull();
+  });
+
+  describe('report handed to the export tab', () => {
+    const exportedReport = (): ReportConfig | null =>
+      (
+        fixture.debugElement.query(By.directive(ReportExportSectionComponent))
+          .componentInstance as ReportExportSectionComponent
+      ).definition();
+
+    it('displayedConfig_beforeAnyRun_isNullAndTheExportTabGetsNothing', async () => {
+      // GIVEN / WHEN
+      await render(true);
+
+      // THEN
+      expect(component.displayedConfig()).toBeNull();
+      expect(exportedReport()).toBeNull();
+    });
+
+    it('displayedConfig_runInFlight_isNull', async () => {
+      // GIVEN a run that was asked for but has no answer yet
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.displayedConfig()).toBeNull();
+      expect(exportedReport()).toBeNull();
+    });
+
+    it('displayedConfig_successfulRun_isTheConfigOfThatRun', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      // WHEN
+      service.run.value.set(RESPONSE);
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.displayedConfig()).toEqual(CONFIG);
+      expect(exportedReport()).toEqual(CONFIG);
+    });
+
+    it('displayedConfig_anotherPageOfTheSameRun_keepsTheConfig', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+
+      // WHEN
+      component.onPageRequested(1);
+      service.run.value.set({ ...RESPONSE, page: 1 });
+      fixture.detectChanges();
+
+      // THEN
+      expect(exportedReport()).toEqual(CONFIG);
+    });
+
+    it('displayedConfig_newRunWithTheOtherConfig_followsTheNewOne', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+      const other: ReportConfig = { ...CONFIG, courseId: null, metrics: ['ACTIVE_STUDENTS'] };
+
+      // WHEN
+      component.onConfigSubmitted(other);
+      service.run.value.set({ ...RESPONSE, metrics: ['ACTIVE_STUDENTS'] });
+      fixture.detectChanges();
+
+      // THEN
+      expect(exportedReport()).toEqual(other);
+    });
+
+    it('displayedConfig_failedRun_isNullBecauseNoReportIsOnScreen', async () => {
+      // GIVEN a report on screen
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+      expect(component.displayedConfig()).toEqual(CONFIG);
+
+      // WHEN the next run fails
+      component.onConfigSubmitted({ ...CONFIG, to: '2026-12-31' });
+      service.run.error.set(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.displayedConfig()).toBeNull();
+      expect(exportedReport()).toBeNull();
+    });
   });
 
   it('viewTabs_admin_rendersTabsAndSwitchesViews', async () => {
@@ -513,6 +627,73 @@ describe('ReportBuilderPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-report-results'),
     ).not.toBeNull();
+  });
+
+  it('runResult_groupedByChallenge_asksForTheTitlesOfItsChallenges', async () => {
+    // GIVEN
+    await render(true);
+    const first = '9b2f0d6e-3c1a-4f8e-a2b4-6d7c8e9f0a1b';
+    const second = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+
+    // WHEN
+    service.run.value.set({
+      ...RESPONSE,
+      groupBy: ['CHALLENGE', 'WEEK'],
+      rows: [
+        { dimensions: { CHALLENGE: ` ${first} `, WEEK: '2026-09-07' }, values: {} },
+        { dimensions: { CHALLENGE: first, WEEK: '2026-09-14' }, values: {} },
+        { dimensions: { CHALLENGE: second, WEEK: '2026-09-14' }, values: {} },
+        { dimensions: { CHALLENGE: '  ', WEEK: '2026-09-14' }, values: {} },
+      ],
+    });
+    fixture.detectChanges();
+
+    // THEN: each challenge once, trimmed; no course lookup for a report without courses
+    expect(requestChallenges).toHaveBeenCalledTimes(1);
+    expect([...requestChallenges.mock.calls[0][0]]).toEqual([first, second]);
+    expect(requestCourses).not.toHaveBeenCalled();
+  });
+
+  it('runResult_groupedByChallengeWithoutThePreviewPermission_asksForNoChallengeTitle', async () => {
+    // GIVEN: an account whose pack lacks engine-challenge.challenge.read
+    await render(true, true, false);
+    const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+
+    // WHEN
+    service.run.value.set({
+      ...RESPONSE,
+      groupBy: ['COURSE', 'CHALLENGE'],
+      rows: [
+        {
+          dimensions: { COURSE: courseId, CHALLENGE: '9b2f0d6e-3c1a-4f8e-a2b4-6d7c8e9f0a1b' },
+          values: {},
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    // THEN: the T03 preview is never asked (it would answer 403); the course names still are
+    expect(requestChallenges).not.toHaveBeenCalled();
+    expect([...requestCourses.mock.calls[0][0]]).toEqual([courseId]);
+  });
+
+  it('runResult_notGroupedByChallenge_asksForNoChallengeTitle', async () => {
+    // GIVEN
+    await render(true);
+    const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+
+    // WHEN
+    service.run.value.set({
+      ...RESPONSE,
+      groupBy: ['COURSE'],
+      rows: [{ dimensions: { COURSE: courseId, CHALLENGE: 'stray-id' }, values: {} }],
+    });
+    fixture.detectChanges();
+
+    // THEN
+    expect(requestChallenges).not.toHaveBeenCalled();
+    expect(requestCourses).toHaveBeenCalledTimes(1);
+    expect([...requestCourses.mock.calls[0][0]]).toEqual([courseId]);
   });
 
   it('runError_backendErrorApi_hidesTheRawMessageAndShowsTheSafeFallback', async () => {
@@ -780,6 +961,19 @@ describe('ReportBuilderPageComponent', () => {
     expect(component.saving()).toBe(false);
     expect(component.saveMessage()).toBe('Plantilla «Aprobación semanal» guardada.');
     expect(service.templates.reloads).toBe(1);
+  });
+
+  it('onTemplateSaveRequested_withoutTheWritePermission_sendsNothing', async () => {
+    // GIVEN a builder opened with backoffice.reports.read only (the PROFESSOR pack)
+    await render(false, false);
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+
+    // THEN
+    expect(component.canSaveTemplates).toBe(false);
+    expect(component.saving()).toBe(false);
+    expect(service.savedTemplates).toEqual([]);
   });
 
   it('onTemplateSaveRequested_backendRejects_hidesTheRawMessageAndShowsTheSafeFallback', async () => {

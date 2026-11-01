@@ -1,6 +1,8 @@
 <section class="plan-tab" [attr.aria-busy]="loading()">
   @if (loading()) {
     <generic-skeleton variant="card" [lines]="6" />
+  } @else if (catalogFailed() && !draft()) {
+    <app-language-catalog-notice state="error" (retry)="reloadLanguageCatalog()" />
   } @else if (loadFailed()) {
     <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
       <p>{{ 'rubricAuthoring.loadErrorDescription' | t }}</p>
@@ -20,6 +22,7 @@
         [selected]="activeKey()"
         [groupLabel]="'rubricAuthoring.plan.groupSystem' | t"
         [extraGroupLabel]="'rubricAuthoring.plan.groupAi' | t"
+        [showEmptyExtra]="aiOffered()"
         [readOnly]="activeView() === 'simulate'"
         [(collapsed)]="navCollapsed"
         (selectItem)="selectItem($event)"
@@ -37,7 +40,7 @@
                 [chars]="3"
                 [hint]="'rubricAuthoring.gradingPlan.threshold.hint' | t"
                 [value]="thresholdText()"
-                [disabled]="saving()"
+                [disabled]="locked()"
                 [error]="thresholdError()"
                 (valueChange)="changeThreshold($event)"
               />
@@ -53,7 +56,7 @@
           }
           <app-plan-total
             [total]="total()"
-            [adjustable]="activeView() === 'edit' && !saving() && doc.items.length > 0"
+            [adjustable]="activeView() === 'edit' && !locked() && doc.items.length > 0"
             (adjust)="adjustWeights()"
           />
         </div>
@@ -62,7 +65,7 @@
             <generic-button
               variant="secondary"
               size="sm"
-              [disabled]="saving() || full()"
+              [disabled]="locked() || full()"
               (click)="addOpen.set(true)"
             >
               {{ 'rubricAuthoring.gradingPlan.add.open' | t }}
@@ -72,12 +75,21 @@
       </app-plan-nav>
 
       <div class="plan-main">
+        @if (languageLocked()) {
+          <!-- The saved plan stays on screen exactly as stored; it is only locked, never rewritten. -->
+          @if (catalogFailed()) {
+            <app-language-catalog-notice state="error" (retry)="reloadLanguageCatalog()" />
+          } @else {
+            <generic-callout
+              tone="warning"
+              [title]="'languageCatalog.metadataMissingTitle' | t: { name: languageName() }"
+            >
+              <p>{{ 'languageCatalog.metadataMissingBody' | t }}</p>
+            </generic-callout>
+          }
+        }
         <header class="plan-heading">
           <h2>{{ 'rubricAuthoring.gradingPlan.title' | t }}</h2>
-          <app-help-hint
-            [title]="'rubricAuthoring.gradingPlan.title' | t"
-            [steps]="['rubricAuthoring.gradingPlan.intro' | t]"
-          />
           <p class="versions">
             @if (activeVersion(); as version) {
               <generic-badge tone="success" size="sm">
@@ -95,33 +107,34 @@
             }
           </p>
           <div class="preset">
-            <generic-select
-              [label]="'rubricAuthoring.preset.label' | t"
-              [options]="presetOptions()"
-              [groups]="presetGroups()"
-              [value]="presetKey()"
-              [disabled]="saving()"
-              [inline]="true"
-              (valueChange)="choosePreset($event)"
-            />
-            <app-help-hint
-              [title]="'rubricAuthoring.preset.label' | t"
-              [steps]="[
-                'rubricAuthoring.preset.hint' | t,
-                'rubricAuthoring.gradingPlan.preset.replaces' | t,
-              ]"
-            />
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="templateSaveDisabled()"
-              [ariaDescribedBy]="planValid() ? null : 'plan-template-reason'"
-              (click)="openTemplateDialog()"
-            >
-              {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
-            </generic-button>
+            <div class="preset-controls">
+              <generic-select
+                [label]="'rubricAuthoring.preset.label' | t"
+                [options]="presetOptions()"
+                [groups]="presetGroups()"
+                [(value)]="presetChoice"
+                [disabled]="locked()"
+                [inline]="true"
+                (valueChange)="requestPreset($event)"
+              />
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="templateSaveDisabled()"
+                [ariaDescribedBy]="planValid() ? null : 'plan-template-reason'"
+                (click)="openTemplateDialog()"
+              >
+                {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
+              </generic-button>
+            </div>
+            <!-- What the built-in level on screen is for, in the backend's own words: a name alone says nothing. -->
+            @if (presetDescription(); as description) {
+              <p class="preset-description">{{ description }}</p>
+            }
           </div>
         </header>
+
+        <p class="plan-intro">{{ 'rubricAuthoring.gradingPlan.intro' | t }}</p>
 
         @if (selectedTemplate(); as picked) {
           <p class="template-note">
@@ -262,7 +275,7 @@
               [hidden]="activeKey() !== itemKey(item.itemId)"
               [item]="item"
               [issues]="issuesOfItem(index)"
-              [disabled]="saving()"
+              [disabled]="locked()"
               [styleAvailable]="allStyleChecks()"
               [styleDefaults]="defaultStyleChecks()"
               [criterion]="criterionOf(item)"
@@ -275,22 +288,19 @@
               (styleChange)="applyStyleChecks($event)"
             ></app-grading-plan-item-panel>
           }
-          <app-grading-plan-instructions
-            [hidden]="activeKey() !== 'instructions'"
-            [sections]="doc.instructionSections"
-            [issues]="sectionIssues()"
-            [disabled]="saving()"
-            (sectionsChange)="changeSections($event)"
-          />
-          @if (showReview()) {
+          @if (showPromptPanel()) {
+            <!-- One panel for the saved prompt and for its draft: editing never loses its place. -->
             <app-grading-plan-prompt
-              [entries]="reviewEntries()"
+              [entries]="showReview() ? reviewEntries() : draftPrompts()"
               [weights]="reviewWeights()"
-              [loading]="promptsLoading()"
-              [failed]="promptsFailed()"
+              [loading]="showReview() ? promptsLoading() : draftLoading()"
+              [failed]="showReview() ? promptsFailed() : draftFailed()"
               [approving]="approving() !== null"
+              [draft]="!showReview()"
+              [instructions]="doc.promptInstructions ?? null"
+              (instructionsChange)="changePromptInstructions($event)"
               (approve)="approvePrompts($event)"
-              (retry)="retryPrompts()"
+              (retry)="showReview() ? retryPrompts() : refreshDraftPrompts()"
             />
           }
         } @else {
@@ -311,7 +321,7 @@
       [open]="addOpen()"
       [dimensions]="dimensionChoices()"
       [catalog]="catalogChoices()"
-      [aiEnabled]="aiEnabled() === true"
+      [aiEnabled]="aiOffered()"
       [full]="full()"
       (addDimension)="addDimension($event)"
       (addCriterion)="addCriterion($event)"
@@ -347,4 +357,15 @@
       (cancelled)="cancelDeleteTemplate()"
     />
   }
+
+  <generic-confirm-modal
+    destructive
+    [open]="pendingPreset() !== null"
+    [title]="'rubricAuthoring.preset.replaceConfirm.title' | t"
+    [message]="'rubricAuthoring.preset.replaceConfirm.message' | t"
+    [confirmLabel]="'rubricAuthoring.preset.replaceConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmPreset()"
+    (cancelled)="cancelPreset()"
+  />
 </section>

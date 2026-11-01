@@ -1,8 +1,12 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { InventoryHudComponent } from './inventory-hud.component';
 import { InventoryBoardComponent } from '../inventory-board/inventory-board.component';
 import { LivesComponent } from '../lives/lives.component';
@@ -33,10 +37,22 @@ function generalItems(count: number): InventoryItemView[] {
 }
 
 describe('InventoryHudComponent', () => {
+  it('updates the stale timestamp when Backoffice changes the clock or zone', () => {
+    const fixture = render(view({ stale: true, retrievedAt: '2026-10-17T01:30:00Z' }));
+    expect(text(fixture)).toContain('16/10/2026 22:30');
+    const settings = TestBed.inject(SystemSettingsService);
+    settings.update('SYS-03', 'yyyy-MM-dd hh:mm a').subscribe();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('2026-10-16 10:30');
+    expect(text(fixture)).not.toContain('22:30');
+    settings.update('SYS-02', 'UTC').subscribe();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('2026-10-17 01:30');
+  });
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [InventoryHudComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n()],
     }).compileComponents();
   });
 
@@ -222,23 +238,24 @@ describe('InventoryHudComponent', () => {
       expect(emitted).toEqual([[]]);
     });
 
-    it('does not let the team go past nine units, and says so', () => {
+    it('does not let the team go past what fits the backpack, and says so', () => {
       const fixture = render(view({ items: generalItems(10) }));
       for (const tile of tiles(fixture)) press(fixture, tile);
-      expect(text(fixture)).toContain('Tu equipo · 9');
+      // General units fit only in Prácticos and Teóricos: six, never the third row.
+      expect(text(fixture)).toContain('Tu equipo · 6');
       expect(text(fixture)).toContain('Tu equipo está lleno');
-      expect(equipButton(fixture).textContent).toContain('Equipar (9)');
+      expect(equipButton(fixture).textContent).toContain('Equipar (6)');
     });
 
     it('lets a unit in again once another one is taken out', () => {
       const fixture = render(view({ items: generalItems(10) }));
       for (const tile of tiles(fixture)) press(fixture, tile);
       press(fixture, teamTiles(fixture)[0]);
-      expect(text(fixture)).toContain('Tu equipo · 8');
+      expect(text(fixture)).toContain('Tu equipo · 5');
       expect(text(fixture)).not.toContain('Tu equipo está lleno');
     });
 
-    it('counts the equipped units that are not listed against the nine', () => {
+    it('counts the equipped units that are not listed against the room left', () => {
       const items = generalItems(9);
       // Three practical units already equipped; with the type narrowed to theory they are hidden.
       const practical = ['a', 'b', 'c'].map(id => ({
@@ -252,10 +269,10 @@ describe('InventoryHudComponent', () => {
       const fixture = render(view({ items: [...practical, ...items] }));
       boardOf(fixture).filter.set('THEORETICAL_ONLY');
       fixture.detectChanges();
-      // Six general units fit beside the three practical ones, the seventh does not.
+      // Three general units fit beside the three practical ones (in Teóricos), the fourth does not.
       for (const tile of tiles(fixture)) press(fixture, tile);
-      // The team lists the three practical ones too, so it reads nine and full.
-      expect(text(fixture)).toContain('Tu equipo · 9');
+      // The team lists the three practical ones too, so it reads six and full.
+      expect(text(fixture)).toContain('Tu equipo · 6');
       expect(text(fixture)).toContain('Tu equipo está lleno');
     });
 
@@ -380,3 +397,6 @@ describe('InventoryHudComponent', () => {
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

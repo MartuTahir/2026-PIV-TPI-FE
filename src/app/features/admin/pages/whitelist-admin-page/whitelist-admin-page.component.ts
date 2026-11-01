@@ -127,6 +127,7 @@ export class WhitelistAdminPageComponent {
   private readonly entrySort = signal<Pick<WhitelistListQuery, 'sort' | 'direction'> | null>(null);
 
   protected readonly requests = signal<WhitelistRequest[] | null | undefined>(undefined);
+  protected readonly requestsError = signal('');
   protected readonly processingId = signal<string | null>(null);
   protected readonly rejectTarget = signal<WhitelistRequest | null>(null);
   protected readonly rejectReason = signal('');
@@ -575,8 +576,8 @@ export class WhitelistAdminPageComponent {
     if (!request) return;
     const reason = this.rejectReason().trim();
     if (!reason) {
+      // The field says what is missing; a toast would repeat it.
       this.rejectReasonMissing.set(true);
-      this.toast.error(this.i18n.t('admin.whitelist.toasts.reasonRequired'));
       return;
     }
     this.review(request, { approve: false, rejectionReason: reason });
@@ -653,12 +654,24 @@ export class WhitelistAdminPageComponent {
     });
   }
 
+  /**
+   * Loads every request. A failure only says the service is off when the backend answers so
+   * (`service-unavailable`); anything else gets its agreed text or the generic retry one.
+   * Any known contract code keeps its agreed text on purpose, whitelist ones included: the
+   * texts are written for the user and never carry the backend `detail`.
+   */
   private load(): void {
     this.requests.set(undefined);
+    this.requestsError.set('');
     this.adminService
       .listWhitelistRequests()
       .pipe(
-        catchError(() => of(null)),
+        catchError((error: unknown) => {
+          this.requestsError.set(
+            userErrorMessage(error, this.i18n, this.i18n.t('admin.whitelist.errors.loadEntries')),
+          );
+          return of(null);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(list => {

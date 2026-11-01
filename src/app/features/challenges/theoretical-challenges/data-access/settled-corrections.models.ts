@@ -21,7 +21,12 @@ export type BulkRectifyItemStatus = 'UPDATED' | 'UNCHANGED' | 'FAILED';
 
 /** Error codes of the answers that failed in a bulk rectification. */
 export type BulkRectifyItemError =
-  'EXPIRED' | 'NOT_FOUND' | 'INVALID_POINTS' | 'RECALCULATION_PENDING';
+  | 'EXPIRED'
+  | 'NOT_FOUND'
+  | 'INVALID_POINTS'
+  | 'RECALCULATION_PENDING'
+  | 'THEORY_CORRECTION_STATE_CONFLICT'
+  | 'THEORY_CORRECTION_INVALID_REQUEST';
 
 /** Result the back returns for each answer. */
 export interface BulkRectifyItemResult {

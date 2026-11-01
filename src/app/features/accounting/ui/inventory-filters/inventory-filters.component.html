@@ -1,28 +1,30 @@
-<app-list-filter-bar [label]="'accounting.inventory.filters.bar' | t" [total]="total()">
-  <generic-search-field
-    search
-    [label]="'accounting.inventory.filters.search' | t"
-    [placeholder]="'accounting.inventory.search' | t"
-    [clearLabel]="'accounting.movements.clearSearch' | t"
-    [value]="filters().query"
-    (valueChange)="filtersChange.emit({ query: $event })"
-  />
-  <generic-filter
-    filters
-    [label]="'accounting.inventory.filters.bar' | t"
-    [groups]="groups()"
-    [value]="selection()"
-    [clearLabel]="'common.filters.clearSelection' | t"
-    (valueChange)="select($event)"
-  />
-  <generic-select
-    end
-    class="sort"
-    [label]="'accounting.inventory.filters.sortLabel' | t"
-    [options]="sortOptions()"
-    [value]="sort()"
-    (valueChange)="sortChange.emit($event)"
-  />
-</app-list-filter-bar>
+@if (!compact()) {
+  <app-list-filter-bar [label]="'accounting.inventory.filters.bar' | t" [total]="total()">
+    <generic-search-field
+      search
+      [label]="'accounting.inventory.filters.search' | t"
+      [placeholder]="'accounting.inventory.search' | t"
+      [clearLabel]="'accounting.movements.clearSearch' | t"
+      [value]="filters().query"
+      (valueChange)="filtersChange.emit({ query: $event })"
+    />
+    <generic-filter
+      filters
+      [label]="'accounting.inventory.filters.bar' | t"
+      [groups]="groups()"
+      [value]="selection()"
+      [clearLabel]="'common.filters.clearSelection' | t"
+      (valueChange)="select($event)"
+    />
+    <generic-select
+      end
+      class="sort"
+      [label]="'accounting.inventory.filters.sortLabel' | t"
+      [options]="sortOptions()"
+      [value]="sort()"
+      (valueChange)="sortChange.emit($event)"
+    />
+  </app-list-filter-bar>
+}
 
 <ng-content />

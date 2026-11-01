@@ -31,9 +31,15 @@ export class TranslocoI18nAdapter extends I18nPort {
       .subscribe(() => this.dictionaryVersion.update(version => version + 1));
   }
 
+  /** Number of the latest `setLang()` call, so the last call wins whatever the load order. */
+  private latestRequest = 0;
+
   async setLang(lang: LangCode): Promise<void> {
+    const request = ++this.latestRequest;
     await firstValueFrom(this.transloco.load(lang));
-    this.transloco.setActiveLang(lang);
+    // A later call (the person's pick, SYS-01 arriving) may have finished loading first:
+    // activating this one now would bring an outdated language back.
+    if (request === this.latestRequest) this.transloco.setActiveLang(lang);
   }
 
   t(key: string, params?: I18nParams): string {
@@ -48,7 +54,21 @@ export class TranslocoI18nAdapter extends I18nPort {
     return computed(() => this.t(key, params));
   }
 
+  /**
+   * Looks the key up in the loaded dictionaries instead of translating it: a translation of a
+   * missing key goes through Transloco's missing handler, which warns on the console, and
+   * `resolveErrorMessage` asks for `errors.byCode.<code>` on every error. The fallback language
+   * counts too, as `t()` falls back to it (`useFallbackTranslation`).
+   */
   has(key: string): boolean {
-    return this.t(key) !== key;
+    const fallback = this.transloco.config.fallbackLang ?? [];
+    const langs = [
+      this.transloco.getActiveLang(),
+      ...(Array.isArray(fallback) ? fallback : [fallback]),
+    ];
+    return langs.some(lang => {
+      const value: unknown = this.transloco.getTranslation(lang)[key];
+      return typeof value === 'string' && value !== '';
+    });
   }
 }

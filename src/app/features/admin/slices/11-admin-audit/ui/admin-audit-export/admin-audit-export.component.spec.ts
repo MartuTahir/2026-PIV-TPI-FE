@@ -52,6 +52,19 @@ describe('AdminAuditExportComponent', () => {
     );
   });
 
+  it('formats_withoutPdf_offersOnlyJsonAndCsv', () => {
+    // GIVEN a source the Backoffice has no PDF report for
+    fixture.componentRef.setInput('formats', ['json', 'csv']);
+    fixture.detectChanges();
+
+    // WHEN
+    host().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(menuItems().map(item => item.textContent?.trim())).toEqual(['JSON', 'CSV']);
+  });
+
   it('pick_eachFormat_emitsItsOwnFormat', () => {
     // GIVEN
     fixture.detectChanges();

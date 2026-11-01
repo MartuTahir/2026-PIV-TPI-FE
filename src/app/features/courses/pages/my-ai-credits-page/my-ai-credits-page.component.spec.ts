@@ -176,7 +176,7 @@ describe('MyAiCreditsPageComponent', () => {
     await load(
       summary({ status: 'INSUFFICIENT_BUDGET' }, { available: amount('0'), debt: amount('1200') }),
     );
-    expect(text()).toContain('Saldo insuficiente');
+    expect(text()).toContain('Bloqueado: sin créditos');
     expect(text()).toContain('Usaste 1.200 créditos más');
   });
 

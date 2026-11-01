@@ -26,10 +26,8 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
-import {
-  attendanceErrorCode,
-  attendanceErrorMessage,
-} from '../../../data-access/attendance/attendance-errors';
+import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
+import { errorCode } from '../../../data-access/http-error.utils';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   ATTENDANCE_ALERT_LEVELS,
@@ -554,7 +552,7 @@ export class AttendanceSettingsPageComponent {
         this.saved();
       },
       error: (error: unknown) => {
-        const field = this.fieldOfCode(attendanceErrorCode(error));
+        const field = this.fieldOfCode(errorCode(error) ?? '');
         if (field) {
           this.setStatusError(edit.statusId, {
             [field]: attendanceErrorMessage(error, this.i18n),
@@ -585,7 +583,7 @@ export class AttendanceSettingsPageComponent {
       next: () => this.saved(),
       error: (error: unknown) => {
         // Records carry the status: ask before removing it from all of them.
-        if (!force && attendanceErrorCode(error) === 'STATUS_HAS_RECORDS') {
+        if (!force && errorCode(error) === 'STATUS_HAS_RECORDS') {
           this.statusToRemove.set(statusId);
         } else {
           this.fail(error);

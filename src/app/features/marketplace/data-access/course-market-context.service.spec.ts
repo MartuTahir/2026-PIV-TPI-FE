@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { PermissionsService } from '../../../core/services/permissions.service';
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { CourseMarketContextService } from './course-market-context.service';
@@ -28,14 +29,27 @@ async function settle(): Promise<void> {
 
 describe('CourseMarketContextService', () => {
   let getCohortById: ReturnType<typeof vi.fn>;
+  let can: ReturnType<typeof vi.fn>;
   let service: CourseMarketContextService;
 
   beforeEach(() => {
     getCohortById = vi.fn();
+    can = vi.fn().mockReturnValue(false);
     TestBed.configureTestingModule({
-      providers: [{ provide: CoursesService, useValue: { getCohortById } }],
+      providers: [
+        { provide: CoursesService, useValue: { getCohortById } },
+        { provide: PermissionsService, useValue: { can } },
+      ],
     });
     service = TestBed.inject(CourseMarketContextService);
+  });
+
+  it('maps the storefront and catalog capabilities from the permission policy', () => {
+    can.mockImplementation((capability: string) => capability === 'manageCourseCatalog');
+
+    expect(service.canManageCatalog()).toBe(true);
+    expect(service.canSeeOwnInventory()).toBe(false);
+    expect(can).toHaveBeenCalledWith('manageCourseCatalog');
   });
 
   it('is null without a course and asks for nothing', async () => {
@@ -58,6 +72,7 @@ describe('CourseMarketContextService', () => {
     await settle();
 
     expect(name()).toBe('Comisión 3K1');
+    expect(getCohortById).toHaveBeenCalledWith('c-1', { quiet: true });
   });
 
   it('exposes the calendar endDate from the same cached cohort', async () => {

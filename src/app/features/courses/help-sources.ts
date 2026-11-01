@@ -48,6 +48,10 @@ const SUMMARY_COURSES_DOC = 'tpi-course@34076d7d:docs/app_doc/flows/dashboards/1
 /** Roadmap sources of the cohort summary, at the commit they were read. */
 const SUMMARY_ROADMAP = 'tpi-roadmap@211c347b:src/main/java/com/utn/tpi/roadmap';
 
+/** Community sources of the community block of the cohort summary. */
+const SUMMARY_COMMUNITY =
+  'tpi-community@b5ec44aa:src/main/java/ar/edu/utn/frc/tup/p4/community/stats';
+
 /** Owner of the definition of the cohort summary tab (module C of the dashboards). */
 const SUMMARY_OWNER = 'defined by Joaquín Cortez (Group 01, Courses), 2026-10-26';
 
@@ -203,15 +207,20 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
   ],
   aiStudentCreditColumns: [
     `${AI_CREDITS_CONTRACT} (allocated includes top-ups; consumed; available deducts consumed and reserved; availability statuses)`,
-    `${SCREEN}/data-access/course-ai-credit-context.ts (courseCreditStudentAlert: debt, limiting status, uninitialized account)`,
-    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-26',
+    `${SCREEN}/data-access/course-ai-credit-context.ts (courseCreditStudentAlert: overspending and the statuses of a course that limits by credits)`,
+    'tpi-llm@6df79eed0:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/gateway/economy/IndividualBudgetInvocation.java (an account opens on the first AI use; only a short pool or no credits block)',
+    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-27',
   ],
   dashboardSummary: [
-    `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-page.component.html (L1-27 the four blocks: enrollment, attendance, progress and weekly XP)`,
+    `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-page.component.html (L22-66 the five blocks: enrollment, attendance, progress, weekly XP and community; L9-21 the filters of student and period)`,
+    `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-filters.state.ts (L179-199 the period and the student apply to the weekly XP and the attendance of the student; L234 the cohort blocks keep the whole cohort)`,
+    `${SUMMARY_COMMUNITY}/services/CohortStatsService.java (L100-116: 404 without a community, NO_DATA without posts, median hidden below the minimum)`,
+    `${SUMMARY_COMMUNITY}/dtos/CohortStatsResponse.java (L7-32: the figures of the block; null is never zero)`,
     `${SUMMARY_COURSES_DOC} (L25 generated_at is the moment of the read, L39 enrollment and attendance counts, L23 no data is not zero, L78 average hidden below PAR-18)`,
     `${SUMMARY_ROADMAP}/controllers/CohortDashboardController.java (L62-64 progress and active students, L88-90 weekly XP and active students are null with a small sample)`,
     `${SUMMARY_ROADMAP}/services/dashboard/DashboardProperties.java (L8-13 minimum sample)`,
     SUMMARY_OWNER,
+    'updated by Bruno Gianoli (Group 06, Backoffice), 2026-10-27',
   ],
   myAiCredits: [
     `${AI_CREDITS_CONTRACT} (STUDENT reads GET /me/ai-consumption without USD; available deducts consumed and reserved; credits are a budget, not money)`,

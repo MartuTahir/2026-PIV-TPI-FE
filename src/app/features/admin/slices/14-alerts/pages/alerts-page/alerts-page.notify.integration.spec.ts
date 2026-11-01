@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../../../../environments/environment';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -233,6 +234,12 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
           provide: AdminCourseCatalogService,
           useValue: { names: signal(COURSE_NAMES), entries: signal([]), ensureLoaded: vi.fn() },
         },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability === 'manageAlertThresholds',
+          },
+        },
       ],
     })
       .overrideComponent(AlertsPageComponent, {
@@ -258,6 +265,56 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
     } finally {
       TestBed.resetTestingModule();
     }
+  });
+
+  describe('#1757: the thresholds tab', () => {
+    function wireThreshold(id: string): Record<string, unknown> {
+      return {
+        id,
+        indicator: 'FAILURE_RATE',
+        course_id: COURSE,
+        min_value: null,
+        max_value: 40,
+        enabled: true,
+        duration_minutes: 30,
+        created_at: '2026-10-20T13:00:00Z',
+        updated_at: null,
+      };
+    }
+
+    function thresholdsCount(): string | undefined {
+      return root().querySelector('#alerts-tabs-tab-thresholds .tpi-count')?.textContent?.trim();
+    }
+
+    it('keeps its thresholds and their count after leaving the tab and while they reload on return', async () => {
+      // GIVEN the thresholds tab loaded two thresholds
+      TestBed.tick();
+      httpTesting
+        .expectOne(`${API}${ALERT_THRESHOLDS_ENDPOINT}`)
+        .flush([wireThreshold('th-1'), wireThreshold('th-2')]);
+      httpTesting.expectOne(`${ALERTS_URL}/summary`).flush({ active_alerts: 0, manual_alerts: 0 });
+      await settle();
+      expect(thresholdsCount()).toBe('2');
+
+      // WHEN the admin goes to the alerts tab
+      root().querySelector<HTMLButtonElement>('#alerts-tabs-tab-alerts')?.click();
+      fixture.detectChanges();
+      httpTesting
+        .expectOne(req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'page') === '0')
+        .flush(pagePayload([]));
+      await settle();
+
+      // THEN the count stays, and coming back keeps it while the thresholds are read again
+      expect(thresholdsCount()).toBe('2');
+      root().querySelector<HTMLButtonElement>('#alerts-tabs-tab-thresholds')?.click();
+      fixture.detectChanges();
+      expect(thresholdsCount()).toBe('2');
+      httpTesting
+        .expectOne(`${API}${ALERT_THRESHOLDS_ENDPOINT}`)
+        .flush([wireThreshold('th-1'), wireThreshold('th-2'), wireThreshold('th-3')]);
+      await settle();
+      expect(thresholdsCount()).toBe('3');
+    });
   });
 
   describe('S3-29: the alert cards', () => {
@@ -476,13 +533,16 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       // THEN
       expect(dialog()).not.toBeNull();
       expect(dialogButton('Enviar notificación')?.disabled).toBe(false);
-      expect(root().querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+      // The failure shows inside the open modal (the request skips the toast and the banner),
+      // not behind it on the page.
+      expect(dialog()?.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
         'No se pudieron enviar los mensajes a los alumnos afectados. Comprobá el estado del servicio de notificaciones y probá de nuevo.',
       );
+      expect(root().querySelectorAll('generic-callout[tone="danger"]').length).toBe(1);
       expect(cardOf('Programación IV')?.querySelector('.notify-button')).not.toBeNull();
     });
 
-    it('notifies the whole cohort, with no student ids, when the teacher panel cannot be read', async () => {
+    it('never notifies the whole cohort just because the teacher panel cannot be read', async () => {
       // GIVEN
       await openAlertsTab();
       await openNotice();
@@ -493,22 +553,16 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
           { status: 503, statusText: 'Service Unavailable' },
         );
       await settle();
-      const fallback = dialog()?.textContent ?? '';
+      const shown = dialog()?.textContent ?? '';
 
       // WHEN
       dialogButton('Enviar notificación')?.click();
-      const notice = httpTesting.expectOne(`${ALERTS_URL}/al-course/notify`);
-      const body: unknown = notice.request.body;
-      notice.flush(wireAlert({ notified_at: '2026-10-23T12:00:00Z' }));
-      TestBed.tick();
-      httpTesting
-        .expectOne(req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'page') === '0')
-        .flush(pagePayload(WIRE_ALERTS));
       await settle();
 
-      // THEN
-      expect(fallback).toContain('Se notificará a los alumnos activos de la cohorte.');
-      expect(body).toEqual({});
+      // THEN: without the students nothing is sent (no body would mean "the whole cohort")
+      expect(shown).toContain('No se pudieron cargar los alumnos afectados');
+      expect(shown).not.toContain('Se notificará a los alumnos activos de la cohorte.');
+      httpTesting.expectNone(`${ALERTS_URL}/al-course/notify`);
     });
   });
 });

@@ -35,8 +35,8 @@ describe('SYSTEM_SETTINGS_HELP_TOPICS', () => {
     expect(topicKeys).toEqual([
       'formats',
       'gitLink',
-      'globalGit',
       'organization',
+      'organizationGit',
       'overview',
       'region',
       'reportPeriod',

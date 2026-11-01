@@ -111,6 +111,12 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.items-failed {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
 .state {
   padding: var(--space-4);
 }
@@ -202,6 +208,17 @@
   --cf: var(--accent-danger-fill);
 }
 
+/* The XP is Roadmap's, and its row reads with the same accent as the XP card. */
+.ico.xp {
+  --cf: var(--accent-primary-fill);
+
+  color: var(--accent-primary);
+}
+
+.ico.items {
+  --cf: var(--accent-primary-fill);
+}
+
 .main {
   min-width: 0;
 }
@@ -214,10 +231,14 @@
   white-space: nowrap;
 }
 
+/* A challenge title can be long (and wider with OpenDyslexic): the name wraps instead of being cut. */
 .name {
+  overflow: visible;
   color: var(--text-primary);
   font-size: var(--fs-ui);
   font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .meta {

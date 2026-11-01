@@ -32,12 +32,12 @@ export class CourseHtmlPageService {
   fetchFn: HtmlPageFetch = (url, init) => fetch(url, init);
 
   /**
-   * Saves the page in the section. If the upload fails the pending record is deleted on a
-   * best-effort basis, as with any file.
+   * Saves the page in a section or at course level. If the upload fails the pending record is
+   * deleted on a best-effort basis, as with any file.
    */
   publish(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     title: string,
     fragment: string,
   ): Observable<CourseContent> {
@@ -61,7 +61,7 @@ export class CourseHtmlPageService {
           const id = created.content.id;
           return this.contents.uploadBytes(upload.uploadUrl, file, upload.contentType).pipe(
             catchError((error: unknown) =>
-              this.contents.deleteContent(id).pipe(
+              this.contents.deleteContent(id, { quiet: true }).pipe(
                 catchError(() => of(undefined)),
                 switchMap(() => throwError(() => error)),
               ),
@@ -73,17 +73,19 @@ export class CourseHtmlPageService {
   }
 
   /**
-   * Replaces a saved page with a new version in the same section, and moves every reading node
+   * Replaces a saved page with a new version in the same location, and moves every reading node
    * that showed the old one to the new one:
    * 1. the new version is uploaded (nothing else changes if that fails);
    * 2. the nodes are pointed at it (if that fails they go back to the old one and the new version
    *    is deleted, so the course stays as it was; an {@link HtmlPageReplaceError} says what of
    *    that undo did not work);
    * 3. the old version is deleted; if that fails the save still counts and it is reported.
+   *
+   * The cleanups never show the global toast: the editor explains the outcome in one message.
    */
   replace(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     previousContentId: string,
     title: string,
     fragment: string,
@@ -101,7 +103,7 @@ export class CourseHtmlPageService {
               ),
           ),
           switchMap(moved =>
-            this.contents.deleteContent(previousContentId).pipe(
+            this.contents.deleteContent(previousContentId, { quiet: true }).pipe(
               map((): HtmlPageReplacement => ({
                 content,
                 relinkedNodes: moved.length,
@@ -134,7 +136,7 @@ export class CourseHtmlPageService {
   ): Observable<never> {
     return this.relink.link(nodes, previousContentId).pipe(
       switchMap(() =>
-        this.contents.deleteContent(newContentId).pipe(
+        this.contents.deleteContent(newContentId, { quiet: true }).pipe(
           map(() => true),
           catchError(() => of(false)),
         ),
@@ -166,7 +168,7 @@ export class CourseHtmlPageService {
    * file instead of showing it.
    */
   private read(courseContentId: string): Observable<string> {
-    return this.contents.getDownloadUrl(courseContentId, false).pipe(
+    return this.contents.getDownloadUrl(courseContentId, false, { quiet: true }).pipe(
       switchMap(download =>
         from(
           this.fetchFn(download.url, { credentials: 'omit' }).then(response => {

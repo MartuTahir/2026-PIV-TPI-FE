@@ -11,23 +11,34 @@ import {
   untracked,
 } from '@angular/core';
 
+import { rxResource } from '@angular/core/rxjs-interop';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCard,
   GenericCallout,
   GenericCountdownTimer,
   GenericIcon,
   GenericIconButton,
   GenericInput,
   GenericPageLoading,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 import {
   EMPTY_ANSWER,
@@ -53,6 +64,7 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 
 /**
  * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
@@ -104,19 +116,24 @@ interface CodeSegment {
  */
 @Component({
   selector: 'app-practical-attempt-page',
+  host: { '[attr.data-editor-viewport]': 'view() && !isSql() ? "" : null' },
   imports: [
     AttemptEntryComponent,
+    GradeReviewNoticeComponent,
     CdkDrag,
     CdkDropList,
     CodeLinePickerComponent,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericCard,
     GenericCallout,
     GenericCountdownTimer,
     GenericIcon,
     GenericIconButton,
     GenericInput,
     GenericPageLoading,
+    GenericTitle,
     SqlAttemptComponent,
     TPipe,
   ],
@@ -126,6 +143,7 @@ interface CodeSegment {
       [title]="'inlineAttempt.loading' | t"
       [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
     />
+    <tpi-grade-review-notice [attemptId]="attemptId()" />
     @if (attemptResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
@@ -170,82 +188,219 @@ interface CodeSegment {
           }
         </header>
 
-        @if (attempt.statement) {
-          <section class="card" aria-labelledby="statement-title">
-            <h2 id="statement-title">{{ 'inlineAttempt.statement' | t }}</h2>
-            <p class="attempt-statement">{{ attempt.statement }}</p>
-          </section>
-        }
-
-        @if (isBugHunting()) {
-          <section class="card" aria-labelledby="bugs-title">
-            <h2 id="bugs-title">{{ 'inlineAttempt.bugs.title' | t }}</h2>
-            <p class="hint">{{ 'inlineAttempt.bugs.hint' | t }}</p>
-            <app-code-line-picker
-              [lines]="lines()"
-              [ranges]="answer().bugRanges"
-              [pendingStart]="pendingStart()"
-              [readonly]="locked()"
-              [label]="'inlineAttempt.bugs.codeLabel' | t"
-              (pick)="pickLine($event)"
-            />
-            <!-- A range opened with one pick and not closed yet is not part of the answer:
+        <div class="attempt-layout attempt-layout-workspace">
+          @if (isBugHunting()) {
+            <aside class="attempt-sidebar">
+              @if (attempt.statement) {
+                <generic-card
+                  stack
+                  class="card attempt-statement-card"
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="statement-title"
+                >
+                  <section class="card-content">
+                    <h2 id="statement-title">{{ 'inlineAttempt.statement' | t }}</h2>
+                    <p class="attempt-statement">{{ attempt.statement }}</p>
+                  </section>
+                </generic-card>
+              }
+              <generic-card fill stack class="card answer-list">
+                <section class="card-content" aria-labelledby="marked-bugs-title">
+                  <header>
+                    <generic-title id="marked-bugs-title" [level]="2">
+                      {{ 'inlineAttempt.bugs.marked' | t }}
+                    </generic-title>
+                    <generic-badge tone="gold" appearance="soft" size="sm">
+                      {{ 'inlineAuthoring.bugCount' | t: { count: answer().bugRanges.length } }}
+                    </generic-badge>
+                  </header>
+                  @if (answer().bugRanges.length === 0) {
+                    <p class="hint">{{ 'inlineAttempt.bugs.none' | t }}</p>
+                  } @else {
+                    <ul class="ranges">
+                      @for (range of answer().bugRanges; track range.from; let index = $index) {
+                        <li class="ranges-item">
+                          <span class="ranges-label">
+                            <strong>{{ 'inlineAuthoring.bugNumber' | t: { n: index + 1 } }}</strong>
+                            <span>
+                              {{ 'inlineAuthoring.lines' | t: { lines: rangeText(range) } }}
+                            </span>
+                          </span>
+                          @if (!locked()) {
+                            <button
+                              type="button"
+                              genericIconButton
+                              size="sm"
+                              [attr.aria-label]="
+                                'inlineAttempt.bugs.removeNamed' | t: { n: index + 1 }
+                              "
+                              [attr.title]="'inlineAttempt.bugs.remove' | t"
+                              (click)="removeRange(index)"
+                            >
+                              <generic-icon name="close" [size]="16" />
+                            </button>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                </section>
+              </generic-card>
+            </aside>
+            <generic-card fill stack class="card code-editor">
+              <section class="card-content" aria-labelledby="bugs-title">
+                <h2 id="bugs-title">{{ 'inlineAttempt.bugs.title' | t }}</h2>
+                <p class="hint">{{ 'inlineAttempt.bugs.hint' | t }}</p>
+                <app-code-line-picker
+                  [lines]="lines()"
+                  [ranges]="answer().bugRanges"
+                  [pendingStart]="pendingStart()"
+                  [readonly]="locked()"
+                  [label]="'inlineAttempt.bugs.codeLabel' | t"
+                  (pick)="pickLine($event)"
+                />
+                <!-- A range opened with one pick and not closed yet is not part of the answer:
                  the callout tells the student the selection is unfinished. -->
-            @if (pendingStart(); as start) {
-              <generic-callout
-                tone="warning"
-                [title]="'inlineAttempt.bugs.pendingTitle' | t"
-                data-testid="pending-selection"
-              >
-                <p>{{ 'inlineAttempt.bugs.pending' | t: { line: start } }}</p>
-                <generic-button action variant="ghost" size="sm" (click)="cancelPending()">
-                  {{ 'inlineAttempt.bugs.cancelPending' | t }}
-                </generic-button>
-              </generic-callout>
-            }
-            <h3>{{ 'inlineAttempt.bugs.marked' | t }}</h3>
-            @if (answer().bugRanges.length === 0) {
-              <p class="hint">{{ 'inlineAttempt.bugs.none' | t }}</p>
-            } @else {
-              <ul class="ranges">
-                @for (range of answer().bugRanges; track range.from; let index = $index) {
-                  <li class="ranges-item">
-                    <span>
-                      {{
-                        'inlineAttempt.bugs.range' | t: { n: index + 1, lines: rangeText(range) }
-                      }}
-                    </span>
-                    @if (!locked()) {
-                      <button
-                        type="button"
-                        genericIconButton
-                        size="sm"
-                        [attr.aria-label]="'inlineAttempt.bugs.removeNamed' | t: { n: index + 1 }"
-                        [attr.title]="'inlineAttempt.bugs.remove' | t"
-                        (click)="removeRange(index)"
-                      >
-                        <generic-icon name="close" [size]="14" />
-                      </button>
-                    }
-                  </li>
+                @if (pendingStart(); as start) {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'inlineAttempt.bugs.pendingTitle' | t"
+                    data-testid="pending-selection"
+                  >
+                    <p>{{ 'inlineAttempt.bugs.pending' | t: { line: start } }}</p>
+                    <generic-button action variant="ghost" size="sm" (click)="cancelPending()">
+                      {{ 'inlineAttempt.bugs.cancelPending' | t }}
+                    </generic-button>
+                  </generic-callout>
                 }
-              </ul>
-            }
-          </section>
-        } @else {
-          <section class="card" aria-labelledby="blanks-title">
-            <h2 id="blanks-title">{{ 'inlineAttempt.blanks.title' | t }}</h2>
-            <p class="hint">
-              {{
-                (writtenBlanks() ? 'inlineAttempt.blanks.hintWritten' : 'inlineAttempt.blanks.hint')
-                  | t
-              }}
-            </p>
-            <!-- Each blank is answered in its place in the code: the control takes the placeholder.
+              </section>
+            </generic-card>
+          } @else {
+            <aside class="attempt-sidebar">
+              @if (attempt.statement) {
+                <generic-card
+                  stack
+                  class="card attempt-statement-card"
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="statement-title"
+                >
+                  <section class="card-content">
+                    <h2 id="statement-title">{{ 'inlineAttempt.statement' | t }}</h2>
+                    <p class="attempt-statement">{{ attempt.statement }}</p>
+                  </section>
+                </generic-card>
+              }
+
+              <generic-card fill stack class="card answer-list">
+                <section class="card-content" aria-labelledby="completion-answers-title">
+                  <header>
+                    <generic-title id="completion-answers-title" [level]="2">
+                      {{ 'inlineAttempt.blanks.title' | t }}
+                    </generic-title>
+                  </header>
+                  <!-- One pool per blank: its options only go to its own blank (the lists are connected
+                 to that slot alone), by dragging them or with a click. -->
+                  @if (!writtenBlanks()) {
+                    <div class="pools">
+                      @for (blank of view()?.blanks ?? []; track blank.blankId) {
+                        <div class="pool">
+                          <h3 class="pool-title" [id]="'pool-title-' + blank.blankId">
+                            {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
+                          </h3>
+                          @if (answer().blanks[blank.blankId]; as chosen) {
+                            <div class="ranges-item">
+                              <span class="chosen-answer">{{ chosen }}</span>
+                              @if (!locked()) {
+                                <button
+                                  type="button"
+                                  genericIconButton
+                                  size="sm"
+                                  [attr.aria-label]="
+                                    'inlineAttempt.blanks.removeChosen'
+                                      | t: { option: chosen, n: blank.number }
+                                  "
+                                  (click)="chooseBlank(blank.blankId, '')"
+                                >
+                                  <generic-icon name="close" [size]="16" />
+                                </button>
+                              }
+                            </div>
+                          }
+                          <div
+                            class="pool-options"
+                            cdkDropList
+                            cdkDropListOrientation="mixed"
+                            [id]="'pool-' + blank.blankId"
+                            [cdkDropListConnectedTo]="['slot-' + blank.blankId]"
+                            [cdkDropListDisabled]="locked()"
+                            [attr.aria-labelledby]="'pool-title-' + blank.blankId"
+                            role="group"
+                            (cdkDropListDropped)="dropOnPool(blank.blankId, $event)"
+                          >
+                            @for (option of poolOf(blank); track option) {
+                              <button
+                                genericButton
+                                variant="gold"
+                                size="md"
+                                type="button"
+                                class="option-chip"
+                                cdkDrag
+                                [cdkDragData]="option"
+                                [cdkDragDisabled]="locked()"
+                                [disabled]="locked()"
+                                [attr.aria-label]="
+                                  'inlineAttempt.blanks.placeOption'
+                                    | t: { option: option, n: blank.number }
+                                "
+                                (click)="chooseBlank(blank.blankId, option)"
+                              >
+                                {{ option }}
+                              </button>
+                            } @empty {
+                              <span class="hint">{{ 'inlineAttempt.blanks.poolEmpty' | t }}</span>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <div class="pools">
+                      @for (blank of view()?.blanks ?? []; track blank.blankId) {
+                        <div class="pool">
+                          <h3 class="pool-title">
+                            {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
+                          </h3>
+                          <p class="chosen-answer">
+                            {{
+                              answer().blanks[blank.blankId] ||
+                                ('inlineAttempt.blanks.hintWritten' | t)
+                            }}
+                          </p>
+                        </div>
+                      }
+                    </div>
+                  }
+                </section>
+              </generic-card>
+            </aside>
+            <generic-card fill stack class="card code-editor completion-editor">
+              <section class="card-content" aria-labelledby="blanks-title">
+                <h2 id="blanks-title">{{ 'inlineAttempt.bugs.codeLabel' | t }}</h2>
+                <p class="hint">
+                  {{
+                    (writtenBlanks()
+                      ? 'inlineAttempt.blanks.hintWritten'
+                      : 'inlineAttempt.blanks.hint'
+                    ) | t
+                  }}
+                </p>
+                <!-- Each blank is answered in its place in the code: the control takes the placeholder.
                  Its label only names it for assistive technology; the placeholder shows which one. -->
-            <pre
-              class="code-fill"
-            ><code>@for (segment of codeSegments(); track $index) {@if (segment.blank; as blank) {@if (blank.kind === 'FREE_TEXT') {<generic-input
+                <pre
+                  class="code-fill"
+                ><code>@for (segment of codeSegments(); track $index) {@if (segment.blank; as blank) {@if (blank.kind === 'FREE_TEXT') {<generic-input
               class="code-fill-blank"
               inline
               labelHidden
@@ -268,7 +423,7 @@ interface CodeSegment {
               (cdkDropListDropped)="dropOnSlot(blank.blankId, $event)"
               >@if (chosen) {<button
                 genericButton
-                variant="secondary"
+                variant="gold"
                 size="sm"
                 type="button"
                 class="option-chip"
@@ -283,137 +438,101 @@ interface CodeSegment {
               >{{ chosen }}</button>} @else {<span class="code-slot-label">{{
                 'inlineAttempt.blanks.label' | t: { n: blank.number }
               }}</span>}</span>}} @else {<span>{{ segment.text }}</span>}}</code></pre>
+              </section>
+            </generic-card>
+          }
 
-            <!-- One pool per blank: its options only go to its own blank (the lists are connected
-                 to that slot alone), by dragging them or with a click. -->
-            @if (!writtenBlanks()) {
-              <div class="pools">
-                @for (blank of view()?.blanks ?? []; track blank.blankId) {
-                  <div class="pool">
-                    <h3 class="pool-title" [id]="'pool-title-' + blank.blankId">
-                      {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
-                    </h3>
-                    <div
-                      class="pool-options"
-                      cdkDropList
-                      cdkDropListOrientation="mixed"
-                      [id]="'pool-' + blank.blankId"
-                      [cdkDropListConnectedTo]="['slot-' + blank.blankId]"
-                      [cdkDropListDisabled]="locked()"
-                      [attr.aria-labelledby]="'pool-title-' + blank.blankId"
-                      role="group"
-                      (cdkDropListDropped)="dropOnPool(blank.blankId, $event)"
-                    >
-                      @for (option of poolOf(blank); track option) {
-                        <button
-                          genericButton
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          class="option-chip"
-                          cdkDrag
-                          [cdkDragData]="option"
-                          [cdkDragDisabled]="locked()"
-                          [disabled]="locked()"
-                          [attr.aria-label]="
-                            'inlineAttempt.blanks.placeOption'
-                              | t: { option: option, n: blank.number }
-                          "
-                          (click)="chooseBlank(blank.blankId, option)"
-                        >
-                          {{ option }}
-                        </button>
-                      } @empty {
-                        <span class="hint">{{ 'inlineAttempt.blanks.poolEmpty' | t }}</span>
-                      }
-                    </div>
-                  </div>
-                }
-              </div>
+          <div class="attempt-actions">
+            @if ((frozen() || timeUp()) && !result() && !resultUnavailable()) {
+              <generic-page-loading
+                [title]="'inlineAttempt.result.loading' | t"
+                [level]="2"
+                [loading]="(frozen() || timeUp()) && !result() && !resultUnavailable()"
+              />
             }
-          </section>
-        }
-
-        <generic-page-loading
-          [title]="'inlineAttempt.result.loading' | t"
-          [level]="2"
-          [loading]="(frozen() || timeUp()) && !result() && !resultUnavailable()"
-        />
-        @if (resultUnavailable()) {
-          <generic-callout tone="warning" [title]="'inlineAttempt.result.failed' | t" role="alert">
-            <generic-button variant="secondary" size="sm" (click)="retryResult()">
-              {{ 'inlineAttempt.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-        @if (!frozen()) {
-          <section class="card submit" aria-labelledby="submit-title">
-            <h2 id="submit-title" class="visually-hidden">
-              {{ 'inlineAttempt.submit.title' | t }}
-            </h2>
-            <p class="hint" role="status" aria-live="polite">{{ saveStatus() }}</p>
-            @if (saveState() === 'conflict') {
-              <generic-callout tone="warning" [title]="'inlineAttempt.conflictTitle' | t">
-                <p>{{ 'inlineAttempt.conflictBody' | t }}</p>
-                <generic-button variant="ghost" size="sm" (click)="reloadView()">
-                  {{ 'inlineAttempt.reload' | t }}
+            @if (resultUnavailable()) {
+              <generic-callout
+                tone="warning"
+                [title]="'inlineAttempt.result.failed' | t"
+                role="alert"
+              >
+                <generic-button variant="secondary" size="sm" (click)="retryResult()">
+                  {{ 'inlineAttempt.retry' | t }}
                 </generic-button>
               </generic-callout>
             }
-            @if (timeUp()) {
-              <generic-callout tone="warning" [title]="'inlineAttempt.timeUpTitle' | t">
-                <p>{{ 'inlineAttempt.timeUpBody' | t }}</p>
-              </generic-callout>
+            @if (!frozen()) {
+              <generic-card stack class="card submit">
+                <section class="card-content" aria-labelledby="submit-title">
+                  <h2 id="submit-title" class="visually-hidden">
+                    {{ 'inlineAttempt.submit.title' | t }}
+                  </h2>
+                  <p class="hint" role="status" aria-live="polite">{{ saveStatus() }}</p>
+                  @if (saveState() === 'conflict') {
+                    <generic-callout tone="warning" [title]="'inlineAttempt.conflictTitle' | t">
+                      <p>{{ 'inlineAttempt.conflictBody' | t }}</p>
+                      <generic-button variant="ghost" size="sm" (click)="reloadView()">
+                        {{ 'inlineAttempt.reload' | t }}
+                      </generic-button>
+                    </generic-callout>
+                  }
+                  @if (timeUp()) {
+                    <generic-callout tone="warning" [title]="'inlineAttempt.timeUpTitle' | t">
+                      <p>{{ 'inlineAttempt.timeUpBody' | t }}</p>
+                    </generic-callout>
+                  }
+                  @if (submitError(); as message) {
+                    <generic-callout tone="danger" [title]="'inlineAttempt.submit.failedTitle' | t">
+                      <p>{{ message }}</p>
+                    </generic-callout>
+                  }
+                  @if (confirmingSubmit()) {
+                    <div class="submit-confirm" role="group" aria-labelledby="confirm-text">
+                      <p id="confirm-text">{{ 'inlineAttempt.submit.confirm' | t }}</p>
+                      @if (pendingStart(); as start) {
+                        <p class="hint">
+                          {{ 'inlineAttempt.submit.pendingSelection' | t: { line: start } }}
+                        </p>
+                      }
+                      <div class="submit-actions">
+                        <generic-button
+                          variant="ghost"
+                          size="md"
+                          [disabled]="submitting()"
+                          (click)="cancelSubmit()"
+                        >
+                          {{ 'inlineAttempt.submit.cancel' | t }}
+                        </generic-button>
+                        <generic-button
+                          variant="primary"
+                          size="md"
+                          [disabled]="submitting()"
+                          (click)="submit()"
+                        >
+                          {{
+                            (submitting()
+                              ? 'inlineAttempt.submit.submitting'
+                              : 'inlineAttempt.submit.confirmAction'
+                            ) | t
+                          }}
+                        </generic-button>
+                      </div>
+                    </div>
+                  } @else {
+                    <generic-button
+                      variant="primary"
+                      size="md"
+                      [disabled]="locked()"
+                      (click)="askSubmit()"
+                    >
+                      {{ 'inlineAttempt.submit.action' | t }}
+                    </generic-button>
+                  }
+                </section>
+              </generic-card>
             }
-            @if (submitError(); as message) {
-              <generic-callout tone="danger" [title]="'inlineAttempt.submit.failedTitle' | t">
-                <p>{{ message }}</p>
-              </generic-callout>
-            }
-            @if (confirmingSubmit()) {
-              <div class="submit-confirm" role="group" aria-labelledby="confirm-text">
-                <p id="confirm-text">{{ 'inlineAttempt.submit.confirm' | t }}</p>
-                @if (pendingStart(); as start) {
-                  <p class="hint">
-                    {{ 'inlineAttempt.submit.pendingSelection' | t: { line: start } }}
-                  </p>
-                }
-                <div class="submit-actions">
-                  <generic-button
-                    variant="ghost"
-                    size="md"
-                    [disabled]="submitting()"
-                    (click)="cancelSubmit()"
-                  >
-                    {{ 'inlineAttempt.submit.cancel' | t }}
-                  </generic-button>
-                  <generic-button
-                    variant="primary"
-                    size="md"
-                    [disabled]="submitting()"
-                    (click)="submit()"
-                  >
-                    {{
-                      (submitting()
-                        ? 'inlineAttempt.submit.submitting'
-                        : 'inlineAttempt.submit.confirmAction'
-                      ) | t
-                    }}
-                  </generic-button>
-                </div>
-              </div>
-            } @else {
-              <generic-button
-                variant="primary"
-                size="md"
-                [disabled]="locked()"
-                (click)="askSubmit()"
-              >
-                {{ 'inlineAttempt.submit.action' | t }}
-              </generic-button>
-            }
-          </section>
-        }
+          </div>
+        </div>
       </section>
     }
   `,
@@ -429,6 +548,35 @@ export class PracticalAttemptPageComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   /**
    * Detail of the attempt, which says how it is solved. It replaces the old
@@ -515,7 +663,10 @@ export class PracticalAttemptPageComponent {
   });
   private readonly resultPolls = signal(0);
 
-  /** A result read follows the current attempt and is cancelled when its id changes. */
+  /**
+   * A result read follows the current attempt and is cancelled when its id changes. Quiet: its
+   * failure is the "result failed" callout with Retry.
+   */
   readonly resultResource = this.api.resultResource(() => {
     const id = this.attemptId();
     const attempt = this.view();
@@ -530,7 +681,7 @@ export class PracticalAttemptPageComponent {
     return attempt.status === 'SUBMITTED' || this.timeUp() || this.saveState() === 'closed'
       ? id
       : undefined;
-  });
+  }, true);
 
   /** Grade belonging to this attempt, from submission or the authoritative result resource. */
   readonly result = computed(() => {
@@ -617,6 +768,7 @@ export class PracticalAttemptPageComponent {
   private attemptRequests = new Subscription();
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.saveTimer);
       this.attemptRequests.unsubscribe();
@@ -671,11 +823,7 @@ export class PracticalAttemptPageComponent {
     return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
   }
 
-  /**
-   * Options still in the pool of a blank: the one placed in it is in its slot.
-   * @param blank the blank
-   * @returns its options, without the chosen one
-   */
+  /** Options still in the pool, without the chosen one. */
   poolOf(blank: InlineBlank): readonly string[] {
     const chosen = this.answer().blanks[blank.blankId];
     return blank.options.filter(option => option !== chosen);
@@ -805,7 +953,7 @@ export class PracticalAttemptPageComponent {
     this.submitError.set(undefined);
     const send = (): void => {
       this.attemptRequests.add(
-        this.api.submit(id).subscribe({
+        this.api.submit(id, true).subscribe({
           next: graded => {
             if (id !== this.attemptId()) return;
             this.submitting.set(false);
@@ -897,7 +1045,7 @@ export class PracticalAttemptPageComponent {
     this.saveInFlight = true;
     this.saveState.set('saving');
     this.attemptRequests.add(
-      this.api.saveAnswer(id, this.revision(), this.answer()).subscribe({
+      this.api.saveAnswer(id, this.revision(), this.answer(), true).subscribe({
         next: saved => {
           if (id !== this.attemptId()) return;
           this.saveInFlight = false;

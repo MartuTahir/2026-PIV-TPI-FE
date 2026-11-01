@@ -37,9 +37,12 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import {
+  ORGANIZATION_KEY_PREFIX,
+  ORGANIZATION_PARAMETER_TYPE,
   OWNER_MICROSERVICE_KEYS,
   PARAMETER_TYPE_KEYS,
   VALUE_TYPE_KEYS,
+  allowsOrganizationScope,
   type ParameterCapability,
   type ParameterClassification,
   type ParameterDefinitionRequest,
@@ -118,6 +121,12 @@ export class ParameterCreateDrawerComponent {
   readonly open = input.required<boolean>();
   readonly defaultClassification = input<ParameterClassification>('COURSE');
   readonly lockClassification = input<boolean>(false);
+  /**
+   * Creates the parameter for the signed-in organization. Only capabilities that admit an
+   * organization are offered, a free parameter takes the fixed `org.` prefix and the COURSE
+   * classification, and it is sent without an owner microservice.
+   */
+  readonly organizationMode = input<boolean>(false);
   readonly submitting = input<boolean>(false);
   readonly requestError = input<string | null>(null);
   readonly ownerMicroservice = model('T12_BACKOFFICE');
@@ -141,10 +150,7 @@ export class ParameterCreateDrawerComponent {
       return undefined;
     }
     return this.capabilities().find(
-      capability =>
-        capability.param_key === key &&
-        capability.status === 'OFFERED' &&
-        capability.parameter_type === this.defaultClassification(),
+      capability => capability.param_key === key && this.isSelectable(capability),
     );
   });
 
@@ -158,13 +164,14 @@ export class ParameterCreateDrawerComponent {
     const options: GenericComboboxOption[] = [
       {
         value: MANUAL_CAPABILITY,
-        label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
+        label: this.i18n.t(
+          this.organizationMode()
+            ? 'admin.backoffice.parameters.create.freeEntryOrganizationOption'
+            : 'admin.backoffice.parameters.create.freeEntryOption',
+        ),
       },
     ];
-    for (const cap of caps.filter(
-      candidate =>
-        candidate.status === 'OFFERED' && candidate.parameter_type === this.defaultClassification(),
-    )) {
+    for (const cap of caps.filter(candidate => this.isSelectable(candidate))) {
       options.push({
         value: cap.param_key,
         label: cap.name,
@@ -193,14 +200,20 @@ export class ParameterCreateDrawerComponent {
       return;
     }
     const capability = this.capabilities().find(
-      candidate =>
-        candidate.param_key === key &&
-        candidate.status === 'OFFERED' &&
-        candidate.parameter_type === this.defaultClassification(),
+      candidate => candidate.param_key === key && this.isSelectable(candidate),
     );
     if (!capability) return;
     this.selectedCapabilityKey.set(key);
     this.applyCapability(capability);
+  }
+
+  /** A capability the person can pair with: offered, of this classification and, for an organization, open to it. */
+  private isSelectable(capability: ParameterCapability): boolean {
+    return (
+      capability.status === 'OFFERED' &&
+      capability.parameter_type === this.defaultClassification() &&
+      (!this.organizationMode() || allowsOrganizationScope(capability))
+    );
   }
 
   private applyCapability(capability: ParameterCapability): void {
@@ -281,6 +294,10 @@ export class ParameterCreateDrawerComponent {
   readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');
+  readonly hasDeclaredLimits = computed(() => {
+    const rules = this.selectedCapability()?.validation_rules;
+    return rules !== null && rules !== undefined && Object.keys(rules).length > 0;
+  });
   readonly catalogBooleanValue = signal(false);
   readonly catalogAllowsBlank = computed(
     () => this.selectedCapability()?.validation_rules?.['allow_blank'] === true,
@@ -310,27 +327,8 @@ export class ParameterCreateDrawerComponent {
     const type = VALUE_TYPE_KEYS.find(option => option.value === capability.value_type);
     return [
       {
-        label: this.i18n.t('admin.backoffice.parameters.create.keyLabel'),
-        value: capability.param_key,
-      },
-      {
         label: this.i18n.t('admin.backoffice.parameters.create.nameLabel'),
         value: capability.name,
-      },
-      {
-        label: this.i18n.t('admin.backoffice.parameters.create.descriptionLabel'),
-        value:
-          capability.description ??
-          this.i18n.t('admin.backoffice.parameters.create.catalogNoDescription'),
-        wide: true,
-      },
-      {
-        label: this.i18n.t('admin.backoffice.parameters.create.paramTypeLabel'),
-        value: this.i18n.t(
-          capability.parameter_type === 'COURSE'
-            ? 'admin.backoffice.parameters.create.paramTypes.course'
-            : 'admin.backoffice.parameters.create.paramTypes.system',
-        ),
       },
       {
         label: this.i18n.t('admin.backoffice.parameters.create.valueTypeLabel'),
@@ -414,8 +412,27 @@ export class ParameterCreateDrawerComponent {
   });
 
   // Validations
+  /** Prefix drawn before the key input; empty outside organization mode. */
+  readonly keyPrefix = computed(() => (this.organizationMode() ? ORGANIZATION_KEY_PREFIX : ''));
+
+  /** Longest part the person types: the 50 characters of the key include the fixed prefix. */
+  readonly keyInputMaxLength = computed(() => 50 - this.keyPrefix().length);
+
+  /** The key as it is validated and sent. */
+  readonly fullKey = computed(() => {
+    const typed = this.paramKey().trim();
+    return typed ? `${this.keyPrefix()}${typed}` : '';
+  });
+
+  /** Classification sent for a free parameter: an organization one is always COURSE. */
+  readonly effectiveParameterType = computed<ParameterClassification>(() =>
+    this.organizationMode() && this.isManualMode()
+      ? ORGANIZATION_PARAMETER_TYPE
+      : this.parameterType(),
+  );
+
   readonly keyError = computed(() => {
-    const val = this.paramKey().trim();
+    const val = this.fullKey();
     if (!val) {
       return this.i18n.t('admin.backoffice.parameters.create.validation.keyRequired');
     }
@@ -658,20 +675,19 @@ export class ParameterCreateDrawerComponent {
 
   readonly isStep0Valid = computed(() => {
     if (!this.ownerMicroservice()) return false;
-    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return false;
-    if (this.isCatalogMode()) {
-      return this.selectedCapability() !== undefined;
-    }
-    return true;
+    if (this.isManualMode()) return true;
+    return !this.capabilitiesLoading() && !this.capabilitiesFailed() && !!this.selectedCapability();
   });
 
   readonly isStep1Valid = computed(() => {
     if (this.isCatalogMode()) {
       return this.selectedCapability() !== undefined;
     }
-    return (
-      !this.keyError() &&
-      !this.nameError() &&
+    return !this.keyError() && !this.nameError();
+  });
+
+  readonly areManualRulesValid = computed(
+    () =>
       !this.minValError() &&
       !this.maxValError() &&
       !this.numericRangeError() &&
@@ -682,12 +698,13 @@ export class ParameterCreateDrawerComponent {
       !this.patternError() &&
       !this.minItemsError() &&
       !this.maxItemsError() &&
-      !this.itemsRangeError()
-    );
-  });
+      !this.itemsRangeError(),
+  );
 
   readonly isStep2Valid = computed(() => {
-    return this.isCatalogMode() ? !this.catalogDefaultError() : !this.defaultValueError();
+    return this.isCatalogMode()
+      ? !this.catalogDefaultError()
+      : this.areManualRulesValid() && !this.defaultValueError();
   });
 
   readonly steps = computed<GenericStep[]>(() => {
@@ -711,27 +728,24 @@ export class ParameterCreateDrawerComponent {
     ];
   });
 
-  readonly isValid = computed(() => {
-    if (this.isCatalogMode()) {
-      return this.selectedCapability() !== undefined && !this.catalogDefaultError();
+  readonly isValid = computed(
+    () => this.isStep0Valid() && this.isStep1Valid() && this.isStep2Valid(),
+  );
+
+  onValueTypeChange(value: string): void {
+    if (value === this.valueType()) return;
+    switch (value) {
+      case 'INTEGER':
+      case 'DECIMAL':
+      case 'BOOLEAN':
+      case 'STRING':
+      case 'OBJECT':
+      case 'ARRAY':
+        this.valueType.set(value);
+        this.defaultValue.set(value === 'BOOLEAN' ? 'false' : '');
+        break;
     }
-    return (
-      !this.keyError() &&
-      !this.nameError() &&
-      !this.defaultValueError() &&
-      !this.minValError() &&
-      !this.maxValError() &&
-      !this.numericRangeError() &&
-      !this.jsonRulesError() &&
-      !this.minLengthError() &&
-      !this.maxLengthError() &&
-      !this.lengthRangeError() &&
-      !this.patternError() &&
-      !this.minItemsError() &&
-      !this.maxItemsError() &&
-      !this.itemsRangeError()
-    );
-  });
+  }
 
   constructor() {
     effect(() => {
@@ -885,11 +899,12 @@ export class ParameterCreateDrawerComponent {
     }
 
     const payload: ParameterDefinitionRequest = {
-      param_key: this.paramKey().trim(),
+      param_key: this.fullKey(),
       name: this.name().trim(),
       description: this.description().trim() || undefined,
-      owner_microservice: this.ownerMicroservice(),
-      parameter_type: this.parameterType(),
+      // A free organization parameter has no owner: the Backoffice assigns its own.
+      ...(this.organizationMode() ? {} : { owner_microservice: this.ownerMicroservice() }),
+      parameter_type: this.effectiveParameterType(),
       value_type: this.valueType(),
       default_value: parsedDefaultValue,
       validation_rules: validationRules,
@@ -925,7 +940,7 @@ export class ParameterCreateDrawerComponent {
     this.touched.set(false);
   }
 
-  private formatCapabilityRules(rules: Record<string, unknown> | null | undefined): string {
+  protected formatCapabilityRules(rules: Record<string, unknown> | null | undefined): string {
     if (!rules || Object.keys(rules).length === 0) {
       return this.i18n.t('admin.backoffice.parameters.create.catalogNoRules');
     }

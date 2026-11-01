@@ -1,16 +1,22 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import {
+  MANUAL_ALERTS_ENDPOINT,
+  ManualAlert,
+  ManualAlertRequest,
+} from '../../14-alerts/data-access/alerts.models';
+import {
+  MANUAL_NOTICE_TITLE,
   ManualNoticeResult,
-  NOTICES_ENDPOINT,
+  PLATFORM_TEACHER_PANEL_ENDPOINT,
   SOURCES_FRESHNESS_ENDPOINT,
   TeacherPanel,
   teacherPanelEndpoint,
@@ -77,21 +83,37 @@ export class TeacherPanelService {
 
   /**
    * Panel of the course returned by `courseId`, re-read whenever it changes. A blank or missing
-   * id keeps the resource idle, so nothing is requested until there is a course to ask for.
+   * id keeps the resource idle, so nothing is requested until there is a course to ask for, unless
+   * `platform` asks for the panel of every course together (ADMIN only).
    * Resources must be created from an injection context (e.g. a component field initializer).
    *
+   * Every screen that reads it shows a failure itself (the teacher panel, the risk block of the
+   * Backoffice overview and of a student's progress) and reads it again every minute, so it raises
+   * no global toast.
+   *
    * @param courseId reactive source of the course id, usually a route param signal
+   * @param platform reactive switch: true reads the panel of the whole platform instead
    */
-  panelResource(courseId: () => string | undefined): HttpResourceRef<TeacherPanel | undefined> {
+  panelResource(
+    courseId: () => string | undefined,
+    platform: () => boolean = () => false,
+  ): HttpResourceRef<TeacherPanel | undefined> {
     return this.httpService.resource<TeacherPanel>(() => {
+      if (platform()) {
+        return PLATFORM_TEACHER_PANEL_ENDPOINT;
+      }
       const id = courseId()?.trim();
-      return id ? teacherPanelEndpoint(id) : undefined;
+      return id ? { url: teacherPanelEndpoint(id), context: skipErrorToast() } : undefined;
     });
   }
 
   /**
-   * Sends a manual pedagogical notice to one student. The idempotency key makes the call safe to
-   * retry: the backend returns the stored notice instead of a duplicate.
+   * Sends a manual pedagogical notice to one student. The Backoffice has no notice endpoint of its
+   * own: the notice is a manual alert of the course addressed to that one student
+   * (`POST /reports/alerts/manual`, `backoffice.alerts.read` plus teaching the course). The
+   * idempotency key makes the call safe to retry: the backend returns the stored alert instead of
+   * a duplicate. The teacher panel words a failure in its own toast, so neither the global toast
+   * nor the Backoffice banner repeats it.
    *
    * @param courseId course the student belongs to
    * @param studentId student who receives the notice
@@ -104,10 +126,24 @@ export class TeacherPanelService {
     reason: string,
     idempotencyKey: string,
   ): Observable<ManualNoticeResult> {
-    return this.httpService.post<ManualNoticeResult>(
-      NOTICES_ENDPOINT,
-      { courseId, studentId, reason },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
-    );
+    return this.httpService
+      .post<ManualAlert, ManualAlertRequest>(
+        MANUAL_ALERTS_ENDPOINT,
+        {
+          courseId,
+          title: MANUAL_NOTICE_TITLE,
+          message: reason,
+          recipients: 'SELECTED',
+          studentIds: [studentId],
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey }, context: skipErrorToast() },
+      )
+      .pipe(
+        map(alert => ({
+          noticeId: alert.id,
+          createdAt: alert.createdAt,
+          replayed: alert.replayed,
+        })),
+      );
   }
 }

@@ -2,9 +2,8 @@ import type { Provider } from '@angular/core';
 
 import { BadgesDataPort } from './data-access/badges/badges-data.port';
 import { HttpBadgesAdapter } from './data-access/badges-http/http-badges.adapter';
-import { BankDataPort } from './data-access/bank/bank-data.port';
-import { InMemoryBankAdapter } from './data-access/bank/in-memory-bank.adapter';
 import { ChallengePoolStore } from './data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from './data-access/course-parameters/course-parameters.store';
 import { GroupProgressDataPort } from './data-access/group-progress/group-progress-data.port';
 import { HttpGroupProgressAdapter } from './data-access/group-progress/http-group-progress.adapter';
 import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
@@ -13,6 +12,7 @@ import { HttpRoadmapAdapter } from './data-access/roadmap-http/http-roadmap.adap
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from './data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from './data-access/roadmap/roadmap.store';
+import { RecoveryNodeService } from './data-access/recovery/recovery-node.service';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -33,9 +33,7 @@ export const ROADMAP_DATA_PROVIDERS: Provider[] = [
   { provide: InventoryDataPort, useClass: HttpInventoryAdapter },
   // Progress of a group for the teacher (HU-45, T-45.3): GET /api/roadmap/courses/{courseId}/groups/{groupId}/progress.
   { provide: GroupProgressDataPort, useClass: HttpGroupProgressAdapter },
-  // Bank (Topic 08): coins, XP and lives as the source of truth. Mock with a 30s cache and
-  // degradation to unavailable if the "service" fails.
-  { provide: BankDataPort, useClass: InMemoryBankAdapter },
+  // No BankDataPort here: its in-memory adapter is a test fixture, never a production fallback.
   // Non-primary roadmap picked for the teacher map (T-57.3), shared by the store and the adapter.
   RoadmapSelection,
 ];
@@ -56,7 +54,8 @@ export const ROADMAP_DATA_PROVIDERS: Provider[] = [
  * `InventoryDataPort` already reads from the real endpoint (HU-40, T-40.3):
  * `HttpInventoryAdapter` against `tpi-roadmap`'s GET `/courses/{courseId}/inventory`.
  *
- * Bank stays on its in-memory adapter until its backend exists.
+ * BankDataPort is deliberately not registered. Production progress/inventory use the HTTP ports;
+ * the legacy bank mock must be provided explicitly by an isolated test or demo.
  *
  * `RoadmapStore` and `ChallengePoolStore` are listed here on purpose: they depend on the ports
  * and on each other, so they must be instantiated by this route injector and not by the root one.
@@ -65,4 +64,6 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   ...ROADMAP_DATA_PROVIDERS,
   RoadmapStore,
   ChallengePoolStore,
+  CourseParametersStore,
+  RecoveryNodeService,
 ];

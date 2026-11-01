@@ -269,13 +269,14 @@ export function countPlanChanges(base: GradingPlanDocument, draft: GradingPlanDo
     if (original.title !== section.title) changed++;
     if (original.content !== section.content) changed++;
   }
+  if ((base.promptInstructions ?? null) !== (draft.promptInstructions ?? null)) changed++;
   return changed + sections.size;
 }
 
 /** The two groups of the sidebar. */
 export interface PlanNavGroups {
   readonly systemItems: readonly PlanItem[];
-  /** The AI items followed by the fixed instructions row. */
+  /** The items the AI grades. */
   readonly aiItems: readonly PlanItem[];
 }
 
@@ -316,19 +317,7 @@ export function planNavItems(
   const rows = document.items.map(row);
   return {
     systemItems: rows.filter(entry => entry.family === 'system'),
-    aiItems: [
-      ...rows.filter(entry => entry.family === 'ai'),
-      {
-        key: 'instructions',
-        family: 'ai',
-        label: 'rubricAuthoring.plan.instructions',
-        share: null,
-        applicable: true,
-        hasIssues: issues.some(issue => issue.target === 'section'),
-        tone: 0,
-        count: document.instructionSections.length,
-      },
-    ],
+    aiItems: rows.filter(entry => entry.family === 'ai'),
   };
 }
 

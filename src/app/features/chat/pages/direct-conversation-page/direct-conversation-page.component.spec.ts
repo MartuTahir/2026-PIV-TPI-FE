@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -16,7 +16,9 @@ try {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import {
@@ -54,13 +56,20 @@ function room(muted: boolean): Conversation {
 }
 
 class MockChatService {
-  readonly accessValue = signal<Conversation | undefined>(room(false));
-  readonly historyValue = signal<ChannelMessagePage | undefined>({
+  /** Like `httpResource`, `value()` throws while `error()` is set. */
+  readonly accessRef = fakeHttpResource<Conversation | undefined>(room(false));
+  readonly accessValue = this.accessRef.value;
+  readonly historyRef = fakeHttpResource<ChannelMessagePage | undefined>({
     messages: [],
     nextCursor: null,
   });
+  readonly historyValue = this.historyRef.value;
   readonly conversationRows = signal<readonly Conversation[]>([]);
-  readonly conversations = { value: this.conversationRows.asReadonly(), reload: vi.fn() };
+  readonly conversations = {
+    value: this.conversationRows.asReadonly(),
+    hasValue: (): boolean => true,
+    reload: vi.fn(),
+  };
   readonly rooms = { reload: vi.fn() };
   readonly inviteToFriendGroup = vi.fn((): Observable<Conversation> => of(room(false)));
   readonly leaveFriendGroup = vi.fn((): Observable<void> => of(undefined));
@@ -73,21 +82,15 @@ class MockChatService {
   ): Observable<ChannelMuteState> => of({ channelId, muted });
 
   access(): HttpResourceRef<Conversation | undefined> {
-    return {
-      value: this.accessValue,
-      isLoading: signal(false),
-      error: signal(null),
-      reload: this.reload,
-    } as unknown as HttpResourceRef<Conversation | undefined>;
+    return { ...this.accessRef, reload: this.reload } as unknown as HttpResourceRef<
+      Conversation | undefined
+    >;
   }
 
   history(): HttpResourceRef<ChannelMessagePage | undefined> {
-    return {
-      value: this.historyValue,
-      isLoading: signal(false),
-      error: signal(null),
-      reload: this.reload,
-    } as unknown as HttpResourceRef<ChannelMessagePage | undefined>;
+    return { ...this.historyRef, reload: this.reload } as unknown as HttpResourceRef<
+      ChannelMessagePage | undefined
+    >;
   }
 
   setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
@@ -162,6 +165,8 @@ class MockChatBlockService {
 
 class MockChatPanelDataService {
   readonly refreshUnread = vi.fn();
+  readonly requestStatus = signal<'PENDING' | 'DECLINED' | null>(null);
+  readonly sentRequestStatus = vi.fn(() => this.requestStatus());
   readonly allPeople = vi.fn(() => [
     { userId: 'student-2', name: 'Bea', role: 'STUDENT', courseTag: 'PIV' },
     { userId: 'student-9', name: 'Ciro', role: 'STUDENT', courseTag: 'PIV' },
@@ -248,12 +253,52 @@ describe('DirectConversationPageComponent', () => {
     );
   }
 
+  it('shows the load error, not a frozen view, when the access of the room fails', () => {
+    chatService.accessRef.error.set(new Error('access down'));
+    fixture.detectChanges();
+
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudo cargar la conversación.');
+    expect(fixture.componentInstance.readOnly()).toBe(false);
+  });
+
+  it('shows the load error when the history of the room fails', () => {
+    chatService.historyRef.error.set(new Error('history down'));
+    fixture.detectChanges();
+
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudo cargar la conversación.');
+  });
+
   it('leaves the channel when the view goes away, so the server stops counting it as open', () => {
     expect(channelState.leaveChannel).not.toHaveBeenCalled();
 
     fixture.destroy();
 
     expect(channelState.leaveChannel).toHaveBeenCalledWith(ROOM_ID);
+  });
+
+  it('closes the composer and says why while the request of the caller waits for an answer', () => {
+    panelData.requestStatus.set('PENDING');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
+    expect(element.textContent).toContain('Solicitud pendiente');
+    expect(panelData.sentRequestStatus).toHaveBeenCalledWith(ROOM_ID);
+  });
+
+  it('closes the composer and says the person declined the request', () => {
+    panelData.requestStatus.set('DECLINED');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
+    expect(element.textContent).toContain('La persona rechazó tu solicitud');
   });
 
   it('shows the mute control with the state the access answer carries', () => {
@@ -357,7 +402,20 @@ describe('DirectConversationPageComponent', () => {
 
     it('keeps the picker open and says why when a block stops the invitation', () => {
       chatService.inviteToFriendGroup.mockReturnValueOnce(
-        throwError(() => new HttpErrorResponse({ status: 403 })),
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Forbidden',
+                status: 403,
+                detail: '',
+                instance: '',
+                requestId: 'r-1',
+              },
+              'access-denied',
+            ),
+        ),
       );
       fixture.componentInstance.openInvite();
       fixture.componentInstance.inviteSelection.set(new Set(['student-9']));

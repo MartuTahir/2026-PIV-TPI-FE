@@ -5,7 +5,11 @@ import { Observable, catchError, map, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { canViewCohortDashboard } from './cohort-dashboard-access';
 import { CohortContextFacade } from './cohort-context.facade';
-import { ACCESS_DENIED_PATH, COHORT_ID_PARAM } from './cohort-membership.guard';
+import {
+  ACCESS_DENIED_PATH,
+  COHORT_ID_PARAM,
+  membershipFailureRedirect,
+} from './cohort-membership.guard';
 import { CohortMembershipService } from './cohort-membership.service';
 
 /**
@@ -38,6 +42,6 @@ export const cohortDashboardGuard: CanActivateFn = (
 
   return membershipService.getMembership(cohortId).pipe(
     map(membership => (canViewCohortDashboard(membership, authRole) ? true : withoutAccess())),
-    catchError(() => of(router.parseUrl(ACCESS_DENIED_PATH))),
+    catchError((error: unknown) => of(membershipFailureRedirect(router, cohortId, error))),
   );
 };

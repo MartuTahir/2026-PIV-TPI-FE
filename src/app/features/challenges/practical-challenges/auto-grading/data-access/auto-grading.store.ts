@@ -1,6 +1,6 @@
 import { computed, inject, linkedSignal, signal } from '@angular/core';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n/i18n.port';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
@@ -25,7 +25,6 @@ import {
 import { countCardErrors } from './cards/card-validation';
 import { withTestCards } from './cards/cards.store-slice';
 import { readGradingSuites } from './cards/grading-yaml-to-cards';
-import { withDryRun } from './dry-run/dry-run.store-slice';
 import { compileGradingYaml } from './compile/compile-grading-yaml';
 import { GradingYamlParseError, readGradingExecution } from './grading-yaml.util';
 import { computeTotals, totalsLimitErrors } from './totals/grading-totals';
@@ -251,12 +250,13 @@ export const AutoGradingStore = signalStore(
     const _enabled = signal(false);
     const _language = signal('JAVA');
     const _gradingYaml = signal<string | null>(null);
-    const _challengeId = signal<string | null>(null);
+    // The page shows a failure in its own callout with Retry, so the toast is skipped.
     const _profilesResource = httpService.resource<GradingProfilesWire>(() =>
       _enabled()
         ? {
             url: gradingProfilesEndpoint(),
-            context: skipCaseConversion(),
+            // SKIP_CASE_CONVERSION: profiles wire keys are snake_case and mapped by mapGradingProfiles
+            context: skipErrorToast(skipCaseConversion()),
           }
         : undefined,
     );
@@ -288,7 +288,6 @@ export const AutoGradingStore = signalStore(
       _enabled,
       _language,
       _gradingYaml,
-      _challengeId,
       _profilesResource,
       _resourceOutcome,
     };
@@ -452,19 +451,6 @@ export const AutoGradingStore = signalStore(
       saveDisabledReason,
     };
   }),
-  withFeature(store =>
-    withDryRun({
-      selectedProfile: store.selectedProfile,
-      timeoutSec: store.timeoutSec,
-      memoryMb: store.memoryMb,
-      yamlInvalid: store.yamlInvalid,
-      cards: store.cards,
-      cardErrors: store.cardErrors,
-      // Same rule as saving: the last Sandbox answer blocks while it is `invalid`.
-      sandboxInvalid: computed(() => store.validation().status === 'invalid'),
-      challengeId: store._challengeId,
-    }),
-  ),
   withComputed(store => ({
     /**
      * YAML of the working copy, as it would be sent to the Sandbox: the selected profile, its
@@ -566,17 +552,7 @@ export const AutoGradingStore = signalStore(
       }
     },
 
-    /**
-     * Sets the challenge being edited, which resolves the model solution of the dry-run.
-     * @param challengeId challenge id, or null when there is none
-     */
-    setChallengeId(challengeId: string | null): void {
-      store._challengeId.set(challengeId);
-    },
-
     reset(): void {
-      store.resetDryRun();
-      store._challengeId.set(null);
       store._enabled.set(false);
       store._gradingYaml.set(null);
       patchState(store, {

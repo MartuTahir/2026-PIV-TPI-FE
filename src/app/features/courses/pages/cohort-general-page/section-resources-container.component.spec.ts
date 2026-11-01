@@ -3,12 +3,15 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
@@ -67,6 +70,14 @@ class CourseContentServiceStub {
       expiresAt: '2026-10-10T12:30:00Z',
     }),
   );
+  readonly repositoryFolder = vi.fn((): unknown => ({
+    error: (): undefined => undefined,
+    isLoading: (): boolean => false,
+    value: (): { entries: { name: string; path: string; type: 'FILE'; size: number }[] } => ({
+      entries: [{ name: 'README.md', path: 'README.md', type: 'FILE', size: 10 }],
+    }),
+    reload: vi.fn(),
+  }));
 }
 
 describe('SectionResourcesContainerComponent', () => {
@@ -80,6 +91,7 @@ describe('SectionResourcesContainerComponent', () => {
       imports: [SectionResourcesContainerComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         provideRoadmapEditorTesting(),
         { provide: CourseContentService, useValue: service },
         {
@@ -148,6 +160,25 @@ describe('SectionResourcesContainerComponent', () => {
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
   });
 
+  it('opens a Markdown file in the viewer page', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const markdown: CourseContent = {
+      ...FILE_CONTENT,
+      id: 'markdown-1',
+      title: 'Apunte Markdown',
+      fileName: 'apunte.md',
+      contentType: 'text/markdown',
+    };
+
+    fixture.componentInstance.openFile(markdown);
+
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'files', markdown.id], {
+      queryParams: { sectionId: 'section-1', returnUrl: '/courses/cohort-1/general' },
+    });
+  });
+
   it('leaves external links to their own anchor and never opens them from script', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const link = (externalUrl: string): CourseContent => ({
@@ -179,6 +210,7 @@ describe('SectionResourcesContainerComponent', () => {
     expect(fixture.componentInstance.resources()).toEqual([
       {
         id: FILE_CONTENT.id,
+        courseSectionId: FILE_CONTENT.courseSectionId,
         title: FILE_CONTENT.title,
         kind: 'FILE',
         icon: 'pdf',
@@ -187,44 +219,70 @@ describe('SectionResourcesContainerComponent', () => {
       },
     ]);
     expect(host.textContent).toContain('Guía.pdf');
-    expect(host.textContent).toContain('Editar');
+
+    const menu = host.querySelector<HTMLElement>(
+      'app-roadmap-section-nodes generic-dropdown.row-menu',
+    );
+    const trigger = menu?.querySelector<HTMLButtonElement>('button');
+    expect(trigger?.getAttribute('aria-label')).toContain('Acciones del material');
+    expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
+
+    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
+      .componentInstance as RoadmapSectionNodesComponent;
+    const actions = [...nodes.rowMenus().values()][0].map(item => item.label);
+    expect(actions).toContain('Editar nodo');
+    expect(actions).toContain('Eliminar');
+  });
+
+  it('opens an OWN-unit repository file without using the roadmap unit as a Courses section', () => {
+    service.contentsValue.set([
+      {
+        ...FILE_CONTENT,
+        id: 'repo-own',
+        courseSectionId: null,
+        type: 'GITHUB_REPO',
+        repository: {
+          owner: 'utn',
+          name: 'tp',
+          ref: 'main',
+          commitSha: 'abc',
+          description: null,
+          treeTruncated: false,
+        },
+      },
+    ]);
+    fixture.componentRef.setInput('editNodes', true);
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.componentRef.setInput('roadmapUnitId', 'roadmap-unit-1');
+    fixture.componentRef.setInput('courseSectionId', 'roadmap-unit-1');
+    fixture.detectChanges();
+
+    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
+      .componentInstance as RoadmapSectionNodesComponent;
+    nodes.pickResource(fixture.componentInstance.resources()[0]);
+    fixture.detectChanges();
+
+    const fileLink = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'app-repository-folder-tree a',
+    );
+    expect(fileLink?.getAttribute('href')).toContain('path=README.md');
+    expect(fileLink?.getAttribute('href')).not.toContain('sectionId=roadmap-unit-1');
+    expect(fileLink?.getAttribute('href')).not.toContain('sectionId=');
   });
 
   describe('removing a resource node', () => {
-    function confirmButton(label: string): HTMLElement | undefined {
-      return Array.from(
-        document.querySelectorAll<HTMLElement>('generic-confirm-modal button'),
-      ).find(button => button.textContent?.includes(label));
-    }
-
     beforeEach(() => {
       fixture.componentRef.setInput('editNodes', true);
       fixture.detectChanges();
     });
 
-    it('asks before deleting and does not call the service until confirmed', () => {
-      fixture.componentInstance.askRemoveResource(FILE_CONTENT.id);
+    it('deletes the content through the service and reloads contents', () => {
+      fixture.componentInstance.removeResource(FILE_CONTENT.id);
       fixture.detectChanges();
 
-      expect(document.body.textContent).toContain('¿Querés eliminar «Guía.pdf» de la sección?');
-      expect(service.deleteContent).not.toHaveBeenCalled();
-
-      confirmButton('Eliminar')?.click();
-      fixture.detectChanges();
-
+      // A one-off action: a failure is the global toast.
       expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
       expect(service.contentsResource.reload).toHaveBeenCalled();
-      expect(document.body.textContent).not.toContain('¿Querés eliminar');
-    });
-
-    it('keeps the resource when the professor cancels', () => {
-      fixture.componentInstance.askRemoveResource(FILE_CONTENT.id);
-      fixture.detectChanges();
-      confirmButton('Cancelar')?.click();
-      fixture.detectChanges();
-
-      expect(service.deleteContent).not.toHaveBeenCalled();
-      expect(document.body.textContent).not.toContain('¿Querés eliminar');
     });
   });
 
@@ -711,6 +769,80 @@ describe('SectionResourcesContainerComponent', () => {
         ['/courses', 'cohort-1', 'general', 'resources', 'new'],
         { queryParams: { returnUrl: router.url } },
       );
+    });
+
+    it('asks for the repository of a unit of its own roadmap in a side sheet, not another page', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('roadmapOnly', true);
+
+      fixture.componentInstance.openSectionResources('repository');
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.repositoryDrawerOpen()).toBe(true);
+
+      fixture.componentInstance.onRepositoryFinished();
+
+      expect(fixture.componentInstance.repositoryDrawerOpen()).toBe(false);
+    });
+  });
+  describe('exam modality of a boss node', () => {
+    const bossNode = {
+      id: 'node-boss',
+      name: 'Examen final',
+      type: 'boss',
+      challengeId: 'challenge-boss',
+    } as Activity;
+
+    /** The unit the boss belongs to, before the component reads it. */
+    function prepareBoss(): ChallengeAttemptService {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [bossNode],
+      });
+      fixture.destroy();
+      fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+      return TestBed.inject(ChallengeAttemptService);
+    }
+
+    function catalogOf(type: ChallengeCatalog['type']): ChallengeCatalog {
+      return { id: 'challenge-boss', status: 'PUBLISHED', currentVersion: 1, type };
+    }
+
+    it('opens a practical exam with the practical screen, not the theoretical one', () => {
+      const attempts = prepareBoss();
+      const read = vi
+        .spyOn(TestBed.inject(ChallengesService), 'getChallenge')
+        .mockReturnValue(of(catalogOf('PRACTICAL')));
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(read).toHaveBeenCalledWith('challenge-boss', expect.anything());
+      expect(attempts.open).toHaveBeenCalledWith(
+        expect.objectContaining({ nodeType: 'practical-challenge', isExam: true }),
+      );
+    });
+
+    it('refuses to open when the modality cannot be read instead of guessing', () => {
+      const attempts = prepareBoss();
+      const toast = TestBed.inject(ToastService);
+      const warn = vi.spyOn(toast, 'error');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
+        throwError(() => new Error('403')),
+      );
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(attempts.open).not.toHaveBeenCalled();
+      expect(warn.mock.calls[0][0]).toContain('modalidad');
     });
   });
 });

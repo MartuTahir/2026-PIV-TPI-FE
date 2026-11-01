@@ -178,18 +178,7 @@ const PENDING_REQUESTS_PREVIEW = 3;
                     [currentUser]="currentUser()"
                     view="summary"
                     (viewCohort)="openCourse($event.id)"
-                  >
-                    <div dashboard-actions class="summary-actions">
-                      <a
-                        genericButton
-                        variant="primary"
-                        size="sm"
-                        [routerLink]="['/courses', course.id, 'general']"
-                      >
-                        {{ 'homeSummary.openCourse' | t }}
-                      </a>
-                    </div>
-                  </app-cohort-card>
+                  />
                 }
               </div>
             }
@@ -216,13 +205,15 @@ export class ManagerHomeComponent {
   });
   /**
    * The newest pending requests, enough for the preview; the page total counts the whole pending
-   * queue, so the home never downloads every request just to count them.
+   * queue, so the home never downloads every request just to count them. Quiet, like the counts:
+   * the card shows its own error and retry.
    */
   protected readonly requests = rxResource({
     stream: () =>
       this.admin.listWhitelistRequestsPage({
         status: 'PENDING',
         size: PENDING_REQUESTS_PREVIEW,
+        quiet: true,
       }),
   });
   protected readonly cohorts = inject(DashboardService).activeCohorts(() => true);

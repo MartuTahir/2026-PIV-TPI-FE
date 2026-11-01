@@ -2,7 +2,12 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { type Observable, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { HttpGenericService } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { ApiError, toProblemDetails } from '../../../core/models/problem-details.model';
 import { CHAT_PEOPLE_PAGE, ChatPeopleNamesService } from './chat-people-names.service';
 
 const TEACHER = '11111111-1111-4111-8111-111111111111';
@@ -69,18 +74,70 @@ describe('ChatPeopleNamesService', () => {
     requests.forEach(request => request.flush([]));
   });
 
-  it('asks again later for ids whose request failed', async () => {
+  it.each([500, 503])('asks again later for ids whose request failed with a %i', async status => {
     service.request([TEACHER]);
     await settle();
     http
       .expectOne(req => req.url.endsWith('/directory/people'))
-      .flush(null, { status: 503, statusText: 'Unavailable' });
+      .flush(null, { status, statusText: 'Server error' });
 
     service.request([TEACHER]);
     await settle();
 
     http.expectOne(req => req.url.endsWith('/directory/people')).flush([]);
     expect(service.nameOf(TEACHER)).toBeNull();
+  });
+
+  it('asks again later when the network failed (status 0)', async () => {
+    service.request([TEACHER]);
+    await settle();
+    http.expectOne(req => req.url.endsWith('/directory/people')).error(new ProgressEvent('error'));
+
+    service.request([TEACHER]);
+    await settle();
+
+    http.expectOne(req => req.url.endsWith('/directory/people')).flush([]);
+  });
+
+  it.each([400, 403, 404])(
+    'does not ask again for ids the directory refused with a %i',
+    async status => {
+      service.request([TEACHER, STUDENT]);
+      await settle();
+      http
+        .expectOne(req => req.url.endsWith('/directory/people'))
+        .flush(
+          {
+            type: 'https://api.example.com/errors/access-denied',
+            status,
+            code: 'NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY',
+            params: { allowed_roles: ['STUDENT', 'PROFESSOR'] },
+          },
+          { status, statusText: 'Refused' },
+        );
+
+      service.request([TEACHER, STUDENT]);
+      service.request([TEACHER.toUpperCase()]);
+      await settle();
+
+      http.expectNone(req => req.url.endsWith('/directory/people'));
+      expect(service.nameOf(TEACHER)).toBeNull();
+    },
+  );
+
+  it('still asks for new ids after a refusal', async () => {
+    service.request([TEACHER]);
+    await settle();
+    http
+      .expectOne(req => req.url.endsWith('/directory/people'))
+      .flush(null, { status: 403, statusText: 'Forbidden' });
+
+    service.request([TEACHER, STUDENT]);
+    await settle();
+
+    const request = http.expectOne(req => req.url.endsWith('/directory/people'));
+    expect(request.request.params.get('ids')).toBe(STUDENT);
+    request.flush([]);
   });
 
   it('treats the same id in another casing as one person, one request and one entry', async () => {
@@ -183,5 +240,62 @@ describe('ChatPeopleNamesService', () => {
     http.expectOne(req => req.url.endsWith('/directory/people')).flush(null);
 
     expect(service.nameOf(TEACHER)).toBeNull();
+  });
+});
+
+/** In the app the auth interceptor wraps every failure in an `ApiError`: the status must survive it. */
+describe('ChatPeopleNamesService with errors wrapped by the auth interceptor', () => {
+  let calls: number;
+  let failure: () => unknown;
+  let service: ChatPeopleNamesService;
+
+  function apiError(status: number): ApiError {
+    const problem = toProblemDetails({
+      status,
+      code: 'NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY',
+      params: {},
+    });
+    if (!problem) throw new Error('not a problem body');
+    return new ApiError(problem, null, 'refused');
+  }
+
+  beforeEach(() => {
+    calls = 0;
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: HttpGenericService,
+          useValue: {
+            get: (): Observable<never> => {
+              calls++;
+              return throwError(failure);
+            },
+          },
+        },
+      ],
+    });
+    service = TestBed.inject(ChatPeopleNamesService);
+  });
+
+  it('does not repeat a request refused with a 403', async () => {
+    failure = () => apiError(403);
+
+    service.request([TEACHER]);
+    await settle();
+    service.request([TEACHER]);
+    await settle();
+
+    expect(calls).toBe(1);
+  });
+
+  it('repeats a request the server failed with a 503', async () => {
+    failure = () => apiError(503);
+
+    service.request([TEACHER]);
+    await settle();
+    service.request([TEACHER]);
+    await settle();
+
+    expect(calls).toBe(2);
   });
 });

@@ -13,7 +13,7 @@
           <app-help-hint [topic]="help.review" />
         </div>
         <div class="head-subtitle">
-          <generic-subtitle>{{ title() }}</generic-subtitle>
+          <generic-subtitle>{{ variantHeader() ?? title() }}</generic-subtitle>
           @if (isTeacher && !studentNameLoading()) {
             @if (studentName(); as name) {
               <p class="muted" data-testid="student-name">{{ name }}</p>
@@ -66,8 +66,11 @@
         tabindex="0"
       >
         <header class="tab-intro">
-          <h2>{{ tab.titleKey | t }}</h2>
-          <p>{{ tab.descriptionKey | t }}</p>
+          <div class="title-row">
+            <h2>{{ tab.titleKey | t }}</h2>
+            <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
+            <app-help-hint [title]="tab.titleKey | t" [steps]="[tab.descriptionKey | t]" />
+          </div>
         </header>
         @switch (tab.id) {
           @case ('summary') {
@@ -241,6 +244,13 @@
       [maxExperience]="current()?.maxExperience ?? null"
       [coins]="coins()"
       [experienceBreakdown]="current()?.experienceBreakdown ?? null"
+      [textAnimationActive]="activeTab() === 'summary'"
+      [textAnimationKey]="attemptId()"
+      [selectedCriterionId]="selectedCriterionId()"
+      [activeCriterionId]="activeCriterionId()"
+      [criteriaInteractive]="panels().some(panel => panel.id === 'review')"
+      (criterionSelected)="navigateToReview()"
+      (reviewRequested)="navigateToReview()"
     />
     <app-counted-attempt-card [counted]="counted()" />
     <div class="title-row">
@@ -337,10 +347,12 @@
       @if (deliveredAt() || elapsed() || (isTeacher && shortSha())) {
         <dl class="delivery">
           @if (deliveredAt(); as when) {
-            <div>
-              <dt>{{ 'practicalReview.delivery.submittedAt' | t }}</dt>
-              <dd>{{ when }}</dd>
-            </div>
+            @if (when !== headerSubmittedAt()) {
+              <div>
+                <dt>{{ 'practicalReview.delivery.submittedAt' | t }}</dt>
+                <dd>{{ when }}</dd>
+              </div>
+            }
           }
           @if (elapsed(); as span) {
             <div>
@@ -446,11 +458,7 @@
         />
       }
       <!-- One box for how the result was computed: the rows and the AI-use evaluation. -->
-      <generic-section-card
-        [title]="'practicalReview.breakdown.title' | t"
-        [headingLevel]="2"
-        [description]="'practicalReview.breakdown.scope' | t"
-      >
+      <generic-section-card [title]="'practicalReview.breakdown.title' | t" [headingLevel]="2">
         <div class="card-body">
           <app-result-summary
             [breakdown]="breakdown()"
@@ -461,12 +469,26 @@
             [maxExperience]="current()?.maxExperience ?? null"
             [coins]="coins()"
             [experienceBreakdown]="current()?.experienceBreakdown ?? null"
+            [courseId]="current()?.courseId ?? null"
+            [textAnimationActive]="activeTab() === 'review'"
+            [textAnimationKey]="attemptId()"
+            [selectedCriterionId]="selectedCriterionId()"
+            [activeCriterionId]="activeCriterionId()"
+            [criteriaInteractive]="panels().some(panel => panel.id === 'review')"
+            (criterionSelected)="selectCriterion($event)"
+            (criterionHovered)="hoverBarCriterion($event)"
           />
           @if (breakdown(); as result) {
             <app-result-breakdown
               [breakdown]="result"
               [rectified]="!!current()?.rectification"
               [experienceRows]="current()?.experienceBreakdown?.rows ?? null"
+              [selectedRowId]="selectedCriterionId()"
+              [activeRowId]="activeCriterionId()"
+              [hoveredBarRowId]="hoveredBarCriterionId()"
+              [selectionControlled]="true"
+              (rowToggled)="syncSelectedCriterion($event)"
+              (rowHovered)="hoverCriterion($event)"
             />
           } @else if (breakdownLoading() || correctionLoading()) {
             <p role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
@@ -503,7 +525,9 @@
             </div>
             @if (detailsOpen()) {
               @if (aiEvaluation.isLoading()) {
-                <p role="status" class="muted">{{ 'practicalReview.aiEvaluation.loading' | t }}</p>
+                <p role="status" class="muted">
+                  {{ 'practicalReview.aiEvaluation.loading' | t }}
+                </p>
                 <generic-skeleton variant="text" [lines]="3" />
               } @else if (aiEvaluationFailure() === 'unavailable') {
                 <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>

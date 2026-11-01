@@ -41,6 +41,7 @@ export class SqlAttemptService {
       return id
         ? {
             url: `${this.attemptPath(id)}/sql`,
+            // SKIP_CASE_CONVERSION: wire keys are in snake_case (see sql-attempt.models.ts)
             context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
           }
         : undefined;
@@ -68,6 +69,7 @@ export class SqlAttemptService {
       .post<SqlRunResultWire>(
         `${this.attemptPath(attemptId)}/sql/run`,
         { sql },
+        // SKIP_CASE_CONVERSION: run result wire keys are snake_case and mapped by toSqlRunResult
         { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) },
       )
       .pipe(map(toSqlRunResult));

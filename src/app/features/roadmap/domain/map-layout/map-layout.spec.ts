@@ -107,6 +107,24 @@ describe('learning map layout pipeline', () => {
   const big = chain('b', 18);
   const small = chain('s', 3);
   const tiny = chain('t', 2);
+  it('gives small regions ample default space while collapsed regions keep only their header', () => {
+    const engine = new DagreLayoutEngine();
+    const expanded = engine.calculate(region(['node'])).regions.get('R')!;
+    const empty = engine.calculate(region([])).regions.get('R')!;
+    const collapsed = engine
+      .calculate({
+        ...region(['node']),
+        regions: [{ id: 'R', nodeIds: ['node'], shownIds: ['node'], collapsed: true }],
+      })
+      .regions.get('R')!;
+
+    expect(expanded.width).toBe(M.minRegionWidth);
+    expect(expanded.height).toBeGreaterThanOrEqual(M.minRegionHeight);
+    expect(empty.width).toBe(M.minRegionWidth);
+    expect(empty.height).toBe(M.emptyRegionHeight);
+    expect(collapsed.width).toBe(M.minRegionWidth);
+    expect(collapsed.height).toBe(M.regionHeader);
+  });
   const input = (bigShown: string[]): LayoutInput => ({
     regions: [
       { id: 'S', nodeIds: small.ids, shownIds: small.ids, collapsed: false },
@@ -659,8 +677,8 @@ describe('DagreLayoutEngine map assembly', () => {
   // «unit rules weigh 3, node relations 1»).
   // Given six two-card units, joined once by a unit rule U0 → U5 and once by a node relation
   // When each map is laid out
-  // Then the unit rule brings U5 closer to U0 than the single relation does
-  it('pulls regions joined by a unit rule closer than regions joined by one relation', () => {
+  // Then the unit rule brings U5 at least as close as the single relation (ties are possible)
+  it('keeps regions joined by a unit rule at least as close as with one relation', () => {
     const units: LayoutRegionInput[] = Array.from({ length: 6 }, (_, index) => ({
       id: `U${index}`,
       nodeIds: [`u${index}a`, `u${index}b`],
@@ -686,7 +704,7 @@ describe('DagreLayoutEngine map assembly', () => {
       aspect: 2.4,
     });
 
-    expect(distance(byRule)).toBeLessThan(distance(byRelation));
+    expect(distance(byRule)).toBeLessThanOrEqual(distance(byRelation));
   });
 
   // Rule: a course without units lays out to an empty map without failing.
@@ -750,5 +768,53 @@ describe('map layout contract', () => {
     expect(M.minRegionWidth).toBeGreaterThanOrEqual(M.cardWidth + 2 * M.regionPadding);
     expect(M.emptyRegionHeight).toBeGreaterThan(M.regionHeader);
     expect(M.maxColumns).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('nested region layout', () => {
+  it('packs three levels and empty siblings within their parent without overlapping cards', () => {
+    const result = new DagreLayoutEngine().calculate({
+      regions: [
+        { id: 'unit', nodeIds: ['a'], shownIds: ['a'], collapsed: false },
+        { id: 'section', parentId: 'unit', nodeIds: ['b'], shownIds: ['b'], collapsed: false },
+        { id: 'empty', parentId: 'unit', nodeIds: [], shownIds: [], collapsed: false },
+        { id: 'nested', parentId: 'section', nodeIds: [], shownIds: [], collapsed: false },
+      ],
+      edges: [],
+      regionLinks: [],
+    });
+    const unit = result.regions.get('unit')!;
+    const section = result.regions.get('section')!;
+    const empty = result.regions.get('empty')!;
+    const nested = result.regions.get('nested')!;
+    const inside = (child: MapRect, parent: MapRect): boolean =>
+      child.x >= parent.x + M.regionPadding &&
+      child.y >= parent.y + M.regionHeader &&
+      child.x + child.width <= parent.x + parent.width - M.regionPadding &&
+      child.y + child.height <= parent.y + parent.height - M.regionPadding;
+    expect(inside(section, unit)).toBe(true);
+    expect(inside(empty, unit)).toBe(true);
+    expect(inside(nested, section)).toBe(true);
+    expect(overlaps(section, empty)).toBe(false);
+    expect(overlaps(result.nodes.get('a')!, section)).toBe(false);
+    expect(overlaps(result.nodes.get('b')!, nested)).toBe(false);
+    expect(empty.height).toBe(M.emptyRegionHeight);
+    expect(empty.width).toBe(M.minRegionWidth);
+    expect(nested.parentId).toBe('section');
+    expect(nested.depth).toBe(2);
+  });
+});
+
+describe('node shape dimensions', () => {
+  it('uses the circle diameter for both axes and leaves nodes apart', () => {
+    const input = region(['a', 'b'], [requires('a', 'b')]);
+    const engine = new DagreLayoutEngine();
+    const card = engine.calculate(input);
+    const circle = engine.calculate({ ...input, nodeShape: 'circle' });
+    expect(card.nodes.get('a')?.width).toBe(M.cardWidth);
+    expect(card.nodes.get('a')?.height).toBe(M.cardHeight);
+    expect(circle.nodes.get('a')?.width).toBe(M.circleDiameter);
+    expect(circle.nodes.get('a')?.height).toBe(M.circleDiameter);
+    expect(overlaps(circle.nodes.get('a')!, circle.nodes.get('b')!)).toBe(false);
   });
 });

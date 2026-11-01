@@ -1,9 +1,16 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
-import { vi } from 'vitest';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { it, vi } from 'vitest';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import { TeacherContent } from '../../data-access/content-catalog.models';
 import { TeacherContentViewService } from '../../data-access/teacher-content-view.service';
@@ -22,6 +29,7 @@ describe('QuizPreviewPageComponent', () => {
       value: contentValue,
       isLoading: contentLoading,
       error: contentError,
+      reload: vi.fn(),
     },
     view: viewFn,
   };
@@ -42,6 +50,7 @@ describe('QuizPreviewPageComponent', () => {
     contentLoading.set(false);
     contentError.set(undefined);
     viewFn.mockClear();
+    serviceStub.content.reload.mockClear();
 
     TestBed.configureTestingModule({
       providers: [
@@ -88,13 +97,68 @@ describe('QuizPreviewPageComponent', () => {
     expect(questionInstance.payload()).toEqual({ options: ['3', '4', '5'] });
   });
 
-  it('shows an error state if the content does not exist or does not belong to the teacher', () => {
+  it('shows a contextual error without inferring the cause of an unknown load failure', () => {
     contentError.set(new Error('Not found'));
     const { fixture } = render();
 
     const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
     expect(callout).toBeTruthy();
-    expect(callout?.textContent).toContain('El cuestionario no existe o no es tuyo.');
+    expect(callout?.textContent).toContain('No pudimos cargar la vista previa. Volvé a intentar.');
+  });
+
+  it.each([
+    [403, 'No tenés permiso para abrir la vista previa'],
+    [404, 'no está disponible para abrir su vista previa'],
+    [500, 'No pudimos cargar la vista previa'],
+  ])(
+    'explains a resource cause with status %s without exposing its diagnostic text',
+    (status, expected) => {
+      contentError.set(
+        new Error('Resource failed', {
+          cause: new HttpErrorResponse({ status, error: { detail: 'SQL exception secret-id' } }),
+        }),
+      );
+      const { fixture } = render();
+      const message = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(message).toContain(expected);
+      expect(message).not.toContain('SQL exception');
+      expect(message).not.toContain('no es tuyo');
+    },
+  );
+
+  it('lets the reader retry the failed preview query', () => {
+    contentError.set(new Error('Resource failed'));
+    const { fixture } = render();
+    const retry = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeTruthy();
+    retry?.click();
+    expect(serviceStub.content.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads an interceptor error wrapped by the resource without exposing its unavailable resource', () => {
+    contentError.set(
+      new Error('Resource failed', {
+        cause: new ApiError(
+          {
+            type: 'about:blank',
+            title: 'Internal missing resource',
+            status: 404,
+            detail: 'SQL exception secret-id',
+            instance: '',
+            requestId: '',
+          },
+          null,
+        ),
+      }),
+    );
+    const { fixture } = render();
+    const message = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(message).toContain('no está disponible para abrir su vista previa');
+    expect(message).not.toContain('SQL exception');
+    expect(message).not.toContain('secret-id');
+    expect(message).not.toContain('Internal missing resource');
   });
 
   describe('points in the scale of the content (HU71, CA5)', () => {
@@ -126,6 +190,57 @@ describe('QuizPreviewPageComponent', () => {
       contentValue.set(withPoints());
 
       expect(shownText(render().fixture)).toContain('25,00 pts');
+    });
+  });
+
+  describe('the way back', () => {
+    const cohortId = '80673be8-e9a8-4e93-a833-1228df0cfb4c';
+
+    /** Renders the page as the link that brought the professor here made it, and answers its parent crumb. */
+    function crumbFor(query: Record<string, string>): PageCrumb | null | undefined {
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: ActivatedRoute,
+            useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },
+          },
+        ],
+      });
+      let parent: (() => ParentCrumb) | undefined;
+      vi.spyOn(TestBed.inject(BreadcrumbService), 'bindParentCrumb').mockImplementation(answer => {
+        parent = answer;
+      });
+      const fixture = TestBed.createComponent(QuizPreviewPageComponent);
+      fixture.componentRef.setInput('contentId', 'c123');
+      for (const key of ['challengeId', 'from']) {
+        if (query[key]) fixture.componentRef.setInput(key, query[key]);
+      }
+      fixture.detectChanges();
+      return parent?.() as PageCrumb | null | undefined;
+    }
+
+    it('goes back to the history of the quiz it was opened from, with its course', () => {
+      const crumb = crumbFor({ from: 'history', challengeId: 'ch-1', courseCohortId: cohortId });
+
+      expect(crumb?.label).toBe('Historial del cuestionario');
+      expect(crumb?.path).toBe(`/challenges/theoretical/history/ch-1?courseCohortId=${cohortId}`);
+    });
+
+    it('goes back to the editor when the editor opened it', () => {
+      const crumb = crumbFor({ from: 'editor', challengeId: 'ch-1', courseCohortId: cohortId });
+
+      expect(crumb?.label).toBe('Mi cuestionario');
+      expect(crumb?.path).toBe(
+        `/challenges/theoretical/authoring/ch-1?edit=1&courseCohortId=${cohortId}`,
+      );
+    });
+
+    it('keeps the route crumb when the link says nothing about where it came from', () => {
+      expect(crumbFor({})).toBeNull();
+    });
+
+    it('keeps the route crumb when the origin is not one the page knows', () => {
+      expect(crumbFor({ from: 'elsewhere', challengeId: 'ch-1' })).toBeNull();
     });
   });
 });

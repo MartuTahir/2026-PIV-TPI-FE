@@ -26,7 +26,6 @@ import {
 import { personLabel, resourceKeyOf, resourceOf } from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
-  auditSourceLabelKey,
   eventLabelKey,
   eventTone,
   serviceRoleLabelKey,
@@ -43,7 +42,8 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
 
 /**
  * Presentational table of one page of the administrative audit history
- * (S2, HU03): date, user, event and resource. Every row opens its detail, which holds the
+ * (S2, HU03): date, user, event, affected record (its name, its key and the change, one column
+ * each) and the action. Every row opens its detail, which holds the
  * before/after comparison and the trace: support reads the trace, an ADMIN scanning changes does
  * not need it in the grid.
  *
@@ -81,24 +81,23 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         <ng-template genericTableCell="actor" let-row>
           <div class="cell-line">
             <span class="cell-title">{{ row.actor }}</span>
-            <span class="cell-sub">{{ row.role }}</span>
+            <!-- The parameter history records no role: a missing one is left out, not shown as "—". -->
+            @if (row.role) {
+              <span class="cell-sub">{{ row.role }}</span>
+            }
           </div>
         </ng-template>
         <ng-template genericTableCell="action" let-row>
           <generic-badge [tone]="tone(row.actionCode)" size="sm">{{ row.action }}</generic-badge>
         </ng-template>
         <ng-template genericTableCell="resource" let-row>
-          <div class="cell-line">
-            <span class="cell-title">{{ row.resource }}</span>
-            @if (row.resourceKey) {
-              <span class="cell-sub">{{ row.resourceKey }}</span>
-            }
-            @if (row.change) {
-              <span class="cell-sub change">{{ row.change }}</span>
-            } @else {
-              <span class="cell-sub">{{ row.source }}</span>
-            }
-          </div>
+          <span class="cell-title">{{ row.resource }}</span>
+        </ng-template>
+        <ng-template genericTableCell="resourceKey" let-row>
+          <span class="cell-key">{{ row.resourceKey }}</span>
+        </ng-template>
+        <ng-template genericTableCell="change" let-row>
+          <span class="change">{{ row.change }}</span>
         </ng-template>
         <ng-template genericTableCell="actions" let-row>
           <!-- Every row opens its detail, where the trace lives; a row with a change says so. -->
@@ -110,19 +109,11 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
               size="sm"
               class="view-change"
               [attr.aria-label]="
-                (row.hasChange
-                  ? 'admin.backoffice.audit.table.viewChangeOf'
-                  : 'admin.backoffice.audit.table.viewDetailOf'
-                ) | t: { name: row.resource }
+                'admin.backoffice.audit.table.viewDetailOf' | t: { name: row.resource }
               "
               (click)="openChange(row.eventId, $event)"
             >
-              {{
-                (row.hasChange
-                  ? 'admin.backoffice.audit.table.viewChange'
-                  : 'admin.backoffice.audit.table.viewDetail'
-                ) | t
-              }}
+              {{ 'admin.backoffice.audit.table.viewDetail' | t }}
             </button>
           </div>
         </ng-template>
@@ -156,7 +147,11 @@ export class AdminAuditTableComponent {
       { key: 'actor', header: header('user') },
       { key: 'action', header: header('event') },
       { key: 'resource', header: header('resource') },
-      { key: 'actions', header: header('actions'), align: 'right' },
+      // The key and the change have their own columns, so the name stays readable at a glance.
+      { key: 'resourceKey', header: header('resourceKey'), width: '12rem' },
+      { key: 'change', header: header('change'), width: '12rem' },
+      // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
+      { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
     ];
   });
 
@@ -166,8 +161,8 @@ export class AdminAuditTableComponent {
   /**
    * One row per entry with the visible text of every cell; `actionCode` keeps the badge tone.
    * The resource is the current name of the entity when the backend sends it (`summaryLabel`),
-   * followed by its key (`resourceKey`), and `change` is the short form of its before/after
-   * (`3 → 5`).
+   * `resourceKey` is its key, and `change` is the short form of its before/after (`3 → 5`); each
+   * one is the text of its own column.
    */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
@@ -187,7 +182,6 @@ export class AdminAuditTableComponent {
       actionCode: entry.eventType,
       resource: this.resourceName(entry, names, naming),
       resourceKey: resourceKeyOf(entry),
-      source: this.named(auditSourceLabelKey(entry.source), entry.source),
       change: this.changeText(entry),
       hasChange: hasChange(entry),
     }));
@@ -217,10 +211,13 @@ export class AdminAuditTableComponent {
     return raw?.trim() ? raw : MISSING_VALUE;
   }
 
-  /** A service call is named here; a person's role (or any other value) by `RoleLabelPipe`. */
+  /**
+   * A service call is named here; a person's role (or any other value) by `RoleLabelPipe`. Empty
+   * when the entry records no role, so the cell shows nothing instead of a placeholder.
+   */
   private roleName(role: string | null | undefined): string {
     if (!role?.trim()) {
-      return MISSING_VALUE;
+      return '';
     }
     const serviceKey = serviceRoleLabelKey(role);
     return serviceKey ? this.i18n.t(serviceKey) : this.roleLabel.transform(role);

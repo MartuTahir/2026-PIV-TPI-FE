@@ -12,9 +12,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
+import { OrganizationBrandComponent } from '../../../../core/layout/organization-brand/organization-brand.component';
+import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
+import { organizationBrandName } from '../../../../core/organization/organization.models';
 import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { AuthPrefs } from '../auth-prefs/auth-prefs';
 import { AuthStageController } from './auth-stage.controller';
@@ -27,7 +30,7 @@ import { AuthStageController } from './auth-stage.controller';
 @Component({
   selector: 'app-auth-stage',
   standalone: true,
-  imports: [RouterOutlet, AuthPrefs, MascotComponent],
+  imports: [RouterOutlet, AuthPrefs, MascotComponent, OrganizationBrandComponent],
   providers: [AuthStageController],
   host: { '(mousedown)': 'onMouseDown($event)', '(click)': 'onClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +41,8 @@ export class AuthStage {
   protected readonly controller = inject(AuthStageController);
 
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly organizationContext = inject(OrganizationContextService);
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -45,10 +50,25 @@ export class AuthStage {
     ),
     { initialValue: this.router.url },
   );
-  /** Login steps keep the mascot. The staff invitation uses the same card without it. */
-  protected readonly showMascot = computed(
-    () => !this.url().split(/[?#]/)[0].endsWith('/staff-invitation'),
-  );
+  /** A step asks for the roomier card (two columns of fields) with `data: { authWide: true }`. */
+  protected readonly wide = computed(() => {
+    this.url();
+    let step = this.route.firstChild;
+    while (step?.firstChild) step = step.firstChild;
+    return step?.snapshot.data['authWide'] === true;
+  });
+  /** Organization identity appears only on the organization sign-in step. */
+  protected readonly organizationBrand = computed(() => {
+    const path = this.url().split(/[?#]/, 1)[0] ?? '';
+    if (!/^\/o\/[^/]+\/login$/.test(path)) return null;
+    const organization = this.organizationContext.organization();
+    if (!organization) return null;
+    return {
+      name: organizationBrandName(organization),
+      logoUrl: organization.logoUrl,
+      homePath: this.url(),
+    };
+  });
 
   private readonly mascot = viewChild(MascotComponent);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');

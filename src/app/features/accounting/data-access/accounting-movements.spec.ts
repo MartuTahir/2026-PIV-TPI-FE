@@ -8,13 +8,20 @@ import {
   customWindow,
   filterMovements,
   groupMovementsByDay,
+  hasChallengeMovements,
   isMovementPeriod,
+  isMovementResourceFilter,
+  itemsToWalletMovements,
+  mergeMovements,
   periodMonths,
   periodStart,
   summarizeMovements,
   toWalletMovements,
+  xpMovementKind,
 } from './accounting-movements';
+import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
 import { SPANISH_DAYS, translateEs } from './accounting.fixtures';
+import type { ItemLedgerEntry } from './item-ledger';
 
 const coin = (
   id: string,
@@ -44,6 +51,30 @@ const life = (id: string, quantity: number, at: string): BackendLivesMovement =>
   createdDatetime: at,
   reversionOfId: null,
   reversedByEntryId: null,
+});
+
+const xpMovement = (
+  xp: number,
+  at: string,
+  overrides: Partial<BackendXpMovement> = {},
+): BackendXpMovement => ({
+  idAttempt: 'a-1',
+  challengeId: 'ch-1',
+  nodeId: 'n-1',
+  sectionId: 's-1',
+  roadmapId: 'r-1',
+  xp,
+  countedInCourse: true,
+  resultRevision: 1,
+  previousResultRevision: null,
+  postPassRepeat: false,
+  status: 'APPROVED',
+  attemptNumber: 1,
+  score: null,
+  maxScore: null,
+  requiredMinimumsMet: null,
+  recordedAt: at,
+  ...overrides,
 });
 
 describe('accounting movements', () => {
@@ -98,11 +129,12 @@ describe('accounting movements', () => {
     expect(filterMovements(movements, 'all', 'DESAFIO')).toHaveLength(2);
   });
 
-  it('summarizes gained, spent and lives', () => {
+  it('summarizes gained, spent, lives and XP', () => {
     expect(summarizeMovements(movements)).toEqual({
       coinsGained: 20,
       coinsSpent: -500,
       livesNet: -1,
+      xpNet: 0,
     });
   });
 
@@ -110,6 +142,74 @@ describe('accounting movements', () => {
     const groups = groupMovementsByDay(movements, SPANISH_DAYS, new Date('2026-10-08T12:00:00'));
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
+  });
+});
+
+describe('challenge title of a movement', () => {
+  const at = '2026-10-07T10:00:00';
+  const attempt = 'AAAA-1111';
+  const titles = new Map([['aaaa-1111', 'Quiz de SQL']]);
+  const credit = { ...coin('c', 20, at), sourceReferenceId: attempt };
+  const deduct = { ...life('d', -1, at), sourceReferenceId: attempt };
+
+  it('adds the title to a challenge credit and to a life lost or recovered', () => {
+    const [lost, recovered] = toWalletMovements(
+      [],
+      [deduct, { ...deduct, id: 'r', movementType: 'CHALLENGE_RECOVERY_CREDIT', quantity: 1 }],
+      translateEs,
+      titles,
+    );
+    const [solved] = toWalletMovements([credit], [], translateEs, titles);
+
+    expect(solved.title).toBe('Desafío resuelto - Quiz de SQL');
+    expect(lost.title).toBe('Vida perdida - Quiz de SQL');
+    expect(recovered.title).toBe('Vida recuperada - Quiz de SQL');
+  });
+
+  it('keeps the name of the kind, and never the id, when no title is known', () => {
+    const [unknown] = toWalletMovements([credit], [], translateEs, new Map());
+    const [noReference] = toWalletMovements(
+      [{ ...credit, sourceReferenceId: null }],
+      [],
+      translateEs,
+      titles,
+    );
+    const [withoutMap] = toWalletMovements([credit], [], translateEs);
+
+    expect(unknown.title).toBe('Desafío resuelto');
+    expect(noReference.title).toBe('Desafío resuelto');
+    expect(withoutMap.title).toBe('Desafío resuelto');
+    expect(unknown.title).not.toContain(attempt);
+  });
+
+  it('does not name the movements that are not about a challenge', () => {
+    const [purchase] = toWalletMovements(
+      [{ ...coin('p', -150, at, null, 'DIRECT_PURCHASE_DEBIT'), sourceReferenceId: attempt }],
+      [],
+      translateEs,
+      titles,
+    );
+
+    expect(purchase.title).toBe('Compra en Mercado');
+  });
+
+  it('finds the movement by the challenge title', () => {
+    const rows = toWalletMovements([credit, coin('o', 5, at)], [deduct], translateEs, titles);
+
+    expect(filterMovements(rows, 'all', 'quiz de sql').map(m => m.id)).toEqual([
+      'coins-c',
+      'lives-d',
+    ]);
+    expect(filterMovements(rows, 'coins', 'SQL')).toHaveLength(1);
+  });
+
+  it('says whether some movement carries an attempt id', () => {
+    expect(hasChallengeMovements([credit], [])).toBe(true);
+    expect(hasChallengeMovements([], [deduct])).toBe(true);
+    expect(hasChallengeMovements([coin('o', 5, at)], [life('l', -1, at)])).toBe(false);
+    expect(hasChallengeMovements([], [{ ...deduct, movementType: 'LIFE_PURCHASE_CREDIT' }])).toBe(
+      false,
+    );
   });
 });
 
@@ -173,6 +273,47 @@ describe('movement origin and state', () => {
   });
 });
 
+describe('item movements in the full list', () => {
+  const entry = (id: string, at: string): ItemLedgerEntry => ({
+    id,
+    kindKey: 'accounting.itemLedger.kinds.RESOLVED',
+    purchase: false,
+    itemName: 'Escudo',
+    art: { kind: 'shield', tier: 2 },
+    amount: -1,
+    unit: 'use',
+    usesLeft: 1,
+    maxUses: 2,
+    occurredAt: new Date(at),
+  });
+  const items = itemsToWalletMovements([entry('a', '2026-10-02T10:00:00Z')], (key, params) =>
+    params ? `${params['kind']} - ${params['item']}` : key,
+  );
+
+  it('are named after the movement and the item, so the search finds them by item', () => {
+    expect(items[0]).toMatchObject({ id: 'items-a', resource: 'items', amount: -1 });
+    expect(filterMovements(items, 'items', 'escudo')).toHaveLength(1);
+    expect(filterMovements(items, 'coins', '')).toHaveLength(0);
+  });
+
+  it('never count as coins or lives', () => {
+    expect(summarizeMovements(items)).toEqual({
+      coinsGained: 0,
+      coinsSpent: 0,
+      livesNet: 0,
+      xpNet: 0,
+    });
+  });
+
+  it('merge with the others newest first', () => {
+    const older = { ...items[0], id: 'older', occurredAt: new Date('2026-10-01T10:00:00Z') };
+    expect(mergeMovements([older], items).map(movement => movement.id)).toEqual([
+      'items-a',
+      'older',
+    ]);
+  });
+});
+
 describe('summarizeMovements with reversals', () => {
   const at = '2026-10-07T10:00:00';
   const summary = (...coins: BackendCoinsMovement[]): ReturnType<typeof summarizeMovements> =>
@@ -192,7 +333,7 @@ describe('summarizeMovements with reversals', () => {
   it('nets a refund against what was spent instead of counting it as gained', () => {
     expect(
       summary(coin('a', 20, at), coin('b', -500, at), coin('r', 300, at, null, 'COINS_REVERSAL')),
-    ).toEqual({ coinsGained: 20, coinsSpent: -200, livesNet: 0 });
+    ).toEqual({ coinsGained: 20, coinsSpent: -200, livesNet: 0, xpNet: 0 });
   });
 
   it('nets a reversed credit against what was gained', () => {
@@ -200,6 +341,7 @@ describe('summarizeMovements with reversals', () => {
       coinsGained: 60,
       coinsSpent: 0,
       livesNet: 0,
+      xpNet: 0,
     });
   });
 
@@ -208,6 +350,7 @@ describe('summarizeMovements with reversals', () => {
       coinsGained: 0,
       coinsSpent: 0,
       livesNet: 0,
+      xpNet: 0,
     });
   });
 });
@@ -304,5 +447,95 @@ describe('customWindow', () => {
       from: new Date(2026, 9, 1).toISOString(),
       to: new Date(2026, 9, 15).toISOString(),
     });
+  });
+});
+
+describe('XP movements', () => {
+  const at = '2026-10-07T10:00:00';
+
+  it('merges the XP of Roadmap into the same list, newest first', () => {
+    const rows = toWalletMovements(
+      [coin('a', 20, '2026-10-05T10:00:00')],
+      [],
+      translateEs,
+      new Map(),
+      [xpMovement(50, at)],
+    );
+
+    expect(rows.map(row => [row.resource, row.amount])).toEqual([
+      ['xp', 50],
+      ['coins', 20],
+    ]);
+    expect(rows[0].title).toBe('Desafío aprobado');
+  });
+
+  it('adds the grade to the title when Roadmap sends both numbers', () => {
+    const [row] = toWalletMovements([], [], translateEs, new Map(), [
+      xpMovement(50, at, { score: 80, maxScore: 100 }),
+    ]);
+
+    expect(row.title).toBe('Desafío aprobado · 80/100');
+  });
+
+  it('names the challenge of the attempt, like the coins and lives movements do', () => {
+    const titles = new Map([['a-1', 'Recursión']]);
+
+    const [row] = toWalletMovements([], [], translateEs, titles, [xpMovement(50, at)]);
+
+    expect(row.title).toBe('Desafío aprobado - Recursión');
+  });
+
+  it('reads a correction of the grade as one, with its sign, whatever the status says', () => {
+    const [row] = toWalletMovements([], [], translateEs, new Map(), [
+      xpMovement(-30, at, { resultRevision: 2, previousResultRevision: 1 }),
+    ]);
+
+    expect(row.title).toBe('Corrección de nota');
+    expect(row.amount).toBe(-30);
+    expect(row.reversal).toBe(true);
+  });
+
+  it('leaves out the XP of a roadmap that does not add to the course total', () => {
+    const rows = toWalletMovements([], [], translateEs, new Map(), [
+      xpMovement(50, at, { countedInCourse: false }),
+    ]);
+
+    expect(rows).toEqual([]);
+  });
+
+  it('names a repeat of an already-passed node instead of showing a bare zero', () => {
+    const [row] = toWalletMovements([], [], translateEs, new Map(), [
+      xpMovement(0, at, { postPassRepeat: true }),
+    ]);
+
+    expect(row.title).toBe('Repetición, sin XP');
+  });
+
+  it('sums the XP of the period with its sign', () => {
+    const rows = toWalletMovements([], [], translateEs, new Map(), [
+      xpMovement(50, at),
+      xpMovement(-30, at, { resultRevision: 2 }),
+    ]);
+
+    expect(summarizeMovements(rows).xpNet).toBe(20);
+  });
+
+  it('reads the kind of each XP movement, with the correction first', () => {
+    expect(xpMovementKind(xpMovement(50, at))).toBe('APPROVED');
+    expect(xpMovementKind(xpMovement(0, at, { status: 'DISAPPROVE' }))).toBe('DISAPPROVED');
+    expect(xpMovementKind(xpMovement(0, at, { status: null }))).toBe('OTHER');
+    // A correction of a repeat is a correction: the revision decides.
+    expect(xpMovementKind(xpMovement(-5, at, { resultRevision: 3, postPassRepeat: true }))).toBe(
+      'RECTIFICATION',
+    );
+  });
+
+  it('asks Motor for the attempts when only the XP carries one', () => {
+    expect(hasChallengeMovements([], [], [xpMovement(50, at)])).toBe(true);
+    expect(hasChallengeMovements([], [], [xpMovement(50, at, { idAttempt: null })])).toBe(false);
+  });
+
+  it('accepts the XP as a resource filter of the list', () => {
+    expect(isMovementResourceFilter('xp')).toBe(true);
   });
 });

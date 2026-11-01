@@ -10,6 +10,7 @@ import { GenericCallout } from '@2026-p4-fe/ui';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import {
@@ -26,6 +27,7 @@ interface ResourceState<T> {
 
 interface FakeResource<T> {
   value: () => T | undefined;
+  hasValue: () => boolean;
   isLoading: () => boolean;
   error: () => unknown;
   reload: () => boolean;
@@ -34,7 +36,14 @@ interface FakeResource<T> {
 
 function stubResource<T>(state: ResourceState<T>): FakeResource<T> {
   const fake: FakeResource<T> = {
-    value: () => state.value,
+    // Like the real `httpResource`: reading `value()` while the query is in error throws.
+    value: () => {
+      if (state.error) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return state.value;
+    },
+    hasValue: () => !state.error && state.value !== undefined,
     isLoading: () => state.isLoading ?? false,
     error: () => state.error,
     reload: () => {
@@ -107,6 +116,7 @@ function liveResource(initial: unknown): LiveResource {
       }
       return answer();
     },
+    hasValue: () => !error() && answer() !== undefined,
     error,
     isLoading: signal(false),
     reload: () => {
@@ -123,6 +133,7 @@ function setup(overrides?: {
   resource?: FakeResource<unknown>;
   active?: ResourceState<unknown>;
   chat?: () => Observable<unknown>;
+  canStart?: boolean;
 }): SetupResult {
   const startSubject = new Subject<unknown>();
   const startMock = vi.fn(() => startSubject.asObservable());
@@ -161,6 +172,7 @@ function setup(overrides?: {
           chat: chatMock,
         },
       },
+      { provide: PermissionsService, useValue: { can: () => overrides?.canStart ?? true } },
     ],
   });
 
@@ -194,6 +206,14 @@ function startButton(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTM
 }
 
 describe('GoldenSetRunsPageComponent', () => {
+  it('offers no start to a reader who may not start a run', () => {
+    // GIVEN
+    const { fixture } = setup({ canStart: false });
+
+    // THEN
+    expect(startButton(fixture)).toBeUndefined();
+  });
+
   it('names the page with its only level 1 heading', () => {
     // GIVEN
     const { fixture } = setup();
@@ -730,6 +750,23 @@ describe('GoldenSetRunsPageComponent', () => {
 
       // THEN
       expect(resource.reloadCalls).toBe(0);
+    });
+
+    it('keeps the table on screen while a refresh reloads the list', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'RUNNING' }, ...RUNS]);
+      const { fixture } = setup({ resource });
+
+      // WHEN the refresh is reading the list again
+      resource.isLoading.set(true);
+      fixture.detectChanges();
+
+      // THEN
+      expect(host(fixture).querySelector('generic-skeleton')).toBeNull();
+      expect(host(fixture).querySelectorAll('.runs-table tbody tr').length).toBe(RUNS.length + 1);
+      expect(host(fixture).querySelector('p.tpi-sr-only[role="status"]')?.textContent?.trim()).toBe(
+        '',
+      );
     });
 
     it('refreshes a queued run until it finishes, then stops', () => {

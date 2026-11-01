@@ -53,6 +53,7 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'prerequisite_pending',
   'unit_prerequisite_pending',
   'no_lives',
+  'lives_available',
   'group_restricted',
   'date_restricted',
   'origin_unavailable',
@@ -251,7 +252,8 @@ export class ChallengeAttemptService {
           const payload: StartAttemptRequest = {
             courseId: command.courseId,
             nodeId: command.nodeId,
-            attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
+            attemptType:
+              eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
           };
           if (practical) this.followChallenge(command, challengeId);
           this.request = { challengeId, payload };
@@ -460,7 +462,10 @@ export class ChallengeAttemptService {
   /** A refusal is shown on the preparing screen when it is open, and as a toast otherwise. */
   private onOpenFailure(command: OpenAttemptCommand, error: unknown): void {
     if (command.nodeType !== 'theoretical-challenge' && this.handoff.progress() !== null) {
-      this.handoff.fail(this.describeOpenFailure(error));
+      this.handoff.fail(
+        this.describeOpenFailure(error),
+        error instanceof ApiError && error.problem.code === STUDENT_GIT_NOT_CONFIGURED,
+      );
       return;
     }
     this.showOpenFailure(error);

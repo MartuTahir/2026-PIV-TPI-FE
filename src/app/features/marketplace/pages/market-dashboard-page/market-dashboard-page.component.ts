@@ -1,25 +1,61 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { GenericButton, GenericCard, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import { NgTemplateOutlet } from '@angular/common';
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ChestStudentService } from '../../data-access/chest-student.service';
+import { auctionItemKind, auctionLotName } from '../../data-access/auction-manage-view';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { goalDeadlineState } from '../../data-access/goal-deadline';
+import { formatGoalDate } from '../../data-access/goal-student-display';
+import { itemIconOf } from '../../data-access/item-icon';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
-import { MarketSectionCardComponent } from '../../ui/market-section-card/market-section-card.component';
+import {
+  MarketFeaturedItem,
+  MarketSectionCardComponent,
+} from '../../ui/market-section-card/market-section-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
+
+/** How often the clock moves, so a deadline that passes is noticed within seconds. */
+const CLOCK_TICK_MS = 5000;
 
 /** Course showcase using the catalog's purchase flow and the student's Accounting resources. */
 @Component({
   selector: 'app-market-dashboard-page',
   host: { 'data-market-viewport': '' },
   imports: [
+    NgTemplateOutlet,
     TPipe,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericSkeleton,
+    RouterLink,
     MarketResourcesBarComponent,
     CatalogPageComponent,
     MarketHeaderComponent,
@@ -31,7 +67,9 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
         [courseId]="courseId()"
         [courseName]="courseName()"
         [showInventory]="showInventory()"
-      />
+      >
+        <ng-container [ngTemplateOutlet]="catalog()?.purchaseTracking() ?? null" />
+      </app-market-header>
       @if (showInventory()) {
         <section
           class="resources"
@@ -61,33 +99,70 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           }
         </section>
       }
-      <div class="dashboard">
-        <generic-card class="shop-widget" padding="md">
-          <app-catalog-page
-            [courseId]="courseId()"
-            [showcase]="true"
-            (resourcesChanged)="retryResources()"
-          />
-        </generic-card>
+      @if (auctions.isLoading() || goals.isLoading() || chests.isLoading()) {
+        <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
+      }
+      <div class="dashboard" [class.no-shop]="!showInventory() && !canManageCatalog()">
+        @if (showInventory()) {
+          <generic-card class="shop-widget" padding="md">
+            <app-catalog-page
+              [courseId]="courseId()"
+              [showcase]="true"
+              (resourcesChanged)="retryResources()"
+            />
+          </generic-card>
+        } @else if (canManageCatalog()) {
+          <generic-card class="shop-widget manage-widget" padding="md">
+            <generic-empty-state
+              [title]="'marketplace.manage.heading' | t"
+              [description]="'marketplace.manage.subtitle' | t"
+            >
+              <a
+                genericButton
+                action
+                variant="gold"
+                size="sm"
+                [routerLink]="['/marketplace/manage', courseId()]"
+              >
+                {{ 'marketplace.misc.vitrina.manage' | t }}
+              </a>
+            </generic-empty-state>
+          </generic-card>
+        }
 
         <app-market-section-card
           icon="clock"
           [heading]="'marketplace.dashboard.teasers.auction' | t"
           [description]="'marketplace.dashboard.auctionDescription' | t"
-          [link]="['/marketplace/course', courseId(), 'auctions']"
+          [link]="marketLink(courseId(), 'auctions')"
           [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
+          [featured]="featuredAuction()"
+          [loading]="auctions.isLoading()"
+          [error]="!!auctions.error()"
+          (retry)="auctions.reload()"
         />
         <app-market-section-card
           icon="users"
           [heading]="'marketplace.dashboard.teasers.community' | t"
           [description]="'marketplace.dashboard.communityDescription' | t"
-          [link]="['/marketplace/course', courseId(), 'goals']"
+          [link]="marketLink(courseId(), 'goals')"
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
+          buttonVariant="primary"
+          [featured]="featuredGoal()"
+          [loading]="goals.isLoading()"
+          [error]="!!goals.error()"
+          (retry)="goals.reload()"
         />
         <app-market-section-card
           icon="key"
           [heading]="'marketplace.dashboard.teasers.chest' | t"
           [description]="'marketplace.dashboard.chestsDescription' | t"
+          [link]="marketLink(courseId(), 'chests')"
+          [linkLabel]="'marketplace.dashboard.viewChests' | t"
+          [featured]="featuredChest()"
+          [loading]="chests.isLoading()"
+          [error]="!!chests.error()"
+          (retry)="chests.reload()"
         />
       </div>
     </section>
@@ -96,12 +171,15 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketDashboardPageComponent {
+  protected readonly catalog = viewChild(CatalogPageComponent);
+  readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);
   private readonly context = inject(CourseMarketContextService);
 
   readonly courseId = input.required<string>();
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
+  readonly canManageCatalog = this.context.canManageCatalog;
   private readonly ownCourse = (): string | undefined =>
     this.showInventory() ? this.courseId() : undefined;
   readonly account = computed(() => this.headerData.accountOf(this.ownCourse()));
@@ -117,6 +195,121 @@ export class MarketDashboardPageComponent {
   readonly shields = computed(
     () => this.ownedItems().filter(item => item.itemType === 'SHIELD').length,
   );
+
+  private readonly i18n = inject(I18nPort);
+  protected readonly auctions = inject(CourseAuctionsStudentService).openAuctions(this.ownCourse);
+  // tpi-market sorts server-side: PROGRESS puts the goal closest to its target first, so one is enough.
+  protected readonly goals = inject(CourseGoalsStudentService).list(this.ownCourse, () => ({
+    page: 0,
+    size: 1,
+    statuses: ['OPEN'],
+    sort: 'PROGRESS',
+  }));
+  protected readonly chests = inject(ChestStudentService).chests(this.ownCourse);
+
+  /** Ticks so a deadline that passes while the page is open takes its auction or goal off the card. */
+  private readonly now = signal(Date.now());
+
+  /**
+   * The open auction that closes first. It is its own computed so the clock only matters here: the
+   * same auction keeps the same reference across ticks, and the card is not rebuilt (which would
+   * reset its zoom) until the clock really changes which auction is next.
+   */
+  private readonly nextAuction = computed(() => {
+    const now = this.now();
+    // tpi-market sends zoneless UTC times: `Date.parse` would read them in the browser's zone.
+    const endsAt = (a: { endsAt?: string | null }): number =>
+      parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
+    return (this.auctions.value() ?? [])
+      .filter(a => a.status === 'OPEN' && endsAt(a) > now)
+      .sort((a, b) => endsAt(a) - endsAt(b))[0];
+  });
+
+  /** The goal to feature, unless its deadline passed; stable across ticks like `nextAuction`. */
+  private readonly nextGoal = computed(() => {
+    const goal = this.goals.value()?.content?.[0];
+    if (goal?.status !== 'OPEN') return undefined;
+    const isExpired = goalDeadlineState(goal, new Date(this.now())) === 'CLOSING';
+    return isExpired ? undefined : goal;
+  });
+
+  /** The open auction that closes first. Without one (or while loading or failed) the card teases. */
+  protected readonly featuredAuction = computed<MarketFeaturedItem | null>(() => {
+    if (this.auctions.error()) return null;
+    const next = this.nextAuction();
+    if (!next) return null;
+    const { lot } = next;
+    const name = auctionLotName(this.i18n, lot);
+    const icon = itemIconOf(lot?.itemType, lot, lot?.configuration);
+    // The best bid is hidden in a blind auction or phase: then the starting amount is shown.
+    const bid =
+      next.bestBid != null
+        ? this.i18n.t('marketplace.dashboard.auctionBid', { amount: this.coins(next.bestBid) })
+        : this.i18n.t('marketplace.dashboard.auctionBase', {
+            amount: this.coins(next.baseAmount ?? 0),
+          });
+    return {
+      name,
+      icon: { kind: auctionItemKind(lot?.itemType), tier: icon.shape, variant: icon.variant },
+      facts: [{ text: bid, coins: true }, { text: this.closes(next.endsAt!) }],
+    };
+  });
+
+  /** The open goal closest to its target; once its deadline passes the card teases instead. */
+  protected readonly featuredGoal = computed<MarketFeaturedItem | null>(() => {
+    if (this.goals.error()) return null;
+    const goal = this.nextGoal();
+    if (!goal) return null;
+    const reward = goal.rewardItem;
+    const icon = itemIconOf(reward?.itemType, reward, reward?.configuration);
+    const progress = this.i18n.t('marketplace.dashboard.goalProgress', {
+      confirmed: this.coins(goal.confirmedAmount),
+      target: this.coins(goal.targetAmount),
+      percent: String(Math.round(goal.progressPercent)),
+    });
+    return {
+      name: goal.title,
+      icon: {
+        kind: goal.benefitType === 'EXTERNAL' ? 'trophy' : auctionItemKind(reward?.itemType),
+        tier: icon.shape,
+        variant: icon.variant,
+      },
+      facts: [{ text: progress, coins: true }, { text: this.closes(goal.closesAt) }],
+      progress: Math.min(100, goal.progressPercent),
+      progressValueText: this.i18n.t('marketplace.goals.student.progressValue', {
+        confirmed: this.coins(goal.confirmedAmount),
+        target: this.coins(goal.targetAmount),
+        percent: goal.progressPercent,
+      }),
+    };
+  });
+
+  /** The cheapest published chest, the easiest one to open. */
+  protected readonly featuredChest = computed<MarketFeaturedItem | null>(() => {
+    if (this.chests.error()) return null;
+    const chest = [...(this.chests.value() ?? [])].sort((a, b) => a.coinPrice - b.coinPrice)[0];
+    if (!chest) return null;
+    return {
+      name: chest.name,
+      icon: { kind: 'chest', tier: 1, variant: 'default' },
+      facts: [{ text: this.coins(chest.coinPrice), coins: true }],
+    };
+  });
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  private coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
+
+  private closes(value: string): string {
+    return this.i18n.t('marketplace.dashboard.closes', {
+      date: formatGoalDate(value, this.i18n.locale()),
+    });
+  }
 
   protected retryResources(): void {
     this.headerData.reloadAccount();

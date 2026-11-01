@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seaRoute, type SeaObstacle, type SeaPoint } from './sea-route';
-import { ZONE_ISLAND_RADIUS, zoneDock, zoneIslandSpots } from './zone-island';
+import { ZONE_ISLAND_RADIUS, zoneApproach, zoneIslandSpots } from './zone-island';
 
 const SEA = { clearance: 1.75, halfX: 47, halfZ: 32 };
 
@@ -45,7 +45,7 @@ describe('sea route of the archipelago boat (HU-58)', () => {
     const unit = { x: 20, z: 0, r: 4.8 };
     const [spot] = zoneIslandSpots(unit.x, unit.z, unit.r, 1);
     const zone = { x: spot.x, z: spot.z, r: ZONE_ISLAND_RADIUS * 0.9 };
-    const dock = zoneDock(spot);
+    const dock = zoneApproach(spot);
     const from = { x: -10, z: 0 };
 
     const route = seaRoute(from, { x: dock.x, z: dock.z }, [unit, zone], SEA);
@@ -63,7 +63,7 @@ describe('sea route of the archipelago boat (HU-58)', () => {
     }));
     const islands = [unit, ...zones, { x: -20, z: -10, r: 5 }, { x: 22, z: -8, r: 5 }];
     const from = { x: 0, z: -28 };
-    const dock = zoneDock(zoneIslandSpots(unit.x, unit.z, unit.r, 9)[8]);
+    const dock = zoneApproach(zoneIslandSpots(unit.x, unit.z, unit.r, 9)[8]);
 
     const route = seaRoute(from, { x: dock.x, z: dock.z }, islands, SEA);
 

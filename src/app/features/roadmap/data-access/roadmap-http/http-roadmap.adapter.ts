@@ -1,3 +1,7 @@
+import type {
+  RoadmapLayoutDocument,
+  VersionedRoadmapLayout,
+} from '../../domain/roadmap-layout.models';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
@@ -32,8 +36,10 @@ import {
   NewActivity,
   NewSection,
   NodeDetail,
+  NodeEditLogEntry,
   NodeRules,
   RuleGroup,
+  CatalogRelationType,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -284,11 +290,66 @@ function fieldErrorsOf(raw: unknown): RoadmapFieldError[] {
 
 /**
  * HTTP implementation of `RoadmapDataPort` against `tpi-roadmap`.
- * Inactive until the providers switch (one line in `roadmap.providers.ts`);
- * the mock stays the default. Name translation lives in `roadmap-mapper.ts`.
+ * Registered by the production providers in `roadmap.providers.ts`. In-memory data is limited
+ * to explicitly configured tests/demos. Name translation lives in `roadmap-mapper.ts`.
  */
 @Injectable()
 export class HttpRoadmapAdapter extends RoadmapDataPort {
+  loadLayout(id: string): Observable<VersionedRoadmapLayout | null> {
+    return this.http
+      .getResponse<RoadmapLayoutDocument>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(id)}/layout`,
+        {
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        },
+      )
+      .pipe(
+        map(response => {
+          const etag = response.headers.get('ETag');
+          if (!response.body || !etag) throw new Error('Layout response lacks body or ETag');
+          return { document: response.body, etag };
+        }),
+        catchError((error: unknown) =>
+          error && typeof error === 'object' && 'status' in error && error.status === 404
+            ? of(null)
+            : throwError(() => error),
+        ),
+      );
+  }
+
+  saveLayout(
+    id: string,
+    document: RoadmapLayoutDocument,
+    etag: string,
+  ): Observable<VersionedRoadmapLayout> {
+    return this.http
+      .putResponse<RoadmapLayoutDocument>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(id)}/layout`,
+        document,
+        {
+          headers: { 'If-Match': etag },
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        },
+      )
+      .pipe(
+        map(response => {
+          const next = response.headers.get('ETag');
+          if (!response.body || !next) throw new Error('Layout response lacks body or ETag');
+          return { document: response.body, etag: next };
+        }),
+      );
+  }
+
+  resetLayout(id: string, etag: string): Observable<void> {
+    return this.http.delete<void>(
+      `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(id)}/layout`,
+      {
+        headers: { 'If-Match': etag },
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      },
+    );
+  }
+
   private readonly http = inject(HttpGenericService);
   private readonly selection = inject(RoadmapSelection, { optional: true });
 
@@ -336,15 +397,6 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             error instanceof RoadmapApiError ? error : toRoadmapApiError(operation, error),
           ),
         ),
-      );
-  }
-
-  override initFromTemplate(courseCohortId: string): Observable<void> {
-    return this.http
-      .post<unknown>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/init-mvp`, {})
-      .pipe(
-        map(() => undefined),
-        this.fail('initFromTemplate'),
       );
   }
 
@@ -522,6 +574,50 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
+        const allSections = withSubsections(roadmap.sections);
+        const first = allSections.find(section => section.id === orderedIds[0]);
+        if (first?.parentSectionId) {
+          const parent = allSections.find(section => section.id === first.parentSectionId);
+          const siblings = [...(parent?.subsections ?? [])].sort((a, b) => a.order - b.order);
+          if (
+            siblings.length !== orderedIds.length ||
+            orderedIds.some(id => !siblings.some(section => section.id === id))
+          ) {
+            return throwError(
+              () =>
+                new RoadmapApiError(
+                  'reorderSections',
+                  400,
+                  'section.cannot-move',
+                  'Invalid siblings',
+                ),
+            );
+          }
+          const index = orderedIds.findIndex((id, position) => siblings[position]?.id !== id);
+          if (index < 0) return of(void 0);
+          const moved = siblings.find(section => section.id === orderedIds[index]);
+          if (!moved) return of(void 0);
+          return this.http
+            .patch<ApiResponse<BackendSectionResponse>>(
+              `${ROADMAP_API_PREFIX}/sections/${moved.id}`,
+              { sortOrder: siblings[index].order },
+            )
+            .pipe(map((): void => undefined));
+        }
+        const rootSiblings = [...roadmap.sections].sort((a, b) => a.order - b.order);
+        const changed = orderedIds.filter((id, index) => rootSiblings[index]?.id !== id);
+        if (orderedIds.length === rootSiblings.length && changed.length === 2) {
+          const index = orderedIds.findIndex((id, position) => rootSiblings[position]?.id !== id);
+          const moved = rootSiblings.find(section => section.id === orderedIds[index]);
+          if (moved && rootSiblings.some(section => section.id === changed[1])) {
+            return this.http
+              .patch<ApiResponse<BackendSectionResponse>>(
+                `${ROADMAP_API_PREFIX}/sections/${moved.id}`,
+                { sortOrder: rootSiblings[index].order },
+              )
+              .pipe(map((): void => undefined));
+          }
+        }
         const sectionsById = new Map(roadmap.sections.map(s => [s.id, s]));
         const updates: { id: string; name: string; newOrder: number; biome?: Biome }[] = [];
         orderedIds.forEach((id, index) => {
@@ -557,6 +653,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sectionId: string,
     dto: NewActivity,
     sortOrder?: number,
+    rule?: RuleGroup,
   ): Observable<Activity> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
@@ -571,15 +668,30 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         }
         return this.http.post<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes`,
-          toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
+          {
+            ...toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
+            ...(rule ? toBackendRuleTreeBody(rule) : {}),
+          },
         );
       }),
       // POST /nodes returns the created node itself, not the whole roadmap.
-      map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+      map((response: ApiResponse<BackendNodeResponse>) => ({
+        ...backendNodeToActivity(response.data),
+        sectionId: response.data.sectionId ?? sectionId,
+      })),
       // The material travels on its own endpoint (HU-04), once the node exists.
       switchMap((created: Activity) =>
         created.type === 'theory' && dto.contentId
-          ? this.linkContent(created.id, dto.contentId)
+          ? this.linkContent(created.id, dto.contentId).pipe(
+              map(linked => ({ ...linked, sectionId: created.sectionId })),
+              catchError((error: unknown) =>
+                throwError(() =>
+                  Object.assign(error instanceof Error ? error : new Error('Content link failed'), {
+                    createdActivity: created,
+                  }),
+                ),
+              ),
+            )
           : of(created),
       ),
       this.fail('addActivity'),
@@ -839,6 +951,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${activityId}/section`,
         { sectionId },
+        // The store explains the failure itself, so the global toast is not shown twice.
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
       )
       .pipe(
         map((): void => undefined),
@@ -874,7 +988,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override updateAiUsage(
     courseCohortId: string,
     nodeId: string,
-    usesAi: boolean,
+    usesAi: boolean | null,
   ): Observable<Activity> {
     void courseCohortId;
     const body: BackendAiUsageRequest = { usesAi };
@@ -1175,6 +1289,34 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(this.fail('removeRelation'));
   }
 
+  /** PUT /roadmaps/{roadmapId}/hidden-relation-types: the full list of hidden types replaces the old one. */
+  override setHiddenRelationTypes(
+    courseCohortId: string,
+    types: readonly CatalogRelationType[],
+  ): Observable<void> {
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'setHiddenRelationTypes',
+            404,
+            'roadmap.not-found-by-id',
+            courseCohortId,
+          ),
+      );
+    }
+    // The case converter turns `hiddenTypes` into `hidden_types` on the wire.
+    return this.http
+      .put<unknown>(`${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/hidden-relation-types`, {
+        hiddenTypes: types.map(type => CATALOG_TO_WIRE_RELATION[type]),
+      })
+      .pipe(
+        map(() => undefined),
+        this.fail('setHiddenRelationTypes'),
+      );
+  }
+
   /** Unit rules (PATCH /sections/{sectionId}/rules): the units to complete before this one. */
   override updateSectionRules(
     courseCohortId: string,
@@ -1365,6 +1507,16 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
    * 403 `node.out-of-course` and a non-content node 409 `node.not-content`.
    */
+  /** GET /nodes/{nodeId}/edit-log: the edits of the node, the most recent first (HU-41 CA6). */
+  override getNodeEditLog(nodeId: string): Observable<NodeEditLogEntry[]> {
+    return this.http
+      .get<ApiResponse<NodeEditLogEntry[]>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/edit-log`)
+      .pipe(
+        map(response => response.data),
+        this.fail('getNodeEditLog'),
+      );
+  }
+
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
       .get<ApiResponse<BackendNodeDetail>>(`${this.roadmapPath(courseCohortId)}/nodes/${nodeId}`)

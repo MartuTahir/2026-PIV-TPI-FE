@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ReviewMarksService } from './review-marks.service';
 
@@ -59,6 +60,8 @@ describe('ReviewMarksService', () => {
     service.changeState('a1', 'mark-1', 'APPEALED', 'Student contested the mark').subscribe();
     const request = http.expectOne(`${base}/assessment/attempts/a1/review-marks/mark-1/state`);
     expect(request.request.method).toBe('POST');
+    // The marks section says "could not save the mark" itself.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       state: 'APPEALED',
       note: 'Student contested the mark',
@@ -71,6 +74,8 @@ describe('ReviewMarksService', () => {
     const resource = TestBed.runInInjectionContext(() => service.myMark(attempt));
     TestBed.tick();
     const previous = http.expectOne(`${base}/attempts/a1/review-mark`);
+    // The review shows "could not check the teacher review" itself: no toast.
+    expect(previous.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     attempt.set('a2');
     TestBed.tick();
     expect(previous.cancelled).toBe(true);

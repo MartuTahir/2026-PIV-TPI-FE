@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { catchError, of } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { ChatPeopleDirectory } from '../../chat/data-access/chat-people-directory';
 import { chatTargetFromUrl } from '../../chat/data-access/chat-notification-target';
 import type { CohortParticipant } from '../../courses/data-access/cohort-groups.models';
@@ -47,7 +47,8 @@ export function closestMessagePreview(
 /**
  * Names and message text the bell cannot read from the notice itself.
  * The notice stores `chat:direct:{id}` and an empty body; the course roster has the name
- * and the channel has the message.
+ * and the channel has the message. These reads are the bell's own: a failure only leaves the
+ * generic title, so none of them raises the global toast.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatNoticeDetails {
@@ -91,6 +92,7 @@ export class ChatNoticeDetails {
     this.http
       .get<{ content?: readonly { id?: string }[] }>(
         '/course/course-cohorts/me?page=0&size=100&status=ACTIVE',
+        { context: skipErrorToast() },
       )
       .pipe(catchError(() => of(null)))
       .subscribe(page => {
@@ -105,6 +107,7 @@ export class ChatNoticeDetails {
       this.http
         .get<{ content?: readonly CohortParticipant[] }>(
           `/course/course-cohorts/${encodeURIComponent(courseId)}/participants?role=${role}&page=0&size=100`,
+          { context: skipErrorToast() },
         )
         .pipe(catchError(() => of(null)))
         .subscribe(page => {
@@ -134,7 +137,7 @@ export class ChatNoticeDetails {
     this.http
       .get<{ messages?: readonly ChannelLine[] }>(
         `/notifications/chat/channels/${encodeURIComponent(target.conversationId)}/messages`,
-        { params: { size: '20' } },
+        { params: { size: '20' }, context: skipErrorToast() },
       )
       .pipe(catchError(() => of(null)))
       .subscribe(page => {

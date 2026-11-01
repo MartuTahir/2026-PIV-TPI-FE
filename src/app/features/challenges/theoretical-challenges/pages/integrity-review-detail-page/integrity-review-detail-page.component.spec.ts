@@ -1,15 +1,90 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
-import { IntegrityReviewDetailPageComponent } from './integrity-review-detail-page.component';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  IntegrityReviewDetailPageComponent,
+  integrityContactErrorKey,
+  resolutionErrorKey,
+} from './integrity-review-detail-page.component';
+
+describe('integrity rejection selection', () => {
+  const raw = (status: number, body: Record<string, unknown>): HttpErrorResponse =>
+    new HttpErrorResponse({ status, error: { status, ...body } });
+  const wrapped = (status: number, body: Record<string, unknown>): ApiError =>
+    new ApiError(
+      {
+        type: 'about:blank',
+        status,
+        title: '',
+        detail: 'diagnostic',
+        instance: '',
+        requestId: '',
+        params: {},
+        ...body,
+      },
+      null,
+    );
+  it.each([raw, wrapped])(
+    'separates a resolved alert from an unknown conflict in both HTTP representations',
+    make => {
+      const resolved = make(409, { code: 'THEORY_INTEGRITY_FLAG_RESOLVED' });
+      const conflict = make(409, { code: 'CONFLICT', detail: 'la alerta ya fue resuelta' });
+      expect(integrityContactErrorKey(resolved)).toBe('integrityContactUi.resolved');
+      expect(resolutionErrorKey(resolved)).toBe('errors.byCode.THEORY_INTEGRITY_FLAG_RESOLVED');
+      expect(integrityContactErrorKey(conflict)).toBe('integrityContactUi.conflict');
+      expect(resolutionErrorKey(conflict)).toBe('integrityResolution.errors.conflict');
+      expect(integrityContactErrorKey(make(403, {}))).toBe('integrityContactUi.forbidden');
+      expect(resolutionErrorKey(make(403, {}))).toBe('integrityResolution.errors.forbidden');
+      expect(integrityContactErrorKey(make(404, {}))).toBe('integrityContactUi.notAvailable');
+      expect(resolutionErrorKey(make(404, {}))).toBe('integrityResolution.errors.notFound');
+    },
+  );
+  it.each([raw, wrapped])(
+    'uses field rules for validation and does not label every server failure uncertain',
+    make => {
+      expect(
+        integrityContactErrorKey(
+          make(400, {
+            errors: [
+              {
+                field: 'message',
+                code: 'VALIDATION_TOO_LONG',
+                params: { rule: 'integrity.message.too_long', max: 500 },
+              },
+            ],
+          }),
+        ),
+      ).toBe('integrityContactUi.invalid');
+      expect(
+        integrityContactErrorKey(
+          make(400, {
+            errors: [
+              { field: 'message', code: 'UNKNOWN', params: { rule: 'unknown.future_rule' } },
+            ],
+          }),
+        ),
+      ).toBe('integrityContactUi.operationFailed');
+      expect(integrityContactErrorKey(make(500, {}))).toBe('integrityContactUi.operationFailed');
+      expect(integrityContactErrorKey(make(0, {}))).toBe('integrityContactUi.uncertain');
+    },
+  );
+  it('keeps a non-HTTP failure contextual instead of diagnosing a network outage', () => {
+    expect(integrityContactErrorKey(new Error('local error'))).toBe(
+      'integrityContactUi.operationFailed',
+    );
+  });
+});
 
 const RESOLUTION: IntegrityResolution = {
   flagId: 'f-1',
@@ -99,11 +174,23 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   };
 
+  // The course context the page reads to know whether this professor can write in it.
+  const cohort = signal<{ id: string } | null>(null);
+  const canWrite = signal(true);
+  // The query of the link, so a test can say which course (if any) the alert was opened from.
+  let queryMap: BehaviorSubject<ParamMap>;
+
   beforeEach(() => {
+    cohort.set(null);
+    canWrite.set(true);
+    queryMap = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
     reload = vi.fn();
     const service = {
       challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
+      cohortId: signal(''),
+      titleOf: (id: string | null): string | undefined =>
+        id === 'challenge-1' ? 'Parcial de Java' : undefined,
       detail: vi.fn(() => ({
         value: detail,
         isLoading: signal(false),
@@ -116,11 +203,19 @@ describe('IntegrityReviewDetailPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: CohortContextFacade, useValue: { cohort, canWrite, loadCohort: vi.fn() } },
         {
           provide: ActivatedRoute,
           useValue: {
             paramMap: of(convertToParamMap({ evaluationId: 'eval-1' })),
-            snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
+            queryParamMap: queryMap.asObservable(),
+            snapshot: {
+              paramMap: convertToParamMap({ evaluationId: 'eval-1' }),
+              get queryParamMap(): ParamMap {
+                return queryMap.value;
+              },
+            },
           },
         },
         provideHttpClient(),
@@ -170,6 +265,24 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.snapshots-purged')).toBeNull();
   });
 
+  it('keeps the decisions out of the course of the link where the professor cannot write', () => {
+    queryMap.next(convertToParamMap({ cohortId: 'cohort-1' }));
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(buttonWith(host, 'Descartar')).toBeUndefined();
+  });
+
+  it('does not judge an alert opened without a course by the last course visited', () => {
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+
+    expect(buttonWith(fixture.nativeElement as HTMLElement, 'Descartar')).toBeTruthy();
+  });
+
   it('offers the decisions for an OPEN alert and not for a DISMISSED one (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 
@@ -180,7 +293,8 @@ describe('IntegrityReviewDetailPageComponent', () => {
 
     const dismissed = flagSection(host, 'Salió del examen');
     expect(dismissed.querySelector('app-integrity-flag-actions')).toBeNull();
-    expect(dismissed.querySelector('button')).toBeNull();
+    expect(buttonWith(dismissed, 'Actualizar historial')).toBeTruthy();
+    expect(buttonWith(dismissed, 'Descartar')).toBeUndefined();
   });
 
   it('a confirmed discard sends the PATCH for that alert and reloads the review (HU116)', () => {
@@ -197,6 +311,18 @@ describe('IntegrityReviewDetailPageComponent', () => {
     request.flush(RESOLUTION);
     fixture.detectChanges();
 
+    expect(reload).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('reconciles an uncertain resolution with the server without repeating the write', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    discardFirstAlert(host);
+    http.expectOne(req => req.method === 'PATCH').error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'No pudimos confirmar la resolución de la alerta.',
+    );
     expect(reload).toHaveBeenCalledTimes(1);
     http.verify();
   });
@@ -223,7 +349,19 @@ describe('IntegrityReviewDetailPageComponent', () => {
     discardFirstAlert(host);
     http
       .expectOne(req => req.method === 'PATCH')
-      .flush({ code: 'reason.invalid' }, { status: 400, statusText: 'Bad Request' });
+      .flush(
+        {
+          code: 'BAD_REQUEST',
+          errors: [
+            {
+              field: 'reason',
+              code: 'VALIDATION_REQUIRED',
+              params: { rule: 'integrity.reason.required', min: 10 },
+            },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
     fixture.detectChanges();
 
     expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(

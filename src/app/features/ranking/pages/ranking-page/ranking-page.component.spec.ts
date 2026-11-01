@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -7,8 +9,10 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { I18nPort, type I18nParams } from '../../../../core/i18n';
 import {
   FakeI18nPort,
@@ -17,6 +21,7 @@ import {
 } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
@@ -33,12 +38,9 @@ import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/r
 const QUIET_MY_COURSES = {
   provide: HttpGenericService,
   useValue: {
-    resource: (): object => ({
-      value: signal(undefined),
-      isLoading: signal(false),
-      error: signal(undefined),
-      reload: (): boolean => false,
-    }),
+    // Throws on value() while in error, like the real httpResource; the capabilities service reads
+    // status().
+    resource: (): object => ({ ...fakeHttpResource(undefined), status: signal('idle') }),
   },
 };
 
@@ -97,6 +99,7 @@ function create(view: StaffRankingView | null): HTMLElement {
   TestBed.configureTestingModule({
     imports: [RankingPageComponent],
     providers: [
+      provideSystemSettingsTesting(),
       provideRouter([]),
       provideSpanishI18n(),
       IN_COURSE,
@@ -136,6 +139,7 @@ function fail(error: unknown): HTMLElement {
   TestBed.configureTestingModule({
     imports: [RankingPageComponent],
     providers: [
+      provideSystemSettingsTesting(),
       provideRouter([]),
       provideSpanishI18n(),
       IN_COURSE,
@@ -216,6 +220,7 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -322,6 +327,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -377,6 +383,7 @@ describe('RankingPageComponent', () => {
       TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -694,6 +701,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -733,6 +741,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -761,6 +770,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           QUIET_MY_COURSES,
@@ -805,6 +815,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -849,6 +860,7 @@ describe('RankingPageComponent', () => {
       const fixture = TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           provideSpanishI18n(),
           IN_COURSE,
@@ -1009,6 +1021,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1072,6 +1085,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1132,8 +1146,8 @@ describe('RankingPageComponent', () => {
   });
 
   describe('data notice (T-45.7)', () => {
-    // Fixed "now" in local time, so "today" does not depend on when the suite runs.
-    const NOW = new Date(2026, 9, 16, 12, 0);
+    // A fixed instant: the configured zone defines today.
+    const NOW = new Date('2026-10-16T15:00:00Z');
 
     function notice(el: HTMLElement): string {
       return el.querySelector('generic-callout.data-notice')?.textContent ?? '';
@@ -1162,6 +1176,7 @@ describe('RankingPageComponent', () => {
       TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
+          provideSystemSettingsTesting(),
           provideRouter([]),
           { provide: I18nPort, useValue: i18n },
           IN_COURSE,
@@ -1186,15 +1201,29 @@ describe('RankingPageComponent', () => {
     });
 
     it('tells the time of a stale ranking saved today', () => {
-      const generatedAt = new Date(2026, 9, 16, 1, 15).toISOString();
+      const generatedAt = '2026-10-16T04:15:00Z';
 
       expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
         'Datos guardados: 01:15.',
       );
     });
 
+    it('uses the configured day to decide today and updates to a 12-hour clock', () => {
+      vi.setSystemTime(new Date('2026-10-17T01:00:00Z'));
+      const el = create({
+        ...staffOf(1),
+        dataStatus: 'STALE',
+        generatedAt: '2026-10-16T23:30:00Z',
+      });
+      expect(notice(el)).toContain('Datos guardados: 20:30.');
+      TestBed.inject(SystemSettingsService).update('SYS-03', 'yyyy-MM-dd hh:mm a').subscribe();
+      TestBed.inject(ApplicationRef).tick();
+      expect(notice(el)).toContain('Datos guardados: 08:30');
+      expect(notice(el)).not.toContain('20:30');
+    });
+
     it('tells the date and time of a stale ranking saved another day', () => {
-      const generatedAt = new Date(2026, 9, 14, 20, 5).toISOString();
+      const generatedAt = '2026-10-14T23:05:00Z';
 
       expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
         'Datos guardados: 14/10/2026 20:05.',
@@ -1241,6 +1270,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
@@ -1280,6 +1310,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1318,6 +1349,7 @@ describe('RankingPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1345,7 +1377,9 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
   const getRanking = vi.fn();
   const course = (id: string, courseBaseName: string): object => ({ id, courseBaseName });
 
-  async function open(courses: object[]): Promise<{ el: HTMLElement; navigate: unknown }> {
+  async function open(
+    courses: object[] | 'fail',
+  ): Promise<{ el: HTMLElement; navigate: unknown; quiet: boolean }> {
     getRanking.mockReset();
     getRanking.mockReturnValue(
       of({
@@ -1363,6 +1397,7 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -1382,13 +1417,29 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     fixture.detectChanges();
     TestBed.tick();
-    TestBed.inject(HttpTestingController)
-      .expectOne(req => req.url.endsWith('/course/course-cohorts/me?page=0&size=100'))
-      .flush({ content: courses });
+    const request = TestBed.inject(HttpTestingController).expectOne(req =>
+      req.url.endsWith('/course/course-cohorts/me?page=0&size=100'),
+    );
+    const quiet = request.request.context.get(SKIP_ERROR_TOAST);
+    if (courses === 'fail') {
+      request.flush({}, { status: 503, statusText: 'Service Unavailable' });
+    } else {
+      request.flush({ content: courses });
+    }
     await fixture.whenStable();
     fixture.detectChanges();
-    return { el: fixture.nativeElement as HTMLElement, navigate };
+    return { el: fixture.nativeElement as HTMLElement, navigate, quiet };
   }
+
+  it('asks for the courses quietly and shows its own error, with a retry, when they fail', async () => {
+    const { el, quiet } = await open('fail');
+
+    expect(quiet).toBe(true);
+    const error = el.querySelector('app-error-state');
+    expect(error?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(error?.textContent).toContain('No pudimos traer tus cursos');
+    expect(error?.textContent).toContain('Reintentar');
+  });
 
   it('lists the courses of the user to pick one and reads their zone counts', async () => {
     const { el } = await open([
@@ -1440,6 +1491,7 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1564,6 +1616,7 @@ describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1627,6 +1680,7 @@ describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
@@ -1746,6 +1800,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
@@ -1935,6 +1990,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -2005,6 +2061,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideRouter([]),
         provideSpanishI18n(),
         provideHttpClient(),
@@ -2121,6 +2178,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         TestBed.configureTestingModule({
           imports: [RankingPageComponent],
           providers: [
+            provideSystemSettingsTesting(),
             provideRouter([]),
             provideSpanishI18n(),
             IN_COURSE,
@@ -2203,6 +2261,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         TestBed.configureTestingModule({
           imports: [RankingPageComponent],
           providers: [
+            provideSystemSettingsTesting(),
             provideRouter([]),
             provideSpanishI18n(),
             IN_COURSE,
@@ -2225,3 +2284,6 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

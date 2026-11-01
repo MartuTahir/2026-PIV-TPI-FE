@@ -1,8 +1,7 @@
-import type { GraphConnectionLink } from '../data-access/roadmap/generic-graph.models';
-import { closesRequiresCycle } from '../data-access/roadmap/generic-graph.models';
-import type { Activity, Connection, Section } from '../data-access/roadmap/roadmap.models';
+import type { Connection, Section } from '../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, ruleLeaves } from './rule-tree';
+import { ruleLeavesTyped } from './rule-tree';
+import { prerequisitePolicy } from './prerequisite-policy';
 import { connectionsWithoutBoundary, prerequisitesOf } from './unlock-rules';
 
 /** What an element of the picker is: a node or a whole section (unit or subsection). */
@@ -17,7 +16,11 @@ export interface PrerequisiteOption {
   readonly path: string;
   /** Requiring it would close a cycle: shown, never pickable. A saved one stays pickable. */
   readonly blocked: boolean;
-  /** The section that holds the node being edited: shown, never picked nor expanded. */
+  /**
+   * A row the picker shows but never opens nor picks. Not used for the unit of the node: a node
+   * can require another node of its own unit, so that unit is `blocked` as a whole (it would ask
+   * the node to wait for itself) but stays open, with its nodes pickable.
+   */
   readonly self?: boolean;
 }
 
@@ -55,10 +58,18 @@ export function prerequisiteOptionsOf(
   ownerNodeId: string,
 ): PrerequisiteOptions {
   const saved = savedElementsOf(sections, connections, ownerNodeId);
-  const links = requiresLinksOf(sections, connections);
   const elements: PrerequisiteOption[] = [];
-
-  const blockedFor = (id: string, wouldCycle: boolean): boolean => wouldCycle && !saved.has(id);
+  const policy = prerequisitePolicy(sections, connections);
+  const hasOwner = withSubsections(sections).some(section =>
+    section.activities.some(node => node.id === ownerNodeId),
+  );
+  const savedKey = (kind: PrerequisiteOptionKind, id: string): string => `${kind}:${id}`;
+  const blockedFor = (kind: PrerequisiteOptionKind, id: string): boolean => {
+    const wouldReject = hasOwner
+      ? !policy({ kind: 'node', id: ownerNodeId }, { kind, id }).allowed
+      : false;
+    return wouldReject && !saved.has(savedKey(kind, id));
+  };
 
   const build = (list: readonly Section[], parentPath: string): PrerequisiteSection[] =>
     list.map(section => {
@@ -67,26 +78,22 @@ export function prerequisiteOptionsOf(
         kind: 'section',
         name: section.name,
         path: parentPath,
-        blocked: blockedFor(
-          section.id,
-          sectionHoldsNode(section, ownerNodeId) ||
-            closesRequiresCycle(section.id, ownerNodeId, links),
-        ),
-        self: sectionHoldsNode(section, ownerNodeId),
+        blocked: blockedFor('section', section.id),
       };
       elements.push(element);
       const nodes = section.activities
         .filter(
           activity =>
             activity.id !== ownerNodeId &&
-            ((isEditableActivity(activity) && activity.isMandatory) || saved.has(activity.id)),
+            ((isEditableActivity(activity) && activity.isMandatory) ||
+              saved.has(savedKey('node', activity.id))),
         )
         .map((activity): PrerequisiteOption => ({
           id: activity.id,
           kind: 'node',
           name: activity.name,
           path: '',
-          blocked: blockedFor(activity.id, closesRequiresCycle(activity.id, ownerNodeId, links)),
+          blocked: blockedFor('node', activity.id),
         }));
       elements.push(...nodes);
       return {
@@ -99,25 +106,75 @@ export function prerequisiteOptionsOf(
   return { sections: build(sections, ''), elements };
 }
 
+/**
+ * What the rule of a node that does not exist yet can require. Same offer as for a saved node,
+ * except that the unit (and every unit above it) the node is going to live in is blocked as a whole:
+ * requiring the section that holds the node would ask it to be completed before itself. Its nodes
+ * stay pickable, as a node may require another one of its own unit.
+ */
+export function prerequisiteOptionsForNewNode(
+  sections: readonly Section[],
+  connections: readonly Connection[],
+  targetSectionId: string,
+): PrerequisiteOptions {
+  const options = prerequisiteOptionsOf(sections, connections, '');
+  const holders = sectionChainTo(sections, targetSectionId);
+  const block = (option: PrerequisiteOption): PrerequisiteOption =>
+    holders.has(option.id) ? { ...option, blocked: true } : option;
+  const walk = (list: readonly PrerequisiteSection[]): PrerequisiteSection[] =>
+    list.map(section => ({
+      element: block(section.element),
+      nodes: section.nodes,
+      sections: walk(section.sections),
+    }));
+  return { sections: walk(options.sections), elements: options.elements.map(block) };
+}
+
+/** Ids of the section with this id and of every section above it; empty when it is not there. */
+function sectionChainTo(sections: readonly Section[], targetId: string): Set<string> {
+  const chain = new Set<string>();
+  const visit = (list: readonly Section[], path: readonly string[]): boolean =>
+    list.some(section => {
+      const here = [...path, section.id];
+      if (section.id === targetId || visit(section.subsections ?? [], here)) {
+        here.forEach(id => chain.add(id));
+        return true;
+      }
+      return false;
+    });
+  visit(sections, []);
+  return chain;
+}
+
 /** Name of the given element among the offered ones, or its id when the roadmap no longer has it. */
 export function optionNameOf(options: PrerequisiteOptions, elementId: string): string {
   return options.elements.find(element => element.id === elementId)?.name ?? elementId;
 }
 
-/** Ids the rule may name: every offered element, sections included. */
-export function optionIdsOf(options: PrerequisiteOptions): Set<string> {
-  return new Set(options.elements.map(element => element.id));
+/** A kind-qualified identity; node and section ids can coincide. */
+export interface PrerequisiteReference {
+  readonly id: string;
+  readonly kind: PrerequisiteOptionKind;
 }
 
-/** Whether the rule names a section, i.e. only the tree form can say it. */
-export function ruleNamesSection(
+/** Offered identities; the legacy overload remains for the Courses section editor. */
+export function optionIdsOf(options: PrerequisiteOptions): Set<string>;
+export function optionIdsOf(options: PrerequisiteOptions, typed: true): PrerequisiteReference[];
+export function optionIdsOf(
   options: PrerequisiteOptions,
-  elementIds: readonly string[],
+  typed?: true,
+): Set<string> | PrerequisiteReference[] {
+  return typed
+    ? options.elements.map(({ id, kind }) => ({ id, kind }))
+    : new Set(options.elements.map(element => element.id));
+}
+
+/** Whether the rule names a section, without confusing equal node and section ids. */
+export function ruleNamesSection(
+  _options: PrerequisiteOptions,
+  elements: readonly PrerequisiteReference[],
 ): boolean {
-  const sections = new Set(
-    options.elements.filter(element => element.kind === 'section').map(element => element.id),
-  );
-  return elementIds.some(id => sections.has(id));
+  return elements.some(element => element.kind === 'section');
 }
 
 /** A prerequisite saved on the node: the rule tree when it has one, its edges otherwise. */
@@ -129,48 +186,12 @@ function savedElementsOf(
   const node = withSubsections(sections)
     .flatMap(section => section.activities)
     .find(activity => activity.id === ownerNodeId);
-  const grouped = node ? combinedRuleOf(node) : undefined;
-  if (grouped) return new Set(ruleLeaves(grouped));
-  return new Set(prerequisitesOf(connectionsWithoutBoundary(sections, connections), ownerNodeId));
-}
-
-/**
- * Every `requires` link the roadmap already has, so a new pick can never close a cycle: the node
- * edges, the rules of a node with groups and the rules of the units.
- */
-function requiresLinksOf(
-  sections: readonly Section[],
-  connections: readonly Connection[],
-): GraphConnectionLink[] {
-  const links = new Map<string, GraphConnectionLink>();
-  const add = (originId: string, destinationId: string): void => {
-    links.set(`${originId}->${destinationId}`, {
-      nodeOriginId: originId,
-      nodeDestinationId: destinationId,
-      relationType: 'REQUIRES',
-    });
-  };
-  for (const connection of connectionsWithoutBoundary(sections, connections)) {
-    add(connection.nodeOriginId, connection.nodeDestinationId);
-  }
-  for (const section of withSubsections(sections)) {
-    const unitElements = section.rule
-      ? ruleLeaves(section.rule)
-      : (section.prerequisiteSectionIds ?? []);
-    for (const elementId of unitElements) add(elementId, section.id);
-    for (const activity of section.activities) {
-      const grouped = combinedRuleOf(activity);
-      for (const elementId of grouped ? ruleLeaves(grouped) : []) add(elementId, activity.id);
-    }
-  }
-  return [...links.values()];
-}
-
-/** Whether the section holds the node, in itself or in any of its subsections. */
-function sectionHoldsNode(section: Section, nodeId: string): boolean {
-  return (
-    section.activities.some((activity: Activity) => activity.id === nodeId) ||
-    (section.subsections ?? []).some(child => sectionHoldsNode(child, nodeId))
+  if (node?.rule)
+    return new Set(ruleLeavesTyped(node.rule, 'node').map(ref => `${ref.kind}:${ref.id}`));
+  return new Set(
+    prerequisitesOf(connectionsWithoutBoundary(sections, connections), ownerNodeId).map(
+      id => `node:${id}`,
+    ),
   );
 }
 

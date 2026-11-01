@@ -1,5 +1,6 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
+import { I18nPort } from '../../../../../core/i18n';
 import { redactTechnicalIds } from '../../../utils/redact-technical-ids.util';
 import { isErrorApi } from './error-api.adapter';
 import { AdminNotification, ErrorApi } from './error-api.model';
@@ -7,7 +8,10 @@ import { AdminNotification, ErrorApi } from './error-api.model';
 let fallbackIdCounter = 0;
 
 /** Shown when a message was nothing but a technical id. */
-const DEFAULT_MESSAGE = 'Ocurrió un error inesperado.';
+const DEFAULT_MESSAGE_KEY = 'errors.unexpected';
+
+/** Title of a notification raised with a plain message, which brings none of its own. */
+const DEFAULT_TITLE_KEY = 'admin.backoffice.notifications.errorTitle';
 
 /**
  * Generates a unique identifier for notifications across runtime environments.
@@ -42,6 +46,8 @@ export const MAX_NOTIFICATIONS = 5;
   providedIn: 'root',
 })
 export class AdminErrorNotificationService {
+  private readonly i18n = inject(I18nPort);
+
   /**
    * Immutable signal collection of active administrative notifications.
    */
@@ -77,9 +83,12 @@ export class AdminErrorNotificationService {
     const notification: AdminNotification = {
       id: generateNotificationId(),
       type: 'error',
-      title: title ?? (isErrorObject ? error.error : 'Error'),
+      title: title ?? (isErrorObject ? error.error : this.i18n.t(DEFAULT_TITLE_KEY)),
       // The text may come from the backend, which writes it for developers: no id reaches the user.
-      message: redactTechnicalIds(isErrorObject ? error.message : error, DEFAULT_MESSAGE),
+      message: redactTechnicalIds(
+        isErrorObject ? error.message : error,
+        this.i18n.t(DEFAULT_MESSAGE_KEY),
+      ),
       status: isErrorObject ? error.status : undefined,
       timestamp: isErrorObject ? error.timestamp : new Date().toISOString(),
     };

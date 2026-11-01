@@ -15,12 +15,13 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericPageLoading,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -37,6 +38,7 @@ import {
   marketErrorMessage,
   marketProblemOf,
 } from '../../data-access/market-api-error';
+import { AuctionBidsTableComponent } from '../../ui/auction-bids-table/auction-bids-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
@@ -92,6 +94,8 @@ function isPendingBidsConflict(error: unknown): boolean {
     GenericIcon,
     GenericItemIcon,
     GenericPageLoading,
+    GenericSkeleton,
+    AuctionBidsTableComponent,
     BackLinkComponent,
     ManageForbiddenStateComponent,
     RouterLink,
@@ -237,7 +241,7 @@ function isPendingBidsConflict(error: unknown): boolean {
               <dl class="stats tpi-stat-strip">
                 <div>
                   <dt class="tpi-k">
-                    <generic-icon name="coin" [size]="14" />
+                    <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
                     {{ auction.bidLabel }}
                   </dt>
                   <dd class="tpi-v tpi-num tpi-coin">{{ bidValue() }}</dd>
@@ -275,6 +279,30 @@ function isPendingBidsConflict(error: unknown): boolean {
                 </generic-callout>
               }
             </div>
+          </generic-card>
+
+          <!-- Who bid, how much and when, newest first. -->
+          <generic-card class="bids-card">
+            <section class="bids" aria-labelledby="auction-bids-title">
+              <h2 id="auction-bids-title" class="section-title">
+                {{ 'marketplace.professor.auctions.bids.title' | t }}
+              </h2>
+              @if (bids.error()) {
+                <generic-callout
+                  tone="danger"
+                  [title]="'marketplace.professor.auctions.bids.error' | t"
+                  [live]="false"
+                >
+                  <generic-button variant="ghost" size="sm" (click)="bids.reload()">
+                    {{ 'marketplace.professor.auctions.bids.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              } @else if (bids.isLoading() && !bids.hasValue()) {
+                <generic-skeleton variant="text" [lines]="3" />
+              } @else {
+                <app-auction-bids-table [bids]="bids.value()?.content ?? []" />
+              }
+            </section>
           </generic-card>
         }
       </section>
@@ -327,6 +355,11 @@ export class AuctionDetailManagePageComponent {
     () => this.auctionId(),
   );
 
+  readonly bids = this.service.bids(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    () => this.auctionId(),
+  );
+
   private readonly auction = computed(() =>
     this.detail.error() ? undefined : this.detail.value(),
   );
@@ -341,10 +374,8 @@ export class AuctionDetailManagePageComponent {
 
   readonly forbidden = computed(() => !this.canEdit() || isMarketForbidden(this.detail.error()));
 
-  readonly notFound = computed(() => {
-    const error = this.detail.error();
-    return error instanceof HttpErrorResponse && error.status === 404;
-  });
+  /** The interceptor turns a problem+json 404 into an ApiError: read its status, not its type. */
+  readonly notFound = computed(() => httpStatusOf(this.detail.error()) === 404);
 
   readonly errorMessage = computed(() => {
     const error = this.detail.error();
@@ -499,6 +530,7 @@ export class AuctionDetailManagePageComponent {
             ),
           );
           this.detail.reload();
+          this.bids.reload();
         },
         error: (error: unknown) => {
           this.busy.set(false);
@@ -513,6 +545,7 @@ export class AuctionDetailManagePageComponent {
             }
             this.toast.error(this.i18n.t('marketplace.professor.auctions.toasts.closeConflict'));
             this.detail.reload();
+            this.bids.reload();
             return;
           }
           this.toast.error(
@@ -552,6 +585,7 @@ export class AuctionDetailManagePageComponent {
             ),
           );
           this.detail.reload();
+          this.bids.reload();
         },
         error: (error: unknown) => {
           this.busy.set(false);

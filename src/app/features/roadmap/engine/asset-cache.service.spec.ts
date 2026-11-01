@@ -4,8 +4,36 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCacheService } from './asset-cache.service';
+import { SNOW_KIT } from '../domain/world-gen/snow-kit';
 
 describe('AssetCacheService', () => {
+  it('strips snow scenery before batching without changing or leaking the shared source model', async () => {
+    const scene = new THREE.Group();
+    const geometry = new THREE.BoxGeometry();
+    const material = new THREE.MeshStandardMaterial();
+    for (const [name, x, y] of [
+      ['Santuario_pared', 0, 0],
+      ['Isla_roca_inferior', 0, -10],
+      ['Puente_arco_0', 10, 0],
+    ] as const) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = name;
+      mesh.position.set(x, y, 0);
+      scene.add(mesh);
+    }
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF);
+    const disposed = vi.spyOn(geometry, 'dispose');
+    const assets = new AssetCacheService();
+    const first = await assets.loadStaticBuilding(SNOW_KIT.tower);
+    const second = await assets.loadStaticBuilding(SNOW_KIT.tower);
+    expect(new THREE.Box3().setFromObject(first).getSize(new THREE.Vector3()).toArray()).toEqual([
+      1, 1, 1,
+    ]);
+    expect(new THREE.Box3().setFromObject(second)).toEqual(new THREE.Box3().setFromObject(first));
+    expect(scene.children).toHaveLength(3);
+    assets.dispose();
+    expect(disposed).toHaveBeenCalledOnce();
+  });
   it('requires an explicit world-scoped provider instead of a root cache', () => {
     const definition = AssetCacheService as unknown as { ɵprov: { providedIn: unknown } };
     expect(definition.ɵprov.providedIn).toBeNull();
@@ -106,46 +134,52 @@ describe('AssetCacheService', () => {
       assets.dispose();
     },
   );
-  it('rejects an obsolete western load instead of returning a clone after disposal', async () => {
-    let finish!: (value: GLTF) => void;
-    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
-      new Promise<GLTF>(resolve => {
-        finish = resolve;
-      }),
-    );
-    const assets = new AssetCacheService();
-    const pending = assets.loadDesertBuilding('/western.glb');
-    const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
-    assets.dispose();
-    const obsolete = createGltf('obsolete');
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
-    obsolete.scene.add(mesh);
-    const geometryDisposed = vi.spyOn(mesh.geometry, 'dispose');
-    const materialDisposed = vi.spyOn(mesh.material, 'dispose');
-    finish(obsolete);
-    await cancelled;
-    expect(geometryDisposed).toHaveBeenCalledTimes(1);
-    expect(materialDisposed).toHaveBeenCalledTimes(1);
-  });
-  it('shares batched western geometry between concurrent loads and releases it once', async () => {
-    const scene = new THREE.Group();
-    const geometry = new THREE.BoxGeometry();
-    const material = new THREE.MeshStandardMaterial();
-    scene.add(new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material));
-    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF);
-    const assets = new AssetCacheService();
-    const [a, b] = await Promise.all([
-      assets.loadDesertBuilding('/western.glb'),
-      assets.loadDesertBuilding('/western.glb'),
-    ]);
-    const first = a.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
-    const second = b.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
-    expect(first.geometry).toBe(second.geometry);
-    expect(first.geometry).not.toBe(geometry);
-    const dispose = vi.spyOn(first.geometry, 'dispose');
-    assets.dispose();
-    expect(dispose).toHaveBeenCalledTimes(1);
-  });
+  it.each(['loadDesertBuilding', 'loadStaticBuilding'] as const)(
+    'rejects an obsolete %s load after disposal',
+    async method => {
+      let finish!: (value: GLTF) => void;
+      vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
+        new Promise<GLTF>(resolve => {
+          finish = resolve;
+        }),
+      );
+      const assets = new AssetCacheService();
+      const pending = assets[method]('/building.glb');
+      const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      assets.dispose();
+      const obsolete = createGltf('obsolete');
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+      obsolete.scene.add(mesh);
+      const geometryDisposed = vi.spyOn(mesh.geometry, 'dispose');
+      const materialDisposed = vi.spyOn(mesh.material, 'dispose');
+      finish(obsolete);
+      await cancelled;
+      expect(geometryDisposed).toHaveBeenCalledTimes(1);
+      expect(materialDisposed).toHaveBeenCalledTimes(1);
+    },
+  );
+  it.each(['loadDesertBuilding', 'loadStaticBuilding'] as const)(
+    'shares %s geometry between concurrent loads and releases it once',
+    async method => {
+      const scene = new THREE.Group();
+      const geometry = new THREE.BoxGeometry();
+      const material = new THREE.MeshStandardMaterial();
+      scene.add(new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material));
+      vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF);
+      const assets = new AssetCacheService();
+      const [a, b] = await Promise.all([
+        assets[method]('/building.glb'),
+        assets[method]('/building.glb'),
+      ]);
+      const first = a.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+      const second = b.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+      expect(first.geometry).toBe(second.geometry);
+      expect(first.geometry).not.toBe(geometry);
+      const dispose = vi.spyOn(first.geometry, 'dispose');
+      assets.dispose();
+      expect(dispose).toHaveBeenCalledTimes(1);
+    },
+  );
   let previousThreeCacheEnabled: boolean;
 
   beforeEach(() => {

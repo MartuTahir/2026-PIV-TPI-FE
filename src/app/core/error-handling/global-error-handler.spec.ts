@@ -57,6 +57,23 @@ describe('GlobalErrorHandler', () => {
     expect(toastSpy.error).not.toHaveBeenCalled();
   });
 
+  it('logs but does not toast a resource error that wraps an ApiError', () => {
+    const resourceError = new Error('Resource is currently in an error state', {
+      cause: new ApiError(problem, 'validation'),
+    });
+
+    handler.handleError(resourceError);
+
+    expect(loggerSpy.error).toHaveBeenCalledTimes(1);
+    expect(toastSpy.error).not.toHaveBeenCalled();
+  });
+
+  it('toasts a resource error whose cause is not an ApiError', () => {
+    handler.handleError(new Error('Resource failed', { cause: new TypeError('bad payload') }));
+
+    expect(toastSpy.error).toHaveBeenCalledWith('The app failed. Reload the page.');
+  });
+
   it('logs but does not toast an aborted operation', () => {
     handler.handleError(new DOMException('The operation was aborted.', 'AbortError'));
 

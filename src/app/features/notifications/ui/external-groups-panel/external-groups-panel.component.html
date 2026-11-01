@@ -54,7 +54,9 @@
       </generic-callout>
     }
 
-    @if (groupsResource.isLoading()) {
+    <!-- A reload keeps what is on screen (and what the person is typing); only the first load
+         shows the spinner. -->
+    @if (groupsResource.isLoading() && !groupsResource.hasValue()) {
       <generic-spinner [label]="'notifications.loading' | t" />
     } @else if (groupsResource.error()) {
       <generic-callout tone="danger" [title]="'notifications.externalGroups.title' | t">
@@ -65,30 +67,21 @@
 
       @if (canConfigure()) {
         <app-external-groups-form
+          [attr.aria-busy]="groupsResource.isLoading()"
           [saving]="saving()"
           [disabled]="isCampaignClosed()"
           [bind]="bindResult()"
-          [discordInvite]="discordInvite()"
-          [invitingDiscord]="invitingDiscord()"
           [initialTelegramUrl]="groupsResource.value()?.telegram_join_url ?? ''"
           [initialTelegramThreadId]="groupsResource.value()?.telegram_thread_id ?? null"
-          [initialDiscordUrl]="groupsResource.value()?.discord_join_url ?? ''"
-          [initialDiscordThreadId]="groupsResource.value()?.discord_thread_id ?? null"
-          [initialDiscordThreadName]="groupsResource.value()?.discord_thread_name ?? null"
-          [initialDiscordChannelId]="groupsResource.value()?.discord_channel_id ?? null"
-          [discordGuildId]="groupsResource.value()?.discord_guild_id ?? null"
-          [discordBotReady]="groupsResource.value()?.discord_bot_ready ?? false"
-          [discordChannels]="discordChannels()"
           (saved)="save($event)"
           (requestBindCode)="requestBindCode()"
-          (requestDiscordInvite)="requestDiscordInvite()"
           (requestRefresh)="refreshStatus()"
         />
       }
     }
 
     @if (saveError(); as message) {
-      <p class="panel-alert" role="alert">{{ message }}</p>
+      <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
     }
 
     <generic-confirm-modal

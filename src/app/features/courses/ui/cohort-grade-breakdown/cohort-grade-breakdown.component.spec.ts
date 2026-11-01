@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 // @vitest-environment jsdom
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -405,9 +407,11 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(host().querySelectorAll('.attempt a')).toHaveLength(0);
   });
 
-  it('offers manual correction link for theoretical attempts awaiting teacher correction', () => {
+  /** A theoretical attempt that waits for the teacher, shown to the staff. */
+  const renderPendingCorrection = (canCorrectTheory: boolean): void => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.componentRef.setInput('canCorrectTheory', canCorrectTheory);
     fixture.componentRef.setInput('breakdown', {
       ...breakdown,
       challenges: [
@@ -437,6 +441,16 @@ describe('CohortGradeBreakdownComponent', () => {
       ],
     });
     fixture.detectChanges();
+  };
+
+  it('does not offer the manual correction to a session its route would turn away', () => {
+    renderPendingCorrection(false);
+
+    expect(host().querySelector('.attempt a')).toBeNull();
+  });
+
+  it('offers manual correction link for theoretical attempts awaiting teacher correction', () => {
+    renderPendingCorrection(true);
     const link = host().querySelector<HTMLAnchorElement>('.attempt a');
     expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades/corrections');
     expect(text(link)).toBe('Corregir entrega');
@@ -460,3 +474,6 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(host())).not.toContain('Ver telemetría');
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

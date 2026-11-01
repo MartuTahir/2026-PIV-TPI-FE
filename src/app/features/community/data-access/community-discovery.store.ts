@@ -46,6 +46,14 @@ export class CommunityDiscoveryStore {
     this.mostRatedResource.update(apply);
   }
 
+  /** Drops a post (just deleted) from both sections. */
+  removePost(postId: string): void {
+    const apply = (page: FeedPage | undefined): FeedPage | undefined =>
+      page ? { ...page, items: page.items.filter(p => p.id !== postId) } : page;
+    this.newsResource.update(apply);
+    this.mostRatedResource.update(apply);
+  }
+
   reloadAll(): void {
     this.newsResource.reload();
     this.mostRatedResource.reload();
@@ -65,7 +73,7 @@ export class CommunityDiscoveryStore {
     const cohortId = this.community.currentCohortId();
     if (!cohortId || !this.feed.isDiscovery()) return undefined;
     // No forum selected is the «All forums» view: the sections cover the whole community.
-    const forumId = this.community.selectedForum()?.id;
+    const forumId = this.community.selectedForumKey() ?? undefined;
     return { cohortId, tab, size: SECTION_SIZE, forumId };
   }
 
