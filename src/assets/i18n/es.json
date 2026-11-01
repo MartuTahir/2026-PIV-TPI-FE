@@ -14795,6 +14795,7 @@
   "invitation": {
     "page": {
       "title": "Te invitaron a un curso",
+      "errorTitle": "No pudimos abrir tu invitación",
       "invitationFor": "Invitación para {{ email }}",
       "otherSession": {
         "prefix": "Estás logueado como",
