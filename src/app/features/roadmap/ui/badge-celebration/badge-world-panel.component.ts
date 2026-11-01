@@ -23,10 +23,12 @@ import type { Biome } from '../../data-access/roadmap/biomes';
 import { BadgeWorldStageComponent } from './badge-world-stage.component';
 
 /**
- * The celebration of the 3D roadmap: a card like the ones of a board game, in the colours of the
- * biome of the badge's unit, with the badge standing on a hexagon tile. It is its own dialog (the
- * kit's modal cannot take the colours of the biome), so it keeps focus inside and closes with
- * Escape and on the backdrop; its buttons and close icon are the kit's.
+ * The celebration of the 3D roadmap: a card in the colours of the biome of the badge's unit, with
+ * the medal in rays of light. It is its own dialog (the kit's modal cannot take the colours of the
+ * biome), so it keeps focus inside and closes with Escape and on the backdrop; its buttons are the
+ * kit's, with the tone of the biome.
+ *
+ * TODO(ui-kit#340): replace with GenericModal once it can take a tone from its caller.
  */
 @Component({
   selector: 'app-badge-world-panel',

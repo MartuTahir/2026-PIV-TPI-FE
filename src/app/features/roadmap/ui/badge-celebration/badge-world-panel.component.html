@@ -1,3 +1,4 @@
+<!-- ui-kit#340: own dialog until GenericModal can take the colours of the biome -->
 @let title =
   badges().length === 1
     ? ('badges.celebration.titleOne' | t)
@@ -10,7 +11,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="badge-world-title"
-      aria-describedby="badge-world-how"
+      [attr.aria-describedby]="badge.description ? 'badge-world-how' : null"
       tabindex="-1"
       cdkTrapFocus
       [cdkTrapFocusAutoCapture]="true"

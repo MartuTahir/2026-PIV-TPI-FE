@@ -4002,7 +4002,6 @@
     "celebration": {
       "titleOne": "¡Ganaste una insignia!",
       "titleMany": "¡Ganaste {{ n }} insignias!",
-      "eyebrow": "Logro desbloqueado",
       "view": "Ver mis insignias",
       "close": "Cerrar",
       "saved": "Ya está en Mis insignias",

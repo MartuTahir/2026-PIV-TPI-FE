@@ -1,3 +1,4 @@
+/* ui-kit#340: own look until GenericModal can take the colours of the biome */
 :host {
   display: contents;
 }
@@ -102,7 +103,9 @@
 }
 
 .title:focus-visible {
-  outline: none;
+  border-radius: 0.4rem;
+  outline: 2px solid color-mix(in srgb, var(--accent-gold-fill) 20%, black);
+  outline-offset: 3px;
 }
 
 /* Name and reason, on a darker plate inside the card. */

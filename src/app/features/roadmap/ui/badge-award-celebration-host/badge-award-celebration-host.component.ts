@@ -57,6 +57,7 @@ import { HttpRoadmapAdapter } from '../../data-access/roadmap-http/http-roadmap.
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { withSubsections, type Section } from '../../data-access/roadmap/roadmap.models';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
 import { BadgeCelebrationComponent } from '../badge-celebration/badge-celebration.component';
@@ -123,6 +124,7 @@ export class BadgeAwardCelebrationHostComponent {
   private readonly badgesData = inject(BadgesDataPort);
   private readonly roadmapData = inject(RoadmapDataPort);
   private readonly auth = inject(AuthService);
+  private readonly roles = inject(RoadmapRoleService);
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
   private readonly uiTheme = inject(UiThemeService);
@@ -136,8 +138,11 @@ export class BadgeAwardCelebrationHostComponent {
   private lastCheck = 0;
   /** When this session began: a badge awarded after it is new, with or without browser history. */
   private readonly sessionStart = Date.now();
-  /** Badges already celebrated in this session, for a browser that cannot remember them. */
-  private readonly announced = new Set<string>();
+  /**
+   * Badges already celebrated in this session, by course, for a browser that cannot remember
+   * them. A system badge has the same id in every course and is earned once in each.
+   */
+  private readonly announced = new Map<string, Set<string>>();
   /** The last 3D roadmap screen the student was in, to take them back there. */
   private worldUrl: string | null = viewOf(this.router.url) === 'world' ? this.router.url : null;
   /** Celebrations waiting, one per course; the first is the one on screen. */
@@ -208,6 +213,7 @@ export class BadgeAwardCelebrationHostComponent {
   private celebrate(courseId: string, badgeIds: readonly string[]): void {
     const studentId = this.auth.currentUser()?.id;
     if (!studentId) return;
+    const announced = this.announcedIn(courseId);
     // The node name comes from the course roadmap, which this screen outside the roadmap lacks.
     forkJoin({
       result: this.badgesData.getStudentBadges(courseId, studentId),
@@ -222,13 +228,16 @@ export class BadgeAwardCelebrationHostComponent {
           badge =>
             badgeIds.includes(badge.badgeId) &&
             !this.wasSeen(courseId, studentId, badge.badgeId) &&
-            !this.announced.has(badge.badgeId),
+            !announced.has(badge.badgeId),
         );
         if (!fresh.length) return;
-        fresh.forEach(badge => {
-          this.announced.add(badge.badgeId);
-          this.remember(courseId, studentId, badge.badgeId);
-        });
+        fresh.forEach(badge => announced.add(badge.badgeId));
+        this.remember(
+          courseId,
+          studentId,
+          fresh.map(badge => badge.badgeId),
+          result.earned,
+        );
         // The answer belongs to the course it was asked for, whichever one is open by now.
         this.queue.update(queue => enqueueCelebration(queue, courseId, fresh, nodes));
       });
@@ -237,7 +246,7 @@ export class BadgeAwardCelebrationHostComponent {
   private watchChallengeBadges(): void {
     const courseId = this.announcer.activeCourseId();
     const studentId = this.auth.currentUser()?.id;
-    if (!courseId || !studentId) return;
+    if (!courseId || !studentId || !this.isStudent()) return;
     this.challengeWatch?.unsubscribe();
     this.challengeWatch = timer(0, WATCH_INTERVAL_MS)
       .pipe(
@@ -266,7 +275,7 @@ export class BadgeAwardCelebrationHostComponent {
   ): boolean {
     const seen = new Set([
       ...(readSeen(this.storage(), seenKey(courseId, studentId)) ?? []),
-      ...this.announced,
+      ...this.announcedIn(courseId),
     ]);
     const fresh = earnedSince(earned, seen, this.sessionStart - CLOCK_SKEW_MS);
     if (!fresh.length) return false;
@@ -284,7 +293,8 @@ export class BadgeAwardCelebrationHostComponent {
   private checkOnNavigation(): void {
     const courseId = this.announcer.activeCourseId();
     const studentId = this.auth.currentUser()?.id;
-    if (!courseId || !studentId || (this.challengeWatch && !this.challengeWatch.closed)) return;
+    if (!courseId || !studentId || !this.isStudent()) return;
+    if (this.challengeWatch && !this.challengeWatch.closed) return;
     const now = Date.now();
     if (now - this.lastCheck < CHECK_EVERY_MS) return;
     this.lastCheck = now;
@@ -311,12 +321,36 @@ export class BadgeAwardCelebrationHostComponent {
     return readSeen(storage, seenKey(courseId, studentId))?.has(badgeId) ?? false;
   }
 
-  private remember(courseId: string, studentId: string, badgeId: string): void {
+  /**
+   * Remembers the badges celebrated. A student with no history in this browser has no earlier
+   * reading to compare with, so everything already earned is remembered too: «Mis insignias» tells
+   * the new ones from the old by this list, and the old ones must not all show up as new.
+   */
+  private remember(
+    courseId: string,
+    studentId: string,
+    badgeIds: readonly string[],
+    earned: readonly StudentBadge[],
+  ): void {
     const storage = this.storage();
     if (!storage) return;
     const key = seenKey(courseId, studentId);
-    const seen = readSeen(storage, key) ?? new Set<string>();
-    writeSeen(storage, key, [...seen, badgeId]);
+    const seen = readSeen(storage, key) ?? new Set(earned.map(badge => badge.badgeId));
+    writeSeen(storage, key, [...seen, ...badgeIds]);
+  }
+
+  private announcedIn(courseId: string): Set<string> {
+    let announced = this.announced.get(courseId);
+    if (!announced) {
+      announced = new Set<string>();
+      this.announced.set(courseId, announced);
+    }
+    return announced;
+  }
+
+  /** A teacher is not a student of the course: the badges of the student are not theirs to ask. */
+  private isStudent(): boolean {
+    return this.roles.role() === 'STUDENT';
   }
 
   /** Closing takes the celebration on screen off the queue; the next course's, if any, follows. */

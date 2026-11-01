@@ -1,5 +1,8 @@
 import type { Biome } from '../roadmap/biomes';
 
+// TODO(ui-kit#340): the palettes below are literal colours, kept here until GenericModal takes a
+// tone from its caller; then the celebration moves to it and this file goes away.
+
 /** The look of the stage a badge is celebrated on, as CSS custom properties. */
 export type BiomeStyle = Readonly<Record<string, string>>;
 

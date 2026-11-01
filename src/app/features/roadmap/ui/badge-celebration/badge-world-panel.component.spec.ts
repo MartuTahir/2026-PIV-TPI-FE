@@ -47,6 +47,19 @@ describe('BadgeWorldPanelComponent', () => {
     expect(el.querySelector('.nav')).toBeNull();
   });
 
+  it('describes the dialog with the reason only when the badge has one', () => {
+    const withReason = show([badge('b-1', 'Primera')]);
+    expect(withReason.querySelector('.card')?.getAttribute('aria-describedby')).toBe(
+      'badge-world-how',
+    );
+    expect(withReason.querySelector('#badge-world-how')).not.toBeNull();
+
+    fixture.componentRef.setInput('badges', [{ ...badge('b-2', 'Segunda'), description: '' }]);
+    fixture.detectChanges();
+
+    expect(withReason.querySelector('.card')?.hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('takes the colours of the card from the biome of the badge', () => {
     const el = show([badge('b-1', 'Primera')], { 'b-1': 'Snow' });
 

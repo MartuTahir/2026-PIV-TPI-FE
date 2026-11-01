@@ -4002,7 +4002,6 @@
     "celebration": {
       "titleOne": "You earned a badge!",
       "titleMany": "You earned {{ n }} badges!",
-      "eyebrow": "Achievement unlocked",
       "view": "See my badges",
       "close": "Close",
       "saved": "It is already in My badges",

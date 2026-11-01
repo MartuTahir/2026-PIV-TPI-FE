@@ -588,14 +588,10 @@ export class BadgesCatalogPageComponent {
   private readonly router = inject(Router);
 
   /** Where the student came from, when the celebration sent them here (only a local path). */
-  private readonly returnUrl = this.route.queryParamMap
-    ? toSignal(
-        this.route.queryParamMap.pipe(map(params => safeReturnUrl(params.get('returnUrl')))),
-        {
-          initialValue: safeReturnUrl(this.route.snapshot?.queryParamMap?.get('returnUrl') ?? null),
-        },
-      )
-    : signal<string | null>(null);
+  private readonly returnUrl = toSignal(
+    this.route.queryParamMap.pipe(map(params => safeReturnUrl(params.get('returnUrl')))),
+    { initialValue: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')) },
+  );
 
   /** The place the student goes back to from «Mis insignias»: where they came from, or the course. */
   protected readonly courseLink = computed(() => {

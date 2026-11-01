@@ -4005,7 +4005,6 @@
     "celebration": {
       "titleOne": "Você ganhou uma insígnia!",
       "titleMany": "Você ganhou {{ n }} insígnias!",
-      "eyebrow": "Conquista desbloqueada",
       "view": "Ver minhas insígnias",
       "close": "Fechar",
       "saved": "Já está em Minhas insígnias",
