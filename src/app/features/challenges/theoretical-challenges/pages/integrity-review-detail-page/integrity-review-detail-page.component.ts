@@ -258,7 +258,13 @@ const isQuiet = (view: QuestionView): boolean =>
                                   <p class="flag-evidence">{{ 'integrity.noEvidence' | t }}</p>
                                 }
                               </div>
-                              @if (item.resolvable && canResolve()) {
+                              <!-- An alert the contact said is already resolved no longer offers its decision. -->
+                              @if (
+                                item.resolvable &&
+                                canResolve() &&
+                                contactStateOf(item.flag.flagId).errorKey !==
+                                  'integrityContactUi.resolved'
+                              ) {
                                 <app-integrity-flag-actions
                                   class="flag-actions"
                                   [flag]="item.flag"
