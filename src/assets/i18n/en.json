@@ -8659,6 +8659,7 @@
         "criterionWeight": "{{ name }} · {{ weight }}%",
         "use": "Use",
         "useNamed": "Use “{{ name }}”",
+        "alreadyAdded": "Already in this question",
         "noun": "results",
         "replaceTitle": "Replace the criteria?",
         "replaceMessage": "The rubric “{{ name }}” replaces the {{ count }} criteria and the general instruction of this question.",

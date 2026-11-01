@@ -8695,6 +8695,7 @@
         "criterionWeight": "{{ name }} · {{ weight }}%",
         "use": "Usar",
         "useNamed": "Usar “{{ name }}”",
+        "alreadyAdded": "Já está nesta pergunta",
         "noun": "resultados",
         "replaceTitle": "Substituir os critérios?",
         "replaceMessage": "A rubrica “{{ name }}” substitui os {{ count }} critérios e a instrução geral desta pergunta.",

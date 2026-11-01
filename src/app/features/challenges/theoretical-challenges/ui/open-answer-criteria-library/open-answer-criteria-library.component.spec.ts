@@ -204,6 +204,18 @@ describe('OpenAnswerCriteriaLibraryComponent (D24 T-R4)', () => {
     expect(host(fixture).textContent).toContain('De la biblioteca · v1');
   });
 
+  it('does not add a saved criterion the question already has, in any version', () => {
+    const fixture = render([
+      { ...row('claridad', 100), savedCriterionRef: { id: 'sc-9', version: 3 } },
+    ]);
+
+    picker(fixture).pickedCriterion.emit(SAVED);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.criteria()).toHaveLength(1);
+    expect(picker(fixture).takenIds()).toEqual(['sc-9']);
+  });
+
   it('saves one row as a new criterion of the library, and the row points to it', () => {
     library['createCriterion'].mockReturnValue(of({ ...SAVED, key: 'concepto', name: 'concepto' }));
     const fixture = render([row('concepto', 100)]);

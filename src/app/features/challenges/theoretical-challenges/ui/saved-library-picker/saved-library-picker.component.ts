@@ -78,6 +78,8 @@ export class SavedLibraryPickerComponent {
   readonly kind = input.required<SavedLibraryKind>();
   /** The course whose library it searches. */
   readonly cohortId = input.required<string>();
+  /** Saved criteria the question already has: they show but cannot be picked again. */
+  readonly takenIds = input<readonly string[]>([]);
 
   /** A loose criterion was picked. */
   readonly pickedCriterion = output<SavedCriterion>();
@@ -147,7 +149,15 @@ export class SavedLibraryPickerComponent {
     }, SEARCH_DELAY_MS);
   }
 
+  /** Whether a loose criterion is already in the question (any version of it). */
+  protected taken(entry: LibraryEntry): boolean {
+    return !isRubric(entry) && this.takenIds().includes(entry.id);
+  }
+
   protected pick(entry: LibraryEntry): void {
+    if (this.taken(entry)) {
+      return;
+    }
     if (isRubric(entry)) {
       this.pickedRubric.emit(entry);
     } else {

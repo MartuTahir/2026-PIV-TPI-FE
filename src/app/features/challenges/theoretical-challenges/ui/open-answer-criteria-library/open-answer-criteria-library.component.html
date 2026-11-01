@@ -62,6 +62,7 @@
     [(open)]="pickerOpen"
     [kind]="pickerKind()"
     [cohortId]="cohortId() ?? ''"
+    [takenIds]="takenIds()"
     (pickedRubric)="pickRubric($event)"
     (pickedCriterion)="pickCriterion($event)"
   />

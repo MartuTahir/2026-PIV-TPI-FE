@@ -152,6 +152,21 @@ describe('SavedLibraryPickerComponent (D24 T-R4)', () => {
     expect(searchCriteria).toHaveBeenLastCalledWith('course-1', { q: 'pila', page: 0, size: 10 });
   });
 
+  it('shows a criterion the question already has, but does not let it be picked again', async () => {
+    const fixture = TestBed.createComponent(SavedLibraryPickerComponent);
+    fixture.componentRef.setInput('kind', 'criterion');
+    fixture.componentRef.setInput('cohortId', 'course-1');
+    fixture.componentRef.setInput('takenIds', ['sc-1']);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Concepto');
+    expect(text(fixture)).toContain('Ya está en esta pregunta');
+    expect(useButton(fixture, 'Concepto')).toBeNull();
+  });
+
   it('says when the library has nothing to show', async () => {
     searchRubrics.mockReturnValue(of(page([])));
     const fixture = await render('rubric');

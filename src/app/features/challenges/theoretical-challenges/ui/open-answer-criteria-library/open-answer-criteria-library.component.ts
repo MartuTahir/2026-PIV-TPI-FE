@@ -120,6 +120,10 @@ export class OpenAnswerCriteriaLibraryComponent {
   /** Only a question of a course has a library to use. */
   protected readonly available = computed(() => this.cohortId() !== undefined);
   protected readonly full = computed(() => this.criteria().length >= MAX_CRITERIA);
+  /** The saved criteria the question already has, so the same one is not added twice. */
+  protected readonly takenIds = computed(() =>
+    this.criteria().flatMap(each => (each.savedCriterionRef ? [each.savedCriterionRef.id] : [])),
+  );
 
   protected readonly pickerOpen = signal(false);
   protected readonly pickerKind = signal<SavedLibraryKind>('rubric');
@@ -175,6 +179,9 @@ export class OpenAnswerCriteriaLibraryComponent {
 
   /** A loose criterion was picked: a new row with what is left of the weight. */
   protected pickCriterion(saved: SavedCriterion): void {
+    if (this.takenIds().includes(saved.id)) {
+      return;
+    }
     const row = loadCriterion(saved, this.criteria());
     const editor = this.editor();
     if (editor) {

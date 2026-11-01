@@ -67,16 +67,20 @@
                 </ul>
               }
             </div>
-            <button
-              genericButton
-              variant="secondary"
-              size="sm"
-              type="button"
-              [attr.aria-label]="'theoretical.rubric.library.useNamed' | t: { name: entry.name }"
-              (click)="pick(entry)"
-            >
-              {{ 'theoretical.rubric.library.use' | t }}
-            </button>
+            @if (taken(entry)) {
+              <span class="result-taken">{{ 'theoretical.rubric.library.alreadyAdded' | t }}</span>
+            } @else {
+              <button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                [attr.aria-label]="'theoretical.rubric.library.useNamed' | t: { name: entry.name }"
+                (click)="pick(entry)"
+              >
+                {{ 'theoretical.rubric.library.use' | t }}
+              </button>
+            }
           </li>
         }
       </ul>

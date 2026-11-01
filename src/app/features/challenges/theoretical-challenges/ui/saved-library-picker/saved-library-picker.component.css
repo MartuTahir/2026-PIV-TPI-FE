@@ -56,3 +56,9 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* An already added criterion: plain text instead of the action, so it does not rely on a disabled look. */
+.result-taken {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
