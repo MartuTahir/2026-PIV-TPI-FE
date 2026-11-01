@@ -12798,8 +12798,8 @@
         },
         "filters": {
           "label": "Audit filters",
-          "searchLabel": "Search by parameter key",
-          "searchPlaceholder": "Exact key, e.g. PAR-13",
+          "searchLabel": "Search the audit",
+          "searchPlaceholder": "Key, name or author, e.g. PAR-13",
           "eventType": "Event type",
           "allEvents": "All events",
           "selectedOne": "1 selected",

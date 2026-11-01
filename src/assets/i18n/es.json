@@ -12798,8 +12798,8 @@
         },
         "filters": {
           "label": "Filtros de la auditoría",
-          "searchLabel": "Buscar por clave de parámetro",
-          "searchPlaceholder": "Clave exacta, p. ej. PAR-13",
+          "searchLabel": "Buscar en la auditoría",
+          "searchPlaceholder": "Clave, nombre o responsable, p. ej. PAR-13",
           "eventType": "Tipo de evento",
           "allEvents": "Todos los eventos",
           "selectedOne": "1 seleccionado",
