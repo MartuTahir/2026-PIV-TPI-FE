@@ -66,6 +66,12 @@ import {
   sanitizeHtmlPage,
 } from '../../../courses/data-access/html-page';
 import type { ContentPreview } from '../../../courses/data-access/content-preview';
+import {
+  canonicalYouTubeWatchUrl,
+  parseYouTubeUrl,
+  resolveExternalContent,
+  type YouTubeLinkNotice,
+} from '../../../courses/data-access/youtube-url';
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
@@ -620,6 +626,7 @@ export class EntityEditorDialogComponent implements OnInit {
   private readonly replacingResource = signal<PublishedResource | null>(null);
   readonly externalResourceType = signal<ExternalResourceType>('LINK');
   readonly externalUrl = signal('');
+  readonly externalUrlNotice = signal<YouTubeLinkNotice | null>(null);
   readonly externalError = signal('');
   readonly htmlEditorOpen = signal(false);
   readonly richContentFormat = signal<RichContentFormat>('html');
@@ -1391,6 +1398,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (value === 'link' || value === 'video') {
       this.externalResourceType.set(value === 'link' ? 'LINK' : 'VIDEO_EXTERNAL');
       this.externalUrl.set('');
+      this.externalUrlNotice.set(null);
       this.externalError.set('');
       this.externalModalOpen.set(true);
     }
@@ -1432,9 +1440,10 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.url().trim()) {
       this.editingResource.set(resource);
       this.externalResourceType.set('LINK');
-      this.externalUrl.set(this.url().trim());
       this.externalError.set('');
+      this.externalUrlNotice.set(null);
       this.externalModalOpen.set(true);
+      this.onExternalUrlChange(this.url().trim());
       return;
     }
     this.openHtmlEditor(this.richContentFormat());
@@ -1653,12 +1662,33 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.uploadingResource()) return;
     this.externalModalOpen.set(false);
     this.editingResource.set(null);
+    this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
 
   onExternalModalOpenChange(open: boolean): void {
     if (open) this.externalModalOpen.set(true);
     else this.closeExternalModal();
+  }
+
+  /** Reads a pasted address: a YouTube video switches the type, a YouTube page is warned about. */
+  onExternalUrlChange(value: string): void {
+    this.externalUrl.set(value);
+    this.externalError.set('');
+    this.syncExternalUrlNotice();
+  }
+
+  youtubeNoticeTitle(notice: YouTubeLinkNotice): string {
+    return notice.kind === 'switched'
+      ? 'courses.content.youtube.switchedTitle'
+      : 'courses.content.youtube.notAVideoTitle';
+  }
+
+  youtubeNoticeBody(notice: YouTubeLinkNotice): string {
+    if (notice.kind === 'not-a-video') return 'courses.content.youtube.notAVideoBody';
+    return notice.normalized
+      ? 'courses.content.youtube.switchedAdjustedBody'
+      : 'courses.content.youtube.switchedBody';
   }
 
   submitExternalResource(): void {
@@ -1669,7 +1699,15 @@ export class EntityEditorDialogComponent implements OnInit {
         this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
         return;
       }
-      this.url.set(edited);
+      const parsed = parseYouTubeUrl(edited);
+      if (parsed.kind === 'youtube-not-a-video') {
+        this.externalUrlNotice.set({ kind: 'not-a-video' });
+        this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
+        return;
+      }
+      this.url.set(
+        parsed.kind === 'video' && parsed.noCookieHost ? canonicalYouTubeWatchUrl(parsed) : edited,
+      );
       this.externalError.set('');
       this.closeExternalModal();
       return;
@@ -1684,11 +1722,19 @@ export class EntityEditorDialogComponent implements OnInit {
       this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
       return;
     }
+    const resolution = resolveExternalContent(this.externalResourceType(), url);
+    if (resolution.kind === 'blocked') {
+      this.externalUrlNotice.set({ kind: 'not-a-video' });
+      this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
+      return;
+    }
+    this.externalResourceType.set(resolution.type);
+    this.externalUrl.set(resolution.url);
 
     this.uploadingResource.set(true);
     this.externalError.set('');
     service
-      .publish(cohortId, { type: this.externalResourceType(), title, url }, sectionId)
+      .publish(cohortId, { type: resolution.type, title, url: resolution.url }, sectionId)
       .pipe(finalize(() => this.uploadingResource.set(false)))
       .subscribe({
         next: content => {
@@ -1702,6 +1748,35 @@ export class EntityEditorDialogComponent implements OnInit {
         },
         error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
       });
+  }
+
+  /**
+   * Keeps the notice, the modal title and the visible source card in sync with the pasted
+   * address: a YouTube video switches a link to an external video, a YouTube page that is not a
+   * video warns and blocks the submit.
+   */
+  private syncExternalUrlNotice(): void {
+    const parsed = parseYouTubeUrl(this.externalUrl());
+    if (parsed.kind === 'youtube-not-a-video') {
+      this.externalUrlNotice.set({ kind: 'not-a-video' });
+      return;
+    }
+    if (parsed.kind === 'not-youtube') {
+      this.externalUrlNotice.set(null);
+      return;
+    }
+    const wasLink = this.externalResourceType() === 'LINK';
+    if (wasLink) {
+      this.externalResourceType.set('VIDEO_EXTERNAL');
+      // The source card is the visible half of the type: keep it on «Video externo».
+      if (this.materialSource() !== undefined) this.materialSource.set('video');
+    }
+    if (parsed.noCookieHost) this.externalUrl.set(canonicalYouTubeWatchUrl(parsed));
+    if (wasLink) {
+      this.externalUrlNotice.set({ kind: 'switched', normalized: parsed.noCookieHost });
+    } else {
+      this.externalUrlNotice.update(current => (current?.kind === 'switched' ? current : null));
+    }
   }
 
   private isValidExternalUrl(value: string): boolean {

@@ -17149,6 +17149,13 @@
         "VIDEO_EXTERNAL": "Video externo",
         "GITHUB_REPO": "Repositorio de GitHub"
       },
+      "youtube": {
+        "switchedTitle": "Detectamos un enlace de YouTube",
+        "switchedBody": "Lo publicamos como Video externo para que el tutor pueda leer la transcripción. El título y el enlace no cambian.",
+        "switchedAdjustedBody": "Lo publicamos como Video externo para que el tutor pueda leer la transcripción. El título no cambia y reescribimos el enlace al formato youtube.com/watch para que el tutor pueda procesarlo.",
+        "notAVideoTitle": "Ese enlace de YouTube no es un video",
+        "notAVideoBody": "Pegá el enlace de un video (youtube.com/watch?v=…, youtu.be/… o un Short). La página principal, un canal o una lista no se pueden indexar."
+      },
       "errors": {
         "emptyFile": "El archivo está vacío.",
         "fileType": "Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) o imágenes (PNG, JPG, WEBP).",
@@ -17306,6 +17313,8 @@
       "urlLabel": "Dirección web",
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
+      "videoTypeOption": "Video externo (YouTube)",
+      "videoTypeHint": "Enlace de YouTube con vista previa y transcripción.",
       "chooseFile": "Elegir archivo",
       "dropOrSelect": "Arrastrá y soltá un archivo aquí, o",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG o WEBP. Máximo 20 MB.",
@@ -22672,9 +22681,9 @@
     "materialSourceNew": "Archivo",
     "materialSourceNewHint": "PDF, presentación, documento o imagen que se sube al curso.",
     "materialSourceLink": "Enlace",
-    "materialSourceLinkHint": "Una página web que el alumno abre en otra pestaña.",
+    "materialSourceLinkHint": "Una página web (que no sea de YouTube) que el alumno abre en otra pestaña.",
     "materialSourceVideo": "Video externo",
-    "materialSourceVideoHint": "Video externo con vista previa.",
+    "materialSourceVideoHint": "Enlace de YouTube con vista previa y transcripción.",
     "singleResourceLimitTitle": "Ya hay contenido vinculado",
     "singleResourceLimit": "Cada contenido teórico admite un solo archivo o recurso. Eliminá el actual antes de agregar otro.",
     "externalResourceSubtitle": "El recurso se publicará en esta sección.",

@@ -30,6 +30,12 @@ import {
   validateContentFile,
 } from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
+import {
+  canonicalYouTubeWatchUrl,
+  parseYouTubeUrl,
+  resolveExternalContent,
+  type YouTubeLinkNotice,
+} from '../../data-access/youtube-url';
 
 export interface ExternalContentFormValue {
   type: 'LINK' | 'VIDEO_EXTERNAL';
@@ -99,6 +105,9 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
             [value]="selectedType()"
             (valueChange)="setSelectedType($event)"
           />
+          @if (selectedType() === 'VIDEO_EXTERNAL') {
+            <p class="hint">{{ 'courses.resourcesEditor.videoTypeHint' | t }}</p>
+          }
           @if (selectedType() === 'FILE') {
             <div
               class="dropzone"
@@ -158,8 +167,16 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
               type="url"
               placeholder="https://..."
               [value]="externalUrl()"
-              (valueChange)="externalUrl.set($event)"
+              (valueChange)="onExternalUrlChange($event)"
             />
+            @if (youtubeNotice(); as notice) {
+              <generic-callout
+                [tone]="notice.kind === 'switched' ? 'info' : 'warning'"
+                [title]="youtubeNoticeTitle(notice) | t"
+              >
+                <p>{{ youtubeNoticeBody(notice) | t }}</p>
+              </generic-callout>
+            }
             <generic-button variant="primary" (click)="submitExternal()">
               {{ 'courses.resourcesEditor.publishResource' | t }}
             </generic-button>
@@ -374,12 +391,17 @@ export class SectionResourcesEditorComponent {
   readonly selectedType = signal<ResourceKind>('FILE');
   readonly title = signal('');
   readonly externalUrl = signal('');
+  readonly youtubeNotice = signal<YouTubeLinkNotice | null>(null);
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       ...(['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO'] as const).map(value => ({
         value,
-        label: this.i18n.t(contentTypeLabel(value)),
+        label: this.i18n.t(
+          value === 'VIDEO_EXTERNAL'
+            ? 'courses.resourcesEditor.videoTypeOption'
+            : contentTypeLabel(value),
+        ),
       })),
       ...(this.allowHtmlPage()
         ? [{ value: 'HTML_PAGE', label: this.i18n.t('courses.resourcesEditor.htmlType') }]
@@ -392,7 +414,28 @@ export class SectionResourcesEditorComponent {
     if (kind) {
       this.selectedType.set(kind);
       this.validationError.set('');
+      this.syncYouTubeNotice();
     }
+  }
+
+  /** Reads a pasted address: a YouTube video switches the type, a YouTube page is warned about. */
+  onExternalUrlChange(value: string): void {
+    this.externalUrl.set(value);
+    this.validationError.set('');
+    this.syncYouTubeNotice();
+  }
+
+  youtubeNoticeTitle(notice: YouTubeLinkNotice): string {
+    return notice.kind === 'switched'
+      ? 'courses.content.youtube.switchedTitle'
+      : 'courses.content.youtube.notAVideoTitle';
+  }
+
+  youtubeNoticeBody(notice: YouTubeLinkNotice): string {
+    if (notice.kind === 'not-a-video') return 'courses.content.youtube.notAVideoBody';
+    return notice.normalized
+      ? 'courses.content.youtube.switchedAdjustedBody'
+      : 'courses.content.youtube.switchedBody';
   }
 
   /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
@@ -466,12 +509,54 @@ export class SectionResourcesEditorComponent {
 
   submitExternal(): void {
     const type = this.selectedType();
-    if (type === 'FILE' || type === 'HTML_PAGE' || type === 'GITHUB_REPO') return;
+    if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') return;
+    const resolution = resolveExternalContent(type, this.externalUrl());
+    if (resolution.kind === 'blocked') {
+      this.youtubeNotice.set({ kind: 'not-a-video' });
+      return;
+    }
+    this.selectedType.set(resolution.type);
+    this.externalUrl.set(resolution.url);
     this.externalSubmitted.emit({
-      type,
+      type: resolution.type,
       title: this.title().trim(),
-      externalUrl: this.externalUrl().trim(),
+      externalUrl: resolution.url,
     });
+  }
+
+  /**
+   * Keeps the notice in sync with the address: a YouTube video switches a link to an external
+   * video, a YouTube page that is not a video warns once and blocks the submit.
+   */
+  private syncYouTubeNotice(): void {
+    const type = this.selectedType();
+    if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') {
+      this.youtubeNotice.set(null);
+      return;
+    }
+    const url = this.externalUrl();
+    const parsed = parseYouTubeUrl(url);
+    if (parsed.kind === 'youtube-not-a-video') {
+      this.youtubeNotice.set({ kind: 'not-a-video' });
+      return;
+    }
+    if (parsed.kind === 'not-youtube') {
+      this.youtubeNotice.set(null);
+      return;
+    }
+    if (type === 'LINK') {
+      const resolution = resolveExternalContent(type, url);
+      if (resolution.kind === 'ok') {
+        this.selectedType.set(resolution.type);
+        this.externalUrl.set(resolution.url);
+      }
+      this.youtubeNotice.set({ kind: 'switched', normalized: parsed.noCookieHost });
+      return;
+    }
+    if (parsed.noCookieHost) {
+      this.externalUrl.set(canonicalYouTubeWatchUrl(parsed));
+    }
+    this.youtubeNotice.update(current => (current?.kind === 'switched' ? current : null));
   }
 
   /** i18n key of the label of a content type. */

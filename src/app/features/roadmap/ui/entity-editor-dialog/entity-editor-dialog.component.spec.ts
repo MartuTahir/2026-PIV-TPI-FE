@@ -325,6 +325,10 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'Video externo',
       'Texto o Markdown',
     ]);
+    const linkOption = component.materialSourceOptions().find(option => option.value === 'link');
+    const videoOption = component.materialSourceOptions().find(option => option.value === 'video');
+    expect(linkOption?.description).toContain('que no sea de YouTube');
+    expect(videoOption?.description).toContain('Enlace de YouTube');
     const picker = (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards');
     expect(picker?.textContent).toContain('Archivo');
     expect(picker?.textContent).toContain('Texto o Markdown');
@@ -695,7 +699,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
 
     component.title.set('Video de la clase');
     component.setMaterialSource('video');
-    component.externalUrl.set('https://www.youtube.com/watch?v=abc123');
+    component.externalUrl.set('https://www.youtube.com/watch?v=abc12345678');
     component.submitExternalResource();
 
     const result = saved();
@@ -3118,6 +3122,32 @@ describe('EntityEditorDialogComponent — resources already published for a read
     component.closeUploadModal();
     expect(component.uploadModalOpen()).toBe(false);
   });
+
+  it('warns about a legacy link to the YouTube home and does not save it', async () => {
+    await open('mat-1');
+    component.url.set('https://www.youtube.com');
+
+    component.editResource(component.visibleResources()[0]);
+    expect(component.externalUrlNotice()).toEqual({ kind: 'not-a-video' });
+
+    component.submitExternalResource();
+
+    expect(component.externalError()).toBeTruthy();
+    expect(component.url()).toBe('https://www.youtube.com');
+    expect(component.externalModalOpen()).toBe(true);
+  });
+
+  it('rewrites a legacy youtube-nocookie link to the watch format', async () => {
+    await open('mat-1');
+    component.url.set('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    publishContent.mockClear();
+
+    component.editResource(component.visibleResources()[0]);
+    component.submitExternalResource();
+
+    expect(component.url()).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(publishContent).not.toHaveBeenCalled();
+  });
 });
 
 describe('EntityEditorDialogComponent — challenge created notice', () => {
@@ -3210,5 +3240,114 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     const fixture = await open(true);
 
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
+  });
+});
+
+describe('EntityEditorDialogComponent — YouTube links in the reading editor', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function open(): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    component.title.set('Lectura de prueba');
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    publishContent.mockClear();
+    publishHtml.mockClear();
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: CourseContentService, useValue: { publish: publishContent } },
+        { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
+      ],
+    });
+  });
+
+  it('switches a YouTube video link to an external video and publishes it', async () => {
+    await open();
+    component.setMaterialSource('link');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    fixture.detectChanges();
+
+    expect(component.externalResourceType()).toBe('VIDEO_EXTERNAL');
+    expect(component.materialSource()).toBe('video');
+    expect(component.externalUrlNotice()).toEqual({ kind: 'switched', normalized: false });
+    expect(text()).toContain('Detectamos un enlace de YouTube');
+
+    component.submitExternalResource();
+
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      { type: 'VIDEO_EXTERNAL', title: 'Lectura de prueba', url: 'https://youtu.be/dQw4w9WgXcQ' },
+      undefined,
+    );
+  });
+
+  it('blocks a YouTube page that is not a video', async () => {
+    await open();
+    component.setMaterialSource('link');
+    component.onExternalUrlChange('https://www.youtube.com');
+    fixture.detectChanges();
+
+    expect(component.externalResourceType()).toBe('LINK');
+    expect(component.externalUrlNotice()).toEqual({ kind: 'not-a-video' });
+    expect(text()).toContain('Ese enlace de YouTube no es un video');
+
+    component.submitExternalResource();
+
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(component.externalError()).toContain('Pegá el enlace de un video');
+  });
+
+  it('rewrites a youtube-nocookie link before publishing', async () => {
+    await open();
+    component.setMaterialSource('link');
+    component.onExternalUrlChange('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    fixture.detectChanges();
+
+    expect(component.externalUrl()).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(component.externalUrlNotice()).toEqual({ kind: 'switched', normalized: true });
+
+    component.submitExternalResource();
+
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      {
+        type: 'VIDEO_EXTERNAL',
+        title: 'Lectura de prueba',
+        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      },
+      undefined,
+    );
+  });
+
+  it('leaves an external video from another site untouched', async () => {
+    await open();
+    component.setMaterialSource('video');
+    component.onExternalUrlChange('https://web.telegram.org/a/');
+    fixture.detectChanges();
+
+    expect(component.externalUrlNotice()).toBeNull();
+    component.submitExternalResource();
+
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      { type: 'VIDEO_EXTERNAL', title: 'Lectura de prueba', url: 'https://web.telegram.org/a/' },
+      undefined,
+    );
   });
 });
