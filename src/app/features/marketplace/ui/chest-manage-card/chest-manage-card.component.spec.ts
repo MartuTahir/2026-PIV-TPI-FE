@@ -68,6 +68,17 @@ describe('ChestManageCardComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
+  it('draws the chest with the icon the professor picked', () => {
+    const art = (): string => host().querySelector('.chest-art svg')?.innerHTML ?? '';
+    const classic = art();
+
+    fixture.componentRef.setInput('chest', { ...MOCK_CHEST, iconShape: 3, iconVariant: 'azure' });
+    fixture.detectChanges();
+
+    expect(classic).not.toBe('');
+    expect(art()).not.toBe(classic);
+  });
+
   it('renders the chest name and status badge', () => {
     expect(host().textContent).toContain('Cofre Legendario');
     expect(host().textContent).toContain('Publicado');

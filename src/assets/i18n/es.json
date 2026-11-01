@@ -6533,6 +6533,17 @@
       "loadFailed": "No pudimos cargar esta sección."
     },
     "studentAuctions": {
+      "minHintShort": "Mínimo: {{ n }} monedas",
+      "minHintShortOne": "Mínimo: 1 moneda",
+      "bidActiveShort": "Total: {{ total }} monedas",
+      "bidActiveShortOne": "Total: 1 moneda",
+      "listColumns": { "item": "Ítem", "status": "Tu estado" },
+      "minHintOne": "Oferta mínima: 1 moneda",
+      "bidActiveOne": "Total a ofertar: 1 moneda",
+      "raiseActiveOne": "Se descontará 1 moneda adicional",
+      "newBidLabel": "Tu nueva oferta",
+      "decreaseBid": "Disminuir oferta",
+      "increaseBid": "Aumentar oferta",
       "title": "Subastas del curso",
       "subtitle": "Ofertá monedas por ítems exclusivos antes de que cierre el tiempo.",
       "searchLabel": "Buscar subasta o ítem",
@@ -6575,27 +6586,26 @@
       "loadBidsPartialDescription": "Es posible que algunas subastas no muestren tu estado actual.",
       "retry": "Reintentar",
       "headline": {
-        "VISIBLE": "Mejor oferta",
-        "FINAL": "Mejor oferta",
+        "VISIBLE": "Oferta actual",
+        "FINAL": "Oferta actual",
         "BLIND": "Ofertas"
       },
       "hiddenShort": "Oculta",
-      "closesLabel": "Cierra en",
+      "closesLabel": "Finaliza en",
       "closed": "Cerrada",
       "minutesLeft": "Menos de {{ count }} min",
       "hoursLeft": "{{ count }} h",
       "daysLeft": "{{ count }} d",
       "myBid": "Tu oferta",
       "my": {
-        "NONE": "Todavía no ofertaste",
-        "LEADING": "Ganando",
-        "OUTBID": "Superada",
+        "NONE_SHORT": "Sin participar",
+        "NONE": "Todavía no participaste",
+        "LEADING": "Vas ganando",
+        "OUTBID": "Te superaron",
         "SENT": "Oferta enviada"
       },
       "lockedFinal": "Solo pueden ofertar quienes ya hayan participado",
-      "rules": "Base {{ base }} · +{{ inc }} mínimo",
       "finalRule": "Fase final ciega: las ofertas se ocultan hasta el cierre",
-      "blindRule": "Ofertas ocultas hasta el cierre",
       "explain": {
         "VISIBLE": "Gana la oferta más alta. Se ve el monto actual, nunca quién lo ofertó.",
         "BLIND": "No se ve quién va ganando ni cuánto ofertó nadie. Gana la más alta al cierre."
@@ -6605,8 +6615,7 @@
       "raise": "Mejorar oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponibles: {{ n }})",
-      "raiseHint": "Tu oferta: {{ held }} · Total mín.: {{ n }} (+{{ diff }} de tu saldo)",
-      "raiseActive": "Nuevo total: {{ total }} (+{{ extra }} de tu saldo)",
+      "raiseActive": "Se descontarán {{ extra }} monedas adicionales",
       "bidActive": "Total a ofertar: {{ total }} monedas",
       "details": {
         "open": "Ver detalle de la subasta",
@@ -6620,7 +6629,7 @@
         "mySituationTitle": "Tu participación",
         "myBidAmount": "{{ n }} monedas"
       },
-      "minHint": "Mínimo {{ n }} monedas",
+      "minHint": "Oferta mínima: {{ n }} monedas",
       "errorMin": "La oferta mínima permitida es {{ n }}",
       "errorMax": "El monto máximo con tu saldo es {{ n }}",
       "bidPendingTitle": "Oferta enviada",
@@ -7595,6 +7604,16 @@
       }
     },
     "chests": {
+      "iconNote": "Se guarda con el cofre y es el que ven los alumnos en el Mercado.",
+      "iconChangeAria": "Cambiar ícono (actual: {{ shape }}, {{ color }})",
+      "iconShapes": {
+        "classic": "Cofre Clásico",
+        "cheap": "Cofre Barato",
+        "iron": "Cofre de Hierro",
+        "emerald": "Cofre de Esmeralda",
+        "coins": "Cofre de Monedas",
+        "hearts": "Cofre de Vidas"
+      },
       "prizeOffers": {
         "groups": {
           "available": "Se pueden elegir",
@@ -14785,6 +14804,7 @@
   "invitation": {
     "page": {
       "title": "Te invitaron a un curso",
+      "errorTitle": "No pudimos abrir tu invitación",
       "invitationFor": "Invitación para {{ email }}",
       "otherSession": {
         "prefix": "Estás logueado como",

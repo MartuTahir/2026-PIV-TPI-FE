@@ -6569,6 +6569,17 @@
       "loadFailed": "Não foi possível carregar esta seção."
     },
     "studentAuctions": {
+      "minHintShort": "Mínimo: {{ n }} moedas",
+      "minHintShortOne": "Mínimo: 1 moeda",
+      "bidActiveShort": "Total: {{ total }} moedas",
+      "bidActiveShortOne": "Total: 1 moeda",
+      "listColumns": { "item": "Item", "status": "Seu status" },
+      "minHintOne": "Oferta mínima: 1 moeda",
+      "bidActiveOne": "Total do lance: 1 moeda",
+      "raiseActiveOne": "Será descontada 1 moeda adicional",
+      "newBidLabel": "Sua nova oferta",
+      "decreaseBid": "Diminuir oferta",
+      "increaseBid": "Aumentar oferta",
       "title": "Leilões de cursos",
       "subtitle": "Dê lances em moedas por itens exclusivos antes que o tempo acabe.",
       "searchLabel": "Pesquisar leilão ou item",
@@ -6611,27 +6622,26 @@
       "loadBidsPartialDescription": "É possível que alguns leilões não mostrem seu estado atual.",
       "retry": "Tentar novamente",
       "headline": {
-        "VISIBLE": "Melhor oferta",
-        "FINAL": "Melhor oferta",
+        "VISIBLE": "Oferta atual",
+        "FINAL": "Oferta atual",
         "BLIND": "Ofertas"
       },
       "hiddenShort": "Oculto",
-      "closesLabel": "Fecha em",
+      "closesLabel": "Termina em",
       "closed": "Fechado",
       "minutesLeft": "Menos de {{ count }} min",
       "hoursLeft": "{{ count }}h",
       "daysLeft": "{{ count }}d",
       "myBid": "Sua oferta",
       "my": {
-        "NONE": "Você ainda não deu lance",
-        "LEADING": "Vencendo",
-        "OUTBID": "Superado",
+        "NONE_SHORT": "Sem participar",
+        "NONE": "Você ainda não participou",
+        "LEADING": "Você está vencendo",
+        "OUTBID": "Você foi superado",
         "SENT": "Oferta enviada"
       },
       "lockedFinal": "Só quem já participou pode dar lances",
-      "rules": "Base {{ base }} · +{{ inc }} mínimo",
       "finalRule": "Fase final cega: as ofertas ficam ocultas até o fechamento",
-      "blindRule": "Ofertas ocultas até o encerramento",
       "explain": {
         "VISIBLE": "Vence o lance mais alto. Vê-se o valor atual, nunca quem deu o lance.",
         "BLIND": "Não se vê quem está ganhando nem quanto alguém ofertou. Ganha a mais alta no encerramento."
@@ -6641,8 +6651,7 @@
       "raise": "Melhorar a oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponível: {{ n }})",
-      "raiseHint": "Seu lance: {{ held }} · Total mín.: {{ n }} (+{{ diff }} do seu saldo)",
-      "raiseActive": "Novo total: {{ total }} (+{{ extra }} do seu saldo)",
+      "raiseActive": "Serão descontadas {{ extra }} moedas adicionais",
       "bidActive": "Total do lance: {{ total }} moedas",
       "details": {
         "open": "Ver detalhes do leilão",
@@ -6656,7 +6665,7 @@
         "mySituationTitle": "Sua participação",
         "myBidAmount": "{{ n }} moedas"
       },
-      "minHint": "Mínimo de {{ n }} moedas",
+      "minHint": "Oferta mínima: {{ n }} moedas",
       "errorMin": "O lance mínimo permitido é {{ n }}",
       "errorMax": "O valor máximo com seu saldo é {{ n }}",
       "bidPendingTitle": "Oferta enviada",
@@ -7631,6 +7640,16 @@
       }
     },
     "chests": {
+      "iconNote": "Salva-se com o baú e é o que os alunos veem no Mercado.",
+      "iconChangeAria": "Alterar ícone (atual: {{ shape }}, {{ color }})",
+      "iconShapes": {
+        "classic": "Baú Clássico",
+        "cheap": "Baú Barato",
+        "iron": "Baú de Ferro",
+        "emerald": "Baú de Esmeralda",
+        "coins": "Baú de Moedas",
+        "hearts": "Baú de Vidas"
+      },
       "prizeOffers": {
         "groups": {
           "available": "Podem ser escolhidas",
