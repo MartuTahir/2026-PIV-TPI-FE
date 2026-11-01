@@ -128,7 +128,10 @@ export class OpenAnswerCriteriaEditorComponent {
    * @returns the message to show, or an empty string
    */
   protected rowError(index: number, field: CriterionField): string {
-    const fromBack = this.errors()[`${CRITERIA_FIELD}[${index}].${field}`];
+    const row = `${CRITERIA_FIELD}[${index}]`;
+    // The key has no box of its own: it comes from the name, so its problems show there.
+    const fromBack =
+      this.errors()[`${row}.${field}`] || (field === 'name' ? this.errors()[`${row}.key`] : '');
     if (fromBack) {
       return fromBack;
     }

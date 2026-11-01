@@ -5,6 +5,7 @@ import {
   criteriaTextLength,
   criterionKey,
   criterionProblem,
+  weightFitsHundredths,
   weightsAddUp,
 } from './open-answer-criteria.rules';
 import { OpenAnswerGradingCriterion } from './theory-bank.models';
@@ -78,6 +79,25 @@ describe('open answer criteria rules (D24)', () => {
     it('leaves an empty name to the back, so a new row is not red', () => {
       expect(criterionProblem({ key: '', name: '', description: '', weight: 100 }, 'name')).toBe(
         null,
+      );
+    });
+  });
+
+  describe('weight scale (CI-69)', () => {
+    it.each([50, 50.1, 12.5, 33.33, 0.01, 100])('takes %s, which fits in hundredths', weight => {
+      expect(weightFitsHundredths(weight)).toBe(true);
+    });
+
+    it.each([33.333, 0.001, 50.005])('rejects %s, with more than 2 decimals', weight => {
+      expect(weightFitsHundredths(weight)).toBe(false);
+    });
+
+    it('names the scale only for a weight that is otherwise in range', () => {
+      const criterion = { key: 'a', name: 'n', description: 'd', weight: 33.333 };
+
+      expect(criterionProblem(criterion, 'weight')).toBe('criteria_weight_scale');
+      expect(criterionProblem({ ...criterion, weight: 100.001 }, 'weight')).toBe(
+        'criteria_weight_invalid',
       );
     });
   });

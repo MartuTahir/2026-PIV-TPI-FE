@@ -24036,9 +24036,11 @@
             "criteria_description_required": "Descreva o critério",
             "criteria_description_too_long": "A descrição aceita até 1000 caracteres",
             "criteria_weight_invalid": "O peso precisa ser maior que 0 e até 100",
+            "criteria_weight_scale": "O peso aceita até 2 casas decimais",
             "criteria_weights_sum": "Os pesos precisam somar 100",
             "criteria_text_too_long": "Os critérios e a instrução geral passam de 4000 caracteres",
-            "saved_rubric_ref_invalid": "A rubrica salva não é válida"
+            "saved_rubric_ref_invalid": "A rubrica salva não é válida",
+            "rubric_ref_requires_grading_instructions": "A rubrica predefinida precisa de uma instrução para a IA"
           },
           "short_answer": {
             "answers_min_size": "Informe pelo menos uma resposta válida.",

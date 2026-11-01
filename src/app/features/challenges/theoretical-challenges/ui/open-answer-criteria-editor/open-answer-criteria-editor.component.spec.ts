@@ -140,6 +140,44 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(rows[1].textContent).toContain('El peso tiene que ser mayor que 0 y hasta 100');
   });
 
+  it.each([
+    ['name', '.criterion-name', 'Poné un nombre al criterio'],
+    ['description', 'generic-textarea', 'Describí el criterio'],
+    ['weight', '.criterion-weight', 'El peso admite hasta 2 decimales'],
+  ])('reads criterion.criteria[i].%s under its own box', (field, box, message) => {
+    const fixture = render([row('a', 50), row('b', 50)]);
+    fixture.componentRef.setInput('errors', { [`criterion.criteria[0].${field}`]: message });
+    fixture.detectChanges();
+
+    const [first, second] = Array.from(element(fixture).querySelectorAll('.criterion-row'));
+    expect(first.querySelector(box)?.textContent).toContain(message);
+    expect(second.textContent).not.toContain(message);
+  });
+
+  it('shows a problem of the key under the name, which the key comes from', () => {
+    const fixture = render([row('a', 50), row('b', 50)]);
+    fixture.componentRef.setInput('errors', {
+      'criterion.criteria[1].key': 'Hay dos criterios con la misma clave',
+    });
+    fixture.detectChanges();
+
+    const second = element(fixture).querySelectorAll('.criterion-row')[1];
+    expect(second.querySelector('.criterion-name')?.textContent).toContain(
+      'Hay dos criterios con la misma clave',
+    );
+  });
+
+  it('warns about a weight with more than 2 decimals before sending', () => {
+    const fixture = render([row('a', 100)]);
+
+    fixture.componentInstance.weigh(0, '33.333');
+    fixture.detectChanges();
+
+    expect(element(fixture).querySelector('.criterion-weight')?.textContent).toContain(
+      'El peso admite hasta 2 decimales',
+    );
+  });
+
   it('removes a row with a button named after it', () => {
     const fixture = render([row('a', 50), row('b', 50)]);
 

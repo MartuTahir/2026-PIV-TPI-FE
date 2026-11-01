@@ -68,6 +68,17 @@ export const weightIsValid = (weight: number): boolean =>
   Number.isFinite(weight) && weight > 0 && weight <= 100;
 
 /**
+ * Whether one weight has at most 2 decimals, as the back stores it (CI-69). Trailing zeros do
+ * not count: `50.10` is a number like `50.1`. The tolerance only absorbs binary float noise.
+ * @param weight the weight to check
+ * @returns true when it fits in hundredths
+ */
+export const weightFitsHundredths = (weight: number): boolean => {
+  const hundredths = weight * 100;
+  return Math.abs(hundredths - Math.round(hundredths)) < 1e-6;
+};
+
+/**
  * The text the back caps at 4000 code points: every name and description plus the general
  * instruction (D24), trimmed as the form sends them.
  * @param criteria the criteria of the rubric
@@ -108,7 +119,10 @@ export const criterionProblem = (
         ? 'criteria_description_too_long'
         : null;
     case 'weight':
-      return weightIsValid(criterion.weight) ? null : 'criteria_weight_invalid';
+      if (!weightIsValid(criterion.weight)) {
+        return 'criteria_weight_invalid';
+      }
+      return weightFitsHundredths(criterion.weight) ? null : 'criteria_weight_scale';
   }
 };
 
