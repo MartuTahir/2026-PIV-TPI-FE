@@ -60,6 +60,7 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
     icon: 'map',
   },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
+  { id: 'inventory', label: 'courses.nav.inventory', path: 'inventory', icon: 'backpack' },
   {
     id: 'my-attempts',
     label: 'courses.nav.myAttempts',

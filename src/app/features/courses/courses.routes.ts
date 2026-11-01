@@ -458,6 +458,18 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
+        // The student's wallet and inventory of this course.
+        path: 'inventory',
+        title: titleOf('courses.nav.inventory'),
+        canActivate: [cohortStudentGuard],
+        resolve: {
+          courseId: (route: ActivatedRouteSnapshot) =>
+            route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
+        },
+        loadChildren: () =>
+          import('../accounting/accounting.routes').then(m => m.COURSE_INVENTORY_ROUTES),
+      },
+      {
         // The course's own ranking, inside the layout. `/ranking/:courseId` redirects here.
         path: 'ranking',
         title: titleOf('ranking.page.title'),
