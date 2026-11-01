@@ -17,7 +17,8 @@
   flex: 1;
 }
 
-/* The backpack showcase on top, centered, with the slots in use under it. */
+/* The backpack showcase on top, centered, with the slots in use under it (beside it on short
+   desktop windows, see below). */
 .pack-head {
   display: flex;
   flex-direction: column;
@@ -25,7 +26,8 @@
   gap: var(--space-2);
 }
 
-/* Under the backpack: the title, the meter of the slots and, last, how many are in use. */
+/* Under the backpack (or beside it): the title, the meter of the slots and, last, how many are
+   in use. */
 .pack-meta {
   display: flex;
   flex-direction: column;
@@ -174,17 +176,26 @@
     padding: var(--space-3);
   }
 
-  .pack-head {
+  /* The map menu lays its suitcase out in its own grid, so only the full inventory moves them. */
+  .suitcase-body:not(.horizontal) .pack-head {
     flex-direction: row;
     justify-content: center;
     gap: var(--space-3);
   }
 
-  .pack-meta {
+  .suitcase-body:not(.horizontal) .pack-meta {
+    min-width: 0;
     align-items: flex-start;
   }
 
+  /* Beside the backpack, the count needs no room under it. */
+  .suitcase-body:not(.horizontal) .meta {
+    margin-bottom: 0;
+  }
+
+  /* The 3D viewer has no content width of its own, so in the row it would shrink past its floor. */
   .pack-art {
+    flex-shrink: 0;
     width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
   }
 
