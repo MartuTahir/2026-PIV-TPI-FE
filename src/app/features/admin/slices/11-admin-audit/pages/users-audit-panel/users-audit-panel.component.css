@@ -8,10 +8,14 @@
   gap: var(--page-gap);
 }
 
-/* The same card and the same grid as the parameters tab, so both toolbars read as one. */
+/*
+ * The same card as the parameters tab, so both toolbars read as one. Every filter is one cell of
+ * the same grid: the same minimum width, the same gap, aligned on the bottom edge. `min-width: 0`
+ * lets a cell shrink instead of pushing over the next one.
+ */
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: var(--space-4);
   align-items: end;
   padding: var(--space-4);
@@ -20,30 +24,31 @@
   border-radius: var(--radius-card);
 }
 
-/* The search takes its own full row above the filters. */
-.toolbar-search {
-  grid-column: 1 / -1;
+.toolbar > * {
+  min-width: 0;
 }
 
-/* The actions share the height of a field, so the export button lines up with the inputs. */
+.toolbar generic-combobox,
+.toolbar generic-search-field,
+.toolbar generic-input,
+.toolbar app-multi-select-dropdown {
+  display: block;
+  width: 100%;
+}
+
+/* The view toggle sits on the right, above the results. */
+.results-head {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The export sits right after the period, at the height of a field so it lines up with them. */
 .toolbar-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: var(--space-2);
   min-height: var(--control-height);
-}
-
-/* Four filters and the actions on one row; the custom dates, when chosen, wrap to the next. */
-@media (width >= 960px) {
-  .toolbar {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-  }
-
-  .toolbar-actions {
-    grid-column: 5;
-    grid-row: 1;
-  }
 }
 
 /* A plain block: the pager measures its own box to choose its layout. */

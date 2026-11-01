@@ -12615,7 +12615,7 @@
             "peoplePlaceholder": "Nome, email ou matrícula",
             "noPeople": "Nenhuma conta ativa corresponde",
             "searchLabel": "Pesquisar nesta página",
-            "searchPlaceholder": "Responsável, ação, módulo ou registro"
+            "searchPlaceholder": "Responsável, ação, registro, data ou hora"
           },
           "errors": {
             "invalidFilter": "Algum filtro do histórico de usuários e acessos não é válido. Revise as datas e os demais filtros e busque novamente.",
@@ -12676,6 +12676,11 @@
             "emptyDescription": "Não há mudanças de usuários nem de acessos com estes filtros.",
             "viewDetail": "Ver detalhes",
             "viewDetailOf": "Ver detalhes de {{ name }}",
+            "viewMode": "Modo de exibição",
+            "viewCardsLabel": "Cartões",
+            "viewCards": "Ver como cartões",
+            "viewListLabel": "Tabela",
+            "viewList": "Ver como tabela",
             "loading": "Carregando o histórico de usuários e acessos…",
             "loadErrorTitle": "Não foi possível carregar o histórico de usuários e acessos",
             "noun": "movimentos",

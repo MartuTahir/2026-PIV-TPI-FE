@@ -23,9 +23,10 @@ import {
   GenericInput,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
@@ -107,8 +108,8 @@ const PEOPLE_SEARCH_MIN_CHARS = 2;
     GenericInput,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
+    GenericViewToggle,
     MultiSelectDropdownComponent,
     TPipe,
     UsersAuditDrawerComponent,
@@ -148,12 +149,17 @@ export class UsersAuditPanelComponent {
   private readonly exportTruncated = signal(false);
   private readonly exportError = signal<unknown>(null);
 
+  /** Whether the page shows as a table or as cards. */
+  readonly view = signal<ViewMode>('list');
+
   /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
   readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
   /** Modules chosen; none means every module. */
   readonly kinds = signal<string[]>([]);
   readonly period = signal(DEFAULT_PERIOD);
+  /** Period the filter falls back to if its dropdown reports no choice. */
+  protected readonly defaultPeriod = DEFAULT_PERIOD;
   /** Days of the custom range (`yyyy-MM-dd`, local), used only when the period is `custom`. */
   readonly customFrom = signal('');
   readonly customTo = signal('');
@@ -271,7 +277,8 @@ export class UsersAuditPanelComponent {
 
   /**
    * Text typed in the search box. users-service has no text search over its audit, so it narrows
-   * the rows of the page on screen only; a new session or page starts without it.
+   * the rows of the page on screen only (by who, what, module, record, date and time); a new
+   * session starts without it.
    */
   readonly search = linkedSignal({ source: this.scope, computation: () => '' });
 
@@ -289,6 +296,8 @@ export class UsersAuditPanelComponent {
         userAuditActionLabel(this.i18n, entry),
         userAuditKindLabel(this.i18n, entry.entityType),
         userAuditSubjectLabel(this.i18n, entry),
+        // The date and time as the table shows them, so "14:05" or "31/10" find their rows.
+        this.format.dateTime(entry.changedAt),
       ].some(text => text.toLocaleLowerCase().includes(wanted)),
     );
   });

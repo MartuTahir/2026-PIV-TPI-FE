@@ -43,12 +43,23 @@
       [value]="accountId()"
       (valueChange)="setAccount($event)"
     />
-    <generic-select
+    <!-- One choice, drawn like the module filter so the toolbar reads as one family. -->
+    <app-multi-select-dropdown
+      [single]="true"
       [label]="'admin.backoffice.audit.users.filters.period' | t"
       [options]="periodOptions()"
-      [value]="period()"
-      (valueChange)="setPeriod($event)"
+      [selected]="[period()]"
+      (selectionChange)="setPeriod($event[0] ?? defaultPeriod)"
     />
+    <!-- Every entry that matches the filters, not only this page: JSON or CSV. -->
+    <div class="toolbar-actions">
+      <app-admin-audit-export
+        [formats]="exportFormats"
+        [disabled]="exportDisabled()"
+        [exporting]="exporting()"
+        (exportRequested)="exportHistory($event)"
+      />
+    </div>
     @if (period() === 'custom') {
       <generic-input
         type="date"
@@ -65,15 +76,6 @@
         (valueChange)="customTo.set($event)"
       />
     }
-    <!-- Every entry that matches the filters, not only this page: JSON or CSV. -->
-    <div class="toolbar-actions">
-      <app-admin-audit-export
-        [formats]="exportFormats"
-        [disabled]="exportDisabled()"
-        [exporting]="exporting()"
-        (exportRequested)="exportHistory($event)"
-      />
-    </div>
   </div>
 
   <!-- Always mounted, so the start of a load is announced. -->
@@ -126,7 +128,20 @@
           <p>{{ error.message }}</p>
         </generic-callout>
       }
+      <!-- Table or cards, like the other lists of the Backoffice; the toggle stays on the right. -->
+      <div class="results-head">
+        <generic-view-toggle
+          [mode]="view()"
+          (modeChange)="view.set($event)"
+          [groupLabel]="'admin.backoffice.audit.users.table.viewMode' | t"
+          [cardsLabel]="'admin.backoffice.audit.users.table.viewCardsLabel' | t"
+          [cardsTitle]="'admin.backoffice.audit.users.table.viewCards' | t"
+          [listLabel]="'admin.backoffice.audit.users.table.viewListLabel' | t"
+          [listTitle]="'admin.backoffice.audit.users.table.viewList' | t"
+        />
+      </div>
       <app-users-audit-table
+        [view]="view()"
         [entries]="visibleEntries()"
         [names]="names()"
         [resolving]="userLookup.pending()"
