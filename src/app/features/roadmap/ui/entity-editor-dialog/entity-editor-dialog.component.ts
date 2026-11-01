@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, map } from 'rxjs';
+import { finalize, map, type Subscription } from 'rxjs';
 
 import {
   GenericBadge,
@@ -53,8 +53,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AppDateTimePipe } from '../../../../core/format';
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengePreview } from '../../../challenges/types/challenge-preview';
 import {
   CONTENT_FILE_ACCEPT,
   MAX_CONTENT_FILE_BYTES,
@@ -567,6 +570,7 @@ export class EntityEditorDialogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly correctorRubricService = inject(AiCorrectorRubricService);
   private readonly document = inject(DOCUMENT);
+  private readonly challenges = inject(ChallengesService);
   private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
@@ -583,6 +587,19 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
+  /**
+   * Title the Motor answered for the linked challenge, used when neither the pool nor the parent
+   * sent one (T-51): the selector labelled such a challenge "not in the catalog" although it only
+   * meant nobody had its title at hand.
+   */
+  readonly resolvedChallengeTitle = signal('');
+  /** What the Motor answers for the linked challenge (T-37): retries, level and time limit. */
+  readonly previewedChallenge = signal<ChallengePreview | null>(null);
+  /** Challenge the preview belongs to, so another id resolves again. */
+  private previewedFor = '';
+  /** Read in flight, dropped when the linked challenge changes. */
+  private previewRequest?: Subscription;
+  /** Name help under the title field: which name the field shows for each kind of node. */
   readonly titleHint = computed(() => {
     this.i18n.lang();
     if (this.kind() !== 'node') return '';
@@ -1053,7 +1070,11 @@ export class EntityEditorDialogComponent implements OnInit {
     const id = this.challengeId();
     const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
     if (match?.title?.trim()) return match.title;
-    return id && id === this.initialChallengeId() ? this.initialChallengeTitle().trim() : '';
+    if (id && id === this.initialChallengeId() && this.initialChallengeTitle().trim()) {
+      return this.initialChallengeTitle().trim();
+    }
+    // T-51: the Motor answered the title of a challenge the pool does not list yet.
+    return this.resolvedChallengeTitle().trim();
   });
 
   /** The teacher asked to pick another challenge instead of the one chosen. */
@@ -1140,7 +1161,9 @@ export class EntityEditorDialogComponent implements OnInit {
         value: current,
         label: this.challengeUnavailable()
           ? this.i18n.t('challengePool.currentArchived')
-          : this.initialChallengeTitle().trim() || this.i18n.t('challengePool.currentMissing'),
+          : this.initialChallengeTitle().trim() ||
+            this.resolvedChallengeTitle().trim() ||
+            this.i18n.t('challengePool.currentMissing'),
       });
     }
     return options;
@@ -1493,6 +1516,31 @@ export class EntityEditorDialogComponent implements OnInit {
         this.linkedContentId.set(fresh[0].contentId);
         this.materialLinked.emit(fresh[0].title);
       });
+    });
+    // The linked challenge answers its own name and its own limits: teaching staff may read the
+    // preview of any challenge (issue #302), so the dialog stops asking the pool or the parent for
+    // what only the Motor knows (T-37), and keeps the label it had when the Motor refuses the read.
+    effect(() => {
+      const challengeId = this.challengeId();
+      if (!challengeId || challengeId === this.previewedFor) return;
+      this.previewedFor = challengeId;
+      this.previewedChallenge.set(null);
+      this.resolvedChallengeTitle.set('');
+      this.previewRequest?.unsubscribe();
+      // error-toast-exempt: the hints are optional detail; without them the field stays empty and the Motor decides.
+      this.previewRequest = this.challenges
+        .getChallengePreview(challengeId, { context: skipErrorToast() })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: preview => {
+            this.previewedChallenge.set(preview);
+            this.resolvedChallengeTitle.set(preview.title ?? '');
+          },
+          error: () => {
+            this.previewedChallenge.set(null);
+            this.resolvedChallengeTitle.set('');
+          },
+        });
     });
   }
 
@@ -3277,15 +3325,58 @@ export class EntityEditorDialogComponent implements OnInit {
     );
   });
 
+  /** Retries the challenge itself allows: the host's read when it made one, else the preview's. */
+  private motorRetries(): number | null {
+    return this.retriesFromMotor() ?? this.previewedChallenge()?.retries ?? null;
+  }
+
+  /** Level the challenge carries: the pool answers it, the preview covers what the pool omits. */
+  readonly challengeDifficulty = computed<Difficulty | null>(() => {
+    const id = this.challengeId();
+    if (!id) return null;
+    const fromPool = this.challengeCatalog().challenges.find(entry => entry.challengeId === id);
+    const difficulty = fromPool?.difficulty ?? this.previewedChallenge()?.difficulty;
+    return difficulty ?? null;
+  });
+
   /**
    * Retries of the challenge the node has chosen right now, with the precedence the teacher needs:
-   * leaving the node's attempts empty uses the challenge's own. Hidden without a challenge.
+   * leaving the node's attempts empty uses the challenge's own, and a filled field that differs
+   * says it is overriding the challenge (T-37). Hidden without a challenge.
    */
   readonly retriesHint = computed(() => {
     this.i18n.lang();
-    const retries = this.retriesFromMotor();
-    if (!this.isChallengeType() || !this.challengeId() || retries === null) return '';
-    return this.i18n.t('entityEditor.retries', { n: retries });
+    if (!this.isChallengeType() || !this.challengeId()) return '';
+    const challenge = this.motorRetries();
+    if (challenge === null) return '';
+    const typed = this.allowedRetriesField().trim();
+    return typed && Number(typed) !== challenge
+      ? this.i18n.t('entityEditor.challengeValueOverride', { value: String(challenge) })
+      : this.i18n.t('entityEditor.retries', { n: challenge });
+  });
+
+  /** Time limit of the challenge (T-37): what an empty field uses, or the override in force. */
+  readonly timeLimitHint = computed(() => {
+    this.i18n.lang();
+    if (!this.isChallengeType() || !this.challengeId()) return '';
+    const challenge = this.previewedChallenge()?.settings?.timeLimitMinutes;
+    if (challenge === null || challenge === undefined) return '';
+    const typed = this.timeLimitField().trim();
+    return typed && Number(typed) !== challenge
+      ? this.i18n.t('entityEditor.challengeValueOverride', {
+          value: this.i18n.t('entityEditor.minutesValue', { n: challenge }),
+        })
+      : this.i18n.t('entityEditor.timeLimitInherited', { n: challenge });
+  });
+
+  /** XP the difficulty awards, plus the challenge's level when the node departs from it (T-37). */
+  readonly difficultyHint = computed(() => {
+    this.i18n.lang();
+    const xp = this.i18n.t('entityEditor.difficultyXp', { xp: this.difficultyXp() });
+    const challenge = this.challengeDifficulty();
+    if (!challenge || challenge === this.difficulty()) return xp;
+    const level = this.i18n.t('entityEditor.difficulties.' + challenge);
+    return `${xp} · ${this.i18n.t('entityEditor.challengeValueOverride', { value: level })}`;
   });
 
   setLivesPolicy(policy: string): void {

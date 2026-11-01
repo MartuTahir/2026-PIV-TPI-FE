@@ -216,12 +216,6 @@ li.empty {
   }
 }
 
-@media (width <= 32rem) {
-  .modal-actions {
-    flex-direction: column-reverse;
-  }
-}
-
 /* A jump from a prerequisite chip marks only its destination, not what it needs. */
 li[data-jump='true'] {
   z-index: 1;

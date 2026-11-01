@@ -50,6 +50,7 @@ export function provideRoadmapEditorTesting(): Provider[] {
     {
       provide: ChallengesService,
       useValue: {
+        getChallengePreview: () => of({ retries: null }),
         getChallenge: () =>
           of({ id: 'c', status: 'PUBLISHED', currentVersion: 1, type: 'THEORETICAL' }),
         getChallengeVersions: () => of([]),
