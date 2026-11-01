@@ -700,9 +700,11 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       );
     }
 
-    // Filter by tag
-    if (req.query.tag) {
-      const tagQuery = String(req.query.tag).toLowerCase().trim();
+    // Filter by tag: repeated ?tag=a&tag=b, a post must carry all of them
+    const wantedTags = [].concat(req.query.tag ?? [])
+      .map(tag => String(tag).toLowerCase().trim())
+      .filter(Boolean);
+    for (const tagQuery of wantedTags) {
       filtered = filtered.filter(p =>
         p.tags.some(t => t.name.toLowerCase() === tagQuery || t.normalized_name === tagQuery),
       );
