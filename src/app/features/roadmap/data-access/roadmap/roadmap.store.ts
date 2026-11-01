@@ -1058,7 +1058,7 @@ export class RoadmapStore {
   addActivityAfterPrevious(
     sectionId: string,
     dto: NewActivity,
-    onOk: () => void = noop,
+    onOk: (created?: Activity) => void = noop,
     onError: () => void = noop,
   ): void {
     this.addActivityAt(sectionId, dto, '__end', onOk, onError);
@@ -1076,13 +1076,13 @@ export class RoadmapStore {
    * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»). The
    * node has no id until the backend answers, so the rule is saved right after the create, in the
    * same chain, instead of the default «requires the node before it». The node that follows is
-   * re-chained either way.
+   * re-chained either way. `onOk` receives the created node.
    */
   addActivityAt(
     sectionId: string,
     dto: NewActivity,
     position: string,
-    onOk: () => void = noop,
+    onOk: (created?: Activity) => void = noop,
     onError: () => void = noop,
     rule?: RuleGroup,
   ): void {
@@ -1198,7 +1198,7 @@ export class RoadmapStore {
               ),
             );
           }
-          return rules.length
+          const chain = rules.length
             ? forkJoin(rules).pipe(
                 map(() => true),
                 catchError((error: unknown) => {
@@ -1209,13 +1209,14 @@ export class RoadmapStore {
                 }),
               )
             : of(true);
+          return chain.pipe(map(chained => ({ chained, created })));
         }),
       )
       .subscribe({
-        next: chained => {
+        next: ({ chained, created }) => {
           this.reload();
           if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          onOk();
+          onOk(created);
         },
         error: err => {
           if (isContentLinkFailure(err)) {
