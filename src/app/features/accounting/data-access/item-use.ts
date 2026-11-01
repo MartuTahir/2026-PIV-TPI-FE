@@ -103,7 +103,9 @@ export function unitsForChallenge<T extends OwnedUnit>(
         unit.equippedRow != null &&
         appliesTo(unit.equippedRow, { content, exam }),
     )
-    .sort((a, b) => pickedFirst(key(a), key(b)))
+    .map(unit => ({ unit, order: key(unit) }))
+    .sort((a, b) => pickedFirst(a.order, b.order))
+    .map(({ unit }) => unit)
     .filter(unit => {
       if (!unit.itemEffect) return true;
       if (seen.has(unit.itemEffect)) return false;
