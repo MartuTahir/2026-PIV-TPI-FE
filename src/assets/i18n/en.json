@@ -27289,6 +27289,32 @@
       "triggerSuccess": "The alert was generated in your notification bell.",
       "triggerError": "The test alert could not be generated.",
       "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
+    },
+    "codes": {
+      "CHAT_MESSAGE_SENT": {
+        "direct": "{{ name }} sent you a message",
+        "group": "{{ name }} posted in the group channel"
+      },
+      "CHALLENGE_COMPLETED": {
+        "title": "Challenge completed",
+        "body": "You completed a challenge. Check your results on the platform."
+      },
+      "CHALLENGE_PUBLISHED": {
+        "title": "New challenge published",
+        "body": "A new challenge has been published: {{ title }}."
+      },
+      "CURSO_NUEVO": {
+        "title": "New course assigned",
+        "body": "You have a new course available."
+      },
+      "COURSE_NEW": {
+        "title": "New course assigned",
+        "body": "You have a new course available."
+      },
+      "RANKING_PERCENTILE_REACHED": {
+        "title": "Ranking alert",
+        "body": "Reached the {{ percentile }} percentile of the ranking."
+      }
     }
   },
   "challenges": {

@@ -324,4 +324,54 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
       expect(compiled.textContent).not.toContain('Reenviar recordatorio');
     });
   });
+
+  describe('Multilingual i18n resolution', () => {
+    it('renders translated title and body using notificationType and params', () => {
+      const localizedItem: UserNotificationItem = {
+        id: 'notif-i18n-1',
+        userId: 'student-1',
+        notificationType: 'CHALLENGE_PUBLISHED',
+        params: { title: 'Grafos Avanzados' },
+        textSource: 'SYSTEM',
+        title: 'Desafío en español crudo',
+        body: 'Cuerpo en español sin interpolar',
+        isRead: false,
+        createdAt: '2026-10-30T10:00:00Z',
+        targetUrl: null,
+      };
+
+      fixture.componentRef.setInput('item', localizedItem);
+      fixture.detectChanges();
+
+      const title = compiled.querySelector<HTMLElement>('.card-title');
+      const body = compiled.querySelector<HTMLElement>('.card-body');
+
+      expect(title?.textContent).toContain('Nuevo desafío publicado');
+      expect(body?.textContent).toContain('Se publicó un nuevo desafío: Grafos Avanzados.');
+    });
+
+    it('falls back to raw title and body when textSource is CUSTOM', () => {
+      const customItem: UserNotificationItem = {
+        id: 'notif-custom-1',
+        userId: 'student-1',
+        notificationType: 'CHALLENGE_COMPLETED',
+        params: { challengeName: 'Binary Trees', xp: 50 },
+        textSource: 'CUSTOM',
+        title: 'Mensaje manual de admin',
+        body: 'Texto personalizado que no debe traducirse',
+        isRead: false,
+        createdAt: '2026-10-30T10:00:00Z',
+        targetUrl: null,
+      };
+
+      fixture.componentRef.setInput('item', customItem);
+      fixture.detectChanges();
+
+      const title = compiled.querySelector<HTMLElement>('.card-title');
+      const body = compiled.querySelector<HTMLElement>('.card-body');
+
+      expect(title?.textContent).toBe('Mensaje manual de admin');
+      expect(body?.textContent).toBe('Texto personalizado que no debe traducirse');
+    });
+  });
 });

@@ -1484,7 +1484,7 @@
     "viewNoticeTitle": "Somente leitura",
     "viewNotice": "Os dados deste desafio não podem ser modificados nesta visão.",
     "archivedTitle": "Este desafio foi desativado",
-    "archivedDescription": "Ele não está mais disponível, portanto seus dados não são exibidos. As entregas que teve são conservadas.",
+    "archivedDescription": "Ele não está mais disponível, por isso seus dados não são exibidos. As entregas recebidas são preservadas.",
     "archivedBack": "Voltar",
     "editError": "Não foi possível salvar as alterações do desafio",
     "definition": "Informações do desafio",
@@ -1636,10 +1636,7 @@
       "resetModalCancel": "Cancelar",
       "resetModalConfirm": "Redefinir para padrão"
     },
-    "openFailed": "O desafio foi criado com sucesso, mas não foi possível abrir o editor. Você pode acessá-lo no catálogo de desafios.",
-    "archivedTitle": "Este desafio foi desativado",
-    "archivedDescription": "Ele não está mais disponível, por isso seus dados não são exibidos. As entregas recebidas são preservadas.",
-    "archivedBack": "Voltar"
+    "openFailed": "O desafio foi criado com sucesso, mas não foi possível abrir o editor. Você pode acessá-lo no catálogo de desafios."
   },
   "evidencePanel": {
     "tabs": {
@@ -5324,26 +5321,26 @@
     "loading": "Carregando histórico",
     "loadFailed": "Não foi possível carregar o histórico",
     "retry": "Tentar novamente",
-    "empty": "Ainda não há mudanças registradas",
+    "empty": "Ainda não há alterações registradas",
     "version": "Versão {{ number }}",
-    "actor": "Alterou: {{ actor }} · função: {{ role }}",
-    "actorNoRole": "Alterou: {{ actor }}",
-    "actorUnknown": "Um docente do curso",
+    "actor": "Alterado por: {{ actor }} · função: {{ role }}",
+    "actorNoRole": "Alterado por: {{ actor }}",
+    "actorUnknown": "Um professor do curso",
     "roles": {
       "PROFESSOR": "Professor",
       "GESTOR": "Gestor"
     },
-    "pointChange": "Pergunta {{ position }}: {{ from }} → {{ to }}",
-    "pointChangesMore": "e mais {{ count }} perguntas",
-    "createDetail": "O questionário foi criado com {{ count }} perguntas.",
-    "createDetailOne": "O questionário foi criado com 1 pergunta.",
-    "questionsAdded": "Foram adicionadas {{ count }} perguntas; agora há {{ total }}.",
-    "questionsAddedOne": "Foi adicionada 1 pergunta; agora há {{ total }}.",
-    "questionsRemoved": "Foram removidas {{ count }} perguntas; agora há {{ total }}.",
-    "questionsRemovedOne": "Foi removida 1 pergunta; agora há {{ total }}.",
-    "questionsSameCount": "A ordem mudou ou alguma pergunta foi substituída; há {{ count }}.",
-    "textDetail": "O texto de {{ count }} perguntas foi editado.",
-    "textDetailOne": "O texto de 1 pergunta foi editado.",
+    "pointChange": "Questão {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "e mais {{ count }} questões",
+    "createDetail": "O questionário foi criado com {{ count }} questões.",
+    "createDetailOne": "O questionário foi criado com 1 questão.",
+    "questionsAdded": "Foram adicionadas {{ count }} questões; agora há {{ total }}.",
+    "questionsAddedOne": "Foi adicionada 1 questão; agora há {{ total }}.",
+    "questionsRemoved": "Foram removidas {{ count }} questões; agora há {{ total }}.",
+    "questionsRemovedOne": "Foi removida 1 questão; agora há {{ total }}.",
+    "questionsSameCount": "A ordem foi alterada ou alguma questão foi substituída; há {{ count }}.",
+    "textDetail": "O texto de {{ count }} questões foi editado.",
+    "textDetailOne": "O texto de 1 questão foi editado.",
     "configDetail": "Configuração: {{ changes }}.",
     "restoreDetail": "A versão {{ number }} foi restaurada.",
     "restoreDetailUnknown": "Uma versão anterior foi restaurada.",
@@ -5351,11 +5348,11 @@
       "yes": "sim",
       "no": "não",
       "fields": {
-        "gradeScale": "Escala de nota",
+        "gradeScale": "Escala de notas",
         "quizMode": "Modo",
-        "presentationMode": "Visão",
+        "presentationMode": "Visualização",
         "navigation": "Navegação",
-        "levelKind": "Forma do nível",
+        "levelKind": "Formato do nível",
         "shuffleQuestions": "Ordem aleatória"
       },
       "values": {
@@ -5372,51 +5369,50 @@
     "viewVersion": "Ver esta versão",
     "restore": "Restaurar esta versão",
     "confirmTitle": "Restaurar versão",
-    "confirmMessage": "Uma versão nova será criada a partir da versão {{ number }}. As entregas anteriores conservarão sua versão.",
+    "confirmMessage": "Uma nova versão será criada a partir da versão {{ number }}. As entregas anteriores manterão sua versão.",
     "cancel": "Cancelar",
     "actionFailed": "Não foi possível concluir a ação",
-    "restoreFailed": "Não foi possível restaurar a versão. Atualize o histórico e tente novamente.",
+    "restoreFailed": "Não foi possível restaurar a versão. Recarregue o histórico e tente novamente.",
     "deactivated": "O desafio foi desativado definitivamente.",
     "pointsDetail": "As pontuações foram alteradas; {{ count }} entregas foram enviadas para recálculo.",
-    "questionDetail": "O questionário ficou com {{ count }} perguntas.",
+    "questionDetail": "O questionário ficou com {{ count }} questões.",
     "changeDetail": "O questionário foi alterado.",
     "operations": {
       "CREATE": "Criação",
-      "EDIT_QUESTIONS": "Mudança de perguntas",
-      "EDIT_QUESTION_TEXT": "Edição de uma pergunta",
-      "EDIT_POINTS": "Mudança de pontuações",
-      "EDIT_CONFIG": "Mudança de configuração",
+      "EDIT_QUESTIONS": "Alteração de questões",
+      "EDIT_QUESTION_TEXT": "Edição de uma questão",
+      "EDIT_POINTS": "Alteração de pontuações",
+      "EDIT_CONFIG": "Alteração de configuração",
       "RESTORE": "Restauração",
       "DEACTIVATE": "Desativação definitiva"
     }
   },
-
   "myQuiz": {
     "readOnly": {
-      "title": "Questionário somente leitura",
-      "description": "Você pode consultar esta versão e o histórico, mas não modificar o desafio."
+      "title": "Questionário somente para leitura",
+      "description": "Você pode consultar esta versão e o histórico, mas não pode alterar o desafio."
     },
     "deactivation": {
       "action": "Desativar",
       "blockedTitle": "Não é possível desativar",
-      "blocked": "Restam {{ open }} tentativas em andamento, {{ corrections }} correções e {{ appeals }} apelações pendentes. Resolva-as antes de continuar.",
+      "blocked": "Restam {{ open }} tentativas em andamento, {{ corrections }} correções e {{ appeals }} recursos pendentes. Resolva-os antes de continuar.",
       "reasons": {
         "OPEN_ATTEMPTS": "Há {{ count }} tentativas em andamento.",
         "PENDING_CORRECTIONS": "Há {{ count }} correções pendentes.",
-        "PENDING_APPEALS": "Há {{ count }} apelações pendentes.",
+        "PENDING_APPEALS": "Há {{ count }} recursos pendentes.",
         "DEACTIVATED": "O desafio já foi desativado.",
         "UNKNOWN": "O desafio não pode ser desativado agora. Tente novamente mais tarde."
       },
       "checkFailed": "Não foi possível verificar se o desafio pode ser desativado. Tente novamente.",
       "confirmTitle": "Desativar o desafio",
-      "confirmMessage": "A desativação é definitiva. As entregas feitas serão conservadas, mas ninguém poderá abrir novas tentativas.",
+      "confirmMessage": "A desativação é definitiva. As entregas realizadas serão preservadas, mas ninguém poderá iniciar novas tentativas.",
       "confirm": "Desativar definitivamente",
       "cancel": "Cancelar",
       "failed": "Não foi possível desativar o desafio. Tente novamente."
     },
     "conflicts": {
       "title": "Pontuações para retificar",
-      "points": "Pontuação conservada: {{ obtained }}. Novo máximo: {{ max }}.",
+      "points": "Pontuação preservada: {{ obtained }}. Novo máximo: {{ max }}.",
       "rectify": "Retificar",
       "newPoints": "Nova pontuação (máximo {{ max }})",
       "reason": "Motivo da retificação",
@@ -5778,38 +5774,6 @@
       "edit": "Editar",
       "blockedTitle": "Ainda não é possível salvar",
       "modes": {}
-    },
-    "readOnly": {
-      "title": "Questionário somente para leitura",
-      "description": "Você pode consultar esta versão e o histórico, mas não pode alterar o desafio."
-    },
-    "deactivation": {
-      "action": "Desativar",
-      "blockedTitle": "Não é possível desativar",
-      "blocked": "Restam {{ open }} tentativas em andamento, {{ corrections }} correções e {{ appeals }} recursos pendentes. Resolva-os antes de continuar.",
-      "reasons": {
-        "OPEN_ATTEMPTS": "Há {{ count }} tentativas em andamento.",
-        "PENDING_CORRECTIONS": "Há {{ count }} correções pendentes.",
-        "PENDING_APPEALS": "Há {{ count }} recursos pendentes.",
-        "DEACTIVATED": "O desafio já foi desativado.",
-        "UNKNOWN": "O desafio não pode ser desativado agora. Tente novamente mais tarde."
-      },
-      "checkFailed": "Não foi possível verificar se o desafio pode ser desativado. Tente novamente.",
-      "confirmTitle": "Desativar o desafio",
-      "confirmMessage": "A desativação é definitiva. As entregas realizadas serão preservadas, mas ninguém poderá iniciar novas tentativas.",
-      "confirm": "Desativar definitivamente",
-      "cancel": "Cancelar",
-      "failed": "Não foi possível desativar o desafio. Tente novamente."
-    },
-    "conflicts": {
-      "title": "Pontuações para retificar",
-      "points": "Pontuação preservada: {{ obtained }}. Novo máximo: {{ max }}.",
-      "rectify": "Retificar",
-      "newPoints": "Nova pontuação (máximo {{ max }})",
-      "reason": "Motivo da retificação",
-      "save": "Salvar retificação",
-      "invalid": "Informe uma pontuação válida dentro do máximo e explique o motivo.",
-      "failed": "Não foi possível retificar esta resposta. Tente novamente."
     }
   },
   "marketplace": {
@@ -14864,6 +14828,7 @@
   "invitation": {
     "page": {
       "title": "Você foi convidado para um curso",
+      "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
       "otherSession": {
         "prefix": "Você está logado como",
@@ -22737,7 +22702,6 @@
       "availabilityResource": "Disponibilidade",
       "history": "Histórico"
     },
-    "history": {},
     "history": {
       "failed": "Não foi possível ler o histórico.",
       "empty": "Ainda não há edições.",
@@ -27458,6 +27422,32 @@
       "triggerSuccess": "Alerta gerado no seu sino de notificação.",
       "triggerError": "O alerta de teste não pôde ser gerado.",
       "validationError": "Confira os valores: os dias devem estar entre 1 e 90, e a porcentagem entre 1 e 100."
+    },
+    "codes": {
+      "CHAT_MESSAGE_SENT": {
+        "direct": "{{ name }} enviou uma mensagem para você",
+        "group": "{{ name }} publicou no canal do grupo"
+      },
+      "CHALLENGE_COMPLETED": {
+        "title": "Desafio concluído",
+        "body": "Você completou um desafio. Confira seu resultado na plataforma."
+      },
+      "CHALLENGE_PUBLISHED": {
+        "title": "Novo desafio publicado",
+        "body": "Um nuevo desafio foi publicado: {{ title }}."
+      },
+      "CURSO_NUEVO": {
+        "title": "Novo curso atribuído",
+        "body": "Você tem um nuevo curso disponível."
+      },
+      "COURSE_NEW": {
+        "title": "Novo curso atribuído",
+        "body": "Você tem um nuevo curso disponível."
+      },
+      "RANKING_PERCENTILE_REACHED": {
+        "title": "Alerta de classificação",
+        "body": "Alcançou o percentil {{ percentile }} da classificação."
+      }
     }
   },
   "challenges": {
@@ -33645,77 +33635,5 @@
     "notReadyBody": "Aguarde a preparação do desafio terminar e tente novamente.",
     "noPermissionTitle": "Você não tem permissão para clonar",
     "noPermissionBody": "Você precisa da permissão de autorização Git do desafio para gerar o comando."
-  },
-  "quizHistory": {
-    "title": "Histórico do questionário",
-    "action": "Histórico",
-    "loading": "Carregando histórico",
-    "loadFailed": "Não foi possível carregar o histórico",
-    "retry": "Tentar novamente",
-    "empty": "Ainda não há alterações registradas",
-    "version": "Versão {{ number }}",
-    "actor": "Alterado por: {{ actor }} · função: {{ role }}",
-    "actorNoRole": "Alterado por: {{ actor }}",
-    "actorUnknown": "Um professor do curso",
-    "roles": {
-      "PROFESSOR": "Professor",
-      "GESTOR": "Gestor"
-    },
-    "pointChange": "Questão {{ position }}: {{ from }} → {{ to }}",
-    "pointChangesMore": "e mais {{ count }} questões",
-    "createDetail": "O questionário foi criado com {{ count }} questões.",
-    "createDetailOne": "O questionário foi criado com 1 questão.",
-    "questionsAdded": "Foram adicionadas {{ count }} questões; agora há {{ total }}.",
-    "questionsAddedOne": "Foi adicionada 1 questão; agora há {{ total }}.",
-    "questionsRemoved": "Foram removidas {{ count }} questões; agora há {{ total }}.",
-    "questionsRemovedOne": "Foi removida 1 questão; agora há {{ total }}.",
-    "questionsSameCount": "A ordem foi alterada ou alguma questão foi substituída; há {{ count }}.",
-    "textDetail": "O texto de {{ count }} questões foi editado.",
-    "textDetailOne": "O texto de 1 questão foi editado.",
-    "configDetail": "Configuração: {{ changes }}.",
-    "restoreDetail": "A versão {{ number }} foi restaurada.",
-    "restoreDetailUnknown": "Uma versão anterior foi restaurada.",
-    "config": {
-      "yes": "sim",
-      "no": "não",
-      "fields": {
-        "gradeScale": "Escala de notas",
-        "quizMode": "Modo",
-        "presentationMode": "Visualização",
-        "navigation": "Navegação",
-        "levelKind": "Formato do nível",
-        "shuffleQuestions": "Ordem aleatória"
-      },
-      "values": {
-        "STANDARD": "Clássico",
-        "WIZARD": "Mago",
-        "CLASSIC": "Clássica",
-        "ARCADE": "Arcade",
-        "FREE": "Livre",
-        "FORWARD_ONLY": "Sequencial",
-        "WALKWAY": "Passarela",
-        "TOWER": "Torre"
-      }
-    },
-    "viewVersion": "Ver esta versão",
-    "restore": "Restaurar esta versão",
-    "confirmTitle": "Restaurar versão",
-    "confirmMessage": "Uma nova versão será criada a partir da versão {{ number }}. As entregas anteriores manterão sua versão.",
-    "cancel": "Cancelar",
-    "actionFailed": "Não foi possível concluir a ação",
-    "restoreFailed": "Não foi possível restaurar a versão. Recarregue o histórico e tente novamente.",
-    "deactivated": "O desafio foi desativado definitivamente.",
-    "pointsDetail": "As pontuações foram alteradas; {{ count }} entregas foram enviadas para recálculo.",
-    "questionDetail": "O questionário ficou com {{ count }} questões.",
-    "changeDetail": "O questionário foi alterado.",
-    "operations": {
-      "CREATE": "Criação",
-      "EDIT_QUESTIONS": "Alteração de questões",
-      "EDIT_QUESTION_TEXT": "Edição de uma questão",
-      "EDIT_POINTS": "Alteração de pontuações",
-      "EDIT_CONFIG": "Alteração de configuração",
-      "RESTORE": "Restauração",
-      "DEACTIVATE": "Desativação definitiva"
-    }
   }
 }

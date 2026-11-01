@@ -27289,6 +27289,32 @@
       "triggerSuccess": "Se generó el alerta en tu campana de notificaciones.",
       "triggerError": "No se pudo generar el alerta de prueba.",
       "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
+    },
+    "codes": {
+      "CHAT_MESSAGE_SENT": {
+        "direct": "{{ name }} te envió un mensaje",
+        "group": "{{ name }} publicó en el canal grupal"
+      },
+      "CHALLENGE_COMPLETED": {
+        "title": "Desafío completado",
+        "body": "Completaste un desafío. Revisá tu resultado en la plataforma."
+      },
+      "CHALLENGE_PUBLISHED": {
+        "title": "Nuevo desafío publicado",
+        "body": "Se publicó un nuevo desafío: {{ title }}."
+      },
+      "CURSO_NUEVO": {
+        "title": "Nuevo curso asignado",
+        "body": "Tenés un nuevo curso disponible."
+      },
+      "COURSE_NEW": {
+        "title": "Nuevo curso asignado",
+        "body": "Tenés un nuevo curso disponible."
+      },
+      "RANKING_PERCENTILE_REACHED": {
+        "title": "Alerta de ranking",
+        "body": "Se alcanzó el percentil {{ percentile }} del ranking."
+      }
     }
   },
   "challenges": {
