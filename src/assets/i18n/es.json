@@ -15333,17 +15333,18 @@
         "xp": "XP"
       },
       "withChallenge": {
+        "gradeCorrection": "Corrección de nota - {{ challenge }}",
         "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
         "xp": {
           "APPROVED": "Desafío aprobado - {{ challenge }}",
           "DISAPPROVED": "Desafío desaprobado - {{ challenge }}",
-          "RECTIFICATION": "Corrección de nota - {{ challenge }}",
           "POST_PASS_REPEAT": "Repetición, sin XP - {{ challenge }}"
         }
       },
       "kinds": {
+        "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",
         "otherLives": "Otro movimiento de vidas",
         "coins": {
@@ -15364,7 +15365,6 @@
         "xp": {
           "APPROVED": "Desafío aprobado",
           "DISAPPROVED": "Desafío desaprobado",
-          "RECTIFICATION": "Corrección de nota",
           "POST_PASS_REPEAT": "Repetición, sin XP"
         },
         "otherXp": "Otro movimiento de XP"
