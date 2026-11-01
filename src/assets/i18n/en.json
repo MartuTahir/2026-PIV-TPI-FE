@@ -511,7 +511,7 @@
     },
     "byType": {
       "unsupported-language": "This challenge language is not enabled. Contact your teaching team to continue.",
-      "workspace-not-configured": "The environment for this language is not configured yet. Contact your teaching team before trying again.",
+      "workspace-not-configured": "The Git workspace is not configured yet for your organization or for this language. Contact the course administration before trying again.",
       "invalid-code": "The code is incorrect or expired.",
       "invalid-link": "The link is invalid or has expired.",
       "not-authenticated": "Your session expired. Sign in again.",
@@ -20615,7 +20615,7 @@
   },
   "practicalLanguages": {
     "unsupported": "This challenge language is not enabled. Contact your teaching team to continue.",
-    "workspaceNotConfigured": "The environment for this language is not configured yet. Contact your teaching team before trying again."
+    "workspaceNotConfigured": "The Git workspace is not configured yet for your organization or for this language. Contact the course administration before trying again."
   },
   "practicalFrontend": {
     "label": "Frontend",
