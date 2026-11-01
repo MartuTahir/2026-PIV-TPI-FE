@@ -27,6 +27,7 @@ import {
   CourseCohortResponse,
 } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import type { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';

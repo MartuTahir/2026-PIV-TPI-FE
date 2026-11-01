@@ -115,7 +115,7 @@ describe('cloneCourseRoadmap', () => {
       courseCohortId: 'destination',
       sections: [
         {
-          ...originRoadmap.sections[0]!,
+          ...originRoadmap.sections[0],
           id: 'roadmap-destination',
           courseSectionId: 'course-destination',
         },
@@ -217,7 +217,7 @@ describe('cloneCourseRoadmap', () => {
       ...originRoadmap,
       sections: [
         {
-          ...originRoadmap.sections[0]!,
+          ...originRoadmap.sections[0],
           id: 'roadmap-section',
           courseSectionId: 'section-origin',
         },

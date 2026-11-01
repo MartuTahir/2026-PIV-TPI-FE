@@ -368,7 +368,7 @@ describe('CourseCohortFormModalComponent', () => {
       'cohort-2',
     ]);
 
-    component.onOriginCohortSearchInput({ target: { value: 'Bases' } } as unknown as Event);
+    component.onOriginCohortSearchChange('Bases');
     expect(component.selectedOriginCohortId()).toBe('');
     expect(component.filteredOriginCohorts().map(cohort => cohort.id)).toEqual(['cohort-2']);
   });

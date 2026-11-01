@@ -193,7 +193,7 @@ function cohortYear(startDate: string): number {
                 [options]="originCohortOptions()"
                 [error]="originCohortIdError()"
                 [value]="selectedOriginCohortId()"
-                (queryChange)="originCohortSearch.set($event)"
+                (queryChange)="onOriginCohortSearchChange($event)"
                 (valueChange)="onOriginCohortPicked($event)"
               />
 
@@ -2282,6 +2282,14 @@ export class CourseCohortFormModalComponent {
     }
     const cohort = this.existingCohorts().find(c => c.id === id);
     if (cohort) this.selectOriginCohort(cohort);
+  }
+
+  onOriginCohortSearchChange(query: string): void {
+    this.originCohortSearch.set(query);
+    if (query && this.selectedOriginCohortId()) {
+      this.selectedOriginCohortId.set('');
+      this.originCohortSelected.emit('');
+    }
   }
 
   selectOriginCohort(cohort: CourseCohortItem): void {

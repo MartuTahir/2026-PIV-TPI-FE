@@ -55,13 +55,7 @@ import {
   selectedCourseSectionIds,
   type CourseRoadmapClonePort,
 } from '../../data-access/course-roadmap-clone.orchestrator';
-import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
-import {
-  courseCodeMessage,
-  errorDetail,
-  errorStatus,
-  nameConflictOf,
-} from '../../data-access/http-error.utils';
+import { courseCodeMessage, errorStatus } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import {
   CohortGitIntegrationComponent,
