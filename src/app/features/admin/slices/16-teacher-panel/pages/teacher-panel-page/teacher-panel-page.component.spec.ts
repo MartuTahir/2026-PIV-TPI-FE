@@ -1484,12 +1484,12 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().querySelector('generic-callout generic-button')).toBeNull();
   });
 
-  it('should say the course was not found on a 404', async () => {
+  it('should say the course has no data yet on a 404', async () => {
     openCourse();
 
     await fail(404);
 
-    expect(element().textContent).toContain('Curso no encontrado');
+    expect(element().textContent).toContain('Este curso todavía no tiene datos en el panel');
   });
 
   it('should offer a retry that asks again after a server error', async () => {

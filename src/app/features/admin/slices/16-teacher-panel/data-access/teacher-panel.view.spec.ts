@@ -1325,12 +1325,12 @@ describe('describePanelFailure', () => {
     expect(result.retryable).toBe(false);
   });
 
-  it('describePanelFailure_notFound_saysTheCourseDoesNotExist', () => {
+  it('describePanelFailure_notFound_saysTheCourseHasNoDataYet', () => {
     // GIVEN / WHEN
     const result = describePanelFailure(failure(404));
 
     // THEN
-    expect(result.title).toBe('Curso no encontrado');
+    expect(result.title).toBe('Este curso todavía no tiene datos en el panel');
     expect(result.retryable).toBe(false);
   });
 
@@ -1401,7 +1401,9 @@ describe('describePanelFailure', () => {
     // WHEN / THEN
     expect(describePanelFailure(apiError(403)).title).toBe('Sin acceso a este curso');
     expect(describePanelFailure(apiError(403)).retryable).toBe(false);
-    expect(describePanelFailure(apiError(404)).title).toBe('Curso no encontrado');
+    expect(describePanelFailure(apiError(404)).title).toBe(
+      'Este curso todavía no tiene datos en el panel',
+    );
     expect(describePanelFailure(apiError(400)).retryable).toBe(false);
     expect(isAccessDenied(apiError(403))).toBe(true);
     expect(isAccessDenied(apiError(500))).toBe(false);
@@ -1448,7 +1450,7 @@ describe('describePanelFailure', () => {
       return [status, result.title, result.message];
     });
 
-    // THEN: the teacher can tell "not yours" from "does not exist" from "badly typed"
+    // THEN: the teacher can tell "not yours" from "no data yet" from "badly typed"
     expect(texts).toEqual([
       [
         400,
@@ -1458,8 +1460,8 @@ describe('describePanelFailure', () => {
       [403, 'Sin acceso a este curso', 'No tenés permiso para ver el panel de este curso.'],
       [
         404,
-        'Curso no encontrado',
-        'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+        'Este curso todavía no tiene datos en el panel',
+        'El Backoffice todavía no recibió información de este curso. Cuando la reciba, la vas a ver acá.',
       ],
       [
         500,

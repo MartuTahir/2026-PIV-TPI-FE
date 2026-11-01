@@ -13661,8 +13661,8 @@
       "failure": {
         "forbiddenTitle": "Sin acceso a este curso",
         "forbiddenMessage": "No tenés permiso para ver el panel de este curso.",
-        "notFoundTitle": "Curso no encontrado",
-        "notFoundMessage": "No existe un curso con ese identificador. Revisalo e intentá de nuevo.",
+        "notFoundTitle": "Este curso todavía no tiene datos en el panel",
+        "notFoundMessage": "El Backoffice todavía no recibió información de este curso. Cuando la reciba, la vas a ver acá.",
         "badRequestTitle": "Identificador de curso inválido",
         "badRequestMessage": "El identificador del curso no es válido. Revisalo e intentá de nuevo.",
         "genericTitle": "No se pudo cargar el panel",

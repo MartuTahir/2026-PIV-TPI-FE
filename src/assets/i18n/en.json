@@ -13661,8 +13661,8 @@
       "failure": {
         "forbiddenTitle": "No access to this course",
         "forbiddenMessage": "You are not allowed to see the panel of this course.",
-        "notFoundTitle": "Course not found",
-        "notFoundMessage": "No course has that identifier. Check it and try again.",
+        "notFoundTitle": "This course has no data in the panel yet",
+        "notFoundMessage": "The Backoffice has not received any information about this course yet. Once it does, you will see it here.",
         "badRequestTitle": "Invalid course identifier",
         "badRequestMessage": "The course identifier is not valid. Check it and try again.",
         "genericTitle": "The panel could not be loaded",
