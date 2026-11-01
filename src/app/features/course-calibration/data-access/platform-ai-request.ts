@@ -1,12 +1,15 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { catchError, EMPTY, forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 
+import { OrganizationScopedStorageService } from '../../../core/organization/organization-scoped-storage.service';
+
 import { Criterion, toDimensionInputs } from './authoring-criteria';
 import { failureAnswer } from './calibration.models';
 import { isFinishedJob, isTransientFailure, pollJob } from './job-polling';
 import {
   clearPendingJob,
   PendingAuthoringJob,
+  pendingJobStorage,
   readPendingJob,
   savePendingJob,
 } from './pending-job';
@@ -63,6 +66,7 @@ export interface RequestInput {
 @Injectable()
 export class PlatformAiRequest {
   private readonly api = inject(RubricAuthoringService);
+  private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
   private running: Subscription | null = null;
   private input: RequestInput | null = null;
 
@@ -128,7 +132,7 @@ export class PlatformAiRequest {
 
   /** The teacher took the proposal: only now is there nothing left to resume. */
   finish(): void {
-    if (this.input) clearPendingJob(this.input.courseId);
+    if (this.input) clearPendingJob(this.input.courseId, this.storage);
     this.phase.set('closed');
   }
 
@@ -144,7 +148,7 @@ export class PlatformAiRequest {
     return (
       ['checking', 'proposing', 'ready'].includes(this.phase()) &&
       !!courseId &&
-      !!readPendingJob(courseId)
+      !!readPendingJob(courseId, this.storage)
     );
   }
 
@@ -171,7 +175,7 @@ export class PlatformAiRequest {
 
   /** Picks up a request left running in this browser (after leaving or reloading). */
   resume(courseId: string): PendingAuthoringJob | null {
-    const pending = readPendingJob(courseId);
+    const pending = readPendingJob(courseId, this.storage);
     if (!pending) return null;
     this.input = {
       courseId,
@@ -236,7 +240,7 @@ export class PlatformAiRequest {
   }
 
   private insufficient(courseId: string, job: RubricAssistJob<PreflightResult>) {
-    clearPendingJob(courseId);
+    clearPendingJob(courseId, this.storage);
     this.missing.set(
       (job.result?.missing ?? []).map(item => ({ key: item.dimension_key, reason: item.reason })),
     );
@@ -253,7 +257,7 @@ export class PlatformAiRequest {
   }
 
   private jobFailed(courseId: string, job: RubricAssistJob<unknown>) {
-    clearPendingJob(courseId);
+    clearPendingJob(courseId, this.storage);
     this.failure.set(job.failure_code ?? 'UNKNOWN');
     this.phase.set('failed');
     return EMPTY;
@@ -267,7 +271,7 @@ export class PlatformAiRequest {
   private failFollowing(failure: unknown) {
     const keep =
       isTransientFailure(failure) || authoringErrorCode(failure) === 'AUTHORING_JOB_ACTIVE';
-    if (!keep && this.input) clearPendingJob(this.input.courseId);
+    if (!keep && this.input) clearPendingJob(this.input.courseId, this.storage);
     if (isTransientFailure(failure) && !isBlocked(failure)) {
       this.failure.set('CONNECTION');
       this.phase.set('failed');
@@ -301,17 +305,21 @@ export class PlatformAiRequest {
     id: string,
     preflightId?: string,
   ): void {
-    savePendingJob(input.courseId, {
-      kind,
-      id,
-      preflightId,
-      rubricName: input.rubricName,
-      caseCount: input.caseCount,
-      userPrompt: this.prompt().trim(),
-      criteria: input.criteria,
-      templateId: input.templateId,
-      startedAt: this.sentAt() ?? Date.now(),
-    });
+    savePendingJob(
+      input.courseId,
+      {
+        kind,
+        id,
+        preflightId,
+        rubricName: input.rubricName,
+        caseCount: input.caseCount,
+        userPrompt: this.prompt().trim(),
+        criteria: input.criteria,
+        templateId: input.templateId,
+        startedAt: this.sentAt() ?? Date.now(),
+      },
+      this.storage,
+    );
   }
 
   private run(work: Observable<unknown>): void {

@@ -1,9 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+
+import { OrganizationScopedStorageService } from '../../../core/organization/organization-scoped-storage.service';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { clearPendingJob, readPendingJob, savePendingJob } from './pending-job';
+import {
+  clearPendingJob,
+  pendingJobStorage,
+  readPendingJob,
+  savePendingJob,
+  StorageLike,
+} from './pending-job';
 import { PlatformAiRequest } from './platform-ai-request';
 import { RubricAuthoringService } from './rubric-authoring-api';
 import { RubricAssistInput, RubricAssistJob, RubricAuthoringLock } from './rubric-authoring.models';
@@ -31,6 +39,7 @@ describe('PlatformAiRequest', () => {
   let request: PlatformAiRequest;
   let api: Record<string, ReturnType<typeof vi.fn>>;
   let lock: RubricAuthoringLock;
+  let storage: StorageLike;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -48,8 +57,26 @@ describe('PlatformAiRequest', () => {
         of(job('COMPLETED', { schema_version: 1, dimensions: [], golden_cases: [] })),
       ),
     };
+    const values = new Map<string, string>();
+    storage = pendingJobStorage({
+      getItem: (feature, key) => values.get(`${feature}:${key}`) ?? null,
+      setItem: (feature, key, value) => void values.set(`${feature}:${key}`, value),
+      removeItem: (feature, key) => void values.delete(`${feature}:${key}`),
+    });
     TestBed.configureTestingModule({
-      providers: [PlatformAiRequest, { provide: RubricAuthoringService, useValue: api }],
+      providers: [
+        PlatformAiRequest,
+        { provide: RubricAuthoringService, useValue: api },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: {
+            getItem: (feature: string, key: string) => values.get(`${feature}:${key}`) ?? null,
+            setItem: (feature: string, key: string, value: string) =>
+              void values.set(`${feature}:${key}`, value),
+            removeItem: (feature: string, key: string) => void values.delete(`${feature}:${key}`),
+          },
+        },
+      ],
     });
     request = TestBed.inject(PlatformAiRequest);
   });
@@ -100,17 +127,17 @@ describe('PlatformAiRequest', () => {
     expect(request.closable()).toBe(false);
     request.close();
     expect(request.phase()).toBe('ready');
-    expect(readPendingJob('c1')).toMatchObject({ kind: 'proposal', id: 'p1' });
+    expect(readPendingJob('c1', storage)).toMatchObject({ kind: 'proposal', id: 'p1' });
     expect(request.canResumeLater()).toBe(true);
 
     request.finish();
     expect(request.phase()).toBe('closed');
-    expect(readPendingJob('c1')).toBeNull();
+    expect(readPendingJob('c1', storage)).toBeNull();
     expect(request.canResumeLater()).toBe(false);
   });
 
   it('keeps a running job when the connection is lost, and follows it again on request', async () => {
-    savePendingJob('c1', running);
+    savePendingJob('c1', running, storage);
     api['proposal'].mockImplementation(() =>
       throwError(() => new HttpErrorResponse({ status: 503 })),
     );
@@ -118,7 +145,7 @@ describe('PlatformAiRequest', () => {
     await vi.runAllTimersAsync();
     expect(request.phase()).toBe('failed');
     expect(request.failure()).toBe('CONNECTION');
-    expect(readPendingJob('c1')).toMatchObject({ id: 'p9' });
+    expect(readPendingJob('c1', storage)).toMatchObject({ id: 'p9' });
 
     api['proposal'].mockImplementation(() => of(job('RUNNING')));
     request.keepWaiting();
@@ -134,13 +161,13 @@ describe('PlatformAiRequest', () => {
     request.send();
     await vi.runAllTimersAsync();
     expect(request.failure()).toBe('CONNECTION');
-    clearPendingJob('c1');
+    clearPendingJob('c1', storage);
     request.keepWaiting();
     expect(request.phase()).toBe('edit');
   });
 
   it('survives one failed check of the job without saying anything', async () => {
-    savePendingJob('c1', running);
+    savePendingJob('c1', running, storage);
     api['proposal'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
     request.resume('c1');
     expect(request.phase()).toBe('proposing');
@@ -149,16 +176,16 @@ describe('PlatformAiRequest', () => {
   });
 
   it('forgets a job only when the server says it is gone', async () => {
-    savePendingJob('c1', running);
+    savePendingJob('c1', running, storage);
     api['proposal'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
     request.resume('c1');
     await vi.runAllTimersAsync();
     expect(request.failure()).toBe('NOT_ENABLED');
-    expect(readPendingJob('c1')).toBeNull();
+    expect(readPendingJob('c1', storage)).toBeNull();
   });
 
   it('leaves the job on record when a new request finds it active', () => {
-    savePendingJob('c1', running);
+    savePendingJob('c1', running, storage);
     api['requestPreflight'].mockReturnValueOnce(
       throwError(
         () => new HttpErrorResponse({ status: 409, error: { code: 'AUTHORING_JOB_ACTIVE' } }),
@@ -167,7 +194,7 @@ describe('PlatformAiRequest', () => {
     request.open(input);
     request.send();
     expect(request.failure()).toBe('JOB_ACTIVE');
-    expect(readPendingJob('c1')).toMatchObject({ id: 'p9' });
+    expect(readPendingJob('c1', storage)).toMatchObject({ id: 'p9' });
   });
 
   it('forgets the checked job when asking for its proposal is refused', async () => {
@@ -181,7 +208,7 @@ describe('PlatformAiRequest', () => {
     request.send();
     await vi.runAllTimersAsync();
     expect(request.failure()).toBe('PREFLIGHT_REQUIRED');
-    expect(readPendingJob('c1')).toBeNull();
+    expect(readPendingJob('c1', storage)).toBeNull();
   });
 
   it('cannot be closed while the AI works and keeps the job to resume it', () => {
@@ -192,7 +219,11 @@ describe('PlatformAiRequest', () => {
     expect(request.closable()).toBe(false);
     request.close();
     expect(request.phase()).toBe('checking');
-    expect(readPendingJob('c1')).toMatchObject({ kind: 'preflight', id: 'j1', rubricName: 'TP2' });
+    expect(readPendingJob('c1', storage)).toMatchObject({
+      kind: 'preflight',
+      id: 'j1',
+      rubricName: 'TP2',
+    });
   });
 
   it('says what is missing, and blocks after the third insufficient try', async () => {
@@ -255,16 +286,20 @@ describe('PlatformAiRequest', () => {
   });
 
   it('resumes a request left running in this browser', async () => {
-    savePendingJob('c1', {
-      kind: 'proposal',
-      id: 'p9',
-      rubricName: 'TP2',
-      caseCount: 3,
-      userPrompt: 'Armá',
-      criteria,
-      templateId: '',
-      startedAt: 1,
-    });
+    savePendingJob(
+      'c1',
+      {
+        kind: 'proposal',
+        id: 'p9',
+        rubricName: 'TP2',
+        caseCount: 3,
+        userPrompt: 'Armá',
+        criteria,
+        templateId: '',
+        startedAt: 1,
+      },
+      storage,
+    );
     api['proposal'].mockReturnValueOnce(of(job('RUNNING')));
     const pending = request.resume('c1');
     expect(pending?.rubricName).toBe('TP2');

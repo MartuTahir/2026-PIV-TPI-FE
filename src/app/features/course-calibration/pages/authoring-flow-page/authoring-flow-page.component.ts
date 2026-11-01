@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -49,7 +50,7 @@ import { describeBundleError } from '../../data-access/bundle-errors';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import { CourseRubricsService } from '../../data-access/course-calibration-api';
-import { clearPendingJob } from '../../data-access/pending-job';
+import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
 import { PlatformAiRequest } from '../../data-access/platform-ai-request';
 import {
   authoringErrorCode,
@@ -133,6 +134,7 @@ export class AuthoringFlowPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
   protected readonly help = CALIBRATION_HELP;
@@ -590,7 +592,7 @@ export class AuthoringFlowPageComponent {
       .subscribe({
         next: confirmation => {
           this.finished = true;
-          clearPendingJob(courseId);
+          clearPendingJob(courseId, this.storage);
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           void this.router.navigate([...this.hubLink(), 'launch'], {
             queryParams: { run: confirmation.calibration_run_id },

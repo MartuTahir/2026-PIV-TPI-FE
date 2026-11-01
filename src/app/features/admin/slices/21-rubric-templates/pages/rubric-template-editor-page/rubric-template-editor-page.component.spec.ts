@@ -114,6 +114,10 @@ describe('RubricTemplateEditorPageComponent', () => {
 
     expect(page.confirmingPublish()).toBe(true);
     expect(host.textContent).toContain('admin.rubricTemplates.editor.publishConfirm.title');
+    const publishModal = Array.from(host.querySelectorAll('generic-confirm-modal')).find(modal =>
+      modal.textContent?.includes('admin.rubricTemplates.editor.publishConfirm.title'),
+    );
+    expect(publishModal?.hasAttribute('destructive')).toBe(true);
     expect(api.publish).not.toHaveBeenCalled();
 
     page.cancelPublish();

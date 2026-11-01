@@ -1,24 +1,31 @@
-import { describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { OrganizationContextService } from '../../../core/organization/organization-context.service';
+import { OrganizationScopedStorageService } from '../../../core/organization/organization-scoped-storage.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import {
   clearPendingJob,
   PendingAuthoringJob,
+  pendingJobStorage,
   readPendingJob,
   savePendingJob,
 } from './pending-job';
 
-describe('pending request in this browser', () => {
-  const job: PendingAuthoringJob = {
-    kind: 'preflight',
-    id: 'p1',
-    rubricName: 'TP2',
-    caseCount: 3,
-    userPrompt: 'Armá una rúbrica',
-    criteria: [{ name: 'Claridad', weight: 100, description: 'Explica con sus palabras.' }],
-    templateId: '',
-    startedAt: 1,
-  };
+const job: PendingAuthoringJob = {
+  kind: 'preflight',
+  id: 'p1',
+  rubricName: 'TP2',
+  caseCount: 3,
+  userPrompt: 'Armá una rúbrica',
+  criteria: [{ name: 'Claridad', weight: 100, description: 'Explica con sus palabras.' }],
+  templateId: '',
+  startedAt: 1,
+};
 
+describe('pending request in this browser', () => {
   const memory = () => {
     const values = new Map<string, string>();
     return {
@@ -53,8 +60,49 @@ describe('pending request in this browser', () => {
     expect(readPendingJob('c1', broken)).toBeNull();
     expect(() => clearPendingJob('c1', broken)).not.toThrow();
     const storage = memory();
-    storage.setItem('tpi.calibration.aiRequest.c1', '{"kind":"other"}');
+    storage.setItem('aiRequest.c1', '{"kind":"other"}');
     expect(readPendingJob('c1', storage)).toBeNull();
     expect(readPendingJob('c1', null)).toBeNull();
+  });
+});
+
+describe('pending request per account', () => {
+  const organizationId = signal<string | null>('org-tup');
+  const userId = signal<string | null>('ana');
+  let storage: OrganizationScopedStorageService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    userId.set('ana');
+    organizationId.set('org-tup');
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OrganizationContextService, useValue: { slug: signal<string | null>(null) } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            organizationId: organizationId.asReadonly(),
+            userId: userId.asReadonly(),
+          },
+        },
+      ],
+    });
+    storage = TestBed.inject(OrganizationScopedStorageService);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('does not show the request of one account to another on the same browser', () => {
+    savePendingJob('c1', job, pendingJobStorage(storage));
+    expect(readPendingJob('c1', pendingJobStorage(storage))).toEqual(job);
+
+    userId.set('bruno');
+    TestBed.flushEffects();
+    expect(readPendingJob('c1', pendingJobStorage(storage))).toBeNull();
   });
 });

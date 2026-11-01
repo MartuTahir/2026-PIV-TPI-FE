@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -28,7 +29,7 @@ import {
   CourseCalibrationRunsService,
   QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
-import { readPendingJob } from '../../data-access/pending-job';
+import { pendingJobStorage, readPendingJob } from '../../data-access/pending-job';
 import { CALIBRATION_HELP } from '../../help-topics';
 import {
   AuthoringStartModalComponent,
@@ -86,6 +87,7 @@ export class CalibrationHubPageComponent {
   private readonly router = inject(Router);
   private readonly runs = inject(CourseCalibrationRunsService);
   private readonly packsApi = inject(CourseRubricPacksService);
+  private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
 
   protected readonly help = CALIBRATION_HELP;
   readonly courseId = computed<string | undefined>(() => this.facade.cohort()?.id);
@@ -136,7 +138,7 @@ export class CalibrationHubPageComponent {
   /** A platform AI request left running in this browser, to resume it. */
   readonly pending = computed(() => {
     const id = this.courseId();
-    return id ? readPendingJob(id) : null;
+    return id ? readPendingJob(id, this.storage) : null;
   });
 
   readonly view = signal<ViewMode>(savedView());

@@ -19,23 +19,38 @@ export interface PendingAuthoringJob {
   startedAt: number;
 }
 
-const storageKey = (courseId: string): string => `tpi.calibration.aiRequest.${courseId}`;
+const storageKey = (courseId: string): string => `aiRequest.${courseId}`;
 
 /** Browser storage that may be missing or throw (private mode, blocked site data). */
-type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-const defaultStorage = (): StorageLike | null => {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-};
+/** The feature of `OrganizationScopedStorageService` where the pending request lives. */
+export const PENDING_JOB_FEATURE = 'calibration';
+
+/** One feature of the account-scoped browser storage (`OrganizationScopedStorageService`). */
+export interface ScopedStorage {
+  getItem(feature: string, key: string): string | null;
+  setItem(feature: string, key: string, value: string): void;
+  removeItem(feature: string, key: string): void;
+}
+
+/**
+ * @param storage the account-scoped browser storage
+ * @returns the pending requests of this account and organization as plain browser storage, so a
+ *   request started by one account is never resumed by another on the same browser
+ */
+export function pendingJobStorage(storage: ScopedStorage): StorageLike {
+  return {
+    getItem: key => storage.getItem(PENDING_JOB_FEATURE, key),
+    setItem: (key, value) => storage.setItem(PENDING_JOB_FEATURE, key, value),
+    removeItem: key => storage.removeItem(PENDING_JOB_FEATURE, key),
+  };
+}
 
 export function savePendingJob(
   courseId: string,
   job: PendingAuthoringJob,
-  storage: StorageLike | null = defaultStorage(),
+  storage: StorageLike | null,
 ): void {
   try {
     storage?.setItem(storageKey(courseId), JSON.stringify(job));
@@ -47,7 +62,7 @@ export function savePendingJob(
 /** @returns the request left running in this course, or null (also when the data is damaged) */
 export function readPendingJob(
   courseId: string,
-  storage: StorageLike | null = defaultStorage(),
+  storage: StorageLike | null,
 ): PendingAuthoringJob | null {
   try {
     const raw = storage?.getItem(storageKey(courseId));
@@ -59,10 +74,7 @@ export function readPendingJob(
   }
 }
 
-export function clearPendingJob(
-  courseId: string,
-  storage: StorageLike | null = defaultStorage(),
-): void {
+export function clearPendingJob(courseId: string, storage: StorageLike | null): void {
   try {
     storage?.removeItem(storageKey(courseId));
   } catch {
