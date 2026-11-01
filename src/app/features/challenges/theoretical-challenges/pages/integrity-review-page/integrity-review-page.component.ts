@@ -284,19 +284,26 @@ const savedViewMode = (): ViewMode => {
       .reviews {
         display: grid;
         gap: var(--space-3);
+        /* Every card is as tall as the tallest one, whatever it holds. */
+        grid-auto-rows: 1fr;
         list-style: none;
         margin: 0;
         padding: 0;
       }
+      .reviews li {
+        display: grid;
+        min-width: 0;
+      }
+      /* A grid, not a percentage: the card box stretches to the row however tall its siblings are. */
       .reviews generic-card {
-        display: block;
-        height: 100%;
+        display: grid;
+        min-width: 0;
       }
       .review {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
         height: 100%;
-        align-content: start;
       }
       .review-head,
       .review-counts {
@@ -329,7 +336,8 @@ const savedViewMode = (): ViewMode => {
         justify-content: space-between;
         gap: var(--space-2) var(--space-4);
         flex-wrap: wrap;
-        margin-top: var(--space-2);
+        margin-top: auto;
+        padding-top: var(--space-2);
       }
       .review-foot time {
         color: var(--tpi-text-secondary);
