@@ -2,6 +2,8 @@
 
 Status: frontend implementation against contract v1 (`2026-11-01_teacher-git-profile-contract-v1.md`).
 The backend routes are new and may not be deployed yet; the frontend never falls back to mocks.
+Expiration is immutable after issuance: only the credential `expiresAt` is nullable, while the
+bootstrap expiry stays required and finite.
 
 ## Product surface
 
@@ -86,3 +88,12 @@ Focused specs:
 - `profile.routes.spec.ts`: read capability gates the deep link and keeps the organization.
 - `permissions.service.spec.ts`: read/write codes, STUDENT denied, platform session denied.
 - `topbar.component.spec.ts`: menu item only with the read capability, placed after the AI keys.
+
+## Evidence limits
+
+These focused specs use `HttpTestingController` and the exact contract-v1 fixtures through the real
+case converter; they prove the client contract, not a deployed backend. The separate B-owned
+browser E2E covers the profile screen and the clone drawer against network fixtures only. No
+integrated gateway run or production acceptance is claimed in this document; those depend on the
+backend deployment and the coordinator's gates. The inherited `pt.json` key gap in
+`dictionaries.spec.ts` observed on the merged base is outside this feature and is not fixed here.
