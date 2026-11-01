@@ -139,15 +139,20 @@ export class HttpRankingAdapter extends RankingDataPort {
             this.profiles(ids),
             this.fileNumbers(courseCohortId),
           ]).pipe(
-            map(([students, profiles, fileNumbers]): StaffRankingView => ({
-              ...(toRankingView(
-                view,
-                this.self(),
-                merge(students.people, profiles, fileNumbers.byId),
-              ) as StaffRankingView),
-              groupMembers: students.groups,
-              identityIncomplete: students.failed || fileNumbers.failed,
-            })),
+            map(([students, profiles, fileNumbers]): StaffRankingView => {
+              const identities = merge(students.people, profiles, fileNumbers.byId);
+              return {
+                ...(toRankingView(view, this.self(), identities) as StaffRankingView),
+                groupMembers: students.groups,
+                // A failed read only matters when some row ended up without its name or file number.
+                identityIncomplete:
+                  (students.failed || fileNumbers.failed) &&
+                  ids.some(id => {
+                    const identity = identities.get(id);
+                    return !identity?.name || !identity.fileNumber;
+                  }),
+              };
+            }),
           );
         }),
         catchError((error: unknown) =>
