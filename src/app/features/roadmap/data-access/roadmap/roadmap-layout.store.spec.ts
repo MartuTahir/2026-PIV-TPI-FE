@@ -215,6 +215,36 @@ describe('RoadmapLayoutStore remote saves', () => {
     expect(saved).toEqual([10, 10, 20]);
   });
 
+  it('keeps the backup of an edit the confirmed save did not carry', async () => {
+    const first = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const port = {
+      loadLayout: () => of({ document: region(0), etag: 'e1' }),
+      saveLayout: () => first,
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    await vi.advanceTimersByTimeAsync(600);
+    // The PUT with x=10 is pending: the teacher moves A to 20 and leaves.
+    store.setOffsets(new Map([['A', { x: 20, y: 0 }]]));
+    TestBed.resetTestingModule();
+    expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toEqual([['A', { x: 20, y: 0 }]]);
+    expect(localStorage.getItem(`${key}.pending`)).not.toBeNull();
+
+    // The first PUT answers late: it confirms x=10 only.
+    first.next({ document: region(10), etag: 'e2' });
+    first.complete();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toEqual([['A', { x: 20, y: 0 }]]);
+    expect(localStorage.getItem(`${key}.pending`)).not.toBeNull();
+  });
+
   it('resends the backup left by a save on leaving instead of replacing it with the server copy', async () => {
     localStorage.setItem(key, JSON.stringify([['A', { x: 5, y: 0 }]]));
     localStorage.setItem(`${key}.pending`, JSON.stringify(region(0)));
