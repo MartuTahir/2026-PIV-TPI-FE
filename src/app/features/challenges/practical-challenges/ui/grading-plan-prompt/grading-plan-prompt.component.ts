@@ -38,8 +38,8 @@ export const PROMPT_INSTRUCTIONS_MAX_LENGTH = 8000;
  * The prompt the AI items of a plan will send, as one document. The platform rules are the teacher's
  * to rewrite (Edit); the criteria, the data of each correction and the shape of the answer are
  * completed by the system and stay locked, because the model's answer is read against them. The
- * action that approves is only open for a prompt that is saved and unchanged: an unsaved or edited
- * prompt has to be saved first, and approving is explicit and final until the prompt changes again.
+ * action that approves is open at any time: on an unsaved or edited prompt it saves the plan and
+ * approves it in one step, and approving is explicit and final until the prompt changes again.
  */
 @Component({
   selector: 'app-grading-plan-prompt',
@@ -128,16 +128,18 @@ export const PROMPT_INSTRUCTIONS_MAX_LENGTH = 8000;
           } @else {
             <div class="text rules" [textContent]="rulesView()"></div>
           }
-          <div
-            class="locked"
-            [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.lockedLabel' | t"
-          >
-            <p class="locked-note">
-              <generic-icon name="lock" [size]="14" />
-              {{ 'rubricAuthoring.gradingPlan.prompt.locked' | t }}
-            </p>
-            <div class="text" [textContent]="parts().rest"></div>
-          </div>
+          @if (!draft()) {
+            <div
+              class="locked"
+              [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.lockedLabel' | t"
+            >
+              <p class="locked-note">
+                <generic-icon name="lock" [size]="14" />
+                {{ 'rubricAuthoring.gradingPlan.prompt.locked' | t }}
+              </p>
+              <div class="text" [textContent]="parts().rest"></div>
+            </div>
+          }
         </div>
 
         <footer class="foot">
@@ -224,7 +226,7 @@ export class GradingPlanPromptComponent {
   readonly failed = input(false);
   /** The approval of the pending prompts is in flight. */
   readonly approving = input(false);
-  /** The prompt is a live preview of the unsaved plan: it cannot be approved until it is saved. */
+  /** The prompt is a live preview of the unsaved plan: approving it saves the plan and approves in one step. */
   readonly draft = input(false);
   /** The base rules the teacher wrote for this plan; null keeps the platform's. */
   readonly instructions = input<string | null>(null);
@@ -279,8 +281,8 @@ export class GradingPlanPromptComponent {
     this.entries().filter(entry => entry.prompt.approvalStatus !== 'APPROVED'),
   );
   readonly approved = computed(() => this.entries().length > 0 && this.pending().length === 0);
-  /** Approving is open only for a saved prompt with nothing changed after it. */
-  readonly canApprove = computed(() => !this.draft() && this.pending().length > 0);
+  /** Approving is open for any prompt still pending; on a draft it saves the plan first, in the same request. */
+  readonly canApprove = computed(() => this.pending().length > 0);
   /** The teacher rewrote the rules. */
   readonly custom = computed(() => this.instructions() !== null);
 
