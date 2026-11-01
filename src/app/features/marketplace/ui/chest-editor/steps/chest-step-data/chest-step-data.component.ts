@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { ApiFieldErrors } from '../../../../data-access/catalog-manage.service';
 import {
@@ -26,6 +27,7 @@ import {
   ChestEditorFormValue,
   validateChestDataStep,
 } from '../../../../data-access/chest-editor-form';
+import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 
 /**
@@ -37,6 +39,7 @@ import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
   selector: 'app-chest-step-data',
   standalone: true,
   imports: [
+    CodeFieldDirective,
     GenericCallout,
     GenericCard,
     GenericInput,
@@ -53,6 +56,8 @@ import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 export class ChestStepDataComponent {
   private readonly i18n = inject(I18nPort);
   protected readonly helpTopics = CHEST_EDITOR_HELP_TOPICS;
+  protected readonly fieldLength = MARKET_FIELD_LENGTH;
+  protected readonly digitChar = DIGIT_CHAR;
 
   readonly form = input.required<ChestEditorFormValue>();
   readonly isFrozen = input(false);

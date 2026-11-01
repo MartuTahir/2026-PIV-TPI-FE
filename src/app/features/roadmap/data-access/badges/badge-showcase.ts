@@ -63,6 +63,8 @@ export function badgeDate(format: Pick<RegionalFormatService, 'date'>, isoDate?:
  * @param i18n translation port
  * @param badge the student's badge
  * @param earned whether the student already has it
+ * @param imageUrl rendered art of the badge, when there is one
+ * @param withDate whether an earned badge also says when; the celebration leaves it out
  * @returns the showcase item
  */
 export function badgeShowcaseItem(
@@ -71,11 +73,13 @@ export function badgeShowcaseItem(
   badge: StudentBadge & Pick<BadgeTextSource, 'node'>,
   earned: boolean,
   imageUrl?: string,
+  withDate = true,
 ): GenericAchievementBadge {
   const reason = badgeReason(i18n, badge);
-  const date = earned ? badgeDate(format, badge.grantedIn) : '';
+  const date = earned && withDate ? badgeDate(format, badge.grantedIn) : '';
   const when = date ? i18n.t('badges.mine.earnedOn', { date }) : '';
-  const description = [reason, when].filter(Boolean).join(' · ');
+  const cleanReason = when ? reason.replace(/[.!?…]+$/u, '') : reason;
+  const description = [cleanReason, when].filter(Boolean).join(' · ');
   return {
     id: badge.badgeId,
     label: badgeName(i18n, badge),

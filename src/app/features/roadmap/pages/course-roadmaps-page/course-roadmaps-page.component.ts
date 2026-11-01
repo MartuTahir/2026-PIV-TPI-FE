@@ -25,6 +25,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
@@ -105,6 +106,7 @@ const GROUP_ERRORS = new Set([
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
@@ -188,12 +190,12 @@ export class CourseRoadmapsPageComponent {
     this.settings.hasValue() ? this.settings.value().multipleRoadmapsAllowed : false,
   );
 
-  /** The first roadmap can always be created; another one needs the setting on. */
+  /**
+   * The first roadmap can always be created; another one needs the setting on. An archived course
+   * does not block the roadmap itself: the teacher can still create, rename, clone and assign them.
+   */
   readonly canCreate = computed(
-    () =>
-      !this.readOnly() &&
-      this.list.hasValue() &&
-      (this.roadmaps().length === 0 || this.allowMultiple()),
+    () => this.list.hasValue() && (this.roadmaps().length === 0 || this.allowMultiple()),
   );
 
   /** One change at a time: every action waits for the one in flight. */
@@ -466,6 +468,59 @@ export class CourseRoadmapsPageComponent {
       error: (error: unknown) => {
         this.saving.set(false);
         this.fail(error, 'primary');
+      },
+    });
+  }
+
+  // ── Visibility ─────────────────────────────────────────────────────────────
+
+  /** Hides it from students or shows it again; reversible, so no confirmation. */
+  toggleHidden(roadmap: CourseRoadmap): void {
+    const hide = !roadmap.isHidden;
+    if (this.saving() || this.readOnly() || (hide && roadmap.isPrimary)) return;
+    this.saving.set(true);
+    this.service.update(roadmap.roadmapId, { isHidden: hide }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.toast.success(
+          this.i18n.t(hide ? 'courseRoadmaps.feedback.hidden' : 'courseRoadmaps.feedback.shown', {
+            name: roadmap.name,
+          }),
+        );
+        this.list.reload();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.fail(error, 'visibility');
+      },
+    });
+  }
+
+  // ── Archive ────────────────────────────────────────────────────────────────
+
+  /** Roadmap waiting for the teacher's confirmation to be archived. */
+  readonly archiveTarget = signal<CourseRoadmap | undefined>(undefined);
+
+  askArchive(roadmap: CourseRoadmap): void {
+    if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
+    this.archiveTarget.set(roadmap);
+  }
+
+  confirmArchive(): void {
+    const roadmap = this.archiveTarget();
+    this.archiveTarget.set(undefined);
+    if (!roadmap || this.saving() || this.readOnly() || roadmap.isPrimary) return;
+    this.saving.set(true);
+    this.service.archive(roadmap.roadmapId).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.toast.success(this.i18n.t('courseRoadmaps.feedback.archived', { name: roadmap.name }));
+        this.list.reload();
+        this.focusHeading();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.fail(error, 'archive');
       },
     });
   }

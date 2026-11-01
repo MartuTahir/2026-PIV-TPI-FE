@@ -33,6 +33,43 @@ describe('NodeDraftStorage', () => {
 
   afterEach(() => sessionStorage.clear());
 
+  it('preserves optional contextual prerequisite fields and accepts old wizard drafts', () => {
+    const wizard = {
+      sectionId: 'unit-1',
+      nodeType: 'theoretical-challenge' as const,
+      position: '__end',
+      name: '',
+      description: '',
+      contentId: '',
+      challengeId: '',
+      difficulty: 'BASIC' as const,
+      isMandatory: true,
+      livesPolicy: 'STANDARD' as const,
+      usesAi: false,
+      available: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND' as const,
+    };
+    expect(storage.save({ ...DRAFT, wizard })).toBe(true);
+    expect(storage.peek('unit-1')?.wizard).toEqual(wizard);
+    const contextual = {
+      ...wizard,
+      prerequisiteId: 'section-2',
+      prerequisiteKind: 'section' as const,
+    };
+    expect(storage.save({ ...DRAFT, wizard: contextual })).toBe(true);
+    expect(storage.peek('unit-1')?.wizard).toEqual(contextual);
+    sessionStorage.setItem(
+      NODE_DRAFT_KEY,
+      JSON.stringify({ ...DRAFT, wizard: { ...wizard, prerequisiteKind: 'invalid' } }),
+    );
+    expect(storage.peek('unit-1')).toBeNull();
+  });
+
   it('preserves availability, limits, item effects and prerequisites on the authoring roundtrip', () => {
     const draft: NodeDraft = {
       ...DRAFT,
@@ -113,7 +150,7 @@ describe('NodeDraftStorage', () => {
   it('drops a draft whose difficulty is not one the editor knows', () => {
     sessionStorage.setItem(
       NODE_DRAFT_KEY,
-      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, difficulty: 'IMPOSSIBLE' } }),
+      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, difficulty: 'bad key!' } }),
     );
 
     expect(storage.take(DRAFT.unitId)).toBeNull();

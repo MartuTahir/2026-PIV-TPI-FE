@@ -43,12 +43,6 @@
   white-space: nowrap;
 }
 
-/* A reference parameter the registry does not hold yet: no value to show. */
-.param-missing {
-  color: var(--tpi-text-secondary);
-  font-style: italic;
-}
-
 .param-key.is-editing {
   color: var(--tpi-primary);
   font-weight: 600;

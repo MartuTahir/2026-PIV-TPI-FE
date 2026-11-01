@@ -1,5 +1,12 @@
 import { computed, linkedSignal, Signal, WritableSignal } from '@angular/core';
 
+import { IngestionSort } from './ingestion-monitor.model';
+
+/** The sort a header arrow of the kit's table asks for, as the backend reads it. */
+export function sortOf(event: { key: string; direction: 'asc' | 'desc' }): IngestionSort {
+  return { column: event.key, direction: event.direction === 'asc' ? 'ASC' : 'DESC' };
+}
+
 /** The period a list reads: from inclusive, to exclusive, both as ISO instants to the second. */
 export interface IngestionWindow {
   from: string;

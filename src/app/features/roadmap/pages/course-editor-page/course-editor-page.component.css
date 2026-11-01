@@ -64,6 +64,11 @@
   margin-left: auto;
 }
 
+/* The learning map needs the height: its own top bar already has «Volver al curso». */
+.is-compact > app-back-link {
+  display: none;
+}
+
 /* The learning map needs the height: tighter spacing above it. */
 .is-compact .editor-head {
   margin-top: var(--space-1);

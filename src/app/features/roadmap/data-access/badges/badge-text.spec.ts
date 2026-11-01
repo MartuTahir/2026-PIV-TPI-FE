@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { I18nPort } from '../../../../core/i18n';
-import { badgeDescription, badgeName, type BadgeTextSource } from './badge-text';
+import {
+  badgeDescription,
+  badgeName,
+  nodeOfBadge,
+  type BadgeNodeRef,
+  type BadgeTextSource,
+} from './badge-text';
 import { describeBadge } from './badges.models';
 
 /** A port that answers every key with «T(key)», to see which key a badge text asks for. */
@@ -119,6 +125,26 @@ describe('badge text', () => {
 
     it('is empty when there is none', () => {
       expect(badgeDescription(i18n, { ...base, description: '' })).toBe('');
+    });
+  });
+
+  describe('nodeOfBadge', () => {
+    const nodes = new Map<string, BadgeNodeRef>([['n-1', { name: 'Lectura', unit: 'Unidad 1' }]]);
+
+    it('uses the node the roadmap has now', () => {
+      expect(
+        nodeOfBadge({ nodeId: 'n-1', nodeName: 'Nombre viejo', unitName: 'Otra' }, nodes),
+      ).toEqual({ name: 'Lectura', unit: 'Unidad 1' });
+    });
+
+    it('keeps the name it was earned with when the node was deleted', () => {
+      expect(
+        nodeOfBadge({ nodeId: 'n-gone', nodeName: 'Lectura vieja', unitName: 'Unidad 1' }, nodes),
+      ).toEqual({ name: 'Lectura vieja', unit: 'Unidad 1' });
+    });
+
+    it('is nothing when the badge is not tied to a node', () => {
+      expect(nodeOfBadge({}, nodes)).toBeUndefined();
     });
   });
 });

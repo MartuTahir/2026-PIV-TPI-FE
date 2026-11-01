@@ -16,6 +16,10 @@ export interface MapRect {
 export interface LayoutRegionInput {
   /** Unit or subsection id; also the key of the region in {@link LayoutResult.regions}. */
   readonly id: string;
+  /** Parent region id, absent or null for a top-level region. */
+  readonly parentId?: string | null;
+  /** Zero-based nesting depth, when known by the caller. */
+  readonly depth?: number;
   /** Every node of the region, in display order: the summary is laid out from the full graph. */
   readonly nodeIds: readonly string[];
   /** Nodes shown by the current view; empty when collapsed. */
@@ -46,7 +50,10 @@ export interface LayoutEdgeInput {
  * Everything a {@link MapLayoutEngine} needs to place the map: the regions with their current
  * views, the relations between nodes and hints about the viewport and the labels.
  */
+export type NodeShape = 'card' | 'circle';
+
 export interface LayoutInput {
+  readonly nodeShape?: NodeShape;
   /** Regions in display order, which breaks ties in the packing's flow order. */
   readonly regions: readonly LayoutRegionInput[];
   /**
@@ -73,6 +80,10 @@ export interface LayoutInput {
 
 /** A placed region with the channels its relations use. */
 export interface RegionLayout extends MapRect {
+  /** Parent region id, or null for a top-level region. */
+  readonly parentId?: string | null;
+  /** Zero-based nesting depth derived from the hierarchy. */
+  readonly depth?: number;
   /**
    * Left edge of each card column, in world coordinates. Every band shares the same columns, so
    * there are at most {@link MAP_METRICS.maxColumns}; empty when the region shows no cards.
@@ -134,21 +145,23 @@ export interface MapLayoutEngine {
 /** Sizes shared by the layout, the edge router and the canvas, in world pixels. */
 export const MAP_METRICS = {
   /** Card width in px: a compact card with its glyph, name and type. */
-  cardWidth: 208,
+  cardWidth: 240,
   /** Card height in px: room for the name line and the meta line (type, «opcional», «borrador»). */
-  cardHeight: 56,
+  cardHeight: 72,
+  /** Square layout slot for a circular node and its label, in world px. */
+  circleDiameter: 136,
   /**
    * Region header band in px; relations never route through it. A collapsed region is only this
    * tall.
    */
-  regionHeader: 52,
+  regionHeader: 56,
   /**
    * Entry lane under the header, in px: relations from other regions come in here, along its
    * centre line ({@link RegionLayout.topLaneY}).
    */
   topLane: 22,
   /** Inner padding in px on the left and right of the cards; half of it closes the bottom. */
-  regionPadding: 16,
+  regionPadding: 80,
   /** Smallest gap between card columns, in px; it grows to fit the widest relation label. */
   columnGap: 56,
   /** Widest the gap may grow, in px, so labels never blow regions up. */
@@ -157,7 +170,7 @@ export const MAP_METRICS = {
    * Gap between cards of one column, in px: a free channel for relations that skip columns, wide
    * enough for one horizontal lane.
    */
-  rowGap: 24,
+  rowGap: 36,
   /**
    * Lane under each band of cards, in px, where longer relations travel: backward ones, band
    * changes and exits towards other regions.
@@ -173,12 +186,14 @@ export const MAP_METRICS = {
   /** Vertical corridor between regions, in px, where relations between regions travel. */
   regionGapY: 72,
   /**
-   * Narrowest region in px, so the header (icon, name, node count, view buttons) still fits when
-   * the region is collapsed, empty or one column wide.
+   * Narrowest region in px, so the header (toggle, name, node count, «+» and the actions menu)
+   * still gives the name room when the region is collapsed, empty or one column wide.
    */
-  minRegionWidth: 280,
+  minRegionWidth: 480,
+  /** Minimum height in px for an expanded region with visible nodes. */
+  minRegionHeight: 200,
   /** Height in px of a region without nodes: its header plus the «+ Agregar primer nodo» action. */
-  emptyRegionHeight: 92,
+  emptyRegionHeight: 130,
   /** Map margin around everything, in px; {@link LayoutResult.content} excludes it. */
   margin: 40,
 } as const;

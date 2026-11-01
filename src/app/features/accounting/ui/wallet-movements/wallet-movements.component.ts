@@ -13,6 +13,7 @@ import {
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericEmptyState,
   GenericIcon,
   GenericInput,
@@ -41,6 +42,7 @@ import type {
   MovementResourceFilter,
   WalletMovement,
 } from '../../data-access/accounting-movements';
+import type { ItemArt } from '../../data-access/item-art';
 import type { MovementItem } from '../../data-access/movement-item';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -48,7 +50,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
-const RESOURCES = ['all', 'coins', 'lives', 'xp'] as const;
+const RESOURCES = ['all', 'coins', 'lives', 'xp', 'items'] as const;
 
 /** Movements shown per page of the list until the student picks another size. */
 export const MOVEMENTS_PER_PAGE = 20;
@@ -75,6 +77,7 @@ interface DayView extends MovementDayGroup {
     TPipe,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericEmptyState,
     GenericIcon,
     GenericInput,
@@ -94,6 +97,8 @@ export class WalletMovementsComponent {
   readonly movements = input.required<readonly WalletMovement[]>();
   readonly loading = input(false);
   readonly error = input(false);
+  /** True when the items could not be read: the coins and lives stay, with a notice. */
+  readonly itemsError = input(false);
   /** Movements the page asked per ledger when it left some out, so the list says it is partial. */
   readonly truncatedAt = input<number | null>(null);
 
@@ -114,6 +119,8 @@ export class WalletMovementsComponent {
 
   /** Emitted when "Reintentar" of the error state is pressed. */
   readonly retry = output<void>();
+  /** Emitted when "Reintentar" of the items notice is pressed. */
+  readonly itemsRetry = output<void>();
   /** Emitted with the movement whose detail the student opens, or null when they close it. */
   readonly opened = output<WalletMovement | null>();
 
@@ -139,6 +146,10 @@ export class WalletMovementsComponent {
   /** True while the resource or the name narrows the list, so it can offer to clear them. */
   protected readonly isFiltered = computed(
     () => this.resource() !== 'all' || this.query().trim() !== '',
+  );
+  /** Only items were asked for and they failed: the notice says so, not "no movements". */
+  protected readonly itemsUnavailable = computed(
+    () => this.itemsError() && this.resource() === 'items',
   );
   private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
   // A 24-hour clock in every language: no AM/PM anywhere in the app.
@@ -255,7 +266,17 @@ export class WalletMovementsComponent {
   }
 
   protected unit(movement: WalletMovement): string {
+    if (movement.item) {
+      const count = Math.abs(movement.amount) === 1 ? 'One' : 'Other';
+      return this.text(`accounting.itemLedger.units.${movement.item.unit}${count}`);
+    }
     return this.unitOf(movement.resource, movement.amount);
+  }
+
+  /** Sprite of a movement: its item, or the one of its resource. */
+  protected art(movement: WalletMovement): ItemArt {
+    if (movement.item) return movement.item.art;
+    return { kind: movement.resource === 'lives' ? 'heart' : 'coin', tier: 1 };
   }
 
   private unitOf(resource: MovementResource, amount: number): string {
@@ -270,7 +291,10 @@ export class WalletMovementsComponent {
     return this.text(`accounting.movements.units.${one ? 'coinOne' : 'coinOther'}`);
   }
 
-  /** Net change of each resource in a day, e.g. `+40 monedas · −1 vida · +50 XP`. */
+  /**
+   * Net change of each resource in a day, e.g. `+40 monedas · −1 vida · +50 XP`. Items stay out:
+   * units and uses do not add up.
+   */
   private dayNet(movements: readonly WalletMovement[]): string {
     const resources: MovementResource[] = ['coins', 'lives', 'xp'];
     return resources
