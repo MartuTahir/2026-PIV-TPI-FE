@@ -8,7 +8,6 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
-import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { ChallengeIntro, ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -82,7 +81,6 @@ describe('ChallengeIntroPageComponent', () => {
   const opening = signal(false);
   const open = vi.fn<(command: OpenAttemptCommand) => void>();
   const markAttemptOpened = vi.fn();
-  const roadmapProgress = signal<{ currentLives: number } | null>({ currentLives: 2 });
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const page = (): ChallengeIntroPageComponent => fixture.componentInstance;
@@ -116,7 +114,6 @@ describe('ChallengeIntroPageComponent', () => {
     open.mockClear();
     reload.mockClear();
     markAttemptOpened.mockClear();
-    roadmapProgress.set({ currentLives: 2 });
     await TestBed.configureTestingModule({
       imports: [ChallengeIntroPageComponent],
       providers: [
@@ -149,7 +146,6 @@ describe('ChallengeIntroPageComponent', () => {
         },
         { provide: ChallengeAttemptService, useValue: { opening, open } },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
-        { provide: RoadmapStore, useValue: { progress: roadmapProgress } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeIntroPageComponent);
@@ -438,20 +434,27 @@ describe('ChallengeIntroPageComponent', () => {
       expect(page().canStart()).toBe(false);
     });
 
-    it('remembers the lives the student had before opening, so running out can be explained', () => {
+    it('marks the attempt before opening it, so running out of lives can be explained', () => {
       startButton().click();
 
-      expect(markAttemptOpened).toHaveBeenCalledWith('course-1', 'unit-1', 2);
+      expect(markAttemptOpened).toHaveBeenCalledTimes(1);
       expect(markAttemptOpened.mock.invocationCallOrder[0]).toBeLessThan(
         open.mock.invocationCallOrder[0],
       );
     });
 
-    it('marks the attempt with unknown lives when the roadmap has not read them', () => {
-      roadmapProgress.set(null);
+    it('leaves the lives unknown: outside the roadmap the notice uses the ones it saw last', () => {
       startButton().click();
 
       expect(markAttemptOpened).toHaveBeenCalledWith('course-1', 'unit-1', null);
+    });
+
+    it('marks the unit the node belongs to, so the notice returns the student there', () => {
+      fixture.componentRef.setInput('sectionId', 'unit-7');
+      fixture.detectChanges();
+      startButton().click();
+
+      expect(markAttemptOpened.mock.calls[0][1]).toBe('unit-7');
     });
 
     it('marks an exam attempt too', () => {

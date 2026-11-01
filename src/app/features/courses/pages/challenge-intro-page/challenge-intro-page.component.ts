@@ -16,7 +16,6 @@ import { AttemptNodeType } from '../../../roadmap/data-access/challenge-attempt/
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -61,8 +60,6 @@ export class ChallengeIntroPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
-  /** Roadmap store of the course, when loaded: it knows the lives the student has right now. */
-  private readonly store = inject(RoadmapStore, { optional: true });
 
   /** Route parameter. */
   readonly challengeId = input<string>();
@@ -221,11 +218,9 @@ export class ChallengeIntroPageComponent {
     if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
     const policy = this.livesPolicy();
     // If this attempt spends the last life, the world explains it when the student comes back.
-    this.livesNotice.markAttemptOpened(
-      cohortId,
-      this.sectionId(),
-      this.store?.progress()?.currentLives ?? null,
-    );
+    // This page lives outside the roadmap, so it does not read the lives: the notice falls back
+    // to the ones it saw last for this course.
+    this.livesNotice.markAttemptOpened(cohortId, this.sectionId(), null);
     this.attempts.open({
       courseId: cohortId,
       nodeId,
