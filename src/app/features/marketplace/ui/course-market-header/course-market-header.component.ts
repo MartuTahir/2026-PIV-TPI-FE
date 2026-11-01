@@ -98,14 +98,12 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
     <div class="navigation-row">
       <generic-nav-tabs
         [items]="navItems()"
+        [activeId]="currentSection()"
+        align="center"
         [navLabel]="'marketplace.misc.header.sectionsAria' | t"
       >
-        <ng-template genericNavTabLink let-item>
-          <a
-            class="tpi-tab"
-            [routerLink]="item.href"
-            [attr.aria-current]="currentSection() === item.id ? 'page' : null"
-          >
+        <ng-template genericNavTabLink let-item let-active="active">
+          <a class="tpi-tab" [routerLink]="item.href" [attr.aria-current]="active ? 'page' : null">
             {{ item.label }}
           </a>
         </ng-template>

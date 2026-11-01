@@ -294,6 +294,14 @@ describe('CourseMarketHeaderComponent', () => {
       expect(nav()?.classList.contains('tpi-tabs')).toBe(true);
     });
 
+    it('keeps the tabs centered, as before the kit tab bar', async () => {
+      await render('Programación IV');
+
+      expect(
+        element().querySelector('generic-nav-tabs nav')?.classList.contains('tpi-tabs-center'),
+      ).toBe(true);
+    });
+
     it('marks only the current section with aria-current', async () => {
       await render('Programación IV', {}, '/courses/c-1/market/auctions');
 
