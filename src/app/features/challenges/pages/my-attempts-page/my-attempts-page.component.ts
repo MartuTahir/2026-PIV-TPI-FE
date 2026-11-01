@@ -3,12 +3,10 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  afterNextRender,
   computed,
   inject,
   linkedSignal,
   signal,
-  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -35,7 +33,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { RoadmapReturnContext } from '../../data-access/roadmap-return-context';
 
@@ -62,7 +60,7 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 @Component({
   selector: 'app-my-attempts-page',
   imports: [
-    BackLinkComponent,
+    PageComponent,
     AnnouncePaginationDirective,
     RouterLink,
     TPipe,
@@ -98,9 +96,7 @@ export class MyAttemptsPageComponent {
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
-    read: ElementRef,
-  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -225,7 +221,6 @@ export class MyAttemptsPageComponent {
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.roadmapReturn.parents());
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
-    afterNextRender(() => this.heading().nativeElement.focus());
   }
 
   onSearchChange(value: string): void {
@@ -287,7 +282,9 @@ export class MyAttemptsPageComponent {
         queryParamsHandling: 'merge',
         queryParams: { page: page || null },
       })
-      .then(() => this.heading().nativeElement.focus());
+      .then(() =>
+        this.host.nativeElement.querySelector<HTMLElement>('app-page generic-title')?.focus(),
+      );
   }
 
   setPageSize(size: number): void {

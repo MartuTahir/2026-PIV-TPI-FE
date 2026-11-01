@@ -123,6 +123,16 @@ describe('MyAttemptsPageComponent', () => {
     expect(action.queryParams['returnViaAttempts']).toBe('true');
   });
 
+  it('offers no way back to the roadmap when the list was not opened from it', () => {
+    expect(root().textContent).not.toContain('challengePreview.backToRoadmap');
+  });
+
+  it('returns the focus to the page title after changing page', async () => {
+    fixture.componentInstance.setPage(1);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(root().querySelector('app-page generic-title'));
+  });
+
   it('shows the same attempt, effective grade and review action in both views', () => {
     const text = (): string => root().textContent ?? '';
     expect(text()).toContain('Arrays');
