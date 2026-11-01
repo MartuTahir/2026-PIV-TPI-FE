@@ -144,8 +144,8 @@ describe('system settings form', () => {
       dateTimeFormat: 'dd/MM/yyyy HH:mm',
       numberLocale: 'es-AR',
       reportLimits: limits('7', '30', '180'),
-      institutionalDomains: ['institucion.edu'],
-      institutionalDomain: 'institucion.edu',
+      institutionalDomains: [],
+      institutionalDomain: '',
     });
   });
 
@@ -287,7 +287,7 @@ describe('system settings form', () => {
     expect(
       validateInstitutionalDomains(['institucion.edu', 'frc.utn.edu.ar', 'gmail.com']),
     ).toBeNull();
-    expect(validateInstitutionalDomains([])).toBe('admin.settings.errors.domainRequired');
+    expect(validateInstitutionalDomains([])).toBeNull();
     expect(validateInstitutionalDomains(['valid.edu', ''])).toBe(
       'admin.settings.errors.domainInvalid',
     );
@@ -336,13 +336,29 @@ describe('system settings form', () => {
   });
 
   it('treats uppercase and trimmed domains as clean if they match saved value case-insensitively', () => {
-    const draft = {
-      ...toDraft(DEFAULT_SYSTEM_SETTINGS),
-      institutionalDomains: ['  @INSTITUCION.EDU  '],
+    const saved: SystemSettings = {
+      ...DEFAULT_SYSTEM_SETTINGS,
+      institutionalDomains: ['institucion.edu'],
+      institutionalDomain: 'institucion.edu',
     };
+    const draft = { ...toDraft(saved), institutionalDomains: ['  @INSTITUCION.EDU  '] };
 
-    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
-    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
+    expect(dirtyFields(draft, saved)).toEqual([]);
+    expect(changedSettings(draft, saved)).toEqual([]);
+  });
+
+  it('saves an empty list as SYS-06 when the organization had domains: no restriction', () => {
+    const saved: SystemSettings = {
+      ...DEFAULT_SYSTEM_SETTINGS,
+      institutionalDomains: ['institucion.edu'],
+      institutionalDomain: 'institucion.edu',
+    };
+    const draft = { ...toDraft(saved), institutionalDomains: [] as string[] };
+
+    expect(dirtyFields(draft, saved)).toEqual(['institutionalDomains']);
+    expect(changedSettings(draft, saved)).toEqual([
+      { key: 'SYS-06', field: 'institutionalDomains', value: [] },
+    ]);
   });
 
   it('includes institutionalDomains in changedSettings and dirtyFields, normalized to lowercase', () => {

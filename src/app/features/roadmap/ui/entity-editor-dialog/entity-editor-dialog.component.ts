@@ -376,6 +376,7 @@ interface PublishedResource {
   templateUrl: './entity-editor-dialog.component.html',
   styleUrls: [
     './entity-editor-dialog.component.css',
+    './entity-editor-dialog.node-body.css',
     './entity-editor-dialog.fields.css',
     './entity-editor-dialog-content.component.css',
   ],

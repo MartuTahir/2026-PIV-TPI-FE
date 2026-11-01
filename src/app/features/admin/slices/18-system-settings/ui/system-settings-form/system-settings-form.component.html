@@ -146,6 +146,11 @@
             </p>
 
             <div class="domains-wrapper">
+              @if (draft().institutionalDomains.length === 0) {
+                <p class="organization-hint">
+                  {{ 'admin.settings.fields.institutionalDomain.unrestricted' | t }}
+                </p>
+              }
               <ul
                 class="domain-badges"
                 [attr.aria-label]="'admin.settings.fields.institutionalDomain.configuredList' | t"
@@ -446,7 +451,7 @@
                       : ''
                   "
                   [value]="trustedDevicesField.value"
-                  [disabled]="saving()"
+                  [disabled]="saving() || !trustedDevicesField.editable"
                   (valueChange)="trustedDevicesChange.emit($event)"
                   (focusout)="trustedDevicesBlur.emit()"
                 />
@@ -718,6 +723,8 @@
                     {{ preview().institutionalDomains!.join(', ') }}
                   } @else if (preview().institutionalDomain) {
                     {{ preview().institutionalDomain }}
+                  } @else if (preview().institutionalDomains) {
+                    {{ 'admin.settings.fields.institutionalDomain.unrestricted' | t }}
                   } @else {
                     —
                   }

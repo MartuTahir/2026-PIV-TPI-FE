@@ -12030,6 +12030,8 @@
           "keyLabel": "Unique code",
           "keyHint": "Enter a code that is not already in use. For example, t10.unit.characters_limit.",
           "keyPlaceholder": "e.g. t10.unit.characters_limit",
+          "keyOrganizationHint": "Type what follows the fixed org. prefix. Only your organization will see this parameter.",
+          "keyOrganizationPlaceholder": "e.g. extra_quota",
           "nameLabel": "Name",
           "nameHint": "Human-readable name for the panel",
           "namePlaceholder": "e.g. Character limit per unit",
@@ -12132,6 +12134,7 @@
           "capabilitySearchPlaceholder": "Find a setting",
           "capabilitySearchEmpty": "No settings match your search",
           "freeEntryOption": "Create your own setting",
+          "freeEntryOrganizationOption": "Create your own organization setting",
           "plannedSuffix": "Not available yet",
           "catalogNotReceived": "There are no settings from this area in the list yet. You can create your own.",
           "catalogNoDescription": "There is no explanation for this setting yet.",
@@ -13775,7 +13778,8 @@
           "addHint": "Enter a domain or multiple separated by commas.",
           "add": "Add",
           "remove": "Remove domain {{ domain }}",
-          "configuredList": "Configured institutional domains"
+          "configuredList": "Configured institutional domains",
+          "unrestricted": "No restriction: emails from any domain are accepted."
         },
         "language": {
           "label": "Default language",
