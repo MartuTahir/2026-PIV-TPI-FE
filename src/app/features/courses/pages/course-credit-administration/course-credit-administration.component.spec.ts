@@ -275,6 +275,9 @@ describe('CourseCreditAdministrationComponent', () => {
     page.toggle('a', true);
     expect(page.editable()).toBe(false);
     expect(page.recipients()).toEqual([]);
+    const notice = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(notice?.hasAttribute('role')).toBe(false);
+    expect(notice?.querySelectorAll('[role="status"]')).toHaveLength(1);
     page.review();
     expect(page.confirming()).toBe(false);
     page.retry();
@@ -386,6 +389,18 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.error()).toBeTruthy();
     expect(page.error()).not.toContain('Network');
     expect(page.saving()).toBe(false);
+  });
+  it('announces a failure once, through the live region of the kit callout', async () => {
+    await create();
+    const page = draft();
+    commands.execute.mockReturnValue(throwError(() => new Error('Network')));
+    page.review();
+    page.save();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    // A role on the callout host would add a second live region around the kit's own.
+    expect(host.querySelector('generic-callout[role]')).toBeNull();
+    expect(host.querySelectorAll('generic-callout [role="alert"]')).toHaveLength(1);
   });
   it.each(['reason', 'student_ids', 'credits'])(
     'marks only the server-reported field on 422: %s',
