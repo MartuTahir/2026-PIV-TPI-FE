@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { GenericIconName } from '@2026-p4-fe/ui';
+import { ButtonVariant, GenericIconName } from '@2026-p4-fe/ui';
 import { describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -14,7 +14,7 @@ describe('MarketSectionCardComponent', () => {
       icon: GenericIconName;
       link: readonly (string | number)[] | null;
       linkLabel: string;
-      buttonVariant: 'primary' | 'secondary' | 'gold';
+      buttonVariant: ButtonVariant;
       featured: MarketFeaturedItem | null;
       loading: boolean;
       error: boolean;

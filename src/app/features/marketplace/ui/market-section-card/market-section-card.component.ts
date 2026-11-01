@@ -15,6 +15,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
+  ButtonVariant,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -27,7 +28,6 @@ import {
   GenericSkeleton,
   ItemIconVariant,
   ItemKind,
-  ButtonVariant,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
