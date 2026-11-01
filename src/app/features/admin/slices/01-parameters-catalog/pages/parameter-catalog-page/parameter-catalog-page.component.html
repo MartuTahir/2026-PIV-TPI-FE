@@ -1,5 +1,12 @@
 <section class="parameter-catalog">
-  <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
+  <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+
+  <generic-tabs
+    idPrefix="parameters-tabs"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($event)"
+  />
 
   <header class="page-head">
     <div class="param-filters">
@@ -29,13 +36,6 @@
       }
     </div>
   </header>
-
-  <generic-tabs
-    idPrefix="parameters-tabs"
-    [tabs]="tabs()"
-    [activeId]="activeTab()"
-    (activeIdChange)="selectTab($event)"
-  />
 
   <div class="table-area">
     @if (parametersResource.isLoading() && !parametersResource.value()) {

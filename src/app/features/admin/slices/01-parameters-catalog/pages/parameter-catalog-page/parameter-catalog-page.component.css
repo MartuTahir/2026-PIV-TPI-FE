@@ -89,3 +89,21 @@
   justify-content: center;
   padding: 3rem 0;
 }
+
+/* Pager row with generous spacing from table */
+.pager-row {
+  display: block;
+  margin-top: 1.25rem;
+  padding-top: 0.5rem;
+}
+
+/* Align page-size selection to the right in the 3-column pager grid */
+.pager-row ::ng-deep .tpi-pager {
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.pager-row ::ng-deep .tpi-pager-size {
+  grid-column: 3;
+  justify-self: end;
+}

@@ -191,6 +191,12 @@ export class ParameterCatalogPageComponent {
 
   readonly activeTab = signal<'course' | 'system'>('course');
 
+  readonly pageTitle = computed(() =>
+    this.activeTab() === 'system'
+      ? this.i18n.t('admin.backoffice.parameters.tabs.system')
+      : this.i18n.t('admin.backoffice.parameters.tabs.course'),
+  );
+
   readonly tabs = computed<GenericTabItem[]>(() => [
     {
       id: 'course',
