@@ -156,7 +156,7 @@ const savedViewMode = (): ViewMode => {
             } @else {
               <ul
                 class="reviews"
-                aria-label="{{ 'integrity.listLabel' | t }}"
+                [attr.aria-label]="'integrity.listLabel' | t"
                 [style.grid-template-columns]="'repeat(' + columns() + ', minmax(0, 1fr))'"
               >
                 @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
