@@ -17,6 +17,7 @@ import {
   ruleGroup,
   ruleLeaf,
   ruleLeaves,
+  ruleLeavesTyped,
   validateRule,
   withoutElement,
 } from './rule-tree';
@@ -366,5 +367,41 @@ describe('rules with XP in words and in the node helpers (HU-58 review)', () => 
   it('keeps a node rule that asks for XP as a combined rule, flat or not', () => {
     expect(combinedRuleOf({ rule: ruleGroup('AND', [ruleLeaf('a')], 50) })).toBeDefined();
     expect(combinedRuleOf({ rule: flatRule('AND', ['a']) })).toBeUndefined();
+  });
+});
+
+describe('typed rule leaves', () => {
+  it('inherits the owner kind and preserves distinct typed identities in nested groups', () => {
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: 'same' },
+        {
+          op: 'OR',
+          operands: [
+            { elementId: 'same', elementType: 'SECTION' },
+            { elementId: 'same', elementType: 'NODE' },
+          ],
+        },
+      ],
+    };
+    expect(ruleLeavesTyped(rule, 'node')).toEqual([
+      { kind: 'node', id: 'same' },
+      { kind: 'section', id: 'same' },
+    ]);
+    expect(ruleLeaves(rule)).toEqual(['same']);
+  });
+});
+
+describe('typed duplicate validation', () => {
+  it('distinguishes explicitly typed node and section ids while rejecting repeated pairs', () => {
+    const node = { elementId: 'same', elementType: 'NODE' as const };
+    const section = { elementId: 'same', elementType: 'SECTION' as const };
+    expect(validateRule(ruleGroup('AND', [node, section]))).toEqual([]);
+    expect(validateRule(ruleGroup('AND', [node, section, node]))).toContainEqual({
+      code: 'duplicate-element',
+      path: [],
+      elementId: 'same',
+    });
   });
 });

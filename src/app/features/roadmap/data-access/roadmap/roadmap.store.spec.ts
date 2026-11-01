@@ -225,6 +225,24 @@ describe('RoadmapStore', () => {
     expect(feedback).not.toHaveBeenCalled();
   });
 
+  describe('subsection creation callbacks', () => {
+    it('reports the created section on success', () => {
+      store.open(COURSE_SEED_ID);
+      const created = vi.fn();
+      store.addZone(store.sections()[0].id, 'New zone', () => undefined, { onCreated: created });
+      expect(created).toHaveBeenCalledOnce();
+    });
+
+    it('reports an error so the caller can unlock retry', () => {
+      store.open(COURSE_SEED_ID);
+      const error = new Error('failed');
+      vi.spyOn(port, 'addSection').mockReturnValue(throwError(() => error));
+      const failed = vi.fn();
+      store.addZone(store.sections()[0].id, 'New zone', () => undefined, { onError: failed });
+      expect(failed).toHaveBeenCalledWith(error);
+    });
+  });
+
   describe('failed operations tell the teacher what happened and what to do (audit ERR-241)', () => {
     function failRemoval(error: object): MockInstance<SaveFeedbackService['error']> {
       store.open(COURSE_SEED_ID);
@@ -1743,6 +1761,28 @@ describe('RoadmapStore', () => {
     const linkFailure = (): Error =>
       Object.assign(new Error('material rejected'), { code: CONTENT_LINK_FAILED });
     const reading = { name: 'Lectura', type: 'theory', isMandatory: true, allowedRetries: 0 };
+
+    it('reports the created id to the optional callback', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const created = vi.fn();
+      store.addActivity(section.id, reading as NewActivity, () => undefined, {
+        onCreated: created,
+      });
+      expect(created).toHaveBeenCalledOnce();
+      expect(typeof created.mock.calls[0][0]).toBe('string');
+    });
+
+    it('reports a failed creation to the optional callback', () => {
+      store.open(COURSE_SEED_ID);
+      const error = new Error('failed');
+      vi.spyOn(port, 'addActivity').mockReturnValue(throwError(() => error));
+      const failed = vi.fn();
+      store.addActivity(store.sections()[0].id, reading as NewActivity, () => undefined, {
+        onError: failed,
+      });
+      expect(failed).toHaveBeenCalledWith(error);
+    });
 
     it('preserves the confirmed save and explains why the material was rejected', () => {
       store.open(COURSE_SEED_ID);

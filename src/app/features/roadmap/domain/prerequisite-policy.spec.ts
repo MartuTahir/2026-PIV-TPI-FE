@@ -222,3 +222,33 @@ describe('prerequisitePolicy', () => {
     expect(validate(nodeRef('n'), sectionRef('a')).reasons).toContain('containment');
   });
 });
+
+describe('mixed rule identities', () => {
+  it('detects a cycle through a section rule requiring a node', () => {
+    const sections = [
+      unit('u1', [activity('a')]),
+      unit('u2', [activity('b')], {
+        rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+      }),
+    ];
+    expect(prerequisitePolicy(sections, [])(nodeRef('a'), nodeRef('b')).reasons).toContain('cycle');
+  });
+
+  it('detects a cycle through a node rule requiring a section', () => {
+    const sections = [
+      unit('u1', [
+        activity('a', {
+          rule: { op: 'AND', operands: [{ elementId: 'u2', elementType: 'SECTION' }] },
+        }),
+      ]),
+      unit('u2', [activity('b')]),
+    ];
+    expect(prerequisitePolicy(sections, [])(nodeRef('b'), nodeRef('a')).reasons).toContain('cycle');
+  });
+
+  it('rejects containment in either direction', () => {
+    const validate = prerequisitePolicy([unit('u', [activity('a')])], []);
+    expect(validate(sectionRef('u'), nodeRef('a')).reasons).toContain('containment');
+    expect(validate(nodeRef('a'), sectionRef('u')).reasons).toContain('containment');
+  });
+});

@@ -150,7 +150,7 @@ describe('RelationInspectorComponent', () => {
 
     expect(pending?.getAttribute('role')).toBe('status');
     expect([...(pending?.children ?? [])].map(textOf)).toEqual([
-      '⚠ Pendiente de eliminación',
+      'Pendiente de eliminación',
       'La relación se eliminará cuando guardes los cambios de la regla.',
     ]);
     expect(actionsOf(host)).toEqual(['Deshacer', 'Editar regla']);

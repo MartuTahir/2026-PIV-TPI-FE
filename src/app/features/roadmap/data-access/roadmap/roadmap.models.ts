@@ -138,8 +138,18 @@ export function defaultIconKeyOf(type: NodeType): IconKey {
   }
 }
 
+/** Authoritative create identity and its owner/order; older adapters can omit the order. */
+export interface CreatedActivity {
+  id: string;
+  sectionId: string;
+  sortOrder: number | undefined;
+  activity: Activity;
+}
+
 export interface Activity {
   id: string;
+  /** Owner returned by newer node responses; older servers omit it. */
+  sectionId?: string;
   name: string;
   // Editable type of the node. Absent on a boundary node (`boundary`): a start/end is not an
   // activity of the catalog, so it carries no type to edit, evaluate or award XP for.
