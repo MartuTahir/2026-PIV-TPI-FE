@@ -9,8 +9,8 @@ export const DEFAULT_FAVICON_ICO = 'favicon.ico';
 
 /**
  * Dynamically manages the browser tab favicon according to the active organization
- * branding and platform system settings (SYS-08 organizationFavicon, with fallback
- * to SYS-07 organizationLogo and institutional assets).
+ * platform system settings (SYS-08 organizationFavicon, with fallback to the
+ * institutional assets; the logo SYS-07 never feeds the favicon).
  */
 @Injectable({ providedIn: 'root' })
 export class FaviconService {
@@ -26,9 +26,7 @@ export class FaviconService {
 
   constructor() {
     effect(() => {
-      const settings = this.settingsService.settings();
-      const customIcon = settings.organizationFavicon ?? settings.organizationLogo;
-      this.applyFavicon(customIcon);
+      this.applyFavicon(this.settingsService.settings().organizationFavicon);
     });
   }
 

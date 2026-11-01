@@ -306,4 +306,20 @@ describe('summarizeMovements', () => {
 
     expect(summary).toEqual({ coins: 40, lives: -1, count: 3, adjusted: true });
   });
+
+  it('reads a grade rectification as an adjustment, in either ledger', () => {
+    const coins = summarizeMovements(
+      [coin(ATTEMPT, -10, 'CHALLENGE_ADJUSTMENT_DEBIT')],
+      [],
+      ATTEMPT,
+    );
+    const lives = summarizeMovements(
+      [],
+      [life(ATTEMPT, -1, 'CHALLENGE_LOSS_ADJUSTMENT_DEBIT')],
+      ATTEMPT,
+    );
+
+    expect(coins.adjusted).toBe(true);
+    expect(lives.adjusted).toBe(true);
+  });
 });

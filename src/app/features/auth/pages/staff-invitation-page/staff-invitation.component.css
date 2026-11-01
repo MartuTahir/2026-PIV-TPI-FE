@@ -1,16 +1,21 @@
+/* Staff fills in more on its details step, so its fixed card is taller than the student one. */
 :host {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  min-height: max(0rem, calc(var(--invitation-min-height, 0rem) - 1rem));
 }
 
 app-auth-card-head {
   text-align: center;
 }
 
+/* Fills the fixed height of the card, with the content centred under the title. */
 .step {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--space-4);
   animation: step-in 0.28s var(--ease-out) both;
 }
@@ -53,6 +58,13 @@ app-auth-card-head {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--fs-small);
+}
+
+/* One line on the details step, where every pixel counts to keep the card height. */
+.meta-row {
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: var(--space-2);
 }
 
 .loading {

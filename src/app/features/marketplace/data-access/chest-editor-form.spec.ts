@@ -60,6 +60,8 @@ describe('chest-editor-form', () => {
       expect(form.limitEnabled).toBe(false);
       expect(form.limitMax).toBe('');
       expect(form.limitPeriod).toBe('DAY');
+      expect(form.iconShape).toBe(1);
+      expect(form.iconVariant).toBe('default');
       expect(form.rarityWeights).toEqual(DEFAULT_CHEST_RARITY_WEIGHTS);
       expect(form.prizes).toEqual([]);
     });
@@ -84,6 +86,16 @@ describe('chest-editor-form', () => {
       expect(form.prizes).toHaveLength(1);
       expect(form.prizes[0].sourceOfferId).toBe(101);
       expect(form.prizes[0].rarity).toBe('COMMON');
+    });
+
+    it('reads the stored icon, and the classic chest when the answer has none', () => {
+      expect(
+        chestEditorFormFromResponse({ ...dummyChestResponse, iconShape: 4, iconVariant: 'azure' }),
+      ).toMatchObject({ iconShape: 4, iconVariant: 'azure' });
+      expect(chestEditorFormFromResponse(dummyChestResponse)).toMatchObject({
+        iconShape: 1,
+        iconVariant: 'default',
+      });
     });
 
     it('handles chest without purchaseLimit and null description', () => {
@@ -115,6 +127,15 @@ describe('chest-editor-form', () => {
         period: 'WEEK',
       });
       expect(req.prizes).toEqual([{ sourceOfferId: 101, rarity: 'COMMON' }]);
+    });
+
+    it('sends the picked icon', () => {
+      const form = { ...emptyChestEditorForm(), iconShape: 6, iconVariant: 'crimson' as const };
+
+      expect(chestEditorFormToRequest(form)).toMatchObject({
+        iconShape: 6,
+        iconVariant: 'crimson',
+      });
     });
 
     it('omits purchaseLimit when limitEnabled is false and description when empty', () => {

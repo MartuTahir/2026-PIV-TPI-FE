@@ -514,7 +514,7 @@
     },
     "byType": {
       "unsupported-language": "A linguagem deste desafio não está habilitada. Consulte a equipe docente para continuar.",
-      "workspace-not-configured": "O ambiente para esta linguagem ainda não está configurado. Consulte a equipe docente antes de tentar novamente.",
+      "workspace-not-configured": "O espaço de trabalho Git ainda não está configurado para a sua organização ou para esta linguagem. Entre em contato com a administração do curso antes de tentar novamente.",
       "invalid-code": "O código está incorreto ou expirou.",
       "invalid-link": "O link é inválido ou já expirou.",
       "not-authenticated": "Sua sessão expirou. Faça login novamente.",
@@ -6918,6 +6918,17 @@
       "loadFailed": "Não foi possível carregar esta seção."
     },
     "studentAuctions": {
+      "minHintShort": "Mínimo: {{ n }} moedas",
+      "minHintShortOne": "Mínimo: 1 moeda",
+      "bidActiveShort": "Total: {{ total }} moedas",
+      "bidActiveShortOne": "Total: 1 moeda",
+      "listColumns": { "item": "Item", "status": "Seu status" },
+      "minHintOne": "Oferta mínima: 1 moeda",
+      "bidActiveOne": "Total do lance: 1 moeda",
+      "raiseActiveOne": "Será descontada 1 moeda adicional",
+      "newBidLabel": "Sua nova oferta",
+      "decreaseBid": "Diminuir oferta",
+      "increaseBid": "Aumentar oferta",
       "title": "Leilões de cursos",
       "subtitle": "Dê lances em moedas por itens exclusivos antes que o tempo acabe.",
       "searchLabel": "Pesquisar leilão ou item",
@@ -6960,27 +6971,26 @@
       "loadBidsPartialDescription": "É possível que alguns leilões não mostrem seu estado atual.",
       "retry": "Tentar novamente",
       "headline": {
-        "VISIBLE": "Melhor oferta",
-        "FINAL": "Melhor oferta",
+        "VISIBLE": "Oferta atual",
+        "FINAL": "Oferta atual",
         "BLIND": "Ofertas"
       },
       "hiddenShort": "Oculto",
-      "closesLabel": "Fecha em",
+      "closesLabel": "Termina em",
       "closed": "Fechado",
       "minutesLeft": "Menos de {{ count }} min",
       "hoursLeft": "{{ count }}h",
       "daysLeft": "{{ count }}d",
       "myBid": "Sua oferta",
       "my": {
-        "NONE": "Você ainda não deu lance",
-        "LEADING": "Vencendo",
-        "OUTBID": "Superado",
+        "NONE_SHORT": "Sem participar",
+        "NONE": "Você ainda não participou",
+        "LEADING": "Você está vencendo",
+        "OUTBID": "Você foi superado",
         "SENT": "Oferta enviada"
       },
       "lockedFinal": "Só quem já participou pode dar lances",
-      "rules": "Base {{ base }} · +{{ inc }} mínimo",
       "finalRule": "Fase final cega: as ofertas ficam ocultas até o fechamento",
-      "blindRule": "Ofertas ocultas até o encerramento",
       "explain": {
         "VISIBLE": "Vence o lance mais alto. Vê-se o valor atual, nunca quem deu o lance.",
         "BLIND": "Não se vê quem está ganhando nem quanto alguém ofertou. Ganha a mais alta no encerramento."
@@ -6990,8 +7000,7 @@
       "raise": "Melhorar a oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponível: {{ n }})",
-      "raiseHint": "Seu lance: {{ held }} · Total mín.: {{ n }} (+{{ diff }} do seu saldo)",
-      "raiseActive": "Novo total: {{ total }} (+{{ extra }} do seu saldo)",
+      "raiseActive": "Serão descontadas {{ extra }} moedas adicionais",
       "bidActive": "Total do lance: {{ total }} moedas",
       "details": {
         "open": "Ver detalhes do leilão",
@@ -7005,7 +7014,7 @@
         "mySituationTitle": "Sua participação",
         "myBidAmount": "{{ n }} moedas"
       },
-      "minHint": "Mínimo de {{ n }} moedas",
+      "minHint": "Oferta mínima: {{ n }} moedas",
       "errorMin": "O lance mínimo permitido é {{ n }}",
       "errorMax": "O valor máximo com seu saldo é {{ n }}",
       "bidPendingTitle": "Oferta enviada",
@@ -7980,6 +7989,16 @@
       }
     },
     "chests": {
+      "iconNote": "Salva-se com o baú e é o que os alunos veem no Mercado.",
+      "iconChangeAria": "Alterar ícone (atual: {{ shape }}, {{ color }})",
+      "iconShapes": {
+        "classic": "Baú Clássico",
+        "cheap": "Baú Barato",
+        "iron": "Baú de Ferro",
+        "emerald": "Baú de Esmeralda",
+        "coins": "Baú de Moedas",
+        "hearts": "Baú de Vidas"
+      },
       "prizeOffers": {
         "groups": {
           "available": "Podem ser escolhidas",
@@ -14159,6 +14178,7 @@
       "fields": {
         "organizationLogo": {
           "label": "Logotipo da organização",
+          "menu": "Alterar logotipo",
           "hint": "SVG, PNG ou WebP, até 512 KB. Ele é exibido na barra lateral e na barra superior.",
           "upload": "Carregar logotipo",
           "change": "Alterar logotipo",
@@ -14167,6 +14187,7 @@
         },
         "organizationFavicon": {
           "label": "Favicon da organização",
+          "menu": "Alterar favicon",
           "hint": "ICO, SVG, PNG ou WebP, até 512 KB. Ele é exibido na guia do navegador.",
           "upload": "Carregar favicon",
           "change": "Alterar favicon",
@@ -14270,7 +14291,6 @@
         "globalGit": "Conexão com o GitHub",
         "globalGitLinked": "Vinculada",
         "globalGitUnlinked": "Não vinculada",
-        "brandCaption": "Plataforma educacional",
         "faviconTab": "Aba do navegador",
         "description": "É assim que a configuração será exibida na plataforma.",
         "organizationGit": "Conexão com o GitHub",
@@ -15697,17 +15717,18 @@
         "xp": "XP"
       },
       "withChallenge": {
+        "gradeCorrection": "Correção de nota - {{ challenge }}",
         "CHALLENGE_CREDIT": "Desafio resolvido - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
         "xp": {
           "APPROVED": "Desafio aprovado - {{ challenge }}",
           "DISAPPROVED": "Desafio reprovado - {{ challenge }}",
-          "RECTIFICATION": "Correção de nota - {{ challenge }}",
           "POST_PASS_REPEAT": "Repetição, sem XP - {{ challenge }}"
         }
       },
       "kinds": {
+        "gradeCorrection": "Correção de nota",
         "otherCoins": "Outro movimento de moeda",
         "otherLives": "Outro movimento de vidas",
         "coins": {
@@ -15728,7 +15749,6 @@
         "xp": {
           "APPROVED": "Desafio aprovado",
           "DISAPPROVED": "Desafio reprovado",
-          "RECTIFICATION": "Correção de nota",
           "POST_PASS_REPEAT": "Repetição, sem XP"
         },
         "otherXp": "Outro movimento de XP"
@@ -21000,7 +21020,7 @@
   },
   "practicalLanguages": {
     "unsupported": "A linguagem deste desafio não está habilitada. Consulte a equipe docente para continuar.",
-    "workspaceNotConfigured": "O ambiente para esta linguagem ainda não está configurado. Consulte a equipe docente antes de tentar novamente."
+    "workspaceNotConfigured": "O espaço de trabalho Git ainda não está configurado para a sua organização ou para esta linguagem. Entre em contato com a administração do curso antes de tentar novamente."
   },
   "practicalFrontend": {
     "label": "Frontend",
@@ -21715,17 +21735,10 @@
     },
     "focus": {
       "back": "Voltar",
-      "answerColumn": "Resposta do aluno",
       "criteriaColumn": "Como corrigi-la",
       "rubric": "Sua rubrica",
       "position": "Resposta {{ position }} de {{ total }}",
-      "navLabel": "Mover-se entre as respostas",
-      "previous": "Anterior",
-      "next": "Próxima",
-      "number": "Resposta {{ position }}",
-      "stateGraded": "corrigida",
-      "statePending": "para corrigir",
-      "stateCurrent": "a que você está vendo",
+      "student": "Aluno: {{ name }}",
       "gradedBadge": "Corrigida",
       "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio",
       "nextChallenge": "Continuar com {{ title }}"
@@ -33391,6 +33404,7 @@
   "teacherAttempt": {
     "title": "Entrega da tentativa",
     "back": "Voltar às notas",
+    "backToTracking": "Voltar ao acompanhamento das entregas",
     "loading": "Carregando a entrega...",
     "loadErrorTitle": "Não foi possível abrir a entrega",
     "loadError": "O serviço de desafios teóricos não respondeu. Tente de novo em instantes.",
@@ -33398,6 +33412,12 @@
     "summary": "Resumo da entrega",
     "student": "Aluno",
     "studentUnknown": "Aluno sem nome disponível",
+    "attemptsNav": "Tentativas do aluno",
+    "readOnlyTitle": "Somente leitura",
+    "readOnly": "Você tem acesso somente leitura neste curso: pode ver a entrega e o histórico, mas não corrigi-la.",
+    "permissionsErrorTitle": "Não conseguimos verificar suas permissões",
+    "permissionsError": "Não conseguimos carregar o curso, então não sabemos se você pode corrigir esta entrega. Tente novamente para descobrir.",
+    "attemptN": "Tentativa {{ number }}",
     "status": {
       "OPEN": "Em andamento",
       "DEADLINE_PASSED": "Vencido sem entrega",
@@ -33416,7 +33436,7 @@
     "answerHidden": "Esta entrega não mostra a chave das respostas.",
     "question": "Pergunta {{ number }}",
     "studentAnswer": "Resposta do aluno",
-    "answerKey": "Chave",
+    "answerKey": "Resposta correta",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sem pontuação de {{ possible }}",
     "noCorrection": "Esta pergunta não tem uma correção que possa ser alterada daqui.",
@@ -33448,6 +33468,7 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "sem motivo indicado",
       "actor": "Professor",
+      "author": "Autor da alteração",
       "origin": {
         "MANUAL_UPDATE": "Pontuação de uma pergunta",
         "TOTAL_ADJUSTMENT": "Nota total ajustada",

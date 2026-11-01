@@ -514,7 +514,7 @@
     },
     "byType": {
       "unsupported-language": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
-      "workspace-not-configured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar.",
+      "workspace-not-configured": "El espacio de trabajo Git todavía no está configurado para tu organización o para este lenguaje. Consultá con la administración del curso antes de volver a intentar.",
       "invalid-code": "El código es incorrecto o venció.",
       "invalid-link": "El enlace no es válido o ya venció.",
       "not-authenticated": "Tu sesión expiró. Iniciá sesión de nuevo.",
@@ -6882,6 +6882,17 @@
       "loadFailed": "No pudimos cargar esta sección."
     },
     "studentAuctions": {
+      "minHintShort": "Mínimo: {{ n }} monedas",
+      "minHintShortOne": "Mínimo: 1 moneda",
+      "bidActiveShort": "Total: {{ total }} monedas",
+      "bidActiveShortOne": "Total: 1 moneda",
+      "listColumns": { "item": "Ítem", "status": "Tu estado" },
+      "minHintOne": "Oferta mínima: 1 moneda",
+      "bidActiveOne": "Total a ofertar: 1 moneda",
+      "raiseActiveOne": "Se descontará 1 moneda adicional",
+      "newBidLabel": "Tu nueva oferta",
+      "decreaseBid": "Disminuir oferta",
+      "increaseBid": "Aumentar oferta",
       "title": "Subastas del curso",
       "subtitle": "Ofertá monedas por ítems exclusivos antes de que cierre el tiempo.",
       "searchLabel": "Buscar subasta o ítem",
@@ -6924,27 +6935,26 @@
       "loadBidsPartialDescription": "Es posible que algunas subastas no muestren tu estado actual.",
       "retry": "Reintentar",
       "headline": {
-        "VISIBLE": "Mejor oferta",
-        "FINAL": "Mejor oferta",
+        "VISIBLE": "Oferta actual",
+        "FINAL": "Oferta actual",
         "BLIND": "Ofertas"
       },
       "hiddenShort": "Oculta",
-      "closesLabel": "Cierra en",
+      "closesLabel": "Finaliza en",
       "closed": "Cerrada",
       "minutesLeft": "Menos de {{ count }} min",
       "hoursLeft": "{{ count }} h",
       "daysLeft": "{{ count }} d",
       "myBid": "Tu oferta",
       "my": {
-        "NONE": "Todavía no ofertaste",
-        "LEADING": "Ganando",
-        "OUTBID": "Superada",
+        "NONE_SHORT": "Sin participar",
+        "NONE": "Todavía no participaste",
+        "LEADING": "Vas ganando",
+        "OUTBID": "Te superaron",
         "SENT": "Oferta enviada"
       },
       "lockedFinal": "Solo pueden ofertar quienes ya hayan participado",
-      "rules": "Base {{ base }} · +{{ inc }} mínimo",
       "finalRule": "Fase final ciega: las ofertas se ocultan hasta el cierre",
-      "blindRule": "Ofertas ocultas hasta el cierre",
       "explain": {
         "VISIBLE": "Gana la oferta más alta. Se ve el monto actual, nunca quién lo ofertó.",
         "BLIND": "No se ve quién va ganando ni cuánto ofertó nadie. Gana la más alta al cierre."
@@ -6954,8 +6964,7 @@
       "raise": "Mejorar oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponibles: {{ n }})",
-      "raiseHint": "Tu oferta: {{ held }} · Total mín.: {{ n }} (+{{ diff }} de tu saldo)",
-      "raiseActive": "Nuevo total: {{ total }} (+{{ extra }} de tu saldo)",
+      "raiseActive": "Se descontarán {{ extra }} monedas adicionales",
       "bidActive": "Total a ofertar: {{ total }} monedas",
       "details": {
         "open": "Ver detalle de la subasta",
@@ -6969,7 +6978,7 @@
         "mySituationTitle": "Tu participación",
         "myBidAmount": "{{ n }} monedas"
       },
-      "minHint": "Mínimo {{ n }} monedas",
+      "minHint": "Oferta mínima: {{ n }} monedas",
       "errorMin": "La oferta mínima permitida es {{ n }}",
       "errorMax": "El monto máximo con tu saldo es {{ n }}",
       "bidPendingTitle": "Oferta enviada",
@@ -7944,6 +7953,16 @@
       }
     },
     "chests": {
+      "iconNote": "Se guarda con el cofre y es el que ven los alumnos en el Mercado.",
+      "iconChangeAria": "Cambiar ícono (actual: {{ shape }}, {{ color }})",
+      "iconShapes": {
+        "classic": "Cofre Clásico",
+        "cheap": "Cofre Barato",
+        "iron": "Cofre de Hierro",
+        "emerald": "Cofre de Esmeralda",
+        "coins": "Cofre de Monedas",
+        "hearts": "Cofre de Vidas"
+      },
       "prizeOffers": {
         "groups": {
           "available": "Se pueden elegir",
@@ -14123,6 +14142,7 @@
       "fields": {
         "organizationLogo": {
           "label": "Logotipo de la organización",
+          "menu": "Cambiar logotipo",
           "hint": "SVG, PNG o WebP, hasta 512 KB. Se muestra en la barra lateral y en la barra superior.",
           "upload": "Subir logotipo",
           "change": "Cambiar logotipo",
@@ -14131,6 +14151,7 @@
         },
         "organizationFavicon": {
           "label": "Favicon de la organización",
+          "menu": "Cambiar favicon",
           "hint": "ICO, SVG, PNG o WebP, hasta 512 KB. Se muestra en la pestaña del navegador.",
           "upload": "Subir favicon",
           "change": "Cambiar favicon",
@@ -14234,7 +14255,6 @@
         "globalGit": "Conexión con GitHub",
         "globalGitLinked": "Vinculado",
         "globalGitUnlinked": "Sin vincular",
-        "brandCaption": "Plataforma educativa",
         "faviconTab": "Pestaña del navegador",
         "description": "Así se verá la configuración en la plataforma.",
         "organizationGit": "Conexión con GitHub",
@@ -15133,6 +15153,7 @@
   "invitation": {
     "page": {
       "title": "Te invitaron a un curso",
+      "errorTitle": "No pudimos abrir tu invitación",
       "invitationFor": "Invitación para {{ email }}",
       "otherSession": {
         "prefix": "Estás logueado como",
@@ -15661,17 +15682,18 @@
         "xp": "XP"
       },
       "withChallenge": {
+        "gradeCorrection": "Corrección de nota - {{ challenge }}",
         "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
         "xp": {
           "APPROVED": "Desafío aprobado - {{ challenge }}",
           "DISAPPROVED": "Desafío desaprobado - {{ challenge }}",
-          "RECTIFICATION": "Corrección de nota - {{ challenge }}",
           "POST_PASS_REPEAT": "Repetición, sin XP - {{ challenge }}"
         }
       },
       "kinds": {
+        "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",
         "otherLives": "Otro movimiento de vidas",
         "coins": {
@@ -15692,7 +15714,6 @@
         "xp": {
           "APPROVED": "Desafío aprobado",
           "DISAPPROVED": "Desafío desaprobado",
-          "RECTIFICATION": "Corrección de nota",
           "POST_PASS_REPEAT": "Repetición, sin XP"
         },
         "otherXp": "Otro movimiento de XP"
@@ -20964,7 +20985,7 @@
   },
   "practicalLanguages": {
     "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
-    "workspaceNotConfigured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar."
+    "workspaceNotConfigured": "El espacio de trabajo Git todavía no está configurado para tu organización o para este lenguaje. Consultá con la administración del curso antes de volver a intentar."
   },
   "practicalFrontend": {
     "label": "Frontend",
@@ -21679,17 +21700,10 @@
     },
     "focus": {
       "back": "Volver",
-      "answerColumn": "Respuesta del alumno",
       "criteriaColumn": "Cómo corregirla",
       "rubric": "Tu rúbrica",
       "position": "Respuesta {{ position }} de {{ total }}",
-      "navLabel": "Moverse entre las respuestas",
-      "previous": "Anterior",
-      "next": "Siguiente",
-      "number": "Respuesta {{ position }}",
-      "stateGraded": "corregida",
-      "statePending": "por corregir",
-      "stateCurrent": "la que estás viendo",
+      "student": "Alumno: {{ name }}",
       "gradedBadge": "Corregida",
       "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
       "nextChallenge": "Seguir con {{ title }}"
@@ -33354,6 +33368,7 @@
   "teacherAttempt": {
     "title": "Entrega del intento",
     "back": "Volver a las calificaciones",
+    "backToTracking": "Volver al seguimiento de entregas",
     "loading": "Cargando la entrega...",
     "loadErrorTitle": "No pudimos abrir la entrega",
     "loadError": "El servicio de desafíos teóricos no respondió. Probá de nuevo en un rato.",
@@ -33361,6 +33376,12 @@
     "summary": "Resumen de la entrega",
     "student": "Alumno",
     "studentUnknown": "Alumno sin nombre disponible",
+    "attemptsNav": "Intentos del alumno",
+    "readOnlyTitle": "Solo lectura",
+    "readOnly": "Tenés acceso de solo lectura en este curso: podés ver la entrega y su historial, pero no corregirla.",
+    "permissionsErrorTitle": "No pudimos verificar tus permisos",
+    "permissionsError": "No pudimos cargar el curso, así que no sabemos si podés corregir esta entrega. Reintentá para saberlo.",
+    "attemptN": "Intento {{ number }}",
     "status": {
       "OPEN": "En curso",
       "DEADLINE_PASSED": "Vencido sin entregar",
@@ -33379,7 +33400,7 @@
     "answerHidden": "Esta entrega no muestra la clave de las respuestas.",
     "question": "Pregunta {{ number }}",
     "studentAnswer": "Respuesta del alumno",
-    "answerKey": "Clave",
+    "answerKey": "Respuesta correcta",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sin puntaje de {{ possible }}",
     "noCorrection": "Esta pregunta no tiene una corrección que se pueda cambiar desde acá.",
@@ -33411,6 +33432,7 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "sin motivo indicado",
       "actor": "Docente",
+      "author": "Autor del cambio",
       "origin": {
         "MANUAL_UPDATE": "Puntaje de una pregunta",
         "TOTAL_ADJUSTMENT": "Nota total ajustada",
