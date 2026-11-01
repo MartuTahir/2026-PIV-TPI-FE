@@ -371,6 +371,24 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
   });
 
+  it('omits status when no filter callback is supplied for the student cohorts query', () => {
+    service.getMyCohortsResource(undefined, undefined, () => 100);
+
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=100');
+  });
+
+  for (const status of [undefined, null]) {
+    it(`omits status when the cohorts filter returns ${status}`, () => {
+      service.getMyCohortsResource(
+        () => status,
+        () => 0,
+        () => 100,
+      );
+
+      expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=100');
+    });
+  }
+
   it('builds the roster resource with pagination and search parameters', () => {
     service.getCohortRosterResource(
       () => 'cohort-101',
