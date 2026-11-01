@@ -188,6 +188,27 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
           [level]="2"
           [loading]="review.isLoading()"
         />
+        <!-- Outside the review branch: when an attempt fails to open, the other ones stay reachable. -->
+        @if (attemptTabs().length > 1) {
+          <!-- Each attempt is its own page, so the tabs are real links (they open in another tab too). -->
+          <generic-nav-tabs
+            [items]="attemptTabItems()"
+            [activeId]="attemptId()"
+            [navLabel]="'teacherAttempt.attemptsNav' | t"
+          >
+            <ng-template genericNavTabLink let-item let-active="active">
+              <a
+                class="tpi-tab"
+                [routerLink]="['/challenges/theoretical/teacher/attempts', item.id]"
+                [queryParams]="attemptQuery()"
+                [state]="{ studentName: displayName() }"
+                [attr.aria-current]="active ? 'page' : null"
+              >
+                {{ item.label }}
+              </a>
+            </ng-template>
+          </generic-nav-tabs>
+        }
         @if (review.isLoading()) {
           <!-- The page loading above covers the first load. -->
         } @else if (review.error()) {
@@ -198,26 +219,6 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             </generic-button>
           </generic-callout>
         } @else if (current(); as data) {
-          @if (attemptTabs().length > 1) {
-            <!-- Each attempt is its own page, so the tabs are real links (they open in another tab too). -->
-            <generic-nav-tabs
-              [items]="attemptTabItems()"
-              [activeId]="attemptId()"
-              [navLabel]="'teacherAttempt.attemptsNav' | t"
-            >
-              <ng-template genericNavTabLink let-item let-active="active">
-                <a
-                  class="tpi-tab"
-                  [routerLink]="['/challenges/theoretical/teacher/attempts', item.id]"
-                  [queryParams]="attemptQuery()"
-                  [state]="{ studentName: displayName() }"
-                  [attr.aria-current]="active ? 'page' : null"
-                >
-                  {{ item.label }}
-                </a>
-              </ng-template>
-            </generic-nav-tabs>
-          }
           @if (!canEdit()) {
             <generic-callout
               tone="info"
@@ -775,7 +776,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** The student's attempts, first to last, for the switcher; empty when the page does not know the student. */
   protected readonly attemptTabs = computed(() => {
     const id = this.studentId();
-    const items = this.courseAttempts.value();
+    // A failed read only hides the switcher: `value()` throws while the resource is in error.
+    const items = this.courseAttempts.hasValue() ? this.courseAttempts.value() : undefined;
     if (!id || !items) return [];
     return attemptsOfStudent(items, id).map((item, index) => ({
       attemptId: item.attemptId,

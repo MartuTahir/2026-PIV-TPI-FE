@@ -32,18 +32,28 @@ export const STANDARD_ADJUSTMENT_REASON = 'Ajuste del docente sin motivo indicad
 export const teacherReviewEndpoint = (attemptId: string): string =>
   `${THEORY_PATH}/attempts/${encodeURIComponent(attemptId)}/teacher-review`;
 
+/** The statuses of an attempt not yet delivered: `teacher-review` answers 404 for them. */
+const NOT_DELIVERED = new Set(['PROVISIONING', 'STARTED']);
+
 /**
- * The attempts of one student, first to last: by their number, and by start when a number is missing.
+ * Whether the professor can open the attempt: only a delivered one has a view.
+ * @param status the status of the attempt
+ * @returns false while the student has not delivered it
+ */
+export const isDelivered = (status: string): boolean => !NOT_DELIVERED.has(status);
+
+/**
+ * The delivered attempts of one student, first to last: by their number, and by start when a number is missing.
  * @param items the attempts of the whole course
  * @param studentId the student whose attempts are wanted
- * @returns the attempts of that student in the order they were made
+ * @returns the delivered attempts of that student in the order they were made
  */
 export const attemptsOfStudent = (
   items: readonly CourseAttemptItem[],
   studentId: string,
 ): CourseAttemptItem[] =>
   items
-    .filter(item => item.studentId === studentId)
+    .filter(item => item.studentId === studentId && isDelivered(item.status))
     .sort(
       (a, b) =>
         (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -

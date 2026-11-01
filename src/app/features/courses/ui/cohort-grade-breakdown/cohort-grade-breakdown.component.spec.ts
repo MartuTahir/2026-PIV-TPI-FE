@@ -20,7 +20,11 @@ import {
   provideSystemSettingsTesting,
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
+import {
+  CourseGradeBreakdown,
+  GradeAttemptStatus,
+  GradebookColumn,
+} from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
 import { isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
@@ -408,7 +412,10 @@ describe('CohortGradeBreakdownComponent', () => {
   });
 
   /** A theoretical attempt that waits for the teacher, shown to the staff. */
-  const renderPendingCorrection = (canCorrectTheory: boolean): void => {
+  const renderPendingCorrection = (
+    canCorrectTheory: boolean,
+    status: GradeAttemptStatus = 'PENDING_MANUAL',
+  ): void => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.componentRef.setInput('canCorrectTheory', canCorrectTheory);
@@ -424,7 +431,7 @@ describe('CohortGradeBreakdownComponent', () => {
               attemptId: 'at-1',
               attemptNumber: 1,
               category: 'NORMAL',
-              status: 'PENDING_MANUAL',
+              status,
               score: null,
               verdict: 'PENDING',
               late: false,
@@ -445,6 +452,12 @@ describe('CohortGradeBreakdownComponent', () => {
 
   it('does not offer the delivery nor the manual correction to a session its route would turn away', () => {
     renderPendingCorrection(false);
+
+    expect(host().querySelector('.attempt a')).toBeNull();
+  });
+
+  it('does not offer the delivery of an attempt the student has not delivered', () => {
+    renderPendingCorrection(true, 'STARTED');
 
     expect(host().querySelector('.attempt a')).toBeNull();
   });

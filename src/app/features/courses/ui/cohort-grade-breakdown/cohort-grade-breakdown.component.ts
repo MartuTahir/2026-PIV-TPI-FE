@@ -75,6 +75,8 @@ interface AttemptView {
   closureLabel: string | null;
   counted: boolean;
   pendingManual: boolean;
+  /** Whether the student delivered it: the teacher view answers 404 for an attempt in progress. */
+  delivered: boolean;
   action: MyAttemptAction | null;
 }
 
@@ -391,6 +393,7 @@ export class CohortGradeBreakdownComponent {
       closureLabel: attempt.closureReason ? t('closure.' + attempt.closureReason) : null,
       counted,
       pendingManual: attempt.status === 'PENDING_MANUAL',
+      delivered: attempt.status !== 'PROVISIONING' && attempt.status !== 'STARTED',
       action: null,
     };
   }

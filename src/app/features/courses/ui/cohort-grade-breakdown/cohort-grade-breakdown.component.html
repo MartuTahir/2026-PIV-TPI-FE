@@ -229,7 +229,9 @@
                         {{ 'courses.grades.breakdown.delivery' | t }}
                       </a>
                     </div>
-                  } @else if (challenge.theoretical && cohortId() && canCorrectTheory()) {
+                  } @else if (
+                    challenge.theoretical && cohortId() && canCorrectTheory() && attempt.delivered
+                  ) {
                     <!-- The delivery opens the professor view of the attempt, with the student's other attempts. -->
                     <div class="attempt-actions">
                       <a

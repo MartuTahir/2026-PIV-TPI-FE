@@ -574,6 +574,25 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       ]);
     });
 
+    it('only hides the switcher when the list of attempts fails to load', async () => {
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.componentRef.setInput('challengeId', 'ch-1');
+      fixture.componentRef.setInput('studentId', 'stu-1');
+      fixture.detectChanges();
+      TestBed.tick();
+      http
+        .expectOne(ATTEMPTS_URL)
+        .flush({ message: 'down' }, { status: 500, statusText: 'Server Error' });
+      http.match(NAMES_URL).forEach(req => req.flush([]));
+      await answerPending();
+      expect(() => fixture.detectChanges()).not.toThrow();
+
+      expect(tabs()).toHaveLength(0);
+      expect(text()).toContain('Volver');
+    });
+
     it('names the student by account when the navigation did not carry the name', async () => {
       await openWithStudent();
 

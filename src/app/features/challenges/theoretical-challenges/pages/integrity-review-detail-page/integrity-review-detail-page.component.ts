@@ -306,14 +306,18 @@ export class IntegrityReviewDetailPageComponent {
     if (!cohortId) return true;
     return this.cohortContext.cohort()?.id === cohortId && this.cohortContext.canWrite();
   });
+  /** The review, or undefined while loading or failed: `value()` throws when the resource is in error. */
+  private readonly loaded = computed(() =>
+    this.detail.hasValue() ? this.detail.value() : undefined,
+  );
   protected readonly pageTitle = computed(() => {
-    const attempt = this.detail.value();
+    const attempt = this.loaded();
     return attempt
       ? this.i18n.t('integrity.detailTitle', { attempt: attempt.attemptLabel })
       : this.i18n.t('integrity.title');
   });
   protected readonly orderedQuestions = computed(() =>
-    [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
+    [...(this.loaded()?.questions ?? [])].sort((a, b) => a.order - b.order),
   );
   /** The state of each alert's decision, by `flagId`: whether it is on its way and why it failed. */
   private readonly resolutionByFlag = signal<Readonly<Record<string, FlagResolutionState>>>({});
@@ -375,10 +379,7 @@ export class IntegrityReviewDetailPageComponent {
   );
   /** The alerts whose history is displayed, as one string: the history is read again only when that set changes. */
   private readonly contactableFlagIds = computed(() =>
-    (this.detail.value()?.evaluationId === this.evaluationId()
-      ? (this.detail.value()?.questions ?? [])
-      : []
-    )
+    (this.loaded()?.evaluationId === this.evaluationId() ? (this.loaded()?.questions ?? []) : [])
       .flatMap(question => question.flags)
       .map(flag => flag.flagId)
       .join(','),
