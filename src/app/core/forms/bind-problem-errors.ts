@@ -1,0 +1,250 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { AbstractControl, FormGroup } from '@angular/forms';
+import { ApiError, ProblemFieldError } from '../models/problem-details.model';
+import { snakeToCamel } from '../utils/case-converter.util';
+
+/** Options customizing how backend problem errors are bound to the form controls. */
+export interface BindProblemErrorsOptions {
+  /**
+   * Explicit mapping from backend field name to frontend form control name.
+   * Useful when the backend property name differs from the form control key.
+   */
+  readonly fieldMap?: Record<string, string>;
+
+  /**
+   * Whether to mark the matched controls as touched so validation errors render immediately.
+   * @default true
+   */
+  readonly markAsTouched?: boolean;
+
+  /**
+   * Whether to clear previous server errors on all form controls before setting new ones.
+   * @default true
+   */
+  readonly clearPrevious?: boolean;
+}
+
+/** Error key added to the control's `ValidationErrors` dictionary when set by `bindProblemErrors`. */
+export const SERVER_ERROR_KEY = 'server';
+
+/** Internal dictionary key tracking all server-originated error codes on a control. */
+export const SERVER_ERROR_CODES_KEY = 'serverErrors';
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function normalizeProblemFieldError(item: unknown): ProblemFieldError | null {
+  if (
+    typeof item === 'object' &&
+    item !== null &&
+    typeof (item as Record<string, unknown>)['field'] === 'string' &&
+    typeof (item as Record<string, unknown>)['code'] === 'string'
+  ) {
+    const raw = item as Record<string, unknown>;
+    return {
+      field: raw['field'] as string,
+      code: raw['code'] as string,
+      params:
+        typeof raw['params'] === 'object' && raw['params'] !== null
+          ? (raw['params'] as Record<string, unknown>)
+          : {},
+      ...(typeof raw['message'] === 'string' ? { message: raw['message'] } : {}),
+    };
+  }
+  return null;
+}
+
+function readServerCodes(errors: Record<string, unknown>): Record<string, boolean> {
+  const raw = errors[SERVER_ERROR_CODES_KEY];
+  if (!isRecord(raw)) return {};
+  const result: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'boolean') result[k] = v;
+  }
+  return result;
+}
+
+/**
+ * Extracts the list of field errors from any error representation:
+ * - An `ApiError` with an `errors` array.
+ * - An `HttpErrorResponse` whose body is an `ApiError`, `ProblemDetails`, or object with `errors`.
+ * - A raw object with an `errors` array.
+ *
+ * Returns an empty array if no field validation errors are present.
+ */
+export function extractProblemFieldErrors(error: unknown): readonly ProblemFieldError[] {
+  if (!error) return [];
+
+  if (error instanceof ApiError) {
+    return error.errors ?? [];
+  }
+
+  if (error instanceof HttpErrorResponse) {
+    return extractProblemFieldErrors(error.error);
+  }
+
+  if (typeof error === 'object' && error !== null) {
+    const candidate = error as { errors?: unknown; problem?: { errors?: unknown } };
+    const rawList = Array.isArray(candidate.errors)
+      ? candidate.errors
+      : candidate.problem && Array.isArray(candidate.problem.errors)
+        ? candidate.problem.errors
+        : null;
+
+    if (rawList) {
+      const normalized: ProblemFieldError[] = [];
+      for (const item of rawList) {
+        const fieldError = normalizeProblemFieldError(item);
+        if (fieldError) normalized.push(fieldError);
+      }
+      return normalized;
+    }
+  }
+
+  return [];
+}
+
+/**
+ * Clears any server validation errors previously attached by `bindProblemErrors` from an
+ * `AbstractControl` and all its child controls (if a `FormGroup`).
+ *
+ * Retains any client-side validation errors (e.g. `required`, `email`, `minlength`).
+ */
+export function clearServerErrors(control: AbstractControl): void {
+  if (control instanceof FormGroup) {
+    for (const child of Object.values(control.controls)) {
+      clearServerErrors(child);
+    }
+  }
+
+  const errors: Record<string, unknown> | null = control.errors;
+  if (!errors) return;
+
+  const serverCodes = isRecord(errors[SERVER_ERROR_CODES_KEY])
+    ? errors[SERVER_ERROR_CODES_KEY]
+    : null;
+  const singleServerCode =
+    typeof errors[SERVER_ERROR_KEY] === 'string' ? errors[SERVER_ERROR_KEY] : null;
+
+  if (!serverCodes && !singleServerCode) return;
+
+  const nextErrors = { ...errors };
+  delete nextErrors[SERVER_ERROR_KEY];
+  delete nextErrors[SERVER_ERROR_CODES_KEY];
+
+  if (serverCodes) {
+    for (const code of Object.keys(serverCodes)) {
+      delete nextErrors[code];
+    }
+  } else if (singleServerCode) {
+    delete nextErrors[singleServerCode];
+  }
+
+  const remainingKeys = Object.keys(nextErrors);
+  control.setErrors(remainingKeys.length > 0 ? nextErrors : null);
+}
+
+/**
+ * Resolves the matching control in a `FormGroup` or `AbstractControl` given a backend field name.
+ * Checks in order:
+ * 1. An explicit mapping in `fieldMap`.
+ * 2. The exact field name as received (e.g. `email` or `user_name`).
+ * 3. The camelCase transformed name (e.g. `userName` for `user_name`).
+ */
+function resolveControl(
+  form: AbstractControl,
+  field: string,
+  fieldMap?: Record<string, string>,
+): AbstractControl | null {
+  if (fieldMap && field in fieldMap) {
+    const mapped = form.get(fieldMap[field]);
+    if (mapped) return mapped;
+  }
+
+  const exact = form.get(field);
+  if (exact) return exact;
+
+  const camel = snakeToCamel(field);
+  if (camel !== field) {
+    const camelControl = form.get(camel);
+    if (camelControl) return camelControl;
+  }
+
+  return null;
+}
+
+/**
+ * Tells whether a control has any server validation error, or optionally a specific server error code.
+ */
+export function hasServerError(control: AbstractControl, code?: string): boolean {
+  const errors: Record<string, unknown> | null = control.errors;
+  if (!errors || !(SERVER_ERROR_KEY in errors)) return false;
+  if (!code) return true;
+  return errors[code] === true || errors[SERVER_ERROR_KEY] === code;
+}
+
+/**
+ * Returns the primary server error code attached to the control, or `null` if none exists.
+ */
+export function getServerError(control: AbstractControl): string | null {
+  const errors: Record<string, unknown> | null = control.errors;
+  if (!errors) return null;
+  const code = errors[SERVER_ERROR_KEY];
+  return typeof code === 'string' ? code : null;
+}
+
+/**
+ * Binds backend validation errors (422 Unprocessable Entity / ProblemDetails) to the matching
+ * form controls of an Angular `AbstractControl` or `FormGroup`.
+ *
+ * For each error matching a control:
+ * - Appends `{ [code]: true, server: code, serverErrors: { [code]: true } }` to `control.errors`.
+ * - Marks the control as touched (if `markAsTouched` is true).
+ *
+ * @param form the form or control to bind errors to.
+ * @param error the caught error (can be `ApiError`, `HttpErrorResponse`, or unknown).
+ * @param options configuration options (field mappings, clearPrevious, markAsTouched).
+ * @returns `true` if at least one field error was successfully bound to a form control; `false` otherwise.
+ */
+export function bindProblemErrors(
+  form: AbstractControl,
+  error: unknown,
+  options: BindProblemErrorsOptions = {},
+): boolean {
+  const { fieldMap, markAsTouched = true, clearPrevious = true } = options;
+
+  if (clearPrevious) {
+    clearServerErrors(form);
+  }
+
+  const fieldErrors = extractProblemFieldErrors(error);
+  if (fieldErrors.length === 0) return false;
+
+  let boundAny = false;
+
+  for (const item of fieldErrors) {
+    const control = resolveControl(form, item.field, fieldMap);
+    if (!control) continue;
+
+    const currentErrors: Record<string, unknown> = control.errors ?? {};
+    const previousServerCodes = readServerCodes(currentErrors);
+
+    control.setErrors({
+      ...currentErrors,
+      [item.code]: true,
+      [SERVER_ERROR_KEY]: item.code,
+      [SERVER_ERROR_CODES_KEY]: {
+        ...previousServerCodes,
+        [item.code]: true,
+      },
+    });
+
+    if (markAsTouched) {
+      control.markAsTouched();
+    }
+
+    boundAny = true;
+  }
+
+  return boundAny;
+}
