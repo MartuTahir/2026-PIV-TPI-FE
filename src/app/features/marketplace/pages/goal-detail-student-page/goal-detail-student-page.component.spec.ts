@@ -306,6 +306,26 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(fixture.componentInstance.goal()?.goalId).toBe(baseGoal.goalId);
   });
 
+  it('says the goal may be out of date and offers a retry when a reload fails', () => {
+    error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+
+    const retry = Array.from(
+      native().querySelectorAll<HTMLButtonElement>('generic-callout generic-button button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+
+    expect(text()).toContain('No pudimos actualizar la meta');
+    expect(text()).toContain(baseGoal.title);
+    retry?.click();
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('shows no out-of-date notice while the goal reloads without error', () => {
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No pudimos actualizar la meta');
+  });
+
   it('goes back to showing the goal once the reload answers again', () => {
     error.set(new HttpErrorResponse({ status: 500 }));
     fixture.detectChanges();

@@ -7050,6 +7050,8 @@
         "loadingDetail": "Loading the goal...",
         "loadFailedTitle": "We could not load the goals",
         "loadFailedDetailTitle": "We could not load the goal",
+        "reloadFailedTitle": "We could not refresh the goal",
+        "reloadFailedDescription": "What you see may be out of date.",
         "loadFailed": "Try again in a few seconds.",
         "retry": "Retry",
         "notFoundTitle": "We could not find this goal",

@@ -7050,6 +7050,8 @@
         "loadingDetail": "Cargando la meta...",
         "loadFailedTitle": "No pudimos cargar las metas",
         "loadFailedDetailTitle": "No pudimos cargar la meta",
+        "reloadFailedTitle": "No pudimos actualizar la meta",
+        "reloadFailedDescription": "Lo que ves puede no estar al día.",
         "loadFailed": "Probá de nuevo en unos segundos.",
         "retry": "Reintentar",
         "notFoundTitle": "No encontramos esta meta",

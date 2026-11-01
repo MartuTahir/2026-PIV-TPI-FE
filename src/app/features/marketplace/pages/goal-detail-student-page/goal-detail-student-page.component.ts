@@ -125,6 +125,18 @@ const LONG_TITLE_LENGTH = 60;
           </generic-button>
         </generic-callout>
       } @else if (goal(); as g) {
+        @if (reloadFailed()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'marketplace.goals.student.reloadFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.goals.student.reloadFailedDescription' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
+              {{ 'marketplace.goals.student.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (outcome(); as o) {
           <generic-callout [tone]="o.tone" [title]="o.titleKey | t">
             <p>{{ o.descriptionKey | t: o.params }}</p>
@@ -364,6 +376,11 @@ export class GoalDetailStudentPageComponent {
     if (err) return extractMarketSlug(err) === GOAL_ERROR_SLUGS.NOT_FOUND;
     return !this.goalResource.isLoading() && this.goalResource.hasValue() && !this.goal();
   });
+
+  /** A reload failed while a goal is on screen: the figures shown may be out of date. */
+  readonly reloadFailed = computed(
+    () => !!this.goalResource.error() && !!this.goal() && !this.notFound(),
+  );
 
   readonly errorMessage = computed(() => {
     const err = this.goalResource.error();
