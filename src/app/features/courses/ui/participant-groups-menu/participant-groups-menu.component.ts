@@ -30,7 +30,7 @@ export class ParticipantGroupsMenuComponent {
   readonly groupToggle = output<CohortGroup>();
 
   /** Legacy rows only carry the group name, so it matches by id or by name. */
-  protected isMember(groupId: string): boolean {
-    return this.memberOf().some(g => g.id === groupId || g.name === groupId);
+  protected isMember(group: CohortGroup): boolean {
+    return this.memberOf().some(g => g.id === group.id || g.name === group.name);
   }
 }

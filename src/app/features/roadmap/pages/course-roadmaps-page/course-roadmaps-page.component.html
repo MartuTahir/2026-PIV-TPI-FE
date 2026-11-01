@@ -1,12 +1,10 @@
 <section class="roadmaps" aria-labelledby="roadmaps-heading">
   <header class="roadmaps-head">
     <div class="roadmaps-heading">
-      <div class="roadmaps-title-row">
-        <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
-          {{ 'courseRoadmaps.title' | t }}
-        </h2>
-        <app-help-hint [topic]="helpTopics.courseRoadmaps" />
-      </div>
+      <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
+        {{ 'courseRoadmaps.title' | t }}
+      </h2>
+      <p class="roadmaps-lead">{{ 'courseRoadmaps.lead' | t }}</p>
     </div>
   </header>
 
@@ -21,7 +19,7 @@
   </div>
 
   @if (readOnly()) {
-    <generic-callout class="read-only" tone="warning" [title]="'courseRoadmaps.readOnly.title' | t">
+    <generic-callout class="read-only" tone="info" [title]="'courseRoadmaps.readOnly.title' | t">
       <p>{{ 'courseRoadmaps.readOnly.body' | t }}</p>
     </generic-callout>
   }
@@ -31,7 +29,7 @@
       <div class="settings-switch-row">
         <generic-switch
           [label]="'courseRoadmaps.multiple.label' | t"
-          [disabled]="readOnly() || saving()"
+          [disabled]="saving()"
           [(checked)]="allowMultiple"
           (checkedChange)="toggleMultiple($event)"
         />
@@ -60,7 +58,9 @@
         >
           {{ 'courseRoadmaps.actions.create' | t }}
         </generic-button>
-      } @else if (!readOnly()) {}
+      } @else {
+        <p class="toolbar-hint">{{ 'courseRoadmaps.multiple.needed' | t }}</p>
+      }
       <generic-view-toggle
         class="view-toggle"
         [(mode)]="viewMode"
@@ -109,9 +109,7 @@
       @if (roadmaps().length === 0) {
         <generic-empty-state
           [title]="'courseRoadmaps.empty.title' | t"
-          [description]="
-            (readOnly() ? 'courseRoadmaps.empty.readOnly' : 'courseRoadmaps.empty.body') | t
-          "
+          [description]="'courseRoadmaps.empty.body' | t"
         >
           @if (canCreate() && !createOpen()) {
             <!-- ui-review: one primary per zone; this one only shows while the create panel and the drawer are closed. -->
@@ -125,11 +123,13 @@
           [roadmaps]="roadmaps()"
           [courseId]="courseId()"
           [viewMode]="viewMode()"
-          [readOnly]="readOnly()"
+          [readOnly]="false"
           [groupNames]="groupNames()"
           [groupsLoaded]="groups.hasValue()"
           (edit)="openEdit($event)"
           (makePrimary)="makePrimary($event)"
+          (archive)="askArchive($event)"
+          (toggleHidden)="toggleHidden($event)"
           (clone)="openClone($event)"
         />
       }
@@ -336,3 +336,17 @@
     }
   </div>
 </generic-drawer>
+
+@let archiving = archiveTarget();
+@if (archiving) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'courseRoadmaps.actions.archiveTitle' | t: { name: archiving.name }"
+    [message]="'courseRoadmaps.actions.archiveLead' | t"
+    [confirmLabel]="'courseRoadmaps.actions.archiveConfirm' | t"
+    [cancelLabel]="'courses.common.cancel' | t"
+    [destructive]="true"
+    (confirmed)="confirmArchive()"
+    (cancelled)="archiveTarget.set(undefined)"
+  />
+}

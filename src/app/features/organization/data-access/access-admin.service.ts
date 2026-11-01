@@ -24,13 +24,15 @@ export class AccessAdminService {
   private readonly http = inject(HttpGenericService);
 
   catalogue(
-    scope: () => AccessScope,
+    scope: () => AccessScope | undefined,
   ): HttpResourceRef<readonly PermissionCatalogueItem[] | undefined> {
-    return this.http.resource(() =>
-      scope() === 'platform'
+    return this.http.resource(() => {
+      const value = scope();
+      if (!value) return undefined;
+      return value === 'platform'
         ? API.platformPermissionCatalogue
-        : API.organizationPermissionCatalogue,
-    );
+        : API.organizationPermissionCatalogue;
+    });
   }
 
   packs(
@@ -146,10 +148,14 @@ export class AccessAdminService {
     return this.http.delete<void>(endpoint);
   }
 
-  setPackDefault(scope: AccessScope, packId: string, role: PermissionRole): Observable<void> {
+  setPackDefault(
+    scope: AccessScope,
+    packId: string,
+    role: PermissionRole | null,
+  ): Observable<void> {
     const endpoint =
       scope === 'platform' ? API.platformPackDefault(packId) : API.organizationPackDefault(packId);
-    return this.http.put<void, { default_for_role: PermissionRole }>(endpoint, {
+    return this.http.put<void, { default_for_role: PermissionRole | null }>(endpoint, {
       default_for_role: role,
     });
   }

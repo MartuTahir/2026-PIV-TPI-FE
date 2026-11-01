@@ -24,6 +24,7 @@
           class="name-field"
           [label]="'marketplace.chests.manage.form.nameLabel' | t"
           [placeholder]="'marketplace.chests.manage.form.namePlaceholder' | t"
+          [maxlength]="maxNameLength"
           [value]="name()"
           (valueChange)="name.set($event); nameTouched.set(true); markDirty()"
           [error]="nameError()"
@@ -32,13 +33,31 @@
 
         <generic-input
           class="price-field"
-          type="number"
+          type="text"
+          inputmode="numeric"
+          class="tpi-num"
+          [appCodeField]="digitChar"
+          [maxlength]="fieldLength.chestPrice"
           [label]="'marketplace.chests.manage.form.priceLabel' | t"
           [placeholder]="'marketplace.chests.manage.form.pricePlaceholder' | t"
+          [hint]="'marketplace.chests.manage.form.priceHint' | t"
           [value]="coinPrice() !== null ? String(coinPrice()) : ''"
           (valueChange)="onPriceChange($event)"
           [error]="priceError()"
           [required]="true"
+        />
+
+        <app-item-icon-picker
+          class="icon-field"
+          kind="chest"
+          noteKey="marketplace.chests.iconNote"
+          [shapeKinds]="iconKinds"
+          [shapeNameKeys]="iconNameKeys"
+          [variants]="iconVariants()"
+          [shape]="iconShape()"
+          [variant]="iconVariant()"
+          (shapeSelect)="onIconShapeChange($event)"
+          (variantSelect)="iconVariant.set($event); markDirty()"
         />
       </div>
 
@@ -46,6 +65,8 @@
         class="desc-field"
         [label]="'marketplace.chests.manage.form.descriptionLabel' | t"
         [placeholder]="'marketplace.chests.manage.form.descriptionPlaceholder' | t"
+        [maxLength]="maxDescriptionLength"
+        [showCount]="true"
         [value]="description()"
         (valueChange)="description.set($event); markDirty()"
       />
@@ -212,29 +233,53 @@
 
       <div class="weights-grid">
         <generic-input
-          type="number"
+          type="text"
+          inputmode="numeric"
+          class="tpi-num"
+          [appCodeField]="digitChar"
+          [maxlength]="fieldLength.chestWeight"
           [label]="'marketplace.chests.manage.form.weightCommon' | t"
+          [error]="weightError(weightCommon())"
+          (focusout)="weightsTouched.set(true)"
           [value]="String(weightCommon())"
           (valueChange)="weightCommon.set(+$event); markDirty()"
           [disabled]="isFrozen()"
         />
         <generic-input
-          type="number"
+          type="text"
+          inputmode="numeric"
+          class="tpi-num"
+          [appCodeField]="digitChar"
+          [maxlength]="fieldLength.chestWeight"
           [label]="'marketplace.chests.manage.form.weightRare' | t"
+          [error]="weightError(weightRare())"
+          (focusout)="weightsTouched.set(true)"
           [value]="String(weightRare())"
           (valueChange)="weightRare.set(+$event); markDirty()"
           [disabled]="isFrozen()"
         />
         <generic-input
-          type="number"
+          type="text"
+          inputmode="numeric"
+          class="tpi-num"
+          [appCodeField]="digitChar"
+          [maxlength]="fieldLength.chestWeight"
           [label]="'marketplace.chests.manage.form.weightEpic' | t"
+          [error]="weightError(weightEpic())"
+          (focusout)="weightsTouched.set(true)"
           [value]="String(weightEpic())"
           (valueChange)="weightEpic.set(+$event); markDirty()"
           [disabled]="isFrozen()"
         />
         <generic-input
-          type="number"
+          type="text"
+          inputmode="numeric"
+          class="tpi-num"
+          [appCodeField]="digitChar"
+          [maxlength]="fieldLength.chestWeight"
           [label]="'marketplace.chests.manage.form.weightLegendary' | t"
+          [error]="weightError(weightLegendary())"
+          (focusout)="weightsTouched.set(true)"
           [value]="String(weightLegendary())"
           (valueChange)="weightLegendary.set(+$event); markDirty()"
           [disabled]="isFrozen()"
@@ -261,8 +306,13 @@
       @if (limitEnabled()) {
         <div class="limit-fields">
           <generic-input
-            type="number"
+            type="text"
+            inputmode="numeric"
+            class="tpi-num"
+            [appCodeField]="digitChar"
+            [maxlength]="fieldLength.chestPurchaseLimit"
             [label]="'marketplace.chests.manage.form.limitMaxLabel' | t"
+            [hint]="'marketplace.chests.manage.form.limitMaxHint' | t"
             [value]="limitMax() !== null ? String(limitMax()) : ''"
             (valueChange)="limitMax.set(+$event); markDirty()"
             [error]="limitMaxError()"

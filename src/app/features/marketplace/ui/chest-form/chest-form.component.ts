@@ -3,6 +3,9 @@ import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -27,11 +30,13 @@ import {
   GenericSelectOption,
   GenericSwitch,
   GenericTextarea,
+  ItemIconVariant,
   ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import {
   CHEST_RARITIES,
   ChestRarity,
@@ -46,13 +51,32 @@ import {
 import { auctionItemKind } from '../../data-access/auction-manage-view';
 import { ApiFieldErrors } from '../../data-access/catalog-manage.service';
 import {
+  MAX_CHEST_DESCRIPTION_LENGTH,
+  MAX_CHEST_NAME_LENGTH,
+  MAX_CHEST_PRICE,
+} from '../../data-access/chest-editor-form';
+import {
+  DIGIT_CHAR,
+  MARKET_FIELD_LENGTH,
+  MAX_CHEST_PURCHASE_LIMIT,
+  MAX_CHEST_RARITY_WEIGHT,
+} from '../../data-access/market-input-limits';
+import {
   CHEST_PRIZE_BLOCK_KEYS,
   ChestOfferOption,
   ChestPrizeBlock,
   savedChestPrizeBlock,
 } from '../../data-access/chest-prize-offers';
+import {
+  CHEST_ICON_KINDS,
+  CHEST_ICON_NAME_KEYS,
+  chestIconOf,
+  chestVariantForShape,
+  pickableChestVariants,
+} from '../../data-access/chest-icon';
 import { ChestWarningPrize, chestWarningText } from '../../data-access/chest-warning.text';
 import { chestRarityClass, chestRarityLabelKey, chestRarityTone } from '../chest-rarity';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 
 /** Form model for one prize entry during editing. */
 export interface PrizeFormEntry {
@@ -73,6 +97,7 @@ let nextPrizeId = 1;
   standalone: true,
   imports: [
     HelpHintComponent,
+    CodeFieldDirective,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -84,6 +109,7 @@ let nextPrizeId = 1;
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
+    ItemIconPickerComponent,
     RouterLink,
     TPipe,
   ],
@@ -94,6 +120,10 @@ let nextPrizeId = 1;
 export class ChestFormComponent {
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  protected readonly iconKinds = CHEST_ICON_KINDS;
+  protected readonly iconNameKeys = CHEST_ICON_NAME_KEYS;
 
   readonly courseId = input.required<string>();
   readonly initialChest = input<ChestResponse | null>(null);
@@ -117,6 +147,9 @@ export class ChestFormComponent {
   readonly description = signal('');
   readonly coinPrice = signal<number | null>(null);
   readonly showProbabilities = signal(true);
+  readonly iconShape = signal(1);
+  readonly iconVariant = signal<ItemIconVariant>('default');
+  protected readonly iconVariants = computed(() => pickableChestVariants(this.iconShape()));
 
   // Rarity weights
   readonly weightCommon = signal(DEFAULT_CHEST_RARITY_WEIGHTS.common);
@@ -142,7 +175,7 @@ export class ChestFormComponent {
     if (
       this.limitEnabled() &&
       this.submitted() &&
-      (max == null || !Number.isInteger(max) || max <= 0)
+      (max == null || !Number.isInteger(max) || max <= 0 || max > MAX_CHEST_PURCHASE_LIMIT)
     ) {
       return this.i18n.t('marketplace.chests.manage.form.limitMaxError');
     }
@@ -315,12 +348,20 @@ export class ChestFormComponent {
   // Expose String to template
   protected readonly String = String;
 
+  protected readonly fieldLength = MARKET_FIELD_LENGTH;
+  protected readonly digitChar = DIGIT_CHAR;
+  protected readonly maxNameLength = MAX_CHEST_NAME_LENGTH;
+  protected readonly maxDescriptionLength = MAX_CHEST_DESCRIPTION_LENGTH;
+
   // Field errors: merge serverErrors with client validation
   readonly nameError = computed(() => {
     const server = this.activeServerErrors()['name'];
     if (server) return server;
     if ((this.nameTouched() || this.submitted()) && !this.name().trim()) {
       return this.i18n.t('marketplace.manage.requiredField');
+    }
+    if (this.name().length > MAX_CHEST_NAME_LENGTH) {
+      return this.i18n.t('marketplace.chests.editor.errors.nameTooLong');
     }
     return '';
   });
@@ -333,6 +374,9 @@ export class ChestFormComponent {
       const p = this.coinPrice();
       if (p == null || p <= 0) {
         return this.i18n.t('marketplace.manage.requiredField');
+      }
+      if (p > MAX_CHEST_PRICE) {
+        return this.i18n.t('marketplace.chests.editor.errors.priceRange');
       }
     }
     return '';
@@ -353,6 +397,21 @@ export class ChestFormComponent {
     if (server) return server;
     return '';
   });
+
+  /** Set once a weight loses focus: its range error shows from then on, as on submit. */
+  protected readonly weightsTouched = signal(false);
+
+  private readonly hasWeightOverLimit = computed(() =>
+    [this.weightCommon(), this.weightRare(), this.weightEpic(), this.weightLegendary()].some(
+      weight => weight > MAX_CHEST_RARITY_WEIGHT,
+    ),
+  );
+
+  protected weightError(weight: number): string {
+    return (this.weightsTouched() || this.submitted()) && weight > MAX_CHEST_RARITY_WEIGHT
+      ? this.i18n.t('marketplace.chests.manage.form.weightRangeError')
+      : '';
+  }
 
   // Calculate live prize probabilities
   protected readonly prizeProbabilities = computed<Record<number, string>>(() => {
@@ -419,6 +478,9 @@ export class ChestFormComponent {
         this.description.set(initial.description ?? '');
         this.coinPrice.set(initial.coinPrice);
         this.showProbabilities.set(initial.showProbabilities);
+        const icon = chestIconOf(initial);
+        this.iconShape.set(icon.shape);
+        this.iconVariant.set(icon.variant);
         this.weightCommon.set(initial.rarityWeights.common);
         this.weightRare.set(initial.rarityWeights.rare);
         this.weightEpic.set(initial.rarityWeights.epic);
@@ -468,6 +530,12 @@ export class ChestFormComponent {
     this.isDirty.set(true);
     // Server errors describe the previously submitted configuration.
     this.dismissedServerErrors.set(this.serverErrors());
+  }
+
+  protected onIconShapeChange(shape: number): void {
+    this.iconShape.set(shape);
+    this.iconVariant.update(variant => chestVariantForShape(shape, variant));
+    this.markDirty();
   }
 
   protected onPriceChange(value: string): void {
@@ -550,6 +618,15 @@ export class ChestFormComponent {
     }
   }
 
+  private focusFirstInvalidField(): void {
+    afterNextRender(
+      () => {
+        this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   onSubmit(): void {
     this.submitted.set(true);
     this.nameTouched.set(true);
@@ -559,9 +636,12 @@ export class ChestFormComponent {
       this.nameError() ||
       this.priceError() ||
       this.prizesError() ||
+      this.weightsError() ||
+      this.hasWeightOverLimit() ||
       this.limitMaxError() ||
       Object.keys(this.prizeOfferErrors()).length > 0
     ) {
+      this.focusFirstInvalidField();
       return;
     }
 
@@ -571,6 +651,8 @@ export class ChestFormComponent {
       description: trimmedDesc.length > 0 ? trimmedDesc : null,
       coinPrice: this.coinPrice()!,
       showProbabilities: this.showProbabilities(),
+      iconShape: this.iconShape(),
+      iconVariant: this.iconVariant(),
       rarityWeights: {
         common: this.weightCommon() ?? 0,
         rare: this.weightRare() ?? 0,

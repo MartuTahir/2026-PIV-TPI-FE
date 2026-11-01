@@ -10,8 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import {
-  GenericItemIcon,
   GenericButton,
+  GenericItemIcon,
   GenericEmptyState,
   GenericIcon,
   GenericSearchField,
@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -65,6 +66,7 @@ function lotNameOf(auction: StudentAuctionItem): string {
   return auction.lot?.name ?? auction.lot?.templateId ?? '';
 }
 
+/** Auctions per page, in both the cards and the list view. */
 const PAGE_SIZE = 3;
 const VIEW_PREF_KEY = 'tpi.view.marketplace.auctions-student';
 
@@ -198,12 +200,16 @@ function writeViewPref(view: ViewMode): void {
             (modeChange)="setViewMode($event)"
           />
         </ng-container>
-        <section class="results" aria-labelledby="auctions-count">
+        <section
+          class="results"
+          aria-labelledby="auctions-count"
+          [attr.aria-busy]="auctionsResource.isLoading()"
+        >
           <p id="auctions-count" class="tpi-sr-only" role="status">
             {{ 'marketplace.studentAuctions.results' | t: { n: shown().length } }}
           </p>
 
-          @if (auctionsResource.isLoading()) {
+          @if (auctionsResource.isLoading() && !auctionsResource.hasValue()) {
             <div class="loading-grid">
               @for (item of loadingPlaceholders; track item) {
                 <generic-skeleton variant="card" />
@@ -240,6 +246,18 @@ function writeViewPref(view: ViewMode): void {
               </div>
             } @else {
               <div class="list-rows" role="list">
+                <!-- Visual only: each row carries these labels for screen readers. -->
+                @if (pageAuctions().length) {
+                  <div class="list-head" aria-hidden="true">
+                    <span>{{ 'marketplace.studentAuctions.listColumns.item' | t }}</span>
+                    <span>{{ 'marketplace.studentAuctions.headline.VISIBLE' | t }}</span>
+                    <span>{{ 'marketplace.studentAuctions.closesLabel' | t }}</span>
+                    <span>{{ 'marketplace.studentAuctions.listColumns.status' | t }}</span>
+                    <span class="list-head-bid">
+                      {{ 'marketplace.studentAuctions.newBidLabel' | t }}
+                    </span>
+                  </div>
+                }
                 @for (auction of pageAuctions(); track auction.id) {
                   <app-student-auction-card
                     role="listitem"
@@ -261,24 +279,21 @@ function writeViewPref(view: ViewMode): void {
               </div>
             }
 
-            @if (shown().length > pageSize() || pageSizeChoices.length > 0) {
+            @if (shown().length > 0) {
               <div class="pagination-wrapper">
                 <generic-pagination
                   appAnnouncePagination
                   [page]="currentPage()"
-                  [pageSize]="pageSize()"
-                  [pageSizeOptions]="pageSizeChoices"
+                  [pageSize]="pageSize"
                   [total]="shown().length"
                   [noun]="'marketplace.studentAuctions.noun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [navLabel]="'common.pagination.nav' | t"
                   [previousLabel]="'common.pagination.previous' | t"
                   [nextLabel]="'common.pagination.next' | t"
                   [pageLabel]="'common.pagination.page' | t"
                   (pageChange)="page.set($event)"
-                  (pageSizeChange)="onPageSizeChange($event)"
                 />
               </div>
             }
@@ -302,8 +317,7 @@ export class CourseAuctionsStudentPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
 
-  protected readonly pageSize = signal(PAGE_SIZE);
-  protected readonly pageSizeChoices = [3, 6, 9];
+  protected readonly pageSize = PAGE_SIZE;
   protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, i) => i);
 
   protected readonly scope = signal<ScopeFilter>('ALL');
@@ -318,7 +332,6 @@ export class CourseAuctionsStudentPageComponent {
       this.mode(),
       this.search(),
       this.page(),
-      this.pageSize(),
       this.viewMode(),
       this.pageAuctions().length,
       this.shown().length,
@@ -336,14 +349,14 @@ export class CourseAuctionsStudentPageComponent {
 
   protected readonly auctionsResource = this.auctionService.openAuctions(() => this.courseId());
 
+  /** Coins available in the course, or `null` while the wallet loads or is unavailable (never 0). */
   protected readonly balance = computed(
-    () => this.headerData.walletOf(this.courseId())?.available ?? 0,
+    () => this.headerData.walletOf(this.courseId())?.available ?? null,
   );
 
-  protected readonly auctions = computed<StudentAuctionItem[]>(() => {
-    if (this.auctionsResource.error()) return [];
-    return this.auctionsResource.value() ?? [];
-  });
+  protected readonly auctions = computed<StudentAuctionItem[]>(
+    () => valueOr(this.auctionsResource, undefined) ?? [],
+  );
 
   private readonly now = signal(Date.now());
 
@@ -409,14 +422,14 @@ export class CourseAuctionsStudentPageComponent {
   });
 
   protected readonly maxPage = computed(() =>
-    Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1),
+    Math.max(0, Math.ceil(this.shown().length / this.pageSize) - 1),
   );
 
   protected readonly currentPage = computed(() => Math.min(this.page(), this.maxPage()));
 
   protected readonly pageAuctions = computed(() => {
-    const start = this.currentPage() * this.pageSize();
-    return this.shown().slice(start, start + this.pageSize());
+    const start = this.currentPage() * this.pageSize;
+    return this.shown().slice(start, start + this.pageSize);
   });
 
   protected readonly scopeOptions = computed((): GenericRadioOption[] => {
@@ -467,11 +480,15 @@ export class CourseAuctionsStudentPageComponent {
     const timer = setInterval(() => this.now.set(Date.now()), 5000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
 
+    // A reload (after each bid) keeps the bids on screen until their new answer arrives, so the
+    // "my bids" count does not drop to 0 in between; no auctions (another course loading) clears them.
     effect(onCleanup => {
       const items = this.auctions();
       const cid = this.courseId();
-      this.ownBids.set({});
-      if (!cid || items.length === 0) return;
+      if (!cid || items.length === 0) {
+        this.ownBids.set({});
+        return;
+      }
 
       const ids = items.map(a => a.id);
       const sub = this.auctionService.fetchOwnBids(cid, ids).subscribe({
@@ -520,11 +537,6 @@ export class CourseAuctionsStudentPageComponent {
   protected setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
     writeViewPref(mode);
-  }
-
-  protected onPageSizeChange(size: number): void {
-    this.pageSize.set(size);
-    this.page.set(0);
   }
 
   protected clearFilters(): void {

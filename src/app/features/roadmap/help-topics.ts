@@ -7,6 +7,7 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
  */
 export const ROADMAP_HELP_TOPICS: Readonly<
   Record<
+    | 'nodeName'
     | 'newChallenge'
     | 'availability'
     | 'challengeLimits'
@@ -16,10 +17,6 @@ export const ROADMAP_HELP_TOPICS: Readonly<
     | 'nodeUnlockMatch'
     | 'requirementsPicker'
     | 'combineRequirements'
-    | 'mapDrag'
-    | 'mapView'
-    | 'nodeDetail'
-    | 'unitDetail'
     | 'mentorGuide'
     | 'courseRoadmaps'
     | 'multipleRoadmaps'
@@ -27,6 +24,15 @@ export const ROADMAP_HELP_TOPICS: Readonly<
     HelpTopic
   >
 > = {
+  nodeName: {
+    id: 'nodeName',
+    titleKey: 'roadmap.help.nodeName.title',
+    stepKeys: [
+      'roadmap.help.nodeName.step1',
+      'roadmap.help.nodeName.step2',
+      'roadmap.help.nodeName.step3',
+    ],
+  },
   newChallenge: {
     id: 'newChallenge',
     titleKey: 'entityEditor.help.newChallenge.title',
@@ -106,42 +112,6 @@ export const ROADMAP_HELP_TOPICS: Readonly<
       'requirementsPicker.help.combine.step1',
       'requirementsPicker.help.combine.step2',
       'requirementsPicker.help.combine.step3',
-    ],
-  },
-  mapDrag: {
-    id: 'mapDrag',
-    titleKey: 'courseMap.help.dragHint.title',
-    stepKeys: [
-      'courseMap.help.dragHint.step1',
-      'courseMap.help.dragHint.step2',
-      'courseMap.help.dragHint.step3',
-    ],
-  },
-  mapView: {
-    id: 'mapView',
-    titleKey: 'courseMap.help.mapView.title',
-    stepKeys: [
-      'courseMap.help.mapView.step1',
-      'courseMap.help.mapView.step2',
-      'courseMap.help.mapView.step3',
-    ],
-  },
-  nodeDetail: {
-    id: 'nodeDetail',
-    titleKey: 'courseMap.help.nodeDetail.title',
-    stepKeys: [
-      'courseMap.help.nodeDetail.step1',
-      'courseMap.help.nodeDetail.step2',
-      'courseMap.help.nodeDetail.step3',
-    ],
-  },
-  unitDetail: {
-    id: 'unitDetail',
-    titleKey: 'courseMap.help.unitDetail.title',
-    stepKeys: [
-      'courseMap.help.unitDetail.step1',
-      'courseMap.help.unitDetail.step2',
-      'courseMap.help.unitDetail.step3',
     ],
   },
   mentorGuide: {

@@ -27,6 +27,7 @@ interface ResourceState<T> {
 
 interface FakeResource<T> {
   value: () => T | undefined;
+  hasValue: () => boolean;
   isLoading: () => boolean;
   error: () => unknown;
   reload: () => boolean;
@@ -35,7 +36,14 @@ interface FakeResource<T> {
 
 function stubResource<T>(state: ResourceState<T>): FakeResource<T> {
   const fake: FakeResource<T> = {
-    value: () => state.value,
+    // Like the real `httpResource`: reading `value()` while the query is in error throws.
+    value: () => {
+      if (state.error) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return state.value;
+    },
+    hasValue: () => !state.error && state.value !== undefined,
     isLoading: () => state.isLoading ?? false,
     error: () => state.error,
     reload: () => {
@@ -108,6 +116,7 @@ function liveResource(initial: unknown): LiveResource {
       }
       return answer();
     },
+    hasValue: () => !error() && answer() !== undefined,
     error,
     isLoading: signal(false),
     reload: () => {
@@ -741,6 +750,23 @@ describe('GoldenSetRunsPageComponent', () => {
 
       // THEN
       expect(resource.reloadCalls).toBe(0);
+    });
+
+    it('keeps the table on screen while a refresh reloads the list', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'RUNNING' }, ...RUNS]);
+      const { fixture } = setup({ resource });
+
+      // WHEN the refresh is reading the list again
+      resource.isLoading.set(true);
+      fixture.detectChanges();
+
+      // THEN
+      expect(host(fixture).querySelector('generic-skeleton')).toBeNull();
+      expect(host(fixture).querySelectorAll('.runs-table tbody tr').length).toBe(RUNS.length + 1);
+      expect(host(fixture).querySelector('p.tpi-sr-only[role="status"]')?.textContent?.trim()).toBe(
+        '',
+      );
     });
 
     it('refreshes a queued run until it finishes, then stops', () => {

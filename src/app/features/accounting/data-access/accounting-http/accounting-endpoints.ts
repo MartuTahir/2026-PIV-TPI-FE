@@ -22,6 +22,8 @@ export const ACCOUNTING_ENDPOINTS = {
   myCoinsMovements: (courseId: string): string => `${accounts(courseId)}/me/coins-movements`,
   /** STUDENT: own lives movements, paged. */
   myLivesMovements: (courseId: string): string => `${accounts(courseId)}/me/lives-movements`,
+  /** STUDENT: own item movements (purchases, charges, revocations), paged. */
+  myItemsMovements: (courseId: string): string => `${accounts(courseId)}/me/items-movements`,
   /** STUDENT (PUT): replaces the whole set of own equipped item instances. */
   myEquippedItems: (courseId: string): string => `${accounts(courseId)}/me/items/equipped`,
 

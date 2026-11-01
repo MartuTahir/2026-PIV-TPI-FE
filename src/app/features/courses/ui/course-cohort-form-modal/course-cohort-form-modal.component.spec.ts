@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
-import { addMonthsIso } from '../../data-access/cohort-dates';
+import { addDaysIso, addMonthsIso } from '../../data-access/cohort-dates';
 import {
   CloneCourseCohortRequest,
   CourseCohortItem,
@@ -76,9 +76,50 @@ describe('CourseCohortFormModalComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('starts a new cohort today, four months long, with classes from 08:00 to 14:00', () => {
-    expect(component.startDate()).toBe(component.todayIso);
-    expect(component.endDate()).toBe(addMonthsIso(component.todayIso, 4));
+  /** The text field of the searchable picker with that label. */
+  function picker(label: string): HTMLInputElement | null {
+    const field = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-searchable-select'),
+    ).find(select => select.querySelector('label')?.textContent?.trim() === label);
+    return field?.querySelector<HTMLInputElement>('input[role="combobox"]') ?? null;
+  }
+
+  function typeIn(field: HTMLInputElement | null, text: string): void {
+    if (!field) throw new Error('picker not found');
+    field.value = text;
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function options(): HTMLElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="option"]'),
+    );
+  }
+
+  function optionTexts(): string[] {
+    return options().map(option => option.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+  }
+
+  function pickOption(label: string): void {
+    options()
+      .find(option => option.textContent?.trim().startsWith(label))
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  /** The native control inside the kit label (checkbox or radio) that reads that text. */
+  function labelledControl(text: string): HTMLInputElement | null {
+    const label = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('label')).find(
+      candidate => candidate.textContent?.trim() === text,
+    );
+    return label?.querySelector('input') ?? null;
+  }
+
+  it('starts a new cohort tomorrow (one day after today), four months long, with classes from 08:00 to 14:00', () => {
+    const tomorrowIso = addDaysIso(component.todayIso, 1);
+    expect(component.startDate()).toBe(tomorrowIso);
+    expect(component.endDate()).toBe(addMonthsIso(tomorrowIso, 4));
     expect(component.startTime()).toBe('08:00');
     expect(component.endTime()).toBe('14:00');
   });
@@ -132,12 +173,92 @@ describe('CourseCohortFormModalComponent', () => {
     fixture.detectChanges();
 
     expect(component.courseBaseId()).toBe(created.id);
-    expect(component.courseBaseSearch()).toBe('Redes');
+    expect(component.selectedCourseName()).toBe('Redes');
   });
 
-  it('filters course bases when courseBaseSearch is typed in searchable dropdown', () => {
-    component.courseBaseSearch.set('datos');
-    expect(component.filteredCourseBases()).toEqual([MOCK_COURSE_BASES[1]]);
+  it('filters the subjects by what is typed in the subject picker, ignoring accents', () => {
+    typeIn(picker('Materia *'), 'datos');
+
+    expect(optionTexts()).toEqual(['Bases de Datos']);
+
+    typeIn(picker('Materia *'), 'programacion');
+    pickOption('Programación IV');
+
+    expect(component.courseBaseId()).toBe('course-base-1');
+  });
+
+  it('adds a professor found by email from the staff picker and leaves it empty for the next one', () => {
+    typeIn(picker('Cuerpo Docente Asignado'), 'mgonzalez');
+
+    expect(optionTexts()).toEqual(['Prof. Martín González mgonzalez@utn.edu.ar']);
+
+    pickOption('Prof. Martín González');
+
+    expect(component.assignedProfessors().map(p => p.id)).toEqual(['prof-2']);
+    expect(picker('Cuerpo Docente Asignado')?.value).toBe('');
+    typeIn(picker('Cuerpo Docente Asignado'), 'prof');
+    expect(optionTexts()).toEqual(['Prof. Casamayor casamayor@utn.edu.ar']);
+  });
+
+  it('picks the modality from its radio group', () => {
+    component.currentStep.set(1);
+    fixture.detectChanges();
+
+    labelledControl('Híbrida (Combinada)')?.click();
+    fixture.detectChanges();
+
+    expect(component.modality()).toBe('HYBRID');
+    expect(component.modalityLabel()).toBe('Híbrida');
+  });
+
+  it('keeps the mode and the modality as they were while the form is being sent', () => {
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const clone = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+    ).find(button => button.textContent?.trim() === 'Clonar curso existente');
+
+    clone?.click();
+    fixture.detectChanges();
+    expect(clone?.disabled).toBe(true);
+    expect(component.creationMode()).toBe('NEW');
+
+    component.currentStep.set(1);
+    fixture.detectChanges();
+    const before = component.modality();
+    labelledControl('Híbrida (Combinada)')?.click();
+    fixture.detectChanges();
+    expect(labelledControl('Híbrida (Combinada)')?.disabled).toBe(true);
+    expect(component.modality()).toBe(before);
+  });
+
+  it('switches to cloning from the mode control and inherits only the settings checked', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const segment = (text: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-segmented button')).find(
+        button => button.textContent?.trim() === text,
+      );
+
+    segment('Clonar curso existente')?.click();
+    fixture.detectChanges();
+    expect(component.creationMode()).toBe('CLONE');
+    expect(segment('Clonar curso existente')?.getAttribute('aria-pressed')).toBe('true');
+
+    // Choosing them by hand starts from none.
+    segment('Elegir manualmente')?.click();
+    fixture.detectChanges();
+    expect(labelledControl('Modalidad')?.checked).toBe(false);
+
+    labelledControl('Modalidad')?.click();
+    labelledControl('Heredar contenidos (secciones y actividades)')?.click();
+    fixture.detectChanges();
+
+    expect(component.settingsInheritanceMode()).toBe('CUSTOM');
+    expect(component.inheritModality()).toBe(true);
+    expect(component.inheritSchedule()).toBe(false);
+    expect(component.inheritSections()).toBe(false);
+    expect(component.inheritProfessors()).toBe(true);
   });
 
   it('lists the course bases in alphabetical order', () => {
@@ -146,7 +267,7 @@ describe('CourseCohortFormModalComponent', () => {
       { ...MOCK_COURSE_BASES[0], id: 'course-base-3', name: 'álgebra' },
     ]);
 
-    expect(component.filteredCourseBases().map(course => course.name)).toEqual([
+    expect(component.courseBaseOptions().map(option => option.label)).toEqual([
       'álgebra',
       'Bases de Datos',
       'Programación IV',
@@ -185,7 +306,7 @@ describe('CourseCohortFormModalComponent', () => {
 
     component.setCreationMode('NEW');
     expect(component.courseBaseId()).toBe('course-base-2');
-    expect(component.courseBaseSearch()).toBe('Bases de Datos');
+    expect(component.selectedCourseName()).toBe('Bases de Datos');
   });
 
   it('leaves the course base empty again when none was chosen before cloning', () => {
@@ -193,14 +314,15 @@ describe('CourseCohortFormModalComponent', () => {
     component.setCreationMode('NEW');
 
     expect(component.courseBaseId()).toBe('');
-    expect(component.courseBaseSearch()).toBe('');
+    expect(component.selectedCourseName()).toBe('');
   });
 
-  it('selects course base and sets search input on selectCourseBase', () => {
+  it('shows the picked course base in the subject picker', () => {
     component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    fixture.detectChanges();
+
     expect(component.courseBaseId()).toBe('course-base-1');
-    expect(component.courseBaseSearch()).toBe('Programación IV');
-    expect(component.isCourseDropdownOpen()).toBe(false);
+    expect(picker('Materia *')?.value).toBe('Programación IV');
   });
 
   it('adds and removes assigned professors in multi-select', () => {
@@ -584,6 +706,48 @@ describe('CourseCohortFormModalComponent', () => {
 
     component.onCancelOrBack();
     expect(component.currentStep()).toBe(0);
+  });
+
+  it('assigns the Gestor who creates the course from the first step', () => {
+    authMock.currentUser.set({
+      id: 'gestor-1',
+      email: 'gestor@utn.edu.ar',
+      firstName: 'Ana',
+      lastName: 'Gestora',
+      role: 'gestor',
+    });
+    fixture.detectChanges();
+
+    expect(component.assignedProfessors()).toEqual([
+      { id: 'gestor-1', name: 'Ana Gestora', email: 'gestor@utn.edu.ar', role: 'Gestor' },
+    ]);
+  });
+
+  it('keeps the Gestor as GESTOR when cloning a course', () => {
+    let clonePayload: { originCohortId: string; payload: CloneCourseCohortRequest } | undefined;
+    component.cloneSubmitted.subscribe(value => (clonePayload = value));
+    authMock.currentUser.set({
+      id: 'gestor-1',
+      email: 'gestor@utn.edu.ar',
+      firstName: 'Ana',
+      lastName: 'Gestora',
+      role: 'gestor',
+    });
+    fixture.detectChanges();
+    component.addProfessor(MOCK_PROFESSORS[0]);
+
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('2026 - Programación IV Comisión B');
+    component.nextStep();
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(clonePayload?.payload.professors).toEqual([
+      { professorId: 'gestor-1', role: 'GESTOR' },
+      { professorId: 'prof-1', role: 'PROFESSOR' },
+    ]);
   });
 
   it('handles clone mode with 2 visible options (ALL and CUSTOM) and submits clone payload with tags and visibility', () => {

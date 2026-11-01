@@ -1,4 +1,10 @@
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import { OutOfLivesModalComponent } from '../../ui/out-of-lives-modal/out-of-lives-modal.component';
+import { recoveryNodeOf } from '../../domain/lives-recovery';
+import {
+  LivesNoticeService,
+  type OutOfLivesNotice,
+} from '../../data-access/lives/lives-notice.service';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
@@ -22,8 +28,13 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
@@ -100,6 +111,7 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     WorldSettingsComponent,
+    OutOfLivesModalComponent,
     LevelHudComponent,
     StreakComponent,
     UnlockBannerComponent,
@@ -125,7 +137,9 @@ function supportsWebgl(): boolean {
                 genericIconButton
                 size="sm"
                 class="worlds-back"
-                [attr.aria-label]="'worldsPage.backTitle' | t"
+                [attr.aria-label]="
+                  (fromHarbor() ? 'worldsPage.backHarborTitle' : 'worldsPage.backTitle') | t
+                "
               >
                 <generic-icon name="arrow-left" [size]="18" />
               </a>
@@ -337,6 +351,13 @@ function supportsWebgl(): boolean {
             (closed)="closeCelebration()"
           />
         }
+
+        <!-- Loading overlay: keeps the loading screen visible until 3D engine, textures, and models are fully loaded and rendered -->
+        @if (webgl && !engineReady()) {
+          <div class="worlds-loading-overlay" aria-live="polite">
+            <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
+          </div>
+        }
       </div>
     } @else if (student() && !roadmapChoicesResource.isLoading() && roadmapChoices().length === 0) {
       <generic-empty-state
@@ -344,7 +365,7 @@ function supportsWebgl(): boolean {
         [description]="'courseEditor.noRoadmapDescription' | t"
       >
         <a action genericButton variant="primary" size="sm" [routerLink]="courseLink()">
-          {{ 'worldsPage.backToClasses' | t }}
+          {{ (fromHarbor() ? 'worldsPage.backHarborTitle' : 'worldsPage.backToClasses') | t }}
         </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'group-required') {
@@ -393,6 +414,15 @@ function supportsWebgl(): boolean {
         (effectsChange)="optionsTheme.setEffects($event)"
       />
     }
+    <!-- Running out of lives after an attempt: said once, with the two ways out. -->
+    @if (outOfLives()) {
+      <app-out-of-lives-modal
+        [hasRecovery]="!!recoveryNode()"
+        (goToRecovery)="goToRecoveryNode()"
+        (backToRoadmap)="backToRoadmapFromNotice()"
+        (dismissed)="dismissOutOfLives()"
+      />
+    }
   `,
   styleUrl: './worlds-page.component.css',
 })
@@ -400,6 +430,11 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly settingsOpen = signal(false);
   protected readonly optionsTheme = inject(ThemeService);
   private readonly stageMusic = inject(StageMusicService);
+  private readonly livesNotice = inject(LivesNoticeService);
+  /** Set when the attempt the student left spent their last life; the dialog explains it once. */
+  protected readonly outOfLives = signal<OutOfLivesNotice | null>(null);
+  /** Recovery node of the course, the way back to a life; null when the roadmap has none. */
+  protected readonly recoveryNode = computed(() => recoveryNodeOf(this.store.sections()));
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -448,10 +483,21 @@ export class WorldsPageComponent implements OnDestroy {
       : null;
   });
   /** Returns to the course that opened this archipelago; standalone entry points fall back to the catalog. */
+  protected readonly fromHarbor = computed(
+    () =>
+      this.route.snapshot.queryParamMap.get('from') === 'harbor' ||
+      (typeof history !== 'undefined' &&
+        (history.state as { from?: string } | undefined)?.from === 'harbor'),
+  );
+  /** Returns to the course or harbor that opened this archipelago; standalone entry points fall back to the catalog. */
   protected readonly courseLink = computed(() => {
     const courseId = this.course()?.id ?? this.courseId;
+    if (this.fromHarbor()) {
+      return courseId ? ['/harbor', courseId] : ['/harbor'];
+    }
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
+  private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly visits = inject(VisitService);
   private readonly logger = inject(LoggerService);
   protected readonly archipelago3d = inject(Archipelago3dService);
@@ -468,11 +514,16 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly groupId: string | null;
 
   /** Query of a unit route: the active roadmap (it changes with the selector) and the group. */
-  protected unitQuery(): { roadmap?: string; group?: string } | undefined {
+  protected unitQuery(): { roadmap?: string; group?: string; from?: string } | undefined {
     const roadmap = this.activeRoadmapId();
     const group = this.store.selectedGroupId();
-    if (!roadmap && !group) return undefined;
-    return { ...(roadmap ? { roadmap } : {}), ...(group ? { group } : {}) };
+    const from = this.fromHarbor() ? 'harbor' : undefined;
+    if (!roadmap && !group && !from) return undefined;
+    return {
+      ...(roadmap ? { roadmap } : {}),
+      ...(group ? { group } : {}),
+      ...(from ? { from } : {}),
+    };
   }
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();
@@ -493,6 +544,7 @@ export class WorldsPageComponent implements OnDestroy {
   // Guards the automatic first init of the 3D engine.
   private engineStarted = false;
   private engineStarting = false;
+  protected readonly engineReady = signal(false);
   private destroyed = false;
   // What the 3D engine last drew (see `progressKey`), to skip rebuilding identical islands.
   private drawnProgressKey = '';
@@ -549,6 +601,52 @@ export class WorldsPageComponent implements OnDestroy {
     return { x: clampedX, y, flipY };
   });
 
+  /** Walks to the recovery node of the course: the only challenge that opens without lives. */
+  protected goToRecoveryNode(): void {
+    const node = this.recoveryNode();
+    this.outOfLives.set(null);
+    if (!node) return;
+    const link = this.playLink(node.sectionId);
+    void this.router.navigate([link], {
+      queryParams: { ...this.noticeQuery(), node: node.nodeId },
+    });
+  }
+
+  /** Back to the unit the attempt came from; without one the student simply stays in the hub. */
+  protected backToRoadmapFromNotice(): void {
+    const sectionId = this.outOfLives()?.sectionId;
+    this.outOfLives.set(null);
+    if (sectionId) {
+      void this.router.navigate([this.playLink(sectionId)], {
+        queryParams: this.noticeQuery(),
+      });
+    }
+  }
+
+  /**
+   * 3D section in the active organization. Leaving the notice must not drop `?roadmap` and
+   * `?group`: the student has to land on the same roadmap and commission they were playing.
+   * @param sectionId unit to open
+   */
+  private playLink(sectionId: string): string {
+    return scopeOrganizationPath(
+      organizationPathPrefix(this.router.url),
+      `/roadmap/play/${this.courseId}/${sectionId}`,
+    );
+  }
+
+  private noticeQuery(): Record<string, string> {
+    const query: Record<string, string> = {};
+    if (this.roadmapId) query['roadmap'] = this.roadmapId;
+    if (this.groupId) query['group'] = this.groupId;
+    return query;
+  }
+
+  /** The student closed the notice: they keep browsing. */
+  protected dismissOutOfLives(): void {
+    this.outOfLives.set(null);
+  }
+
   constructor() {
     const route = this.route.snapshot;
     const id = route.paramMap.get('id') ?? '';
@@ -569,8 +667,23 @@ export class WorldsPageComponent implements OnDestroy {
             ),
       { initialValue: '' },
     );
+    this.breadcrumbs.bindParentCrumb(() => {
+      if (!this.fromHarbor()) return null;
+      const courseId = this.courseId;
+      return {
+        label: this.i18n.t('breadcrumb.harbor'),
+        path: courseId ? `/harbor/${encodeURIComponent(courseId)}` : '/harbor',
+      };
+    });
     this.store.open(id, this.roadmapId);
     this.activeRoadmapId.set(this.roadmapId ?? '');
+    // The hub is also a landing spot after an attempt: if the last life is gone, it says so here.
+    effect(() => {
+      const lives = this.store.progress()?.currentLives;
+      if (!this.student() || lives === undefined) return;
+      const notice = untracked(() => this.livesNotice.observe(this.courseId, lives));
+      if (notice) untracked(() => this.outOfLives.set(notice));
+    });
     effect(() => {
       if (!this.student() || this.roadmapId) return;
       const choices = this.roadmapChoices();
@@ -620,6 +733,7 @@ export class WorldsPageComponent implements OnDestroy {
         })
         .finally(() => {
           this.engineStarting = false;
+          this.engineReady.set(true);
         });
     });
 
@@ -812,30 +926,36 @@ export class WorldsPageComponent implements OnDestroy {
     const sections = this.sections3d();
     this.drawnProgressKey = this.progressKey(sections);
     this.stageMusic.select('archipelago');
-    await this.archipelago3d.init(
-      canvas,
-      sections,
-      {
-        onSelect: id => this.choose(id, true),
-        onNearby: id => {
-          if (id) this.docks.remember(this.courseId, id);
-          this.chooseNearby(id);
+    try {
+      await this.archipelago3d.init(
+        canvas,
+        sections,
+        {
+          onSelect: id => this.choose(id, true),
+          onNearby: id => {
+            if (id) this.docks.remember(this.courseId, id);
+            this.chooseNearby(id);
+          },
+          onPassage: direction => {
+            this.nearbyPassage.set(direction);
+            if (direction) this.chooseNearby(null);
+          },
+          onDeselect: () => this.closeCard(),
+          onHover: (id, x, y) => {
+            this.hoveredId.set(id);
+            if (id && x !== undefined && y !== undefined) {
+              this.hoverPos.set({ x, y });
+            }
+          },
         },
-        onPassage: direction => {
-          this.nearbyPassage.set(direction);
-          if (direction) this.chooseNearby(null);
-        },
-        onDeselect: () => this.closeCard(),
-        onHover: (id, x, y) => {
-          this.hoveredId.set(id);
-          if (id && x !== undefined && y !== undefined) {
-            this.hoverPos.set({ x, y });
-          }
-        },
-      },
-      // The chosen island, or the one the boat was docked at before entering a unit
-      this.chosenId() ?? this.docks.lastOf(this.courseId),
-    );
+        // The chosen island, or the one the boat was docked at before entering a unit
+        this.chosenId() ?? this.docks.lastOf(this.courseId),
+      );
+    } finally {
+      if (!this.destroyed) {
+        this.engineReady.set(true);
+      }
+    }
     if (this.destroyed) return;
 
     this.engineStarted = true;

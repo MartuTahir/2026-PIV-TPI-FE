@@ -140,7 +140,10 @@ export class AttendanceService {
     );
   }
 
-  /** Students by classes matrix with the metrics of the cohort. */
+  /**
+   * Students by classes matrix with the metrics of the cohort. Its screens show the failure
+   * themselves, so no global toast.
+   */
   history(cohortId: () => string | undefined): HttpResourceRef<AttendanceHistory | undefined> {
     return this.http.resource<AttendanceHistory>(() => {
       const id = cohortId();

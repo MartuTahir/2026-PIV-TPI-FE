@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   input,
@@ -13,10 +14,14 @@ import { TPipe } from '../../i18n';
 import { scopeOrganizationPath } from '../../organization/organization-route.util';
 import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/navigation';
 
+/** At 320px each tab gets about 64px: past five tabs every label is cut. "More" counts as one. */
+const MAX_TABS = 5;
+
 /**
  * Bottom tab bar that replaces the rail on small screens (≤ 820px). The secondary items of the
- * role sit behind a "more" button, so every section stays reachable without the sidebar. The
- * "more" panel closes with Escape (focus back on its button) and with a click outside it.
+ * role sit behind a "more" button, so every section stays reachable without the sidebar; so do
+ * the primary items past the fifth tab, which would not fit. The "more" panel closes with Escape
+ * (focus back on its button) and with a click outside it.
  */
 @Component({
   selector: 'app-bottom-nav',
@@ -29,7 +34,7 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
   },
   template: `
     <nav class="bottom-nav" [attr.aria-label]="'navbar.mainNav' | t">
-      @for (item of items(); track item.path) {
+      @for (item of tabs(); track item.path) {
         <a
           class="item"
           [routerLink]="scopePath(item.path)"
@@ -41,11 +46,12 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
           <span>{{ item.labelKey | t }}</span>
         </a>
       }
-      @if (secondary().length) {
+      @if (more().length) {
         <button
           #moreButton
           type="button"
           class="item"
+          [class.current]="moreHasCurrent()"
           aria-controls="bottom-nav-more"
           [attr.aria-expanded]="moreOpen()"
           (click)="moreOpen.set(!moreOpen())"
@@ -59,7 +65,7 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
     </nav>
     @if (moreOpen()) {
       <nav id="bottom-nav-more" class="more-panel" [attr.aria-label]="'navbar.secondaryNav' | t">
-        @for (item of secondary(); track item.path) {
+        @for (item of more(); track item.path) {
           <a
             class="more-link"
             [routerLink]="scopePath(item.path)"
@@ -131,7 +137,8 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
     }
 
     .item:hover,
-    .item[aria-current='page'] {
+    .item[aria-current='page'],
+    .item.current {
       color: var(--accent-primary);
     }
 
@@ -192,6 +199,19 @@ export class BottomNavComponent {
   readonly items = input.required<readonly NavItem[]>();
   readonly secondary = input<readonly NavItem[]>([]);
   readonly routePrefix = input('');
+  /** The primary items that fit in the bar, next to the "more" tab when it is needed. */
+  protected readonly tabs = computed(() => {
+    const items = this.items();
+    const needsMore = items.length > MAX_TABS || this.secondary().length > 0;
+    return needsMore ? items.slice(0, MAX_TABS - 1) : items;
+  });
+  /** What "more" holds: the primary items that did not fit, then the secondary ones. */
+  protected readonly more = computed(() => [
+    ...this.items().slice(this.tabs().length),
+    ...this.secondary(),
+  ]);
+  /** The current page is behind "more": its tab shows it, as the other tabs show theirs. */
+  protected readonly moreHasCurrent = computed(() => this.more().some(item => this.isActive(item)));
   protected readonly moreOpen = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');

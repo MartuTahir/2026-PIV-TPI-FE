@@ -83,7 +83,11 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
         />
 
         @if (errorDetail(); as message) {
-          <generic-callout tone="danger" [title]="'marketplace.manage.editFailedTitle' | t">
+          <generic-callout
+            class="publish-error"
+            tone="danger"
+            [title]="'marketplace.manage.editFailedTitle' | t"
+          >
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="retry()">
               {{ 'marketplace.manage.retry' | t }}

@@ -53,29 +53,33 @@
       }
     </div>
 
-    @if (isSettled()) {
-      <div class="reason-row">
-        <generic-textarea
-          [label]="'manualCorrection.reasonLabel' | t"
-          [placeholder]="'manualCorrection.reasonPlaceholder' | t"
-          [value]="reason()"
-          (valueChange)="reasonChange.emit($event)"
-          [error]="reasonError()"
-          [rows]="2"
+    @if (readOnly()) {
+      <p>{{ 'manualCorrection.gradeLabel' | t: { max: maxOf() } }}: {{ grade() }}</p>
+    } @else {
+      @if (isSettled()) {
+        <div class="reason-row">
+          <generic-textarea
+            [label]="'manualCorrection.reasonLabel' | t"
+            [placeholder]="'manualCorrection.reasonPlaceholder' | t"
+            [value]="reason()"
+            (valueChange)="reasonChange.emit($event)"
+            [error]="reasonError()"
+            [rows]="2"
+          />
+        </div>
+      }
+
+      <div class="grade-row">
+        <generic-input
+          [label]="'manualCorrection.gradeLabel' | t: { max: maxOf() }"
+          [value]="grade()"
+          (valueChange)="gradeChange.emit($event)"
+          [error]="gradeError()"
         />
+        <generic-button variant="success" [disabled]="busy()" (click)="settleRequested.emit()">
+          {{ (saving() ? 'manualCorrection.saving' : 'manualCorrection.settle') | t }}
+        </generic-button>
       </div>
     }
-
-    <div class="grade-row">
-      <generic-input
-        [label]="'manualCorrection.gradeLabel' | t: { max: maxOf() }"
-        [value]="grade()"
-        (valueChange)="gradeChange.emit($event)"
-        [error]="gradeError()"
-      />
-      <generic-button variant="success" [disabled]="busy()" (click)="settleRequested.emit()">
-        {{ (saving() ? 'manualCorrection.saving' : 'manualCorrection.settle') | t }}
-      </generic-button>
-    </div>
   </article>
 </generic-card>

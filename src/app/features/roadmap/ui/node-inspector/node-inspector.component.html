@@ -9,12 +9,15 @@
       }
       {{ unitName() }}
     </p>
+    <generic-button variant="secondary" size="sm" (click)="connectRequested.emit()">
+      {{ 'graphEditor.mobile.connect' | t }}
+    </generic-button>
+
     <p
       class="unlock-state"
       [class.is-locked]="unlockState().locked"
       [attr.title]="unlockState().full || null"
     >
-      <span aria-hidden="true">{{ unlockState().locked ? '🔒' : '🔓' }}</span>
       <span class="visually-hidden">{{ 'graphEditor.unlock.stateLabel' | t }}:</span>
       <span class="unlock-text">{{ unlockState().text }}</span>
       @if (unlockState().full) {
@@ -63,6 +66,44 @@
           />
           <app-help-hint [topic]="helpTopics.mandatoryNode" />
         </div>
+        <div class="order-actions">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canMoveUp() || moveSectionBusy()"
+            (click)="moveUp.emit()"
+          >
+            {{ 'graphEditor.mobile.moveUp' | t }}
+          </generic-button>
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canMoveDown() || moveSectionBusy()"
+            (click)="moveDown.emit()"
+          >
+            {{ 'graphEditor.mobile.moveDown' | t }}
+          </generic-button>
+        </div>
+        <generic-select
+          class="move-section"
+          variant="native"
+          [label]="'graphEditor.data.moveSection.label' | t"
+          [options]="moveSectionOptions()"
+          [value]="moveSectionValue()"
+          [disabled]="moveSectionBusy()"
+          (valueChange)="moveSectionValueChange.emit($event)"
+        />
+        @if (moveSectionReason()) {
+          <p class="hint is-error" role="alert">{{ moveSectionReason() }}</p>
+        }
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="moveSectionBusy() || moveSectionBlocked()"
+          (click)="moveSectionRequested.emit()"
+        >
+          {{ 'graphEditor.data.moveSection.action' | t }}
+        </generic-button>
         @if (dataError()) {
           <p class="hint is-error" role="alert">{{ dataError() }}</p>
         }
@@ -74,6 +115,110 @@
         id="graph-panel-panel-rule"
         aria-labelledby="graph-panel-tab-rule"
       >
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="pickMode()"
+          (click)="pickModeRequested.emit()"
+        >
+          {{ 'graphEditor.inspector.pick' | t }}
+        </generic-button>
+        @if (pickMode()) {
+          <p class="hint" role="status">{{ 'graphEditor.inspector.pickInstructions' | t }}</p>
+        }
+        @for (list of [prerequisites(), dependents()]; track $index; let listIndex = $index) {
+          <section
+            [attr.aria-label]="
+              (listIndex === 0
+                ? 'graphEditor.inspector.prerequisites'
+                : 'graphEditor.inspector.dependents'
+              ) | t
+            "
+          >
+            <h4 class="section-label">
+              {{
+                (listIndex === 0
+                  ? 'graphEditor.inspector.prerequisites'
+                  : 'graphEditor.inspector.dependents'
+                ) | t
+              }}
+            </h4>
+            @if (list.length === 0) {
+              <p class="hint">{{ 'graphEditor.inspector.empty' | t }}</p>
+            } @else {
+              <ul class="requirement-list">
+                @for (
+                  connection of list;
+                  track connection.ownerKind +
+                    ':' +
+                    connection.ownerId +
+                    ':' +
+                    connection.leafKind +
+                    ':' +
+                    connection.leafId
+                ) {
+                  <li class="requirement">
+                    <span class="requirement-text">
+                      <span>{{ connection.name }}</span>
+                      <span class="requirement-note">
+                        {{
+                          (listIndex === 0 ? connection.leafKind : connection.ownerKind) === 'node'
+                            ? ('graphEditor.inspector.node' | t)
+                            : ('graphEditor.inspector.section' | t)
+                        }}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      genericButton
+                      variant="quiet"
+                      size="sm"
+                      [hidden]="confirming() === connection"
+                      [attr.aria-label]="
+                        'graphEditor.inspector.removeAria' | t: { name: connection.name }
+                      "
+                      (click)="requestRemoval(connection, $event)"
+                    >
+                      {{ 'graphEditor.inspector.remove' | t }}
+                    </button>
+                    @if (confirming() === connection) {
+                      <div
+                        class="confirmation"
+                        role="group"
+                        [attr.aria-label]="
+                          'graphEditor.inspector.confirmAria' | t: { name: connection.name }
+                        "
+                      >
+                        <span>
+                          {{ 'graphEditor.inspector.confirm' | t: { name: connection.name } }}
+                        </span>
+                        <button
+                          type="button"
+                          genericButton
+                          variant="danger"
+                          size="sm"
+                          data-confirm-removal
+                          (click)="confirmRemoval(connection)"
+                        >
+                          {{ 'graphEditor.inspector.remove' | t }}
+                        </button>
+                        <button
+                          type="button"
+                          genericButton
+                          variant="quiet"
+                          size="sm"
+                          (click)="cancelRemoval()"
+                        >
+                          {{ 'graphEditor.inspector.cancel' | t }}
+                        </button>
+                      </div>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
         <generic-radio-group
           name="graph-unlock-choice"
           orientation="horizontal"
@@ -255,7 +400,7 @@
               [routerLink]="unitRulesLink()"
               [queryParams]="query"
             >
-              ⚙ {{ 'graphEditor.rule.configure' | t }}
+              {{ 'graphEditor.rule.configure' | t }}
             </a>
             <span class="hint">
               {{ 'graphEditor.rule.unitContext' | t: { unit: unitName() } }}

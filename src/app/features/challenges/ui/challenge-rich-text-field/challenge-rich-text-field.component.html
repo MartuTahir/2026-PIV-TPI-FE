@@ -1,15 +1,24 @@
-<generic-input
-  class="field nochg full rt-title"
-  [label]="'challengeCreate.richText.titleLabel' | t"
-  [placeholder]="'challengeCreate.richText.titlePlaceholder' | t"
-  [disabled]="disabled() || readOnly()"
-  [maxlength]="100"
-  autocomplete="off"
-  name="title"
-  [error]="titleError()"
-  [value]="title()"
-  (valueChange)="onTitleInput($event)"
-/>
+<div class="rt-title-help-row">
+  <generic-input
+    class="field nochg full rt-title"
+    [label]="'challengeCreate.richText.titleLabel' | t"
+    [placeholder]="'challengeCreate.richText.titlePlaceholder' | t"
+    [hint]="
+      (titleFromNode()
+        ? 'challengeForm.inheritedTitleHint'
+        : 'challengeCreate.richText.challengeTitleHint'
+      ) | t
+    "
+    [disabled]="disabled() || readOnly()"
+    [maxlength]="100"
+    autocomplete="off"
+    name="title"
+    [error]="titleError()"
+    [value]="title()"
+    (valueChange)="onTitleInput($event)"
+  />
+  <app-help-hint [topic]="help.challengeTitle" />
+</div>
 
 <div class="rt-top" [hidden]="mode() === 'manual'">
   <span class="lbl" id="tdLbl">
@@ -159,7 +168,12 @@
         (keydown)="placePreview()"
       >
         <generic-icon popoverTrigger name="eye" [size]="14" />
-        <div #previewPanel class="rt-preview-panel">
+        <div
+          #previewPanel
+          class="rt-preview-panel"
+          tabindex="-1"
+          (keydown.escape)="closePreview(); $event.stopPropagation()"
+        >
           <div class="rt-preview-head">
             <strong>{{ 'challengeCreate.richText.preview' | t }}</strong>
             <generic-button

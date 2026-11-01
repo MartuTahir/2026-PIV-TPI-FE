@@ -5,6 +5,13 @@ const OWNER = 'defined by roadmap & entity editor team, 2026-10-30';
 
 export const ROADMAP_HELP_SOURCES: Readonly<Record<keyof typeof ROADMAP_HELP_TOPICS, HelpSources>> =
   {
+    nodeName: [
+      '2026-PIV-TPI-FE:src/app/features/roadmap/embeds/section-nodes/roadmap-section-nodes.component.ts (titleOf reads node.name)',
+      '2026-PIV-TPI-FE:docs/roadmap/e02-challenge-source.md (E-13)',
+      '2026-PIV-TPI-FE:src/app/features/roadmap/embeds/section-nodes/roadmap-section-nodes.component.ts (openChallengeAuthoring title query param)',
+      '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.scopeBody)',
+      'defined by Benjamin Polzoni, 2026-10-27',
+    ],
     newChallenge: [
       '2026-PIV-TPI-FE:src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.ts (requestNewChallenge)',
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.newChallengeBody)',
@@ -48,26 +55,6 @@ export const ROADMAP_HELP_SOURCES: Readonly<Record<keyof typeof ROADMAP_HELP_TOP
     combineRequirements: [
       '2026-PIV-TPI-FE:src/app/features/roadmap/pages/requirements-picker-page/requirements-picker-page.component.html (openCombine, requirements-combine-hint)',
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (requirementsPicker.groupHint, requirementsPicker.combine.hint)',
-      OWNER,
-    ],
-    mapDrag: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/pages/course-map-page/course-map-page.component.html (dragHint)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (courseMap.dragHint)',
-      OWNER,
-    ],
-    mapView: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/pages/course-map-page/course-map-page.component.html (mapHint, mapView)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (courseMap.mapHint)',
-      OWNER,
-    ],
-    nodeDetail: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/pages/course-map-page/course-map-page.component.html (side-title, detail)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (courseMap.viewChallenge, courseMap.edit)',
-      OWNER,
-    ],
-    unitDetail: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/pages/course-map-page/course-map-page.component.html (unitInCourses, side-note)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (courseMap.unitInCourses)',
       OWNER,
     ],
     mentorGuide: [

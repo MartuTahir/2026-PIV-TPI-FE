@@ -8,17 +8,26 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
+  ButtonVariant,
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericIcon,
   GenericIconName,
+  GenericItemIcon,
+  GenericProgress,
+  GenericSkeleton,
+  ItemIconVariant,
+  ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -26,6 +35,23 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 let nextId = 0;
+
+/** A real item of the section that the card highlights instead of its general description. */
+export interface MarketFeaturedItem {
+  readonly name: string;
+  /** Sprite of the item; it takes the place of the section icon. */
+  readonly icon: {
+    readonly kind: ItemKind;
+    readonly tier: number;
+    readonly variant: ItemIconVariant;
+  };
+  /** Short lines under the name; `coins` puts the coin icon before the text. */
+  readonly facts: readonly { readonly text: string; readonly coins?: boolean }[];
+  /** Completion from 0 to 100; draws a bar under the facts. */
+  readonly progress?: number;
+  /** Spoken value of the bar, e.g. "800 de 1.000 monedas (80%)". */
+  readonly progressValueText?: string;
+}
 
 /** Smallest zoom of the content: below it the text would no longer be readable. */
 const MIN_SCALE = 0.9;
@@ -42,9 +68,14 @@ const MIN_SCALE = 0.9;
   imports: [
     RouterLink,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericCard,
     GenericIcon,
+    GenericItemIcon,
+    GenericProgress,
+    GenericSkeleton,
     HelpHintComponent,
     TPipe,
   ],
@@ -54,7 +85,7 @@ const MIN_SCALE = 0.9;
         #widget
         class="soon-widget"
         [class.scrolls]="scrolls()"
-        [attr.tabindex]="scrolls() ? 0 : null"
+        [attr.tabindex]="scrolls() ? 0 : -1"
         [attr.aria-labelledby]="titleId"
       >
         <header class="heading">
@@ -66,15 +97,63 @@ const MIN_SCALE = 0.9;
           </div>
         </header>
         <div #frame class="soon" [class.live]="link()">
-          <generic-icon [name]="icon()" [size]="36" />
+          @if (loading()) {
+            <generic-skeleton variant="avatar" aria-hidden="true" />
+          } @else if (featured(); as item) {
+            <generic-item-icon
+              [kind]="item.icon.kind"
+              [tier]="item.icon.tier"
+              [variant]="item.icon.variant"
+              [size]="44"
+              aria-hidden="true"
+            />
+          } @else {
+            <generic-icon [name]="icon()" [size]="36" />
+          }
           <div #text>
-            @if (link(); as route) {
-              @if (!helpTopic() && description()) {
-                <p>{{ description() }}</p>
+            @if (loading()) {
+              <div class="loading" aria-hidden="true">
+                <generic-skeleton variant="title" />
+                <generic-skeleton variant="text" [lines]="2" />
+              </div>
+            } @else if (link(); as route) {
+              @if (featured(); as item) {
+                <p class="featured-name">{{ item.name }}</p>
+                <ul class="featured-facts">
+                  @for (fact of item.facts; track fact.text) {
+                    <li>
+                      @if (fact.coins) {
+                        <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                      }
+                      {{ fact.text }}
+                    </li>
+                  }
+                </ul>
+                @if (item.progress !== undefined) {
+                  <generic-progress
+                    class="featured-progress"
+                    tone="gold"
+                    [value]="item.progress"
+                    [max]="100"
+                    [label]="'marketplace.goals.student.progressLabel' | t"
+                    [valueText]="item.progressValueText ?? null"
+                  />
+                }
+              } @else if (error()) {
+                <generic-callout tone="danger" density="compact">
+                  <p>{{ 'marketplace.dashboard.loadFailed' | t }}</p>
+                  <generic-button variant="ghost" size="sm" (click)="retryClicked()">
+                    {{ 'common.actions.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              } @else {
+                @if (!helpTopic() && description()) {
+                  <p>{{ description() }}</p>
+                }
               }
               <a
                 genericButton
-                variant="secondary"
+                [variant]="buttonVariant()"
                 size="sm"
                 class="section-link"
                 [routerLink]="route"
@@ -106,6 +185,16 @@ export class MarketSectionCardComponent {
   /** Text of the link, e.g. "Ver metas". */
   readonly linkLabel = input('');
   readonly helpTopic = input<HelpTopic | null>(null);
+  /** Visual variant of the section link button; secondary unless a section needs to stand out. */
+  readonly buttonVariant = input<ButtonVariant>('secondary');
+  /** The section's standout item; without it the card shows its general description. */
+  readonly featured = input<MarketFeaturedItem | null>(null);
+  /** The section's data is still on its way: the card draws a skeleton instead of its text. */
+  readonly loading = input(false);
+  /** The section's data failed to load: the card says so instead of showing its description. */
+  readonly error = input(false);
+  /** The person asked to read the section's data again after a failure. */
+  readonly retry = output<void>();
 
   protected readonly titleId = `market-section-title-${nextId++}`;
 
@@ -117,12 +206,26 @@ export class MarketSectionCardComponent {
   private readonly size = signal({ width: 0, height: 0 });
   /** Zoom of the card (`zoom` scales lengths, not percentages: the card still fills its box). */
   protected readonly scale = linkedSignal<unknown, number>({
-    source: () => [this.size(), this.description(), this.heading()],
+    source: () => [
+      this.size(),
+      this.description(),
+      this.heading(),
+      this.featured(),
+      this.loading(),
+      this.error(),
+    ],
     computation: () => 1,
   });
   /** Whether the content still overflows at the smallest zoom, so the card scrolls (focusable). */
   protected readonly scrolls = linkedSignal<unknown, boolean>({
-    source: () => [this.size(), this.description(), this.heading()],
+    source: () => [
+      this.size(),
+      this.description(),
+      this.heading(),
+      this.featured(),
+      this.loading(),
+      this.error(),
+    ],
     computation: () => false,
   });
 
@@ -148,6 +251,15 @@ export class MarketSectionCardComponent {
       if (scale > MIN_SCALE) this.scale.set(Math.max(MIN_SCALE, scale * fit * 0.98));
       else this.scrolls.set(true);
     });
+  }
+
+  /**
+   * The retry button disappears while the data loads, so focus moves to the card (named by its
+   * heading) instead of falling back to the page.
+   */
+  protected retryClicked(): void {
+    this.widget().nativeElement.focus();
+    this.retry.emit();
   }
 
   /**

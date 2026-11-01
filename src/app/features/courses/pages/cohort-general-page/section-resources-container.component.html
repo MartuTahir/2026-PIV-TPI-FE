@@ -33,6 +33,13 @@
       [label]="'courses.repositoryTree.aria' | t: { title: resource.title }"
     />
   </ng-template>
+  @if (repositoryDrawerOpen()) {
+    <!-- «Repositorio de GitHub» of a unit of its own roadmap: a side sheet over this page. -->
+    <app-repository-selection-drawer
+      [cohortId]="courseCohortId()"
+      (finished)="onRepositoryFinished()"
+    />
+  }
 } @else {
   @if (challengeNodes().length) {
     <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
@@ -153,3 +160,11 @@
     />
   }
 }
+
+<app-challenge-entry-confirm
+  [open]="entryConfirmation() !== null"
+  [items]="entryItems()"
+  [courseId]="entryConfirmation()?.command?.courseId ?? ''"
+  (confirmed)="confirmEntry()"
+  (cancelled)="cancelEntry()"
+/>

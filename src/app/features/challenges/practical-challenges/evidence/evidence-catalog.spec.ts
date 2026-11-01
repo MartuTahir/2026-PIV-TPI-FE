@@ -34,6 +34,7 @@ describe('versioned evidence presentation catalog', () => {
       'CAPTURE_RESUMED',
       'EDITOR_COPY',
       'EDITOR_PASTE',
+      'EDITOR_INSERTION',
       'PREVIEW_WINDOW_OPENED',
       'PREVIEW_WINDOW_CLOSED',
       'DEVTOOLS_OPENED',
@@ -59,6 +60,7 @@ describe('versioned evidence presentation catalog', () => {
       'GAP_VERDICT',
       'RUN_OBSERVED',
       'PUSH_ACCEPTED',
+      'GIT_FETCH',
       'TUTOR_INTERACTION',
       'INGESTION_REJECTED',
     ];

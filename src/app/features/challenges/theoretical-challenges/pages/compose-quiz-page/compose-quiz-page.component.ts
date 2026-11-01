@@ -18,13 +18,21 @@ import {
   Injector,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import {
   catchError,
   concatMap,
@@ -49,20 +57,26 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericConfirmModal,
+  GenericInput,
   GenericSelectOption,
   GenericSpinner,
   GenericStep,
   GenericStepper,
   GenericTitle,
+  GenericTextarea,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { errorCodeMessage, HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { ChallengesService } from '../../../data-access/challenges.service';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
 import {
   ComposeContentRequest,
@@ -72,10 +86,14 @@ import {
   PresentationMode,
 } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+import { RecalculationConflict } from '../../data-access/content-catalog.models';
+import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import { typedCents } from '../../data-access/grade-input';
 import {
   DEFAULT_GRADE_SCALE,
   GradeScale,
   formatCents,
+  formatInScale,
   fullScoreCents,
   gradeScaleOf,
   toScaleCents,
@@ -301,10 +319,13 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericEmptyState,
     GenericIcon,
     GenericConfirmModal,
+    GenericInput,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
+    GenericTextarea,
     GenericViewToggle,
+    RouterLink,
     TPipe,
     HelpHintComponent,
     QuizBankPanelComponent,
@@ -318,11 +339,17 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
   templateUrl: './compose-quiz-page.component.html',
   styleUrl: './compose-quiz-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-embedded]': 'embedded()' },
 })
 export class ComposeQuizPageComponent {
   protected readonly helpTopics = THEORY_HELP_TOPICS;
   private readonly httpService = inject(HttpGenericService);
   private readonly contentCatalog = inject(ContentCatalogService);
+  private readonly corrections = inject(ManualCorrectionService);
+  private readonly challenges = inject(ChallengesService);
+  private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
   private readonly bankService = inject(TheoryBankService);
   private readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
@@ -332,6 +359,48 @@ export class ComposeQuizPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  private readonly queryParamSignal = this.route?.queryParamMap
+    ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
+    : null;
+
+  /** The authoring context of the URL, with the course an embedding page gives when it has none. */
+  readonly authoringContext = computed<ChallengeAuthoringContext>(() => {
+    this.challengeId();
+    const map = this.queryParamSignal?.() ?? this.route?.snapshot.queryParamMap ?? null;
+    return this.withHostCourse(readChallengeAuthoringContext(map));
+  });
+
+  readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const returnPath =
+        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: returnPath,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
   private previousChallengeId: string | undefined;
   private draftSequence = 0;
   private editorSession = 0;
@@ -355,7 +424,103 @@ export class ComposeQuizPageComponent {
    * router binds it here; anything else composes a new quiz as always.
    */
   readonly edit = input<string | undefined>();
+  /**
+   * Inside another page (the «Contenido» step of adding a challenge to a course): no heading, no
+   * steps and no review of its own, and saving reports `saved` instead of leaving. The page that
+   * holds it calls `save(id)` once the challenge exists.
+   */
+  readonly embedded = input(false);
+  /** The course new questions belong to, when the URL has none (an embedding page passes it). */
+  readonly hostCourseCohortId = input<string | null>(null);
+  /** Embedded: the quiz of this challenge was saved. */
+  readonly saved = output<string>();
+  /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
+  readonly saveFailed = output<void>();
   readonly isEditing = computed(() => this.edit() === '1');
+  /** The query of the link to the preview of this version: it comes back to this editor. */
+  readonly previewQuery = computed(() => ({
+    from: 'editor',
+    challengeId: this.challengeId(),
+    ...this.authoringContext(),
+  }));
+  readonly challenge = this.challenges.getChallengeResource(() => this.challengeId()?.trim());
+  private readonly authoredChallenges = this.challenges.getCatalogResource(
+    () => ({ type: 'THEORETICAL', includeArchived: true, size: 50 }),
+    () => !!this.challengeId(),
+  );
+  /** The challenge, undefined while it loads or when its read failed: `value()` throws on an error. */
+  private readonly loadedChallenge = computed(() =>
+    this.challenge.hasValue() ? this.challenge.value() : undefined,
+  );
+  /**
+   * Whether the course of the link has answered, so "read only" is a fact and not the instant before the
+   * course loads (the context is empty until then). Without a course there is nothing to wait for.
+   */
+  readonly courseContextReady = computed(() => {
+    const courseId = this.courseCohortId();
+    if (!courseId) return true;
+    return (
+      !this.cohortContext.isLoading() &&
+      (this.cohortContext.cohort()?.id === courseId || !!this.cohortContext.error())
+    );
+  });
+  readonly canWriteQuiz = computed(() => {
+    const challenge = this.loadedChallenge();
+    if (this.isEditing() && (!challenge || challenge.status === 'ARCHIVED')) {
+      return false;
+    }
+    const role = this.auth.currentUser()?.role;
+    if (!this.permissions.can('writeTheoreticalQuizzes')) return false;
+    const membership = this.cohortContext.membership();
+    const courseId = this.courseCohortId();
+    if (courseId && membership && membership.courseCohortId !== courseId) {
+      return false;
+    }
+    return courseId
+      ? this.cohortContext.cohort()?.id === courseId && this.cohortContext.canWrite()
+      : role === 'PROFESSOR';
+  });
+  readonly canDeactivate = computed(() => {
+    if (!this.isEditing() || this.loadedChallenge()?.status !== 'PUBLISHED') return false;
+    const user = this.auth.currentUser();
+    return (
+      user?.role === 'ADMIN' ||
+      !!(
+        this.authoredChallenges.hasValue() ? this.authoredChallenges.value() : undefined
+      )?.content.some(
+        challenge => challenge.id === this.challengeId() && challenge.authorId === user?.id,
+      )
+    );
+  });
+  readonly checkingDeactivation = signal(false);
+  readonly deactivationError = signal<string | null>(null);
+  readonly confirmDeactivationOpen = signal(false);
+  readonly deactivating = signal(false);
+  readonly conflictsResource = this.contentCatalog.conflictsResource(
+    () => this.courseCohortId() ?? undefined,
+  );
+  readonly conflicts = computed(() =>
+    (this.conflictsResource.hasValue() ? (this.conflictsResource.value() ?? []) : []).filter(
+      item => item.contentId === this.currentContentId(),
+    ),
+  );
+  readonly correctingConflict = signal<string | null>(null);
+  readonly selectedConflict = signal<string | null>(null);
+  readonly conflictPoints = signal('');
+  readonly conflictReason = signal('');
+  readonly conflictError = signal<string | null>(null);
+  readonly canCorrect = computed(
+    () => this.canWriteQuiz() && this.permissions.can('correctTheoreticalAnswers'),
+  );
+  readonly pointsImpactCount = signal<number | null>(null);
+  /** The weighting change told like any other recalculation: totals only, in the same side panel. */
+  readonly pointsImpactSummary = computed<ImpactSummary | null>(() => {
+    const submissions = this.pointsImpactCount();
+    return submissions
+      ? { submissions, requeuedAnswers: 0, contents: [], questions: [{ label: '', submissions }] }
+      : null;
+  });
+  private pendingPoints: ComposeQuestionRequest[] | null = null;
   /** Where the quiz being edited is: asked for, ready, or failed to load. */
   readonly editLoad = signal<EditLoad>('idle');
   /**
@@ -364,9 +529,15 @@ export class ComposeQuizPageComponent {
    */
   readonly editAttempts = signal<EditAttempts | null>(null);
   /** Whether the composer shows its workspace: always when creating, once loaded when editing. */
-  readonly showComposer = computed(() => !this.isEditing() || this.editLoad() === 'ready');
+  readonly showComposer = computed(
+    () => this.canWriteQuiz() && (!this.isEditing() || this.editLoad() === 'ready'),
+  );
   /** The quiz as it was loaded to edit; null when composing a new one. */
   private editSeed: QuizEditSeed | null = null;
+  readonly currentContentId = computed(() => {
+    this.editLoad();
+    return this.editSeed?.contentId;
+  });
   private editSubscription: Subscription | undefined;
   readonly selected = signal<QuizSelection[]>([]);
 
@@ -381,16 +552,23 @@ export class ComposeQuizPageComponent {
 
   /**
    * The course the AI questions land in, taken from the authoring link like the one the quiz is
-   * published in (HU51). Without a course there is nowhere to put them, so the button is not offered.
+   * published in (HU51), or from the page that embeds the composer. Without a course there is
+   * nowhere to put them, so the button is not offered.
    */
   readonly aiQuizCohortId = computed(() => {
     this.challengeId();
     return GENERATOR_ENABLED && !this.isEditing()
-      ? readChallengeAuthoringContext(this.queryParamMap()).courseCohortId
+      ? (readChallengeAuthoringContext(this.queryParamMap()).courseCohortId ??
+          this.courseCohortId() ??
+          undefined)
       : undefined;
   });
+  // Writing the questions is a write to the course: the course's AI switch alone would open it to read-only roles.
   readonly canCreateAiQuiz = computed(
-    () => this.aiQuizCohortId() !== undefined && this.authoringCourseAi() === 'allowed',
+    () =>
+      this.canWriteQuiz() &&
+      this.aiQuizCohortId() !== undefined &&
+      this.authoringCourseAi() === 'allowed',
   );
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
   readonly pendingNavigation = signal<PendingNavigation>(null);
@@ -760,6 +938,15 @@ export class ComposeQuizPageComponent {
     if (!id || !UUID_PATTERN.test(id)) {
       return { text: this.i18n.t('myQuiz.validation.missingChallenge'), position: null };
     }
+    return this.contentProblem();
+  });
+
+  /**
+   * What is wrong with the quiz itself (questions and points), whatever the challenge: an embedding
+   * page checks it before the challenge exists.
+   */
+  readonly contentProblem = computed<{ text: string; position: number | null } | null>(() => {
+    this.i18n.lang();
     const list = this.selected();
     if (list.length === 0) {
       return { text: this.i18n.t('myQuiz.validation.noQuestions'), position: null };
@@ -810,7 +997,7 @@ export class ComposeQuizPageComponent {
     };
   }
 
-  readonly canSave = computed(() => this.problem() === null);
+  readonly canSave = computed(() => this.canWriteQuiz() && this.problem() === null);
 
   readonly editorTitle = computed(() => {
     this.i18n.lang();
@@ -880,9 +1067,17 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
+    // The course may come from the URL or, embedded, from the page that holds the composer once its
+    // input is set: its context decides whether the quiz can be written.
+    effect(() => {
+      const courseId = this.courseCohortId();
+      if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
+    });
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.i18n.lang();
-      this.title.setTitle(this.i18n.t('myQuiz.title'));
+      // Embedded, the page that holds it names the tab.
+      if (!this.embedded()) this.title.setTitle(this.i18n.t('myQuiz.title'));
     });
     effect(() => {
       const id = this.challengeId();
@@ -954,10 +1149,23 @@ export class ComposeQuizPageComponent {
     this.openForEdit(this.challengeId()?.trim());
   }
 
-  /** Goes back to where the professor came from: the catalog, or the link that opened the composer. */
+  /**
+   * Goes back to the previous step of the flow: the basic data of the challenge, keeping the course
+   * context. Without a challenge it returns to the course that opened the composer.
+   */
   leaveEdit(): void {
-    const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
-    void this.router.navigateByUrl(context.returnUrl ?? '/challenges');
+    const context = this.savingContext();
+    const challengeId = this.challengeId()?.trim();
+    if (challengeId) {
+      void this.router.navigate(['/challenges', challengeId, 'edit'], { queryParams: context });
+      return;
+    }
+    void this.router.navigateByUrl(
+      context.returnUrl ??
+        (context.courseCohortId
+          ? `/courses/${encodeURIComponent(context.courseCohortId)}/general`
+          : '/courses'),
+    );
   }
 
   // ── Bank ────────────────────────────────────────────────────────────
@@ -1346,10 +1554,12 @@ export class ComposeQuizPageComponent {
    */
   private abandonImpactConfirmation(): void {
     const previewing = this.previewSubscription !== undefined && !this.previewSubscription.closed;
-    if (!previewing && !this.pendingSave) return;
+    if (!previewing && !this.pendingSave && !this.pendingPoints) return;
     this.previewSubscription?.unsubscribe();
     this.previewSubscription = undefined;
     this.pendingSave = null;
+    this.pendingPoints = null;
+    this.pointsImpactCount.set(null);
     this.studentImpact.set(null);
     this.isConfirmOpen.set(false);
     this.submitting.set(false);
@@ -1368,9 +1578,13 @@ export class ComposeQuizPageComponent {
 
   // ── Save ────────────────────────────────────────────────────────────
 
-  save(): void {
-    const id = this.challengeId()?.trim();
-    if (!this.canSave() || !id) return;
+  /**
+   * Saves the quiz of the challenge: the bound one, or `challengeId` when an embedding page saves
+   * it for the challenge it has just created.
+   */
+  save(challengeId?: string): void {
+    const id = (challengeId ?? this.challengeId())?.trim();
+    if (!id || !UUID_PATTERN.test(id) || this.contentProblem() !== null) return;
     // HU51: the composition this save is about (every change to it makes a new list) and the screen it was
     // asked from, to tell whether a late impact still answers what the professor is looking at.
     const selectedAtSave = this.selected();
@@ -1396,11 +1610,12 @@ export class ComposeQuizPageComponent {
     // HU51: one authoring link for the whole save, read now: the page is reused across challenges, so the
     // first visit's snapshot may be stale. Its course goes to the new questions (HU111) and the composition
     // (HU51), and its return URL takes the professor back.
-    const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
+    const context = this.savingContext();
     // HU111: a new question of the bank belongs to a course, the one the challenge was opened from.
     const cohortId = context.courseCohortId;
     if (!cohortId && selections.some(selection => selection.kind === 'draft')) {
       this.submitError.set(this.i18n.t('myQuiz.save.needsCourse'));
+      this.reportStopped();
       return;
     }
 
@@ -1422,6 +1637,48 @@ export class ComposeQuizPageComponent {
           ]
         : [];
     });
+
+    const edit = this.editSeed;
+    const pointsOnly =
+      !!edit &&
+      writes.length === 0 &&
+      selections.length === edit.selections.length &&
+      selections.every(
+        (selection, index) =>
+          selection.kind === 'bank' &&
+          selection.item.itemVersionId === edit.selections[index]?.item.itemVersionId &&
+          !selection.request,
+      ) &&
+      selections.some(
+        (selection, index) => selection.pointsInput !== edit.selections[index]?.pointsInput,
+      ) &&
+      navigation === edit.navigation &&
+      randomOrder === edit.randomOrder;
+    if (pointsOnly && edit) {
+      const items = this.composeRequest(selections, gradeScale, new Map());
+      this.submitting.set(true);
+      this.submitError.set(null);
+      this.cancelSave();
+      this.previewSubscription = this.contentCatalog.pointsImpact(edit.contentId, items).subscribe({
+        next: impact => {
+          if (moved()) {
+            this.submitting.set(false);
+            return;
+          }
+          // A new weighting changes the grade of every delivery the quiz has: when the backend counts none
+          // but the quiz does show deliveries, the professor is still told before saving.
+          const affected = impact.affectedCount || (this.editAttempts()?.submitted ?? 0);
+          if (affected === 0) {
+            this.persistPoints(edit.contentId, items, id, context);
+            return;
+          }
+          this.pendingPoints = items;
+          this.pointsImpactCount.set(affected);
+        },
+        error: (error: unknown) => this.showSaveError(error),
+      });
+      return;
+    }
 
     this.submitting.set(true);
     this.submitError.set(null);
@@ -1469,6 +1726,7 @@ export class ComposeQuizPageComponent {
         next: ({ previews, students }) => {
           if (moved()) {
             this.submitting.set(false);
+            this.reportStopped();
             return;
           }
           const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
@@ -1501,11 +1759,167 @@ export class ComposeQuizPageComponent {
         error: (error: unknown) => {
           if (moved()) {
             this.submitting.set(false);
+            this.reportStopped();
             return;
           }
           this.showSaveError(error);
         },
       });
+  }
+
+  /**
+   * The authoring context read from the URL right now: the page is reused across challenges, so a
+   * save never trusts a value computed on an earlier visit.
+   */
+  private savingContext(): ChallengeAuthoringContext {
+    return this.withHostCourse(
+      readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null),
+    );
+  }
+
+  /** The course an embedding page gives, when the URL carries none. */
+  private withHostCourse(context: ChallengeAuthoringContext): ChallengeAuthoringContext {
+    const course = this.hostCourseCohortId();
+    return context.courseCohortId || !course ? context : { ...context, courseCohortId: course };
+  }
+
+  /** Embedded: tells the page that holds the composer that its save stopped. */
+  private reportStopped(): void {
+    if (this.embedded()) this.saveFailed.emit();
+  }
+
+  confirmPoints(): void {
+    const items = this.pendingPoints;
+    const contentId = this.editSeed?.contentId;
+    const challengeId = this.challengeId()?.trim();
+    this.pendingPoints = null;
+    this.pointsImpactCount.set(null);
+    if (items && contentId && challengeId && this.canWriteQuiz()) {
+      this.persistPoints(contentId, items, challengeId, this.savingContext());
+      return;
+    }
+    // Nothing is written (the permission went away meanwhile): the form must not stay "saving".
+    this.submitting.set(false);
+  }
+
+  cancelPoints(): void {
+    this.pendingPoints = null;
+    this.pointsImpactCount.set(null);
+    this.submitting.set(false);
+  }
+
+  private persistPoints(
+    contentId: string,
+    items: ComposeQuestionRequest[],
+    challengeId: string,
+    context: ChallengeAuthoringContext,
+  ): void {
+    this.saveSubscription = this.contentCatalog.updatePoints(contentId, items).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        if (this.challengeId()?.trim() !== challengeId) return;
+        this.leaveWith(
+          this.router.navigateByUrl(context.returnUrl ?? '/challenges/theoretical/quizzes'),
+        );
+      },
+      error: (error: unknown) => this.showSaveError(error),
+    });
+  }
+
+  checkDeactivation(): void {
+    const id = this.challengeId()?.trim();
+    if (!id || !this.canDeactivate() || this.checkingDeactivation()) return;
+    this.checkingDeactivation.set(true);
+    this.deactivationError.set(null);
+    this.contentCatalog.deactivationCheck(id).subscribe({
+      next: check => {
+        this.checkingDeactivation.set(false);
+        if (check.allowed) {
+          this.confirmDeactivationOpen.set(true);
+        } else {
+          const counts: Record<string, number> = {
+            OPEN_ATTEMPTS: check.openAttempts,
+            PENDING_CORRECTIONS: check.pendingCorrections,
+            PENDING_APPEALS: check.pendingAppeals,
+          };
+          this.deactivationError.set(
+            check.reasons
+              .map(reason =>
+                this.i18n.t(
+                  `myQuiz.deactivation.reasons.${reason in counts || reason === 'DEACTIVATED' ? reason : 'UNKNOWN'}`,
+                  { count: counts[reason] ?? 0 },
+                ),
+              )
+              .join(' '),
+          );
+        }
+      },
+      error: () => {
+        this.checkingDeactivation.set(false);
+        this.deactivationError.set(this.i18n.t('myQuiz.deactivation.checkFailed'));
+      },
+    });
+  }
+
+  deactivate(): void {
+    const id = this.challengeId()?.trim();
+    this.confirmDeactivationOpen.set(false);
+    if (!id || !this.canDeactivate() || this.deactivating()) return;
+    this.deactivating.set(true);
+    this.challenges.updateChallengeStatus(id, 'ARCHIVED').subscribe({
+      next: () => {
+        this.deactivating.set(false);
+        this.challenge.reload();
+      },
+      error: () => {
+        this.deactivating.set(false);
+        this.deactivationError.set(this.i18n.t('myQuiz.deactivation.failed'));
+      },
+    });
+  }
+
+  /** Opens the form of one conflict with nothing carried over from the one that was open before. */
+  selectConflict(correctionId: string): void {
+    this.conflictPoints.set('');
+    this.conflictReason.set('');
+    this.conflictError.set(null);
+    this.selectedConflict.set(correctionId);
+  }
+
+  cancelConflict(): void {
+    this.selectedConflict.set(null);
+    this.conflictError.set(null);
+  }
+
+  rectifyConflict(item: RecalculationConflict): void {
+    if (!this.canCorrect() || this.correctingConflict() !== null) return;
+    const points = /^\d+(?:[.,]\d{1,2})?$/.test(this.conflictPoints())
+      ? toStoredCents(typedCents(this.conflictPoints()), gradeScaleOf(item.gradeScale)) / 100
+      : NaN;
+    const reason = this.conflictReason().trim();
+    if (!Number.isFinite(points) || points > item.pendingPoints || !reason) {
+      this.conflictError.set(this.i18n.t('myQuiz.conflicts.invalid'));
+      return;
+    }
+    this.correctingConflict.set(item.correctionId);
+    this.conflictError.set(null);
+    this.corrections.settle(item.correctionId, points, reason).subscribe({
+      next: () => {
+        this.correctingConflict.set(null);
+        this.conflictPoints.set('');
+        this.conflictReason.set('');
+        this.selectedConflict.set(null);
+        this.conflictsResource.reload();
+      },
+      error: () => {
+        this.correctingConflict.set(null);
+        this.conflictError.set(this.i18n.t('myQuiz.conflicts.failed'));
+      },
+    });
+  }
+
+  conflictScore(value: number, scale: number): string {
+    return formatInScale(value, gradeScaleOf(scale), this.i18n.locale());
   }
 
   /** HU51: the professor confirmed the recalculation; the composition is saved with it. */
@@ -1522,6 +1936,7 @@ export class ComposeQuizPageComponent {
     this.pendingSave = null;
     this.studentImpact.set(null);
     this.submitting.set(false);
+    this.reportStopped();
   }
 
   /**
@@ -1607,7 +2022,11 @@ export class ComposeQuizPageComponent {
       .subscribe({
         next: () => {
           this.submitting.set(false);
-          this.contentCatalog.reload();
+          // Embedded: the page that holds the composer decides where to go next.
+          if (this.embedded()) {
+            this.saved.emit(id);
+            return;
+          }
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
           // Opened from a roadmap node editor: back to the course, which links it to the node.
@@ -1633,6 +2052,7 @@ export class ComposeQuizPageComponent {
    */
   private showSaveError(error: unknown): void {
     this.submitting.set(false);
+    this.reportStopped();
     // HU51: these rejections name a field the composer has no place for; their text must be seen.
     const impactMessage = this.impactRejection(isDraftSaveError(error) ? error.error : error);
     if (impactMessage) {
@@ -1690,9 +2110,7 @@ export class ComposeQuizPageComponent {
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
-    const courseId =
-      readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null).courseCohortId ??
-      undefined;
+    const courseId = this.savingContext().courseCohortId ?? undefined;
     if (courseId && courseId === this.editorCourseId()) {
       // Same course as the last opening: read it again, its AI may have changed meanwhile.
       this.editorCourse.reload();
@@ -1805,6 +2223,9 @@ export class ComposeQuizPageComponent {
               itemVersionId: item.itemVersionId,
               order: index + 1,
               points: toStoredCents(toCents(selection.pointsInput), gradeScale) / 100,
+              ...(selection.kind === 'bank' && selection.drawRule !== undefined
+                ? { drawRule: selection.drawRule }
+                : {}),
             },
           ]
         : [];
@@ -1821,7 +2242,9 @@ export class ComposeQuizPageComponent {
     edit: QuizEditSeed,
     options: { navigation: NavigationMode; randomOrder: boolean; courseCohortId?: string },
   ): ComposeContentRequest {
-    const { presentationMode, levelKind, gradeScale, quizMode } = edit.preserved;
+    const { presentationMode, levelKind, gradeScale, quizMode, drawRules } = edit.preserved;
+    // A rule none of the questions on screen names any more would be refused by the backend.
+    const keptRules = drawRules?.filter(rule => items.some(item => item.drawRule === rule.rule));
     return {
       challengeId,
       items,
@@ -1831,6 +2254,7 @@ export class ComposeQuizPageComponent {
       shuffleQuestions: options.randomOrder,
       ...(gradeScale === undefined ? {} : { gradeScale }),
       ...(quizMode === undefined ? {} : { quizMode }),
+      ...(keptRules?.length ? { drawRules: keptRules } : {}),
       ...(options.courseCohortId ? { courseCohortId: options.courseCohortId } : {}),
     };
   }
@@ -1858,6 +2282,8 @@ export class ComposeQuizPageComponent {
   private resetComposition(): void {
     this.cancelSave();
     this.pendingSave = null;
+    this.pendingPoints = null;
+    this.pointsImpactCount.set(null);
     this.isConfirmOpen.set(false);
     this.cancelAddAll();
     this.addingAll.set(false);

@@ -176,15 +176,20 @@
   --rarity: var(--accent-gold-fill);
 }
 
-.spinning-state {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .muted {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+/* Only for people who asked for less motion: the roulette stands still, so the text says it is busy. */
+.busy-text {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy-text {
+    display: inline;
+  }
 }
 
 .error-text {

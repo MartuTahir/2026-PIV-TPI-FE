@@ -47,6 +47,11 @@
   --cf: var(--accent-gold-fill);
 }
 
+.reserved {
+  --c: var(--accent-gold);
+  --cf: var(--accent-gold-fill);
+}
+
 .xp {
   --c: var(--accent-primary);
   --cf: var(--accent-primary-fill);
@@ -67,6 +72,12 @@
   border-radius: var(--radius-control);
 }
 
+/* Coins held by auction bids cannot be spent: their icon is gray, the amount stays gold. */
+.reserved .res-ico {
+  --c: var(--text-muted);
+  --cf: var(--text-muted);
+}
+
 .res-top {
   display: flex;
   flex-wrap: wrap;
@@ -80,7 +91,8 @@
  * The filter link sits on the right, centered in the cell and out of the flow, so the name and
  * the value stay as tall as the icon beside them.
  */
-.res-top generic-button {
+.res-top generic-button,
+.res-top a {
   position: absolute;
   top: 50%;
   right: var(--space-4);
@@ -130,49 +142,114 @@
   font-size: var(--fs-micro);
 }
 
-/* The XP card of the wallet fills its cell, as tall as the card beside it. */
-.xp-card {
-  --c: var(--accent-primary);
-  --cf: var(--accent-primary-fill);
-
-  display: block;
-  height: 100%;
-}
-
-/* Same as the lives and coins cells: the icon, with the name on top and the total under it. */
-.xp-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 var(--space-3);
-  align-content: center;
-  align-items: center;
-}
-
-/* One block under the other, from the top and to the left. */
-.xp-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-/* Same type as the titles of the cards beside it (generic-section-card). */
-.xp-recent-title {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--fs-h3);
-}
-
-.xp-recent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: var(--border-width) solid var(--border-subtle);
-}
-
+/*
+ * A grow factor under 1 takes that share of the free room: the bar takes three quarters of it,
+ * up to a cap, so on a wide cell it stays a short gauge next to the amounts.
+ */
 .xp-bar {
-  flex: 1 1 6rem;
+  flex: 0.75 1 0;
   min-width: 5rem;
+  max-width: 10rem;
+}
+
+/*
+ * The amount of the level, beside the total and far enough from it to read as another number.
+ * A gap, not a margin: when it wraps it starts in line with the total.
+ */
+.xp .res-v {
+  column-gap: var(--space-5);
+}
+
+.xp-amount {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.xp-amount b {
+  color: var(--text-primary);
+}
+
+/*
+ * Side by side the cells are narrow, so the filter link leaves the middle of the cell, where it
+ * ran into the name, and takes a cell of the grid: under the value on medium screens, beside it
+ * in a third column on wide ones. The kit link inherits the font of its host, so the host sets
+ * the smaller size. `display: contents` lets the name and the link of `.res-top` take their own
+ * cells of the grid.
+ */
+@media (width >= 900px) {
+  .res-top {
+    display: contents;
+  }
+
+  .res-name {
+    grid-row: 1;
+    grid-column: 2 / -1;
+  }
+
+  .res > :last-child {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .res-top generic-button,
+  .res-top a {
+    position: static;
+    grid-row: 3;
+    grid-column: 2;
+    place-self: center start;
+    font-size: var(--fs-small);
+    transform: none;
+  }
+}
+
+@media (width >= 1200px) {
+  .res {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .res-top generic-button,
+  .res-top a {
+    grid-row: 2;
+    grid-column: 3;
+  }
+
+  /*
+   * The XP cell has more to say: the level line goes up beside the name, on the right, and the
+   * link stays under it, on the row of the value like in the other cells. Two rows, so the name
+   * and the value stay as tall as the icon, in line with the other cells. The name takes a column
+   * of its own and the level line the ones after it, so a long level line (another language,
+   * dyslexia mode) wraps instead of running over the name, and it never narrows the value.
+   */
+  .xp {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .xp .xp-body {
+    display: contents;
+  }
+
+  .xp .res-name {
+    grid-column: 2;
+  }
+
+  .xp .res-v {
+    grid-row: 2;
+    grid-column: 2 / 4;
+  }
+
+  .xp-level {
+    grid-row: 1;
+    grid-column: 3 / -1;
+    justify-self: end;
+    min-width: 0;
+    text-align: end;
+  }
+
+  .xp .res-top generic-button {
+    grid-column: 4;
+    justify-self: end;
+  }
 }
 
 @media (width < 900px) {
@@ -187,5 +264,40 @@
 
   .res:last-child {
     border-bottom: 0;
+  }
+
+  /*
+   * The XP bar grows to the width of its row, so out of the flow the link would sit on top of it:
+   * here the link takes a column of its own, centered in the cell like in the other cells.
+   */
+  .xp {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .xp .res-top {
+    display: contents;
+  }
+
+  .xp .res-name {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .xp > :last-child {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  /* A grow factor under 1 takes that share of the free room: the bar takes half of the row. */
+  .xp .xp-bar {
+    flex: 0.5 1 0;
+  }
+
+  .xp .res-top generic-button {
+    position: static;
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    align-self: center;
+    transform: none;
   }
 }

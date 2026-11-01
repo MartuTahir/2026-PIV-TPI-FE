@@ -22,6 +22,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
+import { ChestCatalogOffer } from '../../data-access/chest-editor-prizes';
 import { ChestOfferOption, toChestOfferOptions } from '../../data-access/chest-prize-offers';
 import {
   CHEST_STEP_EDITOR_ENABLED,
@@ -99,11 +100,15 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   // Available catalog offers for prizes
   readonly offersResource = this.catalogManage.catalogResource(() => this.courseId());
 
-  readonly availableOffers = computed<readonly ChestOfferOption[]>(() => {
+  /** The course catalog as loaded; the step editor reads its prize rule and cards from it. */
+  readonly catalogOffers = computed<readonly ChestCatalogOffer[]>(() =>
     // A resource in error state throws on `value()`.
-    if (this.offersResource.error()) return [];
-    return toChestOfferOptions(this.offersResource.value() ?? []);
-  });
+    this.offersResource.error() ? [] : (this.offersResource.value() ?? []),
+  );
+
+  readonly availableOffers = computed<readonly ChestOfferOption[]>(() =>
+    toChestOfferOptions(this.catalogOffers()),
+  );
 
   /** Where the prize picker sends the professor when no offer can be a prize. */
   readonly createOfferLink = computed(() => this.link(this.courseId(), 'publish'));

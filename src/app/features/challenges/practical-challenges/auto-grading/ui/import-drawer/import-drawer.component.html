@@ -3,7 +3,7 @@
   size="xl"
   [open]="open()"
   (openChange)="open.set($event)"
-  [title]="'autoGrading.listTools.importDialog.title' | t"
+  [title]="'autoGrading.listTools.importDrawer.title' | t"
   [closeLabel]="'common.actions.close' | t"
 >
   <div class="import-body">
@@ -11,10 +11,10 @@
 
     <div class="import-links">
       <generic-button variant="secondary" size="sm" (click)="downloadTemplate('json')">
-        {{ 'autoGrading.listTools.importDialog.downloadJson' | t }}
+        {{ 'autoGrading.listTools.importDrawer.downloadJson' | t }}
       </generic-button>
       <generic-button variant="secondary" size="sm" (click)="downloadTemplate('csv')">
-        {{ 'autoGrading.listTools.importDialog.downloadCsv' | t }}
+        {{ 'autoGrading.listTools.importDrawer.downloadCsv' | t }}
       </generic-button>
     </div>
 
@@ -27,12 +27,12 @@
       (dragleave)="onDragLeave($event)"
       (drop)="onDrop($event)"
     >
-      <span>{{ 'autoGrading.listTools.importDialog.dropzonePrompt' | t }}</span>
+      <span>{{ 'autoGrading.listTools.importDrawer.dropzonePrompt' | t }}</span>
       <generic-import-button
         variant="secondary"
         size="sm"
         [accept]="acceptedTypes"
-        [label]="'autoGrading.listTools.importDialog.chooseFile' | t"
+        [label]="'autoGrading.listTools.importDrawer.chooseFile' | t"
         (filesSelected)="onFilesSelected($event)"
       />
     </div>
@@ -47,7 +47,7 @@
 
     @if (replaceWarning(); as warning) {
       <generic-callout tone="warning">
-        {{ warning }} {{ 'autoGrading.listTools.importDialog.canUndo' | t }}
+        {{ warning }} {{ 'autoGrading.listTools.importDrawer.canUndo' | t }}
       </generic-callout>
     }
 
@@ -57,7 +57,7 @@
           [columns]="columns()"
           [rows]="tableRows()"
           rowKey="number"
-          [caption]="'autoGrading.listTools.importDialog.title' | t"
+          [caption]="'autoGrading.listTools.importDrawer.title' | t"
           [compact]="true"
         />
       </div>
@@ -66,7 +66,7 @@
 
   <div footer class="import-actions">
     <generic-button data-testid="import-cancel" variant="secondary" (click)="onCancel()">
-      {{ 'autoGrading.listTools.importDialog.cancel' | t }}
+      {{ 'autoGrading.listTools.importDrawer.cancel' | t }}
     </generic-button>
     <generic-button
       data-testid="import-confirm"

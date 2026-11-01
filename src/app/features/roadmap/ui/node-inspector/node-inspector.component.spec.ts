@@ -120,6 +120,9 @@ function mount(inputs: Record<string, unknown> = {}): Mounted {
       events.push([name, value]);
     };
   view.tabChange.subscribe(record('tab'));
+  view.moveUp.subscribe(record('moveUp'));
+  view.moveDown.subscribe(record('moveDown'));
+  view.connectRequested.subscribe(record('connect'));
   view.dataNameChange.subscribe(record('name'));
   view.dataMandatoryChange.subscribe(record('mandatory'));
   view.unlockChoiceChange.subscribe(record('unlock'));
@@ -297,6 +300,30 @@ describe('NodeInspectorComponent · head and tabs', () => {
   });
 });
 
+describe('NodeInspectorComponent · tab coordination', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('keeps parent-owned data and accessible status when switching between both views', () => {
+    const { fixture, host, events } = mount({ tab: 'data', footerDirty: true });
+    typeInto(host.querySelector<HTMLInputElement>('input[type="text"]'), 'Draft name');
+    expect(events).toContainEqual(['name', 'Draft name']);
+    fixture.componentRef.setInput('dataName', 'Draft name');
+    fixture.componentRef.setInput('tab', 'rule');
+    fixture.componentRef.setInput('footerStatus', { tone: 'busy', text: 'Guardando…' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="tabpanel"]')?.id).toBe('graph-panel-panel-rule');
+    expect(host.querySelector('.foot-status')?.getAttribute('aria-live')).toBe('polite');
+    expect(textOf(host.querySelector('.foot-status'))).toBe('Guardando…');
+    fixture.componentRef.setInput('tab', 'data');
+    fixture.detectChanges();
+    expect(host.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('Draft name');
+    expect(host.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(
+      'graph-panel-tab-data',
+    );
+  });
+});
+
 describe('NodeInspectorComponent · «Datos»', () => {
   afterEach(() => TestBed.resetTestingModule());
 
@@ -308,6 +335,22 @@ describe('NodeInspectorComponent · «Datos»', () => {
    * When the teacher types a name and unticks the checkbox
    * Then the name shows with its limit and error, and both changes are emitted
    */
+  it('offers visible connect and reorder actions and disables unavailable moves', () => {
+    const { fixture, host, events } = mount({ tab: 'data', canMoveUp: false, canMoveDown: true });
+    expect(buttonByText(host, 'Subir').disabled).toBe(true);
+    buttonByText(host, 'Bajar').click();
+    buttonByText(host, 'Conectar').click();
+    expect(events).toEqual([
+      ['moveDown', undefined],
+      ['connect', undefined],
+    ]);
+    fixture.componentRef.setInput('canMoveUp', true);
+    fixture.componentRef.setInput('moveSectionBusy', true);
+    fixture.detectChanges();
+    expect(buttonByText(host, 'Subir').disabled).toBe(true);
+    expect(buttonByText(host, 'Bajar').disabled).toBe(true);
+  });
+
   it('renders the name and the mandatory choice and reports both changes', () => {
     const { host, events } = mount({
       tab: 'data',
@@ -391,7 +434,7 @@ describe('NodeInspectorComponent · «Desbloqueo»', () => {
     expect(host.querySelector('.rows')).toBeNull();
     expect(host.querySelector('.requirements')).toBeNull();
     const link = host.querySelector<HTMLAnchorElement>('.unit-rules a');
-    expect(textOf(link)).toBe('⚙ Configurar prerrequisitos');
+    expect(textOf(link)).toBe('Configurar prerrequisitos');
     expect(link?.getAttribute('href')).toBe(
       '/roadmap/teacher/course/course-1/requirements?owner=section&id=u3&returnUrl=%2Froadmap%2Fteacher%2Fcourse%2Fcourse-1%2Fgraph',
     );
@@ -659,5 +702,73 @@ describe('NodeInspectorComponent · footer', () => {
     expect(host.querySelector('.foot-status')?.hasAttribute('title')).toBe(false);
     expect(buttonByText(host, 'Descartar').disabled).toBe(false);
     expect(buttonByText(host, 'Guardar').disabled).toBe(true);
+  });
+});
+
+describe('NodeInspectorComponent · connection list', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('requests pick mode and renders typed prerequisites and dependents', () => {
+    const connection = {
+      ownerId: 'a',
+      ownerKind: 'node' as const,
+      leafId: 'b',
+      leafKind: 'section' as const,
+      name: 'Unit B',
+    };
+    const { fixture, host } = mount({
+      prerequisites: [connection],
+      dependents: [connection],
+      pickMode: true,
+    });
+    expect(textOf(host)).toContain('Unit B');
+    expect(host.querySelectorAll('.requirement-list').length).toBeGreaterThan(1);
+    expect(textOf(host)).toContain('Enter');
+    fixture.componentRef.setInput('pickMode', false);
+    fixture.detectChanges();
+    let requested = false;
+    fixture.componentInstance.pickModeRequested.subscribe(() => (requested = true));
+    buttonByText(host, 'Elegir requisitos en el mapa').click();
+    expect(requested).toBe(true);
+  });
+
+  it('confirms a connection removal and emits both typed endpoints', () => {
+    const connection = {
+      ownerId: 'a',
+      ownerKind: 'node' as const,
+      leafId: 'b',
+      leafKind: 'section' as const,
+      name: 'Unit B',
+    };
+    const { fixture, host } = mount({ prerequisites: [connection] });
+    let removed: unknown;
+    fixture.componentInstance.removeConnectionLeaf.subscribe(value => (removed = value));
+    buttonByLabel(host, 'Quitar conexión con Unit B').click();
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('[data-confirm-removal]')?.click();
+    expect(removed).toEqual({ ownerId: 'a', ownerKind: 'node', leafId: 'b', leafKind: 'section' });
+  });
+
+  it('moves focus into confirmation and returns it on cancel without removing', async () => {
+    const connection = {
+      ownerId: 'a',
+      ownerKind: 'node' as const,
+      leafId: 'b',
+      leafKind: 'section' as const,
+      name: 'Unit B',
+    };
+    const { fixture, host } = mount({ prerequisites: [connection] });
+    let removed = false;
+    fixture.componentInstance.removeConnectionLeaf.subscribe(() => (removed = true));
+    const trigger = buttonByLabel(host, 'Quitar conexión con Unit B');
+    trigger.click();
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(document.activeElement).toBe(host.querySelector('[data-confirm-removal]'));
+    buttonByText(host, 'Cancelar').click();
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(document.activeElement).toBe(trigger);
+    expect(removed).toBe(false);
   });
 });

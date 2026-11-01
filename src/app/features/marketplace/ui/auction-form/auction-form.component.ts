@@ -33,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { ItemType } from '../../data-access/catalog-manage.models';
 import {
   AUCTION_FORM_STEPS,
@@ -49,6 +50,11 @@ import {
   formatAuctionDuration,
   toAuctionCardView,
 } from '../../data-access/auction-manage-view';
+import {
+  DECIMAL_CHAR,
+  DIGIT_CHAR,
+  MARKET_FIELD_LENGTH,
+} from '../../data-access/market-input-limits';
 import { AuctionCardComponent } from '../auction-card/auction-card.component';
 
 /** A base template the professor can auction (lives are left out by the page). */
@@ -83,6 +89,7 @@ function defaultStart(now: Date): string {
   imports: [
     HelpHintComponent,
     AuctionCardComponent,
+    CodeFieldDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -159,9 +166,13 @@ function defaultStart(now: Date): string {
                   />
                   @if (value().itemType === 'SHIELD') {
                     <generic-input
-                      type="number"
+                      type="text"
+                      inputmode="numeric"
+                      class="tpi-num"
+                      [appCodeField]="digitChar"
+                      [maxlength]="fieldLength.charges"
                       [label]="t('charges')"
-                      [min]="1"
+                      [hint]="t('chargesHint')"
                       [required]="true"
                       [error]="error('charges')"
                       [value]="value().charges"
@@ -176,6 +187,9 @@ function defaultStart(now: Date): string {
                   } @else {
                     <generic-input
                       inputmode="decimal"
+                      class="tpi-num"
+                      [appCodeField]="decimalChar"
+                      [maxlength]="fieldLength.multiplier"
                       [label]="t('multiplier')"
                       [hint]="t('multiplierHint')"
                       [required]="true"
@@ -194,9 +208,13 @@ function defaultStart(now: Date): string {
                     />
                     @if (value().boostMode === 'TTL') {
                       <generic-input
-                        type="number"
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.boostDuration"
                         [label]="t('boostDuration')"
-                        [min]="1"
+                        [hint]="t('boostDurationHint')"
                         [required]="true"
                         [error]="error('boostDuration')"
                         [value]="value().boostDuration"
@@ -204,9 +222,13 @@ function defaultStart(now: Date): string {
                       />
                     } @else {
                       <generic-input
-                        type="number"
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.attempts"
                         [label]="t('attempts')"
-                        [min]="1"
+                        [hint]="t('attemptsHint')"
                         [required]="true"
                         [error]="error('attempts')"
                         [value]="value().attempts"
@@ -246,18 +268,22 @@ function defaultStart(now: Date): string {
                       <legend>{{ t('durationLegend') }}</legend>
                       <div class="duration-fields">
                         <generic-input
-                          type="number"
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.auctionDays"
                           [label]="t('days')"
-                          [min]="0"
-                          [max]="14"
                           [value]="value().days"
                           (valueChange)="patch({ days: $event })"
                         />
                         <generic-input
-                          type="number"
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.auctionHours"
                           [label]="t('hours')"
-                          [min]="0"
-                          [max]="23"
                           [value]="value().hours"
                           (valueChange)="patch({ hours: $event })"
                         />
@@ -270,10 +296,13 @@ function defaultStart(now: Date): string {
                     </fieldset>
                     @if (value().mode === 'VISIBLE') {
                       <generic-input
-                        type="number"
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.finalPhase"
                         [label]="t('finalPhase')"
                         [hint]="t('finalPhaseHint')"
-                        [min]="1"
                         [required]="true"
                         [error]="error('finalPhase')"
                         [value]="value().finalPhase"
@@ -287,20 +316,26 @@ function defaultStart(now: Date): string {
                   <legend class="group-title">{{ t('amountsGroup') }}</legend>
                   <div class="group-grid">
                     <generic-input
-                      type="number"
+                      type="text"
+                      inputmode="numeric"
+                      class="tpi-num"
+                      [appCodeField]="digitChar"
+                      [maxlength]="fieldLength.auctionAmount"
                       [label]="t('base')"
                       [hint]="t('baseHint')"
-                      [min]="0"
                       [error]="error('base')"
                       [value]="value().base"
                       (valueChange)="patch({ base: $event })"
                     />
                     @if (value().mode === 'VISIBLE') {
                       <generic-input
-                        type="number"
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.auctionAmount"
                         [label]="t('increment')"
                         [hint]="t('incrementHint')"
-                        [min]="1"
                         [error]="error('increment')"
                         [value]="value().increment"
                         (valueChange)="patch({ increment: $event })"
@@ -420,6 +455,9 @@ export class AuctionFormComponent {
   readonly errors = signal<AuctionFormErrors>({});
 
   protected readonly startMinuteStep = START_MINUTE_STEP;
+  protected readonly fieldLength = MARKET_FIELD_LENGTH;
+  protected readonly digitChar = DIGIT_CHAR;
+  protected readonly decimalChar = DECIMAL_CHAR;
 
   protected readonly last = computed(() => this.step() === AUCTION_FORM_STEPS.length - 1);
 
@@ -493,7 +531,7 @@ export class AuctionFormComponent {
       label: this.t('launchScheduled'),
       description: this.t('launchScheduledDescription'),
     },
-    // Opening right away needs an endpoint tpi-market lacks (see `AUCTION_OPEN_NOW_AVAILABLE`).
+    // Opening right away hides with the rest of "Open now" (see `AUCTION_OPEN_NOW_AVAILABLE`).
     ...(AUCTION_OPEN_NOW_AVAILABLE
       ? [
           {
