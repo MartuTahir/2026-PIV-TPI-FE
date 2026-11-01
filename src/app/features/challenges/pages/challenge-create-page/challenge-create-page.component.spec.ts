@@ -9,7 +9,7 @@ import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestOptions } from '../../../../core/http';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   BreadcrumbService,
   type ParentCrumb,
@@ -75,6 +75,7 @@ import { AuthoringParametersService } from '../../data-access/authoring-paramete
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
+import { WriteHttpError } from '../../practical-challenges/data-access/write-http-error';
 import { ChallengeType as PracticalChallengeType } from '../../practical-challenges/data-access/practical-challenges.models';
 
 const DESTINATION_COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -933,6 +934,40 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(1);
     expect(ensureFromMotor).toHaveBeenCalledTimes(2);
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the screen with the workspace message when the Git workspace is not configured', () => {
+    fillRequired('Algoritmos');
+    ensureFromMotor.mockReturnValueOnce(
+      throwError(
+        () =>
+          new WriteHttpError(503, 'Service unavailable', {
+            code: 'PRACTICAL_WORKSPACE_NOT_CONFIGURED',
+            type: undefined,
+            title: undefined,
+            detail: 'raw backend detail that must never be displayed',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+    expect(component.errorMessage()).toBe(
+      spanishI18n().t('practicalLanguages.workspaceNotConfigured'),
+    );
+    expect(component.errorMessage()).not.toContain('raw backend detail');
+    expect(component.submitting()).toBe(false);
+    expect(component.preparingPractical()).toBe(false);
+    const visited = [...navigate.mock.calls, ...navigateByUrl.mock.calls].map(call =>
+      JSON.stringify(call[0]),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(visited.some(url => url.includes('/challenges/practical/edit/'))).toBe(false);
+    expect(visited.some(url => url.includes('/setup/'))).toBe(false);
   });
 
   it('keeps the form and explains how to fix a practical refused for missing Git identity', () => {

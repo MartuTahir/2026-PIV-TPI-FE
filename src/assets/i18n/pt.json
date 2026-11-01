@@ -511,7 +511,7 @@
     },
     "byType": {
       "unsupported-language": "A linguagem deste desafio não está habilitada. Consulte a equipe docente para continuar.",
-      "workspace-not-configured": "O ambiente para esta linguagem ainda não está configurado. Consulte a equipe docente antes de tentar novamente.",
+      "workspace-not-configured": "O espaço de trabalho Git ainda não está configurado para a sua organização ou para esta linguagem. Entre em contato com a administração do curso antes de tentar novamente.",
       "invalid-code": "O código está incorreto ou expirou.",
       "invalid-link": "O link é inválido ou já expirou.",
       "not-authenticated": "Sua sessão expirou. Faça login novamente.",
@@ -20651,7 +20651,7 @@
   },
   "practicalLanguages": {
     "unsupported": "A linguagem deste desafio não está habilitada. Consulte a equipe docente para continuar.",
-    "workspaceNotConfigured": "O ambiente para esta linguagem ainda não está configurado. Consulte a equipe docente antes de tentar novamente."
+    "workspaceNotConfigured": "O espaço de trabalho Git ainda não está configurado para a sua organização ou para esta linguagem. Entre em contato com a administração do curso antes de tentar novamente."
   },
   "practicalFrontend": {
     "label": "Frontend",
