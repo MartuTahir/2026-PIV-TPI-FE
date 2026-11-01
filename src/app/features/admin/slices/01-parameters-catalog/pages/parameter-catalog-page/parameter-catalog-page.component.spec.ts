@@ -1488,6 +1488,20 @@ describe('ParameterCatalogPageComponent', () => {
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
     });
 
+    it('passes the registered keys to the drawer so existing definitions are not offered again', async () => {
+      // GIVEN
+      await createFixture();
+      const expected = (fixture.componentInstance.parametersResource.value() ?? []).map(p => p.key);
+
+      // WHEN
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      // THEN
+      expect(expected.length).toBeGreaterThan(0);
+      expect(fixture.componentInstance.registeredKeys()).toEqual(expected);
+    });
+
     it('submits create parameter definition and reloads catalog on success', async () => {
       // GIVEN
       await createFixture();
@@ -1573,7 +1587,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.createError()).toContain('No tenés permisos');
+      expect(fixture.componentInstance.createError()).toContain('Verificá tus permisos');
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
   });

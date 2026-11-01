@@ -16,9 +16,9 @@ export const authGuard: CanActivateFn = (route, state) => {
     .map(ancestor => ancestor.paramMap.get('slug'))
     .find((value): value is string => value !== null);
   const sessionSlug = tokenStore.organizationSlug();
-  // `reason` makes the login page explain why the visitor lands there (see REASON_KEYS). A session
-  // lost at boot has its own reason, so the banner says what happened.
-  const reason = inject(SessionNoticeService).lossReason() ?? 'not-authenticated';
+  // `reason` makes the login page explain why the visitor lands there (see REASON_KEYS). Only a
+  // session lost at boot has one; an anonymous visitor lands on a clean login, with no banner.
+  const reason = inject(SessionNoticeService).lossReason() ?? undefined;
   // Keep the organization named by the route or session; unscoped links go to the platform login.
   return organizationLoginTree(router, state.url, slug ?? sessionSlug, reason);
 };

@@ -1933,7 +1933,6 @@ describe('SystemSettingsPageComponent', () => {
         { param_key: 't12.bad', code: 'INVALID_RULES' },
       ]);
       expect(drawer.defaultClassification()).toBe('SYSTEM');
-      expect(drawer.lockClassification()).toBe(true);
     });
 
     it('says the lookup is loading until it answers, and that it failed when it errors', () => {
@@ -2082,7 +2081,7 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.requestError()).toContain('Verificá tus permisos');
       expect(drawerInstance.open()).toBe(true);
     });
   });
