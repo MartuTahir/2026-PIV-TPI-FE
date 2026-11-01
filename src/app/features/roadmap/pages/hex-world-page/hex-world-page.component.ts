@@ -40,6 +40,7 @@ import {
   type Section,
   type SectionReadingProgress,
   type UnlockedNodeDetail,
+  activitiesOf,
   sectionPath,
   unitWithZoneNodes,
   withSubsections,
@@ -575,6 +576,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Opens the Motor preview with the challenge content; it never starts an attempt. */
   protected openChallengePreview(activity: Activity): void {
     if (!activity.challengeId) return;
+    this.keepReturnPose();
     void this.router.navigate(['/challenges', activity.challengeId, 'preview'], {
       queryParams: {
         origin: 'roadmap',
@@ -787,13 +789,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly prerequisiteIdsByNode = computed(() => {
     const connections = this.worldConnections();
     const result = new Map<string, readonly string[]>();
-    for (const section of this.store.roadmap()?.sections ?? []) {
-      for (const activity of section.activities) {
-        result.set(
-          activity.id,
-          activity.rule ? ruleLeaves(activity.rule) : prerequisitesOf(connections, activity.id),
-        );
-      }
+    for (const activity of activitiesOf(this.store.roadmap()?.sections ?? [])) {
+      result.set(
+        activity.id,
+        activity.rule ? ruleLeaves(activity.rule) : prerequisitesOf(connections, activity.id),
+      );
     }
     return result;
   });
@@ -1030,13 +1030,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly localPassed = signal<string[]>([]);
   // Chest and tower ids of this island's layout, so a completed node is counted only where it is.
   private readonly layoutIds = signal({ chests: new Set<string>(), towers: new Set<string>() });
-  private readonly activitiesByNodeId = computed(() => {
-    const activities = new Map<string, Activity>();
-    for (const section of this.store.roadmap()?.sections ?? []) {
-      for (const activity of section.activities) activities.set(activity.id, activity);
-    }
-    return activities;
-  });
+  private readonly activitiesByNodeId = computed(
+    () =>
+      new Map(
+        activitiesOf(this.store.roadmap()?.sections ?? []).map(activity => [activity.id, activity]),
+      ),
+  );
   readonly visitedIds = computed(() =>
     this.mergeWithCompleted(this.localVisited(), this.layoutIds().chests),
   );
@@ -1674,18 +1673,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Whether a chest is a content node of the open course (the only kind with a node detail). */
   protected isContentNode(nodeId: string): boolean {
-    return (this.store.roadmap()?.sections ?? []).some(section =>
-      section.activities.some(activity => activity.id === nodeId && activity.type === 'theory'),
-    );
+    return this.activityOf(nodeId)?.type === 'theory';
   }
 
   /** Real Activity (type, challengeId) behind a tower's moduleId — towers keep the node id (see worldSectionOf). */
   activityOf(nodeId: string): Activity | undefined {
-    for (const section of this.store.roadmap()?.sections ?? []) {
-      const found = section.activities.find(activity => activity.id === nodeId);
-      if (found) return found;
-    }
-    return undefined;
+    return this.activitiesByNodeId().get(nodeId);
   }
 
   /** Icon the teacher chose for the tower's node, or its type's default (HU-43, T-43.4, CA4). */
@@ -2211,10 +2204,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.feedback.set(null);
   }
 
+  /**
+   * Keeps where the student or teacher stands in this unit, so coming back to it places them
+   * there. Every exit of the world calls it, the teacher's challenge preview included; entering a challenge saves the pose it took at the click instead,
+   * once the student confirms the entry.
+   * @param courseId course of the world, the current one by default
+   */
+  private keepReturnPose(courseId = this.aid()): void {
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(courseId, this.activeUnitId(), pose);
+  }
+
   viewAttempts(): void {
     this.audio.playClick();
-    const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    this.keepReturnPose();
     void this.router.navigate(['/attempts'], { queryParams: this.attemptReturnQuery() });
   }
 
@@ -2223,8 +2226,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const attemptId = this.countedAttempts().get(tower.moduleId)?.countedAttemptId;
     if (!attemptId) return;
     this.audio.playClick();
-    const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    this.keepReturnPose();
     void this.router.navigate(['/challenges/theoretical/attempts', attemptId, 'review'], {
       queryParams: this.attemptReturnQuery(),
     });
@@ -2347,8 +2349,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!fb || !attemptId) return;
     const challengeId = this.activityOf(fb.tower.moduleId)?.challengeId;
     if (!challengeId) return;
-    const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    this.keepReturnPose();
     void this.router.navigate(['/attempts', attemptId, 'review'], {
       queryParams: { challengeId, courseId: this.aid() },
     });
@@ -2483,8 +2484,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     // #1369: like the other exits of the world, keep the pose so coming back places the student
     // where they stood, and tell the market which unit to offer the way back to.
-    const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(courseId, this.activeUnitId(), pose);
+    this.keepReturnPose(courseId);
     // The world belongs to one course: its shop opens that course's market showcase, not the
     // list of every course's showcase.
     void this.router.navigate([market, 'course', courseId], {

@@ -89,7 +89,8 @@ export class CommunityFeedComponent {
   readonly deleteRequested = output<string>();
 
   readonly tagSelected = output<string>();
-  readonly tagCleared = output<void>();
+  /** The tag whose «clear» button was pressed. */
+  readonly tagRemoved = output<string>();
   readonly clearFilters = output<void>();
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
@@ -140,7 +141,7 @@ export class CommunityFeedComponent {
     }
   });
 
-  protected readonly isFiltered = computed(() => !!this.query().q || !!this.query().tag);
+  protected readonly isFiltered = computed(() => !!this.query().q || this.query().tags.length > 0);
 
   protected readonly hasPosts = computed(() => this.cards().length > 0);
 
