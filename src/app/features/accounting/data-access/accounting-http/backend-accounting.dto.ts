@@ -94,6 +94,8 @@ export type BackendCoinMovementType =
   | 'AUCTION_WIN_DEBIT'
   | 'COLLECTIVE_PURCHASE_DEBIT'
   | 'COLLECTIVE_FORFEIT_DEBIT'
+  | 'CHALLENGE_ADJUSTMENT_CREDIT'
+  | 'CHALLENGE_ADJUSTMENT_DEBIT'
   | 'COINS_REVERSAL';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
@@ -116,7 +118,23 @@ export type BackendLifeMovementType =
   | 'CHALLENGE_DEDUCT'
   | 'CHALLENGE_RECOVERY_CREDIT'
   | 'LIFE_PURCHASE_CREDIT'
+  | 'CHALLENGE_LOSS_ADJUSTMENT_DEBIT'
+  | 'CHALLENGE_LOSS_ADJUSTMENT_CREDIT'
+  | 'CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT'
+  | 'CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT'
   | 'LIFE_REVERSAL';
+
+/** Entries Accounting writes when a professor rectifies a grade, in either ledger. */
+export const GRADE_CORRECTION_TYPES: ReadonlySet<
+  BackendCoinMovementType | BackendLifeMovementType
+> = new Set<BackendCoinMovementType | BackendLifeMovementType>([
+  'CHALLENGE_ADJUSTMENT_CREDIT',
+  'CHALLENGE_ADJUSTMENT_DEBIT',
+  'CHALLENGE_LOSS_ADJUSTMENT_DEBIT',
+  'CHALLENGE_LOSS_ADJUSTMENT_CREDIT',
+  'CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT',
+  'CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT',
+]);
 
 /** One immutable lives ledger entry (`LivesLedgerEntryView`). */
 export interface BackendLivesMovement {

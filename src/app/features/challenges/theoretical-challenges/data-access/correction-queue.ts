@@ -124,40 +124,6 @@ export const groupQueue = (
   });
 };
 
-/** A slot of the answer navigation: a 0-based answer index, or a gap of hidden numbers. */
-export type PageSlot = number | 'gap';
-
-/** Neighbours shown on each side of the current answer. */
-const PAGE_NEIGHBOURS = 1;
-
-/**
- * Which numbers the answer navigation shows, so it never overflows with many
- * answers: the first, the last, the current one and its neighbours, with a
- * gap for each hidden run, e.g. 1 … 4 5 6 … 20 (HU123). A gap of a single
- * number shows that number instead.
- * @param total how many answers the group has
- * @param current the 0-based index of the answer on screen, or -1 for none
- * @returns the slots in order
- */
-export const pageWindow = (total: number, current: number): PageSlot[] => {
-  const shown = new Set<number>([0, total - 1]);
-  for (let index = current - PAGE_NEIGHBOURS; index <= current + PAGE_NEIGHBOURS; index++) {
-    shown.add(index);
-  }
-  const indexes = [...shown].filter(index => index >= 0 && index < total).sort((a, b) => a - b);
-  const slots: PageSlot[] = [];
-  indexes.forEach((index, position) => {
-    const previous = indexes[position - 1];
-    if (previous !== undefined && index - previous === 2) {
-      slots.push(previous + 1);
-    } else if (previous !== undefined && index - previous > 2) {
-      slots.push('gap');
-    }
-    slots.push(index);
-  });
-  return slots;
-};
-
 /**
  * The answer to show after grading one: the next one still to grade after it,
  * or the first one before it, so the professor moves forward (HU123).
