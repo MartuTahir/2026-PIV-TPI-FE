@@ -1468,10 +1468,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   readonly exitLabel = computed(() => {
     this.i18n.lang();
+    const context = this.authoringContext();
     return this.i18n.t(
-      this.authoringContext().returnUrl
-        ? 'practicalAuthoringV2.exitCourse'
-        : 'practicalAuthoringV2.exitChallenges',
+      context.returnTo === 'content'
+        ? 'practicalAuthoringV2.exitContent'
+        : context.returnUrl
+          ? 'practicalAuthoringV2.exitCourse'
+          : 'practicalAuthoringV2.exitChallenges',
     );
   });
   /**
@@ -1500,10 +1503,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
   readonly exitHint = computed(() => {
     this.i18n.lang();
+    const context = this.authoringContext();
     return this.i18n.t(
-      this.authoringContext().returnUrl
-        ? 'practicalAuthoringV2.exitCourseHint'
-        : 'practicalAuthoringV2.exitChallengesHint',
+      context.returnTo === 'content'
+        ? 'practicalAuthoringV2.exitContentHint'
+        : context.returnUrl
+          ? 'practicalAuthoringV2.exitCourseHint'
+          : 'practicalAuthoringV2.exitChallengesHint',
     );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');

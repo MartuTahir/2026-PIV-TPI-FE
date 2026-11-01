@@ -16,7 +16,7 @@ import { expect, it, vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
@@ -851,6 +851,44 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.select).toHaveBeenCalledTimes(2);
     expect(serviceStub.select.mock.lastCall).toEqual(['challenge-1']);
     expect(serviceStub.reload).toHaveBeenCalled();
+  });
+
+  it('keeps the setup page on the workspace message and allows retrying when the Git workspace is not configured', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(503, 'Service unavailable', {
+            code: 'PRACTICAL_WORKSPACE_NOT_CONFIGURED',
+            type: undefined,
+            title: undefined,
+            detail: 'raw backend detail that must never be displayed',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl');
+    setChallenge();
+    fixture.detectChanges();
+
+    const message = spanishI18n().t('practicalLanguages.workspaceNotConfigured');
+    expect(fixture.componentInstance.ensureError()).toBe(message);
+    expect(nativeText()).toContain(message);
+    expect(nativeText()).not.toContain('raw backend detail');
+    expect(fixture.componentInstance.ensuring()).toBe(false);
+    // The page may normalise its own query params in place, but never leaves for the editor or setup.
+    const visited = [...navigate.mock.calls, ...navigateByUrl.mock.calls].map(call =>
+      JSON.stringify(call[0]),
+    );
+    expect(visited.some(url => url.includes('/challenges/practical/edit'))).toBe(false);
+    expect(visited.some(url => url.includes('/setup'))).toBe(false);
+    expect(serviceStub.select).toHaveBeenCalledTimes(1);
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.retryEnsure();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.ensureError()).toBe(message);
   });
 
   it('shows the frontend recovery copy when the backend rejects the selected combination', () => {
