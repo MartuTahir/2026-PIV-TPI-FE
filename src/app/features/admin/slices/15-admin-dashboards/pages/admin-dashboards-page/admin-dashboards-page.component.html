@@ -9,50 +9,6 @@
     <p class="dashboards-subtitle">{{ 'admin.dashboards.subtitle' | t }}</p>
   </header>
 
-  <section
-    class="filters-toolbar"
-    role="search"
-    [attr.aria-label]="'admin.dashboards.filters.label' | t"
-  >
-    <div class="toolbar-field toolbar-field-course">
-      <app-course-picker
-        [label]="'admin.dashboards.filters.course' | t"
-        [allowAll]="true"
-        [allLabel]="'admin.courseCatalog.allCourses' | t"
-        [value]="selectedCourseId()"
-        (valueChange)="setCourseId($event)"
-      />
-    </div>
-    <div class="toolbar-field">
-      <generic-input
-        type="date"
-        [label]="'admin.dashboards.filters.from' | t"
-        [value]="fromDate()"
-        [max]="today()"
-        (focusin)="refreshToday()"
-        (valueChange)="setFromDate($event)"
-      />
-    </div>
-    <div class="toolbar-field">
-      <generic-input
-        type="date"
-        [label]="'admin.dashboards.filters.to' | t"
-        [value]="toDate()"
-        [max]="today()"
-        [error]="dateRangeError() ?? ''"
-        (focusin)="refreshToday()"
-        (valueChange)="setToDate($event)"
-      />
-    </div>
-    @if (hasCustomFilter()) {
-      <div class="toolbar-actions">
-        <generic-button variant="ghost" size="md" (click)="resetFilters()">
-          {{ 'admin.dashboards.filters.reset' | t }}
-        </generic-button>
-      </div>
-    }
-  </section>
-
   <div class="tabs-container">
     <generic-tabs
       idPrefix="admin-dashboards"
@@ -400,4 +356,48 @@
       }
     </div>
   }
+
+  <section
+    class="filters-toolbar"
+    role="search"
+    [attr.aria-label]="'admin.dashboards.filters.label' | t"
+  >
+    <div class="toolbar-field toolbar-field-course">
+      <app-course-picker
+        [label]="'admin.dashboards.filters.course' | t"
+        [allowAll]="true"
+        [allLabel]="'admin.courseCatalog.allCourses' | t"
+        [value]="selectedCourseId()"
+        (valueChange)="setCourseId($event)"
+      />
+    </div>
+    <div class="toolbar-field">
+      <generic-input
+        type="date"
+        [label]="'admin.dashboards.filters.from' | t"
+        [value]="fromDate()"
+        [max]="today()"
+        (focusin)="refreshToday()"
+        (valueChange)="setFromDate($event)"
+      />
+    </div>
+    <div class="toolbar-field">
+      <generic-input
+        type="date"
+        [label]="'admin.dashboards.filters.to' | t"
+        [value]="toDate()"
+        [max]="today()"
+        [error]="dateRangeError() ?? ''"
+        (focusin)="refreshToday()"
+        (valueChange)="setToDate($event)"
+      />
+    </div>
+    @if (hasCustomFilter()) {
+      <div class="toolbar-actions">
+        <generic-button variant="ghost" size="md" (click)="resetFilters()">
+          {{ 'admin.dashboards.filters.reset' | t }}
+        </generic-button>
+      </div>
+    }
+  </section>
 </main>
