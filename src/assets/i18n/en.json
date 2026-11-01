@@ -32119,29 +32119,25 @@
       "options": {
         "manual": {
           "title": "By hand",
-          "description": "You write the levels and the test cases yourself. You can start from a course rubric.",
-          "steps": "Criteria → levels → cases",
+          "description": "You write the levels and the test cases.",
           "cta": "Start",
           "action": "Start: by hand"
         },
         "ai": {
           "title": "With the platform AI",
-          "description": "You enter the criteria and the AI proposes levels and cases. You review them.",
-          "steps": "Criteria → request → levels → cases",
+          "description": "The AI proposes the levels and the cases; you review them.",
           "cta": "Start",
           "action": "Start: with the platform AI"
         },
         "external": {
           "title": "With an external AI",
-          "description": "You copy a text, paste it into the AI you use and paste its answer here.",
-          "steps": "Criteria → copy and paste → levels → cases",
+          "description": "You copy a text into your AI and paste its answer here.",
           "cta": "Start",
           "action": "Start: with an external AI"
         },
         "launch": {
           "title": "Launch calibration",
-          "description": "You pick a ready rubric and its test cases, and see the history.",
-          "steps": "1 step",
+          "description": "You calibrate a rubric that is ready.",
           "cta": "Open",
           "action": "Open: launch calibration"
         }
@@ -32578,11 +32574,6 @@
         "title": "Calibration",
         "step1": "Calibrating means running the AI evaluator on conversations you already scored and measuring how close it is to your scores.",
         "step2": "If it is close enough, you can activate it for the course."
-      },
-      "modes": {
-        "title": "Ways to build the rubric",
-        "step1": "The first three ways end the same: a rubric with levels and test cases that you review before calibrating.",
-        "step2": "What changes is who writes the first draft: you, the platform AI or an external AI."
       },
       "criteria": {
         "title": "Criteria",

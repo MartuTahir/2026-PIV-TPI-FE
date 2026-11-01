@@ -32119,29 +32119,25 @@
       "options": {
         "manual": {
           "title": "Montar à mão",
-          "description": "Você escreve os níveis e os casos de teste. Pode partir de uma rubrica do curso.",
-          "steps": "Critérios → níveis → casos",
+          "description": "Você escreve os níveis e os casos de teste.",
           "cta": "Começar",
           "action": "Começar: montar à mão"
         },
         "ai": {
           "title": "Com a IA da plataforma",
-          "description": "Você informa os critérios e a IA propõe níveis e casos. Você os revisa.",
-          "steps": "Critérios → pedido → níveis → casos",
+          "description": "A IA propõe os níveis e os casos; você os revisa.",
           "cta": "Começar",
           "action": "Começar: com a IA da plataforma"
         },
         "external": {
           "title": "Com IA externa",
-          "description": "Você copia um texto, cola na IA que usa e cola aqui a resposta.",
-          "steps": "Critérios → copiar e colar → níveis → casos",
+          "description": "Você copia um texto na sua IA e cola aqui a resposta.",
           "cta": "Começar",
           "action": "Começar: com IA externa"
         },
         "launch": {
           "title": "Lançar calibração",
-          "description": "Você escolhe uma rubrica pronta e seus casos de teste, e vê o histórico.",
-          "steps": "1 passo",
+          "description": "Você calibra uma rubrica que já está pronta.",
           "cta": "Abrir",
           "action": "Abrir: lançar calibração"
         }
@@ -32578,11 +32574,6 @@
         "title": "Calibração",
         "step1": "Calibrar é rodar o avaliador de IA sobre conversas que você já pontuou e medir o quanto coincide com as suas notas.",
         "step2": "Se coincidir o suficiente, você pode ativá-la no curso."
-      },
-      "modes": {
-        "title": "Formas de montar a rubrica",
-        "step1": "As três primeiras formas terminam igual: uma rubrica com níveis e casos de teste que você revisa antes de calibrar.",
-        "step2": "Muda quem escreve o primeiro rascunho: você, a IA da plataforma ou uma IA externa."
       },
       "criteria": {
         "title": "Critérios",

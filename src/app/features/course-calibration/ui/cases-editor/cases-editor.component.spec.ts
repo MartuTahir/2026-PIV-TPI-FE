@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Criterion } from '../../data-access/authoring-criteria';
@@ -101,5 +101,25 @@ describe('CasesEditorComponent', () => {
     fixture.detectChanges();
     expect(host().textContent).toContain('la conversación necesita al menos 2 mensajes');
     expect(host().textContent).toContain('hay un mensaje vacío');
+  });
+
+  it('sizes every message to its text, so a message never scrolls on its own', () => {
+    const long = 'Probé con lista vacía, un nodo y varios. '.repeat(4);
+    fixture.componentRef.setInput('cases', [
+      {
+        ...cases[0],
+        messages: [
+          { role: 'STUDENT', text: long },
+          { role: 'TUTOR', text: 'Sí\nNo\nTal vez' },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+    const fields = fixture.debugElement
+      .queryAll(By.directive(GenericTextarea))
+      .map(item => item.componentInstance as GenericTextarea);
+    expect(fields[0].rows()).toBeGreaterThan(2);
+    expect(fields[1].rows()).toBe(3);
+    expect(fields.every(field => field.resize() === 'none')).toBe(true);
   });
 });

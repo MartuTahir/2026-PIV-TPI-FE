@@ -3,7 +3,6 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
 /** Ids of the calibration help topics, the same as their keys in `calibrationFlow.help`. */
 export type CalibrationHelpId =
   | 'calibration'
-  | 'modes'
   | 'criteria'
   | 'caseCount'
   | 'weight'
@@ -21,7 +20,6 @@ export type CalibrationHelpId =
 
 const STEPS: Record<CalibrationHelpId, 1 | 2> = {
   calibration: 2,
-  modes: 2,
   criteria: 2,
   caseCount: 2,
   weight: 2,

@@ -1,5 +1,5 @@
 <div class="layout">
-  <aside class="side">
+  <aside class="panel side">
     <section class="summary" aria-labelledby="cases-summary-title">
       <div class="summary-head">
         <h3 id="cases-summary-title">{{ 'calibrationFlow.cases.summary' | t }}</h3>
@@ -123,7 +123,8 @@
             "
             [placeholder]="'calibrationFlow.cases.messagePlaceholder' | t"
             [maxLength]="limits.messageMax"
-            [rows]="2"
+            [rows]="rowsFor(message.text)"
+            resize="none"
             [error]="message.text.trim() ? '' : ('calibrationFlow.cases.messageEmpty' | t)"
             [value]="message.text"
             (valueChange)="setMessage($index, $event)"
