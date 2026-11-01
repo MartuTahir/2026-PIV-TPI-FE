@@ -21,6 +21,7 @@ import {
   PurchaseLookup,
   StaffEconomySummary,
   StaffStudent,
+  withoutIds,
 } from './staff-economy';
 
 const ROSTER_PAGE_SIZE = 100;
@@ -119,8 +120,8 @@ export class StaffEconomyService {
           map(({ content }) =>
             content.map(student => ({
               userId: student.userId,
-              name: getParticipantDisplayName(student),
-              studentNumber: student.studentNumber?.trim() ? student.studentNumber.trim() : null,
+              name: withoutIds(getParticipantDisplayName(student)),
+              studentNumber: withoutIds(student.studentNumber),
             })),
           ),
         );
@@ -157,7 +158,14 @@ export class StaffEconomyService {
             pages
               .flat()
               .flatMap(sale =>
-                sale.orderRef ? [[sale.orderRef.toLowerCase(), sale] as const] : [],
+                sale.orderRef
+                  ? [
+                      [
+                        sale.orderRef.toLowerCase(),
+                        { ...sale, itemName: withoutIds(sale.itemName) },
+                      ] as const,
+                    ]
+                  : [],
               ),
           ),
       ),

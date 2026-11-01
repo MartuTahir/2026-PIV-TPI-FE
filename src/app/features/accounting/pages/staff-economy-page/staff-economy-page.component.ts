@@ -49,6 +49,7 @@ import {
   periodDays,
   purchaseLookups,
   toStaffMovements,
+  withoutIds,
   type BackendStaffMovement,
   type EconomyPeriod,
   type MovementFilter,
@@ -330,8 +331,9 @@ export class StaffEconomyPageComponent {
       untracked(() => {
         const titles = new Map(this.challengeTitles());
         for (const challenge of breakdown.challenges) {
+          const title = withoutIds(challenge.title);
           for (const attempt of challenge.attempts) {
-            if (challenge.title) titles.set(attempt.attemptId.toLowerCase(), challenge.title);
+            if (title) titles.set(attempt.attemptId.toLowerCase(), title);
           }
         }
         this.challengeTitles.set(titles);

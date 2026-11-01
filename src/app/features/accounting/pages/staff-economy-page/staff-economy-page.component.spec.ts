@@ -139,6 +139,77 @@ describe('StaffEconomyPageComponent', () => {
     }
   });
 
+  it('never shows an id, wherever a service sends one', async () => {
+    const id = '3cd62bbc-1f2a-4b3c-8d4e-5f6a7b8c9d0e';
+    const anyId = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+    const entry = MOVEMENTS.content[0];
+    const coins = (over: object): object => ({
+      ...entry,
+      coins: { ...entry.coins, id, sourceReferenceId: id, description: id, ...over },
+    });
+    await answer(url => {
+      if (url.endsWith('/economy/movements')) {
+        return {
+          ...MOVEMENTS,
+          content: [
+            coins({}),
+            coins({
+              id: `${id.slice(0, -1)}1`,
+              movementType: 'COINS_REVERSAL',
+              description: `Entrega ${id} duplicada`,
+              reversionOfId: id,
+            }),
+            {
+              ...entry,
+              resource: 'ITEMS',
+              coins: null,
+              item: {
+                id: `${id.slice(0, -1)}2`,
+                itemInstanceId: id,
+                itemName: id,
+                itemType: 'SHIELD',
+                movementType: 'ACQUIRED',
+                remainingUsesAfter: 1,
+                maxCharges: 1,
+                challengeId: id,
+                orderId: id,
+                createdDatetime: '2026-10-08T21:47:00Z',
+              },
+            },
+          ],
+        };
+      }
+      if (url.endsWith('/participants')) {
+        return {
+          content: [{ userId: 's1', fullName: id, studentNumber: id }],
+          page: 0,
+          size: 100,
+          totalElements: 1,
+          totalPages: 1,
+        };
+      }
+      if (url.endsWith('/sales/history')) {
+        return { content: [{ orderRef: id, itemName: id, units: 2 }] };
+      }
+      return backend(url);
+    });
+
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('button.more'));
+    expect(buttons().length).toBe(3);
+    for (let index = 0; index < 3; index++) {
+      buttons()[index].click();
+      await settle();
+      const text = host().textContent ?? '';
+      expect(text).not.toMatch(anyId);
+      for (const element of Array.from(host().querySelectorAll('[title], [aria-label]'))) {
+        expect(element.getAttribute('title') ?? '').not.toMatch(anyId);
+        expect(element.getAttribute('aria-label') ?? '').not.toMatch(anyId);
+      }
+      if (index === 1) expect(text).toContain('Entrega … duplicada');
+    }
+  });
+
   it('takes the coins of the catalog from the sales of Mercado, never from units by price', async () => {
     await answer(backend);
     expect(cards()).toContain('141');

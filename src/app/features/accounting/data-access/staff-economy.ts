@@ -20,6 +20,19 @@ import {
   type ItemLedgerUnit,
 } from './item-ledger';
 
+const INTERNAL_ID =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{32}\b/gi;
+
+/**
+ * A text of another service, safe to show: the screen never shows an id, and these texts are free
+ * (a reversal keeps what its author wrote, as it was typed). Each id becomes an ellipsis, and a text
+ * with nothing else reads as missing, so the screen uses its fallback.
+ */
+export function withoutIds(text: string | null | undefined): string | null {
+  const clean = (text ?? '').replace(INTERNAL_ID, '…').trim();
+  return clean.replace(/[…\s:;,.·-]/g, '') ? clean : null;
+}
+
 /** One row of `GET /accounting/courses/{courseId}/economy/movements`. */
 export interface BackendStaffMovement {
   resource: 'COINS' | 'LIVES' | 'ITEMS';
@@ -65,7 +78,8 @@ export interface BackendSale {
 /** A person of the roster: the `userId` is what Accounting and Motor call `studentId`. */
 export interface StaffStudent {
   userId: string;
-  name: string;
+  /** Null when it has nothing to show: the screen says "Alumno". */
+  name: string | null;
   studentNumber: string | null;
 }
 
@@ -196,7 +210,7 @@ function ledgerFields(
 ): Omit<StaffMovement, 'chip' | 'titleKey' | 'amount' | 'after' | 'orderRef' | 'item'> {
   const reversal = REVERSALS.has(entry.movementType);
   const rowId = (id: string | null): string | null => (id ? `${resource}-${id}` : null);
-  const reason = entry.description?.trim();
+  const reason = withoutIds(entry.description);
   return {
     id: `${resource}-${entry.id}`,
     resource,
@@ -209,7 +223,7 @@ function ledgerFields(
     charges: null,
     reversedBy: rowId(entry.reversedByEntryId),
     reverts: rowId(entry.reversionOfId),
-    reason: reversal && reason ? reason : null,
+    reason: reversal ? reason : null,
     requestedByRole: reversal ? row.requestedByRole : null,
   };
 }
@@ -252,16 +266,19 @@ const ITEM_TITLES: ReadonlySet<string> = new Set([
 
 function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffMovement {
   const meaning = lookup(ITEM_MOVEMENT_MEANINGS, entry.movementType);
+  const itemName = withoutIds(entry.itemName);
   return {
     id: `items-${entry.id}`,
     resource: 'items',
     studentId: row.studentId,
     movementType: entry.movementType,
     chip: entry.movementType.startsWith('RECTIFICATION_') ? CHIPS.adjustment : CHIPS.item,
-    titleKey: ITEM_TITLES.has(entry.movementType)
-      ? `accounting.staffEconomy.itemTitle.${entry.movementType}`
-      : UNKNOWN_ITEM_MOVEMENT_KEY,
-    itemName: entry.itemName,
+    // The title names the item, so one without a name to show takes the name of its kind.
+    titleKey:
+      itemName && ITEM_TITLES.has(entry.movementType)
+        ? `accounting.staffEconomy.itemTitle.${entry.movementType}`
+        : (meaning?.kindKey ?? UNKNOWN_ITEM_MOVEMENT_KEY),
+    itemName,
     amount: meaning?.amount ?? null,
     item: { art: itemArt(entry.itemType, entry.maxCharges), unit: meaning?.unit ?? 'unit' },
     after: null,
@@ -293,7 +310,7 @@ export function matchingStudentIds(
   return roster
     .filter(
       student =>
-        normalize(student.name).includes(needle) ||
+        normalize(student.name ?? '').includes(needle) ||
         normalize(student.studentNumber ?? '').includes(needle),
     )
     .slice(0, MAX_STUDENT_IDS)

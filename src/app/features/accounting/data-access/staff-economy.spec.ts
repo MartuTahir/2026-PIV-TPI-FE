@@ -6,6 +6,7 @@ import {
   periodDays,
   purchaseLookups,
   toStaffMovements,
+  withoutIds,
   type BackendStaffMovement,
 } from './staff-economy';
 
@@ -117,6 +118,31 @@ describe('toStaffMovements', () => {
 
   it('drops a row without the entry of its resource', () => {
     expect(toStaffMovements([{ ...coinsRow({}), coins: null }])).toEqual([]);
+  });
+});
+
+describe('withoutIds', () => {
+  const id = '3cd62bbc-1f2a-4b3c-8d4e-5f6a7b8c9d0e';
+
+  it('keeps a text with no id as it is', () => {
+    expect(withoutIds(' Entrega duplicada ')).toBe('Entrega duplicada');
+  });
+
+  it('takes the id out of a text and keeps the rest', () => {
+    expect(withoutIds(`Entrega ${id.toUpperCase()} duplicada`)).toBe('Entrega … duplicada');
+    expect(withoutIds('hold 3cd62bbc1f2a4b3c8d4e5f6a7b8c9d0e')).toBe('hold …');
+  });
+
+  it('reads as missing when only an id is left, or nothing', () => {
+    expect(withoutIds(id)).toBeNull();
+    expect(withoutIds(`${id}: ${id}`)).toBeNull();
+    expect(withoutIds('  ')).toBeNull();
+    expect(withoutIds(null)).toBeNull();
+  });
+
+  it('does not take a file number or a date for an id', () => {
+    expect(withoutIds('45678')).toBe('45678');
+    expect(withoutIds('Revertido el 2026-10-08')).toBe('Revertido el 2026-10-08');
   });
 });
 
