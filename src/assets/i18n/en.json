@@ -14151,7 +14151,10 @@
         "totalProfessors": "Total professors",
         "activeEnrollmentRate": "Active enrollment rate",
         "avgEnrollmentsPerCourse": "Average students per course",
-        "studentsPerProfessor": "Students per Professor"
+        "studentsPerProfessor": "Teaching Load (Students per Professor)",
+        "enrollmentStatusChart": "Active vs Inactive Enrollments",
+        "activeEnrollmentsLabel": "Active Enrollments",
+        "inactiveEnrollmentsLabel": "Inactive Enrollments"
       },
       "userStatuses": {
         "ACTIVE": "Active",
@@ -14193,7 +14196,12 @@
         "gestorsCount": "Total managers",
         "adminsCount": "Total administrators",
         "stickinessRatio": "Daily Adoption Rate (DAU/MAU)",
-        "signupsChart": "Signup Trend"
+        "signupsChart": "New Registered Users by Month",
+        "activityWindowChart": "User Activity Window (24h / 7d / 30d)",
+        "active24hLabel": "Last 24 hours",
+        "active7dLabel": "Last 7 days",
+        "active30dLabel": "Last 30 days",
+        "registeredUsersUnit": "registered users"
       },
       "accounting": {
         "title": "Economy Metrics",

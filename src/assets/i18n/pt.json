@@ -14151,7 +14151,10 @@
         "totalProfessors": "Total de professores",
         "activeEnrollmentRate": "Taxa de inscrições ativas",
         "avgEnrollmentsPerCourse": "Média de alunos por curso",
-        "studentsPerProfessor": "Alunos por Professor"
+        "studentsPerProfessor": "Carga Docente (Alunos por Professor)",
+        "enrollmentStatusChart": "Inscrições Ativas vs Inativas",
+        "activeEnrollmentsLabel": "Inscrições Ativas",
+        "inactiveEnrollmentsLabel": "Inscrições Inativas"
       },
       "userStatuses": {
         "ACTIVE": "Ativo",
@@ -14193,7 +14196,12 @@
         "gestorsCount": "Total de gestores",
         "adminsCount": "Total de administradores",
         "stickinessRatio": "Taxa de Adoção Diária (DAU/MAU)",
-        "signupsChart": "Evolução de Cadastros"
+        "signupsChart": "Novos Usuários Registrados por Mês",
+        "activityWindowChart": "Janela de Atividade dos Usuários (24h / 7d / 30d)",
+        "active24hLabel": "Últimas 24 horas",
+        "active7dLabel": "Últimos 7 dias",
+        "active30dLabel": "Últimos 30 dias",
+        "registeredUsersUnit": "usuários registrados"
       },
       "accounting": {
         "title": "Métricas Econômicas",

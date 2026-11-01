@@ -305,6 +305,27 @@ export class AdminDashboardsPageComponent {
     { id: 'market', label: this.i18n.t('admin.dashboards.tabs.market') },
   ]);
 
+  readonly courseEnrollmentChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const total = this.courseMetrics().totalEnrollments;
+    const active = this.courseMetrics().activeEnrollments;
+    const inactive = Math.max(0, total - active);
+    const points: GenericChartPoint[] = [];
+    if (active > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.courses.activeEnrollmentsLabel'),
+        value: active,
+      });
+    }
+    if (inactive > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.courses.inactiveEnrollmentsLabel'),
+        value: inactive,
+      });
+    }
+    return points;
+  });
+
   readonly courseChartPoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
     return this.courseMetrics().statusDistribution.map(item => ({
@@ -379,9 +400,37 @@ export class AdminDashboardsPageComponent {
     return Math.round((last24h / last30d) * 100);
   });
 
+  readonly userActivityWindowChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const points: GenericChartPoint[] = [];
+    const h24 = this.userMetrics().activeLast24h;
+    const d7 = this.userMetrics().activeLast7d;
+    const d30 = this.userMetrics().activeLast30d;
+    if (h24 !== null && h24 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active24hLabel'),
+        value: h24,
+      });
+    }
+    if (d7 !== null && d7 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active7dLabel'),
+        value: d7,
+      });
+    }
+    if (d30 !== null && d30 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active30dLabel'),
+        value: d30,
+      });
+    }
+    return points;
+  });
+
   readonly userSignupChartPoints = computed<GenericChartPoint[]>(() => {
+    const unit = this.i18n.t('admin.dashboards.users.registeredUsersUnit');
     return this.userMetrics().signups.map(s => ({
-      label: s.period,
+      label: `${s.period} (${s.count} ${unit})`,
       value: s.count,
     }));
   });
