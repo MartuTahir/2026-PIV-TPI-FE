@@ -25,7 +25,7 @@ describe('BadgeCelebrationComponent', () => {
 
   function show(
     badges: GenericAchievementBadge[],
-    variant: 'neon' | 'simple' = 'simple',
+    variant: 'world' | 'simple' = 'simple',
   ): HTMLElement {
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('variant', variant);
@@ -69,41 +69,13 @@ describe('BadgeCelebrationComponent', () => {
     });
   });
 
-  describe('neon variant (3D roadmap)', () => {
-    it('is an accessible dialog with the gold title and the badge', () => {
-      const el = show([badge('b-1', 'Primeros pasos')], 'neon');
-      const panel = el.querySelector('.panel');
+  describe('world variant (3D roadmap)', () => {
+    it('hands the badges to the world panel, with the biomes', () => {
+      fixture.componentRef.setInput('biomes', { 'b-1': 'Snow' });
+      const el = show([badge('b-1', 'Primeros pasos')], 'world');
 
-      expect(panel?.getAttribute('role')).toBe('dialog');
-      expect(panel?.getAttribute('aria-modal')).toBe('true');
-      expect(el.querySelector('.title')?.textContent).toContain('¡Ganaste una insignia!');
-      expect(el.querySelector('.name')?.textContent).toContain('Primeros pasos');
-      expect(el.querySelector('.carousel')).toBeNull();
-    });
-
-    it('closes with Escape and on the backdrop, but not on a click inside', () => {
-      const el = show([badge('b-1', 'Primeros pasos')], 'neon');
-      const closed: boolean[] = [];
-      fixture.componentInstance.openChange.subscribe(value => closed.push(value));
-
-      el.querySelector<HTMLElement>('.panel')!.click();
-      expect(closed).toEqual([]);
-
-      el.querySelector<HTMLElement>('.backdrop')!.click();
-      expect(closed).toEqual([false]);
-
-      el.querySelector('.panel')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      expect(closed).toEqual([false, false]);
-    });
-
-    it('moves between several badges in the carousel', () => {
-      const el = show([badge('b-1', 'Primera'), badge('b-2', 'Segunda')], 'neon');
-
-      expect(el.querySelector('.position')?.textContent).toContain('1 de 2');
-      ([...el.querySelectorAll('.carousel generic-button')][1] as HTMLElement).click();
-      fixture.detectChanges();
-
-      expect(el.querySelector('.name')?.textContent).toContain('Segunda');
+      expect(el.querySelector('app-badge-world-panel')).not.toBeNull();
+      expect(el.querySelector('.card .name')?.textContent).toContain('Primeros pasos');
     });
   });
 });

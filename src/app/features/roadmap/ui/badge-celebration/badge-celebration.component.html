@@ -3,10 +3,11 @@
     ? ('badges.celebration.titleOne' | t)
     : ('badges.celebration.titleMany' | t: { n: badges().length });
 
-@if (variant() === 'neon') {
-  <app-badge-neon-panel
+@if (variant() === 'world') {
+  <app-badge-world-panel
     [open]="open()"
     [badges]="badges()"
+    [biomes]="biomes()"
     (closed)="close()"
     (viewBadges)="viewBadges.emit()"
   />

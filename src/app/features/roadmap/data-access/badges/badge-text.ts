@@ -1,4 +1,5 @@
 import type { I18nPort } from '../../../../core/i18n';
+import type { Biome } from '../roadmap/biomes';
 import { type BadgeCriterion, type BadgeType, isBuiltDescription } from './badges.models';
 
 /** What the texts of a badge are built from; a catalog badge and a student's badge both fit. */
@@ -18,6 +19,8 @@ export interface BadgeTextSource {
 export interface BadgeNodeRef {
   name: string;
   unit: string;
+  /** Biome of the unit, which the celebration of its badges is staged in. */
+  biome?: Biome;
 }
 
 /**

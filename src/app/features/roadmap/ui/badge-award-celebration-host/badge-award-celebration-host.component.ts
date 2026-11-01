@@ -51,6 +51,7 @@ import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
 import { type BadgeNodeRef, nodeOfBadge } from '../../data-access/badges/badge-text';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import type { StudentBadge } from '../../data-access/badges/badges.models';
+import type { Biome } from '../../data-access/roadmap/biomes';
 import { HttpBadgesAdapter } from '../../data-access/badges-http/http-badges.adapter';
 import { HttpRoadmapAdapter } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -68,7 +69,9 @@ const WATCH_ATTEMPTS = 10;
 function nodeRefsOf(sections: readonly Section[]): Map<string, BadgeNodeRef> {
   return new Map(
     withSubsections(sections).flatMap(unit =>
-      unit.activities.map(node => [node.id, { name: node.name, unit: unit.name }] as const),
+      unit.activities.map(
+        node => [node.id, { name: node.name, unit: unit.name, biome: unit.biome }] as const,
+      ),
     ),
   );
 }
@@ -78,9 +81,9 @@ function nodeRefsOf(sections: readonly Section[]): Map<string, BadgeNodeRef> {
  * simplified views. Other screens (a challenge attempt, the dashboard...) say nothing and keep
  * the look of the last view the student was in.
  */
-function viewOf(url: string): 'neon' | 'simple' | null {
+function viewOf(url: string): 'world' | 'simple' | null {
   const path = url.split(/[?#]/)[0];
-  if (/\/roadmap\/(student\/)?play(\/|$)/.test(path)) return 'neon';
+  if (/\/roadmap\/(student\/)?play(\/|$)/.test(path)) return 'world';
   if (/\/(courses|dashboard)(\/|$)|\/roadmap\/badges(\/|$)/.test(path)) return 'simple';
   return null;
 }
@@ -102,6 +105,7 @@ type Celebration = PendingCelebration<StudentBadge, ReadonlyMap<string, BadgeNod
       [variant]="view()"
       (openChange)="onOpenChange($event)"
       [badges]="items()"
+      [biomes]="biomes()"
       (viewBadges)="viewBadges()"
     />
   `,
@@ -129,7 +133,7 @@ export class BadgeAwardCelebrationHostComponent {
   /** Badges already celebrated in this session, for a browser that cannot remember them. */
   private readonly announced = new Set<string>();
   /** The last 3D roadmap screen the student was in, to take them back there. */
-  private worldUrl: string | null = viewOf(this.router.url) === 'neon' ? this.router.url : null;
+  private worldUrl: string | null = viewOf(this.router.url) === 'world' ? this.router.url : null;
   /** Celebrations waiting, one per course; the first is the one on screen. */
   private readonly queue = signal<Celebration[]>([]);
   private readonly current = computed(() => this.queue()[0]);
@@ -138,7 +142,7 @@ export class BadgeAwardCelebrationHostComponent {
   private readonly between = signal(false);
 
   protected readonly open = computed(() => this.current() !== undefined && !this.between());
-  protected readonly view = signal<'neon' | 'simple'>(viewOf(this.router.url) ?? 'simple');
+  protected readonly view = signal<'world' | 'simple'>(viewOf(this.router.url) ?? 'simple');
   protected readonly items = computed(() => {
     this.i18n.lang();
     const current = this.current();
@@ -161,6 +165,17 @@ export class BadgeAwardCelebrationHostComponent {
     );
   });
 
+  /** The biome of the unit of each badge's node, by badge id, for the stage of its celebration. */
+  protected readonly biomes = computed(() => {
+    const current = this.current();
+    const result: Record<string, Biome> = {};
+    for (const badge of current?.badges ?? []) {
+      const biome = nodeOfBadge(badge, current?.nodes ?? new Map())?.biome;
+      if (biome) result[badge.badgeId] = biome;
+    }
+    return result;
+  });
+
   constructor() {
     effect(() => {
       const award = this.announcer.latest();
@@ -174,7 +189,7 @@ export class BadgeAwardCelebrationHostComponent {
       .subscribe(event => {
         const next = viewOf(event.urlAfterRedirects);
         if (next) this.view.set(next);
-        if (next === 'neon') this.worldUrl = event.urlAfterRedirects;
+        if (next === 'world') this.worldUrl = event.urlAfterRedirects;
       });
     // A finished challenge reaches the roadmap through Kafka, so its badges are not in the
     // submit response: look for them for a few seconds in the course the student is playing.
@@ -290,7 +305,7 @@ export class BadgeAwardCelebrationHostComponent {
       `/roadmap/badges/${courseId}`,
     );
     // From the 3D roadmap the way back in «Mis insignias» leads to the 3D roadmap, not the course.
-    const url = this.view() === 'neon' && this.worldUrl ? this.worldUrl : null;
+    const url = this.view() === 'world' && this.worldUrl ? this.worldUrl : null;
     void this.router.navigateByUrl(url ? `${path}?returnUrl=${encodeURIComponent(url)}` : path);
   }
 }

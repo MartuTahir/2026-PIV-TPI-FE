@@ -18,17 +18,19 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
-import { BadgeNeonPanelComponent } from './badge-neon-panel.component';
+import type { Biome } from '../../data-access/roadmap/biomes';
+import { BadgeWorldPanelComponent } from './badge-world-panel.component';
 
 /**
  * Accessible badge-award celebration shared by the live event and the badges page fallback.
  * One badge gets the stage; several that piled up unseen are shown one at a time in a carousel.
- * In the 3D roadmap it is the game-style neon panel; elsewhere it is the plain kit modal.
+ * In the 3D roadmap it is a card in the colours of the biome of the badge's unit, as in the
+ * world; elsewhere it is the plain kit modal.
  */
 @Component({
   selector: 'app-badge-celebration',
   imports: [
-    BadgeNeonPanelComponent,
+    BadgeWorldPanelComponent,
     GenericButton,
     GenericInsigniaIcon,
     GenericModal,
@@ -41,9 +43,11 @@ import { BadgeNeonPanelComponent } from './badge-neon-panel.component';
 })
 export class BadgeCelebrationComponent {
   readonly open = input(false);
-  /** `neon` is the game-style panel of the 3D roadmap; `simple` is the plain modal. */
-  readonly variant = input<'neon' | 'simple'>('simple');
+  /** `world` is the look of the 3D roadmap; `simple` is the plain modal. */
+  readonly variant = input<'world' | 'simple'>('simple');
   readonly badges = input<GenericAchievementBadge[]>([]);
+  /** Biome of the unit of each badge's node, by badge id; a badge without one gets the forest. */
+  readonly biomes = input<Readonly<Record<string, Biome>>>({});
   readonly openChange = output<boolean>();
   readonly viewBadges = output<void>();
 

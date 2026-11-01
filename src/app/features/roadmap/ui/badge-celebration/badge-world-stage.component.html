@@ -1,0 +1,24 @@
+<div class="scene" aria-hidden="true" [style]="look()">
+  <i class="ripple"></i>
+  <i class="ripple ripple-2"></i>
+  <i class="ripple ripple-3"></i>
+  <div class="island">
+    <div class="side"></div>
+    <div class="rim"></div>
+    <div class="top"></div>
+    <div class="shade"></div>
+    <div class="badge">
+      @if (imageUrl()) {
+        <img class="badge-image" [src]="imageUrl()" alt="" />
+      } @else if (art()) {
+        <generic-insignia-icon [kind]="art()!" [color]="color() ?? ''" [size]="88" />
+      }
+      <span class="shine"></span>
+    </div>
+  </div>
+  <div class="motes" [class.falling]="falling()">
+    @for (mote of motes; track mote) {
+      <i [style.--i]="mote"></i>
+    }
+  </div>
+</div>
