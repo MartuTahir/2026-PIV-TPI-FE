@@ -800,6 +800,15 @@
         [characterName]="npc.character.displayName ?? (npc.character.name | t)"
         (talk)="openTalk()"
       />
+    } @else if (nearRewardChest() && isStudentSession()) {
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>
+        <p class="hud-hint">{{ 'chestGame.promptHint' | t }}</p>
+        <generic-button variant="primary" size="sm" (click)="openRewardChest()">
+          {{ 'chestGame.interact' | t }}
+          <kbd>E</kbd>
+        </generic-button>
+      </aside>
     } @else if (nearMarket()) {
       <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
     } @else if (nearPortal(); as portal) {
@@ -841,6 +850,9 @@
       </aside>
     }
 
+    @if (chestScope(); as scope) {
+      <app-chest-game [scope]="scope" (closed)="closeRewardChest()" (won)="celebrateChest()" />
+    }
     @if (inShop()) {
       <app-shop-interior
         [biome]="currentBiome()"

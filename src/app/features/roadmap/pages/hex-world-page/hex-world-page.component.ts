@@ -126,6 +126,9 @@ import { pollEvery } from '../../../../core/utils/poll-every';
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
+import type { ChestScope } from '../../domain/chest-game';
+import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
@@ -240,6 +243,7 @@ function isLookupFailure(err: unknown): boolean {
     TPipe,
     MarketAccessComponent,
     ShopInteriorComponent,
+    ChestGameComponent,
     NpcDialogueComponent,
     HexNpcPromptComponent,
     GenericButton,
@@ -511,6 +515,38 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Character who hands a stretch's annexes: its keeper, or the librarian if it has none. */
   readonly reading = signal<AttachmentMarker | null>(null);
   readonly inShop = signal(false);
+  protected readonly nearRewardChest = signal(false);
+  protected readonly chestScope = signal<ChestScope | null>(null);
+  private readonly chestOrganization = inject(OrganizationContextService);
+  private chestOpener: HTMLElement | null = null;
+
+  protected openRewardChest(): void {
+    if (!this.nearRewardChest() || !this.isStudentSession() || this.chestScope() || this.inShop())
+      return;
+    const organization = this.chestOrganization.slug();
+    const studentId = this.auth.currentUser()?.id;
+    if (!organization || !studentId || !this.aid() || !this.activeUnitId()) return;
+    this.chestOpener =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.world3d.resetRewardChest();
+    this.chestScope.set({
+      organization,
+      studentId,
+      courseId: this.aid(),
+      islandId: this.activeUnitId(),
+    });
+  }
+
+  protected closeRewardChest(): void {
+    this.chestScope.set(null);
+    const opener = this.chestOpener;
+    this.chestOpener = null;
+    if (opener?.isConnected) opener.focus();
+  }
+
+  protected celebrateChest(): void {
+    this.world3d.revealRewardChest();
+  }
 
   /** Element that opened the shop (market banner or the E key), to return focus on close. */
   private shopOpener: HTMLElement | null = null;
@@ -1112,12 +1148,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     effect(() =>
       this.world3d.setControlsBlocked(
-        this.settingsOpen() || this.contentsOpen() || this.nodeMenuDetail() !== null,
+        this.settingsOpen() ||
+          this.contentsOpen() ||
+          this.nodeMenuDetail() !== null ||
+          this.chestScope() !== null,
       ),
     );
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
+    });
+    effect(() => {
+      const scope = this.chestScope();
+      if (
+        scope &&
+        (scope.organization !== this.chestOrganization.slug() ||
+          scope.studentId !== this.auth.currentUser()?.id)
+      )
+        this.closeRewardChest();
     });
     document.addEventListener('visibilitychange', this.onVisibility);
     if (document.visibilityState !== 'visible') this.celebrations.suspend();
@@ -1237,6 +1285,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Tears the current world down and builds it again from the route inputs (param/biome change). */
   private rebuildWorld(): void {
+    this.closeRewardChest();
+    this.nearRewardChest.set(false);
     // The ring and the camera trip belong to the world that is going away.
     this.cancelCelebrations();
     this.world3d.destroy();
@@ -1352,6 +1402,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             this.nearTower.set(tower);
           },
           onNearMarket: market => this.nearMarket.set(market),
+          onNearRewardChest: near => this.nearRewardChest.set(near),
           onNearPortal: portal => this.nearPortal.set(portal),
           onAtCastle: atCastle => {
             this.atCastle.set(atCastle);
@@ -1432,6 +1483,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
+    if (this.chestScope()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeRewardChest();
+      }
+      return;
+    }
     if (this.nodeMenuDetail()) {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -1458,6 +1516,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
+    if (
+      !onControl &&
+      !e.repeat &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      (e.key.toLowerCase() === 'e' || e.key === 'Enter') &&
+      this.nearRewardChest() &&
+      !this.inShop() &&
+      !this.reading() &&
+      !this.challenge() &&
+      !this.talk()
+    ) {
+      e.preventDefault();
+      this.openRewardChest();
+      return;
+    }
     // The unlock sign sits above every panel: Escape drops it (and the rest of the queue) first.
     if (e.key === 'Escape' && this.cancelCelebrations()) {
       e.preventDefault();

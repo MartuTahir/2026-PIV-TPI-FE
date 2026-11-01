@@ -33208,5 +33208,38 @@
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
       "action": "Retest attempts"
     }
+  },
+  "chestGame": {
+    "title": "The matching chest",
+    "subtitle": "14 symbols · 28 cards · one chance",
+    "rule": "Find just one matching pair to win.",
+    "prize": "+2 coins",
+    "loading": "Preparing the cards…",
+    "preview": "Look at the symbols. Start when ready: the cards will turn over, shuffle and be dealt again.",
+    "hiding": "Turning the cards face down…",
+    "gathering": "Gathering the cards in the centre…",
+    "shuffling": "Shuffling the cards…",
+    "dealing": "Dealing the cards…",
+    "playing": "Choose your first card.",
+    "chooseSecond": "Now choose a second card. This is your only chance.",
+    "revealing": "Checking your pair…",
+    "won": "You found a matching pair!",
+    "lost": "The cards do not match.",
+    "error": "We could not complete this round.",
+    "errorHint": "Return to the island and open the chest to try again.",
+    "board": "Board of 28 cards",
+    "cardBack": "Card {{ number }}, face down",
+    "cardFace": "Card {{ number }}: {{ name }}",
+    "begin": "Start",
+    "backToIsland": "Return to the island",
+    "wonTitle": "You won 2 test coins!",
+    "wonBody": "The treasure is yours. Interact with the chest again to play another round.",
+    "sessionBalance": "Earned in this course during this session: {{ amount }}",
+    "lostTitle": "Not this time",
+    "lostBody": "You had one chance. Interact with the chest again to try a new shuffle.",
+    "mockNote": "Test reward: these coins last for this session and do not yet increase your shop balance.",
+    "prompt": "Matching chest",
+    "promptHint": "One chance, one pair, 2 coins.",
+    "interact": "Play with the chest"
   }
 }

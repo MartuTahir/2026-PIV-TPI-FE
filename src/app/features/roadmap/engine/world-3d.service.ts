@@ -1,6 +1,7 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import { AudioService } from './audio.service';
 import * as THREE from 'three';
+import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -557,6 +558,7 @@ const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
 
 export interface WorldCallbacks {
+  onNearRewardChest?: (near: boolean) => void;
   onProgress: (pct: number) => void;
   onNearAttachment: (attachment: AttachmentMarker | null) => void;
   onNearTower: (tower: ModulePlaced | null) => void;
@@ -829,6 +831,8 @@ export class World3dService {
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
+  private rewardChest: RewardChest | null = null;
+  private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
   private readonly portals = new Map<
     string,
@@ -1062,6 +1066,33 @@ export class World3dService {
    * Loads a model for the world. Models of the zombie pack come from another kit, so they are
    * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
    */
+  resetRewardChest(): void {
+    this.rewardChest?.reset();
+  }
+
+  revealRewardChest(): void {
+    this.rewardChest?.reveal(this.reducedMotion);
+  }
+
+  private async addRewardChest(market: ModulePlaced): Promise<void> {
+    const scene = this.scene;
+    try {
+      const [model, clips] = await Promise.all([
+        this.assets.load(REWARD_CHEST_MODEL),
+        this.assets.loadClips(REWARD_CHEST_MODEL),
+      ]);
+      if (this.isDestroyed || this.scene !== scene) return;
+      // Beside the approach tile: the same accessible position across every island biome.
+      const [x, z] = this.ax(market.q, market.r + 1, 0.4);
+      model.position.set(x, this.tileTop + 0.02, z);
+      model.scale.setScalar(0.8);
+      scene.add(model);
+      this.rewardChest = new RewardChest(model, clips);
+    } catch (error) {
+      if (!this.isDestroyed) this.logger.warn('Failed to load the reward chest', error);
+    }
+  }
+
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
     if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
@@ -2522,6 +2553,7 @@ export class World3dService {
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
+      if (m.moduleId.startsWith('__market')) await this.addRewardChest(m);
       if (!m.moduleId.startsWith('__')) {
         this.barrierTargets.set(`module:${m.moduleId}`, {
           id: `module:${m.moduleId}`,
@@ -3749,6 +3781,7 @@ export class World3dService {
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
+      this.rewardChest?.update(dt);
 
       const char = this.charController?.char;
       const cam = this.camController?.camera;
@@ -4006,6 +4039,16 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onNearTower(bestTower));
       }
 
+      const nearRewardChest =
+        !!this.rewardChest &&
+        Math.hypot(
+          char.position.x - this.rewardChest.model.position.x,
+          char.position.z - this.rewardChest.model.position.z,
+        ) < 1.8;
+      if (nearRewardChest !== this.lastNearRewardChest) {
+        this.lastNearRewardChest = nearRewardChest;
+        this.ngZone.run(() => this.callbacks?.onNearRewardChest?.(nearRewardChest));
+      }
       // Proximity to the market
       let bestMarket: ModulePlaced | null = null;
       let md = 3.5;
@@ -6184,6 +6227,9 @@ export class World3dService {
   destroy(): void {
     this.setSelectedNode(null);
     this.isDestroyed = true;
+    this.rewardChest?.dispose();
+    this.rewardChest = null;
+    this.lastNearRewardChest = false;
     cancelAnimationFrame(this.raf);
 
     // The ring is released with the rest of the scene; its callbacks never run after a teardown.

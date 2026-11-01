@@ -33208,5 +33208,38 @@
       "body": "{{ count }} intentos entregados se corrigieron con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlos; nada cambia hasta que confirmes.",
       "action": "Reevaluar intentos"
     }
+  },
+  "chestGame": {
+    "title": "El cofre de las parejas",
+    "subtitle": "14 símbolos · 28 cartas · una oportunidad",
+    "rule": "Encontrá una sola pareja para ganar.",
+    "prize": "+2 monedas",
+    "loading": "Preparando las cartas…",
+    "preview": "Mirá los símbolos. Cuando quieras, comenzá: vamos a ocultar, barajar y repartir las cartas.",
+    "hiding": "Girando las cartas boca abajo…",
+    "gathering": "Reuniendo las cartas en el centro…",
+    "shuffling": "Barajando las cartas…",
+    "dealing": "Repartiendo las cartas…",
+    "playing": "Elegí tu primera carta.",
+    "chooseSecond": "Ahora elegí una segunda carta. Solo tenés esta oportunidad.",
+    "revealing": "Comprobando tu pareja…",
+    "won": "¡Encontraste una pareja!",
+    "lost": "Las cartas no coinciden.",
+    "error": "No pudimos completar la partida.",
+    "errorHint": "Volvé a la isla y abrí el cofre para intentarlo de nuevo.",
+    "board": "Tablero de 28 cartas",
+    "cardBack": "Carta {{ number }}, boca abajo",
+    "cardFace": "Carta {{ number }}: {{ name }}",
+    "begin": "Comenzar",
+    "backToIsland": "Volver a la isla",
+    "wonTitle": "¡Ganaste 2 monedas de prueba!",
+    "wonBody": "El tesoro es tuyo. Podés volver a interactuar con el cofre para jugar otra vez.",
+    "sessionBalance": "Ganadas en este curso durante esta sesión: {{ amount }}",
+    "lostTitle": "Esta vez no salió",
+    "lostBody": "Tenías una sola oportunidad. Volvé a interactuar con el cofre para probar con una nueva mezcla.",
+    "mockNote": "Monedas de prueba: duran durante esta sesión y todavía no se suman al saldo de la tienda.",
+    "prompt": "Cofre de las parejas",
+    "promptHint": "Un intento, una pareja, 2 monedas.",
+    "interact": "Jugar con el cofre"
   }
 }
