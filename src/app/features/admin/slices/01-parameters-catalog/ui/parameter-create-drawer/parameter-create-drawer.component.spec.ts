@@ -1307,4 +1307,156 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(element.textContent).toContain('Seleccioná un área');
     expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
+
+  describe('organization mode', () => {
+    const capabilityOf = (
+      param_key: string,
+      scope?: 'PLATFORM' | 'ORGANIZATION',
+    ): ParameterCapability => ({
+      param_key,
+      name: `Name of ${param_key}`,
+      parameter_type: 'COURSE',
+      ...(scope ? { scope } : {}),
+      value_type: 'INTEGER',
+      default_value: 6,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    });
+
+    const useOrganizationMode = (): void => {
+      fixture.componentRef.setInput('organizationMode', true);
+      fixture.componentRef.setInput('defaultClassification', 'COURSE');
+      fixture.componentRef.setInput('lockClassification', true);
+      fixture.detectChanges();
+    };
+
+    const emitted = (): ParameterDefinitionRequest => {
+      const created = vi.fn<(payload: ParameterDefinitionRequest) => void>();
+      component.created.subscribe(created);
+      component.onSubmit();
+      expect(created).toHaveBeenCalledOnce();
+      return created.mock.calls[0][0];
+    };
+
+    it('keeps the first step and offers only the capabilities that admit an organization', () => {
+      useOrganizationMode();
+      fixture.componentRef.setInput('capabilities', [
+        capabilityOf('t10.open'),
+        capabilityOf('t10.explicit', 'ORGANIZATION'),
+        capabilityOf('t10.platform_only', 'PLATFORM'),
+      ]);
+      fixture.detectChanges();
+
+      expect(component.steps().map(step => step.id)).toEqual([
+        'source',
+        'details',
+        'initial_value',
+      ]);
+      expect(element.querySelector('generic-select')).toBeTruthy();
+      expect(component.capabilityOptions().map(option => option.value)).toEqual([
+        '__manual__',
+        't10.open',
+        't10.explicit',
+      ]);
+      expect(component.capabilityOptions()[0].label).toContain('de la organización');
+    });
+
+    it('offers the platform-only capabilities again outside organization mode', () => {
+      fixture.componentRef.setInput('capabilities', [
+        capabilityOf('t10.platform_only', 'PLATFORM'),
+      ]);
+      fixture.detectChanges();
+
+      expect(component.capabilityOptions().map(option => option.value)).toContain(
+        't10.platform_only',
+      );
+    });
+
+    it('will not pair with a platform-only capability even if asked for it by key', () => {
+      useOrganizationMode();
+      fixture.componentRef.setInput('capabilities', [
+        capabilityOf('t10.platform_only', 'PLATFORM'),
+      ]);
+      fixture.detectChanges();
+
+      component.onCapabilityChange('t10.platform_only');
+
+      expect(component.isManualMode()).toBe(true);
+      expect(component.selectedCapability()).toBeUndefined();
+    });
+
+    it('draws the fixed org. prefix before the key and keeps the 50 characters in total', () => {
+      useOrganizationMode();
+      component.currentStep.set(1);
+      fixture.detectChanges();
+
+      expect(component.keyPrefix()).toBe('org.');
+      expect(component.keyInputMaxLength()).toBe(46);
+      component.paramKey.set('a'.repeat(46));
+      expect(component.keyError()).toBe('');
+      component.paramKey.set('a'.repeat(47));
+      expect(component.keyError()).toContain('50');
+      component.paramKey.set('');
+      expect(component.keyError()).toContain('obligatoria');
+    });
+
+    it('sends a free parameter as org.<key>, COURSE, with no owner microservice', () => {
+      useOrganizationMode();
+      component.paramKey.set('extra_quota');
+      component.name.set('Extra quota');
+      component.valueType.set('INTEGER');
+      component.defaultValue.set('3');
+
+      const payload = emitted();
+
+      expect(payload).toEqual({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        description: undefined,
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+        validation_rules: null,
+      });
+      expect(payload).not.toHaveProperty('owner_microservice');
+    });
+
+    it('classifies a free parameter as COURSE even when the screen classification is SYSTEM', () => {
+      fixture.componentRef.setInput('organizationMode', true);
+      fixture.componentRef.setInput('defaultClassification', 'SYSTEM');
+      fixture.componentRef.setInput('lockClassification', true);
+      fixture.detectChanges();
+      component.paramKey.set('extra_quota');
+      component.name.set('Extra quota');
+      component.defaultValue.set('3');
+
+      expect(emitted().parameter_type).toBe('COURSE');
+    });
+
+    it('pairs with a capability using its own key and the owner that declares it', () => {
+      useOrganizationMode();
+      component.ownerMicroservice.set('T10_ROADMAP');
+      fixture.componentRef.setInput('capabilities', [capabilityOf('t10.open')]);
+      fixture.detectChanges();
+      component.onCapabilityChange('t10.open');
+
+      const payload = emitted();
+
+      expect(payload.param_key).toBe('t10.open');
+      expect(payload.owner_microservice).toBe('T10_ROADMAP');
+      expect(payload.parameter_type).toBe('COURSE');
+    });
+
+    it('keeps sending the owner and the typed key outside organization mode', () => {
+      component.paramKey.set('t10.custom');
+      component.name.set('Custom');
+      component.defaultValue.set('3');
+
+      const payload = emitted();
+
+      expect(payload.param_key).toBe('t10.custom');
+      expect(payload.owner_microservice).toBe('T12_BACKOFFICE');
+    });
+  });
 });

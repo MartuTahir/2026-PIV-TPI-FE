@@ -60,6 +60,9 @@ export interface BackendStudentBadge {
   criterionValue?: number | null;
   nodeId?: string | null;
   awardedAt?: string | null;
+  /** Node and unit it was earned with, as they were named then; kept if the node is deleted. */
+  nodeName?: string | null;
+  unitName?: string | null;
 }
 
 export interface BackendStudentBadges {
