@@ -271,6 +271,36 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.entryConfirmation()).toEqual({ command, items: [] });
     });
 
+    it('opens nothing when the student leaves while an open attempt is being looked for', () => {
+      const looking = new Subject<boolean>();
+      hasOpenAttempt.mockReturnValue(looking);
+      service.open(command);
+
+      // The screen that asked is left before the answer arrives.
+      service.cancelEntry();
+      looking.next(true);
+      looking.complete();
+
+      httpTesting.expectNone(gateUrl);
+      expect(service.opening()).toBe(false);
+      expect(service.isLocked('n-1')).toBe(false);
+    });
+
+    it('asks nothing when the student leaves while the items are being read', () => {
+      const reading = new Subject<EntryItem[]>();
+      entryItems.mockReturnValue(reading);
+      service.open(command);
+
+      service.cancelEntry();
+      reading.next([shield]);
+      reading.complete();
+
+      expect(service.entryConfirmation()).toBeNull();
+      expect(service.isLocked('n-1')).toBe(false);
+      service.open(command);
+      expect(entryItems).toHaveBeenCalledTimes(2);
+    });
+
     it('asks even without items, and creates the attempt only once confirmed', () => {
       service.open(theoretical);
 

@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import {
   EMPTY,
   Observable,
+  Subscription,
   catchError,
   finalize,
   forkJoin,
@@ -188,6 +189,12 @@ export class ChallengeAttemptService {
   readonly opening = this._opening.asReadonly();
   /** True while the equipped items are read, before the attempt is asked for. */
   private readonly _checkingEntry = signal(false);
+  /**
+   * The read of the items and of an open attempt, while it is in flight. The screen that asked can
+   * be left before it answers: {@link cancelEntry} drops it then, so nothing opens behind the
+   * student's back.
+   */
+  private entryCheck: Subscription | undefined;
   private readonly _entryConfirmation = signal<EntryConfirmation | null>(null);
   /**
    * The attempt waiting for the student to confirm entering with its items; the screen that
@@ -272,11 +279,16 @@ export class ChallengeAttemptService {
       return;
     }
     this._checkingEntry.set(true);
-    forkJoin({
+    this.entryCheck = forkJoin({
       items: this.entryItems.forChallenge(command.courseId, command.nodeType),
       resuming: this.entryItems.hasOpenAttempt(command.courseId, command.challengeId),
     })
-      .pipe(finalize(() => this._checkingEntry.set(false)))
+      .pipe(
+        finalize(() => {
+          this._checkingEntry.set(false);
+          this.entryCheck = undefined;
+        }),
+      )
       .subscribe(({ items, resuming }) => {
         if (resuming) this.begin(command, studentId);
         else this._entryConfirmation.set({ command, items });
@@ -296,8 +308,13 @@ export class ChallengeAttemptService {
     this.begin(pending.command, studentId, pending.items ?? []);
   }
 
-  /** The student did not want to enter with the items: nothing is asked for and nothing reserved. */
+  /**
+   * The student did not want to enter with the items, or left the screen that asked: nothing is
+   * asked for and nothing reserved. A read still in flight is dropped too, so its answer neither
+   * opens an attempt nor shows the question on a screen that is gone.
+   */
   cancelEntry(): void {
+    this.entryCheck?.unsubscribe();
     this._entryConfirmation.set(null);
   }
 
