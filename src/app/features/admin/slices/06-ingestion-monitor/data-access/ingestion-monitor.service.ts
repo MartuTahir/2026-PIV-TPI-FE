@@ -5,6 +5,7 @@ import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 
 import { IngestedEvent, SourceIngestionStats } from './ingestion-event.model';
 import {
+  ALL_HISTORY_FROM,
   INGESTION_PAGE_SIZE,
   IngestedEventDetail,
   IngestionFailure,
@@ -12,6 +13,8 @@ import {
   IngestionHistoryFilters,
   IngestionOverview,
   IngestionPage,
+  IngestionSearch,
+  IngestionSort,
 } from './ingestion-monitor.model';
 
 /** Base path of the ingestion monitor endpoints. */
@@ -70,35 +73,45 @@ export class IngestionMonitorService {
 }
 
 /**
- * A query of a list: the window of the period, the zero-based page and the filters. `to` is sent so
- * the pages of one list read the same window.
+ * A query of a list: the window of the period, the zero-based page, its size and the filters. `to`
+ * is sent so the pages of one list read the same window.
  */
 export interface PagedQuery<F> {
   from: string;
   to: string;
   page: number;
+  /** Rows per page; the default when omitted. */
+  size?: number;
+  /** Column the list is sorted by; the newest row first when omitted. */
+  sort?: IngestionSort;
   filters: F;
 }
 
+type QueryParams = Record<string, string | number | boolean | readonly string[]>;
+
 /** Builds `GET /ingestion/overview`: the end of the period is the backend's now. */
 export function buildOverviewRequest(from: string): HttpResourceRequest {
-  return { url: `${BASE}/overview`, params: { from } };
+  return { url: `${BASE}/overview`, params: periodParams(from) };
 }
 
 /** Builds `GET /ingestion/failures`; an empty filter is not sent, so it means "any". */
 export function buildFailuresRequest(
   query: PagedQuery<IngestionFailureFilters>,
 ): HttpResourceRequest {
+  const search = query.filters.search;
   return {
     url: `${BASE}/failures`,
     params: withoutEmpty({
-      from: query.from,
+      ...periodParams(query.from),
       to: query.to,
       page: query.page,
-      size: INGESTION_PAGE_SIZE,
+      size: query.size ?? INGESTION_PAGE_SIZE,
       sourceTeam: query.filters.sourceTeam,
       status: query.filters.status,
       stage: query.filters.stage,
+      ...sortParams(query.sort),
+      ...searchParams(search),
+      searchReasons: search.text === '' ? [] : search.reasons,
     }),
   };
 }
@@ -110,17 +123,44 @@ export function buildHistoryRequest(
   return {
     url: `${BASE}/history`,
     params: withoutEmpty({
-      from: query.from,
+      ...periodParams(query.from),
       to: query.to,
       page: query.page,
-      size: INGESTION_PAGE_SIZE,
+      size: query.size ?? INGESTION_PAGE_SIZE,
       sourceTeam: query.filters.sourceTeam,
       eventType: query.filters.eventType,
-      order: query.filters.order,
+      ...sortParams(query.sort),
+      ...searchParams(query.filters.search),
     }),
   };
 }
 
-function withoutEmpty(params: Record<string, string | number>): Record<string, string | number> {
-  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== ''));
+// No sort is the backend's own: the newest row first.
+function sortParams(sort: IngestionSort | undefined): QueryParams {
+  return sort === undefined ? {} : { sort: sort.column, order: sort.direction };
+}
+
+// The whole history has no start: the backend reads it as `all=true`, without the 31-day limit.
+function periodParams(from: string): QueryParams {
+  return from === ALL_HISTORY_FROM ? { all: true } : { from };
+}
+
+// The resolved names only widen a text search, so they travel only with it.
+function searchParams(search: IngestionSearch): QueryParams {
+  if (search.text === '') {
+    return {};
+  }
+  return {
+    q: search.text,
+    searchSourceTeams: search.sourceTeams,
+    searchEventTypes: search.eventTypes,
+  };
+}
+
+function withoutEmpty(params: QueryParams): QueryParams {
+  return Object.fromEntries(
+    Object.entries(params).filter(([, value]) =>
+      Array.isArray(value) ? value.length > 0 : value !== '',
+    ),
+  );
 }
