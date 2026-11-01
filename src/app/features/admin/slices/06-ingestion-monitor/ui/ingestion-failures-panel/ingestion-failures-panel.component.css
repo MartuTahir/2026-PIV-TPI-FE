@@ -4,20 +4,33 @@
   gap: var(--space-3);
 }
 
+/* The toolbar of the users list: one wrapping row, the search widest, no card around it. */
 .toolbar {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-3);
-  align-items: end;
-  padding: var(--space-3) var(--space-4);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
 }
 
-@media (width >= 640px) {
-  .toolbar {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.toolbar-search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+.toolbar-filter {
+  flex: 0 1 12rem;
+  min-width: 10rem;
+}
+
+/* Always rendered, so the row does not shift when the clear button appears. */
+.toolbar-clear {
+  display: flex;
+  align-items: center;
+}
+
+/* Full width: the kit lays the summary left, the pages centred and the rows per page right. */
+.pager-row {
+  display: block;
 }
 
 .detail {

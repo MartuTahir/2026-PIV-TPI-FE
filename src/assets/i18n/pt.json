@@ -11733,6 +11733,7 @@
           "overviewError": "Não foi possível carregar o estado dos eventos. Tente novamente em alguns segundos.",
           "period": {
             "label": "Período",
+            "all": "Tudo",
             "1h": "Última hora",
             "24h": "Últimas 24 h",
             "7d": "Últimos 7 dias",
@@ -11760,6 +11761,8 @@
             "neverHint": "Nenhuma fonte enviou eventos ainda."
           },
           "sources": {
+            "noun": "fontes",
+            "navLabel": "Páginas de fontes",
             "title": "Fontes de eventos",
             "caption": "Estado de cada sistema que envia eventos ao Backoffice",
             "actions": "Ações",
@@ -11849,15 +11852,19 @@
             "status": "Estado",
             "stage": "Tipo de problema",
             "eventType": "Evento",
-            "order": "Ordem",
             "allSources": "Todas as fontes",
             "allStages": "Todos os problemas",
             "allTypes": "Todos os eventos",
             "statusOpen": "Não resolvidos",
             "statusRecovered": "Resolvidos",
             "statusAll": "Todos",
-            "newestFirst": "Mais recentes primeiro",
-            "oldestFirst": "Mais antigos primeiro"
+            "search": "Buscar",
+            "searchFailuresPlaceholder": "Fonte, evento ou motivo",
+            "searchHistoryPlaceholder": "Fonte ou evento",
+            "searchClear": "Limpar a busca",
+            "pageSize": "Linhas por página",
+            "noMatchesTitle": "Sem resultados",
+            "noMatches": "Nenhuma linha do período corresponde a «{{ text }}». Tente o nome de uma fonte, de um evento ou de um motivo."
           },
           "failures": {
             "filtersLabel": "Filtros de erros",
@@ -11921,6 +11928,12 @@
             "trace": "Histórico deste evento",
             "noFailures": "Chegou e foi guardado sem erros.",
             "traceFailed": "Falhou: {{ reason }}"
+          },
+          "views": {
+            "label": "Vistas do monitor",
+            "sources": "Fontes",
+            "failures": "Erros",
+            "history": "Eventos recebidos"
           }
         }
       },

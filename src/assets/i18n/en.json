@@ -11697,6 +11697,7 @@
           "overviewError": "Could not load the state of the events. Try again in a few seconds.",
           "period": {
             "label": "Period",
+            "all": "All time",
             "1h": "Last hour",
             "24h": "Last 24 h",
             "7d": "Last 7 days",
@@ -11724,6 +11725,8 @@
             "neverHint": "No source has sent events yet."
           },
           "sources": {
+            "noun": "sources",
+            "navLabel": "Source pages",
             "title": "Event sources",
             "caption": "State of each system that sends events to the Backoffice",
             "actions": "Actions",
@@ -11813,15 +11816,19 @@
             "status": "State",
             "stage": "Kind of problem",
             "eventType": "Event",
-            "order": "Order",
             "allSources": "All sources",
             "allStages": "All problems",
             "allTypes": "All events",
             "statusOpen": "Unresolved",
             "statusRecovered": "Resolved",
             "statusAll": "All",
-            "newestFirst": "Newest first",
-            "oldestFirst": "Oldest first"
+            "search": "Search",
+            "searchFailuresPlaceholder": "Source, event or reason",
+            "searchHistoryPlaceholder": "Source or event",
+            "searchClear": "Clear the search",
+            "pageSize": "Rows per page",
+            "noMatchesTitle": "No results",
+            "noMatches": "No row of the period matches “{{ text }}”. Try the name of a source, an event or a reason."
           },
           "failures": {
             "filtersLabel": "Error filters",
@@ -11885,6 +11892,12 @@
             "trace": "History of this event",
             "noFailures": "It arrived and was stored without errors.",
             "traceFailed": "Failed: {{ reason }}"
+          },
+          "views": {
+            "label": "Monitor views",
+            "sources": "Sources",
+            "failures": "Errors",
+            "history": "Received events"
           }
         }
       },
