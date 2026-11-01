@@ -1,7 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { GenericButtonStyle, GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericIcon,
+  GenericItemIcon,
+  GenericNavTabLink,
+  GenericNavTabs,
+  GenericTooltip,
+  type GenericNavTabItem,
+} from '@2026-p4-fe/ui';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -27,6 +35,8 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
 @Component({
   selector: 'app-course-market-header',
   imports: [
+    GenericNavTabLink,
+    GenericNavTabs,
     RouterLink,
     CourseSwitcherComponent,
     GenericButtonStyle,
@@ -86,17 +96,20 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
     </header>
     <h1 class="tpi-sr-only">{{ heading() }}</h1>
     <div class="navigation-row">
-      <nav class="tpi-tabs" [attr.aria-label]="'marketplace.misc.header.sectionsAria' | t">
-        @for (section of visibleSections(); track section.path) {
+      <generic-nav-tabs
+        [items]="navItems()"
+        [navLabel]="'marketplace.misc.header.sectionsAria' | t"
+      >
+        <ng-template genericNavTabLink let-item>
           <a
             class="tpi-tab"
-            [routerLink]="links()[section.path]"
-            [attr.aria-current]="currentSection() === section.path ? 'page' : null"
+            [routerLink]="item.href"
+            [attr.aria-current]="currentSection() === item.id ? 'page' : null"
           >
-            {{ section.label | t }}
+            {{ item.label }}
           </a>
-        }
-      </nav>
+        </ng-template>
+      </generic-nav-tabs>
       <div class="purchase-tracking"><ng-content /></div>
     </div>
   `,
@@ -132,6 +145,15 @@ export class CourseMarketHeaderComponent {
   readonly visibleSections = computed(() =>
     this.sections.filter(section => !['orders', 'inventory'].includes(section.path)),
   );
+  /** The sections in the language of the interface, as the kit tab bar reads them. */
+  protected readonly navItems = computed<GenericNavTabItem[]>(() => {
+    this.i18n.lang();
+    return this.visibleSections().map(section => ({
+      id: section.path,
+      label: this.i18n.t(section.label),
+      href: this.links()[section.path].join('/'),
+    }));
+  });
   readonly displayName = computed(() => {
     this.i18n.lang();
     const given = this.courseName();
@@ -188,8 +210,5 @@ export class CourseMarketHeaderComponent {
   protected changeCourse(id: string): void {
     const section = this.currentSection();
     void this.router.navigate(['/courses', id, 'market', ...(section ? [section] : [])]);
-  }
-  protected go(href: string | undefined): void {
-    if (href) void this.router.navigateByUrl(href);
   }
 }

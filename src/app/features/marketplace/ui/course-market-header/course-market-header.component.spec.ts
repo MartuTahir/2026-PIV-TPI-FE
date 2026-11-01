@@ -261,6 +261,18 @@ describe('CourseMarketHeaderComponent', () => {
   });
 
   describe('section tabs', () => {
+    it('uses the tab bar of the kit instead of a hand-made nav', async () => {
+      await render('Programación IV');
+
+      const bar = element().querySelector('generic-nav-tabs');
+
+      expect(bar?.querySelector('nav')?.getAttribute('aria-label')).toBe(
+        'Secciones del mercado del curso',
+      );
+      expect(bar?.querySelectorAll('a.tpi-tab').length).toBe(5);
+      expect(element().querySelector('nav.tpi-tabs:not(generic-nav-tabs nav)')).toBeNull();
+    });
+
     it('links every market section of the course inside a labelled nav', async () => {
       await render('Programación IV');
 
