@@ -20,6 +20,11 @@
   border-radius: var(--radius-card);
 }
 
+/* The search takes its own full row above the filters. */
+.toolbar-search {
+  grid-column: 1 / -1;
+}
+
 /* The actions share the height of a field, so the export button lines up with the inputs. */
 .toolbar-actions {
   display: flex;

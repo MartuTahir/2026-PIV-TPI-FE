@@ -12613,7 +12613,9 @@
             "account": "Affected account",
             "anyone": "All",
             "peoplePlaceholder": "Name, email or file number",
-            "noPeople": "No active account matches"
+            "noPeople": "No active account matches",
+            "searchLabel": "Search this page",
+            "searchPlaceholder": "Responsible, action, module or record"
           },
           "errors": {
             "invalidFilter": "One of the filters of the users and access history is not valid. Check the dates and the other filters, and search again.",

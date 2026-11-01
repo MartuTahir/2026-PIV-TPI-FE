@@ -12613,7 +12613,9 @@
             "account": "Cuenta afectada",
             "anyone": "Todas",
             "peoplePlaceholder": "Nombre, email o legajo",
-            "noPeople": "Ninguna cuenta activa coincide"
+            "noPeople": "Ninguna cuenta activa coincide",
+            "searchLabel": "Buscar en esta página",
+            "searchPlaceholder": "Responsable, acción, módulo o registro"
           },
           "errors": {
             "invalidFilter": "Algún filtro del historial de usuarios y accesos no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.",

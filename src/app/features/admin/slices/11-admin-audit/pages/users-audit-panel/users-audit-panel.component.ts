@@ -22,6 +22,7 @@ import {
   GenericComboboxOption,
   GenericInput,
   GenericPagination,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -56,8 +57,10 @@ import {
 import {
   UserAuditExportRow,
   toUserAuditExportRow,
+  userAuditActionLabel,
   userAuditActorLabel,
   userAuditKindLabel,
+  userAuditSubjectLabel,
 } from '../../data-access/users-audit.labels';
 import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { UsersAuditService } from '../../data-access/users-audit.service';
@@ -103,6 +106,7 @@ const PEOPLE_SEARCH_MIN_CHARS = 2;
     GenericCombobox,
     GenericInput,
     GenericPagination,
+    GenericSearchField,
     GenericSelect,
     GenericSkeleton,
     MultiSelectDropdownComponent,
@@ -264,6 +268,30 @@ export class UsersAuditPanelComponent {
   );
   readonly entries = computed(() => this.loadedPage()?.items ?? []);
   readonly total = computed(() => this.loadedPage()?.total ?? 0);
+
+  /**
+   * Text typed in the search box. users-service has no text search over its audit, so it narrows
+   * the rows of the page on screen only; a new session or page starts without it.
+   */
+  readonly search = linkedSignal({ source: this.scope, computation: () => '' });
+
+  /** The rows of the page whose texts (as the table shows them) contain the search. */
+  readonly visibleEntries = computed<UserAuditEntry[]>(() => {
+    const wanted = this.search().trim().toLocaleLowerCase();
+    if (wanted === '') {
+      return this.entries();
+    }
+    this.i18n.lang();
+    const naming = { names: this.names(), resolving: this.userLookup.pending() };
+    return this.entries().filter(entry =>
+      [
+        userAuditActorLabel(this.i18n, entry, naming),
+        userAuditActionLabel(this.i18n, entry),
+        userAuditKindLabel(this.i18n, entry.entityType),
+        userAuditSubjectLabel(this.i18n, entry),
+      ].some(text => text.toLocaleLowerCase().includes(wanted)),
+    );
+  });
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();

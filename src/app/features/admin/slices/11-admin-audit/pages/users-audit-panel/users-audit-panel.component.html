@@ -4,6 +4,14 @@
     role="search"
     [attr.aria-label]="'admin.backoffice.audit.users.filters.label' | t"
   >
+    <!-- Text over the rows of the page on screen: users-service has no text search of its own. -->
+    <generic-search-field
+      class="toolbar-search"
+      [label]="'admin.backoffice.audit.users.filters.searchLabel' | t"
+      [placeholder]="'admin.backoffice.audit.users.filters.searchPlaceholder' | t"
+      [value]="search()"
+      (valueChange)="search.set($event)"
+    />
     <!-- Several modules at once: users-service filters the whole log by any of them. -->
     <app-multi-select-dropdown
       [label]="'admin.backoffice.audit.users.filters.kind' | t"
@@ -119,7 +127,7 @@
         </generic-callout>
       }
       <app-users-audit-table
-        [entries]="entries()"
+        [entries]="visibleEntries()"
         [names]="names()"
         [resolving]="userLookup.pending()"
         (detailRequested)="showDetail($event)"
