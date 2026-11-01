@@ -14139,7 +14139,9 @@
         "countCol": "Number of courses",
         "totalEnrollments": "Total enrollments",
         "activeEnrollments": "Active enrollments",
-        "totalProfessors": "Total professors"
+        "totalProfessors": "Total professors",
+        "activeEnrollmentRate": "Active enrollment rate",
+        "avgEnrollmentsPerCourse": "Average students per course"
       },
       "userStatuses": {
         "ACTIVE": "Active",
@@ -14174,7 +14176,12 @@
         "error": "Could not load user metrics.",
         "activeLast24h": "Active in last 24h",
         "activeLast7d": "Active in last 7 days",
-        "twoFactorEnabledPct": "Users with 2FA enabled"
+        "twoFactorEnabledPct": "Users with 2FA enabled",
+        "activeLast30d": "Active last 30 days",
+        "studentsCount": "Total students",
+        "professorsCount": "Total professors",
+        "gestorsCount": "Total managers",
+        "adminsCount": "Total administrators"
       },
       "accounting": {
         "title": "Economy Metrics",
@@ -14190,7 +14197,10 @@
         "coinsSpent": "Coins spent",
         "cohortsWithAccounts": "Cohorts with active accounts",
         "studentsWithoutLives": "Students without lives",
-        "error": "Could not load economy metrics."
+        "error": "Could not load economy metrics.",
+        "coinsReserved": "Reserved coins",
+        "avgCoinsPerStudent": "Average coins per student",
+        "livesLost": "Total lost lives"
       },
       "filters": {
         "label": "Date filter",
@@ -14242,7 +14252,10 @@
         "grossRevenue": "Gross revenue",
         "activeOffers": "Active offers",
         "orderStatusChart": "Order distribution by status",
-        "error": "Failed to load market metrics."
+        "error": "Failed to load market metrics.",
+        "confirmedOrders": "Confirmed orders",
+        "failedOrders": "Failed orders",
+        "orderSuccessRate": "Order success rate"
       },
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmed",

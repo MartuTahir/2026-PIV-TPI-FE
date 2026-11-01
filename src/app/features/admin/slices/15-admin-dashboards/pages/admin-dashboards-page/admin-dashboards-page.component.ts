@@ -329,6 +329,50 @@ export class AdminDashboardsPageComponent {
     }));
   });
 
+  readonly activeEnrollmentRate = computed<number | null>(() => {
+    const total = this.courseMetrics().totalEnrollments;
+    if (!total || total <= 0) return null;
+    const active = this.courseMetrics().activeEnrollments;
+    return Math.round((active / total) * 100);
+  });
+
+  readonly avgEnrollmentsPerCourse = computed<number | null>(() => {
+    const courses = this.courseMetrics().activeCourses || this.courseMetrics().totalCourses;
+    if (!courses || courses <= 0) return null;
+    const total = this.courseMetrics().totalEnrollments;
+    return Math.round((total / courses) * 10) / 10;
+  });
+
+  readonly studentsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'STUDENT');
+    return item ? item.value : 0;
+  });
+
+  readonly professorsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(
+      r => r.label.toUpperCase() === 'PROFESSOR',
+    );
+    return item ? item.value : 0;
+  });
+
+  readonly gestorsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'GESTOR');
+    return item ? item.value : 0;
+  });
+
+  readonly adminsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'ADMIN');
+    return item ? item.value : 0;
+  });
+
+  readonly orderSuccessRate = computed<number | null>(() => {
+    const confirmed = this.marketMetrics().confirmedOrders;
+    const failed = this.marketMetrics().failedOrders;
+    const total = confirmed + failed;
+    if (total <= 0) return null;
+    return Math.round((confirmed / total) * 100);
+  });
+
   readonly accountingChartPoints = computed<GenericChartPoint[]>(() =>
     this.accountingMetrics().courseBalances.map(item => ({
       label: item.courseName ?? item.courseId,

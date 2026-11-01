@@ -509,7 +509,7 @@ describe('AdminDashboardsPageComponent', () => {
       const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
         el.textContent?.trim(),
       );
-      expect(values).toEqual(['0', '0', '0', '0', '0', '0']);
+      expect(values).toEqual(['0', '0', '0', '0', '0', '0', '0', '0', '0']);
       expect(host().querySelector('[data-testid="accounting-error"]')).toBeNull();
       expect(host().querySelector('.kpi-value-unavailable')).toBeNull();
     });
@@ -524,9 +524,19 @@ describe('AdminDashboardsPageComponent', () => {
       const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
         el.textContent?.trim(),
       );
-      // total coins, total lives, earned, spent, cohorts, students without lives
-      expect(values).toEqual([unavailable, unavailable, '40', unavailable, '2', unavailable]);
-      expect(host().querySelectorAll('.kpi-value-unavailable').length).toBe(4);
+      // total coins, coins earned, coins spent, coins reserved, avg coins, total lives, lives lost, cohorts, students without lives
+      expect(values).toEqual([
+        unavailable,
+        '40',
+        unavailable,
+        unavailable,
+        unavailable,
+        unavailable,
+        unavailable,
+        '2',
+        unavailable,
+      ]);
+      expect(host().querySelectorAll('.kpi-value-unavailable').length).toBe(7);
     });
   });
 
@@ -553,8 +563,19 @@ describe('AdminDashboardsPageComponent', () => {
       const values = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
       ).map(el => el.textContent?.trim());
-      // total users, active users, active 24h, active 7d, two-factor
-      expect(values).toEqual(['17', '8', unavailable, unavailable, unavailable]);
+      // total users, active users, active 30d, active 7d, active 24h, students, professors, gestors, admins, two-factor
+      expect(values).toEqual([
+        '17',
+        '8',
+        unavailable,
+        unavailable,
+        unavailable,
+        '7',
+        '0',
+        '0',
+        '0',
+        unavailable,
+      ]);
     });
 
     it('aReportedTwoFactorPercentage_keepsItsUnit', () => {
