@@ -196,6 +196,8 @@ export class ChallengeAttemptService {
    */
   private entryCheck: Subscription | undefined;
   private readonly _entryConfirmation = signal<EntryConfirmation | null>(null);
+  /** Entry being checked or asked about, so only the screen that asked can drop it. */
+  private entryCommand: OpenAttemptCommand | undefined;
   /**
    * The attempt waiting for the student to confirm entering with its items; the screen that
    * opened it shows the question and answers with {@link confirmEntry} or {@link cancelEntry}.
@@ -214,7 +216,9 @@ export class ChallengeAttemptService {
   /** Node and student of the round-trip in flight, mirrored from `pending` for the controls. */
   private readonly pendingTarget = signal<{ nodeId: string; studentId: string } | null>(null);
   /** What was sent to the Motor, so a retry repeats exactly that and skips the gate. */
-  private request: { challengeId: string; payload: StartAttemptRequest } | undefined;
+  private request:
+    | { challengeId: string; payload: StartAttemptRequest; entryItems: readonly EntryItem[] }
+    | undefined;
   /**
    * The round-trip in flight and the screen it belongs to, so a student who comes back and clicks
    * again re-attaches to it instead of losing the click (and without a second Motor creation).
@@ -279,8 +283,13 @@ export class ChallengeAttemptService {
       return;
     }
     this._checkingEntry.set(true);
+    this.entryCommand = command;
     this.entryCheck = forkJoin({
-      items: this.entryItems.forChallenge(command.courseId, command.nodeType),
+      items: this.entryItems.forChallenge(
+        command.courseId,
+        command.nodeType,
+        command.isExam === true,
+      ),
       resuming: this.entryItems.hasOpenAttempt(command.courseId, command.challengeId),
     })
       .pipe(
@@ -290,8 +299,10 @@ export class ChallengeAttemptService {
         }),
       )
       .subscribe(({ items, resuming }) => {
-        if (resuming) this.begin(command, studentId);
-        else this._entryConfirmation.set({ command, items });
+        if (resuming) {
+          this.entryCommand = undefined;
+          this.begin(command, studentId);
+        } else this._entryConfirmation.set({ command, items });
       });
   }
 
@@ -300,6 +311,7 @@ export class ChallengeAttemptService {
     const pending = this._entryConfirmation();
     if (!pending) return;
     this._entryConfirmation.set(null);
+    this.entryCommand = undefined;
     const studentId = this.auth.currentUser()?.id;
     if (!studentId) {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
@@ -312,9 +324,13 @@ export class ChallengeAttemptService {
    * The student did not want to enter with the items, or left the screen that asked: nothing is
    * asked for and nothing reserved. A read still in flight is dropped too, so its answer neither
    * opens an attempt nor shows the question on a screen that is gone.
+   * @param command when given, only that entry is dropped: a screen that goes away does not cancel
+   *   the question another screen asked
    */
-  cancelEntry(): void {
+  cancelEntry(command?: OpenAttemptCommand): void {
+    if (command && command !== this.entryCommand) return;
     this.entryCheck?.unsubscribe();
+    this.entryCommand = undefined;
     this._entryConfirmation.set(null);
   }
 
@@ -327,6 +343,7 @@ export class ChallengeAttemptService {
     studentId: string,
     entryItems: readonly EntryItem[] = [],
   ): void {
+    command.entering?.();
     this._opening.set(true);
     this._detached.set(false);
     this.request = undefined;
@@ -357,14 +374,26 @@ export class ChallengeAttemptService {
               eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
           };
           if (practical) this.followChallenge(command, challengeId);
-          this.request = { challengeId, payload };
-          return this.startAttempt(challengeId, payload).pipe(
-            tap(attempt => this.keepEntryItems(attempt, command.courseId, entryItems)),
-          );
+          this.request = { challengeId, payload, entryItems };
+          return this.createAttempt(this.request, command.courseId);
         }),
       ),
       command,
       studentId,
+    );
+  }
+
+  /** Asks the Motor for the attempt and keeps the items it entered with for its screen. */
+  private createAttempt(
+    request: {
+      challengeId: string;
+      payload: StartAttemptRequest;
+      entryItems: readonly EntryItem[];
+    },
+    courseId: string,
+  ): Observable<StartAttemptResponse> {
+    return this.startAttempt(request.challengeId, request.payload).pipe(
+      tap(attempt => this.keepEntryItems(attempt, courseId, request.entryItems)),
     );
   }
 
@@ -493,7 +522,8 @@ export class ChallengeAttemptService {
         this._opening.set(true);
         this.setPending({ command, studentId, challengeId: request.challengeId });
         this.handoff.resume();
-        this.run(this.startAttempt(request.challengeId, request.payload), command, studentId);
+        // The retry creates the attempt the student already agreed to enter with those items.
+        this.run(this.createAttempt(request, command.courseId), command, studentId);
       },
       leave: () => {
         this._detached.set(true);

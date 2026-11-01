@@ -130,7 +130,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       service.open(command);
 
-      expect(entryItems).toHaveBeenCalledWith('c-1', 'practical-challenge');
+      expect(entryItems).toHaveBeenCalledWith('c-1', 'practical-challenge', false);
       expect(service.entryConfirmation()).toEqual({ command, items: [shield] });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
@@ -241,6 +241,38 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       expect(service.entryConfirmation()).toEqual({ command: theoretical, items: null });
       expect(service.entryConfirmationItems()).toBeNull();
+    });
+
+    it('names only the items an exam takes', () => {
+      service.open({ ...command, isExam: true });
+
+      expect(entryItems).toHaveBeenCalledWith('c-1', 'practical-challenge', true);
+    });
+
+    it('runs what the screen records for the attempt only once the student enters', () => {
+      const entering = vi.fn();
+      entryItems.mockReturnValue(of([shield]));
+
+      service.open({ ...theoretical, entering });
+      service.cancelEntry();
+      expect(entering).not.toHaveBeenCalled();
+
+      service.open({ ...theoretical, entering });
+      service.confirmEntry();
+      expect(entering).toHaveBeenCalledTimes(1);
+      httpTesting.expectOne(gateUrl);
+    });
+
+    it('drops only the question of the screen that leaves', () => {
+      entryItems.mockReturnValue(of([shield]));
+      const asked = { ...theoretical };
+      service.open(asked);
+
+      service.cancelEntry({ ...theoretical });
+      expect(service.entryConfirmation()?.command).toBe(asked);
+
+      service.cancelEntry(asked);
+      expect(service.entryConfirmation()).toBeNull();
     });
 
     it('asks for nothing when the student cancels, and a new click asks again', () => {
@@ -978,6 +1010,35 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         ['/challenges/practical/attempts', 'att-2'],
         expect.objectContaining({ replaceUrl: true }),
       );
+    });
+
+    it('keeps the items the student entered with when the Motor call is retried', () => {
+      entryItems.mockReturnValue(
+        of([
+          {
+            itemInstanceId: 'inst-1',
+            itemName: 'Escudo',
+            itemEffect: 'ABSORB_FAILURE',
+            art: { kind: 'shield', tier: 1 },
+          },
+        ]),
+      );
+      openConfirmed(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(null, { status: 503, statusText: 'Unavailable' });
+
+      handoff.retry();
+      httpTesting.expectOne(intentos).flush({
+        attempt_id: 'att-2',
+        challenge_id: 'chal-1',
+        status: 'IN_PROGRESS',
+        reserved_items: [{ item_instance_id: 'inst-1', item_effect: 'ABSORB_FAILURE' }],
+      });
+
+      expect(readAttemptItems('att-2')?.items).toEqual([
+        { id: 'inst-1', name: 'Escudo', art: { kind: 'shield', tier: 1 } },
+      ]);
+      sessionStorage.clear();
     });
 
     it('explains on the preparing screen that the Git account is missing', () => {

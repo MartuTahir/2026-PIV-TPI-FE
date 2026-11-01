@@ -2108,29 +2108,32 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Opens the Motor attempt, resolving the real modality of an exam from its challenge. */
   private startChallengeAttempt(t: ModulePlaced, activity: Activity): void {
+    const courseId = this.aid();
+    const unitId = this.activeUnitId();
     const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
-    this.countedAttempts.update(current => {
-      const next = new Map(current);
-      next.delete(t.moduleId);
-      return next;
-    });
-    this.countedAttemptReads.delete(t.moduleId);
-    const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
+    const lives = this.store.progress()?.currentLives ?? null;
+    // Recorded only once the student really enters, not when they decline the entry question.
+    const entering = (): void => {
+      if (pose) saveReturnPosition(courseId, unitId, pose);
+      this.countedAttempts.update(current => {
+        const next = new Map(current);
+        next.delete(t.moduleId);
+        return next;
+      });
+      this.countedAttemptReads.delete(t.moduleId);
       // Until the student comes back we do not know the lives; this is the one that may be spent.
-      this.livesNotice.markAttemptOpened(
-        this.aid(),
-        this.activeUnitId(),
-        this.store.progress()?.currentLives ?? null,
-      );
+      this.livesNotice.markAttemptOpened(courseId, unitId, lives);
+    };
+    const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
       this.challengeAttempts.open({
-        courseId: this.aid(),
+        courseId,
         nodeId: t.moduleId,
         challengeId: activity.challengeId!,
         nodeType,
-        sectionId: this.activeUnitId(),
+        sectionId: unitId,
         livesPolicy: activity.livesPolicy,
         ...(activity.type === 'boss' ? { isExam: true } : {}),
+        entering,
       });
     };
     if (activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge') {

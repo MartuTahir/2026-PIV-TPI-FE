@@ -50,12 +50,17 @@ export class ChallengeEntryItemsService {
    * told they enter without items when the Motor may still reserve some.
    * @param courseId course-cohort the attempt belongs to
    * @param nodeType type of the challenge node
+   * @param exam whether the node is an exam, where the exercises-only row does not go in
    */
-  forChallenge(courseId: string, nodeType: AttemptNodeType): Observable<EntryItem[] | null> {
+  forChallenge(
+    courseId: string,
+    nodeType: AttemptNodeType,
+    exam = false,
+  ): Observable<EntryItem[] | null> {
     const content = nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
     return this.accounting.getMyItems(courseId).pipe(
       timeout({ first: ENTRY_ITEMS_TIMEOUT_MS }),
-      map(inventory => unitsForChallenge(inventory.items ?? [], content).map(toEntryItem)),
+      map(inventory => unitsForChallenge(inventory.items ?? [], content, exam).map(toEntryItem)),
       catchError(() => of(null)),
     );
   }

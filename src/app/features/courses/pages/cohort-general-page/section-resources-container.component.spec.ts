@@ -1,6 +1,6 @@
 import { HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { computed, signal } from '@angular/core';
+import { type WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -17,6 +17,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import {
   ChallengeAttemptService,
   type EntryConfirmation,
@@ -91,7 +92,10 @@ describe('SectionResourcesContainerComponent', () => {
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   // Like the service, answering clears the question.
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
-  const cancelEntry = vi.fn(() => entryConfirmation.set(null));
+  // Like the service, a screen drops only the question it asked.
+  const cancelEntry = vi.fn((command?: OpenAttemptCommand) => {
+    if (!command || entryConfirmation()?.command === command) entryConfirmation.set(null);
+  });
 
   beforeEach(async () => {
     service = new CourseContentServiceStub();
@@ -147,15 +151,21 @@ describe('SectionResourcesContainerComponent', () => {
     const dialog = (): HTMLElement | null =>
       document.querySelector<HTMLElement>('[role="alertdialog"]');
 
-    function ask(): void {
+    const asked: OpenAttemptCommand = {
+      courseId: 'cohort-1',
+      nodeId: 'n-1',
+      challengeId: 'chal-1',
+      nodeType: 'practical-challenge',
+      livesPolicy: undefined,
+    };
+
+    /** The question this card asked, as after the student's click on one of its challenges. */
+    function ask(command = asked): void {
+      (
+        fixture.componentInstance as unknown as { askedEntry: WritableSignal<OpenAttemptCommand> }
+      ).askedEntry.set(command);
       entryConfirmation.set({
-        command: {
-          courseId: 'cohort-1',
-          nodeId: 'n-1',
-          challengeId: 'chal-1',
-          nodeType: 'practical-challenge',
-          livesPolicy: undefined,
-        },
+        command,
         items: [
           {
             itemInstanceId: 'a',
@@ -230,7 +240,19 @@ describe('SectionResourcesContainerComponent', () => {
     it('drops an unanswered question when the screen goes', () => {
       ask();
       fixture.destroy();
-      expect(cancelEntry).toHaveBeenCalled();
+      expect(cancelEntry).toHaveBeenCalledWith(asked);
+    });
+
+    it('leaves the question of another section card alone', () => {
+      ask();
+      // Another card asked: this one neither shows its question nor drops it when it goes.
+      entryConfirmation.update(pending => pending && { ...pending, command: { ...asked } });
+      fixture.detectChanges();
+
+      expect(dialog()).toBeNull();
+      fixture.destroy();
+      expect(cancelEntry).toHaveBeenCalledWith(asked);
+      expect(entryConfirmation()).not.toBeNull();
     });
   });
 
@@ -541,6 +563,21 @@ describe('SectionResourcesContainerComponent', () => {
       expect(chip?.getAttribute('aria-label')).toContain('Completado');
     });
 
+    /** The challenge was opened, with what the card records once the student enters. */
+    function expectOpened(attempts: ChallengeAttemptService): void {
+      const [[opened]] = vi.mocked(attempts.open).mock.calls;
+      const { entering, ...command } = opened;
+      expect(command).toEqual({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+      expect(entering).toBeTypeOf('function');
+    }
+
     it('shows a completed challenge as text, and requires an explicit repeat action', () => {
       prepareNode(true);
       const host = fixture.nativeElement as HTMLElement;
@@ -560,14 +597,7 @@ describe('SectionResourcesContainerComponent', () => {
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Repetir'))
         ?.click();
-      expect(attempts.open).toHaveBeenCalledWith({
-        courseId: 'cohort-1',
-        nodeId: passedNode.id,
-        challengeId: passedNode.challengeId,
-        nodeType: passedNode.type,
-        sectionId: 'unit-1',
-        livesPolicy: undefined,
-      });
+      expectOpened(attempts);
     });
 
     it('keeps opening an incomplete challenge from its title', () => {
@@ -579,14 +609,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       titleButton?.click();
 
-      expect(attempts.open).toHaveBeenCalledWith({
-        courseId: 'cohort-1',
-        nodeId: passedNode.id,
-        challengeId: passedNode.challengeId,
-        nodeType: passedNode.type,
-        sectionId: 'unit-1',
-        livesPolicy: undefined,
-      });
+      expectOpened(attempts);
     });
   });
 

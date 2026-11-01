@@ -2961,7 +2961,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`)).toBeNull();
     });
 
-    it('saves character pose to sessionStorage before opening a real challenge', async () => {
+    it('saves character pose to sessionStorage once the student enters a real challenge', async () => {
       const mockWorld = worldStub();
       mockWorld['characterPose'].mockReturnValue({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
 
@@ -3006,13 +3006,17 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       fixture.detectChanges();
 
       const attempts = TestBed.inject(ChallengeAttemptService);
-      vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
+      const open = vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
 
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a2')!;
 
       comp.openChallenge(tower);
+      const key = `educa_return_pos:${COURSE_SEED_ID}:u1`;
+      // Asking is not entering: a declined entry question leaves no way back behind.
+      expect(sessionStorage.getItem(key)).toBeNull();
 
-      const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
+      open.mock.calls[0][0].entering?.();
+      const raw = sessionStorage.getItem(key);
       expect(raw).not.toBeNull();
       expect(JSON.parse(raw!)).toEqual({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
     });
