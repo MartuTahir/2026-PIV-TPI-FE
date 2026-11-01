@@ -253,7 +253,7 @@ export class LaunchCalibrationPageComponent {
     return this.knownGroups()
       .slice(start, start + PAGE_SIZE)
       .map(group => {
-        const run = group.runs[0];
+        const run = this.groupRun(group);
         return {
           id: group.id,
           date: this.date(group.created_at ?? run?.created_at),
@@ -261,17 +261,20 @@ export class LaunchCalibrationPageComponent {
           status: this.groupStatus(group, activeId),
           difference:
             run?.mae_final === undefined
-              ? '?'
+              ? '—'
               : this.i18n.t(
-                  `calibrationFlow.history.points.${run.mae_final === 1 ? 'one' : 'many'}`,
-                  {
-                    count: this.number(run.mae_final),
-                  },
+                  `calibrationFlow.history.points.${this.number(run.mae_final) === '1' ? 'one' : 'many'}`,
+                  { count: this.number(run.mae_final) },
                 ),
           detail: '',
         };
       });
   });
+
+  /** The run that speaks for a group: the one that passed, else the first. */
+  private groupRun(group: StabilityGroup): HistoryRun | undefined {
+    return group.runs.find(run => run.state === 'PASSED') ?? group.runs[0];
+  }
 
   private groupStatus(group: StabilityGroup, activeId: string | null): RunStatus {
     if (group.runs.some(run => run.id === activeId)) return 'active';
@@ -300,7 +303,8 @@ export class LaunchCalibrationPageComponent {
   );
   private readonly selected = computed<HistoryRun | null>(() => {
     const group = this.selectedGroup();
-    return group?.runs.find(run => run.id === this.selectedId()) ?? group?.runs[0] ?? null;
+    if (!group) return null;
+    return group.runs.find(run => run.id === this.selectedId()) ?? this.groupRun(group) ?? null;
   });
   readonly runNotFound = computed(
     () =>

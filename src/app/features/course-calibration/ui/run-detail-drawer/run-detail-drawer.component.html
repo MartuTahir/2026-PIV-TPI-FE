@@ -21,9 +21,9 @@
 
       @if (run.runs?.length) {
         <ol>
-          @for (item of run.runs; track item.id; let index = $index) {
+          @for (item of run.runs; track item.id; let index = $index, total = $count) {
             <li>
-              {{ 'courses.calibration.run.label' | t: { n: index + 1, total: run.runs!.length } }}
+              {{ 'courses.calibration.run.label' | t: { n: index + 1, total } }}
               <generic-badge size="sm" [tone]="tone[item.status]">
                 {{ 'calibrationFlow.history.status.' + item.status | t }}
               </generic-badge>

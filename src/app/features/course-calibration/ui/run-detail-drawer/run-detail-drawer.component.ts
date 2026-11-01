@@ -106,12 +106,14 @@ export class RunDetailDrawerComponent {
     this.i18n.lang();
     const detail = this.detail();
     if (!detail) return [];
-    const points = (value: number) =>
-      this.i18n.t(`calibrationFlow.history.points.${value === 1 ? 'one' : 'many'}`, {
-        count: new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 1 }).format(
-          value,
-        ),
+    const points = (value: number) => {
+      const count = new Intl.NumberFormat(this.i18n.locale(), {
+        maximumFractionDigits: 1,
+      }).format(value);
+      return this.i18n.t(`calibrationFlow.history.points.${count === '1' ? 'one' : 'many'}`, {
+        count,
       });
+    };
     return [
       {
         label: this.i18n.t('calibrationFlow.history.difference'),

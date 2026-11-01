@@ -23,7 +23,7 @@ const running = {
   id: 'p9',
   rubricName: 'TP2',
   caseCount: 3,
-  userPrompt: 'ArmÃ¡',
+  userPrompt: 'Armá',
   criteria,
   templateId: '',
   startedAt: 1,
@@ -47,7 +47,7 @@ describe('PlatformAiRequest', () => {
     lock = { blocked: false, attempts_used: 0 };
     api = {
       previewPrompt: vi.fn(() =>
-        of({ user_prompt: 'ArmÃ¡ una rÃºbrica', template_version: 'v1', case_count: 3 }),
+        of({ user_prompt: 'Armá una rúbrica', template_version: 'v1', case_count: 3 }),
       ),
       lock: vi.fn(() => of(lock)),
       requestPreflight: vi.fn(() => of(job('QUEUED'))),
@@ -87,7 +87,7 @@ describe('PlatformAiRequest', () => {
     lock = { blocked: false, attempts_used: 2 };
     request.open(input);
     expect(request.phase()).toBe('edit');
-    expect(request.prompt()).toBe('ArmÃ¡ una rÃºbrica');
+    expect(request.prompt()).toBe('Armá una rúbrica');
     expect(request.attemptsUsed()).toBe(2);
   });
 
@@ -104,11 +104,11 @@ describe('PlatformAiRequest', () => {
 
   it('checks the prompt, asks for the proposal and keeps it, leaving nothing to resume', async () => {
     request.open(input);
-    request.setPrompt('  ArmÃ¡ una rÃºbrica de listas  ');
+    request.setPrompt('  Armá una rúbrica de listas  ');
     request.send();
     await vi.runAllTimersAsync();
     expect(api['requestPreflight'].mock.calls[0][1]).toEqual({
-      user_prompt: 'ArmÃ¡ una rÃºbrica de listas',
+      user_prompt: 'Armá una rúbrica de listas',
       dimensions: [{ key: 'claridad', ...criteria[0] }],
       case_count: 3,
     });
@@ -316,7 +316,7 @@ describe('PlatformAiRequest', () => {
         id: 'p9',
         rubricName: 'TP2',
         caseCount: 3,
-        userPrompt: 'ArmÃ¡',
+        userPrompt: 'Armá',
         criteria,
         templateId: '',
         startedAt: 1,

@@ -229,6 +229,18 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.rows()).toHaveLength(5);
   });
 
+  it('speaks for a group with its passed run, in singular when it rounds to 1', () => {
+    create();
+    const group = history(['a']).items[0];
+    group.runs.push({ ...group.runs[0], id: 'b', state: 'PASSED', mae_final: 1.04 });
+    historyResource.value.set({ items: [group] });
+    fixture.detectChanges();
+    expect(page.rows()[0]['difference']).toContain('punto');
+    expect(page.rows()[0]['difference']).not.toContain('puntos');
+    page.openRun(group.id);
+    expect(page.detail()?.id).toBe('b');
+  });
+
   it('keeps polling a running group after a failed refresh', async () => {
     create();
     historyResource.value.set({ items: [{ ...history(['r1']).items[0], state: 'RUNNING' }] });
