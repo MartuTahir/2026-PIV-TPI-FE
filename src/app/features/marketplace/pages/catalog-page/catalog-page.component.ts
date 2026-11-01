@@ -22,6 +22,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 
 import {
   GenericButton,
@@ -306,16 +307,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
         <app-course-closed-notice audience="student" />
       }
 
-      @if (actionEnrollmentNotice(); as notice) {
-        <app-course-enrollment-notice
-          [status]="notice.status"
-          [title]="notice.title"
-          [message]="notice.message"
-          [detail]="notice.detail"
-          (retry)="clearActionError()"
-        />
-      }
-
       @if (!courseId()) {
         <!-- Unreachable through routing (the vitrina is always course/:courseId); kept as a safe fallback. -->
         <generic-empty-state
@@ -545,6 +536,7 @@ export class CatalogPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
+  private readonly walletFlight = inject(WalletFlightService);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -728,15 +720,6 @@ export class CatalogPageComponent {
     return parseEnrollmentError(this.i18n, this.catalog.error());
   });
 
-  /** Captured action error during interactions or purchase flows. */
-  readonly actionError = perCourseState<unknown>(this.courseId, null);
-
-  /** Parsed enrollment notice when an explicit user action fails due to enrollment checks. */
-  readonly actionEnrollmentNotice = computed(() => {
-    this.i18n.lang();
-    return parseEnrollmentError(this.i18n, this.actionError());
-  });
-
   /** Account state (lives and limits) of this course from Accounting. */
   readonly accountState = computed(() => this.header.accountOf(this.courseId()));
 
@@ -762,8 +745,8 @@ export class CatalogPageComponent {
   private successTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Purchase flow, reset when the course changes. Its failures are shown inside the
-   * offer modal, where the student confirmed, and are not routed to `actionError`:
-   * the page-level notice would sit behind the modal and repeat the same alert.
+   * offer modal, where the student confirmed: a page-level notice would sit behind the
+   * modal and repeat the same alert.
    */
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
@@ -957,10 +940,6 @@ export class CatalogPageComponent {
       });
   }
 
-  clearActionError(): void {
-    this.actionError.set(null);
-  }
-
   onCancelOrder(orderId: string | number): void {
     if (this.isCancellingOrder()) return;
     const requestCourseId = this.courseId();
@@ -1034,6 +1013,11 @@ export class CatalogPageComponent {
 
   private endPurchaseSuccess(): void {
     this.clearSuccessTimer();
+    // Once the success step is gone, so the credited item leaves from where the modal was.
+    const offer = this.selectedOffer();
+    if (this.purchaseSuccess() && offer) {
+      this.walletFlight.fly(toShopOffer(this.i18n, offer, null).view);
+    }
     this.purchaseSuccess.set(null);
   }
 

@@ -18,6 +18,7 @@ import { GenericCallout, GenericConfirmModal, GenericPageLoading } from '@2026-p
 
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -320,6 +321,14 @@ export class PostEditorPageComponent {
   );
 
   constructor() {
+    // The route title ends the trail; Comunidad goes in front of it. The feed drawer hosts the
+    // editor on the feed itself, where Comunidad already is the last crumb.
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohortId = this.cohortId();
+      return this.embedded() || !cohortId
+        ? []
+        : [{ label: this.i18n.t('community.title'), path: `/courses/${cohortId}/community` }];
+    }, 'before');
     toObservable(this.tagPrefix)
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(prefix => this.debouncedPrefix.set(prefix));

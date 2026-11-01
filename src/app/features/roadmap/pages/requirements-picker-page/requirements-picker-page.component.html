@@ -163,7 +163,7 @@
                         class="content-lock"
                         [attr.title]="'requirementsPicker.card.requires' | t: { n: node.requires }"
                       >
-                        🔒 {{ node.requires }}
+                        {{ node.requires }}
                       </span>
                     }
                   </li>
@@ -251,7 +251,6 @@
         }
 
         <div class="summary" [class.is-locked]="summary().locked" aria-live="polite">
-          <span class="summary-icon" aria-hidden="true">{{ summary().locked ? '🔒' : '🔓' }}</span>
           <span class="summary-text">
             <span class="summary-title">{{ summary().title }}</span>
             @if (summary().detail) {
@@ -287,7 +286,7 @@
                   [ariaDescribedBy]="'requirements-combine-hint'"
                   (click)="openCombine()"
                 >
-                  ⚙ {{ 'requirementsPicker.combine.title' | t }}
+                  {{ 'requirementsPicker.combine.title' | t }}
                 </generic-button>
               </generic-tooltip>
               <span id="requirements-combine-hint" class="visually-hidden">

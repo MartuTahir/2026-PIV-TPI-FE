@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { ResourceRef, signal } from '@angular/core';
+import { ResourceRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -225,6 +225,8 @@ describe('CourseListPageComponent', () => {
   let accountingService: AccountingServiceStub;
   let router: Router;
   let permissions: { can: ReturnType<typeof vi.fn> };
+  /** Whether the signed-in person holds the subjects permission, read like the real snapshot. */
+  let subjectsPermission: WritableSignal<boolean>;
 
   const toastMessages = (): string[] =>
     TestBed.inject(ToastService)
@@ -235,7 +237,10 @@ describe('CourseListPageComponent', () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
     accountingService = new AccountingServiceStub();
-    permissions = { can: vi.fn(() => false) };
+    subjectsPermission = signal(true);
+    permissions = {
+      can: vi.fn((capability: string) => capability === 'createSubject' && subjectsPermission()),
+    };
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
@@ -316,6 +321,7 @@ describe('CourseListPageComponent', () => {
     });
 
     it('lets a professor create a subject only from inside the cohort form', () => {
+      subjectsPermission.set(false);
       authService.currentUser.set({
         id: 'user-regular',
         email: 'prof@utn.edu.ar',
@@ -345,7 +351,7 @@ describe('CourseListPageComponent', () => {
       expect(component.newCourseBaseId()).toBe('course-1');
     });
 
-    it('renders "Crear materia" button when user is a gestor', () => {
+    it('renders "Crear materia" to a gestor with the subjects permission', () => {
       expect(component.isGestor()).toBe(true);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
@@ -354,7 +360,35 @@ describe('CourseListPageComponent', () => {
       expect(createBtn).toBeTruthy();
     });
 
+    it('links whoever may write subjects to the subjects screen', () => {
+      // The permission is read once when the page is built: grant it before building a new one.
+      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      fixture = TestBed.createComponent(CourseListPageComponent);
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+
+      const link = compiled.querySelector<HTMLAnchorElement>('.page-header a[genericButton]');
+      expect(link?.textContent?.trim()).toBe('Materias');
+      expect(link?.getAttribute('href')).toBe('/subjects');
+    });
+
+    it('keeps "Crear materia" and "Materias" away from a gestor without the subjects permission', () => {
+      subjectsPermission.set(false);
+      fixture.detectChanges();
+
+      expect(component.isGestor()).toBe(true);
+      expect(component.canCreateSubject()).toBe(false);
+      expect(compiled.querySelector('.page-header a[genericButton]')).toBeNull();
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear materia'),
+      );
+      expect(createBtn).toBeFalsy();
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(false);
+    });
+
     it('hides "Crear materia" button and prevents openCreateModal when user is not a gestor', () => {
+      subjectsPermission.set(false);
       authService.currentUser.set({
         id: 'user-regular',
         email: 'prof@utn.edu.ar',
@@ -410,6 +444,7 @@ describe('CourseListPageComponent', () => {
     });
 
     it('blocks createCourseBase if user is not a gestor', () => {
+      subjectsPermission.set(false);
       authService.currentUser.set({
         id: 'user-regular',
         email: 'prof@utn.edu.ar',

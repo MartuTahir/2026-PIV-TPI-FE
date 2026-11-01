@@ -12,6 +12,7 @@ import {
   WriteHttpResponseError,
   describeWriteHttpError,
   describeWriteHttpResponseError,
+  languageFailureKey,
   toWriteHttpError,
   writeHttpFailure,
 } from './write-http-error';
@@ -322,6 +323,41 @@ describe('describeWriteHttpResponseError', () => {
     );
 
     expect(message).toContain('crear el desafio');
+  });
+});
+
+describe('languageFailureKey', () => {
+  it.each([
+    'PRACTICAL_WORKSPACE_NOT_CONFIGURED',
+    'WORKSPACE_NOT_CONFIGURED',
+    'workspace-not-configured',
+    'https://tpi.utn.frc/errors/workspace-not-configured',
+  ])('maps %s to the workspace-not-configured copy', code => {
+    expect(languageFailureKey(code)).toBe('practicalLanguages.workspaceNotConfigured');
+  });
+
+  it('leaves unrelated codes and a missing code to the caller', () => {
+    expect(languageFailureKey('PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED')).toBeUndefined();
+    expect(languageFailureKey(undefined)).toBeUndefined();
+  });
+});
+
+describe('describeWriteHttpError for an unconfigured workspace', () => {
+  it('names the Git workspace and the course administration without exposing backend text', () => {
+    const error = new WriteHttpError(
+      503,
+      'raw message',
+      details({
+        code: 'PRACTICAL_WORKSPACE_NOT_CONFIGURED',
+        title: 'raw title',
+        detail: 'organization has no git integration',
+      }),
+    );
+    const message = describeWriteHttpError(spanishI18n(), error, 'Crear');
+    expect(message).toBe(
+      'El espacio de trabajo Git todavía no está configurado para tu organización o para este lenguaje. Consultá con la administración del curso antes de volver a intentar.',
+    );
+    expect(message).not.toContain('organization has no git integration');
   });
 });
 

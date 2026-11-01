@@ -34,13 +34,24 @@ generic-card {
 .soon {
   display: flex;
   flex: 1;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-start;
+  justify-content: flex-start;
   gap: var(--space-4);
-  min-height: 0;
-  padding: var(--space-4);
+  padding: var(--space-3);
   border: var(--border-width) dashed var(--border-subtle);
   border-radius: var(--radius-card);
+}
+
+.soon.live {
+  border: 0;
+  padding: 0;
+}
+
+.soon > div:last-child {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
 .soon p {
@@ -88,7 +99,7 @@ generic-card {
 }
 
 @media (width > 900px) and (height > 700px) {
-  .soon {
+  .soon:not(.live) {
     justify-content: flex-start;
     padding: 0;
     border: 0;
@@ -110,5 +121,7 @@ h2 {
 }
 
 .section-link {
+  display: inline-flex;
   margin-top: var(--space-3);
+  align-self: flex-start;
 }

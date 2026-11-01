@@ -12,6 +12,7 @@ import { AUDIT_EXPORT_PAGE_SIZE, MAX_EXPORT_ROWS } from './admin-audit.models';
 import { toIsoInstant } from './admin-audit.service';
 import {
   AuditPerson,
+  PEOPLE_PRELOAD_SIZE,
   PEOPLE_SEARCH_SIZE,
   USERS_AUDIT_PAGE_SIZE,
   UserAuditEntry,
@@ -106,13 +107,14 @@ export class UsersAuditService {
    * Active accounts whose names, email or file number match a text (`GET /api/users?q=`, ADMIN
    * directory), to filter the history by a person. Accounts that were removed are not found.
    *
-   * @param text what the ADMIN typed
+   * @param text what the ADMIN typed; empty lists the first accounts of the directory
    */
   searchPeople(text: string): Observable<AuditPerson[]> {
     const wanted = text.trim();
+    const size = wanted === '' ? PEOPLE_PRELOAD_SIZE : PEOPLE_SEARCH_SIZE;
     return this.httpService
       .get<{ items?: DirectoryItem[] | null } | DirectoryItem[]>(API.users, {
-        params: { q: wanted, page: 0, size: PEOPLE_SEARCH_SIZE },
+        params: wanted === '' ? { page: 0, size } : { q: wanted, page: 0, size },
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
@@ -123,7 +125,7 @@ export class UsersAuditService {
           items
             .filter((item): item is DirectoryItem & { id: string } => typeof item.id === 'string')
             .filter(item => matchesPerson(item, wanted))
-            .slice(0, PEOPLE_SEARCH_SIZE)
+            .slice(0, size)
             .map(item => ({
               id: item.id,
               name: `${item.firstNames ?? ''} ${item.lastNames ?? ''}`.trim(),
@@ -175,7 +177,10 @@ interface DirectoryItem {
  * @param query kinds, period and page of the request
  */
 export function buildUsersAuditParams(query: UserAuditQuery): UsersAuditParams {
-  const params: UsersAuditParams = { page: query.page, size: USERS_AUDIT_PAGE_SIZE };
+  const params: UsersAuditParams = {
+    page: query.page,
+    size: query.pageSize ?? USERS_AUDIT_PAGE_SIZE,
+  };
   if (query.kinds.length > 0) {
     params.entity = query.kinds.join(',');
   }

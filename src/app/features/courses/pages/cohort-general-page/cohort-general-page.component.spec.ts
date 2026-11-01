@@ -45,6 +45,9 @@ import { InMemoryRoadmapAdapter } from '../../../roadmap/data-access/roadmap/in-
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
+import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
+import type { EditorResult } from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
@@ -118,10 +121,10 @@ class SectionsServiceStub {
   listCohortSections = vi.fn(() => this.sectionsResource);
   /** The repository panel of a section reads the section it was opened for. */
   getSectionById = vi.fn(() => ({
-    hasValue: () => true,
-    value: () => this.section,
-    isLoading: () => false,
-    error: () => undefined,
+    hasValue: (): boolean => true,
+    value: (): SectionResponse => this.section,
+    isLoading: (): boolean => false,
+    error: (): undefined => undefined,
     reload: vi.fn<() => void>(),
   }));
   createSection = vi.fn((_cohortId: string, payload: CreateSectionRequest) =>
@@ -171,9 +174,9 @@ class CourseContentServiceStub {
 
   /** The repository panel reads the materials of its section to find the one it edits. */
   listSectionContents = vi.fn(() => ({
-    hasValue: () => true,
-    value: () => [] as CourseContent[],
-    isLoading: () => false,
+    hasValue: (): boolean => true,
+    value: (): CourseContent[] => [],
+    isLoading: (): boolean => false,
   }));
   listContents = vi.fn(
     (
@@ -469,7 +472,7 @@ describe('CohortGeneralPageComponent', () => {
       const otherNodes = nodes.filter(node => node.type !== 'theory').length;
       const component = fixture.componentInstance;
       expect(component.contentSummary()).toBe(
-        `${component.sections().length} unidades · ${3 + otherNodes} actividades`,
+        `${component.sections().length} secciones · ${3 + otherNodes} actividades`,
       );
     });
 
@@ -486,7 +489,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.contentSummary()).toBe(
         activities === 0 && component.sections().length === 0
           ? ''
-          : `${component.sections().length} unidades · ${activities} actividades`,
+          : `${component.sections().length} secciones · ${activities} actividades`,
       );
     });
   });
@@ -1289,7 +1292,120 @@ describe('CohortGeneralPageComponent', () => {
       });
 
       expect(sectionsService.createSection).toHaveBeenCalled();
-      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+      // The sync carries the callback that looks the new section up in the roadmap.
+      expect(syncSpy).toHaveBeenCalledTimes(1);
+      const [options] = syncSpy.mock.calls[0];
+      expect(options?.quiet).toBe(true);
+      expect(typeof options?.onOk).toBe('function');
+    });
+
+    it('offers the nodes inside each unit as prerequisites of the new section', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'sections').mockReturnValue([
+        {
+          id: 'unit-1',
+          name: 'Unidad 1',
+          xpThreshold: 0,
+          order: 1,
+          activities: [
+            {
+              id: 'node-1',
+              name: 'Lectura',
+              type: 'theory',
+              isMandatory: true,
+              positionX: 0,
+              positionY: 0,
+            },
+            {
+              id: 'node-optional',
+              name: 'Opcional',
+              type: 'theory',
+              isMandatory: false,
+              positionX: 0,
+              positionY: 0,
+            },
+          ],
+          subsections: [
+            { id: 'sub-1', name: 'Subsección', xpThreshold: 0, order: 1, activities: [] },
+          ],
+        },
+      ] as never);
+
+      const [unit] = fixture.componentInstance.sectionPrerequisiteOptions();
+
+      // The tree is not a list of empty units: it carries the nodes of each one.
+      expect(unit.element.kind).toBe('section');
+      expect(unit.nodes.map(node => node.id)).toEqual(['node-1']);
+      expect(unit.sections.map(child => child.element.id)).toEqual(['sub-1']);
+    });
+
+    it('attaches the picked prerequisites once the roadmap holds the new section', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi
+        .spyOn(roadmapStore, 'syncSections')
+        .mockImplementation(options => options?.onOk?.());
+      const resolveSpy = vi
+        .spyOn(roadmapStore, 'unitOfCourseSection')
+        .mockReturnValue({ id: 'unit-1' } as never);
+      const rulesSpy = vi
+        .spyOn(roadmapStore, 'updateSectionRules')
+        .mockImplementation(() => undefined);
+
+      fixture.componentInstance.createSection({
+        title: 'Nueva sección',
+        description: '',
+        isVisible: true,
+        prerequisiteIds: ['unit-0'],
+      });
+
+      expect(syncSpy).toHaveBeenCalled();
+      // The created section, not the fixture's: `subsections-created` comes from the stubbed service.
+      expect(resolveSpy).toHaveBeenCalledWith('Nueva sección', 'subsection-created');
+      expect(rulesSpy).toHaveBeenCalledWith(
+        'unit-1',
+        'AND',
+        ['unit-0'],
+        expect.any(Function),
+        expect.any(Function),
+      );
+      expect(fixture.componentInstance.sectionPrerequisitesPending()).toBe(false);
+    });
+
+    it('keeps the section and flags the rule when the roadmap has not synced it yet', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'syncSections').mockImplementation(options => options?.onOk?.());
+      vi.spyOn(roadmapStore, 'unitOfCourseSection').mockReturnValue(undefined);
+      const rulesSpy = vi
+        .spyOn(roadmapStore, 'updateSectionRules')
+        .mockImplementation(() => undefined);
+
+      fixture.componentInstance.createSection({
+        title: 'Nueva sección',
+        description: '',
+        isVisible: true,
+        prerequisiteIds: ['unit-0'],
+      });
+
+      // The section is created either way; only the rule waits.
+      expect(sectionsService.createSection).toHaveBeenCalled();
+      expect(rulesSpy).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.sectionPrerequisitesPending()).toBe(true);
+    });
+
+    it('does not touch the rules when no prerequisite was picked', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'syncSections').mockImplementation(options => options?.onOk?.());
+      const rulesSpy = vi
+        .spyOn(roadmapStore, 'updateSectionRules')
+        .mockImplementation(() => undefined);
+
+      fixture.componentInstance.createSection({
+        title: 'Nueva sección',
+        description: '',
+        isVisible: true,
+      });
+
+      expect(rulesSpy).not.toHaveBeenCalled();
     });
 
     it('syncs sections quietly with roadmapStore after toggling section visibility', () => {
@@ -1723,7 +1839,7 @@ describe('CohortGeneralPageComponent', () => {
 
       component.openSectionInRoadmap(targetSection);
       expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'cohort-200', 'sec-1'], {
-        queryParams: { roadmap: 'r-2' },
+        queryParams: { group: 'group-1', roadmap: 'r-2' },
       });
 
       queryParamsSubject.next(convertToParamMap({}));
@@ -1732,12 +1848,26 @@ describe('CohortGeneralPageComponent', () => {
 
       component.openSectionInRoadmap(targetSection);
       expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'cohort-200', 'sec-1'], {
-        queryParams: undefined,
+        queryParams: { group: 'group-1' },
       });
     });
   });
 
   describe('commission-filtered roadmaps (F7)', () => {
+    it('has no "all groups" choice with a single group: it hides the selector and applies that group', () => {
+      roadmapsList.set([
+        PRIMARY_ROADMAP,
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+      ]);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.commission-select')).toBeNull();
+      expect(fixture.componentInstance.selectedGroupId()).toBe('group-1');
+      expect(fixture.componentInstance.visibleRoadmaps().map(roadmap => roadmap.roadmapId)).toEqual(
+        ['r-1'],
+      );
+    });
+
     it('keeps the commission selector available when only a non-primary roadmap is visible', () => {
       groupsService.groupsValue.set([
         { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W1' },
@@ -1766,6 +1896,10 @@ describe('CohortGeneralPageComponent', () => {
     });
 
     it('keeps every roadmap in the default all-commissions view', () => {
+      groupsService.groupsValue.set([
+        { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W1' },
+        { id: 'group-2', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
+      ]);
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
@@ -1778,6 +1912,10 @@ describe('CohortGeneralPageComponent', () => {
     });
 
     it('filters to roadmaps visible to the selected commission', () => {
+      groupsService.groupsValue.set([
+        { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W1' },
+        { id: 'group-2', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
+      ]);
       roadmapsList.set([
         PRIMARY_ROADMAP,
         { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
@@ -1869,6 +2007,90 @@ describe('CohortGeneralPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
 
       expect(root.querySelector('.commission-select')).toBeNull();
+    });
+  });
+
+  describe('recovery nodes of the sections list', () => {
+    const result = (overrides: Partial<EditorResult> = {}): EditorResult => ({
+      title: 'Recuperación',
+      description: '',
+      nodeType: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      ...overrides,
+    });
+
+    beforeEach(() => {
+      // The banner needs the roadmap of the course: the page reads it from the store.
+      TestBed.inject(RoadmapStore).open(COURSE_SEED_ID);
+    });
+
+    it('falls back to the editor of the first unit without a recovery node', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const component = fixture.componentInstance;
+      const missing = store.sectionsMissingRecovery();
+
+      component.openRecoveryNode();
+
+      expect(missing.length).toBeGreaterThan(0);
+      expect(component.recoveryEditorOpen()).toBe(true);
+      expect(component.recoveryUnitId()).toBe(missing[0].id);
+      expect(component.assistantOpen()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('creates the node in the unit it is on and walks to the next one', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const missing = store.sectionsMissingRecovery();
+      const add = vi
+        .spyOn(store, 'addActivityAt')
+        .mockImplementation((_id, _node, _position, onOk) => onOk?.());
+      const component = fixture.componentInstance;
+      component.openRecoveryNode();
+
+      component.onRecoveryNodeSave(result());
+
+      expect(add).toHaveBeenCalledWith(
+        missing[0].id,
+        expect.objectContaining({ name: 'Recuperación', type: 'practical-challenge' }),
+        '__end',
+        expect.any(Function),
+      );
+      if (missing.length > 1) {
+        expect(component.recoveryEditorOpen()).toBe(true);
+        expect(component.recoveryUnitId()).toBe(missing[1].id);
+      } else {
+        expect(component.recoveryEditorOpen()).toBe(false);
+      }
+    });
+
+    it('forgets the queue as soon as the editor closes', () => {
+      const component = fixture.componentInstance;
+      component.openRecoveryNode();
+
+      component.closeRecoveryEditor();
+
+      expect(component.recoveryEditorOpen()).toBe(false);
+      expect(component.recoveryUnitId()).toBe('');
+    });
+
+    it('lets the teacher author the challenge for the unit it is on', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const missing = store.sectionsMissingRecovery();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const drafts = TestBed.inject(NodeDraftStorage);
+      const component = fixture.componentInstance;
+      component.openRecoveryNode();
+
+      component.onRecoveryCreateChallenge(result({ title: 'Parcial de punteros' }));
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'new'], expect.anything());
+      const options = navigate.mock.calls[0]?.[1];
+      expect(options?.queryParams?.['nodeUnitId']).toBe(missing[0].id);
+      expect(options?.queryParams?.['type']).toBe('PRACTICAL');
+      expect(drafts.peek(missing[0].id)?.intent).toBe('challenge');
+      expect(drafts.peek(missing[0].id)?.form.livesPolicy).toBe('RECOVERY');
+      drafts.clear();
     });
   });
 });

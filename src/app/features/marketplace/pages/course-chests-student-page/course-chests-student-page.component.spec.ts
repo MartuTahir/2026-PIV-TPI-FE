@@ -5,6 +5,7 @@ import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ChestOrderStatusEvent,
@@ -34,6 +35,7 @@ describe('CourseChestsStudentPageComponent', () => {
   let reloadAccountSpy: () => void;
   let reloadChestsSpy: () => void;
 
+  let flySpy: ReturnType<typeof vi.fn>;
   let purchaseSubject: Subject<ChestPurchaseOrderResponse>;
   let trackOrderSubject: Subject<ChestOrderStatusEvent>;
   let toastSpy: {
@@ -116,6 +118,7 @@ describe('CourseChestsStudentPageComponent', () => {
     purchaseSubject = new Subject();
     trackOrderSubject = new Subject();
     toastSpy = { error: vi.fn(), success: vi.fn(), info: vi.fn() };
+    flySpy = vi.fn();
 
     const mockChestService = {
       chests: vi.fn().mockReturnValue({
@@ -161,6 +164,7 @@ describe('CourseChestsStudentPageComponent', () => {
         { provide: MarketHeaderDataService, useValue: mockHeaderData },
         { provide: CourseMarketContextService, useValue: mockContext },
         { provide: ToastService, useValue: toastSpy },
+        { provide: WalletFlightService, useValue: { fly: flySpy } },
         provideFakeI18n({
           'marketplace.chests.student.title': 'Cofres de recompensa',
           'marketplace.chests.student.subtitle': 'Abrí cofres del curso',
@@ -320,6 +324,8 @@ describe('CourseChestsStudentPageComponent', () => {
 
     expect(reloadAccountSpy).toHaveBeenCalled();
     expect(reloadChestsSpy).toHaveBeenCalled();
+    expect(flySpy).toHaveBeenCalledTimes(1);
+    expect(flySpy).toHaveBeenCalledWith(expect.objectContaining({ tier: 1, variant: 'azure' }));
   });
 
   it('says a drawn life was not credited when the student already had every life', () => {
@@ -334,6 +340,7 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(root.textContent).toContain('ya tenés el máximo de vidas');
     expect(root.textContent).not.toContain('¡Obtuviste: Vidilla!');
     expect(component.announcement()).toContain('no se pudo acreditar');
+    expect(flySpy).not.toHaveBeenCalled();
   });
 
   it('uses refreshed limits and prices for the selected chest after an opening', () => {

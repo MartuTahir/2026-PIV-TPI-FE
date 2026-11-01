@@ -65,6 +65,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'manageChallengeGitAuthorizations',
+    'manageChallengeVariants',
+    'readChallengeVariants',
+    'recalculateGrades',
     'readBugFixBaseline',
     'runBugFixBaseline',
     'readRefactoringBaseline',
@@ -191,6 +195,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageOrganizationAccess',
     'readOrganizationEmailDomains',
     'manageOrganizationEmailDomains',
+    'manageOrganizationGitLinkSettings',
   ],
 };
 
@@ -282,35 +287,29 @@ describe('PermissionsService · settings entry', () => {
   });
 });
 
-describe('PermissionsService · Users platform git-link setting', () => {
+describe('PermissionsService · organization git-link setting', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('follows users.platform-settings.write for a platform account', () => {
+  it('follows users.organization.write inside an organization', () => {
     expect(
-      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write'], null).can(
-        'managePlatformGitLinkSettings',
+      permissionsFor('ADMIN', 'ready', ['users.organization.write']).can(
+        'manageOrganizationGitLinkSettings',
       ),
     ).toBe(true);
   });
 
-  it('stays closed inside an organization, even with the code', () => {
+  it('stays closed for a platform account, even with the code', () => {
     expect(
-      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write']).can(
-        'managePlatformGitLinkSettings',
+      permissionsFor('ADMIN', 'ready', ['users.organization.write'], null).can(
+        'manageOrganizationGitLinkSettings',
       ),
     ).toBe(false);
   });
 
-  it('stays closed without the code or before the snapshot is ready', () => {
-    expect(permissionsFor('ADMIN', 'ready', [], null).can('managePlatformGitLinkSettings')).toBe(
+  it('stays closed inside an organization without the code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationGitLinkSettings')).toBe(
       false,
     );
-    TestBed.resetTestingModule();
-    expect(
-      permissionsFor('ADMIN', 'error', ['users.platform-settings.write'], null).can(
-        'managePlatformGitLinkSettings',
-      ),
-    ).toBe(false);
   });
 });
 
@@ -335,6 +334,20 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('honors a ready permission snapshot that denies challenge authoring', () => {
     expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
+
+  it('grants local Git authorization only with its exact write code', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.write']).can(
+        'manageChallengeGitAuthorizations',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.challenge.write']).can(
+        'manageChallengeGitAuthorizations',
+      ),
+    ).toBe(false);
   });
 
   it('opens the question generator to a professor holding the generation write permission', () => {
@@ -736,6 +749,9 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
+    ['manageChallengeVariants', 'practical-challenge.challenge.write'],
+    ['readChallengeVariants', 'practical-challenge.challenge.read'],
+    ['recalculateGrades', 'practical-challenge.rubric.write'],
     ['readTheoreticalChallenges', 'theoretical-challenge.content.read'],
     ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
@@ -751,6 +767,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['pickTeacherPanelCourse', 'course.cohort.read'],
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
     ['manageBadges', 'roadmap.badges.read'],
+    ['readChallengePool', 'roadmap.challenge-pool.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
     ['viewUserStats', 'users.stats.read'],
     ['viewOrganizationEconomy', 'accounting.economy.read'],
@@ -767,16 +784,15 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortAiConsumption', 'llm.budget.read'],
   ];
 
-  it('reads the challenge pool by role, because its code is not in the catalogue', () => {
-    // `roadmap.challenge.read` was dropped from the backend catalogue: a ready snapshot never
-    // grants it, so asking for the pool depended on a code nobody holds and no request left.
-    const admin = permissionsFor('ADMIN', 'ready', []);
-    expect(admin.can('readChallengePool')).toBe(true);
-  });
-
-  it('never lets a student read the challenge pool', () => {
-    const student = permissionsFor('STUDENT', 'ready', ['roadmap.graph.write']);
-    expect(student.can('readChallengePool')).toBe(false);
+  it('follows the challenge-pool code once the snapshot is ready', () => {
+    // The current code is `roadmap.challenge-pool.read`, the same one the pool controller
+    // requires. It used to ask for `roadmap.challenge.read`, which no longer exists: with the
+    // snapshot ready nobody held it and the picker asked for nothing.
+    expect(permissionsFor('ADMIN', 'ready', []).can('readChallengePool')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['roadmap.challenge-pool.read']).can('readChallengePool'),
+    ).toBe(true);
   });
 
   for (const [capability, code] of MAPPED) {

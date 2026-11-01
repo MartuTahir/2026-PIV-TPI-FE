@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { stickyInsetOf } from '../../../../core/layout/page/sticky-inset';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -57,6 +58,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
+
 @Component({
   selector: 'app-cohort-layout-page',
   standalone: true,
@@ -125,11 +127,11 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.archivedTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.archivedTitle' | t">
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
             } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.readOnlyTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.readOnlyTitle' | t">
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
@@ -175,6 +177,13 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     /* A tab can ask for the whole window to work on one task (grading one challenge, HU123):
        the course header steps aside and only the tabs stay. */
     :host:has([data-hide-course-header]) app-cohort-professor-header {
+      display: none;
+    }
+
+    /* A task page that leaves the course (adding a challenge to a section) hides the tabs too: the
+       breadcrumb and its back link already say where it belongs and how to go back. */
+    :host:has([data-hide-course-nav]) app-cohort-professor-nav,
+    :host:has([data-hide-course-nav]) .sticky-nav-sentinel {
       display: none;
     }
 
@@ -323,6 +332,7 @@ export class CohortLayoutPageComponent {
   private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
   private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
   readonly isNavSticky = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
@@ -336,6 +346,26 @@ export class CohortLayoutPageComponent {
       if (id) {
         this.facade.loadCohort(id);
       }
+    });
+
+    // The tabs stick under the shell header, so an `app-page` header inside a tab has to stick
+    // below them: publish where they end (`PageComponent` reads `--page-sticky-top`).
+    effect(onCleanup => {
+      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
+      if (!navHost || typeof ResizeObserver === 'undefined') return;
+      const style = this.host.nativeElement.style;
+      const publish = (): void => {
+        const inset = stickyInsetOf(navHost);
+        if (inset > 0) style.setProperty('--page-sticky-top', `${inset}px`);
+        else style.removeProperty('--page-sticky-top');
+      };
+      const observer = new ResizeObserver(publish);
+      observer.observe(navHost);
+      publish();
+      onCleanup(() => {
+        observer.disconnect();
+        style.removeProperty('--page-sticky-top');
+      });
     });
 
     effect(onCleanup => {

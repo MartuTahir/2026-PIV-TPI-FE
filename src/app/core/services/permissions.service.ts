@@ -29,6 +29,25 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * Generating a one-use local Git command (`git-local/authorizations`). It has its own
+   * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
+   */
+  manageChallengeGitAuthorizations: ['PROFESSOR'],
+  /**
+   * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
+   * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
+   */
+  manageChallengeVariants: ['PROFESSOR'],
+  /** Listing the pool rows (`practical-challenge.challenge.read`); a read-only teacher of the cohort may read them. */
+  readChallengeVariants: ['PROFESSOR'],
+  /**
+   * Recalculating the grades of a challenge row after its grading plan changed (preview, start and conflict
+   * decisions). The recalculation controller requires `practical-challenge.rubric.read` on the class and
+   * `practical-challenge.rubric.write` on the starts and the decisions, so the write code is the one offered; the
+   * backend's edit rule then decides per challenge row, as for the variants.
+   */
+  recalculateGrades: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -39,10 +58,9 @@ const RULES = {
    */
   previewChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
-   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The backend
-   * decides it by role — ADMIN, GESTOR or the professor in charge of the cohort — and there is no
-   * permission code to ask for: `roadmap.challenge.read` is not in the catalogue, so requiring it
-   * left the picker asking for nothing. Students never ask for it.
+   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The catalogue
+   * code is `roadmap.challenge-pool.read`, the same one `ChallengePoolController` requires; the
+   * role stays as the fallback for a snapshot that has not loaded. Students never ask for it.
    */
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
@@ -118,11 +136,11 @@ const RULES = {
    */
   manageOrganizationGit: [],
   /**
-   * The Users platform-wide git-link onboarding switch (`PlatformSettingsController`,
-   * `users.platform-settings.write`, held only by the platform pack). Platform-only: an
-   * organization session never gets it, and there is no role fallback.
+   * The git-link onboarding switch of the person's own organization (`git_link_required`, Users,
+   * `users.organization.write`). The ADMIN of the organization holds it; a platform account has no
+   * organization, so it never gets it.
    */
-  managePlatformGitLinkSettings: [],
+  manageOrganizationGitLinkSettings: ['ADMIN'],
   /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
@@ -356,7 +374,6 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformPacks',
   'manageBasePacks',
   'managePlatformOrganizationDomains',
-  'managePlatformGitLinkSettings',
   'viewPlatformUserStats',
 ];
 
@@ -415,6 +432,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editGlobalConfig: ['backoffice.org-reports.read'],
   viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
   readUsers: ['users.users.read'],
+  readChallengePool: ['roadmap.challenge-pool.read'],
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
   editRoadmap: ['roadmap.graph.write'],
@@ -424,6 +442,10 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
+  manageChallengeVariants: ['practical-challenge.challenge.write'],
+  readChallengeVariants: ['practical-challenge.challenge.read'],
+  recalculateGrades: ['practical-challenge.rubric.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
@@ -444,7 +466,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readOrganizationAccess: ['users.access.read'],
   manageOrganizationAccess: ['users.access.write'],
   readOrganizationEmailDomains: ['users.organization.read'],
-  manageOrganizationEmailDomains: ['users.organization.write'],
+  // The domains are saved in the Backoffice (SYS-06 of the organization), so that service's
+  // settings write is the grant it checks, not the Users organization write.
+  manageOrganizationEmailDomains: ['backoffice.settings.write'],
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
@@ -492,7 +516,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageSystemSettings: ['backoffice.settings.write'],
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
-  managePlatformGitLinkSettings: ['users.platform-settings.write'],
+  manageOrganizationGitLinkSettings: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],

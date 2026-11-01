@@ -212,21 +212,19 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(page().textContent).toContain('Roadmap principal');
   });
 
-  it('is read-only when the course is archived: a callout, the map and no changes', async () => {
+  it('still manages the roadmaps of an archived course, and says what stays blocked', async () => {
     await open([
       { ...PRIMARY, archived: true },
       { ...PRACTICE, archived: true },
     ]);
 
-    expect(page().querySelector('generic-callout')?.textContent).toContain(
-      'Curso archivado: solo lectura',
-    );
+    // An archived course no longer locks the roadmaps themselves: only their content is blocked.
+    expect(page().querySelector('generic-callout')?.textContent).toContain('Curso archivado');
     expect(control('Abrir mapa de Práctico')).toBeDefined();
-    expect(control('Editar Práctico')).toBeUndefined();
-    expect(control('Hacer principal Práctico')).toBeUndefined();
-    expect(control('Archivar Práctico')).toBeUndefined();
-    expect(control('Nuevo roadmap')).toBeUndefined();
-    expect(page().querySelector<HTMLInputElement>('input[role="switch"]')?.disabled).toBe(true);
+    expect(control('Editar Práctico')).toBeDefined();
+    expect(control('Hacer principal Práctico')).toBeDefined();
+    expect(page().querySelector<HTMLInputElement>('input[role="switch"]')?.disabled).toBe(false);
+    expect(control('Nuevo roadmap')).toBeDefined();
   });
 
   it('turns the setting with PUT /settings and keeps the answer', async () => {
@@ -350,6 +348,69 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     ]);
 
     expect(control('Hacer principal Roadmap principal')).toBeDefined();
+  });
+
+  it('hides a roadmap from students with PATCH is_hidden, a toast and a reload', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    expect(control('Ocultar Roadmap principal a alumnos')).toBeUndefined();
+    expect(page().textContent).not.toContain('Oculto a alumnos');
+    click('Ocultar Práctico a alumnos');
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ isHidden: true });
+    request.flush(envelope({ ...PRACTICE, isHidden: true }));
+    await expectReload([PRIMARY, { ...PRACTICE, isHidden: true }]);
+
+    expect(page().textContent).toContain('Oculto a alumnos');
+    expect(control('Ocultar Práctico a alumnos')).toBeUndefined();
+    expect(control('Mostrar Práctico a alumnos')).toBeDefined();
+  });
+
+  it('shows a hidden roadmap again with is_hidden false', async () => {
+    await open([PRIMARY, { ...PRACTICE, isHidden: true }]);
+
+    click('Mostrar Práctico a alumnos');
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2');
+    expect(request.request.body).toEqual({ isHidden: false });
+    request.flush(envelope(PRACTICE));
+    await expectReload([PRIMARY, PRACTICE]);
+
+    expect(page().textContent).not.toContain('Oculto a alumnos');
+  });
+
+  it('still offers the visibility action on an archived course', async () => {
+    await open([
+      { ...PRIMARY, archived: true },
+      { ...PRACTICE, archived: true },
+    ]);
+
+    // An archived course no longer locks the roadmaps themselves: only their content is blocked.
+    expect(control('Ocultar Práctico a alumnos')).toBeDefined();
+  });
+
+  it('archives a non-primary roadmap after confirming, with POST archive and a reload', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    expect(control('Archivar Roadmap principal')).toBeUndefined();
+    click('Archivar Práctico');
+    expect(component().archiveTarget()).toEqual(PRACTICE);
+    component().confirmArchive();
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2/archive');
+    expect(request.request.method).toBe('POST');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await expectReload([PRIMARY]);
+
+    expect(component().archiveTarget()).toBeUndefined();
+  });
+
+  it('does not archive when the confirmation is cancelled', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    component().askArchive(PRACTICE);
+    component().archiveTarget.set(undefined);
+    component().confirmArchive();
+    http.expectNone('/api/roadmap/roadmaps/r-2/archive');
   });
 
   it('renames and changes the XP mode in one PATCH, sending only what changed', async () => {
@@ -684,7 +745,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(component().readOnly()).toBe(true);
   });
 
-  it('becomes read-only when a change answers course.archived', async () => {
+  it('keeps working when a change answers course.archived', async () => {
     await open([PRIMARY, PRACTICE]);
 
     click('Hacer principal Práctico');
@@ -693,8 +754,9 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       .flush(problem('course.archived'), { status: 409, statusText: 'Conflict' });
     await expectReload([PRIMARY, PRACTICE]);
 
-    expect(page().textContent).toContain('Curso archivado: solo lectura');
-    expect(control('Hacer principal Práctico')).toBeUndefined();
+    // The answer is reported, but the page does not lock the roadmaps of an archived course.
+    expect(page().textContent).toContain('Curso archivado');
+    expect(control('Hacer principal Práctico')).toBeDefined();
   });
 
   it('switches to cards with the same actions and remembers the choice', async () => {

@@ -97,13 +97,7 @@
         </ng-template>
 
         <ng-template genericTableCell="value" let-row>
-          @if (row['missing']) {
-            <span class="param-missing">
-              {{ 'admin.backoffice.parameters.catalog.notInRegistry' | t }}
-            </span>
-          } @else {
-            <app-parameter-value [value]="valueOf(row.key)" [parameterKey]="row.key" />
-          }
+          <app-parameter-value [value]="valueOf(row.key)" [parameterKey]="row.key" />
         </ng-template>
 
         <ng-template genericTableCell="actions" let-row>
@@ -112,7 +106,7 @@
             align="right"
             [attr.data-row-key]="row.key"
             [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
-            [items]="row['missing'] ? missingRowMenuItems() : rowMenuFor(row)"
+            [items]="rowMenuFor(row)"
             [attr.title]="
               isReadOnly() ? ('admin.backoffice.parameters.catalog.readOnlyHint' | t) : null
             "
@@ -145,7 +139,7 @@
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
     defaultClassification="COURSE"
-    [lockClassification]="true"
+    [organizationMode]="organizationMode()"
     [(ownerMicroservice)]="capabilityOwner"
     [capabilities]="capabilities()"
     [catalogVersion]="capabilityCatalogVersion()"
@@ -154,6 +148,7 @@
     [capabilitiesFailed]="capabilitiesFailed()"
     [submitting]="isCreating()"
     [requestError]="createError()"
+    [existingKeys]="registeredKeys()"
     (created)="createParameter($event)"
     (retryCapabilities)="retryCapabilities()"
     (cancelled)="closeCreateDrawer()"
@@ -161,44 +156,44 @@
 
   <generic-confirm-modal
     destructive
-    [open]="paramToRestore() !== null"
+    [open]="paramToDelete() !== null"
     [closeOnConfirm]="false"
-    [confirmDisabled]="isRestoring()"
-    [cancelDisabled]="isRestoring()"
-    [title]="restoreModalTitle()"
-    [message]="'admin.backoffice.parameters.restore.modalMessage' | t"
-    [confirmLabel]="'admin.backoffice.parameters.restore.confirmButton' | t"
-    [cancelLabel]="'admin.backoffice.parameters.restore.cancelButton' | t"
-    (confirmed)="confirmRestore()"
-    (cancelled)="cancelRestore()"
+    [confirmDisabled]="isDeleting()"
+    [cancelDisabled]="isDeleting()"
+    [title]="deleteModalTitle()"
+    [message]="'admin.backoffice.parameters.delete.modalMessage' | t"
+    [confirmLabel]="'admin.backoffice.parameters.delete.confirmButton' | t"
+    [cancelLabel]="'admin.backoffice.parameters.delete.cancelButton' | t"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
   >
-    @if (restoreError(); as err) {
+    @if (deleteError(); as err) {
       <generic-callout tone="danger">
         <p>{{ err }}</p>
       </generic-callout>
     }
 
     <div class="delete-impact-details">
-      @if (affectedMicroservicesForRestore().length > 0) {
+      @if (affectedMicroservicesForDelete().length > 0) {
         <generic-callout
           tone="warning"
-          [title]="'admin.backoffice.parameters.restore.affectedWarningTitle' | t"
+          [title]="'admin.backoffice.parameters.delete.affectedWarningTitle' | t"
         >
-          <p>{{ 'admin.backoffice.parameters.restore.affectedWarningBody' | t }}</p>
+          <p>{{ 'admin.backoffice.parameters.delete.affectedWarningBody' | t }}</p>
           <div class="affected-chips">
-            @for (consumer of affectedMicroservicesForRestore(); track consumer) {
+            @for (consumer of affectedMicroservicesForDelete(); track consumer) {
               <generic-badge tone="secondary" size="sm">
                 {{ consumer }}
               </generic-badge>
             }
           </div>
           <p class="warning-note">
-            {{ 'admin.backoffice.parameters.restore.affectedWarningNotice' | t }}
+            {{ 'admin.backoffice.parameters.delete.affectedWarningNotice' | t }}
           </p>
         </generic-callout>
       } @else {
         <p class="no-consumers-notice">
-          {{ 'admin.backoffice.parameters.restore.noConsumersNotice' | t }}
+          {{ 'admin.backoffice.parameters.delete.noConsumersNotice' | t }}
         </p>
       }
     </div>

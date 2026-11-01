@@ -171,7 +171,7 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 }
 
 .participant-row:hover {
-  background-color: rgb(255 255 255 / 3%);
+  background-color: color-mix(in srgb, var(--tpi-text) 3%, transparent);
 }
 
 .participant-row.selected-row {
@@ -246,7 +246,7 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   font-size: var(--fs-small);
   font-weight: 500;
   border-radius: 4px;
-  background: rgb(255 255 255 / 6%);
+  background: color-mix(in srgb, var(--tpi-text) 6%, transparent);
   border: 1px solid var(--tpi-border);
   color: var(--tpi-text);
   flex-shrink: 0;
@@ -271,12 +271,12 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 }
 
 .participant-row.editing-row {
-  background-color: rgb(0 229 255 / 4%);
+  background-color: color-mix(in srgb, var(--tpi-primary) 5%, transparent);
 }
 
 .participant-row.inactive-row {
   opacity: 0.6;
-  background-color: rgb(0 0 0 / 20%);
+  background-color: color-mix(in srgb, var(--tpi-text) 8%, transparent);
   color: var(--tpi-text-secondary);
 }
 
@@ -289,7 +289,7 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 }
 
 .participant-row.inactive-row:hover {
-  background-color: rgb(255 255 255 / 2%);
+  background-color: color-mix(in srgb, var(--tpi-text) 2%, transparent);
 }
 
 .inline-dropdown-container {
@@ -302,7 +302,7 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  background: rgb(255 255 255 / 5%);
+  background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
   border: 1px dashed var(--tpi-primary);
   border-radius: 4px;
   padding: 0.2rem 0.45rem;
@@ -313,7 +313,7 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 
 .editable-trigger-btn:hover,
 .editable-trigger-btn.open {
-  background: rgb(0 229 255 / 12%);
+  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
   border-style: solid;
 }
 
@@ -349,7 +349,7 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: 6px;
-  box-shadow: 0 10px 25px rgb(0 0 0 / 50%);
+  box-shadow: 0 10px 25px var(--tpi-overlay);
   padding: 0.35rem;
   z-index: 9999;
   display: flex;
@@ -374,13 +374,13 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 }
 
 .dropdown-menu-item:hover {
-  background: rgb(255 255 255 / 8%);
+  background: color-mix(in srgb, var(--tpi-text) 8%, transparent);
 }
 
 .dropdown-menu-item.active {
   color: var(--tpi-primary);
   font-weight: 600;
-  background: rgb(0 229 255 / 10%);
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
 }
 
 .check-icon {
@@ -410,7 +410,7 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   font-size: var(--fs-small);
   font-weight: 500;
   border-radius: 4px;
-  background: rgb(0 229 255 / 10%);
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
   border: 1px solid var(--tpi-primary);
   color: var(--tpi-primary);
 }
