@@ -350,41 +350,51 @@ export class Archipelago3dService {
     // 7. Construction of mini-islands formed by clusters of HEXAGONS
     this.buildHexClusterIslands(sections);
 
-    // Wait for all navigation, coastal colors, badges, fog, the ship model,
-    // its colormap texture, wildlife, and shaders to be fully loaded and compiled
-    // before rendering the first frame and resolving, so no untextured assets appear.
+    // Show the board and islands first. Route markers, shadows, the boat, wildlife and
+    // their shaders are added on a later frame so the first usable map is not held back
+    // by details that can arrive progressively.
     const renderer = this.renderer;
     const scene = this.scene;
     const camera = this.camera;
     const sceneGen = this.sceneGen;
     return new Promise<void>((resolve, reject) => {
       this.initResolve = resolve;
-      void this.finishInitialization(
-        sections,
-        initialUnitId,
-        renderer,
-        scene,
-        camera,
-        sceneGen,
-      ).then(
-        () => {
-          if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
-            resolve();
-            return;
-          }
-          try {
-            renderer.render(scene, camera);
-          } catch (error: unknown) {
-            this.logger.warn('Archipelago initial frame render failed', error);
-          }
-          if (this.initResolve === resolve) this.initResolve = undefined;
+      this.initFrameId = requestAnimationFrame(() => {
+        if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
           resolve();
-        },
-        (error: unknown) => {
-          if (this.initResolve === resolve) this.initResolve = undefined;
-          reject(error instanceof Error ? error : new Error(String(error)));
-        },
-      );
+          return;
+        }
+        try {
+          renderer.render(scene, camera);
+          this.initFrameId = requestAnimationFrame(() => {
+            if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+              resolve();
+              return;
+            }
+            // The first frame is visible already, but callers may apply progress only once
+            // animation and updateSections are ready, including slow shader compilation.
+            void this.finishInitialization(
+              sections,
+              initialUnitId,
+              renderer,
+              scene,
+              camera,
+              sceneGen,
+            ).then(
+              () => {
+                if (this.initResolve === resolve) this.initResolve = undefined;
+                resolve();
+              },
+              (error: unknown) => {
+                if (this.initResolve === resolve) this.initResolve = undefined;
+                reject(error instanceof Error ? error : new Error(String(error)));
+              },
+            );
+          });
+        } catch {
+          this.initResolve = undefined;
+        }
+      });
     });
   }
 
@@ -415,6 +425,7 @@ export class Archipelago3dService {
     this.buildIslandOrderBadges(sections);
     this.buildIslandFog(sections);
     await this.setupBoat();
+    if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
     this.setupWildlife();
     this.setupEvents();
 

@@ -236,3 +236,165 @@ describe('Archipelago3dService asset loading', () => {
     expect(engine.passageGroup.children).toHaveLength(1);
   });
 });
+
+interface ArchipelagoPrivate {
+  scene: THREE.Scene;
+  renderer: THREE.WebGLRenderer | null;
+  sceneGen: number;
+  updateOceanBaseCoastalColors(): void;
+  setupTreasureRoutes(): void;
+  setupRouteEnds(): void;
+  buildIslandOrderBadges(sections: unknown[]): void;
+  buildIslandFog(sections: unknown[]): void;
+  setupBoat(): Promise<void>;
+  setupWildlife(): void;
+  setupEvents(): void;
+  loop(): void;
+  finishInitialization(
+    sections: unknown[],
+    initialUnitId: string | undefined,
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    sceneGen: number,
+  ): Promise<void>;
+}
+
+describe('Archipelago3dService teardown and reentrance during boat load', () => {
+  let service: Archipelago3dService;
+  let engine: ArchipelagoPrivate;
+  let setupWildlifeSpy: ReturnType<typeof vi.spyOn>;
+  let setupEventsSpy: ReturnType<typeof vi.spyOn>;
+  let addEventListenerSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        Archipelago3dService,
+        {
+          provide: LoggerService,
+          useValue: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+        },
+        { provide: I18nPort, useValue: new FakeI18nPort() },
+      ],
+    });
+    service = TestBed.inject(Archipelago3dService);
+    engine = service as unknown as ArchipelagoPrivate;
+    engine.scene = new THREE.Scene();
+
+    const stubs: (keyof ArchipelagoPrivate)[] = [
+      'updateOceanBaseCoastalColors',
+      'setupTreasureRoutes',
+      'setupRouteEnds',
+      'buildIslandOrderBadges',
+      'buildIslandFog',
+      'setupWildlife',
+      'setupEvents',
+      'loop',
+    ];
+    for (const m of stubs) vi.spyOn(engine, m).mockImplementation((): undefined => undefined);
+
+    setupWildlifeSpy = vi.spyOn(engine, 'setupWildlife');
+    setupEventsSpy = vi.spyOn(engine, 'setupEvents');
+    addEventListenerSpy = vi.spyOn(window, 'addEventListener');
+  });
+
+  it('does not attach events or wildlife when destroyed while waiting for the boat', async () => {
+    let resolveBoat!: () => void;
+    const boatPromise = new Promise<void>(res => {
+      resolveBoat = res;
+    });
+    vi.spyOn(engine, 'setupBoat').mockReturnValue(boatPromise);
+
+    const renderer = {
+      compileAsync: vi.fn().mockResolvedValue(undefined),
+      render: vi.fn(),
+      dispose: vi.fn(),
+    } as unknown as THREE.WebGLRenderer;
+    engine.renderer = renderer;
+    const camera = new THREE.PerspectiveCamera();
+
+    const initPromise = engine.finishInitialization(
+      [],
+      undefined,
+      renderer,
+      engine.scene,
+      camera,
+      engine.sceneGen,
+    );
+
+    // destroy while boat is still loading
+    service.destroy();
+
+    // Now boat finishes loading late
+    resolveBoat();
+    await initPromise;
+
+    // Events and wildlife must not be set up on destroyed service
+    expect(setupWildlifeSpy).not.toHaveBeenCalled();
+    expect(setupEventsSpy).not.toHaveBeenCalled();
+    expect(addEventListenerSpy).not.toHaveBeenCalledWith('keydown', expect.any(Function));
+    expect(addEventListenerSpy).not.toHaveBeenCalledWith('keyup', expect.any(Function));
+    expect(addEventListenerSpy).not.toHaveBeenCalledWith('pointerup', expect.any(Function));
+  });
+
+  it('ignores late boat resolution from a previous initialization after reentrance', async () => {
+    let resolveBoat1!: () => void;
+    const boatPromise1 = new Promise<void>(res => {
+      resolveBoat1 = res;
+    });
+    let resolveBoat2!: () => void;
+    const boatPromise2 = new Promise<void>(res => {
+      resolveBoat2 = res;
+    });
+
+    const setupBoatSpy = vi.spyOn(engine, 'setupBoat');
+    setupBoatSpy.mockReturnValueOnce(boatPromise1).mockReturnValueOnce(boatPromise2);
+
+    const renderer1 = {
+      compileAsync: vi.fn().mockResolvedValue(undefined),
+    } as unknown as THREE.WebGLRenderer;
+    engine.renderer = renderer1;
+    const camera1 = new THREE.PerspectiveCamera();
+    const gen1 = engine.sceneGen;
+
+    const init1 = engine.finishInitialization(
+      [],
+      undefined,
+      renderer1,
+      engine.scene,
+      camera1,
+      gen1,
+    );
+
+    // Reentrant initialization starts before boat1 finishes
+    engine.sceneGen++;
+    const renderer2 = {
+      compileAsync: vi.fn().mockResolvedValue(undefined),
+    } as unknown as THREE.WebGLRenderer;
+    engine.renderer = renderer2;
+    const camera2 = new THREE.PerspectiveCamera();
+    const gen2 = engine.sceneGen;
+
+    const init2 = engine.finishInitialization(
+      [],
+      undefined,
+      renderer2,
+      engine.scene,
+      camera2,
+      gen2,
+    );
+
+    // Boat 1 resolves: must be discarded
+    resolveBoat1();
+    await init1;
+    expect(setupWildlifeSpy).not.toHaveBeenCalled();
+    expect(setupEventsSpy).not.toHaveBeenCalled();
+
+    // Boat 2 resolves: must proceed
+    resolveBoat2();
+    await init2;
+    expect(setupWildlifeSpy).toHaveBeenCalledTimes(1);
+    expect(setupEventsSpy).toHaveBeenCalledTimes(1);
+  });
+});

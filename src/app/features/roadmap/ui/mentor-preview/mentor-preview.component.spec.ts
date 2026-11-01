@@ -149,6 +149,116 @@ describe('MentorPreviewComponent (T-69.2)', () => {
     fixture.destroy();
   });
 
+  it('does not re-mount a stale weapon when switching rapidly from weapon to none with deferred loads', async () => {
+    const body = new THREE.Group();
+    const group = new THREE.Group();
+    group.add(body);
+    const rHand = new THREE.Group();
+    rHand.name = 'handr';
+    body.add(rHand);
+    const tick = vi.fn();
+    const detach = vi.fn();
+
+    let weaponResolve!: (val: { groundPetChanged: boolean }) => void;
+    const weaponPromise = new Promise<{ groundPetChanged: boolean }>(resolve => {
+      weaponResolve = resolve;
+    });
+
+    let inPlaceGen = 0;
+    const updateInPlace = vi
+      .fn<
+        (
+          prev: Parameters<AvatarBuild['updateInPlace']>[0],
+          next: Parameters<AvatarBuild['updateInPlace']>[1],
+        ) => Promise<{ groundPetChanged: boolean }>
+      >()
+      .mockImplementation(
+        (
+          _prev: Parameters<AvatarBuild['updateInPlace']>[0],
+          next: Parameters<AvatarBuild['updateInPlace']>[1],
+        ): Promise<{ groundPetChanged: boolean }> => {
+          const myGen = ++inPlaceGen;
+          const isStale = (): boolean => myGen !== inPlaceGen;
+          if (next.rightHandItem && next.rightHandItem !== 'none') {
+            return weaponPromise.then(res => {
+              if (isStale()) return { groundPetChanged: false };
+              while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
+              const weaponMesh = new THREE.Mesh();
+              weaponMesh.name = 'axe';
+              rHand.add(weaponMesh);
+              return res;
+            });
+          } else {
+            if (isStale()) return Promise.resolve({ groundPetChanged: false });
+            while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
+            return Promise.resolve({ groundPetChanged: false });
+          }
+        },
+      );
+
+    const buildAvatar = vi.fn().mockResolvedValue({
+      group,
+      body,
+      baseHeight: 2,
+      groundPet: null,
+      tick,
+      detach,
+      updateInPlace,
+    });
+    const clip = new THREE.AnimationClip('Idle_A', 1, []);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AvatarAnimationsService,
+          useValue: { loadClips: (): Promise<THREE.AnimationClip[]> => Promise.resolve([clip]) },
+        },
+        {
+          provide: AvatarModularService,
+          useValue: { buildAvatar },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    const initialConfig = sanitizeModularConfig({
+      characterClass: 'Knight',
+      rightHandItem: 'none',
+    });
+    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
+    fixture.componentRef.setInput('avatarConfig', initialConfig);
+    const previewInstance = fixture.componentInstance as unknown as {
+      show(look: typeof DEFAULT_MENTOR_LOOK): Promise<void>;
+    };
+
+    // Initial build
+    await previewInstance.show(DEFAULT_MENTOR_LOOK);
+    expect(rHand.children).toHaveLength(0);
+
+    // Rapid selection 1: select weapon (deferred load)
+    const axeConfig = { ...initialConfig, rightHandItem: '2H_Axe.gltf' };
+    fixture.componentRef.setInput('avatarConfig', axeConfig);
+    const axePromise = previewInstance.show(DEFAULT_MENTOR_LOOK);
+
+    // Rapid selection 2: select none before weapon finishes loading
+    const noneConfig = { ...initialConfig, rightHandItem: 'none' };
+    fixture.componentRef.setInput('avatarConfig', noneConfig);
+    const nonePromise = previewInstance.show(DEFAULT_MENTOR_LOOK);
+
+    // Call 2 completes quickly and clears hand
+    await nonePromise;
+    expect(rHand.children).toHaveLength(0);
+
+    // Call 1 deferred load resolves LAST
+    weaponResolve({ groundPetChanged: false });
+    await axePromise;
+
+    // Hand must remain empty; stale weapon must never be mounted
+    expect(rHand.children).toHaveLength(0);
+
+    fixture.destroy();
+  });
+
   it('describes the guide for screen readers and explains a missing WebGL', async () => {
     TestBed.configureTestingModule({
       providers: [

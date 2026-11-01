@@ -1085,6 +1085,7 @@ export class AvatarModularService {
       currentPet.tick(t, dt);
     };
 
+    let inPlaceGen = 0;
     const buildResult: AvatarBuild = {
       group,
       body,
@@ -1092,6 +1093,7 @@ export class AvatarModularService {
       groundPet: currentPet.ground,
       tick,
       detach: (): void => {
+        inPlaceGen++;
         currentPet.ground?.parent?.remove(currentPet.ground);
         rgb.clear();
       },
@@ -1099,6 +1101,8 @@ export class AvatarModularService {
         prev: AvatarModularConfig,
         next: AvatarModularConfig,
       ): Promise<{ groundPetChanged: boolean }> => {
+        const myGen = ++inPlaceGen;
+        const isStale = (): boolean => myGen !== inPlaceGen;
         const modularChanged =
           prev.headStyle !== next.headStyle ||
           prev.hairStyle !== next.hairStyle ||
@@ -1126,14 +1130,18 @@ export class AvatarModularService {
           prev.chickenVariant !== next.chickenVariant;
 
         if (modularChanged && body !== group) {
-          await this.applyModularParts(body, next);
+          await this.applyModularParts(body, next, isStale);
+          if (isStale()) return { groundPetChanged: false };
         }
         if (cosmeticsChanged && body !== group) {
-          await this.applyCosmetics(body, next, rgb);
+          await this.applyCosmetics(body, next, rgb, isStale);
+          if (isStale()) return { groundPetChanged: false };
         }
         if (handsChanged && body !== group) {
-          await this.attachItems(body, next, rgb);
+          await this.attachItems(body, next, rgb, isStale);
+          if (isStale()) return { groundPetChanged: false };
         }
+        if (isStale()) return { groundPetChanged: false };
         if (modularChanged || cosmeticsChanged || handsChanged) {
           body.traverse(c => {
             if (c instanceof THREE.Mesh) {
@@ -1176,7 +1184,11 @@ export class AvatarModularService {
     return { rig, skin };
   }
 
-  private async applyModularParts(model: THREE.Group, config: AvatarModularConfig): Promise<void> {
+  private async applyModularParts(
+    model: THREE.Group,
+    config: AvatarModularConfig,
+    isStale?: () => boolean,
+  ): Promise<void> {
     const found = this.getRigAndSkin(model);
     if (!found) return;
     const { rig: targetRig, skin: targetSkin } = found;
@@ -1253,6 +1265,7 @@ export class AvatarModularService {
     const stretchForehead = effectiveHairType !== 'default';
 
     const headGltf = await this.getClass(effectiveHeadClass);
+    if (isStale?.()) return;
     if (headGltf) {
       if (effectiveHeadClass === 'Rogue_Hooded') {
         const origHead = headGltf.scene.getObjectByName('RogueHooded_Head') as
@@ -1357,12 +1370,15 @@ export class AvatarModularService {
         trimBangs,
         config.hairColor || '#ffffff',
       );
+      if (isStale?.()) return;
     }
     if (shouldMountSeparateBeard) {
       await mounter.mountBeard(targetRig, targetSkin, beardType, config.beardColor || '#ffffff');
+      if (isStale?.()) return;
     }
     if (shouldMountMask) {
       await mounter.mountMask(targetRig, targetSkin, config.beardColor || '#ffffff');
+      if (isStale?.()) return;
     }
 
     const getCachedLegSplit = (
@@ -1382,6 +1398,7 @@ export class AvatarModularService {
     // 4. Modular pants
     const pantsClass = config.pantsStyle || config.characterClass || 'Knight';
     const pantsGltf = await this.getClass(pantsClass);
+    if (isStale?.()) return;
     if (pantsGltf) {
       for (const side of ['Left', 'Right']) {
         let legName = `${pantsClass}_Leg${side}`;
@@ -1405,6 +1422,7 @@ export class AvatarModularService {
       ? 'Rogue'
       : config.shoesStyle || config.characterClass || 'Knight';
     const shoesGltf = await this.getClass(shoesClass);
+    if (isStale?.()) return;
     if (shoesGltf) {
       for (const side of ['Left', 'Right']) {
         let legName = `${shoesClass}_Leg${side}`;
@@ -1496,6 +1514,7 @@ export class AvatarModularService {
     model: THREE.Group,
     config: AvatarModularConfig,
     rgb: Set<THREE.Object3D>,
+    isStale?: () => boolean,
   ): Promise<void> {
     const rig = model.getObjectByName('Rig_Medium') ?? model.getObjectByName('Rig');
     if (rig) {
@@ -1522,6 +1541,7 @@ export class AvatarModularService {
         config.headStyle === 'Mannequin' ||
         (!config.headStyle && config.characterClass === 'Mannequin');
       const sharedHat = await this.getSharedHat(requestedItem, model);
+      if (isStale?.()) return;
       if (sharedHat && config.headItem === requestedItem) {
         const currentRig = model.getObjectByName('Rig_Medium') ?? model.getObjectByName('Rig');
         if (currentRig) {
@@ -1560,6 +1580,7 @@ export class AvatarModularService {
       } else if (typeof config.backItem === 'string' && config.backItem.endsWith('.gltf')) {
         const reqBack = config.backItem;
         const bObj = await this.loadWeapon(reqBack, rgb);
+        if (isStale?.()) return;
         if (bObj && config.backItem === reqBack) {
           bObj.name = 'custom_back_item';
           bObj.position.set(0, -0.08, -0.28);
@@ -1577,6 +1598,7 @@ export class AvatarModularService {
         // The glTF variants are swapped in the pack (guitar_A is blue, guitar_B is pink): invert mapping.
         const gVar = config.guitarColor === 'B' ? 'A' : 'B';
         const gScene = await this.loadMixedGltf('guitar_' + gVar + '.gltf');
+        if (isStale?.()) return;
         if (gScene && config.backItem === 'guitar') {
           const g = gScene.clone(true);
           g.name = 'custom_back_item';
@@ -1652,6 +1674,7 @@ export class AvatarModularService {
               ? 'Skeleton_Mage_Hat'
               : 'Skeleton_Rogue_Hood';
         const gltf = await this.getClass(src);
+        if (isStale?.()) return;
         if (config.headItem === req && gltf) {
           const h = gltf.scene.getObjectByName(mName);
           if (h) {
@@ -1771,22 +1794,29 @@ export class AvatarModularService {
     model: THREE.Group,
     config: AvatarModularConfig,
     rgb: Set<THREE.Object3D>,
+    isStale?: () => boolean,
   ): Promise<void> {
     const rHand = this.findHandSlot(model, 'r');
     const lHand = this.findHandSlot(model, 'l');
+
+    const [rItem, lItem] = await Promise.all([
+      config.rightHandItem && config.rightHandItem !== 'none'
+        ? this.loadWeapon(config.rightHandItem, rgb)
+        : Promise.resolve(null),
+      config.leftHandItem && config.leftHandItem !== 'none'
+        ? this.loadWeapon(config.leftHandItem, rgb)
+        : Promise.resolve(null),
+    ]);
+
+    if (isStale?.()) return;
+
     if (rHand) {
       while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
-      if (config.rightHandItem && config.rightHandItem !== 'none') {
-        const item = await this.loadWeapon(config.rightHandItem, rgb);
-        if (item) rHand.add(item);
-      }
+      if (rItem) rHand.add(rItem);
     }
     if (lHand) {
       while (lHand.children.length > 0) lHand.remove(lHand.children[0]);
-      if (config.leftHandItem && config.leftHandItem !== 'none') {
-        const item = await this.loadWeapon(config.leftHandItem, rgb);
-        if (item) lHand.add(item);
-      }
+      if (lItem) lHand.add(lItem);
     }
   }
 

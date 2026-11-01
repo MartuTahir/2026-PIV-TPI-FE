@@ -154,12 +154,14 @@ describe('Archipelago3dService progressive initialization', () => {
     for (let turn = 0; turn < 8; turn++) await Promise.resolve();
   }
 
-  function begin(): Promise<void> {
+  function begin(resolveShip = true): Promise<void> {
     const ready = service.init(document.createElement('canvas'), sections, callbacks);
     paintFrame();
     expect(rendering.render).toHaveBeenCalledTimes(1);
+    if (resolveShip) {
+      ship.resolve({ scene: new THREE.Group() } as GLTF);
+    }
     paintFrame();
-    expect(rendering.compileAsync).toHaveBeenCalledTimes(1);
     return ready;
   }
 
@@ -169,6 +171,7 @@ describe('Archipelago3dService progressive initialization', () => {
       ready = true;
     });
     await flushPromises();
+    expect(rendering.compileAsync).toHaveBeenCalledTimes(1);
     expect(ready).toBe(false);
     expect(engine.running).toBe(false);
     shaders.resolve();
@@ -179,33 +182,48 @@ describe('Archipelago3dService progressive initialization', () => {
     expect(engine.buildHexClusterIslands).toHaveBeenLastCalledWith(latest);
   });
 
-  it('replaces the placeholder when the ship finishes before the shaders', async () => {
-    const initialized = begin();
+  it('mounts the real ship model when the boat load resolves', async () => {
+    const ready = service.init(document.createElement('canvas'), sections, callbacks);
+    paintFrame();
+    expect(rendering.render).toHaveBeenCalledTimes(1);
+
     const model = new THREE.Group();
+    paintFrame();
+    expect(engine.boatGroup.children).toHaveLength(1);
+    expect(engine.boatPlaceholder).not.toBeNull();
+
     ship.resolve({ scene: model } as GLTF);
     await flushPromises();
-    expect(engine.running).toBe(false);
     expect(engine.boatPlaceholder).toBeNull();
     expect(engine.boatGroup.children).toHaveLength(1);
+    expect(rendering.compileAsync).toHaveBeenCalledTimes(1);
+
     shaders.resolve();
-    await initialized;
+    await ready;
+    expect(engine.running).toBe(true);
   });
 
   it('releases init on teardown and ignores late shaders and ship loads', async () => {
-    const initialized = begin();
+    const ready = service.init(document.createElement('canvas'), sections, callbacks);
+    paintFrame();
+    paintFrame();
     const boat = engine.boatGroup;
     service.destroy();
-    await initialized;
+    await ready;
     shaders.resolve();
     ship.resolve({ scene: new THREE.Group() } as GLTF);
     await flushPromises();
     expect(engine.running).toBe(false);
     expect(engine.loop).not.toHaveBeenCalled();
     expect(boat.children).toHaveLength(0);
+    expect(engine.setupWildlife).not.toHaveBeenCalled();
+    expect(engine.setupEvents).not.toHaveBeenCalled();
   });
 
   it('starts the rendering fallback when shader precompilation fails', async () => {
     const initialized = begin();
+    await flushPromises();
+    expect(rendering.compileAsync).toHaveBeenCalledTimes(1);
     shaders.reject(new Error('Shader compilation failed'));
     await initialized;
     expect(engine.running).toBe(true);
@@ -214,26 +232,27 @@ describe('Archipelago3dService progressive initialization', () => {
   });
 
   it('does not attach a previous scene ship or start its loop after reinitialization', async () => {
-    const first = begin();
+    void service.init(document.createElement('canvas'), sections, callbacks);
+    paintFrame();
+    paintFrame();
+    await flushPromises();
+
     const nextShaders = deferred<void>();
     const nextShip = deferred<GLTF>();
     rendering.compileAsync.mockReturnValue(nextShaders.promise);
     vi.mocked(engine.loadGltfSafe).mockReturnValue(nextShip.promise);
-    const second = service.init(document.createElement('canvas'), sections, callbacks);
-    await first;
-    paintFrame();
-    paintFrame();
-    const currentBoat = engine.boatGroup;
-    const placeholder = engine.boatPlaceholder;
 
-    shaders.resolve();
+    const second = service.init(document.createElement('canvas'), sections, callbacks);
+    paintFrame();
+    nextShip.resolve({ scene: new THREE.Group() } as GLTF);
+    paintFrame();
+    await flushPromises();
+
+    // Stale ship resolves late
     ship.resolve({ scene: new THREE.Group() } as GLTF);
     await flushPromises();
     expect(engine.loop).not.toHaveBeenCalled();
-    expect(engine.boatPlaceholder).toBe(placeholder);
-    expect(currentBoat.children).toEqual([placeholder]);
 
-    nextShip.resolve({ scene: new THREE.Group() } as GLTF);
     nextShaders.resolve();
     await second;
     await flushPromises();
