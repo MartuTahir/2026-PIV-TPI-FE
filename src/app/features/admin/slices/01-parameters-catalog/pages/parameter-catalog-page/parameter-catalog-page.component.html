@@ -16,12 +16,27 @@
         [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
         [(value)]="searchQuery"
       />
+      <generic-segmented
+        [label]="'admin.backoffice.parameters.catalog.filter.statusLabel' | t"
+        [options]="statusOptions()"
+        [value]="statusFilter()"
+        (valueChange)="setStatusFilter($event)"
+      />
     </div>
 
     <div class="head-actions">
       @if (!isReadOnly()) {
-        <generic-button variant="primary" (click)="openCreateDrawer()">
-          + {{ 'admin.backoffice.parameters.create.button' | t }}
+        <generic-button
+          variant="primary"
+          [disabled]="activeTab() === 'course'"
+          [attr.title]="
+            activeTab() === 'course'
+              ? ('admin.backoffice.parameters.create.courseDisabledHint' | t)
+              : null
+          "
+          (click)="openCreateDrawer()"
+        >
+          + {{ createButtonLabel() }}
         </generic-button>
         <app-help-hint [topic]="help.catalog" />
       }
@@ -59,6 +74,8 @@
         [caption]="'admin.backoffice.parameters.catalog.caption' | t"
         [columns]="columns()"
         [rows]="pagedRows()"
+        [total]="filteredParameters().length"
+        [page]="page()"
         [searchable]="false"
         [pageSize]="pageSize()"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"

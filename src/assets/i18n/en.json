@@ -11944,6 +11944,7 @@
           "title": "Edit parameter",
           "close": "Close editing",
           "requestErrorTitle": "The parameter could not be changed",
+          "successToast": "Parameter {{ key }} was updated successfully.",
           "forbidden": "You are not allowed to change parameters. If you need to change one, ask an administrator.",
           "notRetroactiveTitle": "This change is not retroactive",
           "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
@@ -12008,6 +12009,12 @@
             "label": "Search parameter",
             "placeholder": "Search by key, name or description"
           },
+          "filter": {
+            "statusLabel": "Parameter status",
+            "active": "Active",
+            "inactive": "Inactive",
+            "all": "All"
+          },
           "noMatch": "No parameter matches the search.",
           "readOnlyHint": "Only ADMIN can edit parameters",
           "notInRegistry": "No value in the registry",
@@ -12031,6 +12038,8 @@
         },
         "create": {
           "button": "Create parameter",
+          "buttonSystem": "Create configuration",
+          "courseDisabledHint": "Parameter creation is only allowed in System parameters.",
           "title": "New parameter",
           "subtitle": "Choose a setting and the value it will start with.",
           "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",

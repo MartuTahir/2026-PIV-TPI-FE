@@ -11944,6 +11944,7 @@
           "title": "Modificar parámetro",
           "close": "Cerrar edición",
           "requestErrorTitle": "No se pudo modificar el parámetro",
+          "successToast": "El parámetro {{ key }} fue actualizado exitosamente.",
           "forbidden": "No tenés permisos para modificar parámetros. Si necesitás cambiar uno, pedíselo a un administrador.",
           "notRetroactiveTitle": "Este cambio no es retroactivo",
           "notRetroactiveBody": "La modificación entrará en vigencia a partir de su guardado y no afectará registros históricos.",
@@ -12008,6 +12009,12 @@
             "label": "Buscar parámetro",
             "placeholder": "Buscar por clave, nombre o descripción"
           },
+          "filter": {
+            "statusLabel": "Estado del parámetro",
+            "active": "Activos",
+            "inactive": "Inactivos",
+            "all": "Todos"
+          },
           "noMatch": "Ningún parámetro coincide con la búsqueda.",
           "readOnlyHint": "Solo ADMIN puede editar parámetros",
           "notInRegistry": "Sin valor en el registro",
@@ -12031,6 +12038,8 @@
         },
         "create": {
           "button": "Crear parámetro",
+          "buttonSystem": "Crear configuración",
+          "courseDisabledHint": "La creación de parámetros solo está permitida en Parámetros de sistema.",
           "title": "Nuevo parámetro",
           "subtitle": "Elegí un ajuste y el valor con el que empezará.",
           "discardMessage": "Si salís ahora, se pierde lo que cargaste en los tres pasos. Para crear el parámetro, volvé al formulario y presioná “Crear parámetro”.",

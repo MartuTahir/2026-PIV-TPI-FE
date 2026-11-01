@@ -24,6 +24,8 @@ import {
   GenericMenuItem,
   GenericPagination,
   GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericTabs,
   GenericTabItem,
   GenericSpinner,
@@ -101,6 +103,7 @@ const PAGE_SIZE = 10;
     GenericConfirmModal,
     GenericDropdown,
     GenericSearchField,
+    GenericSegmented,
     GenericSpinner,
     GenericPagination,
     GenericTabs,
@@ -267,10 +270,36 @@ export class ParameterCatalogPageComponent {
   readonly tableRef = viewChild(GenericTable);
 
   readonly searchQuery = signal('');
+  readonly statusFilter = signal<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE');
 
-  /** Resets table pagination to page 0 whenever the search query or tab changes. */
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'ACTIVE',
+        label: this.i18n.t('admin.backoffice.parameters.catalog.filter.active'),
+      },
+      {
+        value: 'INACTIVE',
+        label: this.i18n.t('admin.backoffice.parameters.catalog.filter.inactive'),
+      },
+      {
+        value: 'ALL',
+        label: this.i18n.t('admin.backoffice.parameters.catalog.filter.all'),
+      },
+    ];
+  });
+
+  readonly createButtonLabel = computed(() =>
+    this.activeTab() === 'system'
+      ? this.i18n.t('admin.backoffice.parameters.create.buttonSystem')
+      : this.i18n.t('admin.backoffice.parameters.create.button'),
+  );
+
+  /** Resets table pagination to page 0 whenever search, status filter or tab changes. */
   private readonly resetPageOnFilterChange = effect(() => {
     this.searchQuery();
+    this.statusFilter();
     this.activeTab();
     this.page.set(0);
     this.tableRef()?.page.set(1);
@@ -455,7 +484,16 @@ export class ParameterCatalogPageComponent {
 
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
     const query = this.searchQuery().toLowerCase().trim();
-    return this.tabParameters().filter(param => matchesQuery(param, query));
+    const filter = this.statusFilter();
+    return this.tabParameters().filter(param => {
+      if (filter === 'ACTIVE' && param.status === 'DEPRECATED') {
+        return false;
+      }
+      if (filter === 'INACTIVE' && param.status !== 'DEPRECATED') {
+        return false;
+      }
+      return matchesQuery(param, query);
+    });
   });
 
   /** Rows of the table: the filtered parameters flattened for `generic-table`. */
@@ -486,6 +524,12 @@ export class ParameterCatalogPageComponent {
     if (tabId === 'course' || tabId === 'system') {
       this.activeTab.set(tabId);
       this.page.set(0);
+    }
+  }
+
+  setStatusFilter(value: string): void {
+    if (value === 'ACTIVE' || value === 'INACTIVE' || value === 'ALL') {
+      this.statusFilter.set(value);
     }
   }
 
@@ -572,7 +616,7 @@ export class ParameterCatalogPageComponent {
 
   /** Opens the create parameter definition drawer if the user is ADMIN. */
   openCreateDrawer(): void {
-    if (this.isReadOnly()) {
+    if (this.isReadOnly() || this.activeTab() === 'course') {
       return;
     }
     this.createError.set(null);
@@ -740,6 +784,11 @@ export class ParameterCatalogPageComponent {
         next: () => {
           this.saving.set(false);
           this.selectedParamForEdit.set(null);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.edit.successToast', {
+              key: param.key,
+            }),
+          );
           this.parametersResource.reload();
         },
         error: (error: unknown) => {
