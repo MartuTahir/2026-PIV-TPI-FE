@@ -3,6 +3,9 @@ export interface UnreadCountResponse {
   count: number;
 }
 
+/** Origin of notification text: SYSTEM for template strings, CUSTOM for admin or free-text. */
+export type NotificationTextSource = 'SYSTEM' | 'CUSTOM';
+
 /** One in-app notification addressed to the signed-in user. */
 export interface UserNotification {
   readonly id: string;
@@ -29,14 +32,18 @@ export interface UserNotification {
   readonly actionPayload?: string | Record<string, unknown> | null;
   readonly actionExecutedAt?: string | null;
   readonly isActionExecuted?: boolean;
+  readonly textSource?: NotificationTextSource | null;
+  readonly params?: Record<string, unknown> | null;
 }
 
 /** One page of the notification history. */
 export interface UserNotificationsPage {
   items: UserNotification[];
+  notifications?: UserNotification[];
   page: number;
   size: number;
   total: number;
+  totalElements?: number;
   totalPages: number;
   hasNext: boolean;
 }

@@ -215,6 +215,24 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     ],
   },
   {
+    // `/platform/staff-invitation#token=`: the mail that invites a platform account. No guard, like
+    // the organization one: a session would build a redirect URL without the fragment.
+    path: 'staff-invitation',
+    resolve: { organization: organizationBrandResolver },
+    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        data: { authWide: true },
+        loadComponent: () =>
+          import('./pages/staff-invitation-page/staff-invitation.component').then(
+            m => m.StaffInvitationComponent,
+          ),
+      },
+    ],
+  },
+  {
     path: 'resend-activation',
     canActivate: [guestGuard],
     loadComponent: () =>

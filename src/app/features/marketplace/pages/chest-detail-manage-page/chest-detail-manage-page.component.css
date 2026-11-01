@@ -57,6 +57,12 @@
   padding: var(--space-4);
 }
 
+.summary-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .card-title {
   margin: 0;
   font-size: var(--fs-h3);

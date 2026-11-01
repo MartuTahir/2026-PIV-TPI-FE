@@ -26,9 +26,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { authScopedPath, isPlatformNamespace } from '../../../../core/auth/auth-navigation.util';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
@@ -81,6 +82,7 @@ function isTransientFailure(error: unknown): boolean {
   imports: [
     AuthCardHead,
     AuthSteps,
+    ErrorStateComponent,
     ReactiveFormsModule,
     RouterLink,
     GenericAvatar,
@@ -104,6 +106,8 @@ export class StaffInvitationComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly organizationContext = inject(OrganizationContextService);
+  /** `/platform/staff-invitation`: the invitation carries a platform pack, not an organization role. */
+  private readonly onPlatform = isPlatformNamespace(this.router);
   protected readonly loginUrl = computed(() => {
     const organizationSlug = this.organizationContext.slug();
     return organizationSlug
@@ -220,8 +224,6 @@ export class StaffInvitationComponent {
         return this.i18n.t('auth.staffInvitation.existing.description');
       case 'login':
         return this.i18n.t('auth.staffInvitation.login.description');
-      case 'error':
-        return this.message();
       default:
         return undefined;
     }
@@ -480,7 +482,7 @@ export class StaffInvitationComponent {
   }
 
   protected goToPortal(): void {
-    void this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl(this.onPlatform ? '/platform' : '/dashboard');
   }
 
   protected resendOtp(): void {
@@ -511,6 +513,8 @@ export class StaffInvitationComponent {
 
   protected roleName(): string {
     this.i18n.lang();
+    // Naming an organization role would mislead: the operator chose the access through a pack.
+    if (this.onPlatform) return this.i18n.t('auth.staffInvitation.platformRole');
     const role = this.invitation()?.role;
     return this.i18n.t(`navbar.roles.${role ?? 'PROFESSOR'}`);
   }

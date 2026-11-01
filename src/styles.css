@@ -180,6 +180,115 @@ generic-title[tabindex='-1'] {
   }
 }
 
+/* Market tabs: each section renders its own header, so the content after it fades in on every
+   tab change while the header stays put. Opacity only: fit-to-window measures these rects. */
+@media (prefers-reduced-motion: no-preference) {
+  app-market-header ~ * {
+    animation: market-section-in 220ms ease-out backwards;
+  }
+
+  /* Market items appear one after the other when they are created (first load, page or filter
+     change), not when their data refreshes. They only scale down, so no list gets a scrollbar. */
+  :is(
+    app-shop-offer-card,
+    app-student-auction-card,
+    .goal-item,
+    app-chest-card,
+    app-chest-prize-card,
+    app-market-section-card
+  ) {
+    animation: market-item-in 320ms ease-out backwards;
+  }
+
+  :is(
+    app-shop-offer-card,
+    app-student-auction-card,
+    .goal-item,
+    app-chest-card,
+    app-chest-prize-card,
+    app-market-section-card
+  ):nth-child(2) {
+    animation-delay: 50ms;
+  }
+
+  :is(
+    app-shop-offer-card,
+    app-student-auction-card,
+    .goal-item,
+    app-chest-card,
+    app-chest-prize-card,
+    app-market-section-card
+  ):nth-child(3) {
+    animation-delay: 100ms;
+  }
+
+  :is(
+    app-shop-offer-card,
+    app-student-auction-card,
+    .goal-item,
+    app-chest-card,
+    app-chest-prize-card,
+    app-market-section-card
+  ):nth-child(4) {
+    animation-delay: 150ms;
+  }
+
+  :is(
+    app-shop-offer-card,
+    app-student-auction-card,
+    .goal-item,
+    app-chest-card,
+    app-chest-prize-card,
+    app-market-section-card
+  ):nth-child(5) {
+    animation-delay: 200ms;
+  }
+
+  :is(
+    app-shop-offer-card,
+    app-student-auction-card,
+    .goal-item,
+    app-chest-card,
+    app-chest-prize-card,
+    app-market-section-card
+  ):nth-child(n + 6) {
+    animation-delay: 250ms;
+  }
+}
+
+@keyframes market-section-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes market-item-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* Item icon of WalletFlightService, positioned by its animation. Above modals, which may still be closing. */
+.wallet-flight {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  pointer-events: none;
+}
+
+/* ui-kit#344: The bid amount of the auctions list is one piece of a grouped control: GenericInput has no
+   borderless or centred mode, and the kit's control class is global. */
+generic-input.auction-row-amount .tpi-control {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 /* The kit rounds the modal (dialog or confirm panel) but not its head and foot, so the foot's tinted background showed square
    corners inside the rounded frame (most visible in the sober appearance). */
 .tpi-modal-head:first-child {

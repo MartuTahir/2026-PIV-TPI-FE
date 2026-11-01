@@ -11,11 +11,11 @@ import type {
   BackendItemStatus,
 } from './accounting-http/backend-accounting.dto';
 import { CourseAccounting, CourseRef } from './accounting.models';
-import { enrollmentToCourseRef } from './course-http/course-enrollment-mapper';
+import { offeredCourses } from './course-http/course-cohort-mapper';
 import {
-  BackendCourseEnrollment,
-  CourseEnrollmentsApiService,
-} from './course-http/course-enrollments-api.service';
+  BackendMyCohortsPage,
+  CourseCohortsApiService,
+} from './course-http/course-cohorts-api.service';
 import { StudentProgressService } from '../../dashboard/data-access/student-progress.service';
 
 /** Value of a resource, or `undefined` while it has none (idle, loading or failed). */
@@ -25,18 +25,18 @@ function valueOf<T>(resource: HttpResourceRef<T | undefined>): T | undefined {
 
 /**
  * Accounting of the course the page shows, read with `httpResource`. `value` is set only
- * once Course resolved the enrollment and Accounting answered both the account and inventory;
+ * once Course listed the cohort and Accounting answered both the account and inventory;
  * nothing is ever assumed in their place. A failed Roadmap call does not block it: the course is
  * marked `xpUnavailable` instead.
  */
 export interface CourseAccountingRef {
   readonly value: Signal<CourseAccounting | undefined>;
   readonly isLoading: Signal<boolean>;
-  /** Error of enrollment, account or inventory requests, the sources needed to show the course. */
+  /** Error of the cohorts, account or inventory requests, the sources needed to show the course. */
   readonly error: Signal<unknown>;
-  /** Account and inventory errors only; Course enrollment errors are logged by the course list. */
+  /** Account and inventory errors only; a Course cohorts error is logged by the course list. */
   readonly accountingError: Signal<unknown>;
-  /** True after enrollments resolve when the requested course is not among them. */
+  /** True after the cohorts resolve when the requested course is not among the offered ones. */
   readonly noCourse: Signal<boolean>;
   reload(): void;
   /**
@@ -80,16 +80,16 @@ export function withEquipped<T extends EquippableInstance>(
 }
 
 /**
- * Data access of the economy page: the courses of the signed-in student, from Course, and
- * the accounting of one of them, from Accounting and Roadmap. When a service fails its
- * error is exposed, never replaced by sample data.
+ * Data access of the economy page: the courses of the signed-in student, from Course (the same
+ * cohorts and names as the course list), and the accounting of one of them, from Accounting and
+ * Roadmap. When a service fails its error is exposed, never replaced by sample data.
  */
 @Injectable({ providedIn: 'root' })
 export class CourseAccountingService {
   private readonly api = inject(AccountingApiService);
   /** Level and XP of the student: Roadmap owns the PAR-09 curve, the front never computes it. */
   private readonly roadmap = inject(StudentProgressService);
-  private readonly enrollmentsApi = inject(CourseEnrollmentsApiService);
+  private readonly cohortsApi = inject(CourseCohortsApiService);
   private readonly auth = inject(AuthService);
   private readonly logger = inject(LoggerService);
 
@@ -101,13 +101,16 @@ export class CourseAccountingService {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  /** Shared active enrollments resource; a reload/loading transition is visible to every course ref. */
-  readonly enrollments: HttpResourceRef<BackendCourseEnrollment[] | undefined> =
-    this.enrollmentsApi.myEnrollmentsResource(() => this.studentId() !== undefined);
+  /**
+   * Cohorts of the signed-in student, the same list the course list reads. Shared: a reload or
+   * loading transition is visible to every course ref.
+   */
+  readonly cohorts: HttpResourceRef<BackendMyCohortsPage | undefined> =
+    this.cohortsApi.myCohortsResource(() => this.studentId() !== undefined);
 
-  /** Courses of the student, in Course order; empty while the enrollments are not read. */
+  /** Courses the page offers (the active cohorts), in Course order; empty while not read. */
   readonly courses = computed<CourseRef[]>(() =>
-    (valueOf(this.enrollments) ?? []).map(enrollmentToCourseRef),
+    offeredCourses(valueOf(this.cohorts)?.content ?? []),
   );
 
   /**
@@ -150,31 +153,28 @@ export class CourseAccountingService {
       return toCourseAccounting(current, state, inventory.items, valueOf(xp) ?? null);
     });
     const accountingError = computed(() => account.error() ?? items.error());
-    const error = computed(() => this.enrollments.error() ?? accountingError());
+    const error = computed(() => this.cohorts.error() ?? accountingError());
     return {
       value,
-      // Include the enrollment lookup: until it resolves, the course-scoped requests are idle.
+      // Include the cohort lookup: until it resolves, the course-scoped requests are idle.
       isLoading: computed(
         () =>
-          this.enrollments.isLoading() ||
-          account.isLoading() ||
-          items.isLoading() ||
-          xp.isLoading(),
+          this.cohorts.isLoading() || account.isLoading() || items.isLoading() || xp.isLoading(),
       ),
       error,
       accountingError,
       noCourse: computed(
         () =>
           Boolean(courseId()) &&
-          this.enrollments.hasValue() &&
-          !this.enrollments.isLoading() &&
-          !this.enrollments.error() &&
+          this.cohorts.hasValue() &&
+          !this.cohorts.isLoading() &&
+          !this.cohorts.error() &&
           !course(),
       ),
       reload: (): void => {
         // If Course failed, retry it first; the account resources start from its resolved course.
-        if (!this.enrollments.hasValue()) {
-          this.enrollments.reload();
+        if (!this.cohorts.hasValue()) {
+          this.cohorts.reload();
           return;
         }
         account.reload();
