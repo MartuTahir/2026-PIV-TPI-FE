@@ -15,7 +15,8 @@ import {
 
 /**
  * Above this many students the local summary warns that it adds up the whole cohort in the browser.
- * It matches the 200 ids per request that E1 accepts.
+ * It matches the 200 ids per request that E1 accepts: above it E1 answers 400, so for those cohorts
+ * the local sum is the only source, not a fallback to remove.
  */
 export const GRADES_SUMMARY_LOCAL_STUDENT_LIMIT = 200;
 
@@ -92,7 +93,8 @@ function challengeSummary(
  * so the average does not drop for those who have not been graded.
  *
  * shortcut: `pendingCorrectionAttempts` counts cells waiting for a correction (one counted attempt
- * per cell), and avgResolutionSeconds/annulledAttempts are null; switch to E1 when it exists.
+ * per cell), and avgResolutionSeconds/annulledAttempts are null; use E1 for cohorts of up to 200
+ * students when it exists, and keep this for the larger ones.
  */
 export function summarizeGradebook(
   courseId: string,

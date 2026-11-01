@@ -17,9 +17,12 @@ export interface CohortGradesSummaryData {
 
 /**
  * Reads the grades summary of a cohort. Today it adds up the gradebook (roster + Motor's matrix)
- * in the browser; when Motor answers `grades/summary` (E1) only this class changes, and the
- * components and the page keep reading the same model. Permissions are checked by the endpoints
- * behind the gradebook (`engine-challenge.grade-roster.read` and the roadmap and roster reads).
+ * in the browser. When Motor answers `grades/summary` (E1) only this class changes, and the
+ * components and the page keep reading the same model. But E1 takes the roster as `student_ids`,
+ * at most 200 per request (more is a 400, and Motor will not raise it nor take a `cohort_id`), so
+ * it can serve cohorts of up to 200 students: above that this local sum stays as the only source.
+ * Do not replace it, choose between the two here. Permissions are checked by the endpoints behind
+ * the gradebook (`engine-challenge.grade-roster.read` and the roadmap and roster reads).
  *
  * The query is an `rxResource` that reads nothing while the cohort id is `undefined`. It must be
  * created in an injection context.

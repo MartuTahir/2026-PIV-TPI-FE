@@ -209,7 +209,8 @@ export class CohortDashboardPageComponent {
 
   /**
    * Approval, scores and difficulty of the challenges: the gradebook of Motor (`grade-roster.read`),
-   * added up in the browser until Motor answers `grades/summary` (E1). Only this service changes then.
+   * added up in the browser until Motor answers `grades/summary` (E1), which serves up to 200
+   * students. Only this service changes then: the page keeps reading the same model.
    */
   protected readonly canReadGrades = computed(() =>
     this.permissions.can('readCohortGradesSummary'),

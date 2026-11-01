@@ -5,7 +5,8 @@ import { CourseGradeRule, GradebookColumn, GradebookRow } from './cohort-grades.
  *
  * This is the camelCase shape of Motor's `GET /courses/{courseId}/grades/summary` (contract E1,
  * tpi-backoffice#287). Motor has not built it yet, so today the view is computed from the gradebook
- * (`/grades/matrix` + roster); when E1 exists only the mapper changes and the components do not.
+ * (`/grades/matrix` + roster). When E1 exists only the source changes and the components do not,
+ * but E1 serves cohorts of up to 200 students only, so the local sum stays for the larger ones.
  */
 
 /** Where the numbers come from; the UI labels late submissions with it, as the two rules may differ. */
