@@ -167,7 +167,7 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(host().querySelector('a')).toBeNull();
   });
 
-  it('lets a docente edit the invite urls, save, and open the Telegram bind link', async () => {
+  it('lets a docente edit the Telegram invite URL, save, and open the bind link', async () => {
     await create(true);
 
     expect(host().textContent).toContain('Bot de Telegram');
