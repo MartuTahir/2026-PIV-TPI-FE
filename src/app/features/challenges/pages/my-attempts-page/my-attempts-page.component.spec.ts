@@ -81,7 +81,10 @@ describe('MyAttemptsPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        provideFakeI18n(),
+        provideFakeI18n({
+          'common.actions.backTo': 'Volver a {{ name }}',
+          'navbar.items.roadmap': 'Roadmap',
+        }),
         {
           provide: MyAttemptsService,
           useValue: { resource: (): typeof resource => resource },
@@ -115,7 +118,10 @@ describe('MyAttemptsPageComponent', () => {
       }),
     );
     fixture.detectChanges();
-    expect(root().querySelector('app-back-link a')?.getAttribute('href')).toBe(world);
+    const back = root().querySelector('app-back-link a');
+    expect(back?.getAttribute('href')).toBe(world);
+    expect(back?.textContent?.trim()).toBe('Roadmap');
+    expect(back?.getAttribute('aria-label')).toBe('Volver a Roadmap');
     const review = root().querySelector<HTMLAnchorElement>('a[href*="/review"]');
     expect(review).not.toBeNull();
     const action = TestBed.inject(Router).parseUrl(review!.getAttribute('href')!);
@@ -124,7 +130,7 @@ describe('MyAttemptsPageComponent', () => {
   });
 
   it('offers no way back to the roadmap when the list was not opened from it', () => {
-    expect(root().textContent).not.toContain('challengePreview.backToRoadmap');
+    expect(root().querySelector('app-back-link')?.textContent ?? '').not.toContain('Roadmap');
   });
 
   it('returns the focus to the page title after changing page', async () => {
