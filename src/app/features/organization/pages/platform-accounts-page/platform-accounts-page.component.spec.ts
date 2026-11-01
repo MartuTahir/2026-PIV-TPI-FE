@@ -92,6 +92,7 @@ describe('PlatformAccountsPageComponent', () => {
   const canRead = signal(true);
   const canManage = signal(false);
   const canReadAccess = signal(true);
+  const canManageAccess = signal(true);
   const resource = {
     value: signal<PlatformAccountPage | undefined>(samplePage),
     error: signal<unknown>(null),
@@ -144,6 +145,7 @@ describe('PlatformAccountsPageComponent', () => {
     canRead.set(true);
     canManage.set(false);
     canReadAccess.set(true);
+    canManageAccess.set(true);
     resource.value.set(samplePage);
     resource.error.set(null);
     resource.hasValue.set(true);
@@ -188,7 +190,9 @@ describe('PlatformAccountsPageComponent', () => {
                 ? canRead()
                 : capability === 'managePlatformAccounts'
                   ? canManage()
-                  : capability === 'readPlatformAccess' && canReadAccess(),
+                  : capability === 'readPlatformAccess'
+                    ? canReadAccess()
+                    : capability === 'managePlatformAccess' && canManageAccess(),
           },
         },
         {
@@ -348,6 +352,20 @@ describe('PlatformAccountsPageComponent', () => {
     internals().openInvite();
     fixture.componentInstance.email.set('new@example.edu');
     fixture.detectChanges();
+    internals().invite();
+
+    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: [] });
+  });
+
+  it('offers no pack to who can read access but not change it, and the backend picks the read-only one', () => {
+    canManage.set(true);
+    canManageAccess.set(false);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.componentInstance.email.set('new@example.edu');
+    fixture.detectChanges();
+
+    expect(root().ownerDocument.querySelector('generic-radio-group')).toBeNull();
     internals().invite();
 
     expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: [] });

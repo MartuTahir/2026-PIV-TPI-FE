@@ -132,6 +132,8 @@ export class PlatformAccountsPageComponent {
   protected readonly canRead = latched(() => this.permissions.can('readPlatformAccounts'));
   protected readonly canManage = latched(() => this.permissions.can('managePlatformAccounts'));
   protected readonly canReadAccess = latched(() => this.permissions.can('readPlatformAccess'));
+  /** Giving a pack needs this permission in the backend; reading the packs alone is not enough. */
+  protected readonly canManageAccess = latched(() => this.permissions.can('managePlatformAccess'));
   protected readonly emailError = computed(() => {
     const email = this.email().trim();
     if (!email) return this.i18n.t('organization.platformAccounts.emailInvalid');
@@ -142,9 +144,12 @@ export class PlatformAccountsPageComponent {
       ? ''
       : this.i18n.t('organization.platformAccounts.emailInvalid');
   });
-  /** Platform packs the invitation can carry; without access to them the picker is not shown. */
+  /**
+   * Platform packs the invitation can carry. Only who can change access picks one; anyone else
+   * invites without a pack and the backend gives the new account the read-only one.
+   */
   protected readonly packs = this.accessAdmin.packs(() =>
-    this.canReadAccess() ? 'platform' : undefined,
+    this.canReadAccess() && this.canManageAccess() ? 'platform' : undefined,
   );
   protected readonly platformPacks = computed(() =>
     (this.packs.value() ?? []).filter(pack => (pack.holderKind ?? '').toUpperCase() === 'PLATFORM'),
@@ -173,7 +178,7 @@ export class PlatformAccountsPageComponent {
   );
   /** Names the permissions a pack includes, so the picker says what each pack gives. */
   protected readonly catalogue = this.accessAdmin.catalogue(() =>
-    this.canReadAccess() ? 'platform' : undefined,
+    this.canReadAccess() && this.canManageAccess() ? 'platform' : undefined,
   );
   private readonly permissionNames = computed(() => {
     const english = this.i18n.lang() === 'en';
@@ -319,7 +324,7 @@ export class PlatformAccountsPageComponent {
     }
 
     this.inviting.set(true);
-    const packId = this.effectivePackId();
+    const packId = this.canManageAccess() ? this.effectivePackId() : null;
     this.accountsService.invite({ email, packIds: packId ? [packId] : [] }).subscribe({
       next: invitation => {
         this.inviting.set(false);

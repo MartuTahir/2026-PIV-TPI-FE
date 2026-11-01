@@ -175,7 +175,7 @@
           [disabled]="inviting()"
           [required]="true"
         />
-        @if (invitePacks().length > 0) {
+        @if (canManageAccess() && invitePacks().length > 0) {
           <div class="packs">
             <generic-radio-group
               name="invite-pack"
