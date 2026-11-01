@@ -97,7 +97,6 @@ function writeViewPref(view: ViewMode): void {
     ManageMarketFrameComponent,
     ErrorStateComponent,
     FitToWindowDirective,
-    GenericButton,
     GenericEmptyState,
     GenericIcon,
     GenericSearchField,
