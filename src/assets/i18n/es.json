@@ -20928,7 +20928,6 @@
     "tabProject": "Proyecto",
     "tabTests": "Tests",
     "groupFiles": "Archivos del grupo",
-    "unsavedAria": "{{ name }}. Tiene cambios sin guardar.",
     "unsavedChanges": "Tiene cambios sin guardar",
     "noTestsTitle": "Todavía no hay tests",
     "noCodeTitle": "Todavía no hay código",

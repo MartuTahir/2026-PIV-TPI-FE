@@ -20928,7 +20928,6 @@
     "tabProject": "Project",
     "tabTests": "Tests",
     "groupFiles": "Files of the group",
-    "unsavedAria": "{{ name }}. Has unsaved changes.",
     "unsavedChanges": "Has unsaved changes",
     "noTestsTitle": "There are no tests yet",
     "noCodeTitle": "There is no code yet",
