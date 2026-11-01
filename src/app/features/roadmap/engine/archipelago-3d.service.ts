@@ -350,52 +350,41 @@ export class Archipelago3dService {
     // 7. Construction of mini-islands formed by clusters of HEXAGONS
     this.buildHexClusterIslands(sections);
 
-    // Show the board and islands first. Route markers, shadows, the boat, wildlife and
-    // their shaders are added on a later frame so the first usable map is not held back
-    // by details that can arrive progressively.
+    // Wait for all navigation, coastal colors, badges, fog, the ship model,
+    // its colormap texture, wildlife, and shaders to be fully loaded and compiled
+    // before rendering the first frame and resolving, so no untextured assets appear.
     const renderer = this.renderer;
     const scene = this.scene;
     const camera = this.camera;
     const sceneGen = this.sceneGen;
     return new Promise<void>((resolve, reject) => {
       this.initResolve = resolve;
-      this.initFrameId = requestAnimationFrame(() => {
-        if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+      void this.finishInitialization(
+        sections,
+        initialUnitId,
+        renderer,
+        scene,
+        camera,
+        sceneGen,
+      ).then(
+        () => {
+          if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+            resolve();
+            return;
+          }
+          try {
+            renderer.render(scene, camera);
+          } catch (error: unknown) {
+            this.logger.warn('Archipelago initial frame render failed', error);
+          }
+          if (this.initResolve === resolve) this.initResolve = undefined;
           resolve();
-          return;
-        }
-        try {
-          renderer.render(scene, camera);
-          this.initFrameId = requestAnimationFrame(() => {
-            if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
-              resolve();
-              return;
-            }
-            // The first frame is visible already, but callers may apply progress only once
-            // animation and updateSections are ready, including slow shader compilation.
-            void this.finishInitialization(
-              sections,
-              initialUnitId,
-              renderer,
-              scene,
-              camera,
-              sceneGen,
-            ).then(
-              () => {
-                if (this.initResolve === resolve) this.initResolve = undefined;
-                resolve();
-              },
-              (error: unknown) => {
-                if (this.initResolve === resolve) this.initResolve = undefined;
-                reject(error instanceof Error ? error : new Error(String(error)));
-              },
-            );
-          });
-        } catch (error: unknown) {
-          this.initResolve = undefined;
+        },
+        (error: unknown) => {
+          if (this.initResolve === resolve) this.initResolve = undefined;
           reject(error instanceof Error ? error : new Error(String(error)));
-        }
-      });
+        },
+      );
     });
   }
 
@@ -425,7 +414,7 @@ export class Archipelago3dService {
     this.setupRouteEnds();
     this.buildIslandOrderBadges(sections);
     this.buildIslandFog(sections);
-    this.setupBoat();
+    await this.setupBoat();
     this.setupWildlife();
     this.setupEvents();
 
@@ -3101,7 +3090,7 @@ export class Archipelago3dService {
     }
   }
 
-  private setupBoat(): void {
+  private async setupBoat(): Promise<void> {
     this.boatGroup = new THREE.Group();
     this.scene.add(this.boatGroup);
 
@@ -3110,7 +3099,7 @@ export class Archipelago3dService {
     this.boatGroup.add(this.boatPlaceholder);
 
     // Load 3D model ship-large.glb (src/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb)
-    void this.loadShipModel();
+    await this.loadShipModel();
   }
 
   private createBoatPlaceholder(): THREE.Group {
@@ -3211,39 +3200,45 @@ export class Archipelago3dService {
     const sceneGen = this.sceneGen;
     const boatGroup = this.boatGroup;
     try {
-      // Load or reuse the pirate fleet's specific colormap texture
-      let colormapTex = Archipelago3dService.cachedColormapTex;
-      if (!colormapTex) {
-        const textureLoader = new THREE.TextureLoader();
-        colormapTex = await new Promise<THREE.Texture | null>(resolve => {
-          textureLoader.load(
-            '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
-            tex => {
-              tex.colorSpace = THREE.SRGBColorSpace;
-              tex.flipY = false;
-              resolve(tex);
-            },
-            undefined,
-            () => resolve(null),
+      // Load or reuse the pirate fleet's specific colormap texture and 3D ship scene in parallel
+      const [colormapTex, rawScene] = await Promise.all([
+        (async (): Promise<THREE.Texture | null> => {
+          if (Archipelago3dService.cachedColormapTex) {
+            return Archipelago3dService.cachedColormapTex;
+          }
+          const textureLoader = new THREE.TextureLoader();
+          const tex = await new Promise<THREE.Texture | null>(resolve => {
+            textureLoader.load(
+              '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
+              t => {
+                t.colorSpace = THREE.SRGBColorSpace;
+                t.flipY = false;
+                resolve(t);
+              },
+              undefined,
+              () => resolve(null),
+            );
+          });
+          if (tex) {
+            Archipelago3dService.cachedColormapTex = tex;
+          }
+          return tex;
+        })(),
+        (async (): Promise<THREE.Group | null> => {
+          if (Archipelago3dService.cachedShipScene) {
+            return Archipelago3dService.cachedShipScene;
+          }
+          const gltf = await this.loadGltfSafe(
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
           );
-        });
-        if (colormapTex) {
-          Archipelago3dService.cachedColormapTex = colormapTex;
-        }
-      }
-
-      // Load or reuse the parsed 3D ship scene
-      let rawScene = Archipelago3dService.cachedShipScene;
-      if (!rawScene) {
-        const gltf = await this.loadGltfSafe(
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-        );
-        if (gltf.scene) {
-          Archipelago3dService.cachedShipScene = gltf.scene;
-          rawScene = gltf.scene;
-        }
-      }
+          if (gltf.scene) {
+            Archipelago3dService.cachedShipScene = gltf.scene;
+            return gltf.scene;
+          }
+          return null;
+        })(),
+      ]);
       if (sceneGen !== this.sceneGen || boatGroup !== this.boatGroup || !rawScene) return;
 
       const shipScene = this.cloneShipScene(rawScene);

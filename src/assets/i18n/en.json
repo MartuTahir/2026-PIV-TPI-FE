@@ -23138,6 +23138,8 @@
     "groupPickBody": "You are in more than one group: pick the one to see the roadmap with. Your XP is the same in all of them.",
     "back": "← My courses",
     "backTitle": "Back to My courses",
+    "backHarbor": "← Harbor",
+    "backHarborTitle": "Back to harbor",
     "title": "{{ name }} Archipelago",
     "titleUnknown": "Subject archipelago",
     "hint": "Click or drag on the water to sail · Approach an island to select it",
@@ -29419,7 +29421,8 @@
     "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
     "notificationTriggers": "Notification triggers",
-    "chest": "Chest"
+    "chest": "Chest",
+    "harbor": "Harbor"
   },
   "surveys": {
     "header": {

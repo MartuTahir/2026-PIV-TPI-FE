@@ -1538,33 +1538,38 @@ export class AvatarModularService {
 
     const chestBone = model.getObjectByName('chest');
     if (chestBone) {
-      const oldBack = chestBone.getObjectByName('custom_back_item');
-      if (oldBack) chestBone.remove(oldBack);
+      const oldBacks = chestBone.children.filter(
+        c => c.name === 'custom_back_item' || c.name.startsWith('guitar_'),
+      );
+      oldBacks.forEach(c => chestBone.remove(c));
 
       let backObj: THREE.Object3D | null = null;
       if (config.backItem === 'backpack') {
         backObj = createBackpack(config.backpackColor || '#2563eb');
-        backObj.position.set(0, 0.04, -0.28);
+        backObj.scale.setScalar(1.45);
+        backObj.position.set(0, -0.06, -0.25);
       } else if (config.backItem === 'cape') {
         backObj = createCape((config as unknown as { capeColor?: string }).capeColor ?? '#b91c1c');
-        backObj.position.set(0, 0.08, -0.2);
+        backObj.position.set(0, 0.08, -0.27);
       } else if (config.backItem === 'keyboard_back') {
         backObj = createKeyboardBack();
-        backObj.position.set(0, 0.05, -0.2);
+        backObj.position.set(0, 0.05, -0.27);
       } else if (config.backItem === 'giant_usb' || config.backItem === 'giant_keychain') {
         backObj = createGiantUSB();
-        backObj.position.set(0, 0.05, -0.2);
+        backObj.position.set(0, 0.05, -0.27);
       } else if (typeof config.backItem === 'string' && config.backItem.endsWith('.gltf')) {
         const reqBack = config.backItem;
         const bObj = await this.loadWeapon(reqBack, rgb);
         if (bObj && config.backItem === reqBack) {
           bObj.name = 'custom_back_item';
-          bObj.position.set(0, -0.08, -0.45);
+          bObj.position.set(0, -0.08, -0.28);
           bObj.rotation.set(0, Math.PI, 0);
           const curChest = model.getObjectByName('chest');
           if (curChest) {
-            const old = curChest.getObjectByName('custom_back_item');
-            if (old) curChest.remove(old);
+            const curBacks = curChest.children.filter(
+              c => c.name === 'custom_back_item' || c.name.startsWith('guitar_'),
+            );
+            curBacks.forEach(c => curChest.remove(c));
             curChest.add(bObj);
           }
         }
@@ -1574,14 +1579,16 @@ export class AvatarModularService {
         const gScene = await this.loadMixedGltf('guitar_' + gVar + '.gltf');
         if (gScene && config.backItem === 'guitar') {
           const g = gScene.clone(true);
-          g.name = 'guitar_' + gVar;
+          g.name = 'custom_back_item';
           g.scale.setScalar(1.0);
           g.position.set(-0.4, 0.6, -0.32);
           g.rotation.set(0, Math.PI, -Math.PI / 5);
           const curChest = model.getObjectByName('chest');
           if (curChest) {
-            const old = curChest.getObjectByName('custom_back_item');
-            if (old) curChest.remove(old);
+            const curBacks = curChest.children.filter(
+              c => c.name === 'custom_back_item' || c.name.startsWith('guitar_'),
+            );
+            curBacks.forEach(c => curChest.remove(c));
             curChest.add(g);
           }
         }

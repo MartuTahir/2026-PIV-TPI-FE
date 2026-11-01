@@ -91,6 +91,64 @@ describe('MentorPreviewComponent (T-69.2)', () => {
     fixture.destroy();
     expect(detach).toHaveBeenCalledOnce();
   });
+  it('uses updateInPlace when modifying accessories or modular parts without changing class', async () => {
+    const body = new THREE.Group();
+    const group = new THREE.Group();
+    group.add(body);
+    const tick = vi.fn();
+    const detach = vi.fn();
+    const updateInPlace = vi.fn().mockResolvedValue({ groundPetChanged: false });
+    const buildAvatar = vi.fn().mockResolvedValue({
+      group,
+      body,
+      baseHeight: 2,
+      groundPet: null,
+      tick,
+      detach,
+      updateInPlace,
+    });
+    const clip = new THREE.AnimationClip('Idle_A', 1, []);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AvatarAnimationsService,
+          useValue: { loadClips: (): Promise<THREE.AnimationClip[]> => Promise.resolve([clip]) },
+        },
+        {
+          provide: AvatarModularService,
+          useValue: { buildAvatar },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    const initialConfig = sanitizeModularConfig({
+      characterClass: 'Knight',
+      rightHandItem: 'none',
+    });
+    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
+    fixture.componentRef.setInput('avatarConfig', initialConfig);
+    const previewInstance = fixture.componentInstance as unknown as {
+      show(look: typeof DEFAULT_MENTOR_LOOK): Promise<void>;
+    };
+
+    // First render: full build
+    await previewInstance.show(DEFAULT_MENTOR_LOOK);
+    expect(buildAvatar).toHaveBeenCalledTimes(1);
+    expect(updateInPlace).not.toHaveBeenCalled();
+
+    // Second render: equip an axe (class remains Knight) -> fast path updateInPlace
+    const updatedConfig = { ...initialConfig, rightHandItem: '2H_Axe.gltf' };
+    fixture.componentRef.setInput('avatarConfig', updatedConfig);
+    await previewInstance.show(DEFAULT_MENTOR_LOOK);
+
+    expect(updateInPlace).toHaveBeenCalledTimes(1);
+    expect(buildAvatar).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+  });
+
   it('describes the guide for screen readers and explains a missing WebGL', async () => {
     TestBed.configureTestingModule({
       providers: [
