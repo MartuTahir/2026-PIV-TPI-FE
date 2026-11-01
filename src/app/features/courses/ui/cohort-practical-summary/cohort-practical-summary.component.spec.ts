@@ -144,7 +144,7 @@ describe('CohortPracticalSummaryComponent', () => {
     expect(summaryLine()).toContain('Tardías: No disponible');
   });
 
-  it('challenges_listEachOneWithItsTitleOrTheIdWhenPracticalsDoesNotKnowIt', () => {
+  it('challenges_listEachOneWithItsTitleOrTheOneOfTheGradebook', () => {
     show({ state: 'ready', summary: summary(), titles: { 'ch-1': 'API REST' } });
 
     const rows = Array.from(root().querySelectorAll('tbody tr')).map(tr =>
@@ -152,16 +152,17 @@ describe('CohortPracticalSummaryComponent', () => {
     );
     expect(rows[0]).toContain('API REST');
     expect(rows[0]).toContain('72,1');
-    // The service sends the title of the second one; a challenge nobody named falls back to its id.
+    // The service sends the title of the second one itself.
     expect(rows[1]).toContain('Refactor');
     expect(rows[1]).toContain('Sin datos');
   });
 
-  it('challenges_withoutAnyTitleFallBackToTheId', () => {
+  it('challenges_nobodyNamedThem_areNumberedNeverShownAsRawIds', () => {
     show({ state: 'ready', summary: summary() });
 
     const first = root().querySelector('tbody tr')?.textContent ?? '';
-    expect(first).toContain('ch-1');
+    expect(first).toContain('Práctico 1');
+    expect(first).not.toContain('ch-1');
   });
 
   it('noData_explainsThereAreNoAttemptsYetAndDrawsNoNumbers', () => {

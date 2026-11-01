@@ -133,9 +133,12 @@ export class CohortPracticalSummaryComponent {
     const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
     const noData = this.i18n.t(`${KEYS}.challenges.noData`);
     const titles = this.titles();
-    return (this.summary()?.challenges ?? []).map(challenge => ({
+    return (this.summary()?.challenges ?? []).map((challenge, index) => ({
       id: challenge.challengeId,
-      title: challenge.title ?? titles[challenge.challengeId] ?? challenge.challengeId,
+      title:
+        challenge.title ??
+        titles[challenge.challengeId] ??
+        this.i18n.t(`${KEYS}.challenges.untitled`, { number: index + 1 }),
       submitted: challenge.submitted ?? noData,
       late: challenge.late ?? noData,
       score: challenge.averageScore === null ? noData : oneDecimal.format(challenge.averageScore),

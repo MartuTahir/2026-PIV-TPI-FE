@@ -30102,7 +30102,8 @@
             "submitted": "Entregados",
             "late": "Tardías",
             "score": "Nota promedio",
-            "noData": "Sin datos"
+            "noData": "Sin datos",
+            "untitled": "Práctico {{ number }}"
           },
           "noData": {
             "title": "Todavía no hay entregas",

@@ -13,5 +13,6 @@
 
 .note {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-body);
   margin: 0;
 }

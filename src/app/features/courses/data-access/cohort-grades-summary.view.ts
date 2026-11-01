@@ -38,7 +38,11 @@ function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-/** Upper bounds (exclusive) of the first four buckets; everything else is the last one. */
+/**
+ * Upper bounds (exclusive) of the first four buckets; everything else is the last one. The labels
+ * are the keys E1 answers (`0-19`, `20-39`, ...), so a decimal such as 19.5 falls in `0-19`: each
+ * bucket is the half-open range from its lower label up to the next one, and `80-100` includes 100.
+ */
 const BUCKET_UPPER_BOUNDS = [20, 40, 60, 80];
 
 function bucketOf(score: number): FinalScoreBucket {
@@ -110,19 +114,32 @@ export function summarizeGradebook(
     counts[row?.status ?? 'NOT_STARTED']++;
   }
 
+  // One pass over every cell, so a big cohort does not scan the whole matrix once per challenge.
+  const cellsByChallenge = new Map<string, CourseGradeMatrixCell[]>();
+  for (const row of rows) {
+    for (const cell of row?.cells ?? []) {
+      const cells = cellsByChallenge.get(cell.challengeId);
+      if (cells) {
+        cells.push(cell);
+      } else {
+        cellsByChallenge.set(cell.challengeId, [cell]);
+      }
+    }
+  }
+
   const challenges = columns.map(column =>
     challengeSummary(
       column.challengeId,
       column.title,
       column.mandatory,
-      rows.flatMap(row => row?.cells.filter(cell => cell.challengeId === column.challengeId) ?? []),
+      cellsByChallenge.get(column.challengeId) ?? [],
     ),
   );
 
   return {
     courseId,
     generatedAt: matrix?.calculatedAt ?? null,
-    status: students.length && columns.length ? 'AVAILABLE' : 'NO_DATA',
+    status: students.length > 0 && columns.length > 0 ? 'AVAILABLE' : 'NO_DATA',
     source: 'local',
     rule: matrix?.rule ?? null,
     approvalThreshold: matrix?.approvalThreshold ?? null,

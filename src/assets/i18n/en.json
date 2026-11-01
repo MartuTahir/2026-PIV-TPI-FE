@@ -30102,7 +30102,8 @@
             "submitted": "Submitted",
             "late": "Late",
             "score": "Average score",
-            "noData": "No data"
+            "noData": "No data",
+            "untitled": "Practical {{ number }}"
           },
           "noData": {
             "title": "No submissions yet",

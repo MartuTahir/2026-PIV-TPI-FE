@@ -30284,7 +30284,8 @@
             "submitted": "Entregues",
             "late": "Atrasados",
             "score": "Nota média",
-            "noData": "Sem dados"
+            "noData": "Sem dados",
+            "untitled": "Prático {{ number }}"
           },
           "noData": {
             "title": "Ainda não há entregas",
