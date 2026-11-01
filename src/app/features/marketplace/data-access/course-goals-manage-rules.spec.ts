@@ -686,6 +686,50 @@ describe('course-goals-manage-rules', () => {
       };
       const res = validateGoalCreate(shieldNoCharges, fixedNow);
       expect(res['rewardCharges']).toBe('marketplace.goals.validation.chargesPositive');
+
+      const tooManyCharges: Partial<GoalCreateRequest> = {
+        title: 'Meta con escudo',
+        benefitType: 'ITEM',
+        rewardItem: {
+          templateId: 'tpl',
+          itemType: 'SHIELD',
+          customName: 'Escudo',
+          customDescription: '',
+          configuration: { charges: 100 },
+        },
+        targetAmount: 500,
+        contributionMode: 'FREE',
+        closesAt: '2026-12-01T23:59:59Z',
+      };
+      expect(validateGoalCreate(tooManyCharges, fixedNow)['rewardCharges']).toBe(
+        'marketplace.goals.validation.chargesMax',
+      );
+    });
+
+    it('rejects a reward multiplier and attempts above the caps', () => {
+      const boost = (multiplier: number, attempts: number): Partial<GoalCreateRequest> => ({
+        title: 'Meta',
+        benefitType: 'ITEM',
+        rewardItem: {
+          templateId: 'tpl',
+          itemType: 'BOOST_XP',
+          customName: 'Boost',
+          customDescription: '',
+          configuration: { multiplier, attempts, boostMode: 'PER_EXAM' },
+        },
+        targetAmount: 500,
+        contributionMode: 'FREE',
+        closesAt: '2026-12-01T23:59:59Z',
+      });
+
+      const now = new Date('2026-11-01T12:00:00Z');
+      const within = validateGoalCreate(boost(10, 99), now);
+      expect(within['rewardMultiplier']).toBeUndefined();
+      expect(within['rewardAttempts']).toBeUndefined();
+
+      const above = validateGoalCreate(boost(10.01, 100), now);
+      expect(above['rewardMultiplier']).toBe('marketplace.goals.validation.multiplierMax');
+      expect(above['rewardAttempts']).toBe('marketplace.goals.validation.attemptsMax');
     });
   });
 

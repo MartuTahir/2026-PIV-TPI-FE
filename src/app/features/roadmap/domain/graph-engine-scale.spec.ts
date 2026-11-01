@@ -330,7 +330,9 @@ describe('graph engine at 150 nodes', () => {
         0,
       );
       const projected = editorRelationsOf(graph.sections, graph.connections, graph.relations);
-      const requires = projected.filter(relation => relation.kind === 'requires');
+      const requires = projected.filter(
+        relation => relation.kind === 'requires' && relation.targetKind === 'node',
+      );
       expect(requires).toHaveLength(leaves);
       expect(new Set(requires.map(r => `${r.sourceId}->${r.targetId}`))).toEqual(graph.requires);
 
@@ -339,7 +341,13 @@ describe('graph engine at 150 nodes', () => {
       expect(info).toHaveLength(UNITS * 2);
       expect(new Set(projected.map(relation => relation.key)).size).toBe(projected.length);
       // The RECOMMENDS relations run parallel to a chain edge and collapse into it when drawn.
-      expect(editorGraphEdgesOf(projected)).toHaveLength(leaves + UNITS);
+      expect(editorGraphEdgesOf(projected)).toHaveLength(
+        leaves +
+          UNITS +
+          projected.filter(
+            relation => relation.kind === 'requires' && relation.targetKind === 'section',
+          ).length,
+      );
     });
 
     it('keeps every saved dependency valid when nodes move across units and into zones', () => {

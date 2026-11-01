@@ -2,6 +2,76 @@
 
 Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supplied.
 
+## Course content: one page for a new challenge (supersedes the drawer roundtrip below)
+
+«Añadir a la sección → Desafío» no longer opens the node drawer. It opens
+`/courses/:cohortId/general[/sections/:sectionId]/challenge/new?nodeUnitId=…&returnUrl=…`
+(`roadmap/pages/challenge-node-create-page`), a full page with five steps:
+
+1. **Desafío**: create a new one (definition card of the challenge editor, without its
+   practical fields) or use an existing one from the Motor pool; plus the node icon. The
+   challenge title is the node name, validated with the stricter rule (2 to 80
+   characters).
+2. **Reglas**: the rules card of the challenge editor and, when items are allowed, the
+   item picker. Skipped for an existing challenge: its rules are already set.
+3. **Curso**: availability window, lives, mandatory, visible once published and
+   the prerequisites (none means «after the previous node of the unit»). The window is
+   a switch: off (the default) sends no dates, so the node is open from its creation;
+   the dates stay on screen, dimmed, while it is off.
+4. **Contenido**: «Armar ahora» or «Más tarde». A theoretical challenge writes its quiz
+   right there, with the quiz composer of the challenges feature embedded
+   (`ComposeQuizPageComponent` with `embedded`: no heading, steps or review of its own,
+   the course from `courseCohortId`, and `save(id)` reporting `saved` instead of
+   leaving). It stays on the page from the first step, hidden outside this one, so its
+   questions survive going back and forth. A quiz started must add up to go on; an
+   empty one counts as not configured. A practical challenge written now asks here its
+   modality (with what it asks of the student) and its technologies, one row each: the
+   pick, what it runs as (JavaScript shows its backend or frontend choice there, always
+   on screen and enabled once it is picked) and what it is for; SQL, a query challenge,
+   sits apart. A technology the catalog does not offer yet is left out; its meaning is
+   in the field help. «Generar el desafío» saves the challenge as a draft, prepares its
+   workspace and opens its editor with `returnTo=content`: the editor names the way
+   back «Volver a «Contenido»» and returns to this page with `resume=content`. The page
+   keeps itself in the browser session meanwhile and reopens «Contenido» as it was left,
+   reading whether the repository is ready (generated, still being created, or failed).
+   From then on the definition and rules are the Motor's: those steps stay, out of
+   reach. A practical challenge written now has to be generated to go on; «Más tarde»
+   leaves it for later. Skipped for an existing challenge.
+5. **Revisión**: a summary per step with a way back to each, the content configured
+   (with a check: its questions and points, or generated in the practical editor) or
+   not, the modality and technologies of a practical challenge, and one action.
+
+Every value is asked once and has one owner. The Motor keeps the challenge's rules
+(attempts, time, items, AI, XP, coins, passing grade); the node inherits them, so
+the page sends `allowedRetries`, `timeLimitMinutes` and `allowedItemEffects` absent
+(no override). The per-course override stays in the node drawer when editing. The
+roadmap keeps dates, lives, mandatory, icon, prerequisites and visibility.
+
+Saving creates, in order and each only once (a retry continues from what failed):
+the challenge as a draft, its practical workspace when practical, its node hidden
+(`available=false`) and already linked, and then the quiz written in «Contenido»
+(the composer writes its questions and composes the content for the new challenge).
+The challenge always stays a draft: nothing is published. A practical challenge
+generated in «Contenido» is already saved, so saving goes on from its node. Every new
+challenge goes back to the course with the same hand-back state the content editors use (`nodeHandBackState`, with
+`nodeId` and `publishVisible`): the course reports it and keeps its node hidden
+until the challenge is published. An existing challenge goes straight back to the
+course.
+
+**Pending in the roadmap: lives per node.** The page offers «No consume vida»,
+«Consume vida» (1 to 5 lives, warning above the 3 a student starts with) or «Recupera
+vida» (1 to 3 lives). The bank still caps lives at 3 (PAR-12): raising the cap to 5,
+with 3 to start, is pending there. The roadmap keeps only
+`livesPolicy` (`STANDARD`, `RECOVERY`, `LLM`): «Consume» saves `STANDARD`,
+«Recupera» saves `RECOVERY`, and «No consume» saves `STANDARD` too, while the
+amount is not sent. The roadmap needs a «no life» policy and an amount field before
+the page can save them (`LivesMode` in the page says the same).
+
+The node drawer no longer offers «Crear desafío nuevo» (`offersNewChallenge`); it
+still picks an existing challenge and edits the linked one. The challenge editor
+and this page share `createChallengeDraftForm` (values, validation, request) and
+`challengeAuthoringDestination` (which content editor, with what context).
+
 The Identity panel and the node assistant distinguish existing challenges from new
 ones. Both use the institutional GenericSegmented control. Selecting a mode never
 navigates, creates a challenge or saves a node. Only the explicit authoring action

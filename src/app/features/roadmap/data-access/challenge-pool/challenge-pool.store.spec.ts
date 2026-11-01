@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -34,6 +34,7 @@ describe('ChallengePoolStore', () => {
   const roadmap = signal<object | null>(null);
   const courseCohortId = signal('c-1');
   const canReadPool = signal(true);
+  const reloadRoadmap = vi.fn(() => undefined);
 
   const settle = async (): Promise<void> => {
     TestBed.tick();
@@ -42,6 +43,12 @@ describe('ChallengePoolStore', () => {
   };
 
   const store = (): ChallengePoolStore => TestBed.inject(ChallengePoolStore);
+  /** Store already enabled, which is what the node dialog and the wizard do on open. */
+  const openStore = (): ChallengePoolStore => {
+    const instance = store();
+    instance.enable();
+    return instance;
+  };
 
   const answer = (
     courseId: string,
@@ -59,7 +66,10 @@ describe('ChallengePoolStore', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         ChallengePoolStore,
-        { provide: RoadmapStore, useValue: { roadmap, courseCohortId } },
+        {
+          provide: RoadmapStore,
+          useValue: { roadmap, courseCohortId, reload: reloadRoadmap },
+        },
         {
           provide: PermissionsService,
           useValue: {
@@ -72,24 +82,96 @@ describe('ChallengePoolStore', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  it('does not read anything until the roadmap of the course is open', async () => {
-    store();
+  it('does not read the pool until a screen that offers challenges asks for it', async () => {
+    roadmap.set({});
+    const instance = store();
+    await settle();
+    // Mounting a course screen is not asking for the challenges of the course.
+    http.expectNone(() => true);
+    // Nobody asked for the pool, so «empty» is right here.
+    expect(instance.catalog().PRACTICAL.status).toBe('empty');
+
+    instance.enable();
+    await settle();
+
+    // Once enabled, both modalities are read for the open course.
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush(envelope([]));
+    http.expectOne(poolUrl('c-1', 'THEORETICAL')).flush(envelope([]));
+  });
+
+  it('reads the pool as soon as the course is open, without waiting for the roadmap', async () => {
+    openStore();
+    await settle();
+
+    // The pool does not depend on the roadmap read: the course id is enough.
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush(envelope([]));
+    http.expectOne(poolUrl('c-1', 'THEORETICAL')).flush(envelope([]));
+  });
+
+  it('reads the pool when the screen asks for a retry, even if it never enabled it', async () => {
+    // A screen that shows the picker without calling `enable()` used to leave «Volver a buscar»
+    // doing nothing at all: the person pressed it and no request left.
+    store().reload();
+    await settle();
+
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush(envelope([]));
+    http.expectOne(poolUrl('c-1', 'THEORETICAL')).flush(envelope([]));
+  });
+
+  it('asks a student for nothing, not even the roadmap, on a retry', async () => {
+    canReadPool.set(false);
+    reloadRoadmap.mockClear();
+
+    store().reload();
+    await settle();
+
+    http.expectNone(() => true);
+    expect(reloadRoadmap).not.toHaveBeenCalled();
+  });
+
+  it('reports the pool as unreadable, not empty, when the course never loaded', async () => {
+    courseCohortId.set('');
+    openStore();
     await settle();
     http.expectNone(() => true);
-    expect(store().catalog().PRACTICAL.status).toBe('loading');
+    // The screen asked for challenges but there is no course: saying «no challenges» hides the
+    // real failure, and the picker would offer nothing to retry.
+    expect(store().catalog().PRACTICAL.status).toBe('error');
+    expect(store().catalog().THEORETICAL.status).toBe('error');
+  });
+
+  it('reads the roadmap again on reload when the course never loaded', async () => {
+    courseCohortId.set('');
+    reloadRoadmap.mockClear();
+    openStore();
+    await settle();
+
+    store().reload();
+
+    expect(reloadRoadmap).toHaveBeenCalled();
+    http.expectNone(() => true);
+  });
+
+  it('does not read anything until a course is open', async () => {
+    courseCohortId.set('');
+    openStore();
+    await settle();
+    http.expectNone(() => true);
+    // With no course, «empty» would hide that the course is what failed to load.
+    expect(store().catalog().PRACTICAL.status).toBe('error');
   });
 
   it('never asks for the staff-only pool without the permission to read it (a student)', async () => {
     canReadPool.set(false);
     roadmap.set({});
-    store();
+    openStore();
     await settle();
     http.expectNone(() => true);
   });
 
   it('reads both modalities of the open course', async () => {
     roadmap.set({});
-    store();
+    openStore();
     await settle();
     answer('c-1', 'PRACTICAL', [item('p-1', 'PRACTICAL')]);
     answer('c-1', 'THEORETICAL', []);
@@ -103,7 +185,7 @@ describe('ChallengePoolStore', () => {
 
   it('reads the snake_case wire of tpi-roadmap through the case converter', async () => {
     roadmap.set({});
-    store();
+    openStore();
     await settle();
     http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush({
       data: [
@@ -134,7 +216,7 @@ describe('ChallengePoolStore', () => {
 
   it('treats an empty body as an empty catalog instead of failing', async () => {
     roadmap.set({});
-    store();
+    openStore();
     await settle();
     http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush(null);
     answer('c-1', 'THEORETICAL', []);
@@ -145,7 +227,7 @@ describe('ChallengePoolStore', () => {
 
   it('drops challenges of the other modality when the backend ignores the filter', async () => {
     roadmap.set({});
-    store();
+    openStore();
     await settle();
     answer('c-1', 'PRACTICAL', [item('p-1', 'PRACTICAL'), item('t-1', 'THEORETICAL')]);
     answer('c-1', 'THEORETICAL', [item('p-1', 'PRACTICAL')]);
@@ -161,7 +243,7 @@ describe('ChallengePoolStore', () => {
 
   it('reports a failure and reads again on reload', async () => {
     roadmap.set({});
-    store();
+    openStore();
     await settle();
     http
       .expectOne(poolUrl('c-1', 'PRACTICAL'))
@@ -182,7 +264,7 @@ describe('ChallengePoolStore', () => {
 
   it('cancels the read of the previous course, so a late answer never lands', async () => {
     roadmap.set({});
-    store();
+    openStore();
     await settle();
     const stale = http.expectOne(poolUrl('c-1', 'PRACTICAL'));
     http.expectOne(poolUrl('c-1', 'THEORETICAL'));

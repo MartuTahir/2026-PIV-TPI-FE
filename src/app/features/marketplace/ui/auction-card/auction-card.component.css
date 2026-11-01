@@ -157,7 +157,9 @@ generic-card {
 
 .bid-value,
 .rules-value {
+  min-width: 0;
   font-size: var(--fs-lead);
+  overflow-wrap: anywhere;
 }
 
 .rules-increment {

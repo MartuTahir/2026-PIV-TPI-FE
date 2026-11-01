@@ -1,8 +1,9 @@
-import type { HttpResourceRef } from '@angular/common/http';
-import { computed, inject, Injectable } from '@angular/core';
+import { HttpContext, type HttpResourceRef } from '@angular/common/http';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import type { BackendChallengePoolItem } from './backend-challenge-pool.dto';
@@ -30,26 +31,56 @@ export class ChallengePoolStore {
   private readonly permissions = inject(PermissionsService);
 
   /**
+   * Whether a screen that actually offers challenges asked for the pool. Every screen of the course
+   * injects this store, but only the node dialog and the wizard use it: without this flag, opening a
+   * unit, the map or the admin settings asked for both modalities of a course nobody was editing.
+   */
+  private readonly enabled = signal(false);
+
+  /**
+   * Allows the read and starts it. Called when the screen that offers challenges opens; calling it
+   * again is harmless.
+   */
+  enable(): void {
+    // A student has no business reading the pool (the backend answers 403): the screen may call
+    // this on mount, so the role is checked here and never becomes a failed request.
+    if (!this.permissions.can('readChallengePool')) return;
+    this.enabled.set(true);
+  }
+
+  /**
    * Course to read, once its roadmap is open: nothing is fetched for the seed course id. The pool
    * is staff-only (the backend answers a student 403), so a student never asks for it.
    */
-  private readonly courseCohortId = computed(() =>
-    this.roadmapStore.roadmap() && this.permissions.can('readChallengePool')
-      ? this.roadmapStore.courseCohortId()
-      : '',
-  );
+  private readonly courseCohortId = computed(() => {
+    if (!this.enabled() || !this.permissions.can('readChallengePool')) return '';
+    // The course of the screen, which `open()` sets before loading the roadmap: waiting for the
+    // roadmap made the pool depend on a read it does not need (and left it empty when that read
+    // was failing).
+    return this.roadmapStore.courseCohortId() ?? '';
+  });
 
   private readonly practical = this.poolOf('PRACTICAL');
   private readonly theoretical = this.poolOf('THEORETICAL');
 
   /** Both modalities at once, for the dialog and the wizard. */
   readonly catalog = computed<ChallengePoolCatalog>(() => ({
-    PRACTICAL: choicesOf(this.practical),
-    THEORETICAL: choicesOf(this.theoretical),
+    PRACTICAL: choicesOf(this.practical, this.enabled()),
+    THEORETICAL: choicesOf(this.theoretical, this.enabled()),
   }));
 
   /** Reads both modalities again: after a failure, or to pick up challenges created in the Motor. */
   reload(): void {
+    // Asking for a retry is itself asking for the pool: a screen that forgot to `enable()` it still
+    // answers the person who pressed the button.
+    this.enable();
+    if (!this.permissions.can('readChallengePool')) return;
+    // With no course there is nothing to ask: retrying means reading the roadmap again, which is
+    // what failed and left the pool unreadable.
+    if (!this.courseCohortId()) {
+      this.roadmapStore.reload();
+      return;
+    }
     this.practical.reload();
     this.theoretical.reload();
   }
@@ -59,7 +90,13 @@ export class ChallengePoolStore {
       () => {
         const id = this.courseCohortId();
         return id
-          ? { url: `/roadmap/courses/${encodeURIComponent(id)}/challenge-pool`, params: { type } }
+          ? {
+              url: `/roadmap/courses/${encodeURIComponent(id)}/challenge-pool`,
+              params: { type },
+              // The picker shows its own failure with a retry: a toast on top would say it twice,
+              // and a 403 (a role without the pool) is not something the person can act on.
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            }
           : undefined;
       },
       {
@@ -75,8 +112,11 @@ export class ChallengePoolStore {
 }
 
 /** Loading/empty/error/ready state the editor shows for one modality. */
-function choicesOf(pool: PoolResource): ChallengePoolChoices {
+function choicesOf(pool: PoolResource, enabled: boolean): ChallengePoolChoices {
   if (pool.error()) return { status: 'error', challenges: [] };
+  // `idle` is «no request was made». A screen that asked for the pool but has no open course is
+  // not «there are no challenges»: the course read is what failed, and saying «empty» hides it.
+  if (pool.status() === 'idle') return { status: enabled ? 'error' : 'empty', challenges: [] };
   const items = pool.isLoading() ? undefined : pool.value();
   if (!items) return { status: 'loading', challenges: [] };
   return items.length > 0
