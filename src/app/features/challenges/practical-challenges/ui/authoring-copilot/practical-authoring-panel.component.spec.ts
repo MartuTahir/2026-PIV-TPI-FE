@@ -292,9 +292,7 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(text).not.toContain('main/Main.java');
     const names = Array.from(
       host().querySelectorAll<HTMLElement>('.tpi-check-text > span:first-child'),
-    ).map(
-      label => label.textContent?.trim(),
-    );
+    ).map(label => label.textContent?.trim());
     expect(names).toEqual(['Main.java', 'Main.java']);
   });
 
