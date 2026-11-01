@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -233,6 +233,61 @@ describe('CohortLayoutPageComponent', () => {
     expect(navName?.textContent?.trim()).toBe('Base de Datos I');
   });
 
+  describe('page header inset', () => {
+    const inset = (): string =>
+      (fixture.nativeElement as HTMLElement).style.getPropertyValue('--page-sticky-top');
+    let resized: (() => void)[];
+
+    beforeEach(() => {
+      resized = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            resized.push(callback);
+          }
+          observe = vi.fn();
+          unobserve = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      facade.isLoading.set(false);
+      facade.error.set(null);
+      facade.setCohort(mockCohort);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    function stickNav(top: string, height: number): void {
+      const nav = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        'app-cohort-professor-nav',
+      )!;
+      nav.style.position = 'sticky';
+      nav.style.top = top;
+      Object.defineProperty(nav, 'offsetHeight', { value: height, configurable: true });
+      resized.forEach(callback => callback());
+    }
+
+    it('publishes where the course tabs end, so an app-page header sticks right below them', () => {
+      stickNav('56px', 48);
+
+      expect(inset()).toBe('104px');
+    });
+
+    it('follows the tabs when their height changes and clears the inset if they stop sticking', () => {
+      stickNav('56px', 48);
+      stickNav('56px', 96);
+      expect(inset()).toBe('152px');
+
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        'app-cohort-professor-nav',
+      )!.style.position = 'static';
+      resized.forEach(callback => callback());
+      expect(inset()).toBe('');
+    });
+  });
+
   it('explains in text that the access is read-only when the membership cannot write', () => {
     facade.setCohort(mockCohort);
     facade.setMembership({
@@ -457,6 +512,7 @@ describe('CohortLayoutPageComponent', () => {
 
     it('reactivates an inactive professor if previously assigned with activo=false', () => {
       const participantsService = TestBed.inject(CohortParticipantsService);
+      const coursesStub = TestBed.inject(CoursesService) as unknown as CoursesServiceStub;
       const reactivateSpy = vi.spyOn(participantsService, 'updateProfessorStatus').mockReturnValue(
         of({
           id: 'part-inactive',
@@ -468,7 +524,7 @@ describe('CohortLayoutPageComponent', () => {
       );
       const inviteSpy = vi.spyOn(coursesService, 'inviteProfessor');
 
-      vi.spyOn(fixture.componentInstance.rosterResource, 'value').mockReturnValue({
+      coursesStub.rosterValue.set({
         content: [
           {
             id: 'assign-inactive',
@@ -502,6 +558,7 @@ describe('CohortLayoutPageComponent', () => {
 
     it('reactivates an inactive professor if invite returns 409 conflict', () => {
       const participantsService = TestBed.inject(CohortParticipantsService);
+      const coursesStub = TestBed.inject(CoursesService) as unknown as CoursesServiceStub;
       const reactivateSpy = vi.spyOn(participantsService, 'updateProfessorStatus').mockReturnValue(
         of({
           id: 'part-conflict',
@@ -515,7 +572,7 @@ describe('CohortLayoutPageComponent', () => {
         throwError(() => new HttpErrorResponse({ status: 409, statusText: 'Conflict' })),
       );
 
-      vi.spyOn(fixture.componentInstance.rosterResource, 'value').mockReturnValue({
+      coursesStub.rosterValue.set({
         content: [],
         page: 0,
         size: 20,

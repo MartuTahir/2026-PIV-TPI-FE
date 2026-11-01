@@ -264,16 +264,19 @@ describe('MarketDashboardPageComponent', () => {
     const goalsLink = goals.querySelector('a');
     expect(goalsLink?.getAttribute('href')).toBe('/courses/c-1/market/goals');
     expect(goalsLink?.textContent?.trim()).toBe('Ver metas');
+    expect(goalsLink?.classList.contains('tpi-btn-primary')).toBe(true);
     expect(goals.querySelector('generic-badge')).toBeNull();
 
     const auctionLink = auction.querySelector('a');
     expect(auctionLink?.getAttribute('href')).toBe('/courses/c-1/market/auctions');
     expect(auctionLink?.textContent?.trim()).toBe('Ver subastas');
+    expect(auctionLink?.classList.contains('tpi-btn-secondary')).toBe(true);
     expect(auction.querySelector('generic-badge')).toBeNull();
 
     const chestLink = chest.querySelector('a');
     expect(chestLink?.getAttribute('href')).toBe('/courses/c-1/market/chests');
     expect(chestLink?.textContent?.trim()).toBe('Ver cofres');
+    expect(chestLink?.classList.contains('tpi-btn-secondary')).toBe(true);
     expect(chest.querySelector('generic-badge')).toBeNull();
   });
 

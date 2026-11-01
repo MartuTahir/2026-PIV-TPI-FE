@@ -13,6 +13,7 @@ import {
   map,
   of,
   switchMap,
+  tap,
   throwError,
   toArray,
 } from 'rxjs';
@@ -64,6 +65,7 @@ import {
 import { CATALOG_TO_WIRE_RELATION } from '../roadmap/generic-graph.models';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import { RoadmapSelection } from '../roadmap/roadmap-selection';
+import { BadgeAwardAnnouncer } from '../badges/badge-award-announcer';
 import {
   BackendAiUsageRequest,
   BackendAvailabilityRequest,
@@ -352,6 +354,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
 
   private readonly http = inject(HttpGenericService);
   private readonly selection = inject(RoadmapSelection, { optional: true });
+  private readonly badgeAwards = inject(BadgeAwardAnnouncer);
 
   /**
    * Real id of each course's roadmap, as `GET /roadmaps/{id}` and `GET /courses/{id}` answer it.
@@ -1559,6 +1562,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http
       .post<ApiResponse<BackendContentRead>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/read`, {})
       .pipe(
+        tap(response => this.badgeAwards.announce(courseCohortId, response.data?.awardedBadgeIds)),
         switchMap(() => this.getProgress(studentId, courseCohortId)),
         this.fail('markContentRead'),
       );

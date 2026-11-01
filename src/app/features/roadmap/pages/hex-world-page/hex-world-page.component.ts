@@ -2194,7 +2194,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     const pose = this.world3d.characterPose?.();
     if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
-    void this.router.navigate(['/attempts']);
+    void this.router.navigate(['/attempts'], { queryParams: this.attemptReturnQuery() });
   }
 
   /** Opens the theoretical attempt review when the Motor knows the counted attempt id. */
@@ -2204,7 +2204,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     const pose = this.world3d.characterPose?.();
     if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
-    void this.router.navigate(['/challenges/theoretical/attempts', attemptId, 'review']);
+    void this.router.navigate(['/challenges/theoretical/attempts', attemptId, 'review'], {
+      queryParams: this.attemptReturnQuery(),
+    });
+  }
+
+  /** A reloadable way back to this world, including its roadmap and selected node. */
+  private attemptReturnQuery(): { returnUrl: string; returnSections: string } {
+    const sections: { id: string; name: string }[] = [];
+    const seen = new Set<string>();
+    let section = this.store.sectionById(this.activeUnitId());
+    while (section && !seen.has(section.id)) {
+      seen.add(section.id);
+      sections.unshift({ id: section.id, name: section.name });
+      section = section.parentSectionId
+        ? this.store.sectionById(section.parentSectionId)
+        : undefined;
+    }
+    return {
+      returnUrl: this.router.url,
+      returnSections: JSON.stringify(sections),
+    };
   }
 
   hasCountedAttemptId(tower: ModulePlaced): boolean {

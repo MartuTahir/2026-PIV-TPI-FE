@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { newlyEarned, readSeen, seenKey, writeSeen } from './badge-celebration';
+import {
+  earnedSince,
+  enqueueCelebration,
+  newlyEarned,
+  readSeen,
+  seenKey,
+  writeSeen,
+  type PendingCelebration,
+} from './badge-celebration';
 
 describe('badge celebration', () => {
   describe('seenKey', () => {
@@ -72,6 +80,63 @@ describe('badge celebration', () => {
 
     it('is none when everything was seen', () => {
       expect(newlyEarned(earned, new Set(['a', 'b', 'c']))).toEqual([]);
+    });
+  });
+
+  describe('earnedSince', () => {
+    const since = Date.parse('2026-10-31T20:00:00Z');
+    const badge = (
+      badgeId: string,
+      grantedIn?: string,
+    ): { badgeId: string; grantedIn?: string } => ({
+      badgeId,
+      grantedIn,
+    });
+
+    it('finds a badge awarded after the session began with no history at all', () => {
+      // A student who never visited «Mis insignias» wins a first badge and Kafka is fast: the very
+      // first reading already has it, and it must still be announced.
+      const earned = [badge('new', '2026-10-31T20:00:03Z')];
+      expect(earnedSince(earned, new Set(), since).map(b => b.badgeId)).toEqual(['new']);
+    });
+
+    it('ignores the badges earned before the session, even with no history', () => {
+      const earned = [badge('old', '2026-09-01T10:00:00Z'), badge('new', '2026-10-31T20:05:00Z')];
+      expect(earnedSince(earned, new Set(), since).map(b => b.badgeId)).toEqual(['new']);
+    });
+
+    it('does not repeat what was already celebrated', () => {
+      const earned = [badge('new', '2026-10-31T20:05:00Z')];
+      expect(earnedSince(earned, new Set(['new']), since)).toEqual([]);
+    });
+
+    it('skips a badge with no usable award date', () => {
+      expect(earnedSince([badge('a'), badge('b', 'not a date')], new Set(), since)).toEqual([]);
+    });
+  });
+
+  describe('enqueueCelebration', () => {
+    type Queue = PendingCelebration<{ badgeId: string }, string>[];
+    const a = { badgeId: 'a' };
+    const b = { badgeId: 'b' };
+
+    it('keeps the badges of each course with their own course and nodes', () => {
+      let queue: Queue = [];
+      queue = enqueueCelebration(queue, 'course-A', [a], 'nodes-A');
+      queue = enqueueCelebration(queue, 'course-B', [b], 'nodes-B');
+
+      expect(queue).toEqual([
+        { courseId: 'course-A', badges: [a], nodes: 'nodes-A' },
+        { courseId: 'course-B', badges: [b], nodes: 'nodes-B' },
+      ]);
+    });
+
+    it('gathers the badges of the same course in one celebration, without repeating', () => {
+      let queue: Queue = [];
+      queue = enqueueCelebration(queue, 'course-A', [a], 'nodes-1');
+      queue = enqueueCelebration(queue, 'course-A', [a, b], 'nodes-2');
+
+      expect(queue).toEqual([{ courseId: 'course-A', badges: [a, b], nodes: 'nodes-2' }]);
     });
   });
 });

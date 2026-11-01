@@ -52,7 +52,9 @@
 @media (height > 40rem) {
   .head {
     position: sticky;
-    top: var(--shell-header-height);
+
+    /* Under the shell header, or under the course tabs when the course layout publishes where they end. */
+    top: var(--page-sticky-top, var(--shell-header-height));
     z-index: 20;
     container-type: scroll-state;
   }

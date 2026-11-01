@@ -143,10 +143,21 @@
           <generic-input
             class="field-span-2"
             [label]="'admin.backoffice.parameters.create.keyLabel' | t"
-            [hint]="'admin.backoffice.parameters.create.keyHint' | t"
-            [placeholder]="'admin.backoffice.parameters.create.keyPlaceholder' | t"
+            [hint]="
+              (organizationMode()
+                ? 'admin.backoffice.parameters.create.keyOrganizationHint'
+                : 'admin.backoffice.parameters.create.keyHint'
+              ) | t
+            "
+            [placeholder]="
+              (organizationMode()
+                ? 'admin.backoffice.parameters.create.keyOrganizationPlaceholder'
+                : 'admin.backoffice.parameters.create.keyPlaceholder'
+              ) | t
+            "
+            [prefix]="keyPrefix()"
             [required]="true"
-            [maxlength]="50"
+            [maxlength]="keyInputMaxLength()"
             [error]="touched() ? keyError() : ''"
             [disabled]="submitting()"
             [(value)]="paramKey"
@@ -172,15 +183,17 @@
           />
 
           <!-- Classification (parameter_type) -->
-          @if (lockClassification()) {
+          @if (lockClassification() || organizationMode()) {
             <div class="field-span-2 classification-locked-box">
               <span class="classification-label">
                 {{ 'admin.backoffice.parameters.create.paramTypeLabel' | t }}
               </span>
               <div class="classification-value-row">
-                <generic-badge [tone]="parameterType() === 'COURSE' ? 'primary' : 'secondary'">
+                <generic-badge
+                  [tone]="effectiveParameterType() === 'COURSE' ? 'primary' : 'secondary'"
+                >
                   {{
-                    (parameterType() === 'COURSE'
+                    (effectiveParameterType() === 'COURSE'
                       ? 'admin.backoffice.parameters.create.paramTypes.course'
                       : 'admin.backoffice.parameters.create.paramTypes.system'
                     ) | t
@@ -188,7 +201,7 @@
                 </generic-badge>
                 <span class="classification-hint">
                   {{
-                    (parameterType() === 'COURSE'
+                    (effectiveParameterType() === 'COURSE'
                       ? 'admin.backoffice.parameters.create.lockedCourseHint'
                       : 'admin.backoffice.parameters.create.lockedSystemHint'
                     ) | t
