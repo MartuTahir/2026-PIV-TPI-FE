@@ -25,10 +25,6 @@ import {
   timer,
 } from 'rxjs';
 
-import { ThemeService as UiThemeService } from '@2026-p4-fe/ui';
-
-import { AccentService } from '../../../../core/accent/accent.service';
-import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
@@ -58,8 +54,8 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { withSubsections, type Section } from '../../data-access/roadmap/roadmap.models';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
-import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
+import { injectInsigniaThemeKey } from '../badge-icons/insignia-theme-key';
 import { BadgeCelebrationComponent } from '../badge-celebration/badge-celebration.component';
 
 /**
@@ -126,11 +122,9 @@ export class BadgeAwardCelebrationHostComponent {
   private readonly auth = inject(AuthService);
   private readonly roles = inject(RoadmapRoleService);
   private readonly i18n = inject(I18nPort);
+  /** What the drawn badge images depend on; shared by every screen that draws them. */
+  private readonly insigniaThemeKey = injectInsigniaThemeKey();
   private readonly regional = inject(RegionalFormatService);
-  private readonly uiTheme = inject(UiThemeService);
-  private readonly accent = inject(AccentService);
-  private readonly vision = inject(VisionService);
-  private readonly roadmapTheme = inject(RoadmapThemeService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
@@ -158,12 +152,7 @@ export class BadgeAwardCelebrationHostComponent {
     this.i18n.lang();
     const current = this.current();
     if (!current) return [];
-    const themeKey = [
-      this.uiTheme.theme(),
-      this.accent.active(),
-      this.vision.mode(),
-      this.roadmapTheme.environment(),
-    ].join('|');
+    const themeKey = this.insigniaThemeKey();
     return current.badges.map(badge =>
       badgeShowcaseItem(
         this.i18n,

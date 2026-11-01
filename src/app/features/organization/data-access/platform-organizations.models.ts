@@ -20,7 +20,7 @@ export interface PlatformOrganization {
   readonly updatedAt: string;
   readonly initialAdminInvitationId: string | null;
   readonly initialAdminInvitation: InitialAdminInvitation | null;
-  readonly allowedEmailDomains: readonly string[];
+  readonly allowedEmailDomains?: readonly string[];
   /** Branding fields are optional until Users ships them; consumers fall back to `name`. */
   readonly displayName?: string | null;
   readonly logoUrl?: string | null;

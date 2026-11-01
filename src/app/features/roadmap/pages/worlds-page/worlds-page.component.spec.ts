@@ -18,6 +18,7 @@ import { Archipelago3dService, type ArchipelagoSection } from '../../engine/arch
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
@@ -39,6 +40,7 @@ interface WorldsInternals {
   backToRoadmapFromNotice(): void;
   goToRecoveryNode(): void;
   selectRoadmap(roadmapId: string): void;
+  unitQuery(): { roadmap?: string; group?: string; from?: string } | undefined;
 }
 
 /** Callbacks the page hands to the 3D engine on `init`. */
@@ -73,6 +75,7 @@ describe('WorldsComponent (island map)', () => {
     sessionStorage.clear();
     routeRoadmapId = null;
     routeGroupId = null;
+    routeFrom = null;
     vi.clearAllMocks();
   });
   afterEach(() => {
@@ -85,6 +88,7 @@ describe('WorldsComponent (island map)', () => {
   let routeCourseId = COURSE_SEED_ID;
   let routeRoadmapId: string | null = null;
   let routeGroupId: string | null = null;
+  let routeFrom: string | null = null;
 
   interface CreateOptions {
     /** Whether the browser supports WebGL (the test environment has none by itself). */
@@ -133,7 +137,13 @@ describe('WorldsComponent (island map)', () => {
               },
               queryParamMap: {
                 get: (k: string): string | null =>
-                  k === 'roadmap' ? routeRoadmapId : k === 'group' ? routeGroupId : null,
+                  k === 'roadmap'
+                    ? routeRoadmapId
+                    : k === 'group'
+                      ? routeGroupId
+                      : k === 'from'
+                        ? routeFrom
+                        : null,
               },
             },
           },
@@ -196,6 +206,29 @@ describe('WorldsComponent (island map)', () => {
 
     expect(back.getAttribute('href')).toBe(`/courses/${COURSE_SEED_ID}`);
     expect(back.getAttribute('aria-label')).toContain('Mis cursos');
+  });
+
+  it('leads back to harbor and binds harbor breadcrumb when from=harbor', async () => {
+    routeFrom = 'harbor';
+    const bindSpy = vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb');
+
+    const fixture = await create();
+    expect(bindSpy).toHaveBeenCalled();
+    const back = fixture.debugElement.query(By.css('a.worlds-back')).nativeElement as HTMLElement;
+
+    expect(back.getAttribute('href')).toBe(`/harbor/${COURSE_SEED_ID}`);
+    expect(back.getAttribute('aria-label')).toBe('Volver al muelle');
+    expect(bindSpy).toHaveBeenCalled();
+
+    const parentFactory = bindSpy.mock.calls[0][0];
+    const parentCrumb = parentFactory();
+    expect(parentCrumb).toEqual({
+      label: 'Muelle',
+      path: `/harbor/${COURSE_SEED_ID}`,
+    });
+
+    const internals = fixture.componentInstance as unknown as WorldsInternals;
+    expect(internals.unitQuery()?.from).toBe('harbor');
   });
 
   describe('link to the student inventory (HU-35)', () => {
@@ -546,6 +579,24 @@ describe('WorldsComponent (island map)', () => {
       expect(text(fixture)).toContain('No pudimos cargar el archipiélago');
       expect(text(fixture)).toContain('Reintentar');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
+    });
+
+    it('shows the loading overlay until the 3D engine finishes initialization', async () => {
+      let finishInit!: () => void;
+      mock3d.init.mockReturnValueOnce(
+        new Promise<void>(resolve => {
+          finishInit = resolve;
+        }),
+      );
+
+      const fixture = await create({ webgl: true });
+      expect(fixture.debugElement.query(By.css('.worlds-loading-overlay'))).toBeTruthy();
+
+      finishInit();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('.worlds-loading-overlay'))).toBeNull();
     });
   });
 

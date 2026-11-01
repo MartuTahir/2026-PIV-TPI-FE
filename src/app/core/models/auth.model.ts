@@ -255,7 +255,7 @@ export interface MeResponse {
   createdAt?: string;
   /** This account's own accepted version/date, null/absent when it never accepted one. */
   termsAcceptedAt?: string;
-  termsVersion?: string;
+  termsVersion?: string | null;
   /** versionCode of the platform's currently ACTIVE terms version. */
   currentTermsVersion?: string;
   /** `enforcementDate` of `currentTermsVersion`, or null if it never blocks. */
