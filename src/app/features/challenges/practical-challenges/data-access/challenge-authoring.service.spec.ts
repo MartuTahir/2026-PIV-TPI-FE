@@ -591,6 +591,65 @@ describe('ChallengeAuthoringService', () => {
       expect(camelToSnake('executionFunction')).toBe('execution_function');
     });
 
+    it('sends the chosen web stack as stack_id in snake_case JSON', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          undefined,
+          {
+            technologies: ['java', 'h2'],
+            compositionVersion: 1,
+            executionFunction: null,
+            persistenceKind: 'H2',
+            stackId: 'java-spring-boot-h2',
+          },
+        ),
+      );
+      expect(transformKeys(lastPost?.body, camelToSnake)).toEqual({
+        challenge_id: 'challenge-1',
+        course_id: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        course_cohort_id: 'cohort-1',
+        language: 'JAVA',
+        technologies: ['java', 'h2'],
+        composition_version: 1,
+        persistence_kind: 'H2',
+        stack_id: 'java-spring-boot-h2',
+      });
+    });
+
+    it('omits stack_id when no stack was chosen', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          undefined,
+          { technologies: ['java'], compositionVersion: 1, executionFunction: null, stackId: null },
+        ),
+      );
+      expect(Object.keys(lastPost?.body ?? {})).not.toContain('stackId');
+      expect(Object.keys(transformKeys(lastPost?.body, camelToSnake) as object)).toEqual([
+        'challenge_id',
+        'course_id',
+        'type',
+        'course_cohort_id',
+        'language',
+        'technologies',
+        'composition_version',
+      ]);
+    });
+
     it('omits the version and function the answer did not carry', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       postResult$ = of({ id: 'challenge-1' });

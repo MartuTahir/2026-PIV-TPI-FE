@@ -230,7 +230,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'unsupported-language':
     'El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.',
   'workspace-not-configured':
-    'El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar.',
+    'El espacio de trabajo Git todavía no está configurado para tu organización o para este lenguaje. Consultá con la administración del curso antes de volver a intentar.',
   'invalid-code': 'El código es incorrecto o venció.',
   'invalid-link': 'El enlace no es válido o ya venció.',
   'not-authenticated': 'Tu sesión expiró. Iniciá sesión de nuevo.',

@@ -65,6 +65,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'manageChallengeGitAuthorizations',
     'manageChallengeVariants',
     'readChallengeVariants',
     'recalculateGrades',
@@ -194,6 +195,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageOrganizationAccess',
     'readOrganizationEmailDomains',
     'manageOrganizationEmailDomains',
+    'manageOrganizationGitLinkSettings',
   ],
 };
 
@@ -285,35 +287,29 @@ describe('PermissionsService · settings entry', () => {
   });
 });
 
-describe('PermissionsService · Users platform git-link setting', () => {
+describe('PermissionsService · organization git-link setting', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('follows users.platform-settings.write for a platform account', () => {
+  it('follows users.organization.write inside an organization', () => {
     expect(
-      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write'], null).can(
-        'managePlatformGitLinkSettings',
+      permissionsFor('ADMIN', 'ready', ['users.organization.write']).can(
+        'manageOrganizationGitLinkSettings',
       ),
     ).toBe(true);
   });
 
-  it('stays closed inside an organization, even with the code', () => {
+  it('stays closed for a platform account, even with the code', () => {
     expect(
-      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write']).can(
-        'managePlatformGitLinkSettings',
+      permissionsFor('ADMIN', 'ready', ['users.organization.write'], null).can(
+        'manageOrganizationGitLinkSettings',
       ),
     ).toBe(false);
   });
 
-  it('stays closed without the code or before the snapshot is ready', () => {
-    expect(permissionsFor('ADMIN', 'ready', [], null).can('managePlatformGitLinkSettings')).toBe(
+  it('stays closed inside an organization without the code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationGitLinkSettings')).toBe(
       false,
     );
-    TestBed.resetTestingModule();
-    expect(
-      permissionsFor('ADMIN', 'error', ['users.platform-settings.write'], null).can(
-        'managePlatformGitLinkSettings',
-      ),
-    ).toBe(false);
   });
 });
 
@@ -338,6 +334,20 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('honors a ready permission snapshot that denies challenge authoring', () => {
     expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
+
+  it('grants local Git authorization only with its exact write code', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.write']).can(
+        'manageChallengeGitAuthorizations',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.challenge.write']).can(
+        'manageChallengeGitAuthorizations',
+      ),
+    ).toBe(false);
   });
 
   it('opens the question generator to a professor holding the generation write permission', () => {

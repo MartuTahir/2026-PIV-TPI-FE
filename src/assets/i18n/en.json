@@ -1,4 +1,27 @@
 {
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Node name",
+        "step1": "The node name is what your students see on the course map.",
+        "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
+        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
+      }
+    },
+    "sectionNodes": {
+      "requirements": {
+        "label": "Requires",
+        "node": "Node: {{ name }}",
+        "section": "Section: {{ name }}"
+      },
+      "connections": {
+        "title": "Connections",
+        "requirements": "Requirements",
+        "dependents": "Dependents",
+        "none": "None"
+      }
+    }
+  },
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
@@ -150,6 +173,7 @@
       "ROADMAP_NODE_PREREQUISITE_OUT_OF_SCOPE": "A prerequisite is outside the allowed path. Open Rules and select available preceding items.",
       "ROADMAP_RULE_EMPTY_GROUP": "A rule group is empty. Add a condition or remove the group before saving.",
       "ROADMAP_RULE_DUPLICATE_OPERAND": "A condition is repeated. Remove the duplicate and save the rules again.",
+      "ROADMAP_RULE_MIN_XP_INVALID": "Minimum XP must be a whole number. Correct it and save again.",
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "Minimum XP cannot be negative. Correct it and save again.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Retries exceed the allowed limit. Check the value in Edit and save again.",
       "ROADMAP_COURSE_ARCHIVED": "The course is archived: its roadmaps are read-only.",
@@ -366,6 +390,7 @@
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Check the enrollment period: it must close after it opens and before the course ends.",
       "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "The capacity cannot be lower than the {{ enrolled }} students already enrolled or awaiting approval.",
       "COURSE_BASE_NAME_TAKEN": "An active subject with that name already exists in the institution. Choose another name.",
+      "COURSE_BASE_NOT_FOUND": "The chosen subject is no longer available: it may have been deactivated. Choose another one.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "An active subject with that short name already exists in the institution. Choose another short name.",
       "COURSE_COHORT_NAME_TAKEN": "A course with that name already exists. Choose another name.",
       "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
@@ -487,7 +512,7 @@
     },
     "byType": {
       "unsupported-language": "This challenge language is not enabled. Contact your teaching team to continue.",
-      "workspace-not-configured": "The environment for this language is not configured yet. Contact your teaching team before trying again.",
+      "workspace-not-configured": "The Git workspace is not configured yet for your organization or for this language. Contact the course administration before trying again.",
       "invalid-code": "The code is incorrect or expired.",
       "invalid-link": "The link is invalid or has expired.",
       "not-authenticated": "Your session expired. Sign in again.",
@@ -3901,6 +3926,8 @@
       "sortShort": "Order"
     },
     "mine": {
+      "newPill": "New",
+      "backToRoadmap": "Roadmap",
       "backLabel": "Course",
       "help": {
         "title": "What badges are for",
@@ -3976,9 +4003,12 @@
     "celebration": {
       "titleOne": "You earned a badge!",
       "titleMany": "You earned {{ n }} badges!",
-      "subtitle": "Look at what you achieved since last time.",
       "view": "See my badges",
-      "close": "Close"
+      "close": "Close",
+      "saved": "It is already in My badges",
+      "position": "Badge {{ n }} of {{ total }}",
+      "previous": "Previous",
+      "next": "Next"
     },
     "system": {
       "badge_first_steps": {
@@ -4254,7 +4284,7 @@
       "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page."
     },
     "stage": {
-      "appearance": "Appearance",
+      "preferences": "Preferences",
       "theme": "Theme",
       "dark": "Dark",
       "light": "Light",
@@ -6504,6 +6534,17 @@
       "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
+      "minHintShort": "Minimum: {{ n }} coins",
+      "minHintShortOne": "Minimum: 1 coin",
+      "bidActiveShort": "Total: {{ total }} coins",
+      "bidActiveShortOne": "Total: 1 coin",
+      "listColumns": { "item": "Item", "status": "Your status" },
+      "minHintOne": "Minimum bid: 1 coin",
+      "bidActiveOne": "Total to bid: 1 coin",
+      "raiseActiveOne": "1 additional coin will be deducted",
+      "newBidLabel": "Your new bid",
+      "decreaseBid": "Decrease bid",
+      "increaseBid": "Increase bid",
       "title": "Course auctions",
       "subtitle": "Bid coins on exclusive items before the deadline closes.",
       "searchLabel": "Search auctions or items",
@@ -6546,27 +6587,26 @@
       "loadBidsPartialDescription": "Some auctions might not display your current bid state.",
       "retry": "Retry",
       "headline": {
-        "VISIBLE": "Highest bid",
-        "FINAL": "Highest bid",
+        "VISIBLE": "Current bid",
+        "FINAL": "Current bid",
         "BLIND": "Bids"
       },
       "hiddenShort": "Hidden",
-      "closesLabel": "Closes in",
+      "closesLabel": "Ends in",
       "closed": "Closed",
       "minutesLeft": "Under {{ count }} min",
       "hoursLeft": "{{ count }} h",
       "daysLeft": "{{ count }} d",
       "myBid": "Your bid",
       "my": {
-        "NONE": "No bid yet",
-        "LEADING": "Winning",
-        "OUTBID": "Outbid",
+        "NONE_SHORT": "Not taking part",
+        "NONE": "You haven't taken part yet",
+        "LEADING": "You're winning",
+        "OUTBID": "You've been outbid",
         "SENT": "Bid submitted"
       },
       "lockedFinal": "Only students who bid before the final phase may raise",
-      "rules": "Base {{ base }} · +{{ inc }} minimum",
       "finalRule": "Final blind phase: bids are hidden until closing",
-      "blindRule": "Bids are hidden until closing",
       "explain": {
         "VISIBLE": "Highest bid wins. Current best amount is public, bidder identities are never shown.",
         "BLIND": "Nobody sees who is leading or what others bid. Highest bid wins at closing."
@@ -6576,8 +6616,7 @@
       "raise": "Raise bid",
       "withdraw": "Withdraw bid",
       "notEnough": "Insufficient balance (available: {{ n }})",
-      "raiseHint": "Your bid: {{ held }} · Min. total: {{ n }} (+{{ diff }} from balance)",
-      "raiseActive": "New total: {{ total }} (+{{ extra }} from balance)",
+      "raiseActive": "{{ extra }} additional coins will be deducted",
       "bidActive": "Total to bid: {{ total }} coins",
       "details": {
         "open": "View auction details",
@@ -6591,7 +6630,7 @@
         "mySituationTitle": "Your participation",
         "myBidAmount": "{{ n }} coins"
       },
-      "minHint": "Minimum {{ n }} coins",
+      "minHint": "Minimum bid: {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",
       "errorMax": "Maximum bid allowed with your balance is {{ n }}",
       "bidPendingTitle": "Bid submitted",
@@ -7566,6 +7605,16 @@
       }
     },
     "chests": {
+      "iconNote": "It is saved with the chest and is what students see in the Market.",
+      "iconChangeAria": "Change icon (current: {{ shape }}, {{ color }})",
+      "iconShapes": {
+        "classic": "Classic Chest",
+        "cheap": "Cheap Chest",
+        "iron": "Iron Chest",
+        "emerald": "Emerald Chest",
+        "coins": "Coin Chest",
+        "hearts": "Life Chest"
+      },
       "prizeOffers": {
         "groups": {
           "available": "Can be picked",
@@ -7872,7 +7921,6 @@
           "review": "Review"
         },
         "pending": {
-          "prizes": "Here you will choose the prizes of the chest. This step is not available yet.",
           "rarities": "Here you will set the weight of each rarity. This step is not available yet.",
           "review": "Here you will review the chest before saving or publishing it. This step is not available yet."
         },
@@ -7898,6 +7946,33 @@
             "COHORT": "Per course"
           }
         },
+        "prizes": {
+          "count": "{{ count }} of {{ max }} prizes",
+          "full": "You reached the maximum of {{ max }} prizes. Remove one to add another.",
+          "filtersLabel": "Search and filter offers",
+          "searchLabel": "Search offer",
+          "searchPlaceholder": "Search by name",
+          "searchClear": "Clear search",
+          "typeLabel": "Offer type",
+          "typeAll": "All",
+          "types": {
+            "LIFE": "Lives",
+            "SHIELD": "Shields",
+            "BOOST_XP": "XP boosts",
+            "BOOST_COINS": "Coin boosts"
+          },
+          "gridLabel": "Course offers",
+          "noun": "offers",
+          "add": "Add",
+          "remove": "Remove",
+          "addAria": "Add {{ name }} to the prizes",
+          "removeAria": "Remove {{ name }} from the prizes",
+          "suggested": "Suggested rarity: {{ rarity }}",
+          "blocked": "Cannot be picked: {{ reason }}.",
+          "repeated": "It is {{ count }} times in the chest.",
+          "keptCopy": "It is in the chest with its saved copy. If you remove it, you will not be able to pick it again.",
+          "emptyTitle": "The course has no offers to give as a prize"
+        },
         "help": {
           "showProbabilities": {
             "title": "Show probabilities",
@@ -7916,7 +7991,10 @@
           "probabilitiesHidden": "Probabilities hidden",
           "prizesCountOne": "1 prize",
           "prizesCountMany": "{{ count }} prizes",
-          "noPrizes": "No prizes yet"
+          "noPrizes": "No prizes yet",
+          "prizesTitle": "Chest prizes",
+          "removeAria": "Remove {{ name }} from the chest",
+          "blockedPrize": "Must be removed: {{ reason }}"
         },
         "errors": {
           "nameRequired": "Name is required.",
@@ -7924,7 +8002,10 @@
           "descriptionTooLong": "Description cannot exceed 500 characters.",
           "priceRequired": "Price is required.",
           "priceRange": "Price must be an integer between 1 and 999,999 coins.",
-          "limitMaxRequired": "Enter an integer greater than zero."
+          "limitMaxRequired": "Enter an integer greater than zero.",
+          "prizesRequired": "Pick at least one prize for the chest.",
+          "prizesTooMany": "A chest can have up to {{ max }} prizes.",
+          "prizesBlocked": "Remove {{ names }}: boosts by duration cannot be prizes."
         }
       }
     }
@@ -9341,6 +9422,28 @@
       "versionRequired": "This screen is out of date with the platform. Reload the page and try again.",
       "functionRequired": "Say whether the JavaScript challenge runs as backend or frontend.",
       "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
+    }
+  },
+  "webStackSelector": {
+    "legend": "Backend stack",
+    "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
+    "framework": "Framework: {{ framework }}",
+    "persistence": "Persistence: {{ persistence }}",
+    "noPersistence": "No persistence",
+    "noStack": "No specific stack",
+    "noStackDescription": "The platform uses its default stack for the backend.",
+    "notOffered": "Not offered for this challenge type",
+    "unavailable": "Not available now",
+    "loading": "Loading the backend stacks…",
+    "failed": "The backend stacks could not be loaded",
+    "failedHint": "Nothing was changed. Try again before creating the challenge.",
+    "retry": "Try again",
+    "empty": "The platform offers no backend stack",
+    "emptyHint": "The challenge uses the default stack of the platform.",
+    "reasons": {
+      "STACK_NOT_ENABLED": "The platform has not enabled this stack yet.",
+      "TEMPLATE_PIN_MISSING": "The stack is missing its verified template.",
+      "GRADING_PROFILE_MISMATCH": "The grading profile of the stack does not match the one of the challenge."
     }
   },
   "teachingDestination": {
@@ -11636,6 +11739,7 @@
           "overviewError": "Could not load the state of the events. Try again in a few seconds.",
           "period": {
             "label": "Period",
+            "all": "All time",
             "1h": "Last hour",
             "24h": "Last 24 h",
             "7d": "Last 7 days",
@@ -11663,6 +11767,8 @@
             "neverHint": "No source has sent events yet."
           },
           "sources": {
+            "noun": "sources",
+            "navLabel": "Source pages",
             "title": "Event sources",
             "caption": "State of each system that sends events to the Backoffice",
             "actions": "Actions",
@@ -11752,15 +11858,19 @@
             "status": "State",
             "stage": "Kind of problem",
             "eventType": "Event",
-            "order": "Order",
             "allSources": "All sources",
             "allStages": "All problems",
             "allTypes": "All events",
             "statusOpen": "Unresolved",
             "statusRecovered": "Resolved",
             "statusAll": "All",
-            "newestFirst": "Newest first",
-            "oldestFirst": "Oldest first"
+            "search": "Search",
+            "searchFailuresPlaceholder": "Source, event or reason",
+            "searchHistoryPlaceholder": "Source or event",
+            "searchClear": "Clear the search",
+            "pageSize": "Rows per page",
+            "noMatchesTitle": "No results",
+            "noMatches": "No row of the period matches “{{ text }}”. Try the name of a source, an event or a reason."
           },
           "failures": {
             "filtersLabel": "Error filters",
@@ -11824,6 +11934,12 @@
             "trace": "History of this event",
             "noFailures": "It arrived and was stored without errors.",
             "traceFailed": "Failed: {{ reason }}"
+          },
+          "views": {
+            "label": "Monitor views",
+            "sources": "Sources",
+            "failures": "Errors",
+            "history": "Received events"
           }
         }
       },
@@ -11974,6 +12090,8 @@
           "keyLabel": "Unique code",
           "keyHint": "Enter a code that is not already in use. For example, t10.unit.characters_limit.",
           "keyPlaceholder": "e.g. t10.unit.characters_limit",
+          "keyOrganizationHint": "Type what follows the fixed org. prefix. Only your organization will see this parameter.",
+          "keyOrganizationPlaceholder": "e.g. extra_quota",
           "nameLabel": "Name",
           "nameHint": "Human-readable name for the panel",
           "namePlaceholder": "e.g. Character limit per unit",
@@ -12076,6 +12194,7 @@
           "capabilitySearchPlaceholder": "Find a setting",
           "capabilitySearchEmpty": "No settings match your search",
           "freeEntryOption": "Create your own setting",
+          "freeEntryOrganizationOption": "Create your own organization setting",
           "plannedSuffix": "Not available yet",
           "catalogNotReceived": "There are no settings from this area in the list yet. You can create your own.",
           "catalogNoDescription": "There is no explanation for this setting yet.",
@@ -13697,6 +13816,7 @@
       "fields": {
         "organizationLogo": {
           "label": "Organization logo",
+          "menu": "Change logo",
           "hint": "SVG, PNG or WebP, up to 512 KB. It shows in the sidebar and the top bar.",
           "upload": "Upload logo",
           "change": "Change logo",
@@ -13705,6 +13825,7 @@
         },
         "organizationFavicon": {
           "label": "Organization favicon",
+          "menu": "Change favicon",
           "hint": "ICO, SVG, PNG or WebP, up to 512 KB. Shown in the browser tab.",
           "upload": "Upload favicon",
           "change": "Change favicon",
@@ -13719,7 +13840,8 @@
           "addHint": "Enter a domain or multiple separated by commas.",
           "add": "Add",
           "remove": "Remove domain {{ domain }}",
-          "configuredList": "Configured institutional domains"
+          "configuredList": "Configured institutional domains",
+          "unrestricted": "No restriction: emails from any domain are accepted."
         },
         "language": {
           "label": "Default language",
@@ -13807,7 +13929,6 @@
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
         "globalGitUnlinked": "Not linked",
-        "brandCaption": "Educational platform",
         "faviconTab": "Browser tab",
         "description": "This is how the settings will look on the platform.",
         "organizationGit": "GitHub connection",
@@ -14706,6 +14827,7 @@
   "invitation": {
     "page": {
       "title": "You've been invited to a cohort",
+      "errorTitle": "We couldn't open your invitation",
       "invitationFor": "Invitation for {{ email }}",
       "otherSession": {
         "prefix": "You are signed in as",
@@ -15234,17 +15356,18 @@
         "xp": "XP"
       },
       "withChallenge": {
+        "gradeCorrection": "Grade correction - {{ challenge }}",
         "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}",
         "xp": {
           "APPROVED": "Challenge passed - {{ challenge }}",
           "DISAPPROVED": "Challenge failed - {{ challenge }}",
-          "RECTIFICATION": "Grade correction - {{ challenge }}",
           "POST_PASS_REPEAT": "Repeat, no XP - {{ challenge }}"
         }
       },
       "kinds": {
+        "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
         "coins": {
@@ -15265,7 +15388,6 @@
         "xp": {
           "APPROVED": "Challenge passed",
           "DISAPPROVED": "Challenge failed",
-          "RECTIFICATION": "Grade correction",
           "POST_PASS_REPEAT": "Repeat, no XP"
         },
         "otherXp": "Other XP movement"
@@ -16679,6 +16801,12 @@
       "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
+      "subject": "Subject",
+      "subjectHint": "You can move the course to another active subject. Its students, professors and content stay.",
+      "subjectChangeHint": "When you save, the course moves to “{{ name }}” with its students, professors and content.",
+      "subjectUnavailable": "We could not load the subjects. For now the course stays in its current subject.",
+      "subjectLoading": "Loading the subjects…",
+      "subjectRetry": "Try again",
       "identification": "Identification",
       "displayName": "Course name",
       "displayNameHint": "If you leave it empty, the subject name is shown{{ suffix }}.",
@@ -17083,7 +17211,8 @@
       "subtitles": {
         "edit": "Change the title, description or visibility.",
         "subsection": "It's created inside the selected section and added at the end.",
-        "section": "It's created hidden and added at the end of the course."
+        "section": "It's created hidden and added at the end of the course.",
+        "sectionVisible": "It's created visible so it shows on the map, and added at the end of the course."
       },
       "errorEdit": {
         "section": "Couldn't save the section",
@@ -20572,7 +20701,7 @@
   },
   "practicalLanguages": {
     "unsupported": "This challenge language is not enabled. Contact your teaching team to continue.",
-    "workspaceNotConfigured": "The environment for this language is not configured yet. Contact your teaching team before trying again."
+    "workspaceNotConfigured": "The Git workspace is not configured yet for your organization or for this language. Contact the course administration before trying again."
   },
   "practicalFrontend": {
     "label": "Frontend",
@@ -21063,7 +21192,9 @@
     "repositoryFailedBody": "Retry the creation to author the challenge content.",
     "repositoryFailedFinal": "This creation cannot be retried from here: contact support.",
     "statementRequired": "Write the statement before saving: it is the first thing the student reads.",
-    "comingSoon": "(coming soon)"
+    "comingSoon": "(coming soon)",
+    "backToContent": "Back to «Content»",
+    "saveAndReturnToContent": "Save and go back to «Content»"
   },
   "arcadeWalkway": {
     "true": "True",
@@ -21285,17 +21416,10 @@
     },
     "focus": {
       "back": "Back",
-      "answerColumn": "Student's answer",
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
-      "navLabel": "Move between the answers",
-      "previous": "Previous",
-      "next": "Next",
-      "number": "Answer {{ position }}",
-      "stateGraded": "graded",
-      "statePending": "to grade",
-      "stateCurrent": "the one you are viewing",
+      "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
       "nextChallenge": "Continue with {{ title }}"
@@ -22044,9 +22168,10 @@
       "sectionForm": "2. Unit",
       "prerequisites": "5. Prerequisites"
     },
-    "kindQuestion": "What do you want to create?",
+    "kindQuestion": "What node would you like to create?",
     "kindLabel": "Create",
     "kind": {
+      "subsection": "Subsection",
       "node": "A node",
       "section": "A unit"
     },
@@ -22164,26 +22289,6 @@
     "positionEndEmpty": "Last in the unit"
   },
   "courseMap": {
-    "zoneRules": "Rules",
-    "zoneRulesOf": "Rules of the zone {{ name }}",
-    "newZone": "+ Subsection",
-    "newZoneOf": "New zone of {{ name }}",
-    "zoneName": "Zone name",
-    "zoneNameHint": "Between {{ min }} and {{ max }} characters",
-    "createZone": "Create zone",
-    "cancelZone": "Cancel",
-    "courseOverviewSub": "Course structure and curriculum graph",
-    "contextRoadmap": "Roadmap",
-    "contextCommission": "Commission",
-    "allCommissions": "All commissions",
-    "viewMaterial": "View material",
-    "prerequisites": "Prerequisites",
-    "ruleSummaryTitle": "Unlock rule",
-    "dropInsideUnit": "Drop to place the node here",
-    "dragHint": "Drag nodes and units to arrange the map. A node on a sibling swaps them, on another unit moves it, and anywhere else stays where you drop it. Free positions last for this visit only.",
-    "dragOnSibling": "Drop to swap with “{{ name }}”",
-    "dragOnUnit": "Drop to move the node to “{{ name }}”",
-    "draggingNode": "Moving “{{ name }}”",
     "swapSaved": "The nodes swapped places; their prerequisites did not change",
     "swapFailed": "The nodes could not be swapped",
     "moveSaved": "The node moved to another unit",
@@ -22249,39 +22354,8 @@
       "RELATED_TO": "Related to"
     },
     "hiddenEdge": "(hidden)",
-    "hiddenUnit": "Unit hidden from students",
-    "viewChallenge": "View challenge",
-    "unitStartNode": "Unit start",
-    "unitEndNode": "Unit end",
-    "boundaryReadOnly": "The system creates this node at the start and end of the unit: it cannot be edited, deleted or connected.",
-    "minimap": "Minimap",
-    "fit": "Fit to screen",
-    "connect": "Connect",
-    "connecting": "Connect mode: select target node (Enter to confirm, Esc to cancel)",
     "connected": "Relationship created successfully",
     "cannotConnect": "Cannot connect these nodes",
-    "cycleError": "Cannot create relationship: would form a cycle",
-    "deleteEdge": "Delete relationship",
-    "edgeDetails": "Relationship detail",
-    "edgeSource": "Source",
-    "edgeTarget": "Target",
-    "edgeType": "Relationship type",
-    "edgeLabel": "Label",
-    "connectTypeSelected": "Relationship type: {{ type }}",
-    "hideTypeFromStudent": "Hide from student",
-    "requiresHiddenNote": "Hiding “requires” only changes the drawing, not the unlock.",
-    "legendRelationTypes": "Relationship types",
-    "shortcuts": "Keyboard shortcuts",
-    "shortcutOpenPanel": "Open the node panel (or add it to the rule)",
-    "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom",
-    "viewPath": "Learning path",
-    "viewGraph": "Author graph",
-    "nextStepTitle": "Your next step",
-    "continueButton": "Continue",
-    "startActivity": "Start activity",
-    "statusLocked": "Locked",
-    "statusAvailable": "Available",
-    "statusInProgress": "In progress",
     "statusCompleted": "Completed",
     "requiresPrefix": "Requires:",
     "emptyUnitNotice": "No nodes yet",
@@ -22534,7 +22608,8 @@
         "ALL": "All",
         "THEORETICAL": "Theoretical",
         "PRACTICAL": "Practical"
-      }
+      },
+      "pickExisting": "Choose an existing challenge"
     },
     "createChallenge": "Create new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
@@ -23110,7 +23185,9 @@
     "removeNodeWithResourceConfirmAria": "Confirm deleting the node and its material {{ name }}",
     "removeNodeWithResourceConfirm": "Delete node and material",
     "editHtml": "Edit code",
-    "editHtmlAria": "Edit the HTML code of «{{ name }}»"
+    "editHtmlAria": "Edit the HTML code of «{{ name }}»",
+    "linkedChallengeReady": "«{{ name }}» is ready in the section.",
+    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays hidden until you publish it."
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -25969,7 +26046,9 @@
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to editing",
-    "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first."
+    "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first.",
+    "exitContent": "Back to «Content»",
+    "exitContentHint": "Closes the editor and goes back to the «Content» step of the new challenge. With unsaved changes, it asks first."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -27208,16 +27287,6 @@
       "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
     }
   },
-  "roadmap": {
-    "help": {
-      "nodeName": {
-        "title": "Node name",
-        "step1": "The node name is what your students see on the course map.",
-        "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
-        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
-      }
-    }
-  },
   "challenges": {
     "help": {
       "challengeTitle": {
@@ -27806,7 +27875,8 @@
     }
   },
   "courseSwitcher": {
-    "label": "Course"
+    "label": "Course",
+    "otherCourses": "Other courses"
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
@@ -30843,7 +30913,14 @@
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "aiGroupLabel": "Where AI is used",
-      "gradingLockedTheoretical": "Theory challenges do not choose their grading method."
+      "gradingLockedTheoretical": "Theory challenges do not choose their grading method.",
+      "retriesLabel": "Retries",
+      "timeHours": "Hours",
+      "timeMinutes": "Minutes",
+      "timeHoursOption": "{{ count }} h",
+      "timeMinutesOption": "{{ count }} min",
+      "timeLimitMax": "Up to {{ hours }} h {{ minutes }} min",
+      "timeLimitZero": "The time cannot be 0: choose at least 1 minute."
     },
     "ui": {
       "difficultyCarousel": {
@@ -32274,6 +32351,172 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
+    "visibility": {
+      "title": "Relations for the student",
+      "hide": "Hide",
+      "requiresNote": "Hiding \"requires\" only changes the drawing, not the unlock."
+    },
+    "batch": {
+      "start": "Connect multiple sources",
+      "close": "Close connect prerequisites",
+      "heading": "Connect requirements",
+      "instructions": "Select sources on the map or in the list and choose a destination.",
+      "target": "Destination",
+      "chooseTarget": "Choose a destination",
+      "pickTarget": "Choose destination on map",
+      "operator": "Combine sources",
+      "and": "All (AND)",
+      "or": "Any (OR)",
+      "sourceList": "Choose sources from the list",
+      "selectedCount": "Selected sources: {{ count }}",
+      "targetSelected": "Selected destination: {{ name }}",
+      "preview": "Destination: {{ target }} · {{ count }} sources · {{ operator }}",
+      "save": "Save requirements",
+      "pickTargetInstructions": "Tap or select the destination node or section."
+    },
+    "nodeActions": {
+      "menu": "Actions for {{ name }}",
+      "edit": "Edit node",
+      "change": "Change type",
+      "changeHeading": "Change node type",
+      "move": "Move to section",
+      "up": "Move up",
+      "down": "Move down",
+      "delete": "Remove node",
+      "confirmDelete": "Remove this node from the map? Published material will not be deleted.",
+      "saveFailed": "The entire node could not be saved. Some changes may have been saved; review before retrying.",
+      "deleteFailed": "The node could not be removed.",
+      "saved": "Node changes saved.",
+      "deleted": "Node removed from the map."
+    },
+    "sectionActions": {
+      "biome": "Theme / biome",
+      "rule": "Section rule",
+      "menu": "Actions for {{ name }}",
+      "add": "Add subsection",
+      "rename": "Rename",
+      "show": "Show",
+      "hide": "Hide",
+      "up": "Move up",
+      "down": "Move down",
+      "delete": "Delete",
+      "save": "Save",
+      "saved": "Section change saved.",
+      "failed": "The section change could not be saved.",
+      "confirmDelete": "Delete this section and its subsections?",
+      "new": "New section",
+      "created": "Section “{{ name }}” created and selected.",
+      "createdPending": "Section created in the course. It shows on the map once the roadmap finishes syncing."
+    },
+    "mobile": {
+      "new": "New",
+      "menu": "Map options",
+      "connect": "Connect",
+      "moveUp": "Move up",
+      "moveDown": "Move down"
+    },
+    "context": {
+      "roadmap": "Roadmap",
+      "commission": "Commission",
+      "allCommissions": "All commissions"
+    },
+    "nodeShape": {
+      "label": "Node shape",
+      "card": "Cards",
+      "circle": "Circles",
+      "changed": "Node shape: {{ shape }}."
+    },
+    "search": {
+      "label": "Search nodes and sections",
+      "noResults": "No results found.",
+      "position": "Result {{ current }} of {{ total }}."
+    },
+    "panels": {
+      "treeClosedStatus": "Structure closed.",
+      "treeOpenStatus": "Structure open.",
+      "sideClosedStatus": "Panel closed.",
+      "sideOpenStatus": "Panel open.",
+      "treeOpen": "Open structure",
+      "treeClosed": "Close structure",
+      "sideOpen": "Open panel",
+      "sideClosed": "Close panel"
+    },
+    "save": {
+      "sectionTooDeep": "The section has reached the maximum depth of five. Choose a shallower section.",
+      "sectionPartial": "The section was created, but its requirement was not saved: {{ reason }}",
+      "nodePartial": "The node was created, but its requirement was not saved: {{ reason }}",
+      "unsaved": "Save or discard rule changes before adding a requirement.",
+      "refreshFailed": "The server accepted the change, but the map could not be refreshed. Retry the read.",
+      "saving": "Saving the requirement…",
+      "saved": "Requirement saved.",
+      "busy": "Wait for saving to finish.",
+      "duplicate": "This requirement is already in the rule.",
+      "failed": "The requirement was not saved. Try again.",
+      "retry": "Retry",
+      "cycle": "The requirement would create a cycle. Change the selection and try again.",
+      "containment": "The section contains this item. Choose another requirement.",
+      "invalid": "The requirement is invalid or no longer available. Check the selection and try again.",
+      "forbidden": "You do not have permission to change this rule. Request access and try again.",
+      "archived": "The course is archived and cannot be changed. Contact its administrator.",
+      "malformed": "The rule is invalid. Review its groups and try again."
+    },
+    "tree": {
+      "label": "Structure",
+      "resize": "Resize structure panel",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all"
+    },
+    "frame": {
+      "addSection": "Add node in {{ name }}",
+      "addAfterNode": "Add node requiring {{ name }}",
+      "level": "Level {{ n }}"
+    },
+    "overview": {
+      "title": "Map overview",
+      "units": "Units",
+      "subsections": "Subsections",
+      "rules": "Rules",
+      "review": "To review",
+      "emptySection": "“{{ name }}” has no nodes",
+      "nodeWithoutRules": "Node without rules:",
+      "nothingToReview": "There are no items to review.",
+      "shortcuts": "Keyboard shortcuts",
+      "connect": "Connect",
+      "newNode": "New node",
+      "panels": "Open or close panels",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "nodes": "Nodes",
+      "relations": "Relations",
+      "sections": "Sections",
+      "unconnected": "“{{ name }}” is not connected",
+      "add": "Add",
+      "view": "View",
+      "howto": {
+        "title": "How it works",
+        "relate": "Drag from the right dot of a node to another one to relate them. When you drop, you choose the type.",
+        "dropEmpty": "If you drop the arrow on empty space, a new node that requires it is created.",
+        "add": "With “+” on a section you add a challenge, content or subsection with the same steps as the simple view.",
+        "move": "Drag a card to another section to move it. Its requirements are kept."
+      }
+    },
+    "connect": {
+      "remove": {
+        "action": "Remove requirement",
+        "confirm": "Remove this requirement? {{ text }}",
+        "cancel": "Cancel"
+      },
+      "nodePort": "Connect from or to {{ name }}",
+      "sectionPort": "Connect from or to section {{ name }}",
+      "pickTarget": "Choose a destination for the prerequisite; Escape cancels.",
+      "sameEndpoint": "An item cannot depend on itself.",
+      "valid": "Valid destination",
+      "invalid": "Cannot connect to this destination.",
+      "requested": "Connection requested.",
+      "create": "Create node with this prerequisite",
+      "createHere": "Create here",
+      "createRequested": "Node creation requested."
+    },
     "title": "Learning map",
     "subtitle": "Choose a node to see and edit its unlock rule. The arrows show the saved rules.",
     "loading": "Loading the learning map…",
@@ -32312,6 +32555,8 @@
       "cancelled": "Relation cancelled",
       "selected": "Selected",
       "minimap": "Minimap",
+      "minimapShow": "Show minimap",
+      "minimapHide": "Hide minimap",
       "rejected": {
         "self": "A node cannot be related to itself.",
         "duplicate": "That relation is already drawn.",
@@ -32370,7 +32615,18 @@
       "errorTitle": "The data was not saved",
       "saveFailed": "The data was not saved. Try again; what you typed is still here.",
       "save": "Save data",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "moveSection": {
+        "label": "Move to section",
+        "action": "Move node",
+        "choose": "Choose a different section.",
+        "saving": "Moving node…",
+        "saved": "Node moved.",
+        "failed": "The node could not be moved. Check the section and try again.",
+        "moveRejected": "The node cannot be moved: {{ reason }}.",
+        "blockedByDependency": "You are trying to move a node with dependencies out of its section. Action not allowed.",
+        "dragOnUnit": "Drop to move the node to “{{ name }}”"
+      }
     },
     "rule": {
       "root": "Main",
@@ -32470,6 +32726,18 @@
       "stay": "Keep editing"
     },
     "canvas": {
+      "infoActions": "Information and actions",
+      "section": "Section",
+      "subsection": "Subsection",
+      "optional": "Optional",
+      "add": "Add",
+      "connect": "Connect",
+      "edit": "Edit",
+      "change": "Change",
+      "resetRoute": "Reset route",
+      "routeSegment": "Move route segment with arrow keys",
+      "routeSource": "Move source port with arrow keys",
+      "routeTarget": "Move target port with arrow keys",
       "collapsed": "“{{ unit }}” collapsed: its nodes are hidden.",
       "expanded": "“{{ unit }}” expanded.",
       "unlocksWith": "Unlocks with {{ rule }}",
@@ -32478,6 +32746,13 @@
       "source": "Source of the relation",
       "pickTarget": "Source: “{{ name }}”. Choose the target.",
       "nodeCount": "{{ n }} nodes",
+      "moveSection": "Move section {{ name }}. Use the arrow keys to adjust its position",
+      "moveEdge": "Move path of {{ name }}. Use the arrow keys to adjust its position",
+      "edgeRouteBlocked": "The path cannot cross a node or leave the map.",
+      "sectionPosition": "Section {{ name }} moved to X {{ x }}, Y {{ y }}.",
+      "sectionOverlapReverted": "Sections cannot overlap: it went back to its position.",
+      "edgePosition": "Path moved to X {{ x }}, Y {{ y }}.",
+      "resetLayout": "Reset map",
       "emptyUnit": "No nodes yet.",
       "view": {
         "collapsedAnnounce": "“{{ unit }}” collapsed.",
@@ -32505,7 +32780,8 @@
       "label": "Line types",
       "requires": "Requires",
       "recommends": "Recommends",
-      "related": "Related"
+      "related": "Related",
+      "hud": "Requires · each arrow is an unlock rule"
     },
     "unit": {
       "kind": "Map region",
@@ -32524,7 +32800,19 @@
     },
     "inspector": {
       "open": "Inspector",
-      "close": "Hide the inspector"
+      "close": "Hide the inspector",
+      "pick": "Pick prerequisites on the map",
+      "pickInstructions": "Select prerequisites on the map. Enter confirms and Esc cancels.",
+      "prerequisites": "Prerequisites",
+      "dependents": "Dependents",
+      "empty": "No connections.",
+      "node": "Node",
+      "section": "Section",
+      "removeAria": "Remove connection with {{ name }}",
+      "remove": "Remove",
+      "confirm": "Remove the connection with {{ name }}?",
+      "confirmAria": "Confirm removing the connection with {{ name }}",
+      "cancel": "Cancel"
     },
     "unlock": {
       "stateLabel": "Status",
@@ -32579,6 +32867,76 @@
       "saving": "Saving…",
       "discard": "Discard",
       "save": "Save"
+    },
+    "wizard": {
+      "contextFreePrerequisite": "New node requiring {{ prerequisite }}; choose its section.",
+      "sectionRequired": "Requires the {{ name }} section",
+      "clearPrerequisite": "Remove requirement",
+      "contextSection": "New node in {{ section }}.",
+      "contextPrerequisite": "New node in {{ section }}, requiring {{ prerequisite }}.",
+      "openGeneral": "Create units in General",
+      "noLinkedSection": "This section is not linked to Courses; select existing material.",
+      "uploadFailed": "The content could not be uploaded. Check the details and try again.",
+      "newZone": "+ Subsection",
+      "newZoneOf": "New zone of {{ name }}",
+      "zoneName": "Zone name",
+      "zoneNameHint": "Between {{ min }} and {{ max }} characters",
+      "createZone": "Create zone"
+    },
+    "ownership": {
+      "zoneInCourses": "This subsection comes from General: its name is edited and it is deleted there.",
+      "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
+      "renameZoneOf": "Edit the name of {{ name }}",
+      "zoneDeleteTitle": "Delete the subsection?",
+      "zoneDeleteMessage": "«{{ name }}» and its nodes are removed."
+    },
+    "create": {
+      "title": "What do you want to create?",
+      "where": "Where does it go?",
+      "kind": {
+        "theory": {
+          "title": "Reading content",
+          "hint": "A file from the section or a link"
+        },
+        "practical-challenge": {
+          "title": "Practical challenge",
+          "hint": "From the challenge bank, with XP and difficulty"
+        },
+        "theoretical-challenge": {
+          "title": "Theoretical challenge",
+          "hint": "Questions or a quiz from the bank"
+        },
+        "subsection": {
+          "title": "Subsection",
+          "hint": "A group inside a unit, with its own rules"
+        },
+        "section": {
+          "title": "Section",
+          "hint": "A new unit of the roadmap"
+        }
+      }
+    },
+    "topbar": {
+      "saved": "All saved",
+      "saving": "Saving…",
+      "more": "More map options",
+      "new": "New",
+      "searchPlaceholder": "Search node or section",
+      "hiddenOn": "Hide hidden relations",
+      "hiddenOff": "Show hidden relations"
+    },
+    "missing": {
+      "title": "This course does not have a learning map yet",
+      "body": "Create the map to build units, nodes and their unlock rules.",
+      "create": "Create course map",
+      "creating": "Creating…",
+      "viewMaps": "View course maps",
+      "failed": "We could not create the map. Try again in a few minutes.",
+      "defaultName": "Main roadmap"
+    },
+    "emptyMap": {
+      "title": "This map has no sections yet",
+      "body": "Create the first section to start adding nodes and rules."
     }
   },
   "worldSettings": {
@@ -32727,6 +33085,7 @@
   "teacherAttempt": {
     "title": "Attempt delivery",
     "back": "Back to grades",
+    "backToTracking": "Back to submission tracking",
     "loading": "Loading the delivery...",
     "loadErrorTitle": "We could not open the delivery",
     "loadError": "The theoretical challenges service did not respond. Try again in a while.",
@@ -32734,6 +33093,12 @@
     "summary": "Delivery summary",
     "student": "Student",
     "studentUnknown": "Student without a name available",
+    "attemptsNav": "Attempts of the student",
+    "readOnlyTitle": "Read only",
+    "readOnly": "You have read-only access in this course: you can see the delivery and its history, but not correct it.",
+    "permissionsErrorTitle": "We could not check your permissions",
+    "permissionsError": "We could not load the course, so we do not know whether you can correct this delivery. Try again to find out.",
+    "attemptN": "Attempt {{ number }}",
     "status": {
       "OPEN": "In progress",
       "DEADLINE_PASSED": "Expired without delivery",
@@ -32752,7 +33117,7 @@
     "answerHidden": "This delivery does not show the answer key.",
     "question": "Question {{ number }}",
     "studentAnswer": "Student answer",
-    "answerKey": "Key",
+    "answerKey": "Correct answer",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "This question has no correction that can be changed from here.",
@@ -32784,6 +33149,7 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "no reason given",
       "actor": "Teacher",
+      "author": "Changed by",
       "origin": {
         "MANUAL_UPDATE": "Question points",
         "TOTAL_ADJUSTMENT": "Total grade adjusted",
@@ -32957,5 +33323,282 @@
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
       "action": "Retest attempts"
     }
+  },
+  "challengeNodeCreate": {
+    "title": "New challenge",
+    "backToCourse": "Course content",
+    "loading": "Loading the section…",
+    "readOnlyTitle": "Read only",
+    "readOnly": "Your role in this course cannot add challenges.",
+    "steps": {
+      "challenge": "Challenge",
+      "rules": "Rules",
+      "course": "Course",
+      "review": "Review",
+      "label": "Steps",
+      "goTo": "Go to step {{ number }}: {{ name }}",
+      "content": "Content"
+    },
+    "source": {
+      "label": "Challenge source",
+      "new": "New",
+      "existing": "Existing",
+      "lockedHint": "This challenge is already saved for the node. To add another one, go back to the course content and start a new one."
+    },
+    "existing": {
+      "title": "Existing challenge",
+      "description": "Its rules are already set: the course uses them as they are.",
+      "label": "Challenge",
+      "loading": "Loading your challenges…",
+      "placeholder": "Search by name",
+      "noResults": "No challenge has that name.",
+      "loadError": "We could not load your challenges. Try again.",
+      "required": "Choose the challenge you want to add.",
+      "pickHint": "Search it by name: it joins the section with the icon you chose."
+    },
+    "icon": {
+      "title": "Icon on the map",
+      "description": "This is how students see it on the course path."
+    },
+    "course": {
+      "availabilityTitle": "Availability",
+      "visible": "Visible to students",
+      "visibleHint": "Hidden while you write the content, shown once you publish it.",
+      "visibleHintExisting": "Unchecked, the challenge stays hidden until you enable it.",
+      "prerequisitesTitle": "Prerequisite to unlock the node",
+      "modeLabel": "Students must complete",
+      "modeAll": "All of them",
+      "modeAny": "Any of them",
+      "prerequisitesHint": "What students must complete before they can start this challenge.",
+      "pickChallenges": "Choose the challenge that unlocks this one",
+      "pickUnits": "Choose the unit to complete to enable it",
+      "noNode": "No node",
+      "noUnit": "No unit",
+      "ruleLabel": "Students must complete",
+      "ruleAfterPrevious": "No prerequisites: it unlocks when the previous one of its unit is completed.",
+      "kindChallenge": "Challenge",
+      "kindUnit": "Unit",
+      "fromPast": "It cannot open before now: choose this moment or a later one.",
+      "windowSwitch": "Set availability dates",
+      "windowOff": "No dates: the node is available from the moment it is created.",
+      "livesNone": "Takes no life",
+      "livesConsume": "Takes lives",
+      "livesRecover": "Gives lives back",
+      "livesOne": "{{ count }} life",
+      "livesMany": "{{ count }} lives",
+      "livesToTake": "Lives it takes",
+      "livesToRecover": "Lives it gives back",
+      "livesWarning": "Some students may not have the lives it needs."
+    },
+    "review": {
+      "name": "Name",
+      "type": "Type",
+      "difficulty": "Difficulty",
+      "threshold": "Passing grade",
+      "attempts": "Attempts",
+      "timeLimit": "Time per attempt",
+      "minutes": "{{ count }} min",
+      "noLimit": "No limit",
+      "coins": "Coins for passing",
+      "items": "Store items",
+      "itemsCount": "{{ count }} allowed",
+      "none": "None",
+      "mandatory": "Mandatory",
+      "yes": "Yes",
+      "no": "No",
+      "prerequisites": "Unlocks",
+      "prerequisitesCount": "With {{ count }} prerequisites",
+      "afterPrevious": "After the previous one",
+      "visible": "For students",
+      "visibleOnPublish": "Visible once published",
+      "hidden": "Hidden",
+      "change": "Change",
+      "nextNew": "Saving keeps the challenge a draft and its node hidden until you publish it.",
+      "nextExisting": "Saving adds the challenge to the section and takes you back to the course.",
+      "xp": "XP awarded",
+      "badgeTitle": "How it looks on the map",
+      "challengeTitle": "Challenge settings",
+      "challengeHint": "They travel with the challenge: the same in every course that uses it.",
+      "nodeTitle": "Node settings",
+      "nodeHint": "For this course only: when and how students find it.",
+      "retries": "Retries",
+      "ai": "AI use",
+      "aiOff": "No AI",
+      "existingRules": "It keeps the rules the challenge already has: grade, retries, time and rewards.",
+      "editChallenge": "Edit challenge",
+      "editRules": "Edit rules",
+      "editNode": "Edit node",
+      "statThreshold": "Pass",
+      "statXp": "XP",
+      "from": "From",
+      "to": "Until",
+      "unlockNode": "Unlocks when completing the node",
+      "unlockNodes": "Unlocks when completing the nodes",
+      "unlockAnyNode": "Unlocks when completing any of the nodes",
+      "andUnit": "And the unit",
+      "andUnits": "And the units",
+      "orUnit": "Or the unit",
+      "orAnyUnit": "Or any of the units",
+      "unlockUnit": "Unlocks when completing the unit",
+      "unlockUnits": "Unlocks when completing the units",
+      "unlockAnyUnit": "Unlocks when completing any of the units",
+      "coinsUnit": "coins",
+      "window": "Available",
+      "alwaysOpen": "From its creation, with no closing date",
+      "livesConsumeOne": "Takes {{ count }} life",
+      "livesConsumeMany": "Takes {{ count }} lives",
+      "livesRecoverOne": "Gives back {{ count }} life",
+      "livesRecoverMany": "Gives back {{ count }} lives",
+      "contentLabel": "Content",
+      "editContent": "Edit content",
+      "content": {
+        "configured": "Configured · {{ count }} questions · {{ total }} pts",
+        "invalid": "Unfinished: check the points of the questions",
+        "empty": "Not configured: it has no questions yet",
+        "later": "Not configured: written later",
+        "generated": "Generated in the practical editor",
+        "notGenerated": "Not generated yet"
+      },
+      "modality": "Modality",
+      "technologies": "Technologies"
+    },
+    "actions": {
+      "addToCourse": "Add to the course",
+      "back": "Back",
+      "save": "Save"
+    },
+    "errors": {
+      "saveTitle": "It could not be saved",
+      "unitMissingTitle": "Section not found",
+      "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
+      "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
+      "hideFailed": "The challenge and its node were saved, but we could not hide the node. Select «Retry»: nothing is created again.",
+      "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
+      "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
+    },
+    "toast": {
+      "added": "«{{ name }}» was added to the section."
+    },
+    "node": {
+      "title": "Challenge source and icon",
+      "preview": "Node preview",
+      "untitled": "Your challenge"
+    },
+    "items": {
+      "on": "On",
+      "off": "Off",
+      "offHint": "Students cannot use store items in this challenge.",
+      "effectsRequired": "Choose at least one item, or turn item use off."
+    },
+    "content": {
+      "timingLabel": "When the content is written",
+      "now": "Write now",
+      "later": "Later",
+      "quizHint": "Add questions from the bank or write new ones; the points must add up to the total.",
+      "practicalHint": "Choose the modality and the technologies, then generate the challenge in its editor.",
+      "laterHint": "The challenge stays a draft and its node hidden until its content is written.",
+      "laterTitle": "The content is left for later",
+      "laterDescription": "Write it later from the course content, editing the challenge of this node.",
+      "practical": {
+        "setupTitle": "How it is built",
+        "generateTitle": "Generate the challenge",
+        "generateDescription": "You build it in its editor and come back to this step.",
+        "generate": "Generate challenge",
+        "openEditor": "Open the editor",
+        "checking": "Checking the challenge…",
+        "readyTitle": "The challenge was generated",
+        "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
+        "provisioningTitle": "The repository is still being created",
+        "provisioningBody": "It may take a few seconds. Check again in a moment.",
+        "checkAgain": "Check again",
+        "failedTitle": "The repository could not be generated",
+        "failedBody": "Open the editor to try again, or leave the content for later.",
+        "required": "Generate the challenge or choose «Later» to go on.",
+        "missing": "Not chosen yet",
+        "resolved": "Combination verified",
+        "runs": "How it runs",
+        "runsPending": "Confirmed once the technologies are verified",
+        "starts": "Stays",
+        "startsDraft": "As a draft, with its node hidden",
+        "modalities": {
+          "ALGORITHMS_WITH_AUTOMATIC_TESTS": "The student writes the solution and hidden tests grade it.",
+          "BUG_FIXING": "The code has a bug: the student fixes it until the tests pass.",
+          "REFACTORING": "The code works: the student improves its quality without changing what it does.",
+          "ARCHITECTURE_AND_MICROSERVICES_MODELING": "The student designs and builds services that talk to each other.",
+          "BUG_HUNTING": "The student reads a file and marks where the error is.",
+          "CODE_COMPLETION": "The student fills in the gaps you leave in the code.",
+          "SQL_QUERY": "The student writes a query that runs against the data you load."
+        },
+        "queryTitle": "SQL query",
+        "technologies": {
+          "java": "Server language: the student codes and the tests grade it.",
+          "javascript": "Runs on the server (Node) or in the browser: choose which.",
+          "typescript": "JavaScript with types, for the web interface.",
+          "csharp": ".NET server language; picked alone.",
+          "angular": "Web interface in TypeScript; it needs a backend to serve it.",
+          "h2": "In-memory database for a Java application.",
+          "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."
+        }
+      }
+    },
+    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page."
+  },
+  "gitLocalClone": {
+    "title": "Clone on my PC",
+    "subtitle": "Generate a one-use command to clone the repository on your computer.",
+    "deviceLabel": "Device name",
+    "deviceHint": "It helps you recognise this access in the device list.",
+    "platform": "Operating system",
+    "generate": "Generate command",
+    "generating": "Generating…",
+    "noCommand": "No command is available yet.",
+    "noCommandBody": "Generate the command again or choose another operating system.",
+    "device": "Device: {{ device }}",
+    "expires": "Expires: {{ expiresAt }}",
+    "expiredTitle": "This authorization expired",
+    "expiredBody": "Generate a new command to clone the repository again; the previous one no longer works.",
+    "regenerate": "Generate new command",
+    "fallbackNote": "The server does not offer a quick command for this system: the full command is shown.",
+    "error": "Could not generate the command",
+    "errorBody": "The repository access could not be generated. Check your connection and try again.",
+    "retry": "Retry",
+    "open": "Clone",
+    "status": {
+      "active": "Active",
+      "expired": "Expired"
+    },
+    "windows": "Windows (PowerShell)",
+    "bash": "Linux / macOS (Bash)",
+    "copyErrorBody": "Check your browser permissions or copy the text by hand.",
+    "securityHint": "Do not share this command: it grants repository access until it expires.",
+    "explanationTitle": "Step by step",
+    "steps": {
+      "copy": "Copy the command with the Copy button.",
+      "terminal": "Open PowerShell on Windows or Terminal on Linux/macOS.",
+      "run": "Paste the command and press Enter. The script downloads the access configuration and clones the repository.",
+      "authorize": "If the script asks, sign in and authorize the access from your browser.",
+      "folder": "The repository is placed in the {{ folder }} folder. Open it with your editor and work there."
+    },
+    "commandExplanationTitle": "What the command does",
+    "commandExplanationSummary": "Open this section to understand each part of the full command.",
+    "commandSteps": {
+      "shell": "Prepares PowerShell or Bash and silences non-critical warnings and errors so the output stays readable.",
+      "dependencies": "Checks that Git and the required credential manager are installed. If a dependency is missing, it stops and explains how to fix it.",
+      "destination": "Sets the destination folder from the challenge slug and checks that it does not already exist to avoid overwriting files.",
+      "environment": "Temporarily saves and clears Git or debugging variables that could open interactive prompts; it restores the original environment at the end.",
+      "exchange": "Sends the one-use bootstrap to the exchange endpoint provided by the server and receives temporary authorization. If it is expired or already used, execution stops.",
+      "credentials": "Passes the temporary authorization to Git Credential Manager so Git can authenticate without asking for a password on every operation.",
+      "clone": "Clones the authorized repository into the destination folder and keeps the local result even if a later operation fails.",
+      "configure": "Adjusts the newly cloned repository configuration to reuse the credential manager and transport specified by the server.",
+      "cleanup": "Removes sensitive values from memory and restores environment variables whether the command succeeds or fails."
+    },
+    "fullCommand": {
+      "title": "Full command",
+      "summary": "Use it only if the quick command does not work."
+    },
+    "notReadyTitle": "The environment is not ready yet",
+    "notReadyBody": "Wait for the challenge preparation to finish and try again.",
+    "noPermissionTitle": "You cannot clone this challenge",
+    "noPermissionBody": "You need the challenge's Git authorization permission to generate the command."
   }
 }

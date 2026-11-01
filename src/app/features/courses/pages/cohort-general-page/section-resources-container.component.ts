@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -226,20 +226,16 @@ export class SectionResourcesContainerComponent {
     const nodes = this.unblockedChallengeNodes();
     if (!service || !courseId || nodes.length === 0) return;
     untracked(() => {
-      forkJoin(
-        nodes.map(node =>
-          service.countedAttempt(courseId, node.id, node.challengeId!, { quiet: true }).pipe(
-            map(attempt => [node.id, attempt] as const),
-            catchError(() => of([node.id, null] as const)),
-          ),
-        ),
-      ).subscribe(entries => {
-        const map = new Map<string, NodeCountedAttempt>();
-        for (const [id, attempt] of entries) {
-          if (attempt) map.set(id, attempt);
-        }
-        this.countedAttempts.set(map);
-      });
+      // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
+      this.countedAttempts.set(new Map());
+      for (const node of nodes) {
+        service
+          .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })
+          .pipe(catchError(() => of(null)))
+          .subscribe(attempt => {
+            if (attempt) this.countedAttempts.update(prev => new Map(prev).set(node.id, attempt));
+          });
+      }
     });
   });
 

@@ -37,9 +37,12 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import {
+  ORGANIZATION_KEY_PREFIX,
+  ORGANIZATION_PARAMETER_TYPE,
   OWNER_MICROSERVICE_KEYS,
   PARAMETER_TYPE_KEYS,
   VALUE_TYPE_KEYS,
+  allowsOrganizationScope,
   type ParameterCapability,
   type ParameterClassification,
   type ParameterDefinitionRequest,
@@ -118,6 +121,12 @@ export class ParameterCreateDrawerComponent {
   readonly open = input.required<boolean>();
   readonly defaultClassification = input<ParameterClassification>('COURSE');
   readonly lockClassification = input<boolean>(false);
+  /**
+   * Creates the parameter for the signed-in organization. Only capabilities that admit an
+   * organization are offered, a free parameter takes the fixed `org.` prefix and the COURSE
+   * classification, and it is sent without an owner microservice.
+   */
+  readonly organizationMode = input<boolean>(false);
   readonly submitting = input<boolean>(false);
   readonly requestError = input<string | null>(null);
   readonly ownerMicroservice = model('T12_BACKOFFICE');
@@ -141,10 +150,7 @@ export class ParameterCreateDrawerComponent {
       return undefined;
     }
     return this.capabilities().find(
-      capability =>
-        capability.param_key === key &&
-        capability.status === 'OFFERED' &&
-        capability.parameter_type === this.defaultClassification(),
+      capability => capability.param_key === key && this.isSelectable(capability),
     );
   });
 
@@ -158,13 +164,14 @@ export class ParameterCreateDrawerComponent {
     const options: GenericComboboxOption[] = [
       {
         value: MANUAL_CAPABILITY,
-        label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
+        label: this.i18n.t(
+          this.organizationMode()
+            ? 'admin.backoffice.parameters.create.freeEntryOrganizationOption'
+            : 'admin.backoffice.parameters.create.freeEntryOption',
+        ),
       },
     ];
-    for (const cap of caps.filter(
-      candidate =>
-        candidate.status === 'OFFERED' && candidate.parameter_type === this.defaultClassification(),
-    )) {
+    for (const cap of caps.filter(candidate => this.isSelectable(candidate))) {
       options.push({
         value: cap.param_key,
         label: cap.name,
@@ -193,14 +200,20 @@ export class ParameterCreateDrawerComponent {
       return;
     }
     const capability = this.capabilities().find(
-      candidate =>
-        candidate.param_key === key &&
-        candidate.status === 'OFFERED' &&
-        candidate.parameter_type === this.defaultClassification(),
+      candidate => candidate.param_key === key && this.isSelectable(candidate),
     );
     if (!capability) return;
     this.selectedCapabilityKey.set(key);
     this.applyCapability(capability);
+  }
+
+  /** A capability the person can pair with: offered, of this classification and, for an organization, open to it. */
+  private isSelectable(capability: ParameterCapability): boolean {
+    return (
+      capability.status === 'OFFERED' &&
+      capability.parameter_type === this.defaultClassification() &&
+      (!this.organizationMode() || allowsOrganizationScope(capability))
+    );
   }
 
   private applyCapability(capability: ParameterCapability): void {
@@ -399,8 +412,27 @@ export class ParameterCreateDrawerComponent {
   });
 
   // Validations
+  /** Prefix drawn before the key input; empty outside organization mode. */
+  readonly keyPrefix = computed(() => (this.organizationMode() ? ORGANIZATION_KEY_PREFIX : ''));
+
+  /** Longest part the person types: the 50 characters of the key include the fixed prefix. */
+  readonly keyInputMaxLength = computed(() => 50 - this.keyPrefix().length);
+
+  /** The key as it is validated and sent. */
+  readonly fullKey = computed(() => {
+    const typed = this.paramKey().trim();
+    return typed ? `${this.keyPrefix()}${typed}` : '';
+  });
+
+  /** Classification sent for a free parameter: an organization one is always COURSE. */
+  readonly effectiveParameterType = computed<ParameterClassification>(() =>
+    this.organizationMode() && this.isManualMode()
+      ? ORGANIZATION_PARAMETER_TYPE
+      : this.parameterType(),
+  );
+
   readonly keyError = computed(() => {
-    const val = this.paramKey().trim();
+    const val = this.fullKey();
     if (!val) {
       return this.i18n.t('admin.backoffice.parameters.create.validation.keyRequired');
     }
@@ -867,11 +899,12 @@ export class ParameterCreateDrawerComponent {
     }
 
     const payload: ParameterDefinitionRequest = {
-      param_key: this.paramKey().trim(),
+      param_key: this.fullKey(),
       name: this.name().trim(),
       description: this.description().trim() || undefined,
-      owner_microservice: this.ownerMicroservice(),
-      parameter_type: this.parameterType(),
+      // A free organization parameter has no owner: the Backoffice assigns its own.
+      ...(this.organizationMode() ? {} : { owner_microservice: this.ownerMicroservice() }),
+      parameter_type: this.effectiveParameterType(),
       value_type: this.valueType(),
       default_value: parsedDefaultValue,
       validation_rules: validationRules,

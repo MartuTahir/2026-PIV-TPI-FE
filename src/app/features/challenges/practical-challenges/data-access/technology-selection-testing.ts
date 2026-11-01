@@ -6,10 +6,15 @@ import {
   ExecutionFunction,
   SelectionResolution,
   TechnologyOption,
+  WebStackOption,
   isStandaloneLanguage,
   unavailableReasonOf,
 } from './technology-selection.models';
-import { SelectionState, TechnologySelectionStore } from './technology-selection.store';
+import {
+  SelectionState,
+  StackCatalogState,
+  TechnologySelectionStore,
+} from './technology-selection.store';
 
 /** A resolved answer for a selection, as the backend would give it; override what a spec drives. */
 export function resolvedSelection(
@@ -58,6 +63,13 @@ export class FakeTechnologySelectionStore {
       .map(option => option.id),
   );
   readonly chosenFunction = signal<ExecutionFunction | null>(null);
+  readonly stackOptions = signal<readonly WebStackOption[]>([]);
+  readonly chosenStackId = signal<string | null>(null);
+  readonly stacksState = signal<StackCatalogState>('idle');
+  /** How many times a screen asked for the stack catalog. */
+  stackReads = 0;
+  /** How many times a screen asked for the stack catalog again after a failure. */
+  stackRetries = 0;
   readonly questions = computed(() => this.result()?.questions ?? []);
   readonly asksFunction = computed(() =>
     this.questions().some(question => question.id === 'execution_function'),
@@ -98,6 +110,18 @@ export class FakeTechnologySelectionStore {
 
   retry(): void {
     this.retries += 1;
+  }
+
+  openStacks(): void {
+    this.stackReads += 1;
+  }
+
+  retryStacks(): void {
+    this.stackRetries += 1;
+  }
+
+  chooseStack(id: string | null): void {
+    this.chosenStackId.set(id);
   }
 
   /** Makes the backend "answer" with a resolution for the current pick. */

@@ -24,6 +24,7 @@
     actionsLabelKey="name"
     [actionsHeader]="'admin.backoffice.ingestion.monitor.sources.actions' | t"
     [caption]="'admin.backoffice.ingestion.monitor.sources.caption' | t"
+    (sortChange)="setSort($event)"
     (actionClick)="onTableAction($event.row, $event.action.id)"
   >
     <ng-template genericTableCell="name" let-row>
@@ -33,7 +34,7 @@
       <generic-status-label [label]="row.status" [tone]="row.tone" [detail]="row.statusDetail" />
     </ng-template>
     <ng-template genericTableCell="lastEvent" let-row>
-      <span [attr.title]="row.lastEventExact || null">{{ row.lastEvent }}</span>
+      <span [attr.title]="row.lastEventExact || null">{{ row.lastEventLabel }}</span>
     </ng-template>
     <ng-template genericTableCell="openFailures" let-row>
       <span [class.has-open]="row.openFailures > 0">{{ row.openFailures }}</span>
@@ -44,7 +45,7 @@
        figure with the number in bold. The left edge carries the colour of a state that needs
        attention; the badge says it in words. -->
   <ul class="source-grid" role="list">
-    @for (source of views(); track source.sourceTeam) {
+    @for (source of pageViews(); track source.sourceTeam) {
       <li
         class="source-card"
         [class.is-failing]="source.statusKind === 'FAILING'"
@@ -109,4 +110,27 @@
       </li>
     }
   </ul>
+}
+
+<!-- The same pager as every list of the monitor, for the table and the cards. -->
+@if (total() > 0) {
+  <div class="pager-row">
+    <generic-pagination
+      appAnnouncePagination
+      [noun]="'admin.backoffice.ingestion.monitor.sources.noun' | t"
+      [navLabel]="'admin.backoffice.ingestion.monitor.sources.navLabel' | t"
+      [showingLabel]="'common.pagination.showing' | t"
+      [ofLabel]="'common.pagination.of' | t"
+      [pageSizeLabel]="'admin.backoffice.ingestion.monitor.filters.pageSize' | t"
+      [previousLabel]="'common.pagination.previous' | t"
+      [nextLabel]="'common.pagination.next' | t"
+      [pageLabel]="'common.pagination.page' | t"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizes"
+      [total]="total()"
+      (pageChange)="page.set($event)"
+      (pageSizeChange)="setPageSize($event)"
+    />
+  </div>
 }

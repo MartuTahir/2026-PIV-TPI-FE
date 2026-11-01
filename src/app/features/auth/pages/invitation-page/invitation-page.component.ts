@@ -1,11 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericConfirmModal } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericConfirmModal,
+  GenericIcon,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationKind, invitationRouteForNextStep } from '../../data-access/invitation.models';
@@ -47,7 +53,17 @@ function normalizeEmail(email: string): string {
 @Component({
   selector: 'app-invitation-page',
   standalone: true,
-  imports: [AuthCardHead, AuthSteps, GenericButton, GenericConfirmModal, TPipe],
+  imports: [
+    AuthCardHead,
+    AuthSteps,
+    ErrorStateComponent,
+    GenericButton,
+    GenericButtonStyle,
+    GenericConfirmModal,
+    GenericIcon,
+    RouterLink,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invitation-page.component.html',
   styleUrl: './invitation-page.component.css',
@@ -60,6 +76,7 @@ export class InvitationPageComponent {
   /** Present when the page renders inside the auth stage; without it every change is immediate. */
   private readonly stage = inject(AuthStageController, { optional: true });
   protected readonly i18n = inject(I18nPort);
+  protected readonly loginUrl = authScopedPath(this.router, 'login');
 
   protected readonly status = signal<Status>('idle');
   protected readonly errorMessage = signal<string | null>(null);
@@ -87,8 +104,13 @@ export class InvitationPageComponent {
     );
   });
 
-  /** An existing account skips most steps, so the strip would show steps it never sees. */
-  protected readonly showSteps = computed(() => this.peek()?.kind !== 'EXISTING');
+  /**
+   * An existing account skips most steps, so the strip would show steps it never sees. A failed
+   * invitation has no flow left to show progress of.
+   */
+  protected readonly showSteps = computed(
+    () => this.status() !== 'error' && this.peek()?.kind !== 'EXISTING',
+  );
 
   protected readonly kindCopy = computed(() => {
     const kind = this.peek()?.kind;
@@ -166,9 +188,5 @@ export class InvitationPageComponent {
       },
       error: () => this.loggingOut.set(false),
     });
-  }
-
-  goLogin(): void {
-    void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
   }
 }

@@ -1,5 +1,9 @@
 :host {
   display: block;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .name-help-row {
@@ -21,8 +25,15 @@
 
 .pane {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin-top: var(--space-4);
+}
+
+.pane > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .pane h3 {
@@ -30,33 +41,10 @@
   font-size: var(--fs-lead);
 }
 
-.availability {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.availability h4 {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.grid-2 {
-  display: grid;
-  gap: var(--space-2);
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-}
-
-/* Kit fields must shrink within their grid column, including long translated labels. */
-.grid-2 > * {
-  display: block;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-1);
 }
@@ -86,27 +74,167 @@
   color: var(--tpi-text-secondary);
 }
 
-.review {
-  display: grid;
-  gap: calc(var(--space-1) * 1.5);
-  margin: 0;
-}
-
-.review div {
+.inline-wizard {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
   display: flex;
-  gap: var(--space-2);
-  font-size: var(--fs-small);
-}
-
-.review dt {
-  min-width: 7rem;
-  opacity: 0.7;
-}
-
-.review dd {
-  margin: 0;
-  font-weight: 600;
+  flex-direction: column;
+  min-height: 0;
   overflow-wrap: anywhere;
+  padding: 0;
+  overflow: hidden;
+}
+
+@media (width < 48rem) {
+  .rules-field {
+    min-width: 0;
+  }
+}
+
+/* The inspector owns the height; only the step content should scroll. */
+.panel-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.panel-head > div {
+  min-width: 0;
+}
+
+.panel-head > div > h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+}
+
+.kicker {
+  margin: 0 0 var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.wizard-layout {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.stepper {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  list-style: none;
+}
+
+.stepper li {
+  display: grid;
+  flex: 1 1 0;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.stepper li::before {
+  content: '';
+  height: 4px;
+  border-radius: var(--tpi-radius-sm);
+  background: var(--tpi-border);
+}
+
+.stepper li.is-done::before {
+  background: var(--tpi-success);
+}
+
+.stepper li.is-current {
+  color: var(--tpi-text);
+  font-weight: 600;
+}
+
+.stepper li.is-current::before {
+  background: var(--tpi-primary);
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto hidden;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.panel-foot {
+  flex: none;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.panel-foot .actions {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+.panel-foot .actions > generic-button {
+  min-width: 0;
+}
+
+.inline-wizard h3:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.stepper button {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.place {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.place generic-list-item {
+  min-width: 0;
+}
+
+.place-count {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.panel-body.editor-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.editor-body app-entity-editor-dialog {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
 }
 
 /*
