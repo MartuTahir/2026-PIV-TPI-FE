@@ -576,6 +576,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Opens the Motor preview with the challenge content; it never starts an attempt. */
   protected openChallengePreview(activity: Activity): void {
     if (!activity.challengeId) return;
+    this.keepReturnPose();
     void this.router.navigate(['/challenges', activity.challengeId, 'preview'], {
       queryParams: {
         origin: 'roadmap',
@@ -2203,10 +2204,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.feedback.set(null);
   }
 
+  /**
+   * Keeps where the student or teacher stands in this unit, so coming back to it places them
+   * there. Every exit of the world calls it, the teacher's challenge preview included; entering a challenge saves the pose it took at the click instead,
+   * once the student confirms the entry.
+   * @param courseId course of the world, the current one by default
+   */
+  private keepReturnPose(courseId = this.aid()): void {
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(courseId, this.activeUnitId(), pose);
+  }
+
   viewAttempts(): void {
     this.audio.playClick();
-    const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    this.keepReturnPose();
     void this.router.navigate(['/attempts'], { queryParams: this.attemptReturnQuery() });
   }
 
@@ -2215,8 +2226,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const attemptId = this.countedAttempts().get(tower.moduleId)?.countedAttemptId;
     if (!attemptId) return;
     this.audio.playClick();
-    const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    this.keepReturnPose();
     void this.router.navigate(['/challenges/theoretical/attempts', attemptId, 'review'], {
       queryParams: this.attemptReturnQuery(),
     });
@@ -2339,8 +2349,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!fb || !attemptId) return;
     const challengeId = this.activityOf(fb.tower.moduleId)?.challengeId;
     if (!challengeId) return;
-    const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    this.keepReturnPose();
     void this.router.navigate(['/attempts', attemptId, 'review'], {
       queryParams: { challengeId, courseId: this.aid() },
     });
@@ -2475,8 +2484,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     // #1369: like the other exits of the world, keep the pose so coming back places the student
     // where they stood, and tell the market which unit to offer the way back to.
-    const pose = this.world3d.characterPose?.();
-    if (pose) saveReturnPosition(courseId, this.activeUnitId(), pose);
+    this.keepReturnPose(courseId);
     // The world belongs to one course: its shop opens that course's market showcase, not the
     // list of every course's showcase.
     void this.router.navigate([market, 'course', courseId], {
