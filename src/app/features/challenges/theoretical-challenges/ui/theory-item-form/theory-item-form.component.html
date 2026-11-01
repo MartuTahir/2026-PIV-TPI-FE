@@ -459,11 +459,13 @@
             getFieldError('criterion.criteria')
           "
         >
-          <!-- D24: weighted criteria; each row shows the back's problems of criterion.criteria[i]. -->
-          <app-open-answer-criteria-editor
+          <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
+          <app-open-answer-criteria-library
             [(criteria)]="openCriteria"
+            [(generalInstructions)]="openGradingInstructions"
+            [(rubricRef)]="openRubricRef"
+            [(savedRubricRef)]="openSavedRubricRef"
             [errors]="fieldErrors()"
-            [generalInstructions]="openGradingInstructions()"
           />
         </app-open-answer-criterion>
         <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->

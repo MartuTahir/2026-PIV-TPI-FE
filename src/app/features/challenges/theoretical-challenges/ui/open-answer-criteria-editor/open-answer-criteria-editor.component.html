@@ -21,6 +21,29 @@
             <span class="criterion-title">
               {{ 'theoretical.rubric.criteria.row' | t: { position: i + 1 } }}
             </span>
+            @if (criterion.savedCriterionRef; as ref) {
+              <span class="criterion-origin">
+                {{ 'theoretical.rubric.library.fromLibrary' | t: { version: ref.version } }}
+              </span>
+            }
+            @if (library()) {
+              <button
+                genericIconButton
+                size="sm"
+                type="button"
+                class="save-criterion"
+                [disabled]="savingRow() !== null"
+                [attr.aria-label]="
+                  (criterion.savedCriterionRef
+                    ? 'theoretical.rubric.library.updateRow'
+                    : 'theoretical.rubric.library.saveRow'
+                  ) | t: { position: i + 1 }
+                "
+                (click)="saveRow.emit(i)"
+              >
+                <generic-icon name="book" [size]="16" />
+              </button>
+            }
             <button
               genericIconButton
               size="sm"

@@ -52,8 +52,15 @@ p {
 }
 
 .criterion-title {
+  flex: 1;
   font-size: var(--fs-small);
   text-transform: uppercase;
+  color: var(--tpi-text-secondary);
+}
+
+/* T-R4: where a row came from, as text, so it does not depend on color. */
+.criterion-origin {
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 

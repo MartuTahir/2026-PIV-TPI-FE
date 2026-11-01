@@ -9,6 +9,7 @@ import {
   Injector,
   input,
   model,
+  output,
 } from '@angular/core';
 
 import {
@@ -84,6 +85,15 @@ export class OpenAnswerCriteriaEditorComponent {
   /** The general instruction, which counts towards the 4000 code points of the whole text. */
   readonly generalInstructions = input('');
 
+  /** Whether each row offers saving it in the course library (T-R4). */
+  readonly library = input(false);
+
+  /** The row being saved in the library, if any: the save buttons wait for it. */
+  readonly savingRow = input<number | null>(null);
+
+  /** The professor asked to save one row in the course library (T-R4). */
+  readonly saveRow = output<number>();
+
   protected readonly maxCriteria = MAX_CRITERIA;
   protected readonly maxText = MAX_GRADING_INSTRUCTIONS_LENGTH;
   protected readonly sumId = `criteria-sum-${nextEditorId++}`;
@@ -130,8 +140,12 @@ export class OpenAnswerCriteriaEditorComponent {
   protected rowError(index: number, field: CriterionField): string {
     const row = `${CRITERIA_FIELD}[${index}]`;
     // The key has no box of its own: it comes from the name, so its problems show there.
+    // The key and the library reference have no box of their own: they show under the name.
     const fromBack =
-      this.errors()[`${row}.${field}`] || (field === 'name' ? this.errors()[`${row}.key`] : '');
+      this.errors()[`${row}.${field}`] ||
+      (field === 'name'
+        ? this.errors()[`${row}.key`] || this.errors()[`${row}.saved_criterion_ref`]
+        : '');
     if (fromBack) {
       return fromBack;
     }
@@ -154,6 +168,22 @@ export class OpenAnswerCriteriaEditorComponent {
     const remaining = Math.max(0, FULL_WEIGHT_HUNDREDTHS - weightsSumHundredths(rows)) / 100;
     this.write([...rows, { key: '', name: '', description: '', weight: remaining }]);
     this.focusAfterRender('.criterion-row:last-child input');
+  }
+
+  /**
+   * Adds a criterion that comes from elsewhere, such as the course library (T-R4). Its key is kept
+   * (the caller already made it unique) and the focus goes to its name.
+   * @param criterion the new row
+   * @returns false when the rubric already has the most criteria
+   */
+  append(criterion: OpenAnswerGradingCriterion): boolean {
+    const rows = this.criteria();
+    if (rows.length >= MAX_CRITERIA) {
+      return false;
+    }
+    this.write([...rows, { ...criterion }]);
+    this.focusAfterRender('.criterion-row:last-child input');
+    return true;
   }
 
   /**

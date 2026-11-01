@@ -156,6 +156,49 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(criterion).not.toHaveProperty('savedRubricRef');
     });
 
+    describe('course library references (T-R4)', () => {
+      const FROM_LIBRARY = CRITERIA.map((each, i) => ({
+        ...each,
+        savedCriterionRef: { id: `sc-${i}`, version: 1 },
+      }));
+
+      it('opens a question with where its criteria came from, and sends it back unchanged', () => {
+        const form = render(
+          'OPEN_ANSWER',
+          withCriteria({ criteria: FROM_LIBRARY, savedRubricRef: { id: 'r-1', version: 3 } }),
+        ).componentInstance;
+
+        expect(form.openSavedRubricRef()).toEqual({ id: 'r-1', version: 3 });
+        expect(form.dirty()).toBe(false);
+        expect(form.buildRequest().criterion).toEqual({
+          criteria: FROM_LIBRARY,
+          savedRubricRef: { id: 'r-1', version: 3 },
+        });
+      });
+
+      it('does not send the saved rubric once the question has no criteria', () => {
+        const form = render('OPEN_ANSWER').componentInstance;
+        form.statement.set('Explain dependency inversion');
+        form.openGradingInstructions.set('Mentions abstractions');
+        form.openSavedRubricRef.set({ id: 'r-1', version: 3 });
+
+        expect(form.buildRequest().criterion).toEqual({
+          gradingInstructions: 'Mentions abstractions',
+        });
+      });
+
+      it('counts loading another saved rubric as an edit', () => {
+        const form = render(
+          'OPEN_ANSWER',
+          withCriteria({ savedRubricRef: { id: 'r-1', version: 3 } }),
+        ).componentInstance;
+
+        form.openSavedRubricRef.set({ id: 'r-2', version: 1 });
+
+        expect(form.dirty()).toBe(true);
+      });
+    });
+
     it('leaves the criteria key out when there are none, never an empty array', () => {
       const form = render('OPEN_ANSWER').componentInstance;
       form.statement.set('Explain dependency inversion');

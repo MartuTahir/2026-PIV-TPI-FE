@@ -178,6 +178,58 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     );
   });
 
+  describe('course library (T-R4)', () => {
+    it('appends a criterion from elsewhere with its own key, and stops at 10', () => {
+      const fixture = render([row('a', 100)]);
+      const editor = fixture.componentInstance;
+
+      expect(
+        editor.append({ ...row('claridad', 0), savedCriterionRef: { id: 'sc-1', version: 2 } }),
+      ).toBe(true);
+      fixture.detectChanges();
+
+      expect(editor.criteria().map(each => each.key)).toEqual(['a', 'claridad']);
+      expect(text(fixture)).toContain('De la biblioteca · v2');
+
+      const full = render(Array.from({ length: 10 }, (_, i) => row(`c${i}`, 10)));
+      expect(full.componentInstance.append(row('extra', 0))).toBe(false);
+      expect(full.componentInstance.criteria()).toHaveLength(10);
+    });
+
+    it('offers saving each row only when the library is available, and says which one', () => {
+      const fixture = render([
+        row('a', 50),
+        { ...row('b', 50), savedCriterionRef: { id: 'x', version: 1 } },
+      ]);
+      expect(element(fixture).querySelector('.save-criterion')).toBeNull();
+
+      fixture.componentRef.setInput('library', true);
+      fixture.detectChanges();
+      const saved: number[] = [];
+      fixture.componentInstance.saveRow.subscribe(index => saved.push(index));
+      const buttons = element(fixture).querySelectorAll<HTMLButtonElement>('.save-criterion');
+
+      expect(buttons[0].getAttribute('aria-label')).toBe('Guardar el criterio 1 en la biblioteca');
+      expect(buttons[1].getAttribute('aria-label')).toBe(
+        'Actualizar el criterio 2 en la biblioteca',
+      );
+      buttons[1].click();
+      expect(saved).toEqual([1]);
+    });
+
+    it('shows a bad library reference of a row under its name', () => {
+      const fixture = render([row('a', 100)]);
+      fixture.componentRef.setInput('errors', {
+        'criterion.criteria[0].saved_criterion_ref': 'El criterio de la biblioteca no es válido',
+      });
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('.criterion-name')?.textContent).toContain(
+        'El criterio de la biblioteca no es válido',
+      );
+    });
+  });
+
   it('removes a row with a button named after it', () => {
     const fixture = render([row('a', 50), row('b', 50)]);
 
