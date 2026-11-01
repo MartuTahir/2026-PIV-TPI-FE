@@ -1,10 +1,17 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Params, Router, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  ParamMap,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import {
   MAX_ORGANIZATION_LOGO_BYTES,
@@ -18,8 +25,16 @@ import {
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  englishI18n,
+  portugueseI18n,
+  provideSpanishI18n,
+  spanishI18n,
+} from '../../../../../../core/i18n/i18n-testing';
+import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
+import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -31,13 +46,13 @@ import { ParametersService } from '../../../01-parameters-catalog/data-access/pa
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 
 import {
-  GlobalGitIntegration,
-  GlobalGitIntegrationService,
-} from '../../data-access/global-git-integration.service';
-import {
   GitLinkSettings,
   GitLinkSettingsService,
 } from '../../data-access/git-link-settings.service';
+import {
+  OrganizationGitIntegration,
+  OrganizationGitIntegrationService,
+} from '../../data-access/organization-git-integration.service';
 import {
   TrustedDevicesSetting,
   TrustedDevicesSettingsService,
@@ -66,6 +81,8 @@ describe('SystemSettingsPageComponent', () => {
   };
   let element: HTMLElement;
 
+  /** The Users switch only loads for a platform session with the capability. */
+  let gitLinkEnabled: ReturnType<typeof signal<boolean>>;
   /** The stored repository linking setting; `undefined` stands for a failed load. */
   let gitLinkStored: ReturnType<typeof signal<GitLinkSettings | undefined>>;
   let gitLinkReload: ReturnType<typeof vi.fn>;
@@ -76,48 +93,37 @@ describe('SystemSettingsPageComponent', () => {
   let trustedReload: ReturnType<typeof vi.fn>;
   let trustedUpdate: ReturnType<typeof vi.fn>;
 
-  const canonicalGit: GlobalGitIntegration = {
+  /** Which settings sections the session may use. */
+  let canManageSystemSettings: ReturnType<typeof signal<boolean>>;
+  let canManageOrganizationGit: ReturnType<typeof signal<boolean>>;
+  let canManageParameters: ReturnType<typeof signal<boolean>>;
+  let organizationScope: ReturnType<typeof signal<string>>;
+
+  /** The organization Git installation and its flow. */
+  const ORG_A = '00000000-0000-4000-8000-000000000001';
+  const ORG_B = '00000000-0000-4000-8000-000000000002';
+  let organizationGitStored: ReturnType<typeof signal<OrganizationGitIntegration | undefined>>;
+  let organizationGitError: ReturnType<typeof signal<unknown>>;
+  let organizationGitLoading: ReturnType<typeof signal<boolean>>;
+  let organizationGitReload: ReturnType<typeof vi.fn>;
+  let organizationGitStart: ReturnType<typeof vi.fn>;
+  let organizationSlug: ReturnType<typeof signal<string | null>>;
+  let sessionOrganizationId: ReturnType<typeof signal<string | null>>;
+  let queryParams: Subject<ParamMap>;
+
+  const organizationGit: OrganizationGitIntegration = {
     provider: 'GITHUB',
-    organization: 'canonical-global-org',
-    apiBaseUrl: '',
+    organization: 'org-login',
+    organizationId: ORG_A,
+    apiBaseUrl: 'https://api.github.com',
     installationId: 123,
     enabled: true,
     status: 'ACTIVE',
-    updatedAt: '',
+    updatedAt: '2026-10-24T12:00:00Z',
   };
-  let globalGitStored: ReturnType<typeof signal<GlobalGitIntegration | undefined>>;
-  let globalGitError: ReturnType<typeof signal<unknown>>;
-  let globalGitLoading: ReturnType<typeof signal<boolean>>;
-  let globalGitStart: ReturnType<typeof vi.fn>;
-  let globalGitReload: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    globalGitStored = signal<GlobalGitIntegration | undefined>(undefined);
-    globalGitError = signal<unknown>(new HttpErrorResponse({ status: 404 }));
-    globalGitLoading = signal(false);
-    globalGitStart = vi.fn().mockReturnValue(
-      of({
-        authorizationUrl: 'https://github.com/apps/example/installations/new',
-        expiresAt: '',
-      }),
-    );
-    globalGitReload = vi.fn();
-    trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
-    trustedReload = vi.fn();
-    trustedUpdate = vi.fn((devices: number) => of({ devices }));
-    settings = createSystemSettingsStub();
-    toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
-    capabilitiesStub = {
-      value: signal<MicroserviceCapabilitiesResponse | undefined>(undefined),
-      isLoading: signal(false),
-      status: signal('idle'),
-      error: signal<unknown>(undefined),
-      reload: vi.fn(),
-    };
-    parametersService = {
-      createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
-      capabilitiesResource: vi.fn().mockReturnValue(capabilitiesStub),
-    };
+    gitLinkEnabled = signal(false);
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
       updatedAt: '2026-10-19T10:00:00Z',
@@ -133,39 +139,111 @@ describe('SystemSettingsPageComponent', () => {
         updatedByName: 'Grace Hopper',
       }),
     );
+    trustedStored = signal<TrustedDevicesSetting | undefined>({
+      devices: 5,
+      scope: 'ORGANIZATION',
+    });
+    trustedReload = vi.fn();
+    trustedUpdate = vi.fn((devices: number) => of({ devices, scope: 'ORGANIZATION' as const }));
+    canManageSystemSettings = signal(true);
+    canManageOrganizationGit = signal(true);
+    canManageParameters = signal(true);
+    organizationScope = signal('tpi:o:org-a:u:ana:');
+    organizationGitStored = signal<OrganizationGitIntegration | undefined>(organizationGit);
+    organizationGitError = signal<unknown>(null);
+    organizationGitLoading = signal(false);
+    organizationGitReload = vi.fn();
+    organizationGitStart = vi.fn().mockReturnValue(
+      of({
+        authorizationUrl: 'https://github.com/apps/example/installations/new',
+        expiresAt: '',
+      }),
+    );
+    organizationSlug = signal<string | null>('org-a');
+    sessionOrganizationId = signal<string | null>(ORG_A);
+    queryParams = new Subject<ParamMap>();
+    // The platform has no default institution; these specs start from an organization with one.
+    settings = createSystemSettingsStub({ institutionalDomains: ['institucion.edu'] });
+    toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    capabilitiesStub = {
+      value: signal<MicroserviceCapabilitiesResponse | undefined>(undefined),
+      isLoading: signal(false),
+      status: signal('idle'),
+      error: signal<unknown>(undefined),
+      reload: vi.fn(),
+    };
+    parametersService = {
+      createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
+      capabilitiesResource: vi.fn().mockReturnValue(capabilitiesStub),
+    };
     TestBed.configureTestingModule({
       imports: [SystemSettingsPageComponent],
       providers: [
         provideRouter([]),
-        {
-          provide: GlobalGitIntegrationService,
-          useValue: {
-            integrationResource: (): unknown => ({
-              hasValue: (): boolean => !globalGitError() && !!globalGitStored(),
-              value: globalGitStored,
-              error: globalGitError,
-              isLoading: globalGitLoading,
-              reload: globalGitReload,
-            }),
-            startInstallation: globalGitStart,
-          },
-        },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
         { provide: ParametersService, useValue: parametersService },
-        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => {
+              if (capability === 'manageOrganizationGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageParameters') return canManageParameters();
+              if (capability === 'manageSystemSettings') return canManageSystemSettings();
+              if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
+              return true;
+            },
+          },
+        },
+        {
+          provide: OrganizationGitIntegrationService,
+          useValue: {
+            integrationResource: (): unknown => ({
+              hasValue: (): boolean =>
+                organizationGitError() === null && organizationGitStored() !== undefined,
+              value: organizationGitStored,
+              error: organizationGitError,
+              isLoading: organizationGitLoading,
+              reload: organizationGitReload,
+            }),
+            startInstallation: organizationGitStart,
+          },
+        },
+        {
+          provide: OrganizationContextService,
+          useValue: {
+            slug: (): string | null => organizationSlug(),
+            organization: (): null => null,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: organizationScope.asReadonly() },
+        },
+        {
+          provide: TokenStoreService,
+          useValue: { organizationId: (): string | null => sessionOrganizationId() },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParamMap: queryParams.asObservable() },
+        },
         {
           provide: GitLinkSettingsService,
           useValue: {
             // Like a real httpResource: value() throws once the load failed.
-            settingsResource: (): unknown => ({
+            settingsResource: (enabled: () => boolean): unknown => ({
               value: (): GitLinkSettings => {
                 const stored = gitLinkStored();
-                if (stored === undefined) throw new Error('Resource is in an error state');
+                if (!enabled() || stored === undefined) {
+                  throw new Error('Resource is in an error state');
+                }
                 return stored;
               },
-              hasValue: (): boolean => gitLinkStored() !== undefined,
+              hasValue: (): boolean => enabled() && gitLinkStored() !== undefined,
               isLoading: (): boolean => false,
               set: (value: GitLinkSettings): void => gitLinkStored.set(value),
               reload: gitLinkReload,
@@ -198,188 +276,96 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
   });
 
-  function globalGitRegion(): HTMLElement {
-    return element.querySelector<HTMLElement>('[aria-labelledby="h-settings-global-git"]')!;
-  }
-
-  it('previews the GitHub connection below institutional domains from canonical state', () => {
-    const rows = (): HTMLElement[] => Array.from(element.querySelectorAll('.preview-row'));
-    expect(rows()[1].querySelector('dt')?.textContent).toContain('Conexión con GitHub');
-    expect(rows()[1].querySelector('dd')?.textContent).toContain('Sin vincular');
-    globalGitStored.set({ ...canonicalGit, enabled: false });
-    globalGitError.set(null);
-    fixture.detectChanges();
-    expect(rows()[1].querySelector('dd')?.textContent).toContain('Vinculado');
-    globalGitError.set(new HttpErrorResponse({ status: 503 }));
-    fixture.detectChanges();
-    expect(rows()[1].querySelector('dd')?.textContent?.trim()).toBe('—');
-  });
-
-  function globalGitButton(): HTMLButtonElement {
-    return globalGitRegion().querySelector<HTMLButtonElement>('.global-git-action button')!;
-  }
-
-  it('places the global GitHub fieldset directly after Organization and allows a 404 empty state', () => {
-    const groups = Array.from(element.querySelectorAll('.groups > fieldset'));
-    expect(groups[0].getAttribute('aria-labelledby')).toBe('h-settings-organization');
-    expect(groups[1]).toBe(globalGitRegion());
-    expect(globalGitRegion().textContent).not.toContain('Todavía no vinculaste');
-    const helpButton = globalGitRegion().querySelector('app-help-hint button');
-    expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Vincular GitHub');
-    expect(helpButton?.closest('[role="heading"], legend, label')).toBeNull();
-    expect(globalGitButton().disabled).toBe(false);
-  });
-
-  it('shows the canonical organization read-only and offers relinking, including a disabled integration', () => {
-    globalGitStored.set({ ...canonicalGit, enabled: false });
-    globalGitError.set(null);
-    fixture.detectChanges();
-    const input = globalGitRegion().querySelector<HTMLInputElement>('input')!;
-    expect(input.value).toBe('canonical-global-org');
-    expect(input.disabled).toBe(true);
-    expect(globalGitRegion().textContent).toContain('Deshabilitada');
-    expect(globalGitButton().textContent).toContain('Volver a vincular');
-    expect(globalGitButton().disabled).toBe(false);
-  });
-
-  it('blocks installation while loading or on any failure other than 404 and offers retry', () => {
-    globalGitLoading.set(true);
-    fixture.detectChanges();
-    expect(globalGitButton().disabled).toBe(true);
-    globalGitLoading.set(false);
-    globalGitError.set(new HttpErrorResponse({ status: 409 }));
-    fixture.detectChanges();
-    expect(globalGitButton().disabled).toBe(true);
-    expect(globalGitRegion().textContent).toContain('No pudimos leer');
-    globalGitRegion().querySelector<HTMLButtonElement>('generic-callout button')!.click();
-    expect(globalGitReload).toHaveBeenCalled();
-    expect(globalGitStart).not.toHaveBeenCalled();
-  });
-
-  it('starts the global installation in the same tab and prevents duplicate clicks', () => {
-    const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
-    globalGitStart.mockReturnValue(pending);
-    const redirect = vi
-      .spyOn(fixture.componentInstance, 'redirectToGithub')
-      .mockImplementation(() => undefined);
-    globalGitButton().click();
-    fixture.detectChanges();
-    globalGitButton().click();
-    expect(globalGitStart).toHaveBeenCalledTimes(1);
-    expect(globalGitStart).toHaveBeenCalledWith();
-    pending.next({
-      authorizationUrl: 'https://github.com/apps/example/installations/new',
-      expiresAt: '',
-    });
-    expect(redirect).toHaveBeenCalledWith('https://github.com/apps/example/installations/new');
-  });
-
-  it('preserves settings edited while installation starts and explains why navigation is blocked', () => {
-    const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
-    globalGitStart.mockReturnValue(pending);
-    const redirect = vi
-      .spyOn(fixture.componentInstance, 'redirectToGithub')
-      .mockImplementation(() => undefined);
-    globalGitButton().click();
-    const select = selects()[0];
-    select.value = 'en';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    pending.next({
-      authorizationUrl: 'https://github.com/apps/example/installations/new',
-      expiresAt: '',
-    });
-    fixture.detectChanges();
-    expect(redirect).not.toHaveBeenCalled();
-    expect(globalGitButton().disabled).toBe(true);
-    expect(globalGitRegion().textContent).toContain('Guardá o descartá');
-    expect(select.value).toBe('en');
-  });
-
-  it('blocks installation for an unadded domain draft', () => {
-    const input = element.querySelector<HTMLInputElement>('.add-domain-input input')!;
-    input.value = 'example.edu';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(globalGitButton().disabled).toBe(true);
-    expect(globalGitRegion().textContent).toContain('Guardá o descartá');
-  });
-
-  it('keeps backend errors private and allows retry after a failed POST', () => {
-    globalGitStart.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 503, error: { detail: 'secret detail' } })),
+  it('shows the current brand name and the default favicon in empty previews', () => {
+    expect(
+      Array.from(element.querySelectorAll<HTMLElement>('.logo-placeholder')).map(placeholder =>
+        placeholder.textContent?.trim(),
+      ),
+    ).toEqual(['Plataforma']);
+    expect(element.querySelector('.preview-brand-name')?.textContent?.trim()).toBe('Plataforma');
+    expect(element.querySelector('.favicon-default')?.getAttribute('src')).toContain('favicon.svg');
+    expect(element.querySelector('.preview-favicon img')?.getAttribute('src')).toContain(
+      'favicon.svg',
     );
-    globalGitButton().click();
-    fixture.detectChanges();
-    expect(globalGitRegion().textContent).toContain('No pudimos iniciar');
-    expect(globalGitRegion().textContent).not.toContain('secret detail');
-    expect(globalGitButton().disabled).toBe(false);
   });
 
-  it.each([
-    'javascript:alert(1)',
-    'http://github.com/apps/example/installations/new',
-    'https://example.com/install',
-    'https://github.com.example.com/install',
-    'https://user:password@github.com/install',
-  ])('rejects unsafe authorization URL %s without navigating', authorizationUrl => {
-    globalGitStart.mockReturnValue(of({ authorizationUrl, expiresAt: '' }));
-    const redirect = vi
-      .spyOn(fixture.componentInstance, 'redirectToGithub')
-      .mockImplementation(() => undefined);
-    globalGitButton().click();
-    fixture.detectChanges();
-    expect(redirect).not.toHaveBeenCalled();
-    expect(globalGitRegion().textContent).toContain('No pudimos iniciar');
-  });
-
-  it.each([
-    ['installation_completed', 'GitHub confirmó'],
-    ['installation_cancelled', 'Cancelaste la instalación'],
-    ['invalid_or_expired_state', 'venció o ya se usó'],
-    ['installation_failed', 'No pudimos completar'],
-    ['<script>unknown</script>', 'No pudimos completar'],
-  ])(
-    'handles the Backoffice callback %s without trusting it as canonical state',
-    (result, message) => {
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      (TestBed.inject(ActivatedRoute).queryParams as Subject<Params>).next({
-        result,
-        unrelated: 'keep',
-      });
-      fixture.detectChanges();
-      expect(globalGitRegion().textContent).toContain(message);
-      expect(globalGitRegion().querySelector('input')).toBeNull();
-      expect(globalGitReload).toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(
-        [],
-        expect.objectContaining({
-          queryParams: { result: null },
-          queryParamsHandling: 'merge',
-          replaceUrl: true,
-        }),
+  it('keeps the first groups beside the preview and formats and reports below them', () => {
+    const ids = (selector: string): (string | null)[] =>
+      Array.from(element.querySelectorAll(selector)).map(group =>
+        group.getAttribute('aria-labelledby'),
       );
-    },
-  );
+    // Repository linking is platform-only: without that capability the group is not rendered.
+    expect(ids('.groups:not(.groups-wide) > fieldset')).toEqual([
+      'h-settings-organization',
+      'h-settings-organization-git',
+      'h-settings-trusted-devices',
+      'h-settings-region',
+    ]);
+    expect(ids('.groups-wide > fieldset')).toEqual(['h-settings-formats', 'h-settings-reports']);
+    expect(element.querySelector('.summary .preview-brand-name')?.textContent).toContain(
+      'Plataforma',
+    );
+    expect(
+      Array.from(element.querySelectorAll('.group-description')).every(p => p.textContent?.trim()),
+    ).toBe(true);
+  });
+
+  it('puts the actions after every field in the DOM, so the keyboard reaches Save last', () => {
+    const follows = (anchor: Element, other: Element): boolean =>
+      Boolean(anchor.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const summary = element.querySelector('.summary')!;
+    const actions = element.querySelector('.summary .actions')!;
+
+    expect(follows(element.querySelector('.groups:not(.groups-wide)')!, summary)).toBe(true);
+    expect(follows(element.querySelector('.groups-wide')!, summary)).toBe(true);
+    // The sticky preview needs its own stretched block: a grid area alone does not bound it.
+    expect(summary.parentElement?.classList.contains('summary-column')).toBe(true);
+
+    const fieldsAfterActions = Array.from(
+      element.querySelectorAll<HTMLElement>('input, select, textarea, button'),
+    ).filter(control => follows(actions, control) && !summary.contains(control));
+    expect(fieldsAfterActions).toEqual([]);
+  });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
-  /** Text and number controls; the logo picker's hidden file input is not one of them. */
+  /**
+   * Text and number controls; the logo picker's hidden file input and the read-only GitHub
+   * organization are not part of the editable SYS fields.
+   */
   const inputs = (): HTMLInputElement[] =>
     Array.from(element.querySelectorAll('input')).filter(
-      input => input.type !== 'file' && input.getAttribute('role') !== 'switch',
+      input => input.type !== 'file' && input.getAttribute('role') !== 'switch' && !input.disabled,
     );
   const gitLinkSwitch = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('input[role="switch"]')!;
+  const organizationGitGroup = (): HTMLElement =>
+    element.querySelector<HTMLElement>('[aria-labelledby="h-settings-organization-git"]')!;
+  const organizationGitButton = (): HTMLButtonElement =>
+    organizationGitGroup().querySelector<HTMLButtonElement>('.organization-git-action button')!;
   const toggleGitLink = (): void => {
     gitLinkSwitch().click();
     fixture.detectChanges();
   };
   // Number inputs in page order: the domain, the trusted devices maximum, then the three limits.
   const domainInput = (): HTMLInputElement => inputs()[0];
-  const trustedDevicesInput = (): HTMLInputElement => inputs()[1];
+  const trustedDevicesInput = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>(
+      'fieldset[aria-labelledby="h-settings-trusted-devices"] input',
+    )!;
   const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
   const logoInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
+  /** Opens the nth dropdown of the identity fields (0 = logo, 1 = favicon) and returns an item. */
+  const menuItem = (dropdown: number, label: string): HTMLButtonElement => {
+    const triggers = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.logo-actions generic-dropdown button'),
+    );
+    triggers[dropdown].click();
+    fixture.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
+      item => item.textContent?.includes(label),
+    )!;
+  };
   const pickLogo = async (file: File): Promise<void> => {
     const input = logoInput();
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
@@ -394,6 +380,19 @@ describe('SystemSettingsPageComponent', () => {
   /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
     element.querySelector('generic-confirm-modal.save-confirmation [role="alertdialog"]');
+  /** Presses «Descartar cambios» and confirms it in the question that asks first. */
+  const discardChanges = (): void => {
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+    Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal.discard-confirmation button',
+      ),
+    )
+      .find(b => b.textContent?.includes('Descartar cambios'))!
+      .click();
+    fixture.detectChanges();
+  };
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -444,8 +443,8 @@ describe('SystemSettingsPageComponent', () => {
       'es',
       'America/Argentina/Cordoba',
       'dd/MM/yyyy HH:mm',
-      'es-AR',
       '24h',
+      'es-AR',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -454,7 +453,7 @@ describe('SystemSettingsPageComponent', () => {
       'GMT-03:00 · Córdoba (Argentina)',
     );
     expect(selects()[2].selectedOptions[0].textContent).toContain('25/10/2026 14:45');
-    expect(selects()[3].selectedOptions[0].textContent).toContain(
+    expect(selects()[4].selectedOptions[0].textContent).toContain(
       'Español (Argentina) · 1.234.567,89',
     );
     expect(element.textContent).toContain('No hay cambios sin guardar.');
@@ -474,7 +473,7 @@ describe('SystemSettingsPageComponent', () => {
   describe('time cycle', () => {
     // Selects in page order: language, time zone, date format, number locale, then the cycle.
     const dateFormatSelect = (): HTMLSelectElement => selects()[2];
-    const timeCycleSelect = (): HTMLSelectElement => selects()[4];
+    const timeCycleSelect = (): HTMLSelectElement => selects()[3];
 
     it('starts on the 24-hour clock', () => {
       expect(timeCycleSelect().value).toBe('24h');
@@ -509,7 +508,7 @@ describe('SystemSettingsPageComponent', () => {
 
   it('saves only the changed settings, confirms it and keeps a saved note', async () => {
     const update = vi.spyOn(settings, 'update');
-    choose(selects()[3], 'en-US');
+    choose(selects()[4], 'en-US');
     type(limitInputs()[1], '14');
 
     await submit();
@@ -712,18 +711,24 @@ describe('SystemSettingsPageComponent', () => {
     expect(update.mock.calls).toEqual([['SYS-06', ['institucion.edu', 'custom.edu.ar']]]);
   });
 
-  it('shows error when all institutional domains are removed', async () => {
+  it('saves an empty list when every domain is removed: no restriction, no error', async () => {
+    const update = vi.spyOn(settings, 'update');
     const removeButtons = Array.from(
       element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
     );
     removeButtons[0].click();
     await settle();
 
-    await submit();
+    expect(domainBadges()).toEqual([]);
     expect(element.textContent).toContain(
+      'Sin restricción: se aceptan correos de cualquier dominio.',
+    );
+    expect(element.textContent).not.toContain(
       'Tenés que configurar al menos un dominio institucional.',
     );
-    expect(button('Guardar cambios').disabled).toBe(false);
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', []]]);
   });
 
   it('previews a picked logo and saves it under SYS-07', async () => {
@@ -775,9 +780,9 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
     const update = vi.spyOn(settings, 'update');
 
-    button('Quitar logotipo').click();
+    menuItem(0, 'Quitar logotipo').click();
     await settle();
-    expect(element.querySelector('.logo-preview img')).toBeNull();
+    expect(element.querySelector('.logo-field:first-child .logo-preview img')).toBeNull();
 
     await submit();
     expect(update.mock.calls).toEqual([['SYS-07', null]]);
@@ -791,7 +796,7 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
     const update = vi.spyOn(settings, 'update');
 
-    button('Quitar favicon').click();
+    menuItem(1, 'Quitar favicon').click();
     await settle();
 
     await submit();
@@ -853,11 +858,32 @@ describe('SystemSettingsPageComponent', () => {
 
   it('discards the changes back to the saved settings', () => {
     choose(selects()[0], 'en');
-    button('Descartar cambios').click();
-    fixture.detectChanges();
+    discardChanges();
 
     expect(selects()[0].value).toBe('es');
     expect(button('Guardar cambios').disabled).toBe(true);
+  });
+
+  it('asks before discarding, and keeps the changes when the admin goes back', () => {
+    choose(selects()[0], 'en');
+
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('¿Descartar los cambios sin guardar?');
+    expect(selects()[0].value).toBe('en');
+
+    Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal.discard-confirmation button',
+      ),
+    )
+      .find(b => b.textContent?.includes('Seguir editando'))!
+      .click();
+    fixture.detectChanges();
+
+    expect(selects()[0].value).toBe('en');
+    expect(button('Guardar cambios').disabled).toBe(false);
   });
 
   it('holds a navigation back while there are unsaved changes', async () => {
@@ -894,7 +920,7 @@ describe('SystemSettingsPageComponent', () => {
     settings.settings.update(saved => ({ ...saved, numberLocale: 'en-US', language: 'en' }));
     fixture.detectChanges();
 
-    expect(selects()[3].value).toBe('en-US');
+    expect(selects()[4].value).toBe('en-US');
     expect(selects()[0].value).toBe('en');
     expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
 
@@ -926,13 +952,360 @@ describe('SystemSettingsPageComponent', () => {
     );
   });
 
-  describe('repository linking', () => {
+  it('keeps the Users git-link switch out of an organization session and calls no endpoint', () => {
+    const http = TestBed.inject(HttpTestingController);
+
+    expect(element.querySelector('input[role="switch"]')).toBeNull();
+    expect(element.textContent).not.toContain('Vinculación de repositorios');
+    http.expectNone('/api/users/admin/settings/git-link');
+    http.expectNone('/api/backoffice/git-integrations/global-repository');
+  });
+
+  describe('organization GitHub integration in settings', () => {
+    const redirect = (): MockInstance =>
+      vi.spyOn(fixture.componentInstance, 'redirectToGithub').mockImplementation(() => undefined);
+
+    /** A GET that answers 404: the only state that offers the first link. */
+    const showUnlinked = (): void => {
+      organizationGitStored.set(undefined);
+      organizationGitError.set(new HttpErrorResponse({ status: 404 }));
+      fixture.detectChanges();
+    };
+
+    it('places the canonical installation between organization and the SYS groups', () => {
+      const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
+      const labels = groups.map(group => group.getAttribute('aria-labelledby'));
+
+      expect(labels.indexOf('h-settings-organization-git')).toBe(
+        labels.indexOf('h-settings-organization') + 1,
+      );
+      expect(organizationGitGroup().textContent).toContain('Organización de GitHub');
+      expect(organizationGitGroup().querySelector<HTMLInputElement>('input')?.value).toBe(
+        'org-login',
+      );
+      expect(organizationGitGroup().textContent).toContain('Vinculada');
+      expect(organizationGitGroup().querySelector('.organization-git-action button')).toBeNull();
+    });
+
+    it.each([
+      ['linked', true, 'ACTIVE', 'Vinculada'],
+      ['disabled', false, 'ACTIVE', 'Deshabilitada'],
+      ['needs attention', true, 'INACTIVE', 'Requiere atención'],
+    ])(
+      'keeps the %s installation visible without offering to link again',
+      (_stateName, enabled, status, stateLabel) => {
+        organizationGitStored.set({ ...organizationGit, enabled, status });
+        fixture.detectChanges();
+
+        expect(organizationGitGroup().querySelector<HTMLInputElement>('input')?.value).toBe(
+          'org-login',
+        );
+        expect(organizationGitGroup().textContent).toContain(stateLabel);
+        expect(organizationGitGroup().querySelector('.organization-git-action button')).toBeNull();
+
+        organizationGitError.set(new HttpErrorResponse({ status: 404 }));
+        organizationGitStored.set(undefined);
+        fixture.detectChanges();
+
+        expect(organizationGitButton().textContent).toContain('Vincular GitHub');
+      },
+    );
+
+    it('treats 404 as not configured and offers the first link', () => {
+      showUnlinked();
+
+      expect(organizationGitGroup().textContent).not.toContain('No pudimos leer');
+      expect(organizationGitButton().textContent).toContain('Vincular GitHub');
+      expect(organizationGitButton().disabled).toBe(false);
+    });
+
+    it('shows a failed read with retry and blocks linking', () => {
+      organizationGitStored.set(undefined);
+      organizationGitError.set(new HttpErrorResponse({ status: 503 }));
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos leer la conexión con GitHub.',
+      );
+      expect(organizationGitButton().disabled).toBe(true);
+      organizationGitGroup().querySelector<HTMLButtonElement>('generic-callout button')!.click();
+      expect(organizationGitReload).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts the installation with the current settings return path', () => {
+      const navigate = redirect();
+      showUnlinked();
+
+      organizationGitButton().click();
+
+      expect(organizationGitStart).toHaveBeenCalledWith('/o/org-a/admin/settings');
+      expect(navigate).toHaveBeenCalledWith('https://github.com/apps/example/installations/new');
+    });
+
+    it('does not start twice while the POST is in flight', () => {
+      const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
+      organizationGitStart.mockReturnValue(pending);
+      redirect();
+      showUnlinked();
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+      organizationGitButton().click();
+
+      expect(organizationGitStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores an installation started in the previous organization', () => {
+      const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
+      organizationGitStart.mockReturnValue(pending);
+      const navigate = redirect();
+      showUnlinked();
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+      sessionOrganizationId.set(ORG_B);
+      fixture.detectChanges();
+      pending.next({
+        authorizationUrl: 'https://github.com/apps/example/installations/new',
+        expiresAt: '',
+      });
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(organizationGitButton().textContent).toContain('Vincular GitHub');
+    });
+
+    it('maps the known pending installation conflict to a translated message', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                status: 409,
+                detail: 'There is already a pending installation for this organization',
+              } as ProblemDetails,
+              null,
+            ),
+        ),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(
+        'Ya hay una vinculación en curso para esta organización',
+      );
+      expect(organizationGitGroup().textContent).not.toContain(
+        'There is already a pending installation',
+      );
+      expect(organizationGitGroup().textContent).not.toContain('No pudimos iniciar la vinculación');
+    });
+
+    it('follows the language of the known pending conflict without repeating the POST', async () => {
+      const i18n = TestBed.inject(I18nPort);
+      const texts = { es: spanishI18n(), en: englishI18n(), pt: portugueseI18n() };
+      vi.spyOn(i18n, 't').mockImplementation((key, params) => {
+        const lang = i18n.lang();
+        const port = lang === 'en' ? texts.en : lang === 'pt' ? texts.pt : texts.es;
+        return port.t(key, params);
+      });
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                status: 409,
+                detail: 'There is already a pending installation for this organization',
+              } as ProblemDetails,
+              null,
+            ),
+        ),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      await i18n.setLang('en');
+      await settle();
+      expect(organizationGitGroup().textContent).toContain(
+        'There is already a connection in progress for this organization',
+      );
+
+      await i18n.setLang('pt');
+      await settle();
+      expect(organizationGitGroup().textContent).toContain(
+        'Já há uma vinculação em andamento para esta organização',
+      );
+      expect(organizationGitStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to the generic error when the conflict has no detail', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(() => new ApiError({ status: 409 } as ProblemDetails, null)),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos iniciar la vinculación. Intentá de nuevo.',
+      );
+    });
+
+    it('never renders an unknown conflict detail and uses the translated fallback', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              { status: 409, detail: '<strong>pending</strong>' } as ProblemDetails,
+              null,
+            ),
+        ),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().querySelector('strong')).toBeNull();
+      expect(organizationGitGroup().textContent).not.toContain('<strong>pending</strong>');
+      expect(organizationGitGroup().textContent).not.toContain('pending');
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos iniciar la vinculación. Intentá de nuevo.',
+      );
+      expect(organizationGitGroup().textContent).not.toContain(
+        'Ya hay una vinculación en curso para esta organización',
+      );
+    });
+
+    it('maps a forbidden start to the permission message', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(
+        'No tenés permiso para vincular GitHub en esta organización.',
+      );
+    });
+
+    it('rejects an unsafe authorization URL without navigating', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        of({ authorizationUrl: 'https://example.com/install', expiresAt: '' }),
+      );
+      const navigate = redirect();
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos iniciar la vinculación. Intentá de nuevo.',
+      );
+    });
+
+    it.each([
+      ['installation_completed', 'La organización de GitHub fue vinculada correctamente'],
+      ['installation_cancelled', 'Cancelaste la instalación'],
+      ['invalid_or_expired_state', 'venció o ya se usó'],
+      ['installation_failed', 'No pudimos completar la vinculación'],
+    ])('handles the callback result %s as feedback only', (result, text) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      queryParams.next(convertToParamMap({ result, unrelated: 'keep' }));
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(text);
+      expect(organizationGitReload).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { result: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        }),
+      );
+    });
+
+    it('clears the previous organization feedback when the session changes', () => {
+      queryParams.next(convertToParamMap({ result: 'installation_completed' }));
+      fixture.detectChanges();
+      expect(organizationGitGroup().textContent).toContain(
+        'La organización de GitHub fue vinculada correctamente',
+      );
+
+      organizationSlug.set('org-b');
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).not.toContain(
+        'La organización de GitHub fue vinculada correctamente',
+      );
+    });
+
+    it('never shows the installation of the previous organization while another loads', () => {
+      sessionOrganizationId.set(ORG_B);
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().querySelector('input')).toBeNull();
+      expect(organizationGitGroup().textContent).not.toContain('org-login');
+      expect(organizationGitButton().textContent).toContain('Vincular GitHub');
+    });
+
+    it('never starts an installation without a validated slug', () => {
+      showUnlinked();
+      organizationSlug.set(null);
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitStart).not.toHaveBeenCalled();
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos iniciar la vinculación. Intentá de nuevo.',
+      );
+    });
+
+    it('shows only the Git fieldset to a Git-only ADMIN, with no SYS or Users request', () => {
+      const http = TestBed.inject(HttpTestingController);
+      canManageSystemSettings.set(false);
+      canManageOrganizationGit.set(true);
+      fixture.detectChanges();
+
+      expect(organizationGitGroup()).not.toBeNull();
+      expect(
+        element.querySelector('fieldset[aria-labelledby="h-settings-organization"]'),
+      ).toBeNull();
+      expect(
+        element.querySelector('fieldset[aria-labelledby="h-settings-trusted-devices"]'),
+      ).toBeNull();
+      expect(element.querySelector('fieldset[aria-labelledby="h-settings-region"]')).toBeNull();
+      expect(element.querySelector('.summary')).toBeNull();
+      expect(element.querySelector('input[role="switch"]')).toBeNull();
+      expect(element.querySelector('select')).toBeNull();
+      http.expectNone('/api/users/admin/settings/git-link');
+      http.expectNone('/api/backoffice/git-integrations/global-repository');
+    });
+  });
+
+  describe('Users organization git-link switch', () => {
+    const show = (): void => {
+      gitLinkEnabled.set(true);
+      fixture.detectChanges();
+    };
     const group = (): HTMLElement =>
       element.querySelector<HTMLElement>('[aria-labelledby="h-settings-git-link"]')!;
     const preview = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
     it('shows the stored value, who changed it last and how it reads in the preview', () => {
+      show();
+
       expect(group().textContent).toContain('Vinculación de repositorios');
       expect(gitLinkSwitch().checked).toBe(true);
       expect(group().textContent).toContain('Ada Lovelace');
@@ -947,7 +1320,7 @@ describe('SystemSettingsPageComponent', () => {
         updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
         updatedByName: null,
       });
-      fixture.detectChanges();
+      show();
 
       expect(group().textContent).toContain('un administrador');
       expect(group().textContent).not.toContain('0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f');
@@ -955,6 +1328,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('waits for the save button like every other setting', async () => {
       const update = vi.spyOn(settings, 'update');
+      show();
       toggleGitLink();
 
       expect(gitLinkUpdate).not.toHaveBeenCalled();
@@ -973,8 +1347,9 @@ describe('SystemSettingsPageComponent', () => {
 
     it('saves it together with the other changed settings', async () => {
       const update = vi.spyOn(settings, 'update');
+      show();
       toggleGitLink();
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
 
       expect(element.textContent).toContain(
         'Sin guardar: Formato de números y Vinculación de repositorios.',
@@ -987,15 +1362,16 @@ describe('SystemSettingsPageComponent', () => {
     });
 
     it('goes back to the stored value when the changes are discarded', () => {
+      show();
       toggleGitLink();
-      button('Descartar cambios').click();
-      fixture.detectChanges();
+      discardChanges();
 
       expect(gitLinkSwitch().checked).toBe(true);
       expect(button('Guardar cambios').disabled).toBe(true);
     });
 
     it('holds a navigation back while the switch is unsaved', () => {
+      show();
       toggleGitLink();
 
       expect(fixture.componentInstance.canLeave('/admin/parameters')).toBe(false);
@@ -1005,6 +1381,7 @@ describe('SystemSettingsPageComponent', () => {
       gitLinkUpdate.mockReturnValue(
         throwError(() => new ApiError({ status: 409 } as ProblemDetails, 'conflict')),
       );
+      show();
       toggleGitLink();
 
       await submit();
@@ -1018,6 +1395,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('keeps the rejected value next to its error when the save fails', async () => {
       gitLinkUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      show();
       toggleGitLink();
 
       await submit();
@@ -1028,7 +1406,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('offers to retry inside its group when it cannot be loaded, and the rest still works', () => {
       gitLinkStored.set(undefined);
-      fixture.detectChanges();
+      show();
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
@@ -1037,6 +1415,18 @@ describe('SystemSettingsPageComponent', () => {
 
       button('Reintentar').click();
       expect(gitLinkReload).toHaveBeenCalled();
+    });
+
+    it('never writes a stale switch after the capability disappears', async () => {
+      show();
+      toggleGitLink();
+      gitLinkEnabled.set(false);
+      fixture.detectChanges();
+
+      await submit();
+
+      expect(gitLinkUpdate).not.toHaveBeenCalled();
+      expect(element.querySelector('input[role="switch"]')).toBeNull();
     });
   });
 
@@ -1074,6 +1464,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(button('Guardar cambios').disabled).toBe(true);
     });
 
+    it('disables the field and excludes it from edits when its scope is platform-only', () => {
+      trustedStored.set({ devices: 5, scope: 'PLATFORM' });
+      fixture.detectChanges();
+
+      expect(trustedDevicesInput().disabled).toBe(true);
+      expect(button('Guardar cambios').disabled).toBe(true);
+      expect(trustedUpdate).not.toHaveBeenCalled();
+    });
+
     it('names it as pending as soon as the maximum changes', () => {
       type(trustedDevicesInput(), '3');
 
@@ -1093,8 +1492,8 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[3]]);
-      expect(trustedStored()).toEqual({ devices: 3 });
+      expect(trustedUpdate.mock.calls).toEqual([[3, 'ORGANIZATION']]);
+      expect(trustedStored()).toEqual({ devices: 3, scope: 'ORGANIZATION' });
       expect(trustedDevicesInput().value).toBe('3');
       expect(toast.success).toHaveBeenCalled();
       expect(element.textContent).toContain('Guardado a las');
@@ -1107,22 +1506,22 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[0]]);
+      expect(trustedUpdate.mock.calls).toEqual([[0, 'ORGANIZATION']]);
     });
 
     it('saves it together with the system settings that changed, each with its own PUT', async () => {
       const update = vi.spyOn(settings, 'update');
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(trustedDevicesInput(), '2');
 
       await submit();
 
       expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
-      expect(trustedUpdate.mock.calls).toEqual([[2]]);
+      expect(trustedUpdate.mock.calls).toEqual([[2, 'ORGANIZATION']]);
     });
 
     it('does not send the maximum when only another setting changed', async () => {
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
 
       await submit();
 
@@ -1199,7 +1598,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('reports a partial save when the settings are saved but the maximum is rejected', async () => {
       trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(trustedDevicesInput(), '4');
 
       await submit();
@@ -1235,7 +1634,7 @@ describe('SystemSettingsPageComponent', () => {
       button('Aplicar a toda la plataforma').click();
       await settle();
 
-      expect(trustedUpdate.mock.calls).toEqual([[4]]);
+      expect(trustedUpdate.mock.calls).toEqual([[4, 'ORGANIZATION']]);
       expect(trustedDevicesInput().value).toBe('4');
       expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
       expect(toast.warning).toHaveBeenCalled();
@@ -1245,8 +1644,7 @@ describe('SystemSettingsPageComponent', () => {
       type(trustedDevicesInput(), '11');
       leave(trustedDevicesInput());
 
-      button('Descartar cambios').click();
-      fixture.detectChanges();
+      discardChanges();
 
       expect(trustedDevicesInput().value).toBe('5');
       expect(trustedDevicesInput().getAttribute('aria-invalid')).toBeNull();
@@ -1298,8 +1696,7 @@ describe('SystemSettingsPageComponent', () => {
         'Ayuda: Configuración del sistema',
         'Ayuda: Parámetros globales',
         'Ayuda: Organización',
-        'Ayuda: Vincular GitHub',
-        'Ayuda: Vinculación de repositorios',
+        'Ayuda: Integración con GitHub',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -1318,8 +1715,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
         'h-settings-organization',
-        'h-settings-global-git',
-        'h-settings-git-link',
+        'h-settings-organization-git',
         'h-settings-trusted-devices',
         'h-settings-region',
         'h-settings-formats',
@@ -1366,7 +1762,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('follows the draft as the admin changes it', () => {
       choose(selects()[2], 'yyyy-MM-dd HH:mm');
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(limitInputs()[1], '45');
 
       expect(preview()).toContain('2026-10-25 14:45');
@@ -1380,14 +1776,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).not.toContain('días (entre');
     });
 
-    it('shows a dash for the domain preview while the domain is invalid or empty', async () => {
+    it('says there is no restriction in the domain preview once every domain is removed', async () => {
       const removeButtons = Array.from(
         element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
       );
       removeButtons[0].click();
       await settle();
 
-      expect(preview()).toMatch(/Dominios institucionales\s*—/);
+      expect(preview()).toContain('Dominios institucionales Sin restricción');
+      expect(preview()).not.toMatch(/Dominios institucionales\s*—/);
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {
@@ -1536,7 +1933,6 @@ describe('SystemSettingsPageComponent', () => {
         { param_key: 't12.bad', code: 'INVALID_RULES' },
       ]);
       expect(drawer.defaultClassification()).toBe('SYSTEM');
-      expect(drawer.lockClassification()).toBe(true);
     });
 
     it('says the lookup is loading until it answers, and that it failed when it errors', () => {
@@ -1685,8 +2081,148 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.requestError()).toContain('Verificá tus permisos');
       expect(drawerInstance.open()).toBe(true);
+    });
+  });
+
+  describe('organization parameter creation', () => {
+    const createButton = (): HTMLElement | undefined =>
+      Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(button =>
+        button.textContent?.includes('Crear parámetro'),
+      );
+    const drawer = (): ParameterCreateDrawerComponent =>
+      fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
+        .componentInstance as ParameterCreateDrawerComponent;
+
+    it('follows backoffice.parameters.write, the grant of the catalog, not the settings grant', () => {
+      canManageSystemSettings.set(true);
+      canManageParameters.set(false);
+      fixture.detectChanges();
+      expect(createButton()).toBeUndefined();
+      expect(fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))).toBeNull();
+
+      canManageParameters.set(true);
+      fixture.detectChanges();
+      expect(createButton()).toBeDefined();
+    });
+
+    it('opens the drawer in organization mode for a session with an organization', () => {
+      createButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawer().organizationMode()).toBe(true);
+    });
+
+    it('creates the parameter without an owner when it is a free organization one', () => {
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      };
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit(payload);
+
+      expect(parametersService.createParameter).toHaveBeenCalledWith(payload);
+      expect(parametersService.createParameter.mock.calls[0][0]).not.toHaveProperty(
+        'owner_microservice',
+      );
+    });
+
+    it('reloads the settings once the parameter is created', () => {
+      const reload = vi.spyOn(settings, 'reload');
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+
+      expect(toast.success).toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload the settings when the creation fails', () => {
+      parametersService.createParameter.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      const reload = vi.spyOn(settings, 'reload');
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('closes the drawer and drops its error when the organization changes', () => {
+      parametersService.createParameter.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      createButton()?.click();
+      fixture.detectChanges();
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+      fixture.detectChanges();
+      expect(drawer().requestError()).not.toBeNull();
+      expect(drawer().open()).toBe(true);
+
+      organizationScope.set('tpi:o:org-b:u:ana:');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(drawer().open()).toBe(false);
+      expect(drawer().requestError()).toBeNull();
+    });
+  });
+
+  describe('isolation between organizations', () => {
+    it('starts the settings draft of organization B from its own values, not from the edit of A', () => {
+      const component = fixture.componentInstance as unknown as {
+        draft: () => { language: string };
+        onFieldChange: (event: { field: string; value: string }) => void;
+      };
+      component.onFieldChange({ field: 'language', value: 'en' });
+      expect(component.draft().language).toBe('en');
+
+      organizationScope.set('tpi:o:org-b:u:ana:');
+      settings.settings.update(current => ({ ...current, language: 'es' }));
+      fixture.detectChanges();
+
+      expect(component.draft().language).toBe('es');
+    });
+
+    it('keeps the edit while the scope does not change, even if the saved settings reload', () => {
+      const component = fixture.componentInstance as unknown as {
+        draft: () => { language: string };
+        onFieldChange: (event: { field: string; value: string }) => void;
+      };
+      component.onFieldChange({ field: 'language', value: 'en' });
+
+      settings.settings.update(current => ({ ...current, timeZone: 'America/Argentina/Cordoba' }));
+      fixture.detectChanges();
+
+      expect(component.draft().language).toBe('en');
     });
   });
 });

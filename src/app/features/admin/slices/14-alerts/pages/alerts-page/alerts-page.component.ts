@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -21,8 +21,10 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -51,6 +53,9 @@ import {
   NewAlertItemKind,
 } from '../../ui/new-item-drawer/new-item-drawer.component';
 import { ALERTS_HELP_TOPICS } from '../../help-topics';
+
+/** How often the alerts page silently reads the visible window and counters (5 minutes). */
+export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -92,13 +97,21 @@ export class AlertsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly userLookup = inject(UserLookupService);
 
+  /**
+   * Whether the account may see the thresholds. Backoffice answers even their list only with
+   * `backoffice.alerts.write`, so without it the thresholds tab is not offered and never read.
+   */
+  readonly canManageThresholds = inject(PermissionsService).can('manageAlertThresholds');
+
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
 
   protected readonly help = ALERTS_HELP_TOPICS;
 
   /** Active tab: thresholds, threshold alerts or manual alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
+  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>(
+    this.canManageThresholds ? 'thresholds' : 'alerts',
+  );
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
@@ -107,7 +120,7 @@ export class AlertsPageComponent {
   readonly tabs = computed<GenericTabItem[]>(() => {
     // t() does not read the language signal: reading it here re-labels the tabs on a switch.
     this.i18n.lang();
-    return [
+    const tabs: GenericTabItem[] = [
       {
         id: 'thresholds',
         label: this.i18n.t('admin.alerts.tabs.thresholds'),
@@ -124,13 +137,26 @@ export class AlertsPageComponent {
         count: this.summary()?.manualAlerts,
       },
     ];
+    return this.canManageThresholds ? tabs : tabs.filter(tab => tab.id !== 'thresholds');
   });
 
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
 
+  /**
+   * The thresholds are read the first time their tab opens and stay read: turning the resource off
+   * again would leave it idle, drop its value and show 0 in the tab count.
+   */
+  private readonly thresholdsOpened = linkedSignal<boolean, boolean>({
+    source: () => this.activeTab() === 'thresholds',
+    computation: (isOpen, previous) => isOpen || (previous?.value ?? false),
+  });
+
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
-  readonly thresholdsResource = this.alertsService.thresholdsResource();
+  readonly thresholdsResource = this.alertsService.thresholdsResource(
+    undefined,
+    computed(() => this.canManageThresholds && this.thresholdsOpened()),
+  );
   readonly alertQuery = signal<AlertPageQuery>(
     { page: 0, size: 6 },
     {
@@ -246,12 +272,19 @@ export class AlertsPageComponent {
   readonly courseStudentsResource = this.alertsService.courseStudentsResource(
     this.manualAlertCourse,
   );
+  /**
+   * The students the read returned; none while it failed. The drawer is always mounted and
+   * value() throws then, which would keep its "Reintentar" from showing.
+   */
+  private readonly courseStudents = computed(
+    () => valueOr(this.courseStudentsResource, undefined)?.students ?? [],
+  );
 
   /** Students of the picked course by name, in alphabetical order; never by id. */
   readonly manualAlertStudents = computed<CourseStudent[]>(() => {
     const users = this.userLookup.users();
     const unnamed = this.i18n.t('admin.alerts.manual.unnamedStudent');
-    return (this.courseStudentsResource.value()?.students ?? [])
+    return this.courseStudents()
       .map(student => {
         const user = users.get(student.studentId);
         const name = user ? `${user.firstNames} ${user.lastNames}`.trim() : '';
@@ -275,8 +308,7 @@ export class AlertsPageComponent {
     });
     // The drawer lists the students by name: ask for the names of the picked course.
     effect(() => {
-      const students = this.courseStudentsResource.value()?.students ?? [];
-      this.userLookup.request(students.map(student => student.studentId));
+      this.userLookup.request(this.courseStudents().map(student => student.studentId));
     });
     // The manual alerts list names their authors.
     effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
@@ -289,6 +321,7 @@ export class AlertsPageComponent {
     // The backend evaluates the thresholds on its own schedule: the page only reads the result
     // again, silently, so what the admin sees is always current. No button, no message.
     pollEvery(() => this.refreshVisible(), {
+      intervalMs: ALERTS_POLL_INTERVAL_MS,
       isBusy: () =>
         this.isDeletingAlert() ||
         this.summaryResource.isLoading() ||
@@ -303,7 +336,7 @@ export class AlertsPageComponent {
    * @param id id of the tab picked in the tab list.
    */
   selectTab(id: string): void {
-    if (id === 'thresholds' || id === 'alerts' || id === 'manual') {
+    if ((id === 'thresholds' && this.canManageThresholds) || id === 'alerts' || id === 'manual') {
       this.feedbackError.set(null);
       this.feedbackSuccess.set(null);
       this.activeTab.set(id);
@@ -331,6 +364,7 @@ export class AlertsPageComponent {
   }
 
   openCreateModal(): void {
+    if (!this.canManageThresholds) return;
     // The form opens beside the thresholds table, so that tab must be the visible one.
     this.activeTab.set('thresholds');
     this.selectedThreshold.set(null);
@@ -485,6 +519,8 @@ export class AlertsPageComponent {
   closeNotifyModal(): void {
     this.isNotifyModalOpen.set(false);
     this.alertToNotify.set(null);
+    // A failed send was told inside the modal: it does not outlive it on the page.
+    this.feedbackError.set(null);
   }
 
   confirmNotification(request: AlertNotificationRequest): void {
@@ -543,7 +579,8 @@ export class AlertsPageComponent {
       },
       error: (err: unknown) => {
         this.isSendingManualAlert.set(false);
-        const forbidden = err instanceof HttpErrorResponse && err.status === 403;
+        // The auth interceptor hands an ApiError, so the status is read from either shape.
+        const forbidden = backofficeErrorStatus(err) === 403;
         this.manualAlertError.set(
           this.i18n.t(`admin.alerts.manual.errors.${forbidden ? 'forbidden' : 'send'}`),
         );

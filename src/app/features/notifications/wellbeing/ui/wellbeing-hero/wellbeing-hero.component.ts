@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericAvatar, GenericBadge, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import type { StudentPet } from '../../../../challenges/theoretical-challenges/data-access/student-pet';
+import { RankingOwnCharacterComponent } from '../../../../ranking/ui/ranking-own-character/ranking-own-character.component';
 
 import type { Wellbeing } from '../../data-access/wellbeing.models';
 import {
@@ -15,15 +15,22 @@ import {
   scorePercent,
   stateView,
 } from '../../data-access/wellbeing.view';
-import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component';
 
 /** Hero of the wellbeing screen: score, state, score scale and weekly summary. */
 @Component({
   selector: 'app-wellbeing-hero',
+  host: { '[class.compact]': 'compact()' },
   standalone: true,
-  imports: [GenericBadge, GenericCard, GenericTitle, TPipe, WellbeingPetComponent],
+  imports: [
+    GenericAvatar,
+    GenericBadge,
+    GenericCard,
+    GenericTitle,
+    RankingOwnCharacterComponent,
+    TPipe,
+  ],
   template: `
-    <generic-card padding="none">
+    <generic-card padding="none" [fill]="compact()">
       <div class="hero">
         <section class="hero__score" aria-live="polite">
           <p class="eyebrow">{{ 'wellbeing.summary.label' | t }}</p>
@@ -56,7 +63,19 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
         </section>
 
         <div class="hero__figure">
-          <app-wellbeing-pet [pet]="pet()" />
+          @if (customPet()) {
+            <ng-content select="[wellbeingPet]" />
+          } @else {
+            <div class="hero__avatar" role="img" [attr.aria-label]="'wellbeing.avatar.alt' | t">
+              @defer (on viewport) {
+                <app-ranking-own-character [height]="170">
+                  <generic-avatar [src]="avatarUrl() ?? undefined" [name]="userName()" size="md" />
+                </app-ranking-own-character>
+              } @placeholder {
+                <generic-avatar [src]="avatarUrl() ?? undefined" [name]="userName()" size="md" />
+              }
+            </div>
+          }
           @if (stateBadge(); as state) {
             <generic-badge [tone]="state.tone" appearance="soft" size="md">
               {{ state.descriptorKey | t }}
@@ -64,43 +83,45 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
           }
         </div>
 
-        <aside class="hero__weekly">
-          <p class="eyebrow">{{ 'wellbeing.weekly.title' | t }}</p>
+        @if (!compact()) {
+          <aside class="hero__weekly">
+            <p class="eyebrow">{{ 'wellbeing.weekly.title' | t }}</p>
 
-          @if (hasWeekly()) {
-            <dl class="weekly-grid">
-              @if (weeklyXp(); as xp) {
-                <div class="stat">
-                  <dt>{{ 'wellbeing.weekly.xp' | t }}</dt>
-                  <dd>{{ xp }}</dd>
-                </div>
-              }
-              @if (weeklyActivities(); as activities) {
-                <div class="stat">
-                  <dt>{{ 'wellbeing.weekly.activities' | t }}</dt>
-                  <dd>{{ activities }}</dd>
-                </div>
-              }
-              <div class="stat">
-                <dt>{{ 'wellbeing.weekly.attendance' | t }}</dt>
-                @if (weeklyAttendance(); as attendance) {
-                  <dd>{{ attendance }}</dd>
-                } @else {
-                  <dd class="stat__empty" [title]="'wellbeing.weekly.noAttendance' | t">—</dd>
+            @if (hasWeekly()) {
+              <dl class="weekly-grid">
+                @if (weeklyXp(); as xp) {
+                  <div class="stat">
+                    <dt>{{ 'wellbeing.weekly.xp' | t }}</dt>
+                    <dd>{{ xp }}</dd>
+                  </div>
                 }
-              </div>
-            </dl>
-          } @else {
-            <p class="weekly-empty">{{ 'wellbeing.weekly.empty' | t }}</p>
-          }
+                @if (weeklyActivities(); as activities) {
+                  <div class="stat">
+                    <dt>{{ 'wellbeing.weekly.activities' | t }}</dt>
+                    <dd>{{ activities }}</dd>
+                  </div>
+                }
+                <div class="stat">
+                  <dt>{{ 'wellbeing.weekly.attendance' | t }}</dt>
+                  @if (weeklyAttendance(); as attendance) {
+                    <dd>{{ attendance }}</dd>
+                  } @else {
+                    <dd class="stat__empty" [title]="'wellbeing.weekly.noAttendance' | t">—</dd>
+                  }
+                </div>
+              </dl>
+            } @else {
+              <p class="weekly-empty">{{ 'wellbeing.weekly.empty' | t }}</p>
+            }
 
-          @if (updatedLabel(); as updated) {
-            <p class="updated">
-              <span class="updated__dot" aria-hidden="true"></span>
-              {{ 'wellbeing.updated' | t: { time: updated } }}
-            </p>
-          }
-        </aside>
+            @if (updatedLabel(); as updated) {
+              <p class="updated">
+                <span class="updated__dot" aria-hidden="true"></span>
+                {{ 'wellbeing.updated' | t: { time: updated } }}
+              </p>
+            }
+          </aside>
+        }
       </div>
     </generic-card>
   `,
@@ -111,7 +132,7 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
 
     .hero {
       display: grid;
-      grid-template-columns: minmax(0, 1.69fr) auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.32fr) 15rem minmax(0, 1fr);
       align-items: center;
       gap: 1.5rem;
       padding: 1.5rem;
@@ -213,6 +234,13 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
       gap: 0.65rem;
     }
 
+    .hero__avatar {
+      display: grid;
+      place-items: center;
+      width: 15rem;
+      max-width: 100%;
+    }
+
     .hero__weekly {
       display: grid;
       gap: 0.6rem;
@@ -308,12 +336,40 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+    /* The game menu keeps the same score/state semantics at a compact size. */
+    :host(.compact) .hero {
+      grid-template-columns: minmax(0, 1fr) 6rem;
+      gap: var(--space-3);
+      padding: var(--space-3);
+      height: 100%;
+      box-sizing: border-box;
+      align-content: space-evenly;
+    }
+    :host(.compact) {
+      height: 100%;
+    }
+    :host(.compact) generic-card {
+      height: 100%;
+    }
+    :host(.compact) .score {
+      font-size: var(--fs-h1);
+    }
+    :host(.compact) .hero__figure {
+      order: initial;
+      gap: var(--space-1);
+    }
+    :host(.compact) .next {
+      font-size: var(--fs-small);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WellbeingHeroComponent {
+  readonly compact = input(false);
+  readonly customPet = input(false);
   readonly data = input.required<Wellbeing>();
-  readonly pet = input.required<StudentPet>();
+  readonly avatarUrl = input<string | null>(null);
+  readonly userName = input('');
 
   private readonly i18n = inject(I18nPort);
 

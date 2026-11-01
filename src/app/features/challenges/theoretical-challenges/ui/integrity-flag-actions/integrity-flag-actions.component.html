@@ -1,39 +1,27 @@
 <div
   class="integrity-actions"
   role="group"
-  [attr.aria-label]="'integrityResolution.actionsLabel' | t"
+  [attr.aria-label]="groupLabel() ?? ('integrityResolution.actionsLabel' | t)"
 >
   @if (canResolve()) {
-    <button
-      genericButton
-      type="button"
-      variant="secondary"
-      size="sm"
-      [disabled]="busy()"
-      (click)="ask('DISMISS')"
-    >
-      {{ 'integrityResolution.dismiss' | t }}
-    </button>
-    <button
-      genericButton
-      type="button"
-      variant="danger"
-      size="sm"
-      [disabled]="busy()"
-      (click)="ask('ANNUL_ITEM')"
-    >
-      {{ 'integrityResolution.annulItem' | t }}
-    </button>
-    <button
-      genericButton
-      type="button"
-      variant="danger"
-      size="sm"
-      [disabled]="busy()"
-      (click)="ask('ANNUL_ATTEMPT')"
-    >
-      {{ 'integrityResolution.annulAttempt' | t }}
-    </button>
+    @for (action of decisions(); track action) {
+      <button
+        genericButton
+        type="button"
+        [variant]="action === 'DISMISS' ? 'secondary' : 'danger'"
+        size="sm"
+        [disabled]="busy()"
+        [attr.aria-label]="
+          subject()
+            ? ('integrityResolution.actionOn'
+              | t: { action: (actionLabelKeys[action] | t), subject: subject() ?? '' })
+            : null
+        "
+        (click)="ask(action)"
+      >
+        {{ actionLabelKeys[action] | t }}
+      </button>
+    }
   } @else {
     <p class="integrity-resolved">{{ 'integrityResolution.alreadyResolved' | t }}</p>
   }
@@ -59,7 +47,13 @@
     class="integrity-reason"
     [label]="'integrityResolution.reason.label' | t"
     [hint]="reasonHintKey() | t"
-    [error]="reasonInvalid() ? ('integrityResolution.reason.requiredError' | t) : ''"
+    [error]="
+      reasonInvalid()
+        ? ('integrityResolution.reason.requiredError' | t)
+        : errorKey() === 'integrityResolution.errors.invalid'
+          ? ('integrityResolution.errors.invalid' | t)
+          : ''
+    "
     [required]="isAnnul()"
     [maxLength]="maxReasonLength"
     [showCount]="true"

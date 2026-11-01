@@ -1,13 +1,25 @@
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  Route,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+  provideRouter,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
+import { TokenStoreService } from '../../core/services/token-store.service';
+import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { provideSessionRole } from './data-access/session/roadmap-role.testing';
 import { ROADMAP_ROUTES } from './roadmap.routes';
+import { GraphEditorPageComponent } from './pages/graph-editor-page/graph-editor-page.component';
+import { emptyRequirementDraft } from './domain/requirement-picker';
 
 @Component({ template: '' })
 class CoursesStub {}
@@ -41,6 +53,10 @@ describe('ROADMAP_ROUTES', () => {
     ['/teacher/map/test-cohort', '/teacher/course/test-cohort/map'],
     ['/teacher/course/test-cohort', '/teacher/course/test-cohort/map'],
     ['/teacher/course/test-cohort/list', '/teacher/course/test-cohort/map'],
+    [
+      '/teacher/course/test-cohort/graph?roadmap=r2&node=n1',
+      '/teacher/course/test-cohort/map?roadmap=r2&node=n1',
+    ],
   ])('opens %s on the map of the course (%s)', async (url, target) => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
@@ -73,6 +89,105 @@ describe('ROADMAP_ROUTES for a student', () => {
       await harness.navigateByUrl(url);
 
       expect(TestBed.inject(Router).url).toBe('/courses');
+    },
+  );
+});
+
+describe('ROADMAP_ROUTES teacher subtree guard', () => {
+  const tokenStore = fakeTokenStore();
+  const TEACHER_PATHS = [
+    'teacher',
+    'teacher/course/:id/requirements',
+    'teacher/course/:id',
+    'teacher/progress/:id',
+  ];
+
+  const teacherRoutes = (): Route[] => {
+    const shell = ROADMAP_ROUTES.find(route => route.path === '' && route.children);
+    return TEACHER_PATHS.map(path => {
+      const route = shell?.children?.find(candidate => candidate.path === path);
+      if (!route) throw new Error(`Missing roadmap route ${path}`);
+      return route;
+    });
+  };
+
+  beforeEach(() => {
+    tokenStore.authenticated.set(true);
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: TokenStoreService, useValue: tokenStore }],
+    });
+  });
+
+  it('puts a single canMatch on every teacher route', () => {
+    for (const route of teacherRoutes()) expect(route.canMatch).toHaveLength(1);
+  });
+
+  it('sends a student away from the builder to the dashboard', () => {
+    tokenStore.role.set('STUDENT');
+    for (const route of teacherRoutes()) {
+      const result = runCanMatchGuard(route.canMatch?.[0]);
+      expect(result).toBeInstanceOf(UrlTree);
+      expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
+    }
+  });
+
+  it.each(['PROFESSOR', 'GESTOR', 'ADMIN'] as const)('lets a %s into the builder', role => {
+    tokenStore.role.set(role);
+    for (const route of teacherRoutes()) expect(runCanMatchGuard(route.canMatch?.[0])).toBe(true);
+  });
+
+  it('lets an anonymous visitor through so the shell keeps the deep link', () => {
+    tokenStore.authenticated.set(false);
+    for (const route of teacherRoutes()) expect(runCanMatchGuard(route.canMatch?.[0])).toBe(true);
+  });
+});
+
+describe('course map routing', () => {
+  it('mounts the graph editor with the unsaved changes guard and redirects the legacy graph path', async () => {
+    const shell = ROADMAP_ROUTES.find(route => route.path === '' && route.children);
+    const course = shell?.children?.find(route => route.path === 'teacher/course/:id');
+    const map = course?.children?.find(route => route.path === 'map');
+    const graph = course?.children?.find(route => route.path === 'graph');
+    const { GraphEditorPageComponent } =
+      await import('./pages/graph-editor-page/graph-editor-page.component');
+    expect(map?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(map?.runGuardsAndResolvers).toBe('paramsOrQueryParamsChange');
+    expect(await map?.loadComponent?.()).toBe(GraphEditorPageComponent);
+    expect(graph?.redirectTo).toBe('map');
+    expect(graph?.pathMatch).toBe('full');
+  });
+});
+
+describe('map unsaved changes guard', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
+  it.each(['clean', 'dirty', 'saving', 'error'] as const)(
+    'delegates navigation for a %s rule',
+    async state => {
+      const drafts = signal(new Map(state === 'clean' ? [] : [['node', emptyRequirementDraft()]]));
+      const page = Object.create(GraphEditorPageComponent.prototype) as GraphEditorPageComponent;
+      Object.assign(page, {
+        drafts,
+        stashes: signal(new Map()),
+        confirmLeave: signal(false),
+        saveState: signal(state === 'clean' || state === 'dirty' ? 'idle' : state),
+      });
+      const decision = TestBed.runInInjectionContext(() =>
+        unsavedChangesGuard(
+          page,
+          {} as ActivatedRouteSnapshot,
+          {} as RouterStateSnapshot,
+          { url: '/courses' } as RouterStateSnapshot,
+        ),
+      );
+      if (state === 'clean') {
+        expect(decision).toBe(true);
+      } else {
+        expect(page.confirmLeave()).toBe(true);
+        page.resolveLeave(false);
+        expect(await decision).toBe(false);
+        expect(drafts().size).toBe(1);
+      }
     },
   );
 });

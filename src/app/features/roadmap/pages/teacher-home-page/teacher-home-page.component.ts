@@ -16,6 +16,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { StatusView, statusView } from '../../../../core/ui/status/status-tone';
 import { CohortStatus, MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -67,6 +68,8 @@ export class TeacherHomePageComponent {
   private readonly port = inject(RoadmapDataPort);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  /** The badge catalogue asks `roadmap.badges.read`, which the GESTOR pack does not hold. */
+  protected readonly permissions = inject(PermissionsService);
 
   /** Teacher's courses with the real size of their roadmap. */
   readonly courses = signal<TeacherCourse[]>([]);

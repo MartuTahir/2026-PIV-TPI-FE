@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
@@ -7,6 +7,16 @@ import { CohortProfessorNavComponent } from './cohort-professor-nav.component';
 
 @Component({ standalone: true, template: '' })
 class DummyRouteComponent {}
+
+@Component({
+  imports: [CohortProfessorNavComponent],
+  template: `
+    <app-cohort-professor-nav cohortId="cohort-1" [aiEnabled]="cohort().aiEnabled" />
+  `,
+})
+class PendingAiHost {
+  readonly cohort = signal({ aiEnabled: false, aiRequestedAt: '2026-10-24T05:20:15Z' });
+}
 
 describe('CohortProfessorNavComponent', () => {
   let fixture: ComponentFixture<CohortProfessorNavComponent>;
@@ -18,10 +28,23 @@ describe('CohortProfessorNavComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([
+          { path: 'courses/:cohortId/ai-consumption/calibration', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/ai-consumption/providers', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/ai-consumption/models', component: DummyRouteComponent },
+          {
+            path: 'o/:org/courses/:cohortId/ai-consumption/models',
+            component: DummyRouteComponent,
+          },
+          {
+            path: 'courses/:cohortId/ai-consumption/calibration/runs/:runId',
+            component: DummyRouteComponent,
+          },
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
           { path: 'courses/:cohortId/dashboard', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },
           { path: 'courses/:cohortId/community', component: DummyRouteComponent },
+          // The nested screens of the community (posts, editor, moderation).
+          { path: 'courses/:cohortId/community/**', component: DummyRouteComponent },
           { path: 'courses/:cohortId/settings', component: DummyRouteComponent },
           { path: 'courses/:cohortId/parameters', component: DummyRouteComponent },
         ]),
@@ -35,6 +58,22 @@ describe('CohortProfessorNavComponent', () => {
     fixture.detectChanges();
   });
 
+  it('shows the integrity tab only to a user who may read attempt evidence', () => {
+    const hrefs = (): (string | null)[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-link')).map(link =>
+        link.getAttribute('href'),
+      );
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/integrity');
+
+    fixture.componentRef.setInput('canViewIntegrity', true);
+    fixture.detectChanges();
+    expect(hrefs()).toContain('/courses/test-cohort-123/integrity');
+
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/integrity');
+  });
+
   it('renders the main navigation with the administration screens removed from tabs', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a.nav-link');
@@ -44,7 +83,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toContain('/courses/test-cohort-123/general');
     expect(hrefs).toContain('/courses/test-cohort-123/participants');
     expect(hrefs).toContain('/courses/test-cohort-123/community');
-    expect(hrefs).toContain('/courses/test-cohort-123/ai-consumption');
+    expect(hrefs).toContain('/courses/test-cohort-123/ai-consumption/providers');
     expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
     expect(hrefs).not.toContain('/courses/test-cohort-123/groups');
     expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
@@ -93,7 +132,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
   });
 
-  it('keeps the navigation accessible and hides AI when disabled', () => {
+  it('keeps the navigation accessible and shows AI when disabled', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación del curso');
     compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link').forEach(link => {
@@ -105,8 +144,23 @@ describe('CohortProfessorNavComponent', () => {
     fixture.componentRef.setInput('aiEnabled', false);
     fixture.detectChanges();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('a[href$="/ai-consumption"]'),
-    ).toBeNull();
+      (fixture.nativeElement as HTMLElement).querySelector('a[href$="/ai-consumption/providers"]'),
+    ).not.toBeNull();
+  });
+
+  it('hides the tabs the member cannot open', () => {
+    fixture.componentRef.setInput('hiddenTabs', ['general', 'attendance', 'question-bank']);
+    fixture.detectChanges();
+
+    const hrefs = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-link'),
+    ).map(link => link.getAttribute('href'));
+
+    expect(hrefs).not.toContain('/courses/test-cohort-123/general');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/attendance');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
+    expect(hrefs).toContain('/courses/test-cohort-123/participants');
+    expect(hrefs).toContain('/courses/test-cohort-123/grades');
   });
 
   it('shows student navigation with community and wellbeing', () => {
@@ -121,6 +175,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
       '/courses/test-cohort-123/progress',
+      '/courses/test-cohort-123/market',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
       '/courses/test-cohort-123/community',
@@ -131,6 +186,79 @@ describe('CohortProfessorNavComponent', () => {
     expect(compiled.textContent).toContain('Comunidad');
     expect(compiled.textContent).toContain('Bienestar');
     expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
+  });
+
+  it('shows enabled AI with its accessible status and updates without navigation', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const link = host.querySelector<HTMLAnchorElement>('a[href$="/ai-consumption/providers"]')!;
+    expect(link.getAttribute('aria-label')).toBe('IA habilitada');
+    expect(link.querySelector('.ai-status')?.classList.contains('ai-enabled')).toBe(true);
+    expect(link.querySelector('.ai-dot')?.getAttribute('aria-hidden')).toBe('true');
+    fixture.componentRef.setInput('aiEnabled', false);
+    fixture.detectChanges();
+    expect(link.getAttribute('aria-label')).toBe('IA deshabilitada');
+    expect(link.querySelector('.ai-status')?.classList.contains('ai-disabled')).toBe(true);
+    expect(link.querySelector('.ai-status')?.classList.contains('ai-enabled')).toBe(false);
+  });
+
+  it('shows a saved pending request as disabled and reacts when AI becomes effective', () => {
+    const host = TestBed.createComponent(PendingAiHost);
+    host.detectChanges();
+    const link = (host.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[href$="/ai-consumption/providers"]',
+    )!;
+    expect(host.componentInstance.cohort().aiRequestedAt).toBeTruthy();
+    expect(link.getAttribute('aria-label')).toBe('IA deshabilitada');
+    expect(link.querySelector('.ai-status')?.classList.contains('ai-disabled')).toBe(true);
+    host.componentInstance.cohort.update(cohort => ({ ...cohort, aiEnabled: true }));
+    host.detectChanges();
+    expect(link.getAttribute('aria-label')).toBe('IA habilitada');
+    expect(link.querySelector('.ai-status')?.classList.contains('ai-enabled')).toBe(true);
+  });
+
+  it('keeps AI active on calibration sections even when AI is disabled', async () => {
+    fixture.componentRef.setInput('aiEnabled', false);
+    await router.navigateByUrl('/courses/test-cohort-123/ai-consumption/calibration?tab=rubric');
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[href$="/ai-consumption/providers"]',
+    );
+    expect(link?.classList.contains('active')).toBe(true);
+    expect(link?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('keeps aria-current on AI when navigating between providers and models', async () => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[href$="/ai-consumption/providers"]',
+    )!;
+    await router.navigateByUrl('/courses/test-cohort-123/ai-consumption/providers');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(link.getAttribute('aria-current')).toBe('page');
+    await router.navigateByUrl('/courses/test-cohort-123/ai-consumption/models');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(link.getAttribute('aria-current')).toBe('page');
+    await router.navigateByUrl('/courses/test-cohort-123/participants');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(link.getAttribute('aria-current')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('a[href$="/participants"]')
+        ?.getAttribute('aria-current'),
+    ).toBe('page');
+  });
+
+  it('keeps AI active for a calibration detail and does not activate settings', async () => {
+    await router.navigateByUrl('/courses/test-cohort-123/ai-consumption/calibration/runs/run-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const link = host.querySelector<HTMLAnchorElement>('a[href$="/ai-consumption/providers"]')!;
+    expect(link.classList.contains('active')).toBe(true);
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(host.querySelector('a[href$="/settings"].active')).toBeNull();
   });
 
   it('highlights only the current remaining tab', async () => {
@@ -210,5 +338,42 @@ describe('CohortProfessorNavComponent', () => {
     const activeLinks = compiled.querySelectorAll('a.nav-link.active');
     expect(activeLinks.length).toBe(1);
     expect(activeLinks[0].textContent).toContain('Comunidad');
+  });
+
+  const nestedCommunityScreens: readonly (readonly [string, string])[] = [
+    ['a post', '/courses/test-cohort-123/community/posts/post-1'],
+    ['the post editor', '/courses/test-cohort-123/community/new'],
+    ['a post being edited', '/courses/test-cohort-123/community/posts/post-1/edit'],
+    ['the moderation screen', '/courses/test-cohort-123/community/moderation'],
+    [
+      'the moderation screen with a query',
+      '/courses/test-cohort-123/community/moderation?tab=moderadores',
+    ],
+  ];
+
+  for (const [screen, url] of nestedCommunityScreens) {
+    it(`keeps Community as the only active tab on ${screen}`, async () => {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+
+      const activeLinks = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'a.nav-link.active',
+      );
+      expect(activeLinks.length).toBe(1);
+      expect(activeLinks[0].textContent).toContain('Comunidad');
+    });
+  }
+
+  it('marks AI tab active with organization prefix', async () => {
+    fixture.componentRef.setInput('cohortId', 'c1');
+    fixture.detectChanges();
+    await router.navigateByUrl('/o/tup/courses/c1/ai-consumption/models');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[href$="/ai-consumption/providers"]',
+    );
+    expect(link?.classList.contains('active')).toBe(true);
+    expect(link?.getAttribute('aria-current')).toBe('page');
   });
 });

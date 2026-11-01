@@ -59,6 +59,12 @@ export class MultiSelectDropdownComponent {
   /** Text of the trigger when nothing is selected. */
   readonly emptyLabel = input('Todos');
 
+  /**
+   * The trigger names what is chosen instead of counting it, for a form field where the choice
+   * itself is the value (a filter keeps the count).
+   */
+  readonly showNames = input(false);
+
   /** Emitted with the full selection every time a checkbox changes. */
   readonly selectionChange = output<string[]>();
 
@@ -83,6 +89,16 @@ export class MultiSelectDropdownComponent {
     const count = this.selected().length;
     if (count === 0) {
       return this.emptyLabel();
+    }
+    if (this.showNames()) {
+      const labels = new Map(
+        this.viewGroups().flatMap(group =>
+          group.options.map(option => [option.value, option.label]),
+        ),
+      );
+      return this.selected()
+        .map(value => labels.get(value) ?? value)
+        .join(', ');
     }
     return `${count} seleccionado${count === 1 ? '' : 's'} de ${this.allValues().length}`;
   });

@@ -196,6 +196,9 @@ export class ReportConfigFormComponent {
   /** True while a template is being saved, to block a second save. */
   readonly saving = input(false);
 
+  /** False hides "save as template": saving needs `backoffice.reports.write`, not only the read. */
+  readonly canSaveTemplates = input(true);
+
   /** Definition to load into the form (a template); a new object refills every field. */
   readonly preset = input<ReportConfig | null>(null);
 

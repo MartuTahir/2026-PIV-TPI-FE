@@ -25,6 +25,12 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
+import { ChestCatalogOffer } from '../../data-access/chest-editor-prizes';
+import { ChestOfferOption, toChestOfferOptions } from '../../data-access/chest-prize-offers';
+import {
+  CHEST_STEP_EDITOR_ENABLED,
+  wizardRequested,
+} from '../../data-access/chest-step-editor.flag';
 import { ChestRequest, ChestWarning } from '../../data-access/chest.models';
 import { FormLeave } from '../../data-access/form-leave';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
@@ -38,7 +44,8 @@ import {
   marketProblemOf,
 } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { ChestFormComponent, ChestOfferOption } from '../../ui/chest-form/chest-form.component';
+import { ChestFormComponent } from '../../ui/chest-form/chest-form.component';
+import { ChestEditorComponent } from '../../ui/chest-editor/chest-editor.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 /**
@@ -57,6 +64,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     ChestFormComponent,
+    ChestEditorComponent,
     TPipe,
   ],
   templateUrl: './chest-edit-manage-page.component.html',
@@ -71,13 +79,22 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
+  private readonly stepEditorEnabled = inject(CHEST_STEP_EDITOR_ENABLED);
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
   readonly chestId = input.required<string>();
 
+  /** `?wizard=true` (bound by the router) asks for the step editor while it is built (Taiga #14153–#14156). */
+  readonly wizard = input(false, { transform: wizardRequested });
+  /** The step editor opens only where the environment allows it, so production keeps the form. */
+  readonly useWizard = computed<boolean>(() => this.stepEditorEnabled && this.wizard());
+
   private readonly form = viewChild(ChestFormComponent);
-  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+  private readonly editor = viewChild(ChestEditorComponent);
+  readonly leave = new FormLeave(
+    () => (this.useWizard() ? this.editor()?.isDirty() : this.form()?.isDirty()) ?? false,
+  );
 
   canLeave(targetUrl: string): boolean {
     return this.leave.canLeave(targetUrl);
@@ -96,17 +113,18 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
   // Catalog offers
   readonly offersResource = this.catalogManage.catalogResource(() => this.courseId());
 
-  readonly availableOffers = computed<readonly ChestOfferOption[]>(() => {
-    const raw = this.offersResource.value() ?? [];
-    return raw
-      .filter(o => ['SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'].includes(o.itemType))
-      .map(o => ({
-        id: o.id,
-        name: o.name,
-        coinPrice: o.coinPrice,
-        itemType: o.itemType,
-      }));
-  });
+  /** The course catalog as loaded; the step editor reads its prize rule and cards from it. */
+  readonly catalogOffers = computed<readonly ChestCatalogOffer[]>(() =>
+    // A resource in error state throws on `value()`.
+    this.offersResource.error() ? [] : (this.offersResource.value() ?? []),
+  );
+
+  readonly availableOffers = computed<readonly ChestOfferOption[]>(() =>
+    toChestOfferOptions(this.catalogOffers()),
+  );
+
+  /** Where the prize picker sends the professor when no offer can be a prize. */
+  readonly createOfferLink = computed(() => this.link(this.courseId(), 'publish'));
 
   readonly isSubmitting = signal(false);
   readonly serverErrors = signal<ApiFieldErrors>({});

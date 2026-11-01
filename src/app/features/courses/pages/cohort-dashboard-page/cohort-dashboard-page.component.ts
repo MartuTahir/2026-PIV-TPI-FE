@@ -5,24 +5,36 @@ import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
 import { TPipe } from '../../../../core/i18n';
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
 import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
-import { lastIsoWeeksRange, dayInStudentZone } from '../../data-access/cohort-xp-weeks';
+import type { CourseAiQuery } from '../../data-access/course-ai-consumption.models';
+import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { CohortCommunitySummaryComponent } from '../../ui/cohort-community-summary/cohort-community-summary.component';
+import { CohortAiSummaryComponent } from '../../ui/cohort-ai-summary/cohort-ai-summary.component';
 import { CohortCoursesSummaryComponent } from '../../ui/cohort-courses-summary/cohort-courses-summary.component';
+import { CohortDashboardFiltersComponent } from '../../ui/cohort-dashboard-filters/cohort-dashboard-filters.component';
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
+import { CohortStudentAttendanceComponent } from '../../ui/cohort-student-attendance/cohort-student-attendance.component';
+import { CohortRiskSummaryComponent } from '../../ui/cohort-risk-summary/cohort-risk-summary.component';
+import { CohortSurveySummaryComponent } from '../../ui/cohort-survey-summary/cohort-survey-summary.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
+import { createCohortDashboardFilters } from './cohort-dashboard-filters.state';
 
 /** Status Courses and Roadmap answer to someone who may not read the summary of the cohort. */
 const FORBIDDEN = 403;
 
+/** Status Community answers while the community of the cohort is not provisioned yet. */
+const NOT_FOUND = 404;
+
 /** What a block of the tab needs from its request to be drawn. */
-interface DashboardBlock<T> {
+export interface DashboardBlock<T> {
   state: Signal<BlockState>;
   /** The answer, only once it is the one of this cohort. */
   data: Signal<T | undefined>;
@@ -34,12 +46,23 @@ interface DashboardBlock<T> {
  * Summary tab of a cohort: the counters of the whole cohort, one block per request so a failure in
  * one leaves the others usable. This page decides *when* a request may run and keeps the answer of
  * one cohort from showing on another; the blocks only draw what they are given.
+ *
+ * The community, risk, AI and survey blocks belong to other backends that ask their own permission
+ * (the same ones the endpoints check), so each one is offered, and read, only while the person holds
+ * it. The permission follows the capability snapshot, which can change with the tab open: a block
+ * that loses it is hidden at once and its numbers are dropped.
  */
 @Component({
   selector: 'app-cohort-dashboard-page',
   imports: [
+    CohortCommunitySummaryComponent,
+    CohortAiSummaryComponent,
     CohortCoursesSummaryComponent,
+    CohortDashboardFiltersComponent,
     CohortProgressSummaryComponent,
+    CohortStudentAttendanceComponent,
+    CohortRiskSummaryComponent,
+    CohortSurveySummaryComponent,
     CohortXpTimelineComponent,
     CourseTabHeaderComponent,
     HelpHintComponent,
@@ -54,6 +77,8 @@ export class CohortDashboardPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly facade = inject(CohortContextFacade);
   private readonly dashboard = inject(CohortDashboardService);
+  private readonly aiConsumption = inject(CourseAiConsumptionService);
+  private readonly permissions = inject(PermissionsService);
 
   /**
    * Cohort of the URL. The layout route owns `:cohortId` and this page is its child, which does
@@ -74,8 +99,19 @@ export class CohortDashboardPageComponent {
     return id && this.facade.cohort()?.id === id && this.facade.canViewDashboard() ? id : undefined;
   });
 
-  /** The weeks of the XP chart: fixed for the life of the page, so a retry asks for the same ones. */
-  private readonly xpRange = lastIsoWeeksRange(dayInStudentZone());
+  /**
+   * The cohort a block of another backend may read: the one of the tab, while the person holds the
+   * capability of that endpoint. Without it the request has no cohort, so nothing is sent.
+   */
+  private cohortFor(capability: Capability): Signal<string | undefined> {
+    return computed(() => (this.permissions.can(capability) ? this.cohortId() : undefined));
+  }
+
+  /**
+   * Student and period of the tab, kept in the URL; they apply to the weekly XP and attendance, and
+   * the period also to the AI usage.
+   */
+  protected readonly filters = createCohortDashboardFilters(this.cohortId);
 
   /** Enrollments, attendance, groups and team: Courses. */
   protected readonly courses = this.blockOf(
@@ -89,24 +125,89 @@ export class CohortDashboardPageComponent {
     progress => progress.courseId,
   );
 
-  /** XP generated per week: Roadmap. */
-  protected readonly xpTimeline = this.blockOf(
-    this.dashboard.xpTimelineResource(this.cohortId, () => this.xpRange),
-    timeline => timeline.courseId,
+  /** XP generated per week in the period, of the cohort or of the chosen student: Roadmap. */
+  protected readonly xpTimeline = this.filters.xpBlock(
+    this.blockOf(
+      this.dashboard.xpTimelineResource(this.filters.cohortXpId, this.filters.period),
+      timeline => timeline.courseId,
+    ),
+  );
+
+  /**
+   * Posts, questions, reports and activity of the community of the cohort: Community, which asks
+   * `community.audit.read` (#1725).
+   */
+  protected readonly canReadCommunity = computed(() =>
+    this.permissions.can('readCohortCommunityStats'),
+  );
+  private readonly communityCohort = this.cohortFor('readCohortCommunityStats');
+  private readonly communityStats = this.dashboard.communityStatsResource(this.communityCohort);
+  protected readonly community = this.blockOf(
+    this.communityStats,
+    stats => stats.cohortId,
+    this.communityCohort,
+  );
+
+  /** A 404 means the cohort was not activated yet: a notice, not a failure to retry. */
+  protected readonly communityNotProvisioned = computed(
+    () =>
+      this.community.state() === 'error' && errorStatus(this.communityStats.error()) === NOT_FOUND,
+  );
+
+  /** Student risk distribution and course approval rate: Backoffice, `backoffice.reports.read`. */
+  protected readonly canReadRisk = computed(() => this.permissions.can('readCohortRiskSummary'));
+  private readonly riskCohort = this.cohortFor('readCohortRiskSummary');
+  protected readonly risk = this.blockOf(
+    this.dashboard.riskResource(this.riskCohort),
+    riskSummary => riskSummary.courseId,
+    this.riskCohort,
+  );
+
+  /**
+   * AI tutor usage (calls, tokens, estimated cost and providers) of the period of the tab: LLM
+   * service (`llm.budget.read`), read with the same query as the AI consumption section (T07),
+   * tutor calls only.
+   */
+  protected readonly canReadAi = computed(() => this.permissions.can('readCohortAiConsumption'));
+  private readonly aiCohort = this.cohortFor('readCohortAiConsumption');
+  private readonly aiQuery = computed<CourseAiQuery | undefined>(() => {
+    const cohortId = this.aiCohort();
+    if (!cohortId) {
+      return undefined;
+    }
+    const { from, to } = this.filters.period();
+    return { cohortId, from, to, includeNonAi: false };
+  });
+  protected readonly aiSummary = this.blockOf(
+    this.aiConsumption.summaryResource(this.aiQuery),
+    summary => summary.courseCohortId,
+    this.aiCohort,
+  );
+
+  /** CSAT / NPS satisfaction metrics and rating distribution: Backoffice, `backoffice.csat.read`. */
+  protected readonly canReadSurvey = computed(() => this.permissions.can('readCohortSurveyKpis'));
+  private readonly surveyCohort = this.cohortFor('readCohortSurveyKpis');
+  protected readonly survey = this.blockOf(
+    this.dashboard.surveyKpiResource(this.surveyCohort),
+    survey => survey.courseId,
+    this.surveyCohort,
   );
 
   /**
    * @param resource the request of the block
    * @param cohortOf id of the cohort an answer names, to refuse the answer of another one
+   * @param scope cohort the request runs for; the one of the tab unless the block needs a
+   *   permission as well, in which case it has none while the permission does not hold
    * @returns what the block needs to be drawn
    */
   private blockOf<T>(
     resource: HttpResourceRef<T | undefined>,
     cohortOf: (value: T) => string,
+    scope: () => string | undefined = this.cohortId,
   ): DashboardBlock<T> {
     /** `loading` also covers the wait for the cohort of the URL, which is not an idle `ready`. */
     const state = computed<BlockState>(() => {
-      const id = this.cohortId();
+      const id = scope();
       if (!id) {
         return 'loading';
       }

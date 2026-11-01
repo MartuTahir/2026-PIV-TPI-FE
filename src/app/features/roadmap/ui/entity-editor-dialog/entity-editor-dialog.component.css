@@ -1,3 +1,66 @@
+.inline-editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.inline-editor-header {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.inline-editor-body {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  flex: 1 1 auto;
+  padding: var(--space-3);
+}
+
+/* ---------------------------------------------------------------- icon field */
+
+/*
+ * One compact line inside «Información general»: the current icon and a select with the catalogue.
+ * The preview is the 3D render the map already uses, so it never depends on an emoji font. It sits
+ * right under the description, with barely any gap, so it does not push the rest of the form down.
+ */
+.icon-field {
+  display: grid;
+  gap: 0;
+  margin-top: var(--space-1);
+  min-width: 0;
+}
+
+/* The label lines up with the other fields; the preview only pushes the control, never the text. */
+.icon-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.icon-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.icon-preview {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+}
+
+.icon-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 18rem;
+}
+
 .field {
   display: block;
   margin-top: var(--space-3);
@@ -118,29 +181,6 @@
   margin-top: var(--space-3);
 }
 
-.icon-options {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-}
-
-.icon-option {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1;
-  padding: calc(var(--space-1) * 1.5);
-  border: 2px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface);
-  cursor: pointer;
-}
-
-.icon-option-on {
-  border-color: var(--accent-primary-fill);
-}
-
 .color-row {
   display: flex;
   align-items: center;
@@ -245,79 +285,18 @@
   }
 }
 
-.challenge-table {
-  max-height: 18rem;
-  margin-top: var(--space-2);
-  overflow-y: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-/* The challenge just created, as a selected row of the list but larger. */
-.challenge-chosen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'name change'
-    'tags change';
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
-}
-
-.challenge-chosen-name {
-  grid-area: name;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-body);
-}
-
-.challenge-chosen-tags {
-  display: flex;
-  grid-area: tags;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.challenge-chosen-actions {
-  display: flex;
-  grid-area: change;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: flex-end;
-}
-
-/* Same columns as each option, so every title sits over its tags. */
-.challenge-columns,
-.challenge-option {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 8rem 8rem;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.challenge-columns {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--tpi-text-secondary);
-  text-transform: uppercase;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-
-  /* The rows carry a transparent border on each side: the same here, so columns line up exactly. */
-  border-inline: 1px solid transparent;
-}
-
+/*
+ * The picker: one card per challenge, with a radio marker, its meta and its state. The list has no
+ * frame of its own — the rows are the cards — so the text never sits against a border, and the
+ * little padding left over is only the room a focus ring needs inside the scroll box.
+ */
 .challenge-list {
   display: grid;
+  gap: var(--space-2);
+  max-height: 26rem;
+  margin-top: var(--space-3);
+  padding: 2px;
+  overflow-y: auto;
 }
 
 .list-empty {
@@ -328,36 +307,63 @@
   text-align: center;
 }
 
+.radio-dot {
+  flex: 0 0 auto;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid var(--border-subtle);
+  border-radius: 50%;
+  background: transparent;
+}
+
 .challenge-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  min-height: 3.5rem;
+  padding: var(--space-3) var(--space-4);
   cursor: pointer;
   color: inherit;
   font: inherit;
   text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  border-bottom-color: var(--border-subtle);
-}
-
-.challenge-option:last-child {
-  border-bottom: 0;
-}
-
-.challenge-option:hover,
-.challenge-option.selected {
-  /* Neutral surface: the row is a list item, not an action painted in the accent colour. */
   background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.challenge-option:hover {
+  background: var(--bg-surface-alt, var(--bg-surface));
 }
 
 .challenge-option.selected {
-  border-color: var(--border-subtle);
-  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
+  /* The state never relies on colour alone: the badge and `aria-selected` say it too. */
+  border-color: var(--accent-primary-fill);
+  box-shadow: inset 0 0 0 1px var(--accent-primary-fill);
+}
+
+.challenge-option.selected .radio-dot {
+  border-color: var(--accent-primary-fill);
+  box-shadow: inset 0 0 0 3px var(--bg-surface);
+  background: var(--accent-primary-fill);
 }
 
 .challenge-option:focus-visible {
   outline: 2px solid var(--accent-primary-fill);
-  outline-offset: -2px;
+  outline-offset: 2px;
+}
+
+.challenge-option-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.challenge-option-meta {
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  color: var(--tpi-text-secondary);
 }
 
 .item-name {
@@ -369,6 +375,12 @@
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-primary);
+}
+
+/* The name of a challenge row reads one step above its meta line, as in the mockup. */
+.picker-item-name {
+  font-size: var(--fs-body);
+  line-height: 1.3;
 }
 
 .item-badge {
@@ -412,7 +424,8 @@
   }
 }
 
-.archived-notice {
+.archived-notice,
+.created-notice {
   display: block;
   margin-bottom: var(--tpi-space-3);
 }
@@ -467,6 +480,44 @@
 .material-source ::ng-deep .tpi-tpl-blurb,
 .material-source ::ng-deep .tpi-tpl-reason {
   margin: 0;
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px dashed var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  text-align: center;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.dropzone.is-dragging {
+  border-color: var(--tpi-primary);
+  background: var(--bg-surface);
+}
+
+.dropzone-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dropzone-icon {
+  color: var(--tpi-text-secondary);
+}
+
+.dropzone-prompt {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .file-picker-content,
@@ -528,194 +579,10 @@
   color: var(--tpi-text-secondary);
 }
 
-.uploaded-resource-copy {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-.uploaded-resource-copy strong {
-  overflow-wrap: anywhere;
-  color: var(--tpi-text);
-}
-
-.html-editor-panel {
-  display: grid;
-  gap: var(--space-4);
-  min-height: 0;
-}
-
-.html-editor-header {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.html-editor-header > [genericButton] {
-  justify-self: start;
-}
-
-.html-editor-card h3 {
-  margin: 0;
-}
-
-.html-editor-header p {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.html-editor-card {
-  display: grid;
-  gap: var(--space-3);
-  min-height: 0;
-}
-
-.html-editor-tab-panel,
-.rich-content-preview {
-  min-width: 0;
-}
-
-.rich-content-preview {
-  min-height: 18rem;
-}
-
-.inline-code-editor {
-  display: block;
-  block-size: min(52dvh, 34rem);
-  min-height: 18rem;
-  overflow: hidden;
-}
-
-.html-editor-loading {
-  display: grid;
-  min-height: 22rem;
-  place-items: center;
-}
-
-.html-editor-meta,
-.html-editor-actions {
+/* The row's actions stay together at the right end, one beside the other. */
+.row-actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.html-editor-meta {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.html-editor-meta .error {
-  color: var(--tpi-danger);
-}
-
-.html-editor-actions > div {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.html-source-title {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-3);
-}
-
-.html-source-title p,
-.html-source-title strong {
-  grid-column: 1;
-  margin: 0;
-}
-
-.html-source-title p {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.html-source-title strong {
-  overflow-wrap: anywhere;
-}
-
-.html-source-title generic-import-button {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-@media (width <= 34rem) {
-  .material-source ::ng-deep .tpi-tpl-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .html-editor-meta,
-  .html-editor-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .html-editor-actions > div {
-    justify-content: flex-end;
-  }
-
-  .html-source-title {
-    grid-template-columns: 1fr;
-  }
-
-  .html-source-title generic-import-button {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .uploaded-resources li {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
-/* The lives policy is a decision of its own: it takes the whole row, never half a column. */
-.lives-field {
-  display: block;
-  min-width: 0;
-}
-
-.lives-field > generic-segmented {
-  display: block;
-  width: 100%;
-}
-
-.lives-field ::ng-deep .tpi-seg {
-  width: 100%;
-}
-
-.lives-field ::ng-deep .tpi-seg button {
-  flex: 1 1 50%;
-  justify-content: center;
-}
-
-/* The type and difficulty filters are menus in the column titles of the list. */
-.column-filter {
-  display: block;
-  min-width: 0;
-  text-transform: none;
-
-  /*
-   * The title is a small kit button with a visible box. What the eye lines up is that box with the
-   * badges of the rows, so both start at the edge of the column (no offset): Tipo and Práctico,
-   * Dificultad and Media. Pulling its text over the text of the badges left the box poking out.
-   */
-  margin-inline-start: 0;
-}
-
-/*
- * Shown on the title while that filter is on, so a filtered list is told at a glance. It sits in
- * the left padding of the button, out of the flow: as one more item of the button it pushed the
- * text to the right and the badges below no longer lined up with it.
- */
-.filter-dot {
-  position: absolute;
-  inset-inline-start: 2px;
-  top: 50%;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--accent-primary-fill);
-  transform: translateY(-50%);
+  gap: 0;
 }

@@ -19,11 +19,13 @@ export class NotificationTriggerService {
 
   /**
    * Reactive query resource for loading the trigger catalog.
-   * Endpoint: GET /api/admin/notification-triggers
+   * Endpoint: GET /api/notifications/admin/notification-triggers
+   * The catalog page shows a failed read in its own callout, so there is no global toast.
    */
-  readonly triggersResource = this.httpService.resource<NotificationTrigger[]>(
-    () => '/admin/notification-triggers',
-  );
+  readonly triggersResource = this.httpService.resource<NotificationTrigger[]>(() => ({
+    url: '/notifications/admin/notification-triggers',
+    context: skipErrorToast(),
+  }));
 
   /**
    * Refreshes the triggers resource from the backend without a full browser reload.
@@ -33,19 +35,21 @@ export class NotificationTriggerService {
   }
 
   /**
-   * Creates a new notification trigger (POST /api/admin/notification-triggers).
+   * Creates a new notification trigger (POST /api/notifications/admin/notification-triggers).
    *
    * @param payload creation payload with mandatory triggerId and modificationReason.
    * @returns Observable emitting the created NotificationTrigger.
    */
   createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
-    return this.httpService.post<NotificationTrigger>('/admin/notification-triggers', payload, {
-      context: skipErrorToast(),
-    });
+    return this.httpService.post<NotificationTrigger>(
+      '/notifications/admin/notification-triggers',
+      payload,
+      { context: skipErrorToast() },
+    );
   }
 
   /**
-   * Updates an existing notification trigger (PATCH /api/admin/notification-triggers/{triggerId}).
+   * Updates an existing notification trigger (PATCH /api/notifications/admin/notification-triggers/{triggerId}).
    *
    * @param triggerId target trigger identifier.
    * @param payload partial update payload with mandatory modificationReason.
@@ -56,7 +60,7 @@ export class NotificationTriggerService {
     payload: UpdateNotificationTriggerRequest,
   ): Observable<NotificationTrigger> {
     return this.httpService.patch<NotificationTrigger>(
-      `/admin/notification-triggers/${triggerId}`,
+      `/notifications/admin/notification-triggers/${triggerId}`,
       payload,
       {
         context: skipErrorToast(),

@@ -136,4 +136,32 @@ describe('CohortGradesTableComponent', () => {
   it('never paginates inside the table: the page owns pagination', () => {
     expect(host.querySelector('generic-pagination')).toBeNull();
   });
+
+  it('displays challenge title and individual score and status when filtered to a single challenge', () => {
+    fixture.componentRef.setInput('columns', [columns[0]]);
+    fixture.componentRef.setInput('singleChallengeFiltered', true);
+    fixture.componentRef.setInput('rows', [
+      {
+        student: { userId: 'u1', fullName: 'Pérez, Ana', studentNumber: '41200', groupIds: [] },
+        finalScore: 75.5,
+        status: 'APPROVED',
+        cells: [{ challengeId: 'c1', score: 75.5, state: 'passed' }],
+        passedChallenges: 1,
+        pendingCorrections: 0,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const headers = Array.from(host.querySelectorAll('th')).map(text);
+    expect(headers).toEqual([
+      expect.stringContaining('Alumno'),
+      expect.stringContaining('Nota actual'),
+      expect.stringContaining('Loops TP'),
+      expect.stringContaining('Estado'),
+    ]);
+
+    const firstRow = host.querySelectorAll('tbody tr')[0];
+    expect(firstRow.querySelector('.challenge-score')?.textContent?.trim()).toBe('75,5');
+    expect(firstRow.querySelector('generic-badge')?.textContent?.trim()).toBe('Aprobado');
+  });
 });

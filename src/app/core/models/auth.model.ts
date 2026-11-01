@@ -16,6 +16,8 @@ export interface SessionClaims {
   est: AccountStatus;
   pwd: boolean;
   onb: boolean;
+  organizationId?: string | null;
+  organizationSlug?: string | null;
   /** A terms version blocks this account right now (never accepted, or past its enforcementDate). */
   termsReacceptanceRequired: boolean;
   /** A newer terms version exists that this account hasn't accepted or dismissed yet. */
@@ -29,6 +31,7 @@ export interface SessionClaims {
 export interface LoginRequest {
   email: string;
   password: string;
+  organizationSlug?: string;
   /** Step-up flows set it so a trusted-device cookie never skips the second factor. */
   forceChallenge?: boolean;
 }
@@ -43,6 +46,8 @@ export interface LoginChallengeResponse {
   maskedEmail: string | null;
   channel: 'INSTITUTIONAL' | 'SECONDARY' | null;
   alternateAvailable: boolean;
+  organizationId?: string | null;
+  organizationSlug?: string | null;
   /** Absent in answers from a backend that predates TOTP, which means e-mail. */
   secondFactor?: SecondFactorMethod;
   /** True when the administrator allows remembering the device after the code. Absent means off. */
@@ -52,6 +57,7 @@ export interface LoginChallengeResponse {
 export interface AlternateCodeRequest {
   challengeId: string;
   channel: 'INSTITUTIONAL' | 'SECONDARY';
+  organizationSlug?: string;
 }
 
 export interface AlternateCodeResponse {
@@ -68,6 +74,7 @@ export interface SecondaryResetResponse {
 export interface Verify2faRequest {
   challengeId: string;
   code: string;
+  organizationSlug?: string;
   /** Asks the server to trust this browser so the next login skips the second factor. */
   rememberDevice?: boolean;
 }
@@ -78,6 +85,8 @@ export interface Verify2faRequest {
  */
 export interface SessionResponse {
   expiresIn: number;
+  organizationId?: string | null;
+  organizationSlug?: string | null;
   /**
    * Login: true when a trusted-device cookie skipped the second factor.
    * Code verification: true only when the device was actually remembered.
@@ -121,19 +130,23 @@ export interface GestorRegistrationRequest {
 
 export interface ActivateAccountRequest {
   token: string;
+  organizationSlug?: string;
 }
 
 export interface ResendActivationRequest {
   email: string;
+  organizationSlug?: string;
 }
 
 export interface PasswordResetRequest {
   email: string;
+  organizationSlug?: string;
 }
 
 export interface PasswordResetConfirmRequest {
   token: string;
   newPassword: string;
+  organizationSlug?: string;
 }
 
 export interface PasswordChangeRequest {
@@ -217,6 +230,8 @@ export interface MeResponse {
   legajo?: string;
   email: string;
   role: Role;
+  organizationId?: string | null;
+  organizationSlug?: string | null;
   accountStatus: AccountStatus;
   mustChangePassword: boolean;
   firstLogin: boolean;
@@ -240,7 +255,7 @@ export interface MeResponse {
   createdAt?: string;
   /** This account's own accepted version/date, null/absent when it never accepted one. */
   termsAcceptedAt?: string;
-  termsVersion?: string;
+  termsVersion?: string | null;
   /** versionCode of the platform's currently ACTIVE terms version. */
   currentTermsVersion?: string;
   /** `enforcementDate` of `currentTermsVersion`, or null if it never blocks. */

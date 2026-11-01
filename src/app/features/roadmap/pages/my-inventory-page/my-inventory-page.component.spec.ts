@@ -3,18 +3,23 @@ import { DebugElement, type ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, defer, Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import type {
   BackendAccountState,
   BackendEquipSelection,
+  BackendEquipSelectionItem,
   BackendInventory,
   BackendInventoryItem,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+
+/** What Accounting answers as equipped now: these units, each in a row. */
+const saved = (ids: readonly string[]): BackendEquipSelectionItem[] =>
+  ids.map(itemInstanceId => ({ itemInstanceId, row: 'PRACTICAL' }));
 import { MyInventoryPageComponent } from './my-inventory-page.component';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import { InventoryApiError } from '../../data-access/inventory/inventory-error';
@@ -101,7 +106,7 @@ describe('MyInventoryPageComponent', () => {
   let accountAnswer: Observable<BackendAccountState>;
   let accountCourseIds: string[];
   let saveAnswer: Observable<BackendEquipSelection>;
-  let saves: { courseId: string; itemInstanceIds: string[] }[];
+  let saves: { courseId: string; itemInstanceIds: string[]; items: BackendEquipSelectionItem[] }[];
   let freshAnswer: Observable<BackendInventory>;
   let freshReads: string[];
 
@@ -111,7 +116,7 @@ describe('MyInventoryPageComponent', () => {
     sessionRole = 'student';
     accountAnswer = of(account());
     accountCourseIds = [];
-    saveAnswer = of({ equipped: [], unequipped: [], rejected: [] });
+    saveAnswer = of({ equipped: [], items: saved([]), unequipped: [], rejected: [] });
     saves = [];
     freshAnswer = of({ items: backendItems(view()) });
     freshReads = [];
@@ -142,9 +147,13 @@ describe('MyInventoryPageComponent', () => {
             },
             replaceMyEquipment: (
               courseId: string,
-              itemInstanceIds: readonly string[],
+              items: readonly BackendEquipSelectionItem[],
             ): Observable<BackendEquipSelection> => {
-              saves.push({ courseId, itemInstanceIds: [...itemInstanceIds] });
+              saves.push({
+                courseId,
+                itemInstanceIds: items.map(item => item.itemInstanceId),
+                items: [...items],
+              });
               return saveAnswer;
             },
           },
@@ -181,6 +190,71 @@ describe('MyInventoryPageComponent', () => {
     return fixture;
   }
 
+  it('returns the student to the archipelago of the inventory course', async () => {
+    const fixture = await render();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+    ).toBe(`/roadmap/play/${ROUTED_COURSE_ID}`);
+  });
+
+  it('preserves roadmap/group selection on return and ignores arbitrary destinations', async () => {
+    const fixture = await render();
+    queryParams.next(
+      convertToParamMap({
+        course: ROUTED_COURSE_ID,
+        roadmap: 'r-2',
+        group: 'g-2',
+        returnTo: 'https://outside.invalid',
+      }),
+    );
+    await settle(fixture);
+    const href = (fixture.nativeElement as HTMLElement)
+      .querySelector('.bar a')!
+      .getAttribute('href')!;
+    expect(href).toBe(`/roadmap/play/${ROUTED_COURSE_ID}?roadmap=r-2&group=g-2`);
+    expect(href).not.toContain('outside.invalid');
+  });
+
+  it('updates the return course when the same inventory page changes course', async () => {
+    const fixture = await render();
+    queryParams.next(convertToParamMap({ course: 'cohort-next' }));
+    await settle(fixture);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+    ).toBe('/roadmap/play/cohort-next');
+  });
+
+  it('returns to the same organization without losing roadmap or group selection', async () => {
+    const url = vi
+      .spyOn(TestBed.inject(Router), 'url', 'get')
+      .mockReturnValue('/o/tup/roadmap/student/inventory');
+    try {
+      const fixture = await render();
+      queryParams.next(
+        convertToParamMap({ course: ROUTED_COURSE_ID, roadmap: 'r-2', group: 'g-2' }),
+      );
+      await settle(fixture);
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+      ).toBe(`/o/tup/roadmap/play/${ROUTED_COURSE_ID}?roadmap=r-2&group=g-2`);
+    } finally {
+      url.mockRestore();
+    }
+  });
+
+  it.each(['no-course', 'not-student'] as const)(
+    'returns %s sessions to course selection',
+    async state => {
+      if (state === 'no-course') routeCourseId = null;
+      else sessionRole = 'teacher';
+      const fixture = await render();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+      ).toBe('/courses');
+    },
+  );
+
   function text(fixture: ComponentFixture<MyInventoryPageComponent>): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
@@ -200,6 +274,15 @@ describe('MyInventoryPageComponent', () => {
     await render();
     expect(port.reads).toBe(1);
     expect(port.lastCourseId).toBe(ROUTED_COURSE_ID);
+  });
+
+  it('uses the menu course instead of the current route without navigating', async () => {
+    queryParams.next(convertToParamMap({ course: ROUTED_COURSE_ID }));
+    const fixture = TestBed.createComponent(MyInventoryPageComponent);
+    fixture.componentRef.setInput('embeddedCourseId', OTHER_COURSE_ID);
+    await settle(fixture);
+    expect(port.lastCourseId).toBe(OTHER_COURSE_ID);
+    expect(accountCourseIds).toContain(OTHER_COURSE_ID);
   });
 
   it('gives the HUD the maximum lives that Accounting reports for the routed course', async () => {
@@ -381,7 +464,12 @@ describe('MyInventoryPageComponent', () => {
     const HINT = INVENTORY_SEED_IDS.hint;
 
     it('saves the whole selection through Accounting for the routed course', async () => {
-      saveAnswer = of({ equipped: [LIFE, HINT], unequipped: [], rejected: [] });
+      saveAnswer = of({
+        equipped: [LIFE, HINT],
+        items: saved([LIFE, HINT]),
+        unequipped: [],
+        rejected: [],
+      });
       const fixture = await render();
       await pickFirstAndEquip(fixture);
       expect(saves).toHaveLength(1);
@@ -390,7 +478,12 @@ describe('MyInventoryPageComponent', () => {
     });
 
     it('shows what Accounting says is equipped, without reading the inventory again', async () => {
-      saveAnswer = of({ equipped: [LIFE, HINT], unequipped: [], rejected: [] });
+      saveAnswer = of({
+        equipped: [LIFE, HINT],
+        items: saved([LIFE, HINT]),
+        unequipped: [],
+        rejected: [],
+      });
       const fixture = await render();
       await pickFirstAndEquip(fixture);
       expect(text(fixture)).toContain('Tu equipo · 2');
@@ -405,6 +498,7 @@ describe('MyInventoryPageComponent', () => {
     it('says which units Accounting did not equip and keeps what it did', async () => {
       saveAnswer = of({
         equipped: [HINT],
+        items: saved([HINT]),
         unequipped: [],
         rejected: [
           {
@@ -453,7 +547,12 @@ describe('MyInventoryPageComponent', () => {
 
     it('keeps what was equipped from somewhere else while the screen was open', async () => {
       freshAnswer = of({ items: [...backendItems(view()), equippedElsewhere('other-tab')] });
-      saveAnswer = of({ equipped: [LIFE, HINT, 'other-tab'], unequipped: [], rejected: [] });
+      saveAnswer = of({
+        equipped: [LIFE, HINT, 'other-tab'],
+        items: saved([LIFE, HINT, 'other-tab']),
+        unequipped: [],
+        rejected: [],
+      });
       const fixture = await render();
       await pickFirstAndEquip(fixture);
       expect([...saves[0].itemInstanceIds].sort()).toEqual([HINT, LIFE, 'other-tab'].sort());
@@ -465,7 +564,7 @@ describe('MyInventoryPageComponent', () => {
           item.itemInstanceId === LIFE ? { ...item, status: 'RESERVED' as const } : item,
         ),
       });
-      saveAnswer = of({ equipped: [HINT], unequipped: [], rejected: [] });
+      saveAnswer = of({ equipped: [HINT], items: saved([HINT]), unequipped: [], rejected: [] });
       const fixture = await render();
       await pickFirstAndEquip(fixture);
       expect(saves[0].itemInstanceIds).toEqual([HINT]);
@@ -484,7 +583,7 @@ describe('MyInventoryPageComponent', () => {
       await settle(fixture);
       const before = (hudOf(fixture).componentInstance as InventoryHudComponent).view();
 
-      late.next({ equipped: [], unequipped: [], rejected: [] });
+      late.next({ equipped: [], items: [], unequipped: [], rejected: [] });
       late.complete();
       await settle(fixture);
 

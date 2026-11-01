@@ -11,8 +11,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 
 import { firstValueFrom } from 'rxjs';
 
-import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
-import { AccentService } from './core/accent/accent.service';
+import { AccentService, AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 import { VisionService } from './core/a11y/vision.service';
 import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 import { FaviconService } from './core/services/favicon.service';
@@ -20,12 +19,17 @@ import { FaviconService } from './core/services/favicon.service';
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
+import { authOrganizationInterceptor } from './core/interceptors/auth-organization.interceptor';
+import { sessionNamespaceInterceptor } from './core/interceptors/session-namespace.interceptor';
+import { organizationScopeInterceptor } from './core/interceptors/organization-scope.interceptor';
+import { capabilitiesRefreshInterceptor } from './core/interceptors/capabilities-refresh.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { acceptLanguageInterceptor } from './core/interceptors/accept-language.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { LocalizedTitleStrategy } from './core/i18n/localized-title.strategy';
 import { provideI18n } from './core/i18n';
+import { provideSystemLanguage } from './core/config/system-settings';
 
 import { adminErrorInterceptor } from './features/admin';
 
@@ -42,12 +46,17 @@ export const appConfig: ApplicationConfig = {
         adminErrorInterceptor,
         loggingInterceptor,
         authInterceptor,
+        authOrganizationInterceptor,
+        sessionNamespaceInterceptor,
+        organizationScopeInterceptor,
+        capabilitiesRefreshInterceptor,
         caseConverterInterceptor,
         acceptLanguageInterceptor,
       ]),
     ),
     provideAnimationsAsync(),
     provideI18n(),
+    provideSystemLanguage(),
     { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSessionOnBoot())),

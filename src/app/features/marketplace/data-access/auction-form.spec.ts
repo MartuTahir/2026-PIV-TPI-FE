@@ -213,6 +213,31 @@ describe('auction-form', () => {
     });
   });
 
+  it('rejects mechanics and coin amounts above the caps of the form', () => {
+    const boost: AuctionFormValue = { ...shield, itemType: 'BOOST_XP', boostMode: 'TTL' };
+    expect(auctionFormErrors({ ...shield, charges: '99' }, 1)).toEqual({});
+    expect(auctionFormErrors({ ...shield, charges: '100' }, 1)).toEqual({ charges: 'charges' });
+    expect(auctionFormErrors({ ...boost, multiplier: '10' }, 1)).toEqual({});
+    expect(auctionFormErrors({ ...boost, multiplier: '10,01' }, 1)).toEqual({
+      multiplier: 'multiplier',
+    });
+    expect(auctionFormErrors({ ...boost, multiplier: '1,555' }, 1)).toEqual({
+      multiplier: 'multiplier',
+    });
+    expect(auctionFormErrors({ ...boost, boostDuration: '20161' }, 1)).toEqual({
+      boostDuration: 'boostDuration',
+    });
+    expect(auctionFormErrors({ ...boost, boostMode: 'PER_EXAM', attempts: '100' }, 1)).toEqual({
+      attempts: 'attempts',
+    });
+    expect(auctionFormErrors({ ...shield, base: '999999', increment: '999999' }, 2)).toEqual({});
+    expect(auctionFormErrors({ ...shield, base: '1000000' }, 2)).toEqual({ base: 'base' });
+    expect(auctionFormErrors({ ...shield, base: '10.5' }, 2)).toEqual({ base: 'base' });
+    expect(auctionFormErrors({ ...shield, increment: '1000000' }, 2)).toEqual({
+      increment: 'increment',
+    });
+  });
+
   it('writes the minimum opening in local time, not in UTC', () => {
     // 23:30 local on the 22nd is already the 23rd in UTC for any zone west of it; the field must
     // keep the local wall clock.

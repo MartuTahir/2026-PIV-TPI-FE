@@ -18,7 +18,6 @@ import {
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import {
   isNotificationStreamEvent,
-  type ExecuteActionResponse,
   type NotificationCategoriesResponse,
   type NotificationCategorySummary,
   type NotificationStreamEvent,
@@ -50,6 +49,9 @@ const NOTIFICATIONS_STREAM = '/api/notifications/stream';
 
 /** Notice types of the terms of service: `TERMS_VERSION_SCHEDULED`, `..._SCHEDULE_CANCELLED`, ... */
 const TERMS_NOTICE_PREFIX = 'TERMS_VERSION_';
+
+/** Notice type the back sends to the requester when a person declines their message request. */
+const REQUEST_DECLINED_NOTICE = 'CHAT_MESSAGE_REQUEST_DECLINED';
 const NOTIFICATIONS_CHANNEL = 'notifications_channel';
 /** Translation key of the history load error; components render it with the `t` pipe. */
 const LOAD_ERROR_KEY = 'notifications.errors.load';
@@ -108,6 +110,7 @@ export class NotificationsService {
 
   private readonly unreadCountState = signal(0);
   private readonly termsNoticesState = signal(0);
+  private readonly requestDeclinedNoticesState = signal(0);
   private readonly streamOpensState = signal(0);
   private readonly isPanelOpenState = signal(false);
   private readonly categoriesState = signal<NotificationCategorySummary[]>([]);
@@ -123,6 +126,11 @@ export class NotificationsService {
    * or enforced). The terms dots read it to look again right away instead of waiting for a timer.
    */
   readonly termsNotices = this.termsNoticesState.asReadonly();
+  /**
+   * Counts the notices that tell the person a message request they sent was declined. The chat reads
+   * it to look at its sent requests again right away, instead of showing "Pendiente" until it opens.
+   */
+  readonly requestDeclinedNotices = this.requestDeclinedNoticesState.asReadonly();
   /** Counts the times the live stream connected, the first one and every reconnection. */
   readonly streamOpens = this.streamOpensState.asReadonly();
   readonly notifications = this.bellFeed.items;
@@ -184,11 +192,12 @@ export class NotificationsService {
    */
   createFeed(): NotificationFeed {
     const feed = new NotificationFeed({
+      // The bell and the history page show the feed's own load error, so no global toast.
       load: (page, size, filters): Observable<UserNotificationsPage> =>
-        this.http.get<UserNotificationsPage>(
-          NOTIFICATIONS_API,
-          this.requestOptions({ page, size, ...toFilterParams(filters) }),
-        ),
+        this.http.get<UserNotificationsPage>(NOTIFICATIONS_API, {
+          ...this.quietOptions,
+          params: { page, size, ...toFilterParams(filters) },
+        }),
       hides: (notification): boolean => this.isBlockedChatNotification(notification),
       loadErrorMessage: LOAD_ERROR_KEY,
     });
@@ -273,17 +282,6 @@ export class NotificationsService {
         this.reportFailure(error, 'notifications.errors.markAllRead');
       },
     });
-  }
-
-  /**
-   * Executes a direct action on an actionable notification.
-   */
-  executeAction(notificationId: string): Observable<ExecuteActionResponse> {
-    return this.http.post<ExecuteActionResponse>(
-      `${NOTIFICATIONS_API}/${encodeURIComponent(notificationId)}/execute-action`,
-      {},
-      this.requestOptions(),
-    );
   }
 
   /**
@@ -457,6 +455,9 @@ export class NotificationsService {
     if (notification.notificationType?.startsWith(TERMS_NOTICE_PREFIX)) {
       this.termsNoticesState.update(count => count + 1);
     }
+    if (notification.notificationType === REQUEST_DECLINED_NOTICE) {
+      this.requestDeclinedNoticesState.update(count => count + 1);
+    }
     if (!this.mute.isMuted(notification.category)) {
       const soundKind = resolveSoundKindFromCategory(
         notification.category,
@@ -521,10 +522,6 @@ export class NotificationsService {
       return;
     }
     this.toast.warning(error instanceof ApiError ? error.message : this.i18n.t(key));
-  }
-
-  private requestOptions(params?: RequestOptions['params']): RequestOptions {
-    return params ? { params } : {};
   }
 
   private isBroadcastMessage(value: unknown): value is NotificationBroadcastMessage {

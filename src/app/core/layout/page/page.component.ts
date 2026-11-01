@@ -43,9 +43,13 @@ let nextInstanceId = 0;
         }
         <div class="title-row">
           <div class="titles">
-            <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="1">
-              {{ title() }}
-            </generic-title>
+            <!-- titleAside: something about the title itself, such as its help, right after it. -->
+            <div class="title-line">
+              <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="titleLevel()">
+                {{ title() }}
+              </generic-title>
+              <ng-content select="[titleAside]" />
+            </div>
             @if (subtitle()) {
               <generic-subtitle>{{ subtitle() }}</generic-subtitle>
             }
@@ -63,9 +67,14 @@ export class PageComponent {
   private readonly breadcrumb = inject(BreadcrumbService);
   private readonly i18n = inject(I18nPort);
 
-  /** The `h1`, already translated. */
+  /** The title (an `h1` unless `titleLevel` says otherwise), already translated. */
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
+  /**
+   * Heading level of the title. 1 for a screen of its own; 2 for a screen drawn inside a layout
+   * that already owns the `h1` (the course header around the community tabs).
+   */
+  readonly titleLevel = input<1 | 2>(1);
   /** Moves the focus to the title when the screen opens, so keyboard and screen reader users land on it. */
   readonly focusTitle = input(false, { transform: booleanAttribute });
   /** Where back goes when the parent crumb is not enough; leave out to use the parent crumb. */

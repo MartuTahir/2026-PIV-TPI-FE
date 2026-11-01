@@ -21,7 +21,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { AuditFilters } from '../../data-access/admin-audit.models';
-import { todayIsoDate } from '../../../../utils/date-range.util';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
 
 /** i18n prefix of the filter texts. */
@@ -90,6 +90,8 @@ export class AdminAuditFiltersComponent {
   readonly filtersApplied = output<AuditFilters>();
 
   readonly groupedCategories = GROUPED_EVENT_CATEGORIES;
+  /** The theme select offers a real choice only when there is more than one theme. */
+  readonly showsEntity = GROUPED_EVENT_CATEGORIES.length > 1;
   readonly entity = signal('all');
 
   readonly entityOptions = computed<GenericSelectOption[]>(() => {
@@ -111,12 +113,6 @@ export class AdminAuditFiltersComponent {
   readonly today = signal(todayIsoDate());
 
   readonly isEventMenuOpen = signal(false);
-
-  /**
-   * Counts the presses of {@link refresh}: the relative periods ("Últimas 24 horas", "Últimos 7
-   * días") are counted up to the moment of the last change, so asking again needs a change.
-   */
-  private readonly refreshes = signal(0);
 
   readonly isCustomPeriod = computed(() => this.period() === 'custom');
 
@@ -146,19 +142,11 @@ export class AdminAuditFiltersComponent {
 
   // Plain string comparison is enough: the values are zero-padded `yyyy-MM-dd` in local time.
   /** i18n key of the range error, or '' when the range is valid. */
-  readonly rangeError = computed(() => {
-    if (this.period() !== 'custom') {
-      return '';
-    }
-    const today = this.today();
-    if (this.customFrom() > today || this.customTo() > today) {
-      return FUTURE_DATE_KEY;
-    }
-    if (this.customFrom() && this.customTo() && this.customFrom() > this.customTo()) {
-      return INVERTED_RANGE_KEY;
-    }
-    return '';
-  });
+  readonly rangeError = computed(() =>
+    this.period() === 'custom'
+      ? customRangeError(this.customFrom(), this.customTo(), this.today())
+      : '',
+  );
 
   /** Refreshes the today cap, so a screen left open past midnight keeps working. */
   refreshToday(): void {
@@ -230,27 +218,31 @@ export class AdminAuditFiltersComponent {
     if (value !== 'custom') {
       this.customFrom.set('');
       this.customTo.set('');
+      return;
     }
+    // The range starts as the last week, so the date fields open filled in and already valid.
+    const week = lastWeekRange();
+    this.refreshToday();
+    this.customFrom.update(from => from || week.from);
+    this.customTo.update(to => to || week.to);
   }
 
   /**
    * The filters the bar describes, as they travel to the page, or null while the custom range is
-   * invalid. A text with "@" or starting with "usr" is an account; any other text, a resource. A
-   * theme with no event chosen asks for every event of that theme.
+   * invalid. The text is always the exact key of a parameter: the backend matches the resource by
+   * its exact key and the actor only by account id, so a name or an email typed as the actor
+   * never matched anything. A theme with no event chosen asks for every event of that theme.
    */
   readonly currentFilters = computed<AuditFilters | null>(() => {
     if (this.rangeError() !== '') {
       return null;
     }
-    const rawSearch = this.search().trim();
-    const isActor = rawSearch.includes('@') || rawSearch.toLowerCase().startsWith('usr');
-    // Read so that refresh() recomputes the bounds; any other change recomputes them too.
-    this.refreshes();
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
     const entity = this.entity() === 'all' ? '' : this.entity();
     return {
-      resource: isActor ? '' : rawSearch,
-      actorId: isActor ? rawSearch : '',
+      resource: '',
+      q: this.search().trim(),
+      actorId: '',
       eventType: this.eventTypesFor(entity),
       entity,
       from,
@@ -270,10 +262,12 @@ export class AdminAuditFiltersComponent {
     if (filters === null || sameFilters(filters, this.lastEmitted)) {
       return;
     }
+    const typed = (value: AuditFilters): string =>
+      `${value.q ?? ''}${value.resource}${value.actorId}`;
     const typing =
       this.lastEmitted !== null &&
-      filters.resource + filters.actorId !== '' &&
-      filters.resource + filters.actorId !== this.lastEmitted.resource + this.lastEmitted.actorId;
+      typed(filters) !== '' &&
+      typed(filters) !== typed(this.lastEmitted);
     if (!typing) {
       untracked(() => this.emit(filters));
       return;
@@ -281,19 +275,6 @@ export class AdminAuditFiltersComponent {
     const timer = setTimeout(() => this.emit(filters), SEARCH_DEBOUNCE_MS);
     onCleanup(() => clearTimeout(timer));
   });
-
-  /**
-   * Asks again for the filters on screen, with a relative period counted up to now: without
-   * "Aplicar" it is the only way to see the events that arrived since the last query. It applies
-   * at once, even a pending search, and sends nothing while the custom range is invalid.
-   */
-  refresh(): void {
-    this.refreshes.update(count => count + 1);
-    const filters = this.currentFilters();
-    if (filters !== null) {
-      this.emit(filters);
-    }
-  }
 
   /** Goes back to the start: no text, no theme, no events and the last 7 days. */
   clear(): void {
@@ -331,12 +312,40 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
   return (
     b !== null &&
     a.resource === b.resource &&
+    (a.q ?? '') === (b.q ?? '') &&
     a.actorId === b.actorId &&
     a.eventType === b.eventType &&
     a.entity === b.entity &&
     a.from === b.from &&
     a.to === b.to
   );
+}
+
+/**
+ * i18n key of what is wrong with a custom date range, or '' when it is valid: a day in the future
+ * (the history has nothing there yet) or a "from" after the "to". Both tabs share it.
+ *
+ * @param from first day, `yyyy-MM-dd` in local time, or ''
+ * @param to last day, `yyyy-MM-dd` in local time, or ''
+ * @param today local today, `yyyy-MM-dd`
+ */
+export function customRangeError(from: string, to: string, today: string): string {
+  // Plain string comparison is enough: the values are zero-padded `yyyy-MM-dd` in local time.
+  if (from > today || to > today) {
+    return FUTURE_DATE_KEY;
+  }
+  return from && to && from > to ? INVERTED_RANGE_KEY : '';
+}
+
+/**
+ * The custom range a bar opens with: the last week, from the day `calculatePeriodBounds('7d')`
+ * starts on up to today. Both tabs share it.
+ *
+ * @param today the day the range ends on; defaults to the current one
+ * @returns both days, `yyyy-MM-dd` in local time
+ */
+export function lastWeekRange(today: Date = new Date()): { from: string; to: string } {
+  return { from: weekAgoIsoDate(today), to: todayIsoDate(today) };
 }
 
 /**
@@ -358,28 +367,23 @@ export function calculatePeriodBounds(
     return { from: '', to: '' };
   }
 
-  const toDate = new Date(now);
   const fromDate = new Date(now);
 
   if (period === 'today') {
     fromDate.setHours(0, 0, 0, 0);
-    toDate.setHours(23, 59, 59, 999);
   } else if (period === '24h') {
     fromDate.setTime(now.getTime() - 24 * 60 * 60 * 1000);
   } else if (period === '7d') {
     fromDate.setDate(fromDate.getDate() - 7);
     fromDate.setHours(0, 0, 0, 0);
-    toDate.setHours(23, 59, 59, 999);
   } else if (period === '30d') {
     fromDate.setDate(fromDate.getDate() - 30);
     fromDate.setHours(0, 0, 0, 0);
-    toDate.setHours(23, 59, 59, 999);
   }
 
-  return {
-    from: formatLocalDatetime(fromDate),
-    to: formatLocalDatetime(toDate),
-  };
+  // A relative period reaches the present, so it has no upper bound: the automatic refresh of
+  // the screen then brings the events that arrived after the filters were applied.
+  return { from: formatLocalDatetime(fromDate), to: '' };
 }
 
 function formatLocalDatetime(date: Date): string {

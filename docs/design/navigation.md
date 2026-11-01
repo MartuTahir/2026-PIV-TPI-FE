@@ -22,6 +22,8 @@ Classify every back link before adding or keeping it:
 
 Every screen starts with `<app-page>` (`core/layout/page/`): the back link, the `h1`, optional subtitle and actions in one header that stays in view under the top bar while the page scrolls (WCAG 1.4.10: sticky only when viewport height > 40rem).
 
+Exception: a screen drawn inside the course layout (the community under `/courses/:id/community/...`) does not own the `h1`: the course header does. Its `<app-page>` takes `[titleLevel]="2"`, so the page title is an `h2` and the screen has exactly one `h1`. Any other screen keeps the default `h1`.
+
 The back link is **automatic**: with no `backLink` input it goes to the parent crumb (`BreadcrumbService.parent()`), naming its destination (`‹ Funcionalidades`). Its accessible name is `Volver a {name}` (`common.actions.backTo`). A section home (no parent crumb) shows no back link.
 
 ```html
@@ -40,6 +42,8 @@ The back link is **automatic**: with no `backLink` input it goes to the parent c
   <!-- page content -->
 </app-page>
 ```
+
+A help button (`app-help-hint`) that explains the screen goes beside the title: mark it `titleAside` inside `<app-page>`.
 
 Pass `backLink` (+ `backQueryParams`) only when the way back needs state the crumb drops (class S: a tab, filters, origin). The destination name still comes from the parent crumb, so `backLabel` is only needed when the destination is not the parent.
 

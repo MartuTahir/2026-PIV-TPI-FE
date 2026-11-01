@@ -801,6 +801,8 @@ describe('roadmap-mapper', () => {
       expect(toNodeBlockReason(undefined)).toBeUndefined();
       expect(toNodeBlockReason(null)).toBeUndefined();
       expect(toNodeBlockReason('no_lives')).toBe('no_lives');
+      // The recovery challenge is refused while the student still has lives.
+      expect(toNodeBlockReason('lives_available')).toBe('lives_available');
       // HT-31 T-31.1: a source that does not answer is a reason of its own, not `unknown`.
       expect(toNodeBlockReason('origin_unavailable')).toBe('origin_unavailable');
       // HT-32 T-32.1: the Motor archived the challenge; also its own reason.
@@ -1139,6 +1141,19 @@ describe('unit rules with a minimum XP (HU-58)', () => {
 
     expect(section.rule).toEqual({ op: 'AND', operands: [], minXp: 300 });
     expect(section.prerequisiteSectionIds).toBeUndefined();
+  });
+
+  it('retains typed node leaves in a flat section rule after reload', () => {
+    const rule = {
+      op: 'OR' as const,
+      operands: [
+        { elementId: 'n-1', elementType: 'NODE' as const },
+        { elementId: 's-1', elementType: 'SECTION' as const },
+      ],
+    };
+    const section = backendSectionToSection({ ...unit, rule });
+    expect(section.rule).toEqual(rule);
+    expect(section.prerequisiteSectionIds).toEqual(['s-1']);
   });
 
   it('keeps a flat rule as mode + units only, without a tree', () => {

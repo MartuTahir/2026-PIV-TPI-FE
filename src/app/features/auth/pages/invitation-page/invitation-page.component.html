@@ -1,8 +1,16 @@
-<app-auth-shell [title]="'invitation.page.title' | t">
+@if (showSteps()) {
+  <app-auth-steps flow="student" current="invitation" />
+}
+<app-auth-card-head
+  titleId="invitation-title"
+  [title]="(status() === 'error' ? 'invitation.page.errorTitle' : 'invitation.page.title') | t"
+/>
+
+<div class="step">
   @switch (status()) {
     @case ('ready') {
       <div class="notice">
-        <div class="notice-icon">🎓</div>
+        <generic-icon class="notice-icon" name="book" [size]="36" />
         @if (peek(); as invitation) {
           <p>
             <strong>{{ invitation.courseName }}</strong>
@@ -45,17 +53,16 @@
       </generic-button>
     }
     @case ('error') {
-      <div class="notice">
-        <div class="notice-icon">⚠️</div>
-        <p role="alert" class="notice-error">{{ errorMessage() }}</p>
-      </div>
-      <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
-        {{ 'invitation.page.goToLogin' | t }}
-      </generic-button>
+      <!-- The h1 of the card already names the error, so the state only adds the reason. -->
+      <app-error-state appearance="plain" [description]="errorMessage() ?? ''">
+        <a stateAction genericButton variant="primary" size="lg" [routerLink]="loginUrl">
+          {{ 'invitation.page.goToLogin' | t }}
+        </a>
+      </app-error-state>
     }
     @default {
       <div class="notice">
-        <div class="notice-icon">📨</div>
+        <generic-icon class="notice-icon" name="inbox" [size]="36" />
         <p>
           {{ 'invitation.page.intro' | t }}
         </p>
@@ -71,7 +78,7 @@
       </generic-button>
     }
   }
-</app-auth-shell>
+</div>
 
 <generic-confirm-modal
   [(open)]="logoutConfirmOpen"

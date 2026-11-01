@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard } from '../../core/auth/auth.guard';
+import { authGuard, guestGuard, rootAuthNamespaceGuard } from '../../core/auth/auth.guard';
+import { organizationBrandResolver } from '../../core/organization/organization-context.guard';
 
 /**
  * Routes for the Auth feature — the single place where auth screens are
@@ -22,7 +23,7 @@ export const AUTH_ROUTES: Routes = [
     children: [
       {
         path: 'login',
-        canActivate: [guestGuard],
+        canActivate: [rootAuthNamespaceGuard, guestGuard],
         loadComponent: () =>
           import('./pages/login-page/login-page.component').then(m => m.LoginPageComponent),
       },
@@ -30,35 +31,79 @@ export const AUTH_ROUTES: Routes = [
         // guestGuard only checks for a session. Being mid-login is enforced by the
         // page itself, which sends people back to /login without a pending challenge.
         path: 'verify-code',
-        canActivate: [guestGuard],
+        canActivate: [rootAuthNamespaceGuard, guestGuard],
         loadComponent: () =>
           import('./pages/verify-2fa-page/verify-2fa-page.component').then(
             m => m.Verify2faPageComponent,
           ),
       },
       {
-        // No guard: an unusable public reset link must still offer recovery when a session is open.
+        // No session guard: an unusable public reset link must still offer recovery when a
+        // session is open.
         path: 'forgot-password',
+        canActivate: [rootAuthNamespaceGuard],
         loadComponent: () =>
           import('./pages/forgot-password-page/forgot-password-page.component').then(
             m => m.ForgotPasswordPageComponent,
           ),
       },
+      // ── Invitation flows: public email links, deliberately NO guard ──
+      {
+        // `/staff-invitation#token=`. No guestGuard: a session must not drop the fragment
+        // before the page reads it.
+        path: 'staff-invitation',
+        data: { authWide: true },
+        loadComponent: () =>
+          import('./pages/staff-invitation-page/staff-invitation.component').then(
+            m => m.StaffInvitationComponent,
+          ),
+      },
+      {
+        // Invitation magic link: `{FRONT_URL}/invitation#token=...`. The token
+        // travels in the FRAGMENT, so nginx, the gateway and access logs never see
+        // it; the page wipes it with history.replaceState as soon as it reads it.
+        // Like `activate` and `reset` it has no guard: a session in the browser
+        // (own or someone else's on a shared machine) would build a redirect URL
+        // without the fragment and the token would never reach the page.
+        path: 'invitation',
+        data: { authWide: true },
+        loadComponent: () =>
+          import('./pages/invitation-page/invitation-page.component').then(
+            m => m.InvitationPageComponent,
+          ),
+      },
+      {
+        // Steps of the same magic link. They also have no guard, and each one
+        // sends the visitor back to /invitation when the in-memory flow state is
+        // empty (a reload on a step page loses the token by design).
+        path: 'invitation/register',
+        data: { authWide: true },
+        loadComponent: () =>
+          import('./pages/invitation-register-page/invitation-register-page.component').then(
+            m => m.InvitationRegisterPageComponent,
+          ),
+      },
+      {
+        path: 'invitation/verify',
+        data: { authWide: true },
+        loadComponent: () =>
+          import('./pages/invitation-verify-page/invitation-verify-page.component').then(
+            m => m.InvitationVerifyPageComponent,
+          ),
+      },
+      {
+        path: 'invitation/redeem',
+        data: { authWide: true },
+        loadComponent: () =>
+          import('./pages/invitation-redeem-page/invitation-redeem-page.component').then(
+            m => m.InvitationRedeemPageComponent,
+          ),
+      },
     ],
   },
   {
-    // Public email link (`/staff-invitation#token=`). No guestGuard: a session
-    // must not drop the fragment before the page reads it. It draws its own `AuthShell`, the
-    // frame the student invitation uses, so both registrations look alike.
-    path: 'staff-invitation',
-    loadComponent: () =>
-      import('./pages/staff-invitation-page/staff-invitation.component').then(
-        m => m.StaffInvitationComponent,
-      ),
-  },
-  {
     path: 'resend-activation',
-    canActivate: [guestGuard],
+    canActivate: [rootAuthNamespaceGuard, guestGuard],
     loadComponent: () =>
       import('./pages/resend-activation-page/resend-activation-page.component').then(
         m => m.ResendActivationPageComponent,
@@ -88,43 +133,6 @@ export const AUTH_ROUTES: Routes = [
       ),
   },
   {
-    // Invitation magic link: `{FRONT_URL}/invitation#token=...`. The token
-    // travels in the FRAGMENT, so nginx, the gateway and access logs never see
-    // it; the page wipes it with history.replaceState as soon as it reads it.
-    // Like `activate` and `reset` it has no guard: a session in the browser
-    // (own or someone else's on a shared machine) would build a redirect URL
-    // without the fragment and the token would never reach the page.
-    path: 'invitation',
-    loadComponent: () =>
-      import('./pages/invitation-page/invitation-page.component').then(
-        m => m.InvitationPageComponent,
-      ),
-  },
-  {
-    // Steps of the same magic link. They also have no guard, and each one
-    // sends the visitor back to /invitation when the in-memory flow state is
-    // empty (a reload on a step page loses the token by design).
-    path: 'invitation/register',
-    loadComponent: () =>
-      import('./pages/invitation-register-page/invitation-register-page.component').then(
-        m => m.InvitationRegisterPageComponent,
-      ),
-  },
-  {
-    path: 'invitation/verify',
-    loadComponent: () =>
-      import('./pages/invitation-verify-page/invitation-verify-page.component').then(
-        m => m.InvitationVerifyPageComponent,
-      ),
-  },
-  {
-    path: 'invitation/redeem',
-    loadComponent: () =>
-      import('./pages/invitation-redeem-page/invitation-redeem-page.component').then(
-        m => m.InvitationRedeemPageComponent,
-      ),
-  },
-  {
     path: 'secondary-email',
     loadComponent: () =>
       import('./pages/secondary-email-page/secondary-email-page.component').then(
@@ -132,6 +140,113 @@ export const AUTH_ROUTES: Routes = [
       ),
   },
   // ── Session required, gates skipped ────────────────────────────
+  {
+    path: 'account-pending',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/account-pending-page/account-pending-page.component').then(
+        m => m.AccountPendingPageComponent,
+      ),
+  },
+  {
+    path: 'change-password',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/change-password-page/change-password-page.component').then(
+        m => m.ChangePasswordPageComponent,
+      ),
+  },
+  {
+    path: 'accept-terms',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/accept-terms-page/accept-terms-page.component').then(
+        m => m.AcceptTermsPageComponent,
+      ),
+  },
+];
+
+/** Login and recovery routes for platform accounts without an organization. */
+export const PLATFORM_AUTH_ROUTES: Routes = [
+  {
+    path: 'login',
+    resolve: { organization: organizationBrandResolver },
+    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./pages/login-page/login-page.component').then(m => m.LoginPageComponent),
+      },
+    ],
+  },
+  {
+    path: 'verify-code',
+    resolve: { organization: organizationBrandResolver },
+    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./pages/verify-2fa-page/verify-2fa-page.component').then(
+            m => m.Verify2faPageComponent,
+          ),
+      },
+    ],
+  },
+  {
+    // Like the organization route: recovery stays reachable with an open session.
+    path: 'forgot-password',
+    resolve: { organization: organizationBrandResolver },
+    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/forgot-password-page/forgot-password-page.component').then(
+            m => m.ForgotPasswordPageComponent,
+          ),
+      },
+    ],
+  },
+  {
+    // `/platform/staff-invitation#token=`: the mail that invites a platform account. No guard, like
+    // the organization one: a session would build a redirect URL without the fragment.
+    path: 'staff-invitation',
+    resolve: { organization: organizationBrandResolver },
+    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        data: { authWide: true },
+        loadComponent: () =>
+          import('./pages/staff-invitation-page/staff-invitation.component').then(
+            m => m.StaffInvitationComponent,
+          ),
+      },
+    ],
+  },
+  {
+    path: 'resend-activation',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./pages/resend-activation-page/resend-activation-page.component').then(
+        m => m.ResendActivationPageComponent,
+      ),
+  },
+  {
+    path: 'reset',
+    loadComponent: () =>
+      import('./pages/reset-password-page/reset-password-page.component').then(
+        m => m.ResetPasswordPageComponent,
+      ),
+  },
   {
     path: 'account-pending',
     canActivate: [authGuard],

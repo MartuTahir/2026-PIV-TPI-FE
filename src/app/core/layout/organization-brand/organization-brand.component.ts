@@ -15,12 +15,22 @@ import { TPipe } from '../../i18n';
   imports: [RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a class="brand-link" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
+    <a
+      class="brand-link"
+      [routerLink]="homePath()"
+      [attr.aria-label]="
+        customBrand()
+          ? brandText() || ('organization.platform.navigation.brand' | t)
+          : ('navbar.home' | t)
+      "
+    >
       @if (logoUrl(); as logo) {
         <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
-      } @else {
-        <!-- ui-review: TUP is the institutional brand fallback, not translatable interface copy. -->
-        <span class="brand-text">TUP</span>
+      }
+      @if (showText()) {
+        <span class="brand-text" [class.has-logo]="logoUrl()">
+          {{ brandText() || ('organization.platform.navigation.brand' | t) }}
+        </span>
       }
     </a>
   `,
@@ -29,19 +39,40 @@ import { TPipe } from '../../i18n';
 export class OrganizationBrandComponent {
   /** Where the brand takes the user: the first destination of their role. */
   readonly homePath = input('/dashboard');
+  /** Organization-scoped branding takes precedence over the system-wide logo. */
+  readonly customBrand = input(false);
+  readonly organizationName = input('');
+  readonly organizationLogoUrl = input<string | null>(null);
 
   private readonly settings = inject(SystemSettingsService);
 
   /** Logo that failed to load, so a later, different one is still tried. */
   private readonly failedLogo = signal<string | null>(null);
 
-  /** The logo to draw, or null to draw the institutional text. */
+  /** The current logo to draw, or null when none is configured or it failed to load. */
   protected readonly logoUrl = computed(() => {
-    const logo = this.settings.settings().organizationLogo;
+    const logo = this.currentLogo();
     return logo && logo !== this.failedLogo() ? logo : null;
   });
 
+  /** An organization's own logo wins; without one, the system-wide logo (SYS-07) applies. */
+  private readonly currentLogo = computed(() => {
+    const systemLogo = this.settings.settings().organizationLogo;
+    if (!this.customBrand()) return systemLogo;
+    // An empty string is "no logo of its own" too, so the system logo still applies.
+    const ownLogo = this.organizationLogoUrl()?.trim();
+    if (ownLogo) return ownLogo;
+    return systemLogo;
+  });
+
+  /** The name accompanies tenant logos; the system logo keeps its existing image-only treatment. */
+  protected readonly showText = computed(() => this.customBrand() || !this.logoUrl());
+
+  protected readonly brandText = computed(() =>
+    this.customBrand() ? this.organizationName().trim() : '',
+  );
+
   protected onLogoError(): void {
-    this.failedLogo.set(this.settings.settings().organizationLogo);
+    this.failedLogo.set(this.currentLogo());
   }
 }

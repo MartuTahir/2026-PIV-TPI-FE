@@ -57,6 +57,19 @@ describe('IntegrityFlagActionsComponent (HU116)', () => {
     expect(buttonWith(host, 'Anular intento')).toBeTruthy();
   });
 
+  it('shows only the decisions the host asks for, named after their subject', () => {
+    fixture = TestBed.createComponent(IntegrityFlagActionsComponent);
+    fixture.componentRef.setInput('flag', { flagId: 'flag-9', status: 'OPEN' });
+    fixture.componentRef.setInput('decisions', ['DISMISS']);
+    fixture.componentRef.setInput('subject', 'Pegado desde afuera');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const buttons = host.querySelectorAll('button');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].getAttribute('aria-label')).toBe('Descartar: Pegado desde afuera');
+  });
+
   it('offers the decisions while the alert is contacted too', () => {
     const host = render('CONTACTED');
 
@@ -177,5 +190,22 @@ describe('IntegrityFlagActionsComponent (HU116)', () => {
       'La alerta no se puede resolver en este estado.',
     );
     expect(fixture.componentInstance.open()).toBe(false);
+  });
+
+  it('preserves the reason when the same failed decision is opened again and associates its error', () => {
+    const host = render();
+    buttonWith(host, 'Anular pregunta').click();
+    fixture.detectChanges();
+    fixture.componentInstance.reason.set(REASON);
+    confirmDialog(host);
+    page(true);
+    page(false, 'integrityResolution.errors.invalid');
+    buttonWith(host, 'Anular pregunta').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.reason()).toBe(REASON);
+    const textarea = host.querySelector('textarea');
+    expect(textarea?.value).toBe(REASON);
+    expect(textarea?.getAttribute('aria-invalid')).toBe('true');
+    expect(textarea?.getAttribute('aria-describedby')).toBeTruthy();
   });
 });

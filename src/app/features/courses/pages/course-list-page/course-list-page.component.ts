@@ -1,9 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
@@ -18,6 +27,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
@@ -79,6 +89,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     StudentCoursesComponent,
     SurveyModalComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
@@ -87,6 +98,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
+    RouterLink,
     TPipe,
   ],
   template: `
@@ -166,6 +178,11 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
+            @if (canManageSubjects()) {
+              <a genericButton variant="secondary" routerLink="subjects">
+                {{ 'courses.list.manageSubjects' | t }}
+              </a>
+            }
             @if (canCreateSubject()) {
               <generic-button
                 variant="primary"
@@ -193,36 +210,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           </div>
         </header>
 
-        @if (createdCourseName()) {
-          <generic-callout tone="success" [title]="'courses.list.subjectCreatedTitle' | t">
-            <p>{{ 'courses.list.subjectCreatedBody' | t: { name: createdCourseName() } }}</p>
-          </generic-callout>
-        }
-
-        @if (createdCohort(); as cohort) {
-          <generic-callout tone="success" [title]="'courses.list.courseCreatedTitle' | t">
-            <p>
-              {{ 'courses.list.courseCreatedFrom' | t }}
-              <strong>{{ cohort.startDate }}</strong>
-              {{ 'courses.list.courseCreatedUntil' | t }}
-              <strong>{{ cohort.endDate }}</strong>
-              {{ 'courses.list.courseCreatedStatus' | t }}
-              <strong>{{ statusLabel(cohort.status) }}</strong>
-              .
-              @if (cohort.invitationCode) {
-                {{ 'courses.list.invitationCode' | t }}
-                <code>{{ cohort.invitationCode }}</code>
-              }
-            </p>
-          </generic-callout>
-        }
-
-        @if (deletedCohortMessage()) {
-          <generic-callout tone="success" [title]="'courses.list.courseDeletedTitle' | t">
-            <p>{{ deletedCohortMessage() }}</p>
-          </generic-callout>
-        }
-
         <!-- Status Filter Tabs (WAI-ARIA accessible via Tab and Arrow keys) -->
         <nav class="filter-tabs-nav" [attr.aria-label]="'courses.list.filterAria' | t">
           <generic-tabs
@@ -243,6 +230,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             />
             <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
               <generic-select
+                [ariaLabel]="'courses.list.sortAria' | t"
                 [options]="sortOptions()"
                 [value]="sort()"
                 (valueChange)="onSortChange($event)"
@@ -359,6 +347,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           [institutionId]="institutionId()!"
           [submitting]="isSubmitting()"
           [requestError]="requestError()"
+          [nameTakenError]="baseNameTakenError()"
+          [shortNameTakenError]="baseShortNameTakenError()"
           (submitted)="createCourseBase($event)"
           (cancelled)="closeCreateModal()"
         />
@@ -522,6 +512,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 })
 export class CourseListPageComponent {
   readonly facade = inject(CohortFacade);
+  private readonly permissions = inject(PermissionsService);
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
@@ -620,13 +611,19 @@ export class CourseListPageComponent {
   });
 
   constructor() {
-    if (this.isStudentView()) {
-      // The student list tabs (En curso / Historial) filter client-side, so
-      // load every cohort in one page instead of the board's paginated view.
-      this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
-      this.facade.setTab('ALL');
-      this.checkPendingSurveys();
-    }
+    effect(() => {
+      const isStudent = this.isStudentView();
+      untracked(() => {
+        if (isStudent) {
+          // The student list tabs (En curso / Historial) filter client-side, so
+          // load every cohort in one page instead of the board's paginated view.
+          this.facade.reset('ALL', STUDENT_COHORTS_PAGE_SIZE);
+          this.checkPendingSurveys();
+        } else {
+          this.facade.reset('ACTIVE', 10);
+        }
+      });
+    });
   }
 
   checkPendingSurveys(): void {
@@ -684,7 +681,12 @@ export class CourseListPageComponent {
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
-  readonly canCreateSubject = this.facade.isGestor;
+  /**
+   * Creating, editing and deactivating subjects need the same permission the backend asks for, so
+   * "Crear materia" and "Materias" show together, whatever the role.
+   */
+  readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
+  readonly canManageSubjects = this.canCreateSubject;
   readonly canCreateCohort = computed(() => !this.isAdmin());
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header
@@ -761,7 +763,9 @@ export class CourseListPageComponent {
   readonly isSubmitting = signal(false);
   readonly institutionId = signal<string | null>(null);
   readonly requestError = signal('');
-  readonly createdCourseName = signal('');
+  /** A taken name or short name of the subject, shown under its field of the form. */
+  readonly baseNameTakenError = signal('');
+  readonly baseShortNameTakenError = signal('');
 
   // Course Cohort modal state
   readonly isCreateCohortModalOpen = signal(false);
@@ -776,8 +780,6 @@ export class CourseListPageComponent {
   readonly professorsLoadError = signal('');
   readonly cohortRequestError = signal('');
   readonly cohortNameConflict = signal(false);
-  readonly createdCohort = signal<CourseCohortResponse | null>(null);
-  readonly deletedCohortMessage = signal('');
 
   /**
    * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
@@ -850,10 +852,10 @@ export class CourseListPageComponent {
     if (!this.facade.canMutate(cohort)) {
       return;
     }
-    this.deletedCohortMessage.set('');
     this.service.deactivateCourseCohort(cohort.id).subscribe({
       next: () => {
-        this.deletedCohortMessage.set(
+        this.toast.success(
+          this.i18n.t('courses.list.courseDeletedTitle'),
           this.i18n.t('courses.list.draftDeactivated', { name: cohort.courseBaseName }),
         );
         this.reloadCohorts();
@@ -873,7 +875,8 @@ export class CourseListPageComponent {
       return;
     }
     this.requestError.set('');
-    this.createdCourseName.set('');
+    this.baseNameTakenError.set('');
+    this.baseShortNameTakenError.set('');
     if (this.institutionId()) {
       this.isCreateModalOpen.set(true);
       return;
@@ -908,12 +911,17 @@ export class CourseListPageComponent {
     }
     this.isSubmitting.set(true);
     this.requestError.set('');
+    this.baseNameTakenError.set('');
+    this.baseShortNameTakenError.set('');
     this.service
       .createCourseBase(payload)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: courseBase => {
-          this.createdCourseName.set(courseBase.name);
+          this.toast.success(
+            this.i18n.t('courses.list.subjectCreatedTitle'),
+            this.i18n.t('courses.list.subjectCreatedBody', { name: courseBase.name }),
+          );
           this.isCreateModalOpen.set(false);
           // Opened from the cohort form: offer the new subject there, already picked.
           if (this.isCreateCohortModalOpen()) {
@@ -923,16 +931,17 @@ export class CourseListPageComponent {
         },
         error: (error: unknown) => {
           // The taken name is also told by the `type` slug of services that send no code yet.
+          // A taken name belongs to its field, like in the cohort form; the rest above the form.
           const conflict = nameConflictOf(error);
-          this.requestError.set(
-            conflict
-              ? this.i18n.t(errorCodeMessageKey(conflict))
-              : userErrorMessage(
-                  error,
-                  this.i18n,
-                  this.i18n.t('courses.list.errors.createSubject'),
-                ),
-          );
+          if (conflict === 'COURSE_BASE_NAME_TAKEN') {
+            this.baseNameTakenError.set(this.i18n.t(errorCodeMessageKey(conflict)));
+          } else if (conflict === 'COURSE_BASE_SHORT_NAME_TAKEN') {
+            this.baseShortNameTakenError.set(this.i18n.t(errorCodeMessageKey(conflict)));
+          } else {
+            this.requestError.set(
+              userErrorMessage(error, this.i18n, this.i18n.t('courses.list.errors.createSubject')),
+            );
+          }
         },
       });
   }
@@ -945,7 +954,6 @@ export class CourseListPageComponent {
     this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
-    this.createdCohort.set(null);
 
     this.isLoadingCohortData.set(true);
 
@@ -1012,12 +1020,7 @@ export class CourseListPageComponent {
       .createCourseCohort(payload)
       .pipe(finalize(() => this.isSubmittingCohort.set(false)))
       .subscribe({
-        next: cohort => {
-          this.createdCohort.set(cohort);
-          this.isCreateCohortModalOpen.set(false);
-          this.selectedCohortToClone.set(null);
-          this.reloadCohorts();
-        },
+        next: cohort => this.openCreatedCohort(cohort),
         error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.createCourse'),
       });
   }
@@ -1033,14 +1036,24 @@ export class CourseListPageComponent {
       .cloneCourseCohort(event.originCohortId, event.payload)
       .pipe(finalize(() => this.isSubmittingCohort.set(false)))
       .subscribe({
-        next: cohort => {
-          this.createdCohort.set(cohort);
-          this.isCreateCohortModalOpen.set(false);
-          this.selectedCohortToClone.set(null);
-          this.reloadCohorts();
-        },
+        next: cohort => this.openCreatedCohort(cohort),
         error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.cloneCourse'),
       });
+  }
+
+  /**
+   * A new course is a draft, so the "Active" list would not show it: the toast confirms it and the
+   * course opens right away, where the teacher goes next anyway.
+   */
+  private openCreatedCohort(cohort: CourseCohortResponse): void {
+    this.isCreateCohortModalOpen.set(false);
+    this.selectedCohortToClone.set(null);
+    this.reloadCohorts();
+    this.toast.success(
+      this.i18n.t('courses.list.courseCreatedTitle'),
+      this.i18n.t('courses.list.courseCreatedBody', { status: this.statusLabel(cohort.status) }),
+    );
+    void this.router.navigate(['/courses', cohort.id]);
   }
 
   /** A taken name is shown on the modal's name field; any other failure in its callout. */

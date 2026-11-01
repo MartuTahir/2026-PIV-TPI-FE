@@ -34,8 +34,13 @@ import {
 
 import { API } from '../../../../core/config/api.config';
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
@@ -107,7 +112,7 @@ const STATUS_META: Record<string, StatusMeta> = {
 };
 
 /** Ids of the row menu; the labels come from the dictionary, see `menus`. */
-type RowAction = 'profile' | 'role' | 'delete';
+type RowAction = 'profile' | 'role' | 'delete' | 'access';
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
@@ -182,7 +187,11 @@ export class UsersListPageComponent {
   readonly sort = input<string>();
   readonly dir = input<string>();
 
-  protected readonly users = httpResource<AdminUser[]>(() => API.users);
+  /** The page explains a failed read in its own callout, so it raises no global toast. */
+  protected readonly users = httpResource<AdminUser[]>(() => ({
+    url: API.users,
+    context: skipErrorToast(),
+  }));
   protected readonly errorMessage = computed(() => {
     const error: unknown = this.users.error();
     if (!error) return '';
@@ -215,21 +224,17 @@ export class UsersListPageComponent {
    */
   private readonly menus = computed(() => {
     this.i18n.lang();
-    const profile: GenericMenuItem = {
-      id: 'profile' satisfies RowAction,
-      label: this.i18n.t('admin.usersList.menu.profile'),
-    };
     return {
-      view: [profile],
-      edit: [
-        profile,
-        { id: 'role' satisfies RowAction, label: this.i18n.t('admin.usersList.menu.role') },
-        {
-          id: 'delete' satisfies RowAction,
-          label: this.i18n.t('admin.usersList.menu.delete'),
-          danger: true,
-        },
-      ],
+      profile: {
+        id: 'profile' satisfies RowAction,
+        label: this.i18n.t('admin.usersList.menu.profile'),
+      },
+      role: { id: 'role' satisfies RowAction, label: this.i18n.t('admin.usersList.menu.role') },
+      delete: {
+        id: 'delete' satisfies RowAction,
+        label: this.i18n.t('admin.usersList.menu.delete'),
+        danger: true,
+      },
     };
   });
 
@@ -381,9 +386,19 @@ export class UsersListPageComponent {
       : { label: status, tone: 'neutral', appearance: 'outline' };
   }
 
-  /** Everyone can open a profile; changing a role or deleting needs the right over that account. */
+  /** Each account action appears only when the current permission allows that specific change. */
   protected menuFor(user: AdminUser): GenericMenuItem[] {
-    return this.perms.canEditUser(user) ? this.menus().edit : this.menus().view;
+    const menus = this.menus();
+    const items: GenericMenuItem[] = [menus.profile];
+    if (this.perms.can('readOrganizationAccess')) {
+      items.push({
+        id: 'access' satisfies RowAction,
+        label: this.i18n.t('organization.permissions.accountTitle'),
+      });
+    }
+    if (this.perms.canChangeUserRole(user)) items.push(menus.role);
+    if (this.perms.canDeactivateUser(user)) items.push(menus.delete);
+    return items;
   }
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
@@ -430,11 +445,18 @@ export class UsersListPageComponent {
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {
     if (item.id === 'profile') {
-      void this.router.navigate(['/profile/public', user.publicRef ?? user.id]);
+      void this.router.navigateByUrl(this.profilePath(user.publicRef ?? user.id));
+    } else if (item.id === 'access') {
+      if (!this.perms.can('readOrganizationAccess')) return;
+      void this.router.navigateByUrl(
+        this.scopedPath(`/admin/users/${encodeURIComponent(user.id)}/access`),
+      );
     } else if (item.id === 'role') {
+      if (!this.perms.canChangeUserRole(user)) return;
       this.creating.set(false);
       this.roleUser.set(user);
     } else if (item.id === 'delete') {
+      if (!this.perms.canDeactivateUser(user)) return;
       this.deleteTarget.set({
         id: user.id,
         email: user.email,
@@ -488,6 +510,14 @@ export class UsersListPageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  protected scopedPath(path: string): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), path);
+  }
+
+  protected profilePath(userId: string): string {
+    return this.scopedPath(`/profile/public/${encodeURIComponent(userId)}`);
   }
 
   /** Writes the typed query to the URL once, after the pause (or from the clear button). */

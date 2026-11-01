@@ -5,7 +5,9 @@
       <generic-title id="h-system-settings" [level]="1">
         {{ 'admin.settings.title' | t }}
       </generic-title>
-      <app-help-hint [topic]="help.overview" />
+      @if (canManageSystemSettings()) {
+        <app-help-hint [topic]="help.overview" />
+      }
     </div>
     @if (!isReadOnly()) {
       <div class="head-actions">
@@ -17,7 +19,7 @@
     }
   </header>
 
-  @if (isLoaded()) {
+  @if (canManageSystemSettings() ? isLoaded() : gitOnly()) {
     <app-system-settings-form
       [draft]="draft()"
       [errors]="errors()"
@@ -26,16 +28,20 @@
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
       [preview]="preview()"
+      [currentBrandName]="currentBrandName()"
+      [currentLogoUrl]="currentLogoUrl()"
       [dirty]="dirty()"
       [saving]="saving()"
       [pendingSummary]="pendingSummary()"
       [savedNote]="savedNote()"
       [help]="help"
+      [showSystemSettings]="canManageSystemSettings()"
+      [organizationGit]="organizationGit()"
+      [showOrganizationGit]="canManageOrganizationGit()"
+      (organizationGitLink)="linkOrganizationGit()"
+      (organizationGitRetry)="retryOrganizationGit()"
       [gitLink]="gitLink()"
-      [globalGit]="globalGit()"
-      [readOnly]="isReadOnly()"
-      (globalGitLink)="linkGlobalGit()"
-      (globalGitRetry)="retryGlobalGit()"
+      [showGitLink]="canManageOrganizationGitLink()"
       [trustedDevices]="trustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
@@ -48,37 +54,55 @@
       (domainBlur)="onDomainBlur()"
       (domainsChange)="onDomainsChange($event)"
       (save)="save()"
-      (discard)="discard()"
+      (discard)="requestDiscard()"
     />
 
-    <!-- Asked outside the preview, so the preview never scrolls on its own. Cancelling steps back
+    <!-- Discarding drops every unsaved change: `destructive`, so the focus starts on
+         «Seguir editando». -->
+    <generic-confirm-modal
+      class="discard-confirmation"
+      destructive
+      [open]="confirmingDiscard()"
+      [title]="'admin.settings.discardConfirm.title' | t"
+      [message]="'admin.settings.discardConfirm.description' | t"
+      [confirmLabel]="'admin.settings.actions.discard' | t"
+      [cancelLabel]="'admin.settings.leave.stay' | t"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="cancelDiscard()"
+    >
+      <p class="leave-pending">{{ pendingSummary() }}</p>
+    </generic-confirm-modal>
+
+    @if (canManageSystemSettings()) {
+      <!-- Asked outside the preview, so the preview never scrolls on its own. Cancelling steps back
          to editing and puts the focus on the save button; confirming applies the changes.
          `destructive`: the change reaches every user, so the focus starts on «Seguir editando»
          and two Enters in a row never apply it by accident. -->
-    <generic-confirm-modal
-      class="save-confirmation"
-      destructive
-      [open]="showConfirmation()"
-      [title]="'admin.settings.confirm.title' | t"
-      [message]="'admin.settings.confirm.description' | t"
-      [confirmLabel]="'admin.settings.confirm.apply' | t"
-      [cancelLabel]="'admin.settings.confirm.cancel' | t"
-      (confirmed)="confirmSave()"
-      (cancelled)="cancelSave()"
-    >
-      <dl class="confirm-changes">
-        @for (change of sensitiveChanges(); track change.label) {
-          <div class="confirm-change">
-            <dt>{{ change.label }}</dt>
-            <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
-            <dd class="confirm-to">
-              {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
-            </dd>
-          </div>
-        }
-      </dl>
-    </generic-confirm-modal>
-  } @else if (hasLoadError()) {
+      <generic-confirm-modal
+        class="save-confirmation"
+        destructive
+        [open]="showConfirmation()"
+        [title]="'admin.settings.confirm.title' | t"
+        [message]="'admin.settings.confirm.description' | t"
+        [confirmLabel]="'admin.settings.confirm.apply' | t"
+        [cancelLabel]="'admin.settings.confirm.cancel' | t"
+        (confirmed)="confirmSave()"
+        (cancelled)="cancelSave()"
+      >
+        <dl class="confirm-changes">
+          @for (change of sensitiveChanges(); track change.label) {
+            <div class="confirm-change">
+              <dt>{{ change.label }}</dt>
+              <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
+              <dd class="confirm-to">
+                {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
+              </dd>
+            </div>
+          }
+        </dl>
+      </generic-confirm-modal>
+    }
+  } @else if (canManageSystemSettings() && hasLoadError()) {
     <generic-empty-state
       role="status"
       [title]="'admin.settings.load.errorTitle' | t"
@@ -88,10 +112,10 @@
         {{ 'admin.settings.load.retry' | t }}
       </generic-button>
     </generic-empty-state>
-  } @else {
+  } @else if (canManageSystemSettings()) {
     <div class="loading" aria-busy="true">
       <p class="tpi-sr-only" role="status">{{ 'admin.settings.load.loading' | t }}</p>
-      @for (group of skeletonGroups; track group) {
+      @for (group of skeletonGroups(); track group) {
         <div class="loading-group" aria-hidden="true">
           <generic-skeleton variant="title" />
           <generic-skeleton variant="text" [lines]="3" />
@@ -100,7 +124,7 @@
     </div>
   }
 
-  @if (pendingLeave()) {
+  @if (canManageSystemSettings() && pendingLeave()) {
     <generic-confirm-modal
       destructive
       [open]="true"
@@ -115,20 +139,22 @@
     </generic-confirm-modal>
   }
 
-  <app-parameter-create-drawer
-    [open]="isCreateDrawerOpen()"
-    defaultClassification="SYSTEM"
-    [lockClassification]="true"
-    [(ownerMicroservice)]="capabilityOwner"
-    [capabilities]="capabilities()"
-    [catalogVersion]="capabilityCatalogVersion()"
-    [rejectedCapabilities]="rejectedCapabilities()"
-    [capabilitiesLoading]="capabilitiesLoading()"
-    [capabilitiesFailed]="capabilitiesFailed()"
-    [submitting]="isCreatingParameter()"
-    [requestError]="createParameterError()"
-    (retryCapabilities)="retryCapabilities()"
-    (created)="onCreateParameter($event)"
-    (cancelled)="closeCreateDrawer()"
-  />
+  @if (canCreateParameters()) {
+    <app-parameter-create-drawer
+      [open]="isCreateDrawerOpen()"
+      defaultClassification="SYSTEM"
+      [organizationMode]="organizationMode()"
+      [(ownerMicroservice)]="capabilityOwner"
+      [capabilities]="capabilities()"
+      [catalogVersion]="capabilityCatalogVersion()"
+      [rejectedCapabilities]="rejectedCapabilities()"
+      [capabilitiesLoading]="capabilitiesLoading()"
+      [capabilitiesFailed]="capabilitiesFailed()"
+      [submitting]="isCreatingParameter()"
+      [requestError]="createParameterError()"
+      (retryCapabilities)="retryCapabilities()"
+      (created)="onCreateParameter($event)"
+      (cancelled)="closeCreateDrawer()"
+    />
+  }
 </section>

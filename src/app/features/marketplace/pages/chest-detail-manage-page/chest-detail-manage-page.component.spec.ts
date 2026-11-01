@@ -117,6 +117,9 @@ describe('ChestDetailManagePageComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  /** Text with the non-breaking space of es-AR percentages turned into a plain one. */
+  const plain = (node: Element | null | undefined): string =>
+    (node?.textContent ?? '').replace(/\u00a0/g, ' ');
 
   it('shows its own warning texts naming the prize, never the backend message', () => {
     chestSignal.set({
@@ -134,6 +137,20 @@ describe('ChestDetailManagePageComponent', () => {
     expect(text).not.toContain('Mensaje del backend');
   });
 
+  it('draws the chest with the icon the professor picked', () => {
+    const art = (chest: ChestResponse): string => {
+      chestSignal.set(chest);
+      fixture.detectChanges();
+      return (
+        (fixture.nativeElement as HTMLElement).querySelector('.summary-art svg')?.innerHTML ?? ''
+      );
+    };
+    const classic = art(MOCK_CHEST_DRAFT);
+
+    expect(classic).not.toBe('');
+    expect(art({ ...MOCK_CHEST_DRAFT, iconShape: 3, iconVariant: 'azure' })).not.toBe(classic);
+  });
+
   it('renders the chest details, summary and prizes table', () => {
     expect(host().textContent).toContain('Cofre en Borrador');
     expect(host().textContent).toContain('Borrador');
@@ -147,6 +164,76 @@ describe('ChestDetailManagePageComponent', () => {
     const text = host().textContent ?? '';
     expect(text).toContain('60 %');
     expect(text).toContain('40 %');
+  });
+
+  it('groups the prizes from Legendary to Common, each group with its weight and share', () => {
+    const rows = [...host().querySelectorAll('tbody tr')].map(r => plain(r).trim());
+
+    expect(rows[0]).toContain('Rara');
+    expect(rows[0]).toContain('Peso 25 · 40 % del sorteo');
+    expect(rows[1]).toContain('Poción de Vida');
+    expect(rows[2]).toContain('Común');
+    expect(rows[2]).toContain('Peso 60 · 60 % del sorteo');
+    expect(rows[3]).toContain('Escudo Simple');
+  });
+
+  it('names the rarity of each prize for screen readers, since the group row is not a header', () => {
+    const hidden = [...host().querySelectorAll('tbody .tpi-sr-only')].map(e =>
+      e.textContent?.trim(),
+    );
+
+    expect(hidden).toEqual(['Rara:', 'Común:']);
+  });
+
+  it('says that a rarity with weight 0 never comes out', () => {
+    chestSignal.set({
+      ...MOCK_CHEST_DRAFT,
+      rarityWeights: { common: 60, rare: 0, epic: 12, legendary: 3 },
+      prizes: [
+        { ...MOCK_CHEST_DRAFT.prizes[0], probability: 100 },
+        { ...MOCK_CHEST_DRAFT.prizes[1], probability: 0 },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Peso 0 · no sale en el sorteo');
+  });
+
+  it('shows the summary strip with price, prizes, average value and weights', () => {
+    const strip = plain(host().querySelector('.tpi-stat-strip'));
+
+    expect(strip).toContain('2 premios en 2 rarezas');
+    // (60 * 50 + 25 * 200) / 85 = 94.1176...
+    expect(strip).toContain('94,12');
+    expect(strip).toContain('31,37 % del precio');
+    expect(strip).toContain('Legendaria 3 · Épica 12 · Rara 25 · Común 60');
+    expect(strip).not.toContain('Por encima del precio');
+  });
+
+  it('marks the average above the price with the same rule as the backend warning', () => {
+    chestSignal.set({ ...MOCK_CHEST_DRAFT, coinPrice: 94 });
+    fixture.detectChanges();
+
+    const strip = plain(host().querySelector('.tpi-stat-strip'));
+    expect(strip).toContain('Por encima del precio');
+    expect(strip).toContain('100,13 % del precio');
+  });
+
+  it('flags a prize worth more than the chest without relying on the icon alone', () => {
+    const flagged = [...host().querySelectorAll('tbody tr')].filter(r =>
+      r.textContent?.includes('(vale más que el cofre)'),
+    );
+
+    expect(flagged.length).toBe(0);
+
+    chestSignal.set({ ...MOCK_CHEST_DRAFT, coinPrice: 100 });
+    fixture.detectChanges();
+
+    const rows = [...host().querySelectorAll('tbody tr')].filter(r =>
+      r.textContent?.includes('(vale más que el cofre)'),
+    );
+    expect(rows.length).toBe(1);
+    expect(rows[0].textContent).toContain('Poción de Vida');
   });
 
   it('opens publish confirm modal and calls publish when confirmed', () => {

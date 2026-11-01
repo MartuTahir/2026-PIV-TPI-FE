@@ -1,4 +1,4 @@
-<div class="rm-page" [class.is-compact]="activeTab() === 'graph'">
+<div class="rm-page" [class.is-compact]="activeTab() === 'nodes'">
   <app-back-link [to]="courseLink()" [label]="'courseEditor.backToCourse' | t" />
   <header class="editor-head">
     <generic-title [level]="1" class="editor-title">
@@ -28,6 +28,12 @@
         </generic-badge>
       </div>
     }
+    <!-- On the nodes view the way to edit them in the course lives here, off the tab row. -->
+    @if (activeTab() === 'nodes') {
+      <a genericButton variant="ghost" size="sm" class="manage-units" [routerLink]="courseLink()">
+        {{ 'courseEditor.editInCourse' | t }}
+      </a>
+    }
     <!-- Level and streak are student data: professors get a 403 and the HUD stays hidden. -->
     @if (store.progress(); as progress) {
       <div class="editor-hud">
@@ -52,22 +58,16 @@
     </generic-callout>
   }
 
-  <!-- Tabs on the left; the way back to the course (and, on the nodes view, to edit them there) on the right -->
+  <!-- The tabs sit alone on their row, centered, so no tab ever shifts when another is selected -->
   <div class="editor-tabbar">
     <generic-tabs
       class="editor-tabs"
       idPrefix="course-editor"
+      align="center"
       [tabs]="tabs()"
       [activeId]="activeTab()"
       (activeIdChange)="selectTab($event)"
     />
-    <div class="editor-tabbar-actions">
-      @if (activeTab() === 'nodes') {
-        <a genericButton variant="ghost" size="sm" class="manage-units" [routerLink]="courseLink()">
-          {{ 'courseEditor.editInCourse' | t }}
-        </a>
-      }
-    </div>
   </div>
 
   <!-- The map (or the roadmaps list, T-57.3) stays mounted while the guide tab is open, so it keeps its zoom and position -->

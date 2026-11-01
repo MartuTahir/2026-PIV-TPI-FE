@@ -20,6 +20,9 @@ export function backendStudentBadgeToStudentBadge(dto: BackendStudentBadge): Stu
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,
     grantedIn: dto.awardedAt ?? undefined,
+    nodeName: dto.nodeName ?? undefined,
+    unitName: dto.unitName ?? undefined,
+    iconTier: dto.iconTier ?? undefined,
   };
 }
 
@@ -37,6 +40,8 @@ export function backendBadgeToBadgeCatalog(dto: BackendBadgeResponse): BadgeCata
     criterion: dto.criterion ?? undefined,
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,
+    hidden: dto.hidden === true ? true : undefined,
+    iconTier: dto.iconTier ?? undefined,
   };
 }
 
@@ -72,6 +77,16 @@ export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
     criterion,
     criterionValue: dto.valueCriterion ?? null,
     nodeId: dto.nodeId ?? null,
-    iconCode: dto.icon.toUpperCase(),
+    iconCode: toBackendIconCode(dto.icon),
+    iconTier: dto.iconTier ?? null,
   };
+}
+
+/**
+ * The backend keeps the generic icons in upper case (`GENERIC_STAR`) and the art of milestone,
+ * level and streak as the platform seed wrote it, in lower case (`badge_level_up`). Sending the
+ * art in upper case would be rejected as `badge.icon-invalid`.
+ */
+function toBackendIconCode(icon: string): string {
+  return icon.toLowerCase().startsWith('badge_') ? icon.toLowerCase() : icon.toUpperCase();
 }

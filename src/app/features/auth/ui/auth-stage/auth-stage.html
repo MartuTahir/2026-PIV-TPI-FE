@@ -1,7 +1,7 @@
 <main class="stage">
   <app-auth-prefs class="prefs" />
 
-  <div class="wrap">
+  <div class="wrap" [class.wide]="wide()">
     <div
       class="rig"
       [class.spin]="controller.spinning()"
@@ -11,6 +11,15 @@
     >
       <app-mascot [mood]="mood()" [hanging]="controller.spinning()" />
       <section class="card" #card>
+        @if (organizationBrand(); as brand) {
+        <app-organization-brand
+          class="organization-brand"
+          [homePath]="brand.homePath"
+          [customBrand]="true"
+          [organizationName]="brand.name"
+          [organizationLogoUrl]="brand.logoUrl"
+        />
+        }
         <router-outlet />
       </section>
     </div>

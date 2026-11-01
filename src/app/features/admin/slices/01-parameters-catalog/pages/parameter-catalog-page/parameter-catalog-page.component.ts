@@ -19,6 +19,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDropdown,
   GenericMenuItem,
   GenericSearchField,
@@ -31,6 +32,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -66,6 +69,7 @@ import { historyLoadErrorMessage } from '../../../04-parameter-history/data-acce
 import { parameterErrorMessage } from '../../data-access/parameter-error-message';
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
+import { formatMicroserviceList } from '../../data-access/format-microservice';
 import {
   OWNER_MICROSERVICE_KEYS,
   ParameterCapability,
@@ -97,6 +101,7 @@ const COLUMNS: GenericTableColumn[] = [
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDropdown,
     GenericSearchField,
     GenericSpinner,
@@ -119,6 +124,7 @@ export class ParameterCatalogPageComponent {
   private readonly parametersService = inject(ParametersService);
   private readonly mutationService = inject(ParameterMutationService);
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly exportService = inject(ExportService);
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
@@ -144,17 +150,32 @@ export class ParameterCatalogPageComponent {
   readonly rowActions: GenericMenuItem[] = [
     { id: 'edit', label: 'Editar' },
     { id: 'history', label: 'Historial' },
+    { id: 'delete', label: 'Eliminar', danger: true },
   ];
 
   /**
-   * Row menu entries: a read-only session sees them disabled.
-   * TODO(ui-kit#K3): disable the whole row trigger once the kit supports it.
+   * Row menu entries computed per row:
+   * - read-only sessions see all items disabled.
+   * - organization administrators cannot change platform-only parameters.
+   * - deprecated parameters disable edit and delete actions while keeping history accessible.
    */
-  readonly rowMenuItems = computed<GenericMenuItem[]>(() =>
-    this.isReadOnly()
-      ? this.rowActions.map(item => ({ ...item, disabled: true }))
-      : this.rowActions,
-  );
+  rowMenuFor(row: GenericTableRow): GenericMenuItem[] {
+    const isReadOnly = this.isReadOnly();
+    const isDeprecated = Boolean(row['isDeprecated']);
+    const isPlatformOnlyInOrganization = this.organizationMode() && row['scope'] === 'PLATFORM';
+    return this.rowActions.map(item => {
+      if (isReadOnly) {
+        return { ...item, disabled: true };
+      }
+      if (isPlatformOnlyInOrganization && (item.id === 'edit' || item.id === 'delete')) {
+        return { ...item, disabled: true };
+      }
+      if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
+        return { ...item, disabled: true };
+      }
+      return item;
+    });
+  }
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
@@ -219,8 +240,55 @@ export class ParameterCatalogPageComponent {
     const response = this.capabilitiesResource.value();
     return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
   });
+  /** Keys already in the registry: the drawer must not offer them again. */
+  readonly registeredKeys = computed(() => (this.parametersResource.value() ?? []).map(p => p.key));
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
+
+  /**
+   * Parameters are created for the signed-in organization: the drawer pairs only with capabilities
+   * that admit an organization. A session without an organization keeps the platform contract.
+   */
+  readonly organizationMode = computed(() => !!this.tokenStore.organizationId());
+
+  /** Another organization or account: nothing opened or typed for the previous one survives. */
+  private readonly dropPreviousScope = resetOnOrganizationScopeChange(() => {
+    this.isCreateDrawerOpen.set(false);
+    this.isCreating.set(false);
+    this.createError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
+    this.paramToDelete.set(null);
+    this.deleteError.set(null);
+    this.selectedParamForEdit.set(null);
+    this.historyKey.set(null);
+    this.saveError.set('');
+    this.searchQuery.set('');
+  });
+
+  /** Parameter pending deletion confirmation; null keeps confirm modal closed. */
+  readonly paramToDelete = signal<GlobalParameter | null>(null);
+  readonly isDeleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
+
+  readonly deleteModalTitle = computed(() => {
+    const param = this.paramToDelete();
+    return param
+      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', { key: param.key })
+      : '';
+  });
+
+  readonly affectedMicroservicesForDelete = computed<string[]>(() => {
+    const param = this.paramToDelete();
+    if (!param) return [];
+    const rawServices: string[] = [];
+    if (param.ownerMicroservice) {
+      rawServices.push(param.ownerMicroservice);
+    }
+    if (param.consumers && param.consumers.length > 0) {
+      rawServices.push(...param.consumers);
+    }
+    return formatMicroserviceList(rawServices, key => this.i18n.t(key));
+  });
 
   /** Parameter being edited; `null` keeps the edit drawer closed. */
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
@@ -285,7 +353,7 @@ export class ParameterCatalogPageComponent {
   /** One Idempotency-Key per edit session, so a retry of the same change is a replay. */
   private idempotencyKey = '';
 
-  readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  readonly isReadOnly = computed(() => !this.permissions.can('manageParameters'));
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
@@ -318,10 +386,13 @@ export class ParameterCatalogPageComponent {
       description: param.description ?? '',
       dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       origin: param.origin ?? null,
+      scope: param.scope ?? null,
       readiness: param.readiness ?? null,
       drift: param.drift ?? false,
       ownerMicroservice: param.ownerMicroservice ?? null,
       plannedLabel: this.plannedLabel(param.ownerMicroservice),
+      status: param.status,
+      isDeprecated: param.status === 'DEPRECATED',
     })),
   );
 
@@ -348,6 +419,8 @@ export class ParameterCatalogPageComponent {
       opened = this.openEditByKey(key);
     } else if (action === 'history') {
       opened = this.viewHistory(key);
+    } else if (action === 'delete') {
+      opened = this.openDeleteConfirm(key);
     }
     // An action that opened nothing must not leave a stale opener behind.
     if (opened) {
@@ -459,7 +532,11 @@ export class ParameterCatalogPageComponent {
    * @returns whether the drawer opened; a read-only role cannot open it.
    */
   openEditModal(param: GlobalParameter): boolean {
-    if (this.isReadOnly()) {
+    if (
+      this.isReadOnly() ||
+      param.status === 'DEPRECATED' ||
+      (this.organizationMode() && param.scope === 'PLATFORM')
+    ) {
       return false;
     }
     this.historyKey.set(null);
@@ -470,6 +547,9 @@ export class ParameterCatalogPageComponent {
       value: param.value,
       version: param.version,
       name: param.name,
+      description: param.description,
+      consumers: param.consumers,
+      ownerMicroservice: param.ownerMicroservice,
       isDynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       valueType: param.valueType,
     });
@@ -481,6 +561,64 @@ export class ParameterCatalogPageComponent {
       return;
     }
     this.selectedParamForEdit.set(null);
+  }
+
+  openDeleteConfirm(key: string): boolean {
+    if (this.isReadOnly()) {
+      return false;
+    }
+    const param = this.allParameters().find(p => p.key === key);
+    if (
+      !param ||
+      param.status === 'DEPRECATED' ||
+      (this.organizationMode() && param.scope === 'PLATFORM')
+    ) {
+      return false;
+    }
+    this.deleteError.set(null);
+    this.paramToDelete.set(param);
+    return true;
+  }
+
+  cancelDelete(): void {
+    if (this.isDeleting()) {
+      return;
+    }
+    this.paramToDelete.set(null);
+    this.deleteError.set(null);
+  }
+
+  confirmDelete(): void {
+    const param = this.paramToDelete();
+    if (!param || this.isReadOnly() || this.isDeleting()) {
+      return;
+    }
+    this.isDeleting.set(true);
+    this.deleteError.set(null);
+
+    this.mutationService
+      .deleteParameter(param.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isDeleting.set(false);
+          this.paramToDelete.set(null);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.delete.successToast', {
+              key: param.key,
+            }),
+          );
+          this.parametersResource.reload();
+        },
+        error: (error: unknown) => {
+          this.isDeleting.set(false);
+          this.deleteError.set(
+            parameterErrorMessage(error, this.i18n, {
+              403: 'admin.backoffice.parameters.delete.forbidden',
+            }),
+          );
+        },
+      });
   }
 
   saveParameter(payload: UpdateParameterPayload): void {

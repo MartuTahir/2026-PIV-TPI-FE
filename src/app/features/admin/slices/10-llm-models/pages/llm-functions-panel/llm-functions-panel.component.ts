@@ -36,7 +36,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -147,6 +149,7 @@ export class LlmFunctionsPanelComponent {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
 
   /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
   readonly scope = input.required<LlmScope>();
@@ -214,7 +217,10 @@ export class LlmFunctionsPanelComponent {
     () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
   );
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
-  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
+  /** The calibration target asks `llm.calibrations.read`; without it the card shows no candidate. */
+  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
+    () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
+  );
   readonly overrides = this.models.overridesResource(this.isGlobal);
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
   readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
@@ -231,6 +237,14 @@ export class LlmFunctionsPanelComponent {
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
   readonly courseDeployments = this.models.courseDeploymentsResource(() => this.courseId());
+
+  /**
+   * What the list reads hold, empty while a read failed: value() throws then. A failure of any of
+   * them fails the screen (see `failed`), so the cards never show these empty lists as real.
+   */
+  private readonly cardList = computed(() => valueOr(this.cards, []));
+  private readonly assignmentList = computed(() => valueOr(this.courseAssignments, []));
+  private readonly deploymentList = computed(() => valueOr(this.courseDeployments, []));
 
   /** Models each provider offers, from one connection test per provider. */
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
@@ -278,34 +292,43 @@ export class LlmFunctionsPanelComponent {
 
   readonly choices = computed<ModelChoice[]>(() =>
     this.isCourse()
-      ? courseChoicesOf(this.cards.value(), this.discovered(), this.courseDeployments.value())
-      : choicesOf(this.cards.value(), this.discovered(), 'platform'),
+      ? courseChoicesOf(this.cardList(), this.discovered(), this.deploymentList())
+      : choicesOf(this.cardList(), this.discovered(), 'platform'),
   );
 
   readonly fullProviders = computed(() =>
-    this.cards
-      .value()
+    this.cardList()
       .filter(card => card.models.length >= MAX_MODELS_PER_PROVIDER)
       .map(card => card.id),
   );
 
   readonly loading = computed(() =>
     this.isCourse()
-      ? this.courseAssignments.isLoading() && this.courseAssignments.value().length === 0
-      : this.cards.isLoading() && this.cards.value().length === 0,
+      ? this.courseAssignments.isLoading() && this.assignmentList().length === 0
+      : this.cards.isLoading() && this.cardList().length === 0,
   );
 
-  /** A single-model read that failed for a reason other than "no model" (409) fails the screen. */
+  /**
+   * A read the cards are built from that failed fails the screen: the keys, the course lists, and a
+   * Tutor, evaluator (in use or candidate) or single-model read that failed for a reason other than
+   * "no model" (409). Shown empty instead, the cards would offer to replace what is saved.
+   */
   readonly failed = computed(() =>
     this.isCourse()
-      ? !!this.courseAssignments.error()
+      ? !!this.cards.error() || !!this.courseAssignments.error() || !!this.courseDeployments.error()
       : !!this.cards.error() ||
-        this.singles().some(single => !!single.error() && !isUnassigned(single.error())),
+        [
+          this.tutor.error(),
+          this.activeEvaluator.error(),
+          this.evaluatorCandidate.error(),
+          ...this.singles().map(single => single.error()),
+        ].some(error => !!error && !isUnassigned(error)),
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {
-    const active = this.activeEvaluator.value();
-    const candidate = this.evaluatorCandidate.value();
+    // value() of a failed resource throws: a failed read shows no evaluator instead.
+    const active = this.activeEvaluator.error() ? undefined : this.activeEvaluator.value();
+    const candidate = this.evaluatorCandidate.error() ? undefined : this.evaluatorCandidate.value();
     const isCandidate = !!candidate && candidate.id !== active?.id;
     const activeRef = active
       ? (this.refOf(active.id) ??
@@ -342,7 +365,7 @@ export class LlmFunctionsPanelComponent {
         return;
       }
       // A disabled key cannot be tested (404): it only offers what it already registered.
-      for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
+      for (const card of this.cardList().filter(item => item.state === 'ACTIVE')) {
         untracked(() => this.discover(scope, card, context));
       }
     });
@@ -376,6 +399,17 @@ export class LlmFunctionsPanelComponent {
     }
     return drafts;
   });
+
+  /**
+   * Whether the card may save. The platform evaluator is proposed and dropped on
+   * `/admin/evaluator-models`, which asks `llm.catalog.write`: a code only the platform pack holds,
+   * so an organization ADMIN reads it only. The other functions keep their assignment rules.
+   *
+   * @param fn the function of the card
+   */
+  editable(fn: LlmFunction): boolean {
+    return fn !== 'EVALUATOR' || this.isCourse() || this.permissions.can('manageAiModels');
+  }
 
   /** Whether the function's card shows in this scope (see `functions`). */
   private visible(fn: LlmFunction): boolean {
@@ -418,7 +452,9 @@ export class LlmFunctionsPanelComponent {
     }
     switch (fn) {
       case 'TUTOR': {
-        const chain = this.tutor.value();
+        // Without a model the Tutor answers 409, and value() of a failed resource throws: that
+        // would break change detection (a stale card and the global "unexpected error" toast).
+        const chain = this.tutor.error() ? undefined : this.tutor.value();
         return chain
           ? {
               principal: this.refOf(chain.principalModelDeploymentId),
@@ -490,7 +526,8 @@ export class LlmFunctionsPanelComponent {
    * @returns how many courses override it
    */
   overridesOf(fn: LlmFunction): number {
-    return this.isCourse() ? 0 : this.overrides.value().filter(item => item.function === fn).length;
+    if (this.isCourse() || this.overrides.error()) return 0;
+    return this.overrides.value().filter(item => item.function === fn).length;
   }
 
   /**
@@ -850,9 +887,14 @@ export class LlmFunctionsPanelComponent {
       this.courseDeployments.reload();
       return;
     }
-    for (const single of this.singles()) {
-      if (single.error()) {
-        single.reload();
+    for (const read of [
+      this.tutor,
+      this.activeEvaluator,
+      this.evaluatorCandidate,
+      ...this.singles(),
+    ]) {
+      if (read.error()) {
+        read.reload();
       }
     }
   }
@@ -885,7 +927,7 @@ export class LlmFunctionsPanelComponent {
   }
 
   private assignmentOf(fn: LlmFunction): CourseAssignment | undefined {
-    return this.courseAssignments.value().find(item => item.function === fn);
+    return this.assignmentList().find(item => item.function === fn);
   }
 
   /** What is assigned to the chat moderation as selector values; empty before any assignment. */

@@ -19,6 +19,16 @@ interface CohortNameResponse {
   settings?: Record<string, unknown> | null;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Whether `id` can be a cohort id. T02 reads a cohort by UUID only and answers 400 to anything
+ * else (a course code that a report carries instead of the id), so such a value is never asked for.
+ */
+export function isCohortId(id: string): boolean {
+  return UUID_PATTERN.test(id.trim());
+}
+
 /** Endpoint of one cohort of T02 (Cursos); the id goes encoded into the path. */
 export const courseCohortEndpoint = (id: string): string =>
   `/course/course-cohorts/${encodeURIComponent(id)}`;
@@ -115,7 +125,7 @@ export class CourseLookupService {
     const known = this.catalog.names();
     for (const rawId of ids) {
       const id = rawId.trim();
-      if (id !== '' && id.toUpperCase() !== 'ALL' && !this.asked.has(id) && !known.has(id)) {
+      if (isCohortId(id) && id.toUpperCase() !== 'ALL' && !this.asked.has(id) && !known.has(id)) {
         this.asked.add(id);
         this.queue.next(id);
       }

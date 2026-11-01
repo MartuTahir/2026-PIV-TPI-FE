@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { TeacherPanelResponse } from '../../../data-access/reports.models';
 import { SKIP_ADMIN_ERROR_NOTIFICATION } from '../../08-resilience-error-api';
@@ -34,11 +34,15 @@ export class AlertsService {
    * Reactive resource to list alert thresholds, optionally filtered by course identifier.
    *
    * @param courseId optional signal providing the course filter.
+   * @param enabled optional signal or boolean controlling whether requests should be issued.
    */
   thresholdsResource(
     courseId?: Signal<string | null>,
+    enabled: Signal<boolean> | boolean = true,
   ): HttpResourceRef<AlertThreshold[] | undefined> {
     return this.http.resource<AlertThreshold[]>(() => {
+      const isEnabled = typeof enabled === 'function' ? enabled() : enabled;
+      if (!isEnabled) return undefined;
       const course = courseId?.();
       return course
         ? `${ALERT_THRESHOLDS_ENDPOINT}?courseId=${encodeURIComponent(course)}`
@@ -48,6 +52,8 @@ export class AlertsService {
 
   /**
    * Reactive resource to list internal alerts, optionally filtered by status and course identifier.
+   * The Backoffice reads it in the background for its counters and the overview block, which shows
+   * a failure itself, so it raises no global toast.
    *
    * @param status optional signal providing the alert status filter.
    * @param courseId optional signal providing the course filter.
@@ -69,7 +75,10 @@ export class AlertsService {
       }
 
       const query = params.toString();
-      return query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT;
+      return {
+        url: query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT,
+        context: skipErrorToast(),
+      };
     });
   }
 
@@ -81,23 +90,34 @@ export class AlertsService {
     return this.historyPage<Alert>(ALERTS_ENDPOINT, query, enabled);
   }
 
-  /** Reads a bounded manual history window. */
+  /**
+   * Reads a bounded manual history window. The page shows a failed read in its own callout, so it
+   * raises no global toast.
+   */
   manualAlertsPage(
     query: Signal<AlertPageQuery>,
     enabled: Signal<boolean>,
   ): HttpResourceRef<AlertPage<ManualAlert> | undefined> {
-    return this.historyPage<ManualAlert>(MANUAL_ALERTS_ENDPOINT, query, enabled);
+    return this.historyPage<ManualAlert>(MANUAL_ALERTS_ENDPOINT, query, enabled, true);
   }
 
-  /** Database counts, independent of the current page or filters. */
+  /**
+   * Database counts, independent of the current page or filters. The page reads them every few
+   * seconds for the counters of its tabs, which go blank on a failure: no global toast.
+   */
   summaryResource(): HttpResourceRef<AlertSummary | undefined> {
-    return this.http.resource<AlertSummary>(() => `${ALERTS_ENDPOINT}/summary`);
+    return this.http.resource<AlertSummary>(() => ({
+      url: `${ALERTS_ENDPOINT}/summary`,
+      context: skipErrorToast(),
+    }));
   }
 
+  /** @param explained whether the caller shows a failed read itself (then no global toast) */
   private historyPage<T>(
     endpoint: string,
     query: Signal<AlertPageQuery>,
     enabled: Signal<boolean>,
+    explained = false,
   ): HttpResourceRef<AlertPage<T> | undefined> {
     return this.http.resource<AlertPage<T>>(() => {
       if (!enabled()) return undefined;
@@ -110,12 +130,14 @@ export class AlertsService {
       value.indicators?.forEach(indicator => params.append('indicators', indicator));
       value.courses?.forEach(course => params.append('courses', course));
       if (value.globalMatch) params.set('globalMatch', 'true');
-      return `${endpoint}/page?${params}`;
+      const url = `${endpoint}/page?${params}`;
+      return explained ? { url, context: skipErrorToast() } : url;
     });
   }
 
   /**
-   * Creates a new alert threshold.
+   * Creates a new alert threshold. The threshold drawer shows a failure itself, so neither the
+   * global toast nor the Backoffice banner repeats it.
    *
    * @param request threshold payload.
    */
@@ -123,11 +145,13 @@ export class AlertsService {
     return this.http.post<AlertThreshold, AlertThresholdRequest>(
       ALERT_THRESHOLDS_ENDPOINT,
       request,
+      { context: skipErrorToast() },
     );
   }
 
   /**
-   * Updates an existing alert threshold.
+   * Updates an existing alert threshold. The threshold drawer shows a failure itself, so neither
+   * the global toast nor the Backoffice banner repeats it.
    *
    * @param id threshold unique identifier.
    * @param request updated threshold payload.
@@ -136,16 +160,20 @@ export class AlertsService {
     return this.http.put<AlertThreshold, AlertThresholdRequest>(
       `${ALERT_THRESHOLDS_ENDPOINT}/${id}`,
       request,
+      { context: skipErrorToast() },
     );
   }
 
   /**
-   * Deletes an alert threshold by ID.
+   * Deletes an alert threshold by ID. The page shows a failure in its callout, so neither the
+   * global toast nor the Backoffice banner repeats it.
    *
    * @param id threshold unique identifier.
    */
   deleteThreshold(id: string): Observable<void> {
-    return this.http.delete<void>(`${ALERT_THRESHOLDS_ENDPOINT}/${id}`);
+    return this.http.delete<void>(`${ALERT_THRESHOLDS_ENDPOINT}/${id}`, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Logically removes a monitoring alert, preserving its record on the server. */
@@ -173,7 +201,8 @@ export class AlertsService {
 
   /**
    * Creates a manual alert and sends one notice per recipient (#11865). The same key on a retry
-   * makes the backend return the stored alert instead of sending the notices again.
+   * makes the backend return the stored alert instead of sending the notices again. The drawer
+   * shows a failure itself, so neither the global toast nor the Backoffice banner repeats it.
    *
    * @param request course, title, message and recipients.
    * @param idempotencyKey one key per drawer session.
@@ -181,6 +210,7 @@ export class AlertsService {
   createManualAlert(request: ManualAlertRequest, idempotencyKey: string): Observable<ManualAlert> {
     return this.http.post<ManualAlert, ManualAlertRequest>(MANUAL_ALERTS_ENDPOINT, request, {
       headers: { 'Idempotency-Key': idempotencyKey },
+      context: skipErrorToast(),
     });
   }
 
@@ -191,6 +221,7 @@ export class AlertsService {
 
   /**
    * Students of the chosen course, from its teacher panel; nothing is read while no course is set.
+   * The drawer shows a failed read itself, with a retry, so it raises no global toast.
    *
    * @param courseId signal with the course picked in the manual alert drawer.
    */
@@ -200,7 +231,10 @@ export class AlertsService {
     return this.http.resource<TeacherPanelResponse>(() => {
       const course = courseId();
       return course
-        ? `/backoffice/reports/courses/${encodeURIComponent(course)}/teacher`
+        ? {
+            url: `/backoffice/reports/courses/${encodeURIComponent(course)}/teacher`,
+            context: skipErrorToast(),
+          }
         : undefined;
     });
   }

@@ -1,3 +1,4 @@
+import { MarketplaceService } from '../../data-access/marketplace.service';
 import { Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -79,7 +80,14 @@ describe('CourseGoalsStudentPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         provideMarketHeaderTesting(signal(undefined), vi.fn()),
-        { provide: CourseGoalsStudentService, useValue: { list } },
+        {
+          provide: CourseGoalsStudentService,
+          useValue: { list, get: () => ({ hasValue: () => false }) },
+        },
+        {
+          provide: MarketplaceService,
+          useValue: { allOffers: () => ({ value: () => [], error: () => undefined }) },
+        },
         {
           provide: CourseMarketContextService,
           useValue: {
@@ -209,7 +217,7 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(2);
     expect(native().textContent).toContain('Meta 107');
     expect(fixture.componentInstance.pageAnnouncement()).toContain('106');
-    expect(document.activeElement).toBe(native().querySelector('.results'));
+    expect(document.activeElement).toBe(native().querySelector('.results[tabindex="-1"]'));
   });
 
   it('clamps the page only after a completed response reports fewer pages', () => {
@@ -225,6 +233,7 @@ describe('CourseGoalsStudentPageComponent', () => {
   });
 
   it('sends grouped statuses and all filters to the service and resets the page when they change', () => {
+    vi.useFakeTimers();
     const component = fixture.componentInstance;
     component.onPageChange(35);
     component.setStatus('finished');
@@ -235,6 +244,8 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(component.query().page).toBe(0);
     component.toggleMode('FIXED', true);
     component.searchQuery.set('escudo');
+    TestBed.tick();
+    vi.advanceTimersByTime(300);
     component.setSort('progress');
     expect(component.query()).toMatchObject({
       size: 3,
@@ -247,11 +258,34 @@ describe('CourseGoalsStudentPageComponent', () => {
     component.setSort('name');
     expect(component.query().page).toBe(0);
     fixture.componentRef.setInput('courseId', 'OTHER');
+    TestBed.tick();
     expect(component.query()).toMatchObject({
       page: 0,
       statuses: ['OPEN', 'SETTLING', 'FORFEITING'],
       search: '',
     });
+    vi.useRealTimers();
+  });
+
+  it('asks the server for a search only once the person stops typing', () => {
+    vi.useFakeTimers();
+    const component = fixture.componentInstance;
+
+    for (const term of ['e', 'es', 'esc', 'escudo']) {
+      component.searchQuery.set(term);
+      TestBed.tick();
+      vi.advanceTimersByTime(100);
+    }
+    expect(component.query().search).toBe('');
+
+    vi.advanceTimersByTime(300);
+    expect(component.query().search).toBe('escudo');
+
+    // Clearing the search applies at once.
+    component.searchQuery.set('');
+    TestBed.tick();
+    expect(component.query().search).toBe('');
+    vi.useRealTimers();
   });
 
   it('queries global benefit totals independently of search, contribution mode and current page', () => {
@@ -276,10 +310,11 @@ describe('CourseGoalsStudentPageComponent', () => {
 
     fixture.componentInstance.goToDetail(2);
     expect(router.navigate).toHaveBeenCalledWith([
-      '/marketplace/course',
+      '/courses',
       'COURSE_PROG4_2026',
+      'market',
       'goals',
-      2,
+      '2',
     ]);
   });
 
@@ -292,10 +327,11 @@ describe('CourseGoalsStudentPageComponent', () => {
     ).find(button => button.textContent?.trim() === 'Ver meta');
     action?.click();
     expect(router.navigate).toHaveBeenCalledWith([
-      '/marketplace/course',
+      '/courses',
       'COURSE_PROG4_2026',
+      'market',
       'goals',
-      1,
+      '1',
     ]);
   });
 

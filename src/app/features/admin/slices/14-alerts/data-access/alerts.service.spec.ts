@@ -112,14 +112,36 @@ describe('AlertsService', () => {
       const urlFn = httpStub.capturedResourceFns[0];
       expect(urlFn()).toBe(`${ALERT_THRESHOLDS_ENDPOINT}?courseId=CURS-2W2`);
     });
+
+    it('requests nothing when the account cannot read the thresholds', () => {
+      service.thresholdsResource(undefined, false);
+      expect(httpStub.capturedResourceFns.length).toBe(1);
+      expect(httpStub.capturedResourceFns[0]()).toBeUndefined();
+    });
+
+    it('returns undefined when enabled signal evaluates to false', () => {
+      const enabled = signal(false);
+      service.thresholdsResource(undefined, enabled);
+      expect(httpStub.capturedResourceFns.length).toBe(1);
+      const urlFn = httpStub.capturedResourceFns[0];
+      expect(urlFn()).toBeUndefined();
+    });
+
+    it('returns endpoint URL when enabled signal evaluates to true', () => {
+      const enabled = signal(true);
+      service.thresholdsResource(undefined, enabled);
+      expect(httpStub.capturedResourceFns.length).toBe(1);
+      const urlFn = httpStub.capturedResourceFns[0];
+      expect(urlFn()).toBe(ALERT_THRESHOLDS_ENDPOINT);
+    });
   });
 
   describe('alertsResource', () => {
     it('configures resource URL without filters', () => {
       service.alertsResource();
       expect(httpStub.capturedResourceFns.length).toBe(1);
-      const urlFn = httpStub.capturedResourceFns[0];
-      expect(urlFn()).toBe(ALERTS_ENDPOINT);
+      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
+      expect(request.url).toBe(ALERTS_ENDPOINT);
     });
 
     it('configures resource URL with status and courseId filters', () => {
@@ -127,8 +149,14 @@ describe('AlertsService', () => {
       const courseSig = signal<string | null>('CURS-2W2');
       service.alertsResource(statusSig, courseSig);
       expect(httpStub.capturedResourceFns.length).toBe(1);
-      const urlFn = httpStub.capturedResourceFns[0];
-      expect(urlFn()).toBe(`${ALERTS_ENDPOINT}?status=ACTIVE&courseId=CURS-2W2`);
+      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
+      expect(request.url).toBe(`${ALERTS_ENDPOINT}?status=ACTIVE&courseId=CURS-2W2`);
+    });
+
+    it('reads the open alerts of the Backoffice counters without a global toast', () => {
+      service.alertsResource(signal<AlertStatus | null>('ACTIVE'));
+      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
+      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 
@@ -154,11 +182,14 @@ describe('AlertsService', () => {
 
     it('requests a manual window and aggregate counters, never entire histories', () => {
       service.manualAlertsPage(signal({ page: 4, size: 10 }), signal(true));
-      expect(httpStub.capturedResourceFns.at(-1)?.()).toBe(
-        MANUAL_ALERTS_ENDPOINT + '/page?page=4&size=10',
-      );
+      const manual = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+      expect(manual.url).toBe(MANUAL_ALERTS_ENDPOINT + '/page?page=4&size=10');
+      // The page shows a failed manual list in its callout, and the counters go blank.
+      expect(manual.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       service.summaryResource();
-      expect(httpStub.capturedResourceFns.at(-1)?.()).toBe(ALERTS_ENDPOINT + '/summary');
+      const summary = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+      expect(summary.url).toBe(ALERTS_ENDPOINT + '/summary');
+      expect(summary.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 
@@ -172,14 +203,12 @@ describe('AlertsService', () => {
       };
 
       service.createThreshold(payload).subscribe();
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'POST',
-          endpoint: ALERT_THRESHOLDS_ENDPOINT,
-          body: payload,
-          options: undefined,
-        },
-      ]);
+      const [call] = httpStub.capturedCalls;
+      expect(call.method).toBe('POST');
+      expect(call.endpoint).toBe(ALERT_THRESHOLDS_ENDPOINT);
+      expect(call.body).toEqual(payload);
+      // The threshold drawer shows the failure: no toast, no Backoffice banner.
+      expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('updates threshold via put()', () => {
@@ -190,25 +219,20 @@ describe('AlertsService', () => {
       };
 
       service.updateThreshold('th-1', payload).subscribe();
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'PUT',
-          endpoint: `${ALERT_THRESHOLDS_ENDPOINT}/th-1`,
-          body: payload,
-          options: undefined,
-        },
-      ]);
+      const [call] = httpStub.capturedCalls;
+      expect(call.method).toBe('PUT');
+      expect(call.endpoint).toBe(`${ALERT_THRESHOLDS_ENDPOINT}/th-1`);
+      expect(call.body).toEqual(payload);
+      expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('deletes threshold via delete()', () => {
       service.deleteThreshold('th-1').subscribe();
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'DELETE',
-          endpoint: `${ALERT_THRESHOLDS_ENDPOINT}/th-1`,
-          options: undefined,
-        },
-      ]);
+      const [call] = httpStub.capturedCalls;
+      expect(call.method).toBe('DELETE');
+      expect(call.endpoint).toBe(`${ALERT_THRESHOLDS_ENDPOINT}/th-1`);
+      // The page shows the failure in its callout.
+      expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('notifies alert without payload via post() to notify endpoint', () => {
@@ -249,14 +273,13 @@ describe('AlertsService', () => {
       service.createManualAlert(request, 'key-1').subscribe();
 
       // THEN
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'POST',
-          endpoint: MANUAL_ALERTS_ENDPOINT,
-          body: request,
-          options: { headers: { 'Idempotency-Key': 'key-1' } },
-        },
-      ]);
+      const [call] = httpStub.capturedCalls;
+      expect(call.method).toBe('POST');
+      expect(call.endpoint).toBe(MANUAL_ALERTS_ENDPOINT);
+      expect(call.body).toEqual(request);
+      expect(call.options?.headers).toEqual({ 'Idempotency-Key': 'key-1' });
+      // The drawer shows the failure: no toast, no Backoffice banner.
+      expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('manualAlertsResource_readsTheManualAlertsEndpoint', () => {
@@ -276,7 +299,10 @@ describe('AlertsService', () => {
       // WHEN / THEN
       expect(urlOf?.()).toBeUndefined();
       course.set('cur 2026/2w2');
-      expect(urlOf?.()).toBe('/backoffice/reports/courses/cur%202026%2F2w2/teacher');
+      const request = urlOf?.() as HttpResourceRequest;
+      expect(request.url).toBe('/backoffice/reports/courses/cur%202026%2F2w2/teacher');
+      // The drawer shows a failed read with its retry.
+      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 });

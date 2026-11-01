@@ -1,12 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   input,
+  inject,
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { GenericButton, GenericCallout, GenericTextarea } from '@2026-p4-fe/ui';
 
@@ -16,6 +21,7 @@ import {
   INTEGRITY_CONTACT_MAX_LENGTH,
   IntegrityContactFlag,
   IntegrityContactHistoryItem,
+  IntegrityContactHistoryState,
   IntegrityContactResponse,
 } from '../../data-access/integrity-contact.models';
 
@@ -40,16 +46,26 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IntegrityContactFormComponent {
+  private readonly injector = inject(Injector);
+  private readonly opener = viewChild<unknown, ElementRef<HTMLElement>>('contactOpener', {
+    read: ElementRef,
+  });
+  private readonly historyHeading = viewChild<ElementRef<HTMLElement>>('historyHeading');
   /** The alert the professor is contacting about. Closed when the back already resolved it. */
   readonly flag = input.required<IntegrityContactFlag>();
   /** A request is in flight: the form is locked until it answers. */
   readonly sending = input(false);
+  /** Whether the person may write to the student; read-only roles still see the history. */
+  readonly canContact = input(true);
   /** i18n key of the failure to show next to the message, or null when the last attempt did not fail. */
   readonly errorKey = input<string | null>(null);
   /** The last acknowledgement from the back, to say whether the notification left. */
   readonly lastResult = input<IntegrityContactResponse | null>(null);
   /** The contacts already recorded for this alert, oldest first, as the back reads them (HU117 CA5). */
   readonly history = input<readonly IntegrityContactHistoryItem[]>([]);
+  readonly historyStatus = input<IntegrityContactHistoryState['status']>('idle');
+  readonly historyHasSnapshot = input(false);
+  readonly historyRefreshRequested = output<void>();
   /** Emitted with the trimmed message when the professor asks to contact the student. */
   readonly contactRequested = output<string>();
 
@@ -68,7 +84,10 @@ export class IntegrityContactFormComponent {
 
   /** A dismissed or confirmed alert takes no more contacts. */
   readonly resolved = computed(
-    () => this.flag().status === 'DISMISSED' || this.flag().status === 'CONFIRMED',
+    () =>
+      this.flag().status === 'DISMISSED' ||
+      this.flag().status === 'CONFIRMED' ||
+      this.errorKey() === 'integrityContactUi.resolved',
   );
 
   /** The button only works with a message of 1 to 500 characters and while nothing is in flight. */
@@ -78,12 +97,25 @@ export class IntegrityContactFormComponent {
   });
 
   constructor() {
-    // A new acknowledgement means the message was delivered: the field starts over and closes.
+    let currentFlag: string | null = null;
     effect(() => {
-      if (this.lastResult()) {
+      const flagId = this.flag().flagId;
+      if (currentFlag !== flagId) {
+        currentFlag = flagId;
         untracked(() => {
           this.message.set('');
           this.expanded.set(false);
+        });
+      }
+    });
+    // An acknowledgement confirms the contact record, not notification delivery.
+    effect(() => {
+      if (this.lastResult()) {
+        untracked(() => {
+          const wasExpanded = this.expanded();
+          this.message.set('');
+          this.expanded.set(false);
+          if (wasExpanded) this.focusAfterClose();
         });
       }
     });
@@ -93,6 +125,18 @@ export class IntegrityContactFormComponent {
   cancel(): void {
     this.message.set('');
     this.expanded.set(false);
+    this.focusAfterClose();
+  }
+
+  private focusAfterClose(): void {
+    afterNextRender(
+      () => {
+        const button = this.opener()?.nativeElement.querySelector<HTMLButtonElement>('button');
+        if (button) button.focus();
+        else this.historyHeading()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Emits the trimmed message for the page to send. */

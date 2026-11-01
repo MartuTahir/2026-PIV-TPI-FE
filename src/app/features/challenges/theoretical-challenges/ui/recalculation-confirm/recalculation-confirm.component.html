@@ -1,11 +1,10 @@
-<generic-confirm-modal
+<generic-drawer
   [(open)]="open"
+  side="right"
+  size="md"
   [title]="'theoryBankUi.impact.title' | t"
-  [confirmLabel]="'theoryBankUi.impact.confirm' | t"
-  [cancelLabel]="'theoryBankUi.impact.cancel' | t"
-  destructive
-  (confirmed)="confirmed.emit()"
-  (cancelled)="cancelled.emit()"
+  [closeLabel]="'theoryBankUi.impact.cancel' | t"
+  (closed)="cancelled.emit()"
 >
   <generic-callout tone="warning" [live]="false" [title]="'theoryBankUi.impact.attention' | t">
     <p class="impact-warning">{{ warning() }}</p>
@@ -57,13 +56,47 @@
     </section>
   }
 
-  <generic-textarea
-    class="impact-reason"
-    [label]="'theoryBankUi.impact.reasonLabel' | t"
-    [hint]="'theoryBankUi.impact.reasonHint' | t"
-    [maxLength]="maxReasonLength"
-    [showCount]="true"
-    [rows]="2"
-    [(value)]="reason"
-  />
-</generic-confirm-modal>
+  @if (studentImpact(); as preview) {
+    <section class="impact-students" aria-labelledby="impact-students-title">
+      <h3 id="impact-students-title" class="impact-contents-title">
+        {{ 'theoryBankUi.impact.studentsTitle' | t }}
+      </h3>
+      <ul class="impact-students-counts">
+        <li>{{ impactCount('increased', preview.increased) }}</li>
+        <li>{{ impactCount('decreased', preview.decreased) }}</li>
+        <li>{{ impactCount('unchanged', preview.unchanged) }}</li>
+        @if (preview.passedToFailed !== null) {
+          <li>{{ impactCount('passedToFailed', preview.passedToFailed) }}</li>
+        }
+        @if (preview.failedToPassed !== null) {
+          <li>{{ impactCount('failedToPassed', preview.failedToPassed) }}</li>
+        }
+        @if (preview.incompatibleCount > 0) {
+          <li>{{ impactCount('incompatible', preview.incompatibleCount) }}</li>
+        }
+        @if (preview.manualTotalCount > 0) {
+          <li>{{ impactCount('manualTotal', preview.manualTotalCount) }}</li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (withReason()) {
+    <generic-textarea
+      class="impact-reason"
+      [label]="'theoryBankUi.impact.reasonLabel' | t"
+      [hint]="'theoryBankUi.impact.reasonHint' | t"
+      [maxLength]="maxReasonLength"
+      [showCount]="true"
+      [rows]="2"
+      [(value)]="reason"
+    />
+  }
+
+  <div footer class="impact-actions">
+    <generic-button variant="ghost" (click)="cancel()">
+      {{ 'theoryBankUi.impact.cancel' | t }}
+    </generic-button>
+    <generic-button variant="danger" (click)="confirm()">{{ confirmKey() | t }}</generic-button>
+  </div>
+</generic-drawer>

@@ -4,6 +4,7 @@ import { GenericButton, GenericButtonStyle } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 type Status = 'idle' | 'loading' | 'success' | 'error';
@@ -20,6 +21,8 @@ export class ActivatePageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly loginUrl = authScopedPath(this.router, 'login');
+  protected readonly resendActivationUrl = authScopedPath(this.router, 'resend-activation');
 
   protected readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
   protected readonly status = signal<Status>(this.token ? 'idle' : 'error');
@@ -48,6 +51,6 @@ export class ActivatePageComponent {
   }
 
   goLogin(): void {
-    void this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl(this.loginUrl);
   }
 }

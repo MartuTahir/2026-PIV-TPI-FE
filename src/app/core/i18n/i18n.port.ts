@@ -1,6 +1,7 @@
-import { Signal, computed } from '@angular/core';
+import { Signal, computed, signal } from '@angular/core';
 
 import { HTML_LANG, I18nParams, LangCode } from './i18n.models';
+import { storeLang } from './lang-preference';
 
 /**
  * Translation layer contract. The rest of the app depends on this class only;
@@ -22,9 +23,43 @@ export abstract class I18nPort {
 
   /**
    * Loads the dictionary for `lang` and, once ready, makes it the active
-   * language (so the UI never renders raw keys while it downloads).
+   * language (so the UI never renders raw keys while it downloads). It does not remember
+   * `lang` as the person's choice: use it for languages the app applies on its own, such as
+   * the system language (SYS-01) or the admin's preview on the settings screen.
    */
   abstract setLang(lang: LangCode): Promise<void>;
+
+  /** Language the person picked whose dictionary is still downloading, null otherwise. */
+  private readonly pendingChoice = signal<LangCode | null>(null);
+
+  /** Number of the latest `selectLang()` call, so an older pick finishing late cannot clear a newer one. */
+  private latestChoice = 0;
+
+  /**
+   * The language the person picked while it is still loading, null when no pick is in flight.
+   * It is set the moment `selectLang()` starts, before the preference is stored, so the languages
+   * the app applies on its own (SYS-01) can see the pick and stand down: a human choice wins over
+   * them whatever the order the dictionaries arrive in. It goes back to null when the pick
+   * finishes, whether it was applied (and stored) or failed.
+   */
+  readonly pendingLang: Signal<LangCode | null> = this.pendingChoice.asReadonly();
+
+  /**
+   * The language the person picked: applies it and remembers it as their preference, which
+   * from then on wins over the system language (SYS-01). While it loads it is held in
+   * `pendingLang`. Nothing is remembered when the dictionary fails to load (the promise
+   * rejects) or another language became active meanwhile.
+   */
+  async selectLang(lang: LangCode): Promise<void> {
+    const choice = ++this.latestChoice;
+    this.pendingChoice.set(lang);
+    try {
+      await this.setLang(lang);
+      if (this.lang() === lang) storeLang(lang);
+    } finally {
+      if (choice === this.latestChoice) this.pendingChoice.set(null);
+    }
+  }
 
   /**
    * Translates `key` in the active language. Returns `key` when missing. Called inside a
