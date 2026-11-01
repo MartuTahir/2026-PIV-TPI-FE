@@ -47,7 +47,8 @@
                     [attr.aria-label]="
                       'community.hero.search.suggestions.tagAria' | t: { tag: item.name }
                     "
-                    [attr.aria-pressed]="tag() === item.name"
+                    [attr.aria-pressed]="isPressed(item.name)"
+                    [disabled]="tagLimitReached() && !isPressed(item.name)"
                     (click)="tagSelected.emit(item.name)"
                   >
                     #{{ item.name }}
