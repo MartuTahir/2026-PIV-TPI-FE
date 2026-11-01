@@ -89,12 +89,29 @@ describe('GeneralSectionCardComponent', () => {
     expect(card?.classList).toContain('tpi-studs');
   });
 
-  it('frames a locked unit of the student view with the same kit card', () => {
+  it('shows a student the locked unit as a kit disclosure, with what unlocks it', () => {
     fixture.componentRef.setInput('studentView', true);
     fixture.componentRef.setInput('section', { ...SECTION, accessState: 'LOCKED' });
     fixture.detectChanges();
 
-    expect(host().querySelector('article.section-card')?.classList).toContain('tpi-card');
+    expect(host().querySelector('generic-disclosure')).not.toBeNull();
+    expect(host().querySelector('article.section-card')).toBeNull();
+    expect(text('generic-status-label')).toContain('Este contenido todavía no está disponible');
+  });
+
+  it('says a student finished a unit, and the one they are on is in progress', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', { ...SECTION, isCompleted: true });
+    fixture.detectChanges();
+    expect(text('generic-status-label')).toContain('Completa');
+
+    fixture.componentRef.setInput('section', SECTION);
+    fixture.detectChanges();
+    expect(text('generic-status-label')).toContain('En curso');
+
+    fixture.componentRef.setInput('collapsedForStudent', true);
+    fixture.detectChanges();
+    expect(host().querySelector('generic-status-label')).toBeNull();
   });
 
   it('uses the kit arcade studs and numeric treatment without changing disclosure semantics', () => {
@@ -135,7 +152,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentRef.setInput('studentView', true);
     fixture.detectChanges();
 
-    expect(host().querySelectorAll('.section-heading generic-badge').length).toBe(1);
+    expect(host().querySelectorAll('generic-disclosure generic-badge').length).toBe(1);
   });
 
   it('hides the write menus for a read-only role', () => {
@@ -252,7 +269,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('generic-checkbox')).toBeNull();
-    expect(text('.locked-message')).toContain('Este contenido todavía no está disponible');
+    expect(text('generic-status-label')).toContain('Este contenido todavía no está disponible');
   });
 
   it('shows a locked subsection without loading its completion control', () => {

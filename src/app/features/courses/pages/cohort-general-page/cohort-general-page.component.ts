@@ -156,19 +156,34 @@ function errorCode(error: unknown): string | undefined {
   ],
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
-    <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
+    <div class="course-columns" [class.student-view]="isStudent()">
       @if (cardSections().length > 0 || canWrite()) {
         <app-course-tab-header
-          [heading]="'courses.general.contentTitle' | t"
-          [description]="contentSummary()"
+          [hideHeading]="true"
+          [heading]="
+            (isStudent() ? 'courses.studentOverview.sections' : 'courses.general.contentTitle') | t
+          "
+          [description]="isStudent() ? '' : contentSummary()"
         >
           <span titleExtra>
-            @if (isStudent()) {
-              <app-help-hint [topic]="help.studentCourseContent" />
-            } @else {
+            @if (!isStudent()) {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
           </span>
+          @if (isStudent()) {
+            <div actions class="tab-actions">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="sections().length === 0"
+                (click)="toggleAllSectionsExpanded()"
+              >
+                {{
+                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+                }}
+              </generic-button>
+            </div>
+          }
           <div class="content-toolbar">
             @if (
               (canWrite() || isStudent()) &&
@@ -204,123 +219,129 @@ function errorCode(error: unknown): string | undefined {
                   {{ 'courses.general.roadmap' | t }}
                 </generic-button>
               }
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="sections().length === 0"
-                (click)="toggleAllSectionsExpanded()"
-              >
-                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
-                {{
-                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
-                }}
-              </generic-button>
+              @if (!isStudent()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="sections().length === 0"
+                  (click)="toggleAllSectionsExpanded()"
+                >
+                  <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+                  {{
+                    (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll')
+                      | t
+                  }}
+                </generic-button>
+              }
             </div>
           </div>
         </app-course-tab-header>
       }
+      <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
+        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+        @if (canWrite() && cohortId(); as id) {
+          <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
+        }
 
-      <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
-      @if (canWrite() && cohortId(); as id) {
-        <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
-      }
+        <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
-      <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
-
-      @if (canWrite() && roadmapStore.needsRecoveryNode()) {
-        <generic-callout
-          class="prerequisites-pending"
-          tone="danger"
-          [title]="'recoveryRequired.title' | t"
-        >
-          {{ 'recoveryRequired.body' | t }}
-          <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
-            {{ 'recoveryRequired.action' | t }}
-          </generic-button>
-        </generic-callout>
-      }
-
-      @if (sectionPrerequisitesPending()) {
-        <generic-callout
-          class="prerequisites-pending"
-          tone="warning"
-          [title]="'courses.general.prerequisitesPendingTitle' | t"
-        >
-          {{ 'courses.general.prerequisitesPendingBody' | t }}
-        </generic-callout>
-      }
-
-      @if (hasNoVisibleRoadmaps()) {
-        <generic-empty-state
-          [title]="'courseEditor.noRoadmapTitle' | t"
-          [description]="'courseEditor.noRoadmapDescription' | t"
-        />
-      } @else if (isContentLoading()) {
-        <div class="loading-state">
-          <generic-spinner [label]="'courses.general.loading' | t" />
-        </div>
-      } @else if (contentError()) {
-        <div class="workspace-message">
-          <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
-            <p>{{ 'courses.general.loadErrorBody' | t }}</p>
-            <generic-button variant="ghost" size="sm" (click)="reloadContent()">
-              {{ 'courses.common.retry' | t }}
+        @if (canWrite() && roadmapStore.needsRecoveryNode()) {
+          <generic-callout
+            class="prerequisites-pending"
+            tone="danger"
+            [title]="'recoveryRequired.title' | t"
+          >
+            {{ 'recoveryRequired.body' | t }}
+            <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
+              {{ 'recoveryRequired.action' | t }}
             </generic-button>
           </generic-callout>
-        </div>
-      } @else if (cardSections().length === 0) {
-        <generic-empty-state
-          [title]="'courses.general.emptyTitle' | t"
-          [description]="'courses.general.emptyDescription' | t"
-        >
-          @if (canWrite()) {
-            <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
-              {{ 'courses.general.newSection' | t }}
-            </generic-button>
-          }
-        </generic-empty-state>
-      } @else {
-        <div
-          class="section-list"
-          cdkDropList
-          [cdkDropListDisabled]="!canWrite() || isReordering()"
-          (cdkDropListDropped)="onSectionDrop($event)"
-        >
-          @for (section of cardSections(); track section.id; let position = $index) {
-            <div
-              class="section-item"
-              [attr.data-section-id]="section.id"
-              cdkDrag
-              cdkDragLockAxis="y"
-              [cdkDragDisabled]="!canWrite() || isReordering()"
-              (cdkDragStarted)="onSectionDragStarted()"
-              (cdkDragEnded)="onSectionDragEnded()"
-            >
-              <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
-              <app-general-section-card
-                [section]="section"
-                [position]="position"
-                [roadmapOnly]="isNonPrimaryRoadmap()"
-                [subsections]="subsectionsFor(section.id)"
-                [subsectionsByParent]="subsectionsFor"
-                [canWrite]="canWrite()"
-                [studentView]="isStudent()"
-                [completingSectionId]="completingSectionId()"
-                [blockedBy]="blockedByById()"
-                [completionEligibleSectionIds]="completionEligibleSectionIds()"
-                [restrictions]="restrictionSummariesById()"
-                [mutatingId]="mutatingSectionId()"
-                [isDragging]="isDraggingSection()"
-                [resourceCounts]="resourceCounts()"
-                [bulkExpanded]="bulkExpanded()"
-                (action)="handleSectionAction($event.section, $event.item)"
-                (completionRequested)="toggleSectionCompletion($event)"
-              />
-            </div>
-          }
-        </div>
-      }
-    </section>
+        }
+
+        @if (sectionPrerequisitesPending()) {
+          <generic-callout
+            class="prerequisites-pending"
+            tone="warning"
+            [title]="'courses.general.prerequisitesPendingTitle' | t"
+          >
+            {{ 'courses.general.prerequisitesPendingBody' | t }}
+          </generic-callout>
+        }
+
+        @if (hasNoVisibleRoadmaps()) {
+          <generic-empty-state
+            [title]="'courseEditor.noRoadmapTitle' | t"
+            [description]="'courseEditor.noRoadmapDescription' | t"
+          />
+        } @else if (isContentLoading()) {
+          <div class="loading-state">
+            <generic-spinner [label]="'courses.general.loading' | t" />
+          </div>
+        } @else if (contentError()) {
+          <div class="workspace-message">
+            <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
+              <p>{{ 'courses.general.loadErrorBody' | t }}</p>
+              <generic-button variant="ghost" size="sm" (click)="reloadContent()">
+                {{ 'courses.common.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          </div>
+        } @else if (cardSections().length === 0) {
+          <generic-empty-state
+            [title]="'courses.general.emptyTitle' | t"
+            [description]="'courses.general.emptyDescription' | t"
+          >
+            @if (canWrite()) {
+              <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
+                {{ 'courses.general.newSection' | t }}
+              </generic-button>
+            }
+          </generic-empty-state>
+        } @else {
+          <div
+            class="section-list"
+            cdkDropList
+            [cdkDropListDisabled]="!canWrite() || isReordering()"
+            (cdkDropListDropped)="onSectionDrop($event)"
+          >
+            @for (section of cardSections(); track section.id; let position = $index) {
+              <div
+                class="section-item"
+                [attr.data-section-id]="section.id"
+                cdkDrag
+                cdkDragLockAxis="y"
+                [cdkDragDisabled]="!canWrite() || isReordering()"
+                (cdkDragStarted)="onSectionDragStarted()"
+                (cdkDragEnded)="onSectionDragEnded()"
+              >
+                <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
+                <app-general-section-card
+                  [attr.id]="'section-' + section.id"
+                  [section]="section"
+                  [position]="position"
+                  [roadmapOnly]="isNonPrimaryRoadmap()"
+                  [subsections]="subsectionsFor(section.id)"
+                  [subsectionsByParent]="subsectionsFor"
+                  [canWrite]="canWrite()"
+                  [studentView]="isStudent()"
+                  [completingSectionId]="completingSectionId()"
+                  [blockedBy]="blockedByById()"
+                  [completionEligibleSectionIds]="completionEligibleSectionIds()"
+                  [restrictions]="restrictionSummariesById()"
+                  [mutatingId]="mutatingSectionId()"
+                  [isDragging]="isDraggingSection()"
+                  [resourceCounts]="resourceCounts()"
+                  [bulkExpanded]="bulkExpanded()"
+                  [collapsedForStudent]="isStudent() && section.id !== currentSectionId()"
+                  (action)="handleSectionAction($event.section, $event.item)"
+                  (completionRequested)="toggleSectionCompletion($event)"
+                />
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
 
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
@@ -406,6 +427,31 @@ function errorCode(error: unknown): string | undefined {
     }
   `,
   styles: `
+    .course-columns {
+      display: flex;
+      flex-direction: column;
+      gap: var(--page-gap);
+    }
+
+    .tab-actions {
+      display: flex;
+      gap: var(--space-2);
+    }
+
+    /* A student with one roadmap has nothing to filter: no empty line under the header. */
+    .content-toolbar:not(:has(generic-select, generic-button)) {
+      display: none;
+    }
+
+    .student-view {
+      gap: var(--space-4);
+    }
+
+    /* One flat sheet, as in Moodle: each section brings its divider instead of a card. */
+    .student-view .section-list {
+      gap: 0;
+    }
+
     .general-page-container {
       display: flex;
       flex-direction: column;
@@ -441,6 +487,10 @@ function errorCode(error: unknown): string | undefined {
     .workspace-message p {
       margin: 0;
     }
+    app-general-section-card {
+      scroll-margin-top: var(--shell-header-height);
+    }
+
     .section-list {
       display: flex;
       flex-direction: column;
@@ -547,12 +597,12 @@ export class CohortGeneralPageComponent {
   });
 
   private readonly roadmapCourseIdSignal = computed(() =>
-    this.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
+    this.facade.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
   );
   readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal);
 
   readonly roadmaps = computed<CourseRoadmap[]>(() => {
-    if ((!this.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
+    if ((!this.facade.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
     return this.roadmapsResource.value() ?? [];
   });
 
@@ -577,7 +627,7 @@ export class CohortGeneralPageComponent {
   );
 
   readonly hasMultipleRoadmaps = computed(
-    () => (this.canWrite() || this.isStudent()) && this.visibleRoadmaps().length > 1,
+    () => (this.facade.canWrite() || this.isStudent()) && this.visibleRoadmaps().length > 1,
   );
 
   readonly primaryRoadmap = computed(() => this.roadmaps().find(r => r.isPrimary));
@@ -611,7 +661,7 @@ export class CohortGeneralPageComponent {
   });
 
   readonly isNonPrimaryRoadmap = computed(() => {
-    if (!this.canWrite() && !this.isStudent()) return false;
+    if (!this.facade.canWrite() && !this.isStudent()) return false;
     const rid = this.selectedRoadmapId();
     if (!rid) return false;
     const primary = this.primaryRoadmap();
@@ -672,8 +722,17 @@ export class CohortGeneralPageComponent {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
+  /** Whether the session may edit this course. */
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
+  /** The first section a student can open and has not finished. */
+  protected readonly currentSectionId = computed(
+    () =>
+      this.cardSections().find(section => !section.isCompleted && section.accessState !== 'LOCKED')
+        ?.id,
+  );
+  /** A student lands on their current section once per visit, as in a long course page. */
+  private landedOnCurrentSection = false;
   /** Help of the course content: the teaching staff sees visibility, a student sees locks. */
   protected readonly help = COURSES_HELP_TOPICS;
   readonly isArchived = this.facade.isArchived;
@@ -922,6 +981,20 @@ export class CohortGeneralPageComponent {
   private sectionReorderEpoch = 0;
 
   constructor() {
+    effect(() => {
+      const id = this.currentSectionId();
+      if (!id || !this.isStudent() || this.landedOnCurrentSection) return;
+      this.landedOnCurrentSection = true;
+      if (id === this.cardSections()[0]?.id) return;
+      afterNextRender(
+        () => {
+          const section = document.getElementById(`section-${id}`);
+          if (typeof section?.scrollIntoView === 'function') section.scrollIntoView();
+        },
+        { injector: this.injector },
+      );
+    });
+
     const qp = this.route.snapshot.queryParamMap;
     const targetSection = qp.get('sectionId');
     const targetAction = qp.get('action');

@@ -41,98 +41,6 @@
     />
   }
 } @else {
-  @if (challengeNodes().length) {
-    <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
-      @for (node of challengeNodes(); track node.id) {
-        @let role = dependencyRoleOf(node.id);
-        <li
-          [id]="'student-roadmap-node-' + node.id"
-          tabindex="-1"
-          [class.dep-focus]="role === 'focus'"
-          [class.dep-prerequisite]="role === 'prerequisite'"
-          [class.dep-dimmed]="role === 'dimmed'"
-          (mouseenter)="focusNode(node.id)"
-          (focusin)="focusNode(node.id)"
-          (focusout)="onRowFocusOut($event)"
-          [class.node-resolved]="studentNodeState(node) === 'resolved'"
-          [class.node-available]="studentNodeState(node) === 'available'"
-          [class.node-blocked]="studentNodeState(node) === 'blocked'"
-        >
-          <span class="node-icon" aria-hidden="true">
-            <generic-icon [name]="challengeIconName(node)" [size]="20" />
-          </span>
-          <span class="node-copy">
-            @if (studentNodeState(node) === 'resolved') {
-              <span class="node-state-heading">
-                <generic-icon class="node-state-icon" name="check" [size]="16" aria-hidden="true" />
-                <span class="node-title">{{ node.name }}</span>
-                @if (challengeBadge(node); as badge) {
-                  <generic-badge [tone]="badge.tone" size="sm" class="node-status-badge">
-                    {{ badge.labelKey | t: badge.labelParams }}
-                  </generic-badge>
-                }
-              </span>
-              <span class="node-passed">{{ 'hexWorld.towerPassed' | t }}</span>
-              <span class="node-actions">
-                <generic-button variant="link" size="sm" (click)="viewAttempts()">
-                  {{ 'hexWorld.viewAttempts' | t }}
-                </generic-button>
-                <generic-button
-                  variant="link"
-                  size="sm"
-                  [disabled]="isChallengeLocked(node.id)"
-                  (click)="openChallenge(node)"
-                >
-                  {{ 'hexWorld.repeat' | t }}
-                </generic-button>
-              </span>
-            } @else if (studentNodeState(node) === 'available') {
-              <div class="node-head">
-                <generic-button
-                  class="node-title-link"
-                  variant="link"
-                  size="sm"
-                  [disabled]="isChallengeLocked(node.id)"
-                  (click)="openChallenge(node)"
-                >
-                  <span class="node-name">{{ node.name }}</span>
-                </generic-button>
-                @if (challengeBadge(node); as badge) {
-                  <generic-badge [tone]="badge.tone" size="sm" class="node-status-badge">
-                    {{ badge.labelKey | t: badge.labelParams }}
-                  </generic-badge>
-                }
-              </div>
-            } @else {
-              <span class="node-state-heading node-state-heading-blocked">
-                <generic-icon class="node-state-icon" name="lock" [size]="16" aria-hidden="true" />
-                <span class="node-name">{{ node.name }}</span>
-                <generic-badge tone="gold" size="sm" class="node-status-badge">
-                  {{ 'roadmapNodes.studentStatus.blocked' | t }}
-                </generic-badge>
-              </span>
-            }
-            @if (challengeDetails(node); as details) {
-              <span class="node-details">{{ details }}</span>
-            }
-            @if (prerequisiteChips().get(node.id); as dependencies) {
-              <app-prerequisite-chips
-                [prerequisites]="dependencies.chips"
-                [modeKey]="dependencies.modeKey"
-                (chosen)="goToPrerequisite($event)"
-              />
-            }
-          </span>
-        </li>
-      }
-    </ul>
-  }
-  <!-- Always mounted so assistive technology hears the opening announcement. -->
-  <p class="challenge-status" role="status" data-testid="challenge-opening">
-    @if (opening()) {
-      {{ 'attemptPreparing.opening' | t }}
-    }
-  </p>
   @if (contentsResource.error()) {
     <!-- A failed read is not an empty section: say so, with a retry. -->
     <generic-callout tone="danger" [title]="'courses.resources.loadErrorTitle' | t">
@@ -159,4 +67,94 @@
       (completionRequested)="completionRequested.emit()"
     />
   }
+  @if (challengeNodes().length) {
+    <h4 class="group-title">{{ 'courses.studentOverview.challenges' | t }}</h4>
+    <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
+      @for (node of challengeNodes(); track node.id) {
+        @let role = dependencyRoleOf(node.id);
+        <li
+          [id]="'student-roadmap-node-' + node.id"
+          tabindex="-1"
+          [class.dep-focus]="role === 'focus'"
+          [class.dep-prerequisite]="role === 'prerequisite'"
+          [class.dep-dimmed]="role === 'dimmed'"
+          (mouseenter)="focusNode(node.id)"
+          (focusin)="focusNode(node.id)"
+          (focusout)="onRowFocusOut($event)"
+          [class.node-resolved]="studentNodeState(node) === 'resolved'"
+          [class.node-available]="studentNodeState(node) === 'available'"
+          [class.node-blocked]="studentNodeState(node) === 'blocked'"
+        >
+          <span class="node-icon" aria-hidden="true">
+            <generic-icon [name]="challengeIconName(node)" [size]="20" />
+          </span>
+          <span class="node-copy">
+            @if (studentNodeState(node) === 'resolved') {
+              <span class="node-title">{{ node.name }}</span>
+            } @else if (studentNodeState(node) === 'available') {
+              <generic-button
+                class="node-title-link"
+                variant="link"
+                size="sm"
+                [disabled]="isChallengeLocked(node.id)"
+                (click)="openChallenge(node)"
+              >
+                <span class="node-name">{{ node.name }}</span>
+              </generic-button>
+            } @else {
+              <span class="node-state-heading-blocked">
+                <generic-icon class="node-state-icon" name="lock" [size]="16" aria-hidden="true" />
+                <span class="node-name">{{ node.name }}</span>
+              </span>
+            }
+            @if (challengeDetails(node); as details) {
+              <span class="node-details">{{ details }}</span>
+            }
+            @if (prerequisiteChips().get(node.id); as dependencies) {
+              <app-prerequisite-chips
+                [prerequisites]="dependencies.chips"
+                [modeKey]="dependencies.modeKey"
+                (chosen)="goToPrerequisite($event)"
+              />
+            }
+          </span>
+          <span class="node-side">
+            @if (studentNodeState(node) === 'blocked') {
+              <generic-status-label
+                tone="warning"
+                [label]="'roadmapNodes.studentStatus.blocked' | t"
+              />
+            } @else if (challengeStatus(node); as status) {
+              <generic-status-label
+                [label]="status.label"
+                [detail]="status.detail"
+                [tone]="status.tone"
+              />
+            }
+            @if (studentNodeState(node) === 'resolved') {
+              <span class="node-actions">
+                <generic-button variant="ghost" size="sm" (click)="viewAttempts()">
+                  {{ 'hexWorld.viewAttempts' | t }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isChallengeLocked(node.id)"
+                  (click)="openChallenge(node)"
+                >
+                  {{ 'hexWorld.repeat' | t }}
+                </generic-button>
+              </span>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  }
+  <!-- Always mounted so assistive technology hears the opening announcement. -->
+  <p class="challenge-status" role="status" data-testid="challenge-opening">
+    @if (opening()) {
+      {{ 'attemptPreparing.opening' | t }}
+    }
+  </p>
 }

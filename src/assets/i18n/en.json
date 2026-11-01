@@ -16485,6 +16485,12 @@
       "codeSaveErrorTitle": "Couldn't save the code",
       "save": "Save"
     },
+    "studentOverview": {
+      "sections": "Sections",
+      "sectionDone": "Completed",
+      "sectionCurrent": "In progress",
+      "challenges": "Challenges"
+    },
     "nav": {
       "aria": "Course navigation",
       "ranking": "Ranking",

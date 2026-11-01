@@ -281,7 +281,7 @@
 
 .section-content {
   margin: 0;
-  color: var(--tpi-text);
+  color: var(--tpi-text-secondary);
 
   /* Break at any character so long unspaced runs fill the row instead of leaving a gap. */
   word-break: break-all;
@@ -352,4 +352,9 @@
   .section-stats {
     display: none;
   }
+}
+
+app-section-resources-container {
+  display: block;
+  margin-block-start: var(--space-4);
 }
