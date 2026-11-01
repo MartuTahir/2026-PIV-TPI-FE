@@ -1,8 +1,9 @@
-import { InjectionToken } from '@angular/core';
-import { MockChestGame, type ChestGame } from '../../domain/chest-game';
+import { inject, InjectionToken } from '@angular/core';
+import type { ChestGame } from '../../domain/chest-game';
+import { HttpChestGame } from './http-chest-game.adapter';
 
-/** Replace this factory with HTTP once Accounting #417 and the game API are ready. */
+/** Authoritative port for the roadmap matching chest game. Wired to HttpChestGame. */
 export const CHEST_GAME = new InjectionToken<ChestGame>('CHEST_GAME', {
   providedIn: 'root',
-  factory: (): ChestGame => new MockChestGame(),
+  factory: (): ChestGame => inject(HttpChestGame),
 });

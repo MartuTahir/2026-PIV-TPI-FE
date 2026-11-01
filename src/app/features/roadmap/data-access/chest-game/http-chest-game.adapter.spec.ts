@@ -1,0 +1,169 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ApiResponse } from '../../../../core/models/api-response.model';
+import { HttpChestGame } from './http-chest-game.adapter';
+
+describe('HttpChestGame', () => {
+  let service: HttpChestGame;
+  let httpTesting: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), HttpChestGame],
+    });
+    service = TestBed.inject(HttpChestGame);
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  it('opens an attempt via POST /api/roadmap/courses/{courseId}/chest-game/attempts', async () => {
+    const promise = service.open('course-101');
+
+    const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/attempts');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+
+    const mockResponse: ApiResponse<{
+      attempt_id: string;
+      cards: { id: string; symbol: string }[];
+    }> = {
+      success: true,
+      timestamp: '2026-11-01T12:00:00Z',
+      data: {
+        attempt_id: 'att-uuid-1',
+        cards: [
+          { id: 'c-0', symbol: 'kotlin' },
+          { id: 'c-1', symbol: 'go' },
+        ],
+      },
+    };
+    req.flush(mockResponse);
+
+    const result = await promise;
+    expect(result.attempt_id).toBe('att-uuid-1');
+    expect(result.cards).toHaveLength(2);
+    expect(result.cards[0].symbol).toBe('kotlin');
+  });
+
+  it('starts game via POST .../{attemptId}/start returning card_count without cards', async () => {
+    const promise = service.begin('course-101', 'att-uuid-1');
+
+    const req = httpTesting.expectOne(
+      '/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-1/start',
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+
+    const mockResponse: ApiResponse<{ card_count: number }> = {
+      success: true,
+      timestamp: '2026-11-01T12:00:00Z',
+      data: { card_count: 28 },
+    };
+    req.flush(mockResponse);
+
+    const result = await promise;
+    expect(result.card_count).toBe(28);
+  });
+
+  it('picks a card via POST .../{attemptId}/picks with { index }', async () => {
+    const promise = service.pick('course-101', 'att-uuid-1', 5);
+
+    const req = httpTesting.expectOne(
+      '/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-1/picks',
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ index: 5 });
+
+    const mockResponse: ApiResponse<{
+      state: 'FIRST';
+      symbol: string;
+      reward: { status: 'NONE'; amount: null; balance_after: null };
+    }> = {
+      success: true,
+      timestamp: '2026-11-01T12:00:00Z',
+      data: {
+        state: 'FIRST',
+        symbol: 'rust',
+        reward: { status: 'NONE', amount: null, balance_after: null },
+      },
+    };
+    req.flush(mockResponse);
+
+    const result = await promise;
+    expect(result.state).toBe('FIRST');
+    expect(result.symbol).toBe('rust');
+    expect(result.reward.status).toBe('NONE');
+    expect(result.reward.amount).toBe(2);
+    expect(result.reward.balance_after).toBeUndefined();
+  });
+
+  it('picks winning card with confirmed reward and updated balance', async () => {
+    const promise = service.pick('course-101', 'att-uuid-1', 12);
+
+    const req = httpTesting.expectOne(
+      '/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-1/picks',
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ index: 12 });
+
+    const mockResponse: ApiResponse<{
+      state: 'WON';
+      symbol: string;
+      reward: { status: 'CONFIRMED'; amount: number; balance_after: number };
+    }> = {
+      success: true,
+      timestamp: '2026-11-01T12:00:00Z',
+      data: {
+        state: 'WON',
+        symbol: 'rust',
+        reward: { status: 'CONFIRMED', amount: 2, balance_after: 10 },
+      },
+    };
+    req.flush(mockResponse);
+
+    const result = await promise;
+    expect(result.state).toBe('WON');
+    expect(result.symbol).toBe('rust');
+    expect(result.reward.status).toBe('CONFIRMED');
+    expect(result.reward.amount).toBe(2);
+    expect(result.reward.balance_after).toBe(10);
+  });
+
+  it('fetches attempt details via GET .../{attemptId}', async () => {
+    const promise = service.getAttempt('course-101', 'att-uuid-1');
+
+    const req = httpTesting.expectOne(
+      '/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-1',
+    );
+    expect(req.request.method).toBe('GET');
+
+    const mockResponse: ApiResponse<{
+      state: 'WON';
+      reward: { status: 'CONFIRMED'; amount: 2; balance_after: 12 };
+    }> = {
+      success: true,
+      timestamp: '2026-11-01T12:00:00Z',
+      data: {
+        state: 'WON',
+        reward: { status: 'CONFIRMED', amount: 2, balance_after: 12 },
+      },
+    };
+    req.flush(mockResponse);
+
+    const result = await promise;
+    expect(result.state).toBe('WON');
+    expect(result.reward.status).toBe('CONFIRMED');
+    expect(result.reward.amount).toBe(2);
+    expect(result.reward.balance_after).toBe(12);
+  });
+
+  it('close is a no-op that produces no network requests', () => {
+    service.close('course-101', 'att-uuid-1');
+    httpTesting.expectNone('/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-1');
+  });
+});

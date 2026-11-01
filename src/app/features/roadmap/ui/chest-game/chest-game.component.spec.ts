@@ -2,7 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
-import type { ChestGame } from '../../domain/chest-game';
+import { MockChestGame, type ChestGame } from '../../domain/chest-game';
 import { AssetCacheService } from '../../engine/asset-cache.service';
 import { ChestGameComponent } from './chest-game.component';
 
@@ -14,6 +14,7 @@ describe('ChestGameComponent', () => {
       providers: [
         provideSpanishI18n(),
         { provide: AssetCacheService, useValue: { load: vi.fn() } },
+        { provide: CHEST_GAME, useClass: MockChestGame },
       ],
     });
     fixture = TestBed.createComponent(ChestGameComponent);

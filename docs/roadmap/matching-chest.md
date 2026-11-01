@@ -35,9 +35,9 @@ Identity and tenant context are derived entirely from the authentication token o
 - 14 distinct symbols matching `CHEST_SYMBOLS`: `kotlin`, `go`, `typescript`, `javascript`, `csharp`, `python`, `sql`, `php`, `rust`, `neo4j`, `mongodb`, `java`, `css`, `html`.
 - Random redeal with 28 cards yields a 1 in 27 win probability (3.7%) on two blind picks.
 
-## Temporary boundary
+## Authoritative HTTP Integration
 
-`CHEST_GAME` in `data-access/chest-game/chest-game.port.ts` supplies the `ChestGame` interface. `MockChestGame` implements this exact contract in-memory and remains active until the backend endpoints and `accounting.reward.write` scope are deployed.
+`CHEST_GAME` in `data-access/chest-game/chest-game.port.ts` supplies the `ChestGame` interface and defaults to `HttpChestGame`, which interacts with the `tpi-roadmap` endpoints via API Gateway. `MockChestGame` remains available in domain for isolated unit and component testing.
 
 ## Checks
 

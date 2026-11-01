@@ -5,8 +5,10 @@ export interface ChestCard {
 
 export type ChestAttemptState = 'FIRST' | 'WON' | 'LOST';
 
+export type ChestRewardStatus = 'NONE' | 'PENDING' | 'CONFIRMED' | 'FAILED';
+
 export interface ChestReward {
-  status: 'NONE' | 'PENDING' | 'CONFIRMED' | 'FAILED';
+  status: ChestRewardStatus;
   amount: number;
   balance_after?: number;
 }
