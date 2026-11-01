@@ -71,12 +71,6 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container">
-        @if (isSticky() && courseName()) {
-          <div class="nav-course-identity">
-            <span class="nav-course-name" [title]="courseName()">{{ courseName() }}</span>
-            <span class="nav-separator" aria-hidden="true">|</span>
-          </div>
-        }
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
             <li
@@ -130,13 +124,8 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
     </nav>
   `,
   styles: `
-    /* Sticks right below the shell topbar and one level under it: the topbar is sticky at
-       --z-sticky too, and painting the tabs on top hid its account menu behind them. */
     :host {
       display: block;
-      position: sticky;
-      top: var(--shell-header-height, 3.5rem);
-      z-index: calc(var(--z-sticky) - 1);
       background: var(--tpi-surface);
       border-bottom: 2px solid var(--tpi-border);
       box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
@@ -161,48 +150,6 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
 
     .nav-container::-webkit-scrollbar {
       display: none;
-    }
-
-    .nav-course-identity {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-right: 0.75rem;
-      flex-shrink: 0;
-      animation: nav-fade-in 0.18s ease-out;
-    }
-
-    @keyframes nav-fade-in {
-      from {
-        opacity: 0;
-        transform: translateX(-4px);
-      }
-      to {
-        opacity: 1;
-        transform: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .nav-course-identity {
-        animation: none;
-      }
-    }
-
-    .nav-course-name {
-      font-weight: 700;
-      font-size: var(--fs-small);
-      color: var(--tpi-text);
-      max-width: 18rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .nav-separator {
-      color: var(--tpi-border);
-      font-size: var(--fs-small);
-      user-select: none;
     }
 
     .nav-list {
@@ -293,8 +240,6 @@ export class CohortProfessorNavComponent {
     return url.startsWith(`/courses/${this.cohortId()}/ai-consumption`);
   });
   readonly cohortId = input.required<string>();
-  readonly courseName = input<string>('');
-  readonly isSticky = input<boolean>(false);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
