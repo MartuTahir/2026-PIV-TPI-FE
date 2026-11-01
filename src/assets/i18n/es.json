@@ -25816,7 +25816,7 @@
       "previewStatus": "Borrador: {{ status }}",
       "preview": "Probar el borrador",
       "previewRunning": "Probando el borrador…",
-      "previewHint": "Probar el borrador corre los tests y calcula las métricas con el código del editor sin guardar: no cambia la línea base ni habilita los intentos.",
+      "previewHint": "Probar el borrador corre los tests (visibles y privados) y calcula las métricas con el contenido completo del editor, guardado o no: no cambia la línea base ni habilita los intentos.",
       "retryStored": "Volver a validar",
       "retryRead": "Reintentar lectura",
       "status": {
@@ -25869,7 +25869,7 @@
       "previewInvalid": "El borrador no pasa todos los tests de regresión o no se pudieron calcular sus métricas. Revisá los tests que fallan y volvé a probarlo.",
       "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
       "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
-      "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.",
+      "previewRejected": "El borrador fue rechazado. Revisá que tenga código, el test privado, tests/grading.yml y tests/refactoring.yml, y las rutas y los límites de los archivos. No se guardó nada.",
       "previewUnsafePath": "El archivo {{ path }} no tiene una ruta segura para la prueba del borrador. Revisá su nombre y ubicación.",
       "previewTestPath": "El archivo {{ path }} está dentro de una carpeta tests, que el backend reserva para los tests. Movelo fuera de tests/ antes de probar el borrador.",
       "previewBaselineNotReady": "Primero guardá el contenido del desafío, incluidos los tests privados, para poder probar el borrador.",
@@ -26058,7 +26058,15 @@
     "exitChallenges": "Volver a la edición",
     "exitChallengesHint": "Cierra el editor y vuelve a los datos básicos del desafío. Si hay cambios sin guardar, te pregunta antes.",
     "exitContent": "Volver a «Contenido»",
-    "exitContentHint": "Cierra el editor y vuelve al paso «Contenido» del desafío nuevo. Si hay cambios sin guardar, te pregunta antes."
+    "exitContentHint": "Cierra el editor y vuelve al paso «Contenido» del desafío nuevo. Si hay cambios sin guardar, te pregunta antes.",
+    "previewErrors": {
+      "gitConfiguration": "No se pudo resolver la configuración Git de la cursada. Pedí al responsable que revise la integración y volvé a intentar.",
+      "snapshotCreation": "No se pudo preparar una copia privada del borrador en Git. Reintentá; si persiste, pedí revisar los permisos de la integración.",
+      "snapshotPersistence": "No se pudo registrar la copia del borrador. Volvé a probar; si persiste, informá al soporte.",
+      "sandboxDispatch": "No se pudo enviar el borrador al entorno de ejecución. Volvé a intentarlo; no hay un resultado de evaluación disponible.",
+      "localDraftUnsupported": "Este entorno no puede ejecutar borradores completos. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada y no hay resultado de evaluación.",
+      "compilationFailed": "El borrador no compila: hay un error en el código o en los tests. Corregilo y volvé a probar. No es una falla del servidor y no hay resultado de evaluación."
+    }
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
