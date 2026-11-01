@@ -210,8 +210,9 @@
   }
 }
 
-/* Short windows (e.g. 1360x760) draw the list tiles closer to the smaller slots of the suitcase. */
-@media (width >= 900px) and (height < 840px) {
+/* Short windows (e.g. 1360x760) draw the list tiles closer to the smaller slots of the suitcase,
+   which the full inventory keeps up to 900px of height. */
+@media (width >= 900px) and (height < 900px) {
   .pool app-accounting-item-slot {
     zoom: 1.05;
   }

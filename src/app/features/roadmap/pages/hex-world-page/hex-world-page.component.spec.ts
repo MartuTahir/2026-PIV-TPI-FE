@@ -29,6 +29,7 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryItemsService } from '../../data-access/challenge-attempt/challenge-entry-items.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
@@ -415,7 +416,15 @@ describe('PlayComponent', () => {
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: ChallengeAttemptService,
-          useValue: { opening, open: vi.fn(), isLocked: (): boolean => opening() },
+          useValue: {
+            opening,
+            open: vi.fn(),
+            isLocked: (): boolean => opening(),
+            entryConfirmation: signal(null),
+            entryConfirmationItems: signal([]),
+            confirmEntry: vi.fn(),
+            cancelEntry: vi.fn(),
+          },
         },
         {
           provide: AuthService,
@@ -478,6 +487,14 @@ describe('PlayComponent', () => {
           provideHttpClient(),
           provideHttpClientTesting(),
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          // No equipped items: the attempt opens without the entry question.
+          {
+            provide: ChallengeEntryItemsService,
+            useValue: {
+              forChallenge: (): Observable<never[]> => of([]),
+              hasOpenAttempt: (): Observable<boolean> => of(false),
+            },
+          },
           {
             provide: AuthService,
             useValue: {
@@ -550,6 +567,8 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       towerButton(fixture).click();
+      // The student confirms the entry question.
+      TestBed.inject(ChallengeAttemptService).confirmEntry();
       expect(navigate).toHaveBeenCalledTimes(1);
       http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       expect(http.match(intentos)).toHaveLength(1);
@@ -583,6 +602,8 @@ describe('PlayComponent', () => {
       comp.nearTower.set(layout.modules.find(m => m.moduleId === 'u1-a3')!);
       fixture.detectChanges();
       towerButton(fixture).click();
+      // The student confirms the entry question.
+      TestBed.inject(ChallengeAttemptService).confirmEntry();
       http.expectOne(req => req.url.endsWith('/eligibility'));
       TestBed.inject(PracticalLaunchHandoff).leave();
 
@@ -2396,7 +2417,42 @@ describe('PlayComponent', () => {
       openMarket!.click();
       await settle();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID]);
+      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID], {
+        queryParams: { returnTo: router.url },
+      });
+    });
+
+    it('opens the market inside the organization of the route, with the way back', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const world = `/o/tup/roadmap/play/${COURSE_SEED_ID}/u1`;
+      vi.spyOn(router, 'url', 'get').mockReturnValue(world);
+
+      fixture.componentInstance.goToMarket();
+
+      expect(navigate).toHaveBeenCalledWith(['/o/tup/marketplace', 'course', COURSE_SEED_ID], {
+        queryParams: { returnTo: world },
+      });
+    });
+
+    it('keeps the pose before opening the market so the student comes back where they stood (#1369)', async () => {
+      sessionStorage.clear();
+      const fixture = await openSection('u1');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const world = fixture.debugElement.injector.get(World3dService) as unknown as Record<
+        string,
+        unknown
+      >;
+      world['characterPose'] = vi.fn().mockReturnValue({ x: 4, z: 2, rotY: 1, camYaw: 0.5 });
+
+      fixture.componentInstance.goToMarket();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(
+        JSON.parse(sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`) ?? 'null'),
+      ).toEqual({ x: 4, z: 2, rotY: 1, camYaw: 0.5 });
+      sessionStorage.clear();
     });
 
     it('leaves no simulated purchase anywhere in the world (criterion of T-40.4)', async () => {
@@ -2940,7 +2996,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`)).toBeNull();
     });
 
-    it('saves character pose to sessionStorage before opening a real challenge', async () => {
+    it('saves character pose to sessionStorage once the student enters a real challenge', async () => {
       const mockWorld = worldStub();
       mockWorld['characterPose'].mockReturnValue({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
 
@@ -2985,13 +3041,17 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       fixture.detectChanges();
 
       const attempts = TestBed.inject(ChallengeAttemptService);
-      vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
+      const open = vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
 
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a2')!;
 
       comp.openChallenge(tower);
+      const key = `educa_return_pos:${COURSE_SEED_ID}:u1`;
+      // Asking is not entering: a declined entry question leaves no way back behind.
+      expect(sessionStorage.getItem(key)).toBeNull();
 
-      const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
+      open.mock.calls[0][0].entering?.();
+      const raw = sessionStorage.getItem(key);
       expect(raw).not.toBeNull();
       expect(JSON.parse(raw!)).toEqual({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
     });

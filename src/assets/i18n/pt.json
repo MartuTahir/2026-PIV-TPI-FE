@@ -298,7 +298,6 @@
       "SANDBOX_QUEUE_FULL": "Há muitas execuções aguardando e não conseguimos receber a sua. Tente novamente em alguns minutos.",
       "SANDBOX_STUDENT_LIMIT_EXCEEDED": "Você já tem o máximo de execuções em andamento. Espere alguma terminar e tente de novo.",
       "SANDBOX_EXECUTION_NOT_FOUND": "Não encontramos essa execução. Pode ter sido removida; volte à lista e escolha outra.",
-      "SANDBOX_DRY_RUN_NOT_FOUND": "Não encontramos esse teste de correção. Inicie um novo para ver o resultado.",
       "SANDBOX_EXECUTION_NOT_REGRADABLE": "Esta execução não pode ser corrigida de novo porque não terminou com um erro interno. Confira o resultado atual.",
       "SANDBOX_TOKEN_EXPIRED": "A correção automática perdeu a autorização e não pôde continuar. Inicie-a de novo.",
       "SANDBOX_INVALID_TOKEN": "A correção automática não conseguiu validar sua autorização. Inicie-a de novo; se se repetir, avise um docente.",
@@ -330,8 +329,6 @@
       "SANDBOX_TARGET_ASSIGNMENT_LOCKED": "Não é possível alterar o destino deste desafio porque ele já possui entregas. Para usar outro destino, crie um novo desafio.",
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "Esse destino está inativo e não pode ser atribuído. Ative-o ou escolha outro.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "Não há um destino de execução ativo para corrigir este desafio. Avise um administrador para que ative um.",
-      "SANDBOX_DRY_RUN_RATE_LIMITED": "Este desafio atingiu o máximo de testes de correção permitidos por enquanto. Espere um pouco e tente de novo.",
-      "SANDBOX_DRY_RUN_IN_PROGRESS": "Este desafio já tem um teste de correção em andamento. Espere terminar para iniciar outro.",
       "COMMUNITY_READ_ONLY": "Esta comunidade está arquivada e só pode ser lida. Você não pode publicar, comentar nem votar; se precisar participar, consulte um docente.",
       "COMMUNITY_SELF_VOTE": "Você não pode votar em seu próprio conteúdo. Vote nas postagens ou comentários de outras pessoas.",
       "COMMUNITY_ATTACHMENT_TOO_LARGE": "O arquivo é maior que o permitido. Escolha um mais leve ou comprima-o e carregue-o novamente.",
@@ -4791,6 +4788,7 @@
       "dyslexia": "Modo dislexia",
       "dyslexiaHint": "Mude todos os textos para a fonte OpenDyslexic, projetada para leitura com dislexia. Ele é baixado apenas quando você o ativa.",
       "accentColorblindNote": "Com o modo daltonismo ativo, usa-se o destaque padrão. Sua cor fica salva e volta ao desativá-lo.",
+      "accentSoberNote": "O estilo Sóbrio usa sua própria paleta. Sua cor fica salva e aparece no estilo Arcade.",
       "palettes": "Paletas recomendadas",
       "preview": "Prévia das zonas-chave:",
       "zoneButton": "Botão",
@@ -6458,6 +6456,7 @@
         "walletTitle": "Ver movimentos no Banco",
         "zonesAria": "Zonas das unidades",
         "sectionsAria": "Seções do mercado do curso",
+        "backToWorld": "Voltar à unidade",
         "course": "Curso",
         "coinOne": "moeda",
         "coinMany": "moedas",
@@ -16284,9 +16283,9 @@
       "optionsLoadError": "Não foi possível carregar a lista de disciplinas ou professores. Para clonar o curso não é necessário.",
       "modeNew": "Novo do zero",
       "modeClone": "Clonar curso existente",
+      "modeLabel": "Como criar o curso",
       "originLabel": "Curso de origem a clonar *",
       "originPlaceholder": "Pesquisar curso por nome ou disciplina...",
-      "originToggle": "Expandir opções de curso de origem",
       "originEmpty": "Nenhum curso encontrado.",
       "originItemPeriod": "{{ name }} ({{ start }} a {{ end }})",
       "newName": "Nome do novo curso *",
@@ -16316,7 +16315,6 @@
       "otherHelp": "Conteúdo e pessoas relacionadas.",
       "subjectLabel": "Disciplina *",
       "subjectPlaceholder": "Escreva para pesquisar ou selecione uma disciplina...",
-      "subjectToggle": "Expandir opções de disciplina",
       "subjectEmpty": "Nenhuma disciplina correspondente foi encontrada.",
       "createSubject": "Adicionar disciplina",
       "courseName": "Nome do curso (opcional)",
@@ -16334,12 +16332,10 @@
       "staffLabel": "Corpo Docente Designado",
       "addSelf": "+ Adicionar-me como docente",
       "assignedAria": "Professores designados",
-      "autoAssignHint": "Atribuição automática ao docente logado (ou selecione docentes abaixo).",
+      "autoAssignHint": "Atribuição automática ao docente logado (ou selecione docentes acima).",
       "removeProfessor": "Excluir professor {{ name }}",
       "profPlaceholder": "Pesquise e adicione professores por nome ou e-mail...",
-      "profToggle": "Expandir opções de professores",
       "profEmpty": "Nenhum professor disponível encontrado.",
-      "add": "+ Adicionar",
       "startDate": "Data de início *",
       "endDate": "Data de término *",
       "datePlaceholder": "dd/mm/aaaa",
@@ -21126,7 +21122,6 @@
     "tabProject": "Projeto",
     "tabTests": "Testes",
     "groupFiles": "Arquivos de grupo",
-    "unsavedAria": "{{ name }}. Você tem alterações não salvas.",
     "unsavedChanges": "Tem alterações não salvas",
     "noTestsTitle": "Ainda não há testes",
     "noCodeTitle": "Ainda não há código",
@@ -23917,6 +23912,49 @@
     "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
     "challenge_unavailable": "O desafio deste nó não está mais disponível",
     "lives_available": "Só pode ser feito quando você não tiver mais vidas"
+  },
+  "attemptEntry": {
+    "title": "Entrar com estes itens?",
+    "message": "Você tem itens equipados que servem neste desafio. Se entrar, eles ficam reservados para a tentativa e, ao terminar, são gastos conforme o resultado.",
+    "listLabel": "Itens com que você entra",
+    "count": "×{{ count }}",
+    "note": "O desafio pode aceitar menos itens: na tela da tentativa você vê com quais entrou.",
+    "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
+    "confirm": "Entrar com os itens",
+    "cancel": "Agora não",
+    "unknown": {
+      "message": "Não conseguimos ver seus itens equipados. Se algum servir neste desafio, ele é reservado mesmo assim ao entrar e gasto conforme o resultado."
+    },
+    "noItems": {
+      "title": "Entrar no desafio?",
+      "message": "Você não tem itens equipados que sirvam neste desafio, então entra sem itens.",
+      "confirm": "Entrar no desafio"
+    }
+  },
+  "attemptItems": {
+    "help": "O que acontece com os itens da tentativa",
+    "enteredTitle": "Você entrou com estes itens",
+    "reservedItem": "Item reservado",
+    "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
+    "notTakenNote": "Os itens marcados «Ainda não usado» continuam equipados e não são gastos.",
+    "hide": "Ocultar os itens da tentativa",
+    "hideConfirm": {
+      "title": "Ocultar os itens da tentativa?",
+      "message": "Você deixa de ver com quais itens entrou nesta tentativa. Os itens não mudam: você continua vendo-os no seu inventário.",
+      "confirm": "Ocultar",
+      "cancel": "Cancelar"
+    },
+    "outcome": {
+      "notTaken": "Ainda não usado",
+      "spent": "Já foi gasto"
+    }
+  },
+  "attemptRewards": {
+    "lives": "Vidas",
+    "lifeLost": "Você perdeu 1 vida",
+    "lifeKept": "Você não perdeu vidas",
+    "lifeLoading": "Verificando se a tentativa custou uma vida",
+    "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida"
   },
   "avatarEditor": {
     "toCourses": "Meus cursos",

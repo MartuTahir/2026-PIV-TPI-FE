@@ -1,6 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
+  DestroyRef,
   Component,
   computed,
   effect,
@@ -49,7 +50,9 @@ import {
   type ResourceTarget,
   type SectionResource,
 } from '../../../roadmap/embeds';
+import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
@@ -112,6 +115,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
+    ChallengeEntryConfirmComponent,
   ],
   templateUrl: './section-resources-container.component.html',
   styleUrl: './section-resources-container.component.css',
@@ -152,6 +156,30 @@ export class SectionResourcesContainerComponent {
   private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
   readonly opening = this.attempts.opening;
+  /**
+   * Entry this card asked for. Every section card has this container and the question lives in a
+   * shared service, so only the card that asked shows it, and only it drops it when it goes.
+   */
+  private readonly askedEntry = signal<OpenAttemptCommand | null>(null);
+  /** The challenge being opened would reserve equipped items: the student is asked first. */
+  readonly entryConfirmation = computed(() => {
+    const pending = this.attempts.entryConfirmation();
+    return pending?.command === this.askedEntry() ? pending : null;
+  });
+  readonly entryItems = computed(() =>
+    this.entryConfirmation() ? this.attempts.entryConfirmationItems() : [],
+  );
+  /** The student enters with the items the challenge reserves. */
+  confirmEntry(): void {
+    if (this.entryConfirmation()) this.attempts.confirmEntry();
+  }
+  /** The student does not enter: no attempt is asked for. */
+  cancelEntry(): void {
+    const asked = this.askedEntry();
+    if (asked) this.attempts.cancelEntry(asked);
+  }
+  /** A question left open when the screen goes would keep every challenge locked. */
+  private readonly cancelEntryOnLeave = inject(DestroyRef).onDestroy(() => this.cancelEntry());
   /** A challenge waits while another opens, but its own pending attempt can be re-entered. */
   isChallengeLocked(nodeId: string): boolean {
     return this.attempts.isLocked(nodeId);
@@ -468,22 +496,25 @@ export class SectionResourcesContainerComponent {
    * @param sectionId unit the attempt is opened from
    */
   private openDirectly(node: Activity, sectionId: string): void {
-    // If this attempt spends the last life, the world explains it when the student comes back.
-    this.livesNotice.markAttemptOpened(
-      this.courseCohortId(),
-      sectionId,
-      this.store?.progress()?.currentLives ?? null,
-    );
+    const courseId = this.courseCohortId();
+    const lives = this.store?.progress()?.currentLives ?? null;
     const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
-      this.attempts.open({
-        courseId: this.courseCohortId(),
+      const command: OpenAttemptCommand = {
+        courseId,
         nodeId: node.id,
         challengeId: node.challengeId!,
         nodeType,
         sectionId,
         livesPolicy: node.livesPolicy,
         ...(node.type === 'boss' ? { isExam: true } : {}),
-      });
+        // Recorded only once the student really enters, not when they decline the question.
+        entering: () => {
+          // If this attempt spends the last life, the world explains it when the student comes back.
+          this.livesNotice.markAttemptOpened(courseId, sectionId, lives);
+        },
+      };
+      this.askedEntry.set(command);
+      this.attempts.open(command);
     };
     if (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') {
       open(node.type);

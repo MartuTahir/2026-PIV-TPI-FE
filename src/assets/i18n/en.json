@@ -298,7 +298,6 @@
       "SANDBOX_QUEUE_FULL": "There are many executions waiting and we couldn't accept yours. Try again in a few minutes.",
       "SANDBOX_STUDENT_LIMIT_EXCEEDED": "You already have the maximum number of executions running. Wait for one to finish and try again.",
       "SANDBOX_EXECUTION_NOT_FOUND": "We couldn't find that execution. It may have been removed; go back to the list and pick another.",
-      "SANDBOX_DRY_RUN_NOT_FOUND": "We couldn't find that grading test run. Start a new one to see the result.",
       "SANDBOX_EXECUTION_NOT_REGRADABLE": "This execution can't be graded again because it didn't end with an internal error. Check its current result.",
       "SANDBOX_TOKEN_EXPIRED": "Automatic grading lost its authorization and couldn't continue. Start it again.",
       "SANDBOX_INVALID_TOKEN": "Automatic grading couldn't validate its authorization. Start it again; if it keeps happening, tell a teacher.",
@@ -330,8 +329,6 @@
       "SANDBOX_TARGET_ASSIGNMENT_LOCKED": "You can't change this challenge's target because it already has submissions. To use another target, create a new challenge.",
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "That target is inactive and can't be assigned. Activate it or choose another.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "There is no active execution target to grade this challenge. Tell an administrator so they can activate one.",
-      "SANDBOX_DRY_RUN_RATE_LIMITED": "This challenge reached the maximum number of grading tests allowed for now. Wait a while and try again.",
-      "SANDBOX_DRY_RUN_IN_PROGRESS": "This challenge already has a grading test running. Wait for it to finish before starting another.",
       "COMMUNITY_READ_ONLY": "This community is archived and read-only. You can no longer post, comment or vote; if you need to take part, ask a teacher.",
       "COMMUNITY_SELF_VOTE": "You can't vote on your own content. Vote on posts or comments from other people.",
       "COMMUNITY_ATTACHMENT_TOO_LARGE": "The file is larger than allowed. Choose a smaller one or compress it, then upload it again.",
@@ -4788,6 +4785,7 @@
       "dyslexia": "Dyslexia mode",
       "dyslexiaHint": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.",
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
+      "accentSoberNote": "The Sober style uses its own palette. Your color stays saved and shows in the Arcade style.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
       "zoneButton": "Button",
@@ -6422,6 +6420,7 @@
         "walletTitle": "See movements in the Bank",
         "zonesAria": "Unit zones",
         "sectionsAria": "Sections of the course market",
+        "backToWorld": "Back to the unit",
         "course": "Course",
         "coinOne": "coin",
         "coinMany": "coins",
@@ -16249,9 +16248,9 @@
       "optionsLoadError": "The subject or professor list couldn't be loaded. Cloning the course doesn't need it.",
       "modeNew": "New from scratch",
       "modeClone": "Clone existing course",
+      "modeLabel": "How to create the course",
       "originLabel": "Source course to clone *",
       "originPlaceholder": "Search course by name or subject...",
-      "originToggle": "Show source course options",
       "originEmpty": "No courses found.",
       "originItemPeriod": "{{ name }} ({{ start }} to {{ end }})",
       "newName": "Name of the new course *",
@@ -16281,7 +16280,6 @@
       "otherHelp": "Related content and people.",
       "subjectLabel": "Subject *",
       "subjectPlaceholder": "Type to search or pick a subject...",
-      "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
       "createSubject": "Add subject",
       "courseName": "Course name (optional)",
@@ -16299,12 +16297,10 @@
       "staffLabel": "Assigned Teaching Staff",
       "addSelf": "+ Add me as professor",
       "assignedAria": "Assigned professors",
-      "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors below).",
+      "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors above).",
       "removeProfessor": "Delete the professor {{ name }}",
       "profPlaceholder": "Search and add professors by name or email...",
-      "profToggle": "Show professor options",
       "profEmpty": "No available professors found.",
-      "add": "+ Add",
       "startDate": "Start date *",
       "endDate": "End date *",
       "datePlaceholder": "dd/mm/yyyy",
@@ -21091,7 +21087,6 @@
     "tabProject": "Project",
     "tabTests": "Tests",
     "groupFiles": "Files of the group",
-    "unsavedAria": "{{ name }}. Has unsaved changes.",
     "unsavedChanges": "Has unsaved changes",
     "noTestsTitle": "There are no tests yet",
     "noCodeTitle": "There is no code yet",
@@ -23881,6 +23876,49 @@
     "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
     "challenge_unavailable": "This node's challenge is no longer available",
     "lives_available": "It can only be taken when you have no lives left"
+  },
+  "attemptEntry": {
+    "title": "Enter with these items?",
+    "message": "You have equipped items that work in this challenge. If you enter, they are reserved for the attempt and spent by its result when it ends.",
+    "listLabel": "Items you enter with",
+    "count": "×{{ count }}",
+    "note": "The challenge may accept fewer items: the attempt screen shows which ones you entered with.",
+    "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
+    "confirm": "Enter with the items",
+    "cancel": "Not now",
+    "unknown": {
+      "message": "We could not see your equipped items. If one of them works in this challenge, it is still reserved when you enter and spent by the result."
+    },
+    "noItems": {
+      "title": "Enter the challenge?",
+      "message": "You have no equipped items that work in this challenge, so you enter without items.",
+      "confirm": "Enter the challenge"
+    }
+  },
+  "attemptItems": {
+    "help": "What happens to the items of the attempt",
+    "enteredTitle": "You entered with these items",
+    "reservedItem": "Reserved item",
+    "spentNote": "They are reserved for this attempt and spent by its result.",
+    "notTakenNote": "Items marked «Not used yet» stay equipped and are not spent.",
+    "hide": "Hide the attempt items",
+    "hideConfirm": {
+      "title": "Hide the attempt items?",
+      "message": "You stop seeing which items you entered this attempt with. The items do not change: you still see them in your inventory.",
+      "confirm": "Hide",
+      "cancel": "Cancel"
+    },
+    "outcome": {
+      "notTaken": "Not used yet",
+      "spent": "Already spent"
+    }
+  },
+  "attemptRewards": {
+    "lives": "Lives",
+    "lifeLost": "You lost 1 life",
+    "lifeKept": "You lost no lives",
+    "lifeLoading": "Checking whether the attempt cost you a life",
+    "lifeUnknown": "We could not check whether the attempt cost you a life"
   },
   "avatarEditor": {
     "toCourses": "My courses",
