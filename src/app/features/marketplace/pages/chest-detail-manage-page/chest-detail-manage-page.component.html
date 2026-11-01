@@ -89,7 +89,15 @@
 
       <generic-card>
         <div class="card-inner">
-          <h2 class="card-title">{{ 'marketplace.chests.manage.detail.summaryTitle' | t }}</h2>
+          <div class="summary-head">
+            <generic-item-icon
+              class="summary-art"
+              [kind]="chestIcon().kind"
+              [variant]="chestIcon().variant"
+              [size]="40"
+            />
+            <h2 class="card-title">{{ 'marketplace.chests.manage.detail.summaryTitle' | t }}</h2>
+          </div>
           @if (c.description) {
             <p class="description-text">{{ c.description }}</p>
           }

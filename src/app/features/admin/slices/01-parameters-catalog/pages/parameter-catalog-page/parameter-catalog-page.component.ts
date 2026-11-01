@@ -32,6 +32,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -122,6 +124,7 @@ export class ParameterCatalogPageComponent {
   private readonly parametersService = inject(ParametersService);
   private readonly mutationService = inject(ParameterMutationService);
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly exportService = inject(ExportService);
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
@@ -153,13 +156,18 @@ export class ParameterCatalogPageComponent {
   /**
    * Row menu entries computed per row:
    * - read-only sessions see all items disabled.
+   * - organization administrators cannot change platform-only parameters.
    * - deprecated parameters disable edit and delete actions while keeping history accessible.
    */
   rowMenuFor(row: GenericTableRow): GenericMenuItem[] {
     const isReadOnly = this.isReadOnly();
     const isDeprecated = Boolean(row['isDeprecated']);
+    const isPlatformOnlyInOrganization = this.organizationMode() && row['scope'] === 'PLATFORM';
     return this.rowActions.map(item => {
       if (isReadOnly) {
+        return { ...item, disabled: true };
+      }
+      if (isPlatformOnlyInOrganization && (item.id === 'edit' || item.id === 'delete')) {
         return { ...item, disabled: true };
       }
       if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
@@ -234,6 +242,27 @@ export class ParameterCatalogPageComponent {
   });
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
+
+  /**
+   * Parameters are created for the signed-in organization: the drawer pairs only with capabilities
+   * that admit an organization, or creates a free `org.` parameter. A session without an
+   * organization keeps the platform contract.
+   */
+  readonly organizationMode = computed(() => !!this.tokenStore.organizationId());
+
+  /** Another organization or account: nothing opened or typed for the previous one survives. */
+  private readonly dropPreviousScope = resetOnOrganizationScopeChange(() => {
+    this.isCreateDrawerOpen.set(false);
+    this.isCreating.set(false);
+    this.createError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
+    this.paramToDelete.set(null);
+    this.deleteError.set(null);
+    this.selectedParamForEdit.set(null);
+    this.historyKey.set(null);
+    this.saveError.set('');
+    this.searchQuery.set('');
+  });
 
   /** Parameter pending deletion confirmation; null keeps confirm modal closed. */
   readonly paramToDelete = signal<GlobalParameter | null>(null);
@@ -356,6 +385,7 @@ export class ParameterCatalogPageComponent {
       description: param.description ?? '',
       dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       origin: param.origin ?? null,
+      scope: param.scope ?? null,
       readiness: param.readiness ?? null,
       drift: param.drift ?? false,
       ownerMicroservice: param.ownerMicroservice ?? null,
@@ -501,7 +531,11 @@ export class ParameterCatalogPageComponent {
    * @returns whether the drawer opened; a read-only role cannot open it.
    */
   openEditModal(param: GlobalParameter): boolean {
-    if (this.isReadOnly() || param.status === 'DEPRECATED') {
+    if (
+      this.isReadOnly() ||
+      param.status === 'DEPRECATED' ||
+      (this.organizationMode() && param.scope === 'PLATFORM')
+    ) {
       return false;
     }
     this.historyKey.set(null);
@@ -533,7 +567,11 @@ export class ParameterCatalogPageComponent {
       return false;
     }
     const param = this.allParameters().find(p => p.key === key);
-    if (!param || param.status === 'DEPRECATED') {
+    if (
+      !param ||
+      param.status === 'DEPRECATED' ||
+      (this.organizationMode() && param.scope === 'PLATFORM')
+    ) {
       return false;
     }
     this.deleteError.set(null);

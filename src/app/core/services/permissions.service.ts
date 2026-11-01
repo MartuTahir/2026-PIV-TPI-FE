@@ -30,6 +30,11 @@ const RULES = {
    */
   authorChallenges: ['PROFESSOR'],
   /**
+   * Generating a one-use local Git command (`git-local/authorizations`). It has its own
+   * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
+   */
+  manageChallengeGitAuthorizations: ['PROFESSOR'],
+  /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
    * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
    */
@@ -131,11 +136,11 @@ const RULES = {
    */
   manageOrganizationGit: [],
   /**
-   * The Users platform-wide git-link onboarding switch (`PlatformSettingsController`,
-   * `users.platform-settings.write`, held only by the platform pack). Platform-only: an
-   * organization session never gets it, and there is no role fallback.
+   * The git-link onboarding switch of the person's own organization (`git_link_required`, Users,
+   * `users.organization.write`). The ADMIN of the organization holds it; a platform account has no
+   * organization, so it never gets it.
    */
-  managePlatformGitLinkSettings: [],
+  manageOrganizationGitLinkSettings: ['ADMIN'],
   /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
@@ -369,7 +374,6 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformPacks',
   'manageBasePacks',
   'managePlatformOrganizationDomains',
-  'managePlatformGitLinkSettings',
   'viewPlatformUserStats',
 ];
 
@@ -438,6 +442,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
@@ -461,7 +466,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readOrganizationAccess: ['users.access.read'],
   manageOrganizationAccess: ['users.access.write'],
   readOrganizationEmailDomains: ['users.organization.read'],
-  manageOrganizationEmailDomains: ['users.organization.write'],
+  // The domains are saved in the Backoffice (SYS-06 of the organization), so that service's
+  // settings write is the grant it checks, not the Users organization write.
+  manageOrganizationEmailDomains: ['backoffice.settings.write'],
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
@@ -509,7 +516,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageSystemSettings: ['backoffice.settings.write'],
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
-  managePlatformGitLinkSettings: ['users.platform-settings.write'],
+  manageOrganizationGitLinkSettings: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],

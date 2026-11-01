@@ -11,8 +11,28 @@ import {
   SystemSetting,
   isOrganizationFavicon,
   isOrganizationLogo,
+  parseInstitutionalDomains,
   toSystemSettings,
 } from './system-settings.models';
+
+describe('parseInstitutionalDomains', () => {
+  it('reads an empty list, as an array or as JSON text, as no restriction', () => {
+    expect(parseInstitutionalDomains([])).toEqual([]);
+    expect(parseInstitutionalDomains('[]')).toEqual([]);
+    expect(parseInstitutionalDomains(' [ ] ')).toEqual([]);
+  });
+
+  it('keeps rejecting what is not a usable list', () => {
+    expect(parseInstitutionalDomains(['not-a-domain'])).toBeNull();
+    expect(parseInstitutionalDomains('   ')).toBeNull();
+    expect(parseInstitutionalDomains(42)).toBeNull();
+  });
+
+  it('has no default institution: the defaults carry no domain', () => {
+    expect(DEFAULT_SYSTEM_SETTINGS.institutionalDomains).toEqual([]);
+    expect(DEFAULT_SYSTEM_SETTINGS.institutionalDomain).toBe('');
+  });
+});
 
 describe('toSystemSettings', () => {
   const entry = (key: string, value: unknown): SystemSetting => ({ key, value, version: 1 });
@@ -92,9 +112,7 @@ describe('toSystemSettings', () => {
 
   it('ignores a blank text value', () => {
     expect(toSystemSettings([entry('SYS-03', '   ')]).dateTimeFormat).toBe('dd/MM/yyyy HH:mm');
-    expect(toSystemSettings([entry('SYS-06', '   ')]).institutionalDomains).toEqual([
-      'institucion.edu',
-    ]);
+    expect(toSystemSettings([entry('SYS-06', '   ')]).institutionalDomains).toEqual([]);
   });
 
   it('answers the defaults when the body is not a list', () => {

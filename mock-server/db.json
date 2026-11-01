@@ -140,7 +140,16 @@
     }
   ],
   "terms": {
-    "version": "2026.1",
-    "texto": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local)."
+    "version_code": "2026.1",
+    "effective_from": "2026-01-01T00:00:00Z",
+    "enforcement_date": null,
+    "change_summary": "Versión de referencia para desarrollo local.",
+    "sections": {
+      "STUDENT": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local).",
+      "PROFESSOR": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local).",
+      "GESTOR": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local).",
+      "ADMIN": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local)."
+    },
+    "scheduled": null
   }
 }
