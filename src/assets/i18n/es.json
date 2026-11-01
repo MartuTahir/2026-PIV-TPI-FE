@@ -28017,6 +28017,7 @@
         "uploadFailed": "No pudimos subir {{ filename }}. Revisá tu conexión e intentá de nuevo.",
         "forbidden": "{{ filename }}: no tenés permisos para agregar adjuntos a esta publicación.",
         "conflict": "{{ filename }}: la publicación o comunidad no permite adjuntar archivos.",
+        "notFound": "{{ filename }}: no encontramos la publicación donde querés adjuntarlo. Recargá la página para ver si sigue disponible.",
         "serverRejected": "{{ filename }}: el servidor rechazó el archivo."
       },
       "success": "Archivos adjuntos cargados.",

@@ -28150,6 +28150,7 @@
         "uploadFailed": "Não conseguimos enviar {{ filename }}. Verifique sua conexão e tente de novo.",
         "forbidden": "{{ filename }}: você não tem permissão para adicionar anexos a esta publicação.",
         "conflict": "{{ filename }}: a publicação ou comunidade não permite anexar arquivos.",
+        "notFound": "{{ filename }}: não encontramos a publicação onde você quer anexá-lo. Recarregue a página para ver se ela continua disponível.",
         "serverRejected": "{{ filename }}: o arquivo foi rejeitado pelo servidor."
       },
       "success": "Anexos carregados.",

@@ -511,7 +511,9 @@ describe('PostEditorPageComponent', () => {
 
   it('marks non-retryable upload failures (403/409) with retryable: false', () => {
     communityServiceMock.createPost.mockReturnValue(of(mockPostResponse));
-    communityServiceMock.uploadAttachment.mockReturnValue(throwError(() => ({ status: 409 })));
+    communityServiceMock.uploadAttachment.mockReturnValue(
+      throwError(() => createApiError(409, 'community-read-only')),
+    );
     component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
     const payload: SubmitPostEvent = {
       forumId: 'f-1',

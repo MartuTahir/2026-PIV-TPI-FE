@@ -28017,6 +28017,7 @@
         "uploadFailed": "We could not upload {{ filename }}. Check your connection and try again.",
         "forbidden": "{{ filename }}: you do not have permission to attach files to this post.",
         "conflict": "{{ filename }}: the post or community does not accept attachments.",
+        "notFound": "{{ filename }}: we could not find the post you are attaching it to. Reload the page to check that it is still available.",
         "serverRejected": "{{ filename }}: the server rejected this file."
       },
       "success": "Attachments uploaded.",

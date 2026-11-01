@@ -5,10 +5,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n/i18n.port';
+import { ApiError } from '../../../core/models/problem-details.model';
 import { ToastService } from '../../../core/services/toast.service';
 import { PostAttachment } from './community.models';
 import { CommunityService } from './community.service';
 import { ThreadAttachmentsCoordinator } from './thread-attachments';
+
+function uploadFailure(status: number): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Failure',
+      status,
+      detail: 'raw backend text',
+      instance: '/api/community',
+      requestId: 'req-1',
+    },
+    null,
+  );
+}
 
 describe('ThreadAttachmentsCoordinator', () => {
   let coordinator: ThreadAttachmentsCoordinator;
@@ -216,7 +231,7 @@ describe('ThreadAttachmentsCoordinator', () => {
     });
 
     it('marks item as failed when upload returns an error', () => {
-      mockCommunityService.uploadAttachment.mockReturnValue(throwError(() => ({ status: 500 })));
+      mockCommunityService.uploadAttachment.mockReturnValue(throwError(() => uploadFailure(500)));
       const file = new File(['code'], 'Main.java');
       coordinator.onAttachmentFilesSelected([file], true, 0);
 
@@ -230,7 +245,7 @@ describe('ThreadAttachmentsCoordinator', () => {
 
     it('retries a failed upload', () => {
       mockCommunityService.uploadAttachment.mockReturnValueOnce(
-        throwError(() => ({ status: 500 })),
+        throwError(() => uploadFailure(500)),
       );
       const file = new File(['code'], 'Main.java');
       coordinator.onAttachmentFilesSelected([file], true, 0);
@@ -255,7 +270,7 @@ describe('ThreadAttachmentsCoordinator', () => {
 
     it('ignores retry for non-retryable failed items', () => {
       mockCommunityService.uploadAttachment.mockReturnValueOnce(
-        throwError(() => ({ status: 409 })),
+        throwError(() => uploadFailure(409)),
       );
       const file = new File(['code'], 'Main.java');
       coordinator.onAttachmentFilesSelected([file], true, 0);

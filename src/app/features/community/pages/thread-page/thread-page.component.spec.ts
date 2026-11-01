@@ -1004,7 +1004,22 @@ describe('ThreadPageComponent', () => {
   });
 
   it('ignores retrying non-retryable failed uploads in thread', async () => {
-    communityService.uploadAttachment.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+    communityService.uploadAttachment.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/community-read-only',
+              title: 'Read only',
+              status: 409,
+              detail: 'raw backend text',
+              instance: '/api/community',
+              requestId: 'req-1',
+            },
+            null,
+          ),
+      ),
+    );
     fixture.detectChanges();
     await fixture.whenStable();
     component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);

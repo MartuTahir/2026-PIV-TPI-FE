@@ -1,3 +1,4 @@
+import { ApiError, httpStatusOf, problemSlug } from '../../../core/models/problem-details.model';
 import { AttachmentUploadItem } from './community.models';
 
 /** Backend-enforced per-file limit, expressed in bytes so client and server agree exactly. */
@@ -114,14 +115,18 @@ export interface AttachmentFailureClassification {
 
 /** Classifies an upload or confirmation failure so non-retryable errors are distinguished. */
 export function classifyAttachmentUploadError(err: unknown): AttachmentFailureClassification {
-  const status =
-    typeof err === 'object' && err !== null && 'status' in err
-      ? Number((err as { status?: unknown }).status)
-      : 0;
+  const status = httpStatusOf(err);
+  const slug: string | null = err instanceof ApiError ? problemSlug(err.problem) : null;
 
   if (status === 403) {
     return {
       errorKey: 'community.attachments.errors.forbidden',
+      retryable: false,
+    };
+  }
+  if (status === 404) {
+    return {
+      errorKey: 'community.attachments.errors.notFound',
       retryable: false,
     };
   }
@@ -131,13 +136,13 @@ export function classifyAttachmentUploadError(err: unknown): AttachmentFailureCl
       retryable: false,
     };
   }
-  if (status === 413) {
+  if (status === 413 || slug === 'attachment-too-large') {
     return {
       errorKey: 'community.attachments.errors.tooLarge',
       retryable: false,
     };
   }
-  if (status === 415) {
+  if (status === 415 || slug === 'attachment-type-not-allowed') {
     return {
       errorKey: 'community.attachments.errors.unsupportedType',
       retryable: false,

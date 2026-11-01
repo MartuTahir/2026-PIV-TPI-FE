@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,6 +11,7 @@ import {
   classifyAttachmentUploadError,
   validateCommunityAttachment,
 } from './community-attachments';
+import { ApiError } from '../../../core/models/problem-details.model';
 
 describe('community attachment validation', () => {
   it('accepts Java and PNG files up to the exact backend size limit', () => {
@@ -68,30 +70,53 @@ describe('community attachment validation', () => {
       communityAttachmentContentType(new File(['png'], 'diagram.png', { type: 'image/png' })),
     ).toBe('image/png');
   });
-  it('classifies 403, 409, 413, 415 as specific non-retryable errors and other errors as retryable', () => {
-    expect(classifyAttachmentUploadError({ status: 403 })).toEqual({
-      errorKey: 'community.attachments.errors.forbidden',
-      retryable: false,
+  describe('classifyAttachmentUploadError', () => {
+    const apiFailure = (status: number, slug = 'about:blank'): ApiError =>
+      new ApiError(
+        {
+          type: slug === 'about:blank' ? slug : `https://tpi.utn.frc/errors/${slug}`,
+          title: 'Failure',
+          status,
+          detail: 'raw backend text',
+          instance: '/api/community',
+          requestId: 'req-1',
+        },
+        null,
+      );
+
+    it.each([
+      [403, 'community.attachments.errors.forbidden'],
+      [404, 'community.attachments.errors.notFound'],
+      [409, 'community.attachments.errors.conflict'],
+      [413, 'community.attachments.errors.tooLarge'],
+      [415, 'community.attachments.errors.unsupportedType'],
+    ])('treats a %i as a final failure, as ApiError and as a raw response', (status, errorKey) => {
+      const expected = { errorKey, retryable: false };
+
+      expect(classifyAttachmentUploadError(apiFailure(status))).toEqual(expected);
+      expect(classifyAttachmentUploadError(new HttpErrorResponse({ status }))).toEqual(expected);
     });
-    expect(classifyAttachmentUploadError({ status: 409 })).toEqual({
-      errorKey: 'community.attachments.errors.conflict',
-      retryable: false,
+
+    it.each([
+      ['attachment-too-large', 'community.attachments.errors.tooLarge'],
+      ['attachment-type-not-allowed', 'community.attachments.errors.unsupportedType'],
+    ])('reads the %s slug whatever the status is', (slug, errorKey) => {
+      expect(classifyAttachmentUploadError(apiFailure(400, slug))).toEqual({
+        errorKey,
+        retryable: false,
+      });
     });
-    expect(classifyAttachmentUploadError({ status: 413 })).toEqual({
-      errorKey: 'community.attachments.errors.tooLarge',
-      retryable: false,
-    });
-    expect(classifyAttachmentUploadError({ status: 415 })).toEqual({
-      errorKey: 'community.attachments.errors.unsupportedType',
-      retryable: false,
-    });
-    expect(classifyAttachmentUploadError({ status: 500 })).toEqual({
-      errorKey: 'community.attachments.errors.uploadFailed',
-      retryable: true,
-    });
-    expect(classifyAttachmentUploadError(new Error('network error'))).toEqual({
-      errorKey: 'community.attachments.errors.uploadFailed',
-      retryable: true,
+
+    it.each([
+      ['a 500 problem', apiFailure(500)],
+      ['a 503 raw response', new HttpErrorResponse({ status: 503 })],
+      ['a storage transfer failure', new Error('Attachment transfer failed with status 403')],
+      ['an unknown value', null],
+    ])('lets the person retry after %s', (_label, error) => {
+      expect(classifyAttachmentUploadError(error)).toEqual({
+        errorKey: 'community.attachments.errors.uploadFailed',
+        retryable: true,
+      });
     });
   });
 });
