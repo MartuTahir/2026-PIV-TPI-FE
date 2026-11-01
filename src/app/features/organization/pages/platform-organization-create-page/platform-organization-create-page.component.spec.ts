@@ -352,22 +352,36 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('sends the optional display name and the key of the uploaded logo, and previews it', () => {
+  it('previews the picked logo locally and uploads it only on submit', () => {
     fillForm();
     fixture.componentInstance.displayName.set(' Ingeniería ');
     pickLogo();
 
-    expect(uploadLogoForCreate).toHaveBeenCalled();
+    expect(uploadLogoForCreate).not.toHaveBeenCalled();
     const preview = root().querySelector('app-organization-brand-preview');
     expect(preview?.textContent).toContain('Ingeniería');
     expect(preview?.querySelector('img')?.getAttribute('src')).toBe('blob:logo');
 
     submitForm();
 
+    expect(uploadLogoForCreate).toHaveBeenCalledOnce();
     const request = create.mock.calls[0][0] as CreatePlatformOrganizationRequest;
     expect(request.displayName).toBe('Ingeniería');
     expect(request.logoKey).toBe('logos/key-1');
     expect(request).not.toHaveProperty('logoUrl');
+  });
+
+  it('never uploads a logo that was replaced or removed before submit', () => {
+    fillForm();
+    pickLogo(new File(['a'], 'a.png', { type: 'image/png' }));
+    const second = new File(['b'], 'b.png', { type: 'image/png' });
+    pickLogo(second);
+    expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
+
+    submitForm();
+
+    expect(uploadLogoForCreate).toHaveBeenCalledOnce();
+    expect(uploadLogoForCreate).toHaveBeenCalledWith(second);
   });
 
   it('omits branding when empty and falls back to the name in the preview', () => {
@@ -383,23 +397,25 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(request.logoKey).toBeUndefined();
   });
 
-  it('blocks submit while the logo is uploading', () => {
+  it('blocks a second submit while the logo is uploading', () => {
     const pending = new Subject<string>();
     uploadLogoForCreate.mockReturnValueOnce(pending);
     fillForm();
     pickLogo();
+    submitForm();
 
     expect(picker().uploading()).toBe(true);
     submitForm();
+    expect(uploadLogoForCreate).toHaveBeenCalledOnce();
     expect(create).not.toHaveBeenCalled();
 
     pending.next('logos/key-2');
     pending.complete();
     fixture.detectChanges();
-    submitForm();
     expect((create.mock.calls[0][0] as CreatePlatformOrganizationRequest).logoKey).toBe(
       'logos/key-2',
     );
+    expect(picker().uploading()).toBe(false);
   });
 
   it('rejects a file of the wrong type or size without uploading it', () => {
@@ -409,22 +425,42 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(root().textContent).toContain('JPG, PNG o WebP');
 
     const big = new File(['x'], 'logo.png', { type: 'image/png' });
-    Object.defineProperty(big, 'size', { value: 3 * 1024 * 1024 });
+    Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
     pickLogo(big);
     expect(uploadLogoForCreate).not.toHaveBeenCalled();
-    expect(root().textContent).toContain('2 MB');
+    expect(root().textContent).toContain('demasiado pesado');
   });
 
-  it('explains an upload failure and keeps the form submittable without a logo', () => {
+  it('explains an upload failure at submit, keeps the form and does not create the organization', () => {
     uploadLogoForCreate.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 503 })),
     );
     fillForm();
     pickLogo();
-
-    expect(root().textContent).toContain('almacenamiento de imágenes no está disponible');
     submitForm();
-    expect((create.mock.calls[0][0] as CreatePlatformOrganizationRequest).logoKey).toBeUndefined();
+    fixture.detectChanges();
+
+    expect(create).not.toHaveBeenCalled();
+    expect(root().textContent).toContain('almacenamiento de imágenes no está disponible');
+    expect(picker().uploading()).toBe(false);
+
+    submitForm();
+    expect(uploadLogoForCreate).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('reuses the uploaded key when the create request fails and is retried', () => {
+    create.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    fillForm();
+    pickLogo();
+    submitForm();
+    submitForm();
+
+    expect(uploadLogoForCreate).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect((create.mock.calls[1][0] as CreatePlatformOrganizationRequest).logoKey).toBe(
+      'logos/key-1',
+    );
   });
 
   it('ignores an upload that finishes after the page was destroyed', () => {
@@ -432,11 +468,12 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     uploadLogoForCreate.mockReturnValueOnce(pending);
     fillForm();
     pickLogo();
+    submitForm();
     fixture.destroy();
 
     pending.next('logos/late');
 
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('removing the logo drops the key and the preview', () => {
@@ -447,6 +484,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
 
     expect(root().querySelector('app-organization-brand-preview img')).toBeNull();
     submitForm();
+    expect(uploadLogoForCreate).not.toHaveBeenCalled();
     expect((create.mock.calls[0][0] as CreatePlatformOrganizationRequest).logoKey).toBeUndefined();
   });
 

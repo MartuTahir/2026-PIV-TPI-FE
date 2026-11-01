@@ -31241,7 +31241,7 @@
         "logoRemove": "Remove logo",
         "logoHint": "Optional. JPG, PNG or WebP image up to 2 MB.",
         "logoErrorType": "The logo must be a JPG, PNG or WebP image.",
-        "logoErrorSize": "The logo cannot be larger than 2 MB.",
+        "logoErrorSize": "The logo is too large, even after resizing. Try a lighter image.",
         "logoErrorInvalid": "We could not accept that image. Try another JPG, PNG or WebP up to 2 MB.",
         "logoErrorForbidden": "You do not have permission to change this organization's logo.",
         "logoErrorUnavailable": "Image storage is unavailable right now. Try again in a few minutes.",

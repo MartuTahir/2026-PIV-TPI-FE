@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { EMPTY, Observable, catchError, finalize, of, switchMap, tap } from 'rxjs';
 
 import { GenericButton, GenericButtonStyle, GenericCard, GenericInput } from '@2026-p4-fe/ui';
 
@@ -73,10 +74,15 @@ export class PlatformOrganizationCreatePageComponent {
   readonly slug = signal('');
   readonly name = signal('');
   readonly displayName = signal('');
-  /** Storage key of the logo uploaded for the new organization, sent with the create request. */
-  readonly logoKey = signal<string | null>(null);
+  /**
+   * The picked logo. It is only uploaded when the form is submitted, so replacing, removing or
+   * leaving without creating never leaves an object in storage that nothing references.
+   */
+  readonly logoFile = signal<File | null>(null);
   /** Local object URL of the picked file, so the preview works before the organization exists. */
   readonly logoPreviewUrl = signal('');
+  /** Key of the file already uploaded by a submit whose create request failed: retries reuse it. */
+  private uploadedLogo: { file: File; key: string } | null = null;
   readonly logoUploading = signal(false);
   readonly logoError = signal('');
   readonly initialAdminEmail = signal('');
@@ -214,9 +220,9 @@ export class PlatformOrganizationCreatePageComponent {
     this.clearServerFieldError('displayName');
   }
 
-  /** Validates the picked image, uploads it and keeps its storage key for the create request. */
+  /** Validates the picked image and previews it locally; the upload happens on submit. */
   protected selectLogo(file: File): void {
-    if (this.logoUploading()) return;
+    if (this.logoUploading() || this.loading()) return;
     const problem = logoFileProblem(file);
     if (problem) {
       this.logoError.set(
@@ -228,27 +234,15 @@ export class PlatformOrganizationCreatePageComponent {
     }
     this.logoError.set('');
     this.clearServerFieldError('logoKey');
-    this.logoUploading.set(true);
-    this.organizations
-      .uploadLogoForCreate(file)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: key => {
-          this.logoUploading.set(false);
-          this.releasePreview();
-          this.logoKey.set(key);
-          this.logoPreviewUrl.set(URL.createObjectURL(file));
-        },
-        error: (error: unknown) => {
-          this.logoUploading.set(false);
-          this.logoError.set(logoUploadErrorKey(error));
-        },
-      });
+    this.releasePreview();
+    this.logoFile.set(file);
+    this.logoPreviewUrl.set(URL.createObjectURL(file));
   }
 
   protected removeLogo(): void {
     this.releasePreview();
-    this.logoKey.set(null);
+    this.logoFile.set(null);
+    this.uploadedLogo = null;
     this.logoError.set('');
     this.clearServerFieldError('logoKey');
   }
@@ -303,32 +297,58 @@ export class PlatformOrganizationCreatePageComponent {
     if (this.allowedDomainDraft().trim()) this.addAllowedDomain();
     if (!this.isValid() || this.loading() || this.logoUploading()) return;
 
-    const request: CreatePlatformOrganizationRequest = {
+    const baseRequest: CreatePlatformOrganizationRequest = {
       slug: this.normalizedSlug(),
       name: this.name().trim(),
       initialAdminEmail: this.initialAdminEmail().trim(),
       allowedEmailDomains: this.allowedEmailDomains(),
       ...(this.displayName().trim() && { displayName: this.displayName().trim() }),
-      ...(this.logoKey() && { logoKey: this.logoKey() ?? undefined }),
     };
 
     this.loading.set(true);
-    this.organizations.create(request).subscribe({
-      next: organization => {
-        this.loading.set(false);
-        this.toast.success(
-          this.i18n.t('organization.platform.createSuccessDescription', {
-            name: organization.name,
-          }),
-        );
-        void this.router.navigate(['/platform']);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.serverFieldErrors.set(platformOrganizationFieldErrors(error));
-        this.toast.error(this.i18n.t(this.errorMessageKey(error)));
-      },
-    });
+    this.logoKeyFor(this.logoFile())
+      .pipe(
+        catchError((error: unknown) => {
+          this.loading.set(false);
+          this.logoError.set(logoUploadErrorKey(error));
+          this.toast.error(this.i18n.t(logoUploadErrorKey(error)));
+          return EMPTY;
+        }),
+        switchMap(logoKey =>
+          this.organizations.create({ ...baseRequest, ...(logoKey && { logoKey }) }),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.logoUploading.set(false)),
+      )
+      .subscribe({
+        next: organization => {
+          this.loading.set(false);
+          this.toast.success(
+            this.i18n.t('organization.platform.createSuccessDescription', {
+              name: organization.name,
+            }),
+          );
+          void this.router.navigate(['/platform']);
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.serverFieldErrors.set(platformOrganizationFieldErrors(error));
+          if (this.serverFieldErrors().some(item => item.field === 'logoKey')) {
+            this.uploadedLogo = null;
+          }
+          this.toast.error(this.i18n.t(this.errorMessageKey(error)));
+        },
+      });
+  }
+
+  /** Uploads the picked logo (once per file) and emits its storage key, or null without one. */
+  private logoKeyFor(file: File | null): Observable<string | null> {
+    if (!file) return of(null);
+    if (this.uploadedLogo?.file === file) return of(this.uploadedLogo.key);
+    this.logoUploading.set(true);
+    return this.organizations
+      .uploadLogoForCreate(file)
+      .pipe(tap(key => (this.uploadedLogo = { file, key })));
   }
 
   private clearServerFieldError(field: PlatformOrganizationField): void {

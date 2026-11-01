@@ -3,6 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import {
   LOGO_MAX_BYTES,
+  LOGO_MAX_SOURCE_BYTES,
+  LogoTooLargeError,
   downscaleLogo,
   logoFileProblem,
   logoUploadErrorKey,
@@ -15,7 +17,7 @@ const file = (type: string, size = 10): File => {
 };
 
 describe('logoFileProblem', () => {
-  it('accepts jpeg, png and webp up to 2 MiB', () => {
+  it('accepts jpeg, png and webp', () => {
     for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
       expect(logoFileProblem(file(type, LOGO_MAX_BYTES))).toBeNull();
     }
@@ -26,9 +28,14 @@ describe('logoFileProblem', () => {
     expect(logoFileProblem(file(''))).toBe('type');
   });
 
-  it('rejects files over 2 MiB', () => {
+  it('lets a picked file over 2 MiB through so it can be shrunk first', () => {
     expect(LOGO_MAX_BYTES).toBe(2_097_152);
-    expect(logoFileProblem(file('image/png', LOGO_MAX_BYTES + 1))).toBe('size');
+    expect(logoFileProblem(file('image/png', LOGO_MAX_BYTES + 1))).toBeNull();
+  });
+
+  it('rejects an absurdly large source file', () => {
+    expect(logoFileProblem(file('image/png', LOGO_MAX_SOURCE_BYTES))).toBeNull();
+    expect(logoFileProblem(file('image/png', LOGO_MAX_SOURCE_BYTES + 1))).toBe('size');
   });
 });
 
@@ -40,6 +47,9 @@ describe('logoUploadErrorKey', () => {
     expect(logoUploadErrorKey(http(403))).toBe('organization.platform.brand.logoErrorForbidden');
     expect(logoUploadErrorKey(http(503))).toBe('organization.platform.brand.logoErrorUnavailable');
     expect(logoUploadErrorKey(http(409))).toBe('organization.platform.brand.logoErrorFailed');
+    expect(logoUploadErrorKey(new LogoTooLargeError())).toBe(
+      'organization.platform.brand.logoErrorSize',
+    );
     expect(logoUploadErrorKey(new Error('storage'))).toBe(
       'organization.platform.brand.logoErrorFailed',
     );

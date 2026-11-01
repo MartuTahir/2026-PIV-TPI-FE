@@ -2,16 +2,22 @@ import { platformOrganizationErrorStatus } from './platform-organizations.errors
 
 /** Image types and size users-service accepts for an organization logo (checked again there). */
 export const LOGO_CONTENT_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+/** Size users-service accepts once the image is uploaded (after `downscaleLogo`). */
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+/**
+ * Cap on the file the user picks. It is larger than LOGO_MAX_BYTES because downscaling can bring a
+ * big photo well under it; it only exists so an absurd file is not decoded in memory.
+ */
+export const LOGO_MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 /** Value for the `accept` attribute of the file picker. */
 export const LOGO_ACCEPT = LOGO_CONTENT_TYPES.join(',');
 
 export type LogoFileProblem = 'type' | 'size';
 
-/** Client-side check so the user hears about a bad file before any request (UX only). */
+/** Client-side check of the picked file, before any work (UX only); the size is rechecked after shrinking. */
 export function logoFileProblem(file: File): LogoFileProblem | null {
   if (!LOGO_CONTENT_TYPES.includes(file.type)) return 'type';
-  if (file.size > LOGO_MAX_BYTES) return 'size';
+  if (file.size > LOGO_MAX_SOURCE_BYTES) return 'size';
   return null;
 }
 
@@ -52,8 +58,16 @@ export async function downscaleLogo(file: File): Promise<File> {
   }
 }
 
+/** The logo is still over LOGO_MAX_BYTES after being shrunk, so the backend would reject it. */
+export class LogoTooLargeError extends Error {
+  constructor() {
+    super('Logo exceeds the maximum size after downscaling');
+  }
+}
+
 /** Translation key explaining why a logo upload or removal failed. */
 export function logoUploadErrorKey(error: unknown): string {
+  if (error instanceof LogoTooLargeError) return 'organization.platform.brand.logoErrorSize';
   switch (platformOrganizationErrorStatus(error)) {
     case 400:
       return 'organization.platform.brand.logoErrorInvalid';
