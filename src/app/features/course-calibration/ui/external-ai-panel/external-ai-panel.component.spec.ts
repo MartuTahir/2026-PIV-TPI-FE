@@ -35,6 +35,13 @@ describe('ExternalAiPanelComponent', () => {
     expect(button('Validar')?.disabled()).toBe(true);
   });
 
+  it('keeps long copy text in the wrapping code block', () => {
+    show({ copyText: 'x'.repeat(500) });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.copy pre')?.textContent,
+    ).toContain('x'.repeat(500));
+  });
+
   it('shows the text with a copy button and counts what was pasted', () => {
     show({ copyText: 'Instrucciones\n\nPlantilla JSON:\n{}', pasted: 'x'.repeat(1234) });
     const block = fixture.debugElement.query(By.directive(GenericCodeBlock))
