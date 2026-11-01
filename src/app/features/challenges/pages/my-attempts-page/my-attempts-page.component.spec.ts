@@ -2,7 +2,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -88,7 +88,10 @@ describe('MyAttemptsPageComponent', () => {
         },
         {
           provide: CoursesService,
-          useValue: { getMyCohortsResource: (): typeof cohorts => cohorts },
+          useValue: {
+            getMyCohortsResource: (): typeof cohorts => cohorts,
+            getCohortById: () => of({ courseBaseName: 'Programación IV' }),
+          },
         },
         {
           provide: ActivatedRoute,
@@ -101,6 +104,23 @@ describe('MyAttemptsPageComponent', () => {
     });
     fixture = TestBed.createComponent(MyAttemptsPageComponent);
     fixture.detectChanges();
+  });
+
+  it('renders a working roadmap back link and keeps its context in the review action', () => {
+    const world = '/roadmap/play/course1/unit1?roadmap=map2&node=n1#tower';
+    params.next(
+      convertToParamMap({
+        returnUrl: world,
+        returnSections: JSON.stringify([{ id: 'unit1', name: 'Unidad 1' }]),
+      }),
+    );
+    fixture.detectChanges();
+    expect(root().querySelector('app-back-link a')?.getAttribute('href')).toBe(world);
+    const review = root().querySelector<HTMLAnchorElement>('a[href*="/review"]');
+    expect(review).not.toBeNull();
+    const action = TestBed.inject(Router).parseUrl(review!.getAttribute('href')!);
+    expect(action.queryParams['returnUrl']).toBe(world);
+    expect(action.queryParams['returnViaAttempts']).toBe('true');
   });
 
   it('shows the same attempt, effective grade and review action in both views', () => {

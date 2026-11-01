@@ -35,6 +35,9 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { RoadmapReturnContext } from '../../data-access/roadmap-return-context';
 
 import {
   ATTEMPT_STATUSES,
@@ -59,6 +62,7 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 @Component({
   selector: 'app-my-attempts-page',
   imports: [
+    BackLinkComponent,
     AnnouncePaginationDirective,
     RouterLink,
     TPipe,
@@ -78,10 +82,13 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
     HelpHintComponent,
   ],
   templateUrl: './my-attempts-page.component.html',
+  providers: [RoadmapReturnContext],
   styleUrl: './my-attempts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyAttemptsPageComponent {
+  readonly roadmapReturn = inject(RoadmapReturnContext);
+  private readonly breadcrumbs = inject(BreadcrumbService);
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
   private readonly route = inject(ActivatedRoute);
@@ -216,6 +223,7 @@ export class MyAttemptsPageComponent {
   });
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.roadmapReturn.parents());
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
     afterNextRender(() => this.heading().nativeElement.focus());
   }

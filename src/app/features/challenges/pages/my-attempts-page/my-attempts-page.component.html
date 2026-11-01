@@ -1,4 +1,7 @@
 <section class="attempts" aria-labelledby="attempts-heading">
+  @if (roadmapReturn.target(); as target) {
+    <app-back-link [to]="target.tree" [label]="'challengePreview.backToRoadmap' | t" />
+  }
   <div class="title-row">
     <generic-title #heading id="attempts-heading" [level]="1" tabindex="-1">
       {{ 'myAttempts.title' | t }}
@@ -126,9 +129,7 @@
               <a
                 genericButton
                 [routerLink]="row.actionUrl"
-                [queryParams]="
-                  row.actionChallengeId ? { challengeId: row.actionChallengeId } : null
-                "
+                [queryParams]="roadmapReturn.actionQuery(row.actionChallengeId)"
                 variant="secondary"
                 size="sm"
                 [attr.aria-label]="row.actionLabel"
@@ -181,7 +182,7 @@
                     genericButton
                     [routerLink]="row['actionUrl']?.toString()"
                     [queryParams]="
-                      row['actionChallengeId'] ? { challengeId: row['actionChallengeId'] } : null
+                      roadmapReturn.actionQuery(row['actionChallengeId']?.toString() ?? null)
                     "
                     variant="secondary"
                     size="sm"
