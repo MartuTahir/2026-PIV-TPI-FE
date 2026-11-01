@@ -110,6 +110,10 @@
   width: 5rem;
 }
 
+.name-placeholder {
+  width: 7rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chevron {
     transition: none;

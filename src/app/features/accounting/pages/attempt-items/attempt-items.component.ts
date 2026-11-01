@@ -144,7 +144,14 @@ let nextId = 0;
                     [size]="24"
                   />
                 }
-                <span>{{ row.name }}</span>
+                @if (row.name) {
+                  <span>{{ row.name }}</span>
+                } @else if (items.isLoading()) {
+                  <generic-skeleton class="name-placeholder" variant="text" [lines]="1" />
+                } @else {
+                  <!-- A resumed attempt's item the inventory could not name: never a blank row. -->
+                  <span>{{ 'attemptItems.reservedItem' | t }}</span>
+                }
                 @if (row.outcome; as outcome) {
                   <!-- Reserved is what any item in the attempt is: only the exception gets a badge. -->
                   @if (outcome === 'notTaken') {

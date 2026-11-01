@@ -23790,6 +23790,7 @@
   "attemptItems": {
     "help": "What happens to the items of the attempt",
     "enteredTitle": "You entered with these items",
+    "reservedItem": "Reserved item",
     "spentNote": "They are reserved for this attempt and spent by its result.",
     "notTakenNote": "Items marked «Not used yet» stay equipped and are not spent.",
     "hide": "Hide the attempt items",
