@@ -80,6 +80,8 @@ export class CourseAiCreditsService {
               course_cohort_id: q.cohortId,
               view: q.view,
               limit: '20',
+              ...(q.from ? { from: q.from } : {}),
+              ...(q.to ? { to: q.to } : {}),
               ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
             },
             context: this.quiet(),

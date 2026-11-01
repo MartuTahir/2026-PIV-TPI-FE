@@ -2,38 +2,39 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
-  signal,
+  viewChild,
 } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
+  GenericInput,
   GenericSkeleton,
   GenericStat,
-  GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { AppTimePipe, RegionalFormatService } from '../../../../core/format';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
-  creditLabelKey,
   formatCreditDecimal,
   hasCreditValue,
 } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type {
   CreditAmount,
-  CreditHistoryView,
+  StudentCreditMovement,
 } from '../../../../shared/ai-credits/data-access/ai-credit.models';
-import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import {
   canRetryCourseCredits,
   createCourseCreditContext,
@@ -42,30 +43,36 @@ import {
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import {
   MyAiCreditHistoryStore,
+  myCreditKindIcon,
   myCreditKindKey,
 } from '../../data-access/my-ai-credit-history.store';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
+/** Days with movements shown before the student asks for older ones with the date filter. */
+const RECENT_DAYS = 3;
+
 /**
  * "Mis créditos de IA": what the student can still use of their AI assistance budget in the
- * course, what they received and what they used, and below, their movements and reservations.
- * Only credits: the student's answers have no USD, and tokens stay out of this screen.
+ * course, what they received and what they used, and below, their movements. Reservations are
+ * not listed, only told while some credits are held. Only credits: the student's answers have no
+ * USD, and tokens stay out of this screen.
  */
 @Component({
   selector: 'app-my-ai-credits-page',
   imports: [
     DatePipe,
     TPipe,
-    GenericBadge,
+    AppTimePipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
+    GenericInput,
     GenericSkeleton,
     GenericStat,
-    GenericTabs,
     ErrorStateComponent,
+    ListFilterBarComponent,
     HelpHintComponent,
-    CreditAmountComponent,
     CreditAvailabilityComponent,
     CourseTabHeaderComponent,
   ],
@@ -77,7 +84,8 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
 export class MyAiCreditsPageComponent {
   readonly i18n = inject(I18nPort);
   protected readonly help = COURSES_HELP_TOPICS;
-  private readonly context = createCourseCreditContext();
+  /** Course and the optional date range of the history, shared with the professor screens. */
+  readonly context = createCourseCreditContext();
   readonly summary = inject(CourseAiCreditsService).myCreditsResource(
     () => this.context.cohortId() ?? undefined,
   );
@@ -105,22 +113,71 @@ export class MyAiCreditsPageComponent {
     return debt && hasCreditValue(debt.exactCredits) ? this.credits(debt) : null;
   });
 
-  readonly history = inject(MyAiCreditHistoryStore);
-  readonly view = signal<CreditHistoryView>('MOVEMENTS');
-  readonly views = computed(() => {
-    this.i18n.lang();
-    return [
-      { id: 'MOVEMENTS', label: this.i18n.t('myAiCredits.history.movements') },
-      { id: 'RESERVATIONS', label: this.i18n.t('myAiCredits.history.reservations') },
-    ];
+  /** Credits held while AI requests are answered, as the service reports them; none, no notice. */
+  readonly reserved = computed(() => {
+    const reserved = this.data()?.balance.reserved;
+    return reserved && hasCreditValue(reserved.exactCredits) ? this.credits(reserved) : null;
   });
-  /** False while the page on display still belongs to another course or view. */
+
+  readonly history = inject(MyAiCreditHistoryStore);
+  /** False while the page on display still belongs to another course or range. */
   readonly historyCurrent = computed(() => {
     const query = this.history.query();
-    return query?.cohortId === this.context.cohortId() && query?.view === this.view();
+    const range = this.context.range();
+    return (
+      query?.cohortId === this.context.cohortId() &&
+      query?.from === range.from &&
+      query?.to === range.to
+    );
   });
   readonly kindKey = myCreditKindKey;
-  readonly stateKey = (state: string | null): string => creditLabelKey('reservationStates', state);
+  readonly kindIcon = myCreditKindIcon;
+  private readonly format = inject(RegionalFormatService);
+  /**
+   * The movements grouped by the day they happened, in the order the service sends them, so the
+   * date is said once per day. Nothing is added up: each movement keeps its own amount.
+   */
+  readonly historyDays = computed(() => {
+    this.i18n.lang();
+    const today = this.format.date(new Date());
+    const yesterday = this.format.date(new Date(Date.now() - 86_400_000));
+    const days = new Map<string, StudentCreditMovement[]>();
+    for (const item of this.history.items()) {
+      const key = this.format.date(item.occurredAt);
+      days.set(key, [...(days.get(key) ?? []), item]);
+    }
+    return [...days].map(([key, items]) => ({
+      key,
+      items,
+      label:
+        key === today
+          ? this.i18n.t('myAiCredits.history.today')
+          : key === yesterday
+            ? this.i18n.t('myAiCredits.history.yesterday')
+            : key,
+    }));
+  });
+  /** A range the student applied; without one, only the most recent days are shown. */
+  readonly filtered = computed(() => !!this.context.range().from);
+  readonly visibleDays = computed(() =>
+    this.filtered() ? this.historyDays() : this.historyDays().slice(0, RECENT_DAYS),
+  );
+  /**
+   * The next page is asked for while it may still complete the days on display: always within a
+   * range, and in the recent view until a day older than the recent ones arrives.
+   */
+  readonly canLoadMore = computed(
+    () =>
+      this.history.nextCursor() !== null &&
+      !this.history.page.error() &&
+      (this.filtered() || this.historyDays().length <= RECENT_DAYS),
+  );
+  private readonly fromControl = viewChild<GenericInput, ElementRef<HTMLElement>>('fromControl', {
+    read: ElementRef,
+  });
+  private readonly toControl = viewChild<GenericInput, ElementRef<HTMLElement>>('toControl', {
+    read: ElementRef,
+  });
 
   constructor() {
     refreshCourseCreditsAutomatically(() => {
@@ -129,15 +186,43 @@ export class MyAiCreditsPageComponent {
     });
     effect(() => {
       const cohortId = this.context.cohortId();
-      this.history.setQuery(cohortId ? { cohortId, view: this.view() } : undefined);
+      this.history.setQuery(
+        cohortId ? { cohortId, view: 'MOVEMENTS', ...this.context.range() } : undefined,
+      );
     });
   }
 
-  setView(id: string): void {
-    if (id === 'MOVEMENTS' || id === 'RESERVATIONS') this.view.set(id);
+  /** Applies the typed range, or points at the field to fix, as the professor screen does. */
+  applyRange(): void {
+    if (!this.context.applyRange())
+      (this.context.from() ? this.toControl() : this.fromControl())?.nativeElement
+        .querySelector('input')
+        ?.focus();
+  }
+
+  /**
+   * Takes one day of the range. The range applies once both days are there, or clears once both
+   * are empty; half a range waits without an error, so typing the first day is not a mistake.
+   */
+  setRangeDay(field: 'from' | 'to', value: string): void {
+    (field === 'from' ? this.context.from : this.context.to).set(value);
+    if (!this.context.from() === !this.context.to()) this.applyRange();
+    else this.context.rangeError.set(false);
+  }
+
+  /** "Clear filters": back to the most recent days. */
+  clearRange(): void {
+    this.context.clearRange();
   }
 
   credits(amount: CreditAmount): string {
     return formatCreditDecimal(amount.credits, this.i18n.locale());
+  }
+
+  /** The posted credits with their sign; an amount the service did not send is no data, not 0. */
+  movementAmount(item: StudentCreditMovement): string {
+    return item.postedDelta
+      ? formatCreditDecimal(item.postedDelta.credits, this.i18n.locale(), item.direction)
+      : this.i18n.t('aiCredits.unknown');
   }
 }

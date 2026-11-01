@@ -192,7 +192,8 @@ describe('MyAiCreditsPageComponent', () => {
     expect(text()).toContain('37.400');
     expect(text()).toContain('50.000');
     expect(text()).toContain('12.340');
-    // Reserved credits, tokens, USD and the "checked on each request" status stay out.
+    // Tokens, USD and the "checked on each request" status stay out; reserved credits are only a
+    // notice, never a balance of their own.
     expect(text()).not.toContain('Reservad');
     expect(text()).not.toContain('5100');
     expect(text()).not.toMatch(/USD|US\$/);
@@ -268,39 +269,125 @@ describe('MyAiCreditsPageComponent', () => {
     expect(text()).not.toMatch(/USD|US\$|CALCULATED|Compra/);
   });
 
-  it('keeps an unknown release apart from zero in the reservations', async () => {
+  it('tells the reserved credits only while some are held, and never lists the reservations', async () => {
     await load(summary());
-    fixture.componentInstance.setView('RESERVATIONS');
-    tick();
-    const request = http.expectOne(req => req.url === HISTORY_URL);
-    expect(request.request.params.get('view')).toBe('RESERVATIONS');
-    request.flush(
-      historyPage(
-        [
-          {
-            ...movement('r', 'REQUEST_ENVELOPE', 'NOT_POSTED', '0'),
-            posted_delta: null,
-            reservation: {
-              original: amount('300'),
-              current_held: amount('0'),
-              released_amount: null,
-              closed_at: null,
-              coverage: 'PARTIAL',
-              state: 'CLOSED',
-            },
-          },
-        ],
-        { view: 'RESERVATIONS' },
-      ),
+    expect(text()).toContain('Tenés 260 créditos reservados');
+    expect(text()).toContain('No son un consumo');
+    expect(text()).not.toContain('Reservas');
+    const request = http.match(req => req.url === HISTORY_URL);
+    expect(request).toHaveLength(0);
+  });
+
+  it('says nothing about reservations when no credits are held', async () => {
+    await load(summary({}, { reserved: amount('0') }));
+    expect(text()).not.toContain('reservados');
+  });
+
+  it('keeps a movement without a posted amount as no data, never as zero', async () => {
+    await load(
+      summary(),
+      historyPage([{ ...movement('x', 'ADJUSTMENT', 'CREDIT', '0'), posted_delta: null }]),
     );
+    expect(text()).toContain('Ajuste');
+    expect(text()).toContain('Sin datos');
+  });
+
+  it('says each day once and keeps every movement of the day on its own line', async () => {
+    const at = (occurredAt: string, id: string): Record<string, unknown> => ({
+      ...movement(id, 'CONSUMPTION', 'DEBIT', '100'),
+      occurred_at: occurredAt,
+    });
+    await load(
+      summary(),
+      historyPage([
+        at(new Date().toISOString(), 'now'),
+        at('2026-10-26T15:00:00Z', 'a'),
+        at('2026-10-26T13:00:00Z', 'b'),
+        at('2026-10-25T15:00:00Z', 'c'),
+      ]),
+    );
+    const host = fixture.nativeElement as HTMLElement;
+    const days = [...host.querySelectorAll('.day-label')].map(node => node.textContent?.trim());
+    expect(days).toEqual(['Hoy', '26/10/2026', '25/10/2026']);
+    // Nothing is added up: the two uses of the same day stay two rows.
+    expect(host.querySelectorAll('.list')[1].querySelectorAll('.row')).toHaveLength(2);
+  });
+
+  /** One movement on each of these UTC days, newest first, as the service sends them. */
+  function onDays(...days: string[]): Record<string, unknown>[] {
+    return days.map(day => ({
+      ...movement(day, 'CONSUMPTION', 'DEBIT', '100'),
+      occurred_at: `${day}T15:00:00Z`,
+    }));
+  }
+  function dayLabels(): (string | undefined)[] {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('.day-label')].map(node =>
+      node.textContent?.trim(),
+    );
+  }
+
+  it('shows the three most recent days and leaves older ones to the date search', async () => {
+    await load(
+      summary(),
+      historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20'), {
+        next_cursor: 'older',
+      }),
+    );
+    expect(dayLabels()).toEqual(['26/10/2026', '25/10/2026', '24/10/2026']);
+    expect(text()).not.toContain('20/10/2026');
+    // The filter bar sits above the list, as the UI standard asks.
+    const host = fixture.nativeElement as HTMLElement;
+    const bar = host.querySelector('app-list-filter-bar')!;
+    expect(bar.compareDocumentPosition(host.querySelector('.list')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    // The recent days are complete, so the next page is not offered: older ones come by date.
+    expect(text()).not.toContain('Ver más');
+  });
+
+  it('asks the history for the chosen days and can go back to the recent ones', async () => {
+    await load(
+      summary(),
+      historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20')),
+    );
+    const page = fixture.componentInstance;
+    page.setRangeDay('from', '2026-10-01');
+    page.setRangeDay('to', '2026-10-21');
+    tick();
+    const ranged = http.expectOne(req => req.url === HISTORY_URL);
+    expect(ranged.request.params.get('from')).toBe('2026-10-01');
+    expect(ranged.request.params.get('to')).toBe('2026-10-21');
+    ranged.flush(historyPage(onDays('2026-10-20', '2026-10-15', '2026-10-10', '2026-10-05')));
     await fixture.whenStable();
     tick();
-    expect(text()).toContain('No es un consumo');
-    expect(text()).toContain('Reserva');
-    expect(text()).toContain('Reservados');
-    expect(text()).toContain('Liberados');
-    expect(text()).toContain('Sin datos');
-    expect(text()).not.toContain('Reserva sin cargo contabilizado');
+    // Within a range every day shows, not only three, and the bar offers to clear it.
+    expect(dayLabels()).toEqual(['20/10/2026', '15/10/2026', '10/10/2026', '05/10/2026']);
+    expect(text()).toContain('(1)');
+
+    page.clearRange();
+    tick();
+    const recent = http.expectOne(req => req.url === HISTORY_URL);
+    expect(recent.request.params.has('from')).toBe(false);
+    recent.flush(historyPage(onDays('2026-10-26')));
+    await fixture.whenStable();
+    tick();
+    expect(dayLabels()).toEqual(['26/10/2026']);
+  });
+
+  it('waits for both days without an error, and asks for nothing while the range is wrong', async () => {
+    await load(
+      summary(),
+      historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20')),
+    );
+    const page = fixture.componentInstance;
+    page.setRangeDay('from', '2026-10-21');
+    tick();
+    // Half a range is someone still typing, not a mistake.
+    expect(page.context.rangeError()).toBe(false);
+    page.setRangeDay('to', '2026-10-01');
+    tick();
+    expect(page.context.rangeError()).toBe(true);
+    expect(http.match(req => req.url === HISTORY_URL)).toHaveLength(0);
   });
 
   it('loads the next page with its cursor and keeps what was already shown', async () => {
@@ -351,6 +438,6 @@ describe('MyAiCreditsPageComponent', () => {
       .flush(historyPage([], { course_cohort_id: OTHER }));
     await fixture.whenStable();
     tick();
-    expect(text()).toContain('Todavía no hay registros en esta vista.');
+    expect(text()).toContain('Todavía no hay movimientos.');
   });
 });

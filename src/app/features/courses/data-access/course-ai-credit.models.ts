@@ -124,6 +124,9 @@ export interface CourseCreditHistoryQuery extends CourseCreditScope {
 export interface MyCreditHistoryQuery {
   cohortId: string;
   view: CreditHistoryView;
+  /** Inclusive UTC days of a range the student chose; without them, the whole history by pages. */
+  from?: string;
+  to?: string;
   cursor?: string;
 }
 

@@ -1,5 +1,6 @@
 import { effect, inject, untracked } from '@angular/core';
 
+import type { GenericIconName } from '@2026-p4-fe/ui';
 import {
   patchState,
   signalStore,
@@ -27,7 +28,8 @@ const EMPTY = { cursor: undefined, items: [], nextCursor: null, asOf: null };
 
 /**
  * The student's own history, page by page. It is provided by the page, so nothing survives a
- * session or a course: changing the course or the view starts again from the first page.
+ * session or a course: changing the course, the view or the range starts again from the first
+ * page.
  */
 export const MyAiCreditHistoryStore = signalStore(
   withState<HistoryState>({ query: undefined, ...EMPTY }),
@@ -38,9 +40,9 @@ export const MyAiCreditHistoryStore = signalStore(
     }),
   })),
   withMethods(store => ({
+    /** A new course, view or range starts again from the first page. */
     setQuery(query: HistoryContext | undefined): void {
-      if (query?.cohortId === store.query()?.cohortId && query?.view === store.query()?.view)
-        return;
+      if (JSON.stringify(query) === JSON.stringify(store.query())) return;
       patchState(store, { query, ...EMPTY });
     },
     loadMore(): void {
@@ -97,4 +99,17 @@ const KIND_GROUPS: Readonly<Record<string, string>> = {
 
 export function myCreditKindKey(kind: string): string {
   return `myAiCredits.history.kinds.${KIND_GROUPS[kind] ?? 'other'}`;
+}
+
+/** The icon of each group, so the kind of a movement is recognized before reading it. */
+const GROUP_ICONS: Readonly<Record<string, GenericIconName>> = {
+  allocation: 'book',
+  topUp: 'plus',
+  usage: 'bot',
+  adjustment: 'sliders',
+  reservation: 'clock',
+};
+
+export function myCreditKindIcon(kind: string): GenericIconName {
+  return GROUP_ICONS[KIND_GROUPS[kind] ?? ''] ?? 'scroll';
 }
