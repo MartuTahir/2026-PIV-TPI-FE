@@ -136,11 +136,24 @@
   color: var(--tpi-text-secondary);
 }
 
+/* The badges wrap onto a second line instead of running over the button. */
 .island-badges {
+  container-type: inline-size;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-1);
+}
+
+/* The name of the unit a zone belongs to can be long: it is cut with an ellipsis (the full text
+   is in its title) instead of spilling out of the card. */
+.island-zone {
+  display: block;
+  max-width: calc(100cqw - var(--space-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .island-enter {

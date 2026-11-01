@@ -80,6 +80,28 @@ describe('IslandDockCardComponent', () => {
     });
   });
 
+  describe('a zone of a unit with a long name', () => {
+    const LONG = 'Fundamentos de Bases de Datos Relacionales y No Relacionales de la Cursada';
+
+    function mountZone(): HTMLElement {
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      const fixture = TestBed.createComponent(IslandDockCardComponent);
+      fixture.componentRef.setInput('section', { ...SECTION, parentTitle: LONG });
+      fixture.componentRef.setInput('emoji', '🌿');
+      fixture.componentRef.setInput('label', 'Entrar');
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('keeps the whole phrase in the title and cuts it inside the badge, not over the button', () => {
+      const root = mountZone();
+      const zone = root.querySelector<HTMLElement>('.island-zone');
+
+      expect(zone?.textContent).toContain(`Zona de ${LONG}`);
+      expect(zone?.getAttribute('title')).toContain(`Zona de ${LONG}`);
+    });
+  });
+
   it('lets the student enter an open unit', () => {
     const root = mount(null);
 

@@ -69,8 +69,9 @@ import type { Section } from '../../domain/world-gen/world-types';
             </generic-badge>
             <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
             @if (section().parentTitle; as unit) {
+              @let zone = 'islandCard.zoneOf' | t: { name: unit };
               <generic-badge tone="primary" size="sm">
-                {{ 'islandCard.zoneOf' | t: { name: unit } }}
+                <span class="island-zone" [attr.title]="zone">{{ zone }}</span>
               </generic-badge>
             } @else if (section().zoneCount; as zones) {
               <generic-badge tone="primary" size="sm">
