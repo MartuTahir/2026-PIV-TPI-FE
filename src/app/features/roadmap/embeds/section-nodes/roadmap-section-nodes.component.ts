@@ -1473,13 +1473,26 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Desafío» of the section: the node dialog, with everything it
-   * offers, for a new node of the unit (a theoretical challenge to start with).
+   * «Añadir contenido → Desafío» of the section: the page that sets the challenge and its node once
+   * and leaves the content for last. It comes back here with the node already created.
    */
   addChallenge(): void {
-    this.ensureUnit(unit =>
-      this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading'),
-    );
+    this.ensureUnit(unit => {
+      const cohortId = this.store.courseCohortId();
+      if (!cohortId) return;
+      const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+      void this.router.navigate(
+        [
+          '/courses',
+          cohortId,
+          'general',
+          ...(courseSectionId ? ['sections', courseSectionId] : []),
+          'challenge',
+          'new',
+        ],
+        { queryParams: { nodeUnitId: unit.id, returnUrl: this.router.url } },
+      );
+    });
   }
 
   /**
@@ -1872,12 +1885,47 @@ export class RoadmapSectionNodesComponent {
    * The state is cleared first, so a reload never applies it twice. A draft challenge arrives with
    * the node unavailable: students cannot start it until the professor turns it on.
    */
+  /**
+   * Back from writing the content of a challenge whose node the creation page already made: no
+   * dialog waits for it. The node shows the challenge's name and state; a published challenge
+   * becomes visible when the teacher asked for it, a draft keeps its node hidden until then.
+   */
+  private reportLinkedChallenge(
+    nodeId: string,
+    challengeId: string,
+    publishVisible: boolean | undefined,
+  ): void {
+    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
+      next: page => {
+        const challenge = page.content.find(c => c.id === challengeId);
+        if (!challenge || challenge.status === 'ARCHIVED') {
+          this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
+          return;
+        }
+        const published = challenge.status === 'PUBLISHED';
+        this.feedback.ok(
+          this.i18n.t(
+            published ? 'roadmapNodes.linkedChallengeReady' : 'roadmapNodes.linkedChallengeDraft',
+            { name: challenge.title },
+          ),
+        );
+        if (published && publishVisible) this.store.updateAvailability(nodeId, true);
+        else this.store.reload();
+      },
+      error: () => this.store.reload(),
+    });
+  }
+
   private assignCreatedChallenge(unitId: string): void {
     const state = this.location.getState() as Record<string, unknown> | null;
     const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
     if (!state || created?.nodeUnitId !== unitId) return;
     const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state;
     this.location.replaceState(this.location.path(true), '', rest);
+    if (created.nodeId) {
+      this.reportLinkedChallenge(created.nodeId, created.challengeId, created.publishVisible);
+      return;
+    }
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
     this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({

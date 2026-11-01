@@ -11,6 +11,7 @@ import {
   UpdateCohortConfigurationRequest,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CohortSettingsFormComponent } from './cohort-settings-form.component';
 
 describe('CohortSettingsFormComponent', () => {
@@ -474,7 +475,7 @@ describe('CohortSettingsFormComponent', () => {
     render();
 
     expect(component.summaries().general).toBe(
-      'Comisión 1 · Visible para: profesores y alumnos · 2 etiquetas',
+      'Comisión 1 · Programación IV · Visible para: profesores y alumnos · 2 etiquetas',
     );
     expect(component.summaries().appearance).toBe('Color: Personalizado (#3A86FF)');
     expect(component.summaries().schedule).toBe(
@@ -825,7 +826,9 @@ describe('CohortSettingsFormComponent', () => {
     it('tells who can see a private course', () => {
       render({ settings: { ...savedSettings, visibility: 'PRIVATE', tags: [] } });
 
-      expect(component.summaries().general).toBe('Comisión 1 · Visible para: profesores');
+      expect(component.summaries().general).toBe(
+        'Comisión 1 · Programación IV · Visible para: profesores',
+      );
     });
 
     it('falls back to the course name when the display name is empty', () => {
@@ -920,5 +923,212 @@ describe('CohortSettingsFormComponent in English', () => {
 
     expect(component.summaries().general).toMatch(/^Modified · /);
     expect(component.changeCountLabel()).toBe('You have 1 unsaved change');
+  });
+});
+
+describe('CohortSettingsFormComponent subject', () => {
+  let fixture: ComponentFixture<CohortSettingsFormComponent>;
+  let component: CohortSettingsFormComponent;
+  let emitted: UpdateCohortConfigurationRequest[];
+
+  const subjects: CourseBaseResponse[] = [
+    { id: 'base-prog', institutionId: 'inst-1', name: 'Programación IV', createdAt: '2026-01-01' },
+    { id: 'base-eng', institutionId: 'inst-1', name: 'Inglés I', createdAt: '2026-01-01' },
+    { id: 'base-arq', institutionId: 'inst-1', name: 'Arquitectura', createdAt: '2026-01-01' },
+  ];
+
+  function render(
+    inputs: {
+      courseBases?: CourseBaseResponse[];
+      currentId?: string;
+      currentName?: string;
+      displayName?: string;
+      readOnly?: boolean;
+      unavailable?: boolean;
+      loading?: boolean;
+    } = {},
+  ): void {
+    fixture.componentRef.setInput(
+      'settings',
+      readCohortSettings({ displayName: inputs.displayName ?? '' }),
+    );
+    fixture.componentRef.setInput('initialStartDate', '2026-04-01');
+    fixture.componentRef.setInput('initialEndDate', '2026-07-31');
+    fixture.componentRef.setInput('courseBaseName', inputs.currentName ?? 'Programación IV');
+    fixture.componentRef.setInput('initialCourseBaseId', inputs.currentId ?? 'base-prog');
+    fixture.componentRef.setInput('courseBases', inputs.courseBases ?? subjects);
+    fixture.componentRef.setInput('courseBasesUnavailable', inputs.unavailable ?? false);
+    fixture.componentRef.setInput('courseBasesLoading', inputs.loading ?? false);
+    fixture.componentRef.setInput('readOnly', inputs.readOnly ?? false);
+    fixture.detectChanges();
+  }
+
+  function subjectSelect(): HTMLSelectElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('.subject-select select')!;
+  }
+
+  function retryButton(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(
+      '.three-columns generic-button button',
+    );
+  }
+
+  function subjectField(): string {
+    return (
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.subject-select')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() ?? ''
+    );
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortSettingsFormComponent],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CohortSettingsFormComponent);
+    component = fixture.componentInstance;
+    emitted = [];
+    component.saved.subscribe(changes => emitted.push(changes));
+  });
+
+  it('offers the active subjects sorted by name, starting on the current one', () => {
+    render();
+
+    expect(component.subjectOptions().map(option => option.label)).toEqual([
+      'Arquitectura',
+      'Inglés I',
+      'Programación IV',
+    ]);
+    expect(component.courseBaseId()).toBe('base-prog');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('keeps a deactivated current subject as the first option', () => {
+    render({ currentId: 'base-old', currentName: 'Programación III' });
+
+    expect(component.subjectOptions()[0]).toEqual({
+      value: 'base-old',
+      label: 'Programación III',
+    });
+    expect(component.subjectOptions().length).toBe(4);
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('sends the new subject and marks the general section as modified', () => {
+    render();
+    component.courseBaseId.set('base-eng');
+    fixture.detectChanges();
+
+    expect(component.sectionState('general')).toBe('modified');
+    expect(component.changeCount()).toBe(1);
+
+    component.submit();
+
+    expect(emitted).toEqual([{ courseBaseId: 'base-eng' }]);
+  });
+
+  it('sends the subject together with the other changes', () => {
+    render();
+    component.courseBaseId.set('base-arq');
+    component.endDate.set('2026-08-15');
+
+    component.submit();
+
+    expect(emitted).toEqual([{ courseBaseId: 'base-arq', endDate: '2026-08-15' }]);
+  });
+
+  it('sends nothing when the current subject is picked again', () => {
+    render();
+    component.courseBaseId.set('base-eng');
+    component.courseBaseId.set('base-prog');
+
+    expect(component.hasChanges()).toBe(false);
+    expect(component.changes()).toEqual({});
+  });
+
+  it('tells what moving the course keeps, naming the subject picked', () => {
+    render();
+
+    expect(subjectField()).toContain('Materia');
+    expect(subjectField()).toContain('Se mantienen sus alumnos, profesores y contenido.');
+
+    component.courseBaseId.set('base-eng');
+    fixture.detectChanges();
+
+    expect(subjectField()).toContain('el curso pasa a «Inglés I»');
+  });
+
+  it('uses the subject picked in the summary when the course has no display name', () => {
+    render();
+    component.courseBaseId.set('base-eng');
+    fixture.detectChanges();
+
+    expect(component.subjectName()).toBe('Inglés I');
+    expect(component.summaries().general).toContain('Inglés I');
+  });
+
+  it('shows the subject picked beside the display name in the summary', () => {
+    render({ displayName: 'Comisión 1' });
+    component.courseBaseId.set('base-eng');
+    fixture.detectChanges();
+
+    expect(component.summaries().general).toContain('Comisión 1 · Inglés I');
+  });
+
+  it('restores the saved subject when the changes are discarded', () => {
+    render();
+    component.courseBaseId.set('base-eng');
+
+    component.discard();
+
+    expect(component.courseBaseId()).toBe('base-prog');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('cannot be changed while the course is read only', () => {
+    render({ readOnly: true });
+
+    expect(subjectSelect().disabled).toBe(true);
+  });
+
+  it('explains that only the current subject is offered when the list could not be read', () => {
+    render({ courseBases: [], unavailable: true });
+
+    expect(component.subjectOptions()).toEqual([{ value: 'base-prog', label: 'Programación IV' }]);
+    expect(subjectSelect().disabled).toBe(true);
+    expect(subjectField()).toContain('No pudimos cargar las materias.');
+  });
+
+  it('offers to read the subjects again after they failed', () => {
+    render({ courseBases: [], unavailable: true });
+    let retries = 0;
+    component.subjectsRetry.subscribe(() => retries++);
+
+    retryButton()!.click();
+
+    expect(retries).toBe(1);
+  });
+
+  it('offers no retry while the subjects are fine or the course is read only', () => {
+    render();
+    expect(retryButton()).toBeNull();
+
+    render({ courseBases: [], unavailable: true, readOnly: true });
+    expect(retryButton()).toBeNull();
+  });
+
+  it('says it is reading the subjects and waits for them', () => {
+    render({ courseBases: [], loading: true });
+
+    expect(subjectSelect().disabled).toBe(true);
+    expect(subjectField()).toContain('Buscando las materias…');
+  });
+
+  it('is enabled when there is another subject to pick', () => {
+    render();
+
+    expect(subjectSelect().disabled).toBe(false);
   });
 });

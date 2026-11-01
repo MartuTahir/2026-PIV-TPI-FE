@@ -43,6 +43,8 @@ describe('CohortProfessorNavComponent', () => {
           { path: 'courses/:cohortId/dashboard', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },
           { path: 'courses/:cohortId/community', component: DummyRouteComponent },
+          // The nested screens of the community (posts, editor, moderation).
+          { path: 'courses/:cohortId/community/**', component: DummyRouteComponent },
           { path: 'courses/:cohortId/settings', component: DummyRouteComponent },
           { path: 'courses/:cohortId/parameters', component: DummyRouteComponent },
         ]),
@@ -348,6 +350,30 @@ describe('CohortProfessorNavComponent', () => {
     expect(activeLinks.length).toBe(1);
     expect(activeLinks[0].textContent).toContain('Comunidad');
   });
+
+  const nestedCommunityScreens: readonly (readonly [string, string])[] = [
+    ['a post', '/courses/test-cohort-123/community/posts/post-1'],
+    ['the post editor', '/courses/test-cohort-123/community/new'],
+    ['a post being edited', '/courses/test-cohort-123/community/posts/post-1/edit'],
+    ['the moderation screen', '/courses/test-cohort-123/community/moderation'],
+    [
+      'the moderation screen with a query',
+      '/courses/test-cohort-123/community/moderation?tab=moderadores',
+    ],
+  ];
+
+  for (const [screen, url] of nestedCommunityScreens) {
+    it(`keeps Community as the only active tab on ${screen}`, async () => {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+
+      const activeLinks = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'a.nav-link.active',
+      );
+      expect(activeLinks.length).toBe(1);
+      expect(activeLinks[0].textContent).toContain('Comunidad');
+    });
+  }
 
   it('marks AI tab active with organization prefix', async () => {
     fixture.componentRef.setInput('cohortId', 'c1');

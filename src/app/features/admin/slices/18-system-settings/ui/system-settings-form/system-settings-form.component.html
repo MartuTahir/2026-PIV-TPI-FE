@@ -30,9 +30,14 @@
                         [src]="draft().organizationLogo"
                         [alt]="'admin.settings.fields.organizationLogo.previewAlt' | t"
                       />
+                    } @else if (currentLogoUrl()) {
+                      <img
+                        [src]="currentLogoUrl()"
+                        [alt]="'admin.settings.fields.organizationLogo.previewAlt' | t"
+                      />
                     } @else {
-                      <span class="logo-placeholder" aria-hidden="true">
-                        {{ 'organization.platform.navigation.brand' | t }}
+                      <span class="logo-placeholder" [attr.title]="brandName()">
+                        {{ brandName() }}
                       </span>
                     }
                   </div>
@@ -42,30 +47,20 @@
                     </p>
                     <p class="logo-hint">{{ 'admin.settings.fields.organizationLogo.hint' | t }}</p>
                     <div class="logo-actions">
-                      <generic-import-button
-                        [accept]="logoAccept"
-                        variant="secondary"
-                        size="sm"
-                        [disabled]="saving()"
-                        [label]="
-                          (draft().organizationLogo
-                            ? 'admin.settings.fields.organizationLogo.change'
-                            : 'admin.settings.fields.organizationLogo.upload'
-                          ) | t
-                        "
-                        (filesSelected)="onLogoSelected($event)"
+                      <generic-dropdown
+                        [label]="'admin.settings.fields.organizationLogo.menu' | t"
+                        [items]="logoMenu()"
+                        (itemSelect)="onLogoAction($event)"
                       />
-                      @if (draft().organizationLogo) {
-                        <generic-button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
+                      <!-- The kit's picker stays the real file input; the menu opens it. -->
+                      <div #logoPicker hidden>
+                        <generic-import-button
+                          [accept]="logoAccept"
                           [disabled]="saving()"
-                          (click)="removeLogo()"
-                        >
-                          {{ 'admin.settings.fields.organizationLogo.remove' | t }}
-                        </generic-button>
-                      }
+                          [label]="'admin.settings.fields.organizationLogo.upload' | t"
+                          (filesSelected)="onLogoSelected($event)"
+                        />
+                      </div>
                     </div>
                     @if (logoError()) {
                       <generic-callout tone="danger" [live]="true">
@@ -88,9 +83,11 @@
                         [alt]="'admin.settings.fields.organizationFavicon.previewAlt' | t"
                       />
                     } @else {
-                      <span class="logo-placeholder" aria-hidden="true">
-                        {{ 'organization.platform.navigation.brand' | t }}
-                      </span>
+                      <img
+                        class="favicon-default"
+                        [src]="defaultFavicon"
+                        [alt]="'admin.settings.fields.organizationFavicon.previewAlt' | t"
+                      />
                     }
                   </div>
                   <div class="logo-controls">
@@ -101,30 +98,20 @@
                       {{ 'admin.settings.fields.organizationFavicon.hint' | t }}
                     </p>
                     <div class="logo-actions">
-                      <generic-import-button
-                        [accept]="faviconAccept"
-                        variant="secondary"
-                        size="sm"
-                        [disabled]="saving()"
-                        [label]="
-                          (draft().organizationFavicon
-                            ? 'admin.settings.fields.organizationFavicon.change'
-                            : 'admin.settings.fields.organizationFavicon.upload'
-                          ) | t
-                        "
-                        (filesSelected)="onFaviconSelected($event)"
+                      <generic-dropdown
+                        [label]="'admin.settings.fields.organizationFavicon.menu' | t"
+                        [items]="faviconMenu()"
+                        (itemSelect)="onFaviconAction($event)"
                       />
-                      @if (draft().organizationFavicon) {
-                        <generic-button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
+                      <!-- The kit's picker stays the real file input; the menu opens it. -->
+                      <div #faviconPicker hidden>
+                        <generic-import-button
+                          [accept]="faviconAccept"
                           [disabled]="saving()"
-                          (click)="removeFavicon()"
-                        >
-                          {{ 'admin.settings.fields.organizationFavicon.remove' | t }}
-                        </generic-button>
-                      }
+                          [label]="'admin.settings.fields.organizationFavicon.upload' | t"
+                          (filesSelected)="onFaviconSelected($event)"
+                        />
+                      </div>
                     </div>
                     @if (faviconError()) {
                       <generic-callout tone="danger" [live]="true">
@@ -686,15 +673,14 @@
                       [src]="draft().organizationLogo"
                       [alt]="'admin.settings.fields.organizationLogo.previewAlt' | t"
                     />
-                  } @else {
-                    <span class="logo-placeholder" aria-hidden="true">
-                      {{ 'organization.platform.navigation.brand' | t }}
-                    </span>
+                  } @else if (currentLogoUrl()) {
+                    <img
+                      [src]="currentLogoUrl()"
+                      [alt]="'admin.settings.fields.organizationLogo.previewAlt' | t"
+                    />
                   }
                 </span>
-                <span class="preview-brand-name">
-                  {{ 'admin.settings.preview.brandCaption' | t }}
-                </span>
+                <span class="preview-brand-name">{{ brandName() }}</span>
               </div>
               <div class="preview-tab" [attr.aria-label]="'admin.settings.preview.faviconTab' | t">
                 <span class="preview-favicon">
@@ -704,12 +690,13 @@
                       [alt]="'admin.settings.fields.organizationFavicon.previewAlt' | t"
                     />
                   } @else {
-                    <generic-icon name="home" [size]="14" />
+                    <img
+                      [src]="defaultFavicon"
+                      [alt]="'admin.settings.fields.organizationFavicon.previewAlt' | t"
+                    />
                   }
                 </span>
-                <span class="preview-tab-title">
-                  {{ 'admin.settings.preview.brandCaption' | t }}
-                </span>
+                <span class="preview-tab-title">{{ brandName() }}</span>
               </div>
             </div>
 

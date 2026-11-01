@@ -9,6 +9,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { TemplateRefExpectation } from './challenge-authoring.models';
 import { ComponentAddIntent, ExistingComponentRef } from './component-add.models';
 import {
+  CAPABILITIES_ENDPOINT,
   CompositionCapabilitiesWire,
   CompositionReadWire,
   ScaffoldPreviewWire,
@@ -19,8 +20,6 @@ import {
 } from './component-add.wire';
 import { LanguageCatalogService } from './language-catalog.service';
 import { challengeEndpoint } from './practical-challenges.service';
-
-const CAPABILITIES_ENDPOINT = '/practical-challenge/technology-catalog/composition-capabilities';
 
 /** Why no component can be added right now; the screen turns each into its own sentence. */
 export type ComponentAddBlock = 'loading' | 'loadFailed' | 'legacy' | 'invalid' | 'limit';

@@ -18,6 +18,7 @@ import {
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf } from '../../../../testing/dom.testing';
@@ -95,6 +96,7 @@ const courseMarketContextStub: Pick<
 
 const reloadAccount = vi.fn();
 const i18n = spanishI18n();
+let walletFlightSpy: ReturnType<typeof vi.fn>;
 
 describe('catalogErrorMessage', () => {
   it('explains a role that cannot open the student storefront', () => {
@@ -223,6 +225,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     wallet.set(undefined);
     accountState.set(undefined);
     reloadAccount.mockClear();
+    walletFlightSpy = vi.fn();
     reloadSpy.mockReset();
 
     await TestBed.configureTestingModule({
@@ -1513,6 +1516,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
         { provide: OrdersService, useValue: orders },
         { provide: CourseMarketContextService, useValue: courseMarketContextStub },
         { provide: LoggerService, useValue: logger },
+        { provide: WalletFlightService, useValue: { fly: walletFlightSpy } },
       ],
     })
       .overrideComponent(CatalogPageComponent, {
@@ -1757,6 +1761,8 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       expect(dialog()).toBeNull();
       expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
       expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
+      expect(walletFlightSpy).toHaveBeenCalledTimes(1);
+      expect(walletFlightSpy).toHaveBeenCalledWith(expect.objectContaining({ kind: 'shield' }));
 
       // Opening another offer before the fallback would have fired is not closed by it.
       clickCardPurchase('Escudo Rúnico');

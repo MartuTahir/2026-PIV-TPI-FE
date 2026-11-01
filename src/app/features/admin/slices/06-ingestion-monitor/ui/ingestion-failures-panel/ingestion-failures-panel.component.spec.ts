@@ -1,8 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { IngestionFailureFilters } from '../../data-access/ingestion-monitor.model';
+import {
+  INGESTION_PAGE_SIZE,
+  IngestionFailureFilters,
+  NO_SEARCH,
+} from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService, PagedQuery } from '../../data-access/ingestion-monitor.service';
+import { SEARCH_DEBOUNCE_MS } from '../../data-access/ingestion-search';
 import {
   failure,
   MonitorFakes,
@@ -75,18 +82,157 @@ describe('IngestionFailuresPanelComponent', () => {
       from: FROM,
       to: TO,
       page: 0,
-      filters: { sourceTeam: '', status: 'FAILED', stage: '' },
+      size: INGESTION_PAGE_SIZE,
+      filters: { sourceTeam: '', status: 'FAILED', stage: '', search: NO_SEARCH },
     });
   });
 
-  it('filters_haveNoFreeTextSearch', async () => {
+  it('toolbar_isTheSearchAndTheFiltersOfTheOtherLists', async () => {
     // GIVEN / WHEN
     await createFixture();
 
+    // THEN: the rows per page belong to the pager, not to the toolbar
+    const toolbar = (fixture.nativeElement as HTMLElement).querySelector('.toolbar');
+    expect(toolbar?.querySelector('generic-search-field')).not.toBeNull();
+    expect(toolbar?.querySelectorAll('generic-select').length).toBe(3);
+    expect(toolbar?.textContent).not.toContain('Filas por página');
+  });
+
+  it('clearFilters_appearsOnceSomethingNarrowsTheListAndGoesBack', async () => {
+    // GIVEN
+    await createFixture();
+    expect(text()).not.toContain('Limpiar filtros');
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+    fixture.componentInstance.stage.set('PAYLOAD');
+    fixture.detectChanges();
+    expect(text()).toContain('Limpiar filtros');
+
+    // WHEN
+    (fixture.componentInstance as unknown as { clearFilters: () => void }).clearFilters();
+    fixture.detectChanges();
+
+    // THEN: back to the unresolved errors of every source
+    expect(query().filters).toEqual({
+      sourceTeam: '',
+      status: 'FAILED',
+      stage: '',
+      search: NO_SEARCH,
+    });
+    expect(text()).not.toContain('Limpiar filtros');
+  });
+
+  it('rows_showThePagerWithTheRowsPerPage', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fakes.failures.set({ value: page([failure()]) });
+    fixture.detectChanges();
+
     // THEN
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('generic-search-field')).toBeNull();
-    expect(host.querySelectorAll('generic-select').length).toBe(3);
+    const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
+    expect(pager?.textContent).toContain('Filas por página');
+    expect([...(pager?.querySelectorAll('option') ?? [])].map(option => option.value)).toEqual([
+      '10',
+      '20',
+      '50',
+      '100',
+    ]);
+  });
+
+  it('headerArrow_sortsTheWholeListOnTheBackendAndStartsOver', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.page.set(2);
+
+    // WHEN: the arrow of "Motivo", as the kit table emits it
+    (
+      fixture.componentInstance as unknown as {
+        setSort: (event: { key: string; direction: 'asc' | 'desc' }) => void;
+      }
+    ).setSort({ key: 'reasonCode', direction: 'asc' });
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().sort).toEqual({ column: 'reasonCode', direction: 'ASC' });
+    expect(query().page).toBe(0);
+    expect(fixture.componentInstance.columns().every(column => column.sortable)).toBe(true);
+  });
+
+  it('search_sendsTheNamesItMatchedNeverAnIdentifier', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    await createFixture();
+    fixture.componentInstance.page.set(2);
+
+    // WHEN: "Desafíos" is the name of T03 on screen
+    fixture.componentInstance.searchText.set('desafios');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    fixture.detectChanges();
+
+    // THEN: a new search starts on the first page
+    expect(query().filters.search).toEqual({
+      text: 'desafios',
+      sourceTeams: ['T03'],
+      eventTypes: [],
+      reasons: [],
+    });
+    expect(query().page).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('searchWithoutRows_saysNothingMatchesWhatWasTyped', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    await createFixture();
+    fixture.componentInstance.searchText.set('zzz');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+
+    // WHEN
+    fakes.failures.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('Ninguna fila del período coincide con «zzz»');
+    vi.useRealTimers();
+  });
+
+  it('pageSize_isSentAndStartsOver', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.page.set(3);
+
+    // WHEN
+    fixture.componentInstance.pageSize.set(50);
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().size).toBe(50);
+    expect(query().page).toBe(0);
+  });
+
+  it('sourcesRefresh_keepsALaterPageOfTheSameSearch', async () => {
+    // GIVEN: page 2 of a search
+    vi.useFakeTimers();
+    await createFixture();
+    fixture.componentInstance.searchText.set('desafios');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    fixture.componentInstance.page.set(2);
+    query();
+
+    // WHEN: the page polls and hands the same sources again
+    fixture.componentRef.setInput('sources', [
+      sourceOverview({ sourceTeam: 'T03', deadLetteredWithoutDetail: 57 }),
+      sourceOverview({ sourceTeam: 'T02', topic: 'courses.events', deadLetteredWithoutDetail: 0 }),
+    ]);
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().page).toBe(2);
+    vi.useRealTimers();
   });
 
   it('errorsBeforeV57_areCountedNeverListed', async () => {
@@ -235,16 +381,19 @@ describe('IngestionFailuresPanelComponent', () => {
     fixture.detectChanges();
 
     // THEN
+    // Each cell keeps the code the backend sorts by, and shows its words
     const row = fixture.componentInstance.rows()[0];
-    expect(row['reason']).toBe('Datos con formato incorrecto');
-    expect(row['status']).toBe('Sin resolver');
+    expect(row['reasonLabel']).toBe('Datos con formato incorrecto');
+    expect(row['statusLabel']).toBe('Sin resolver');
+    expect(text()).toContain('Datos con formato incorrecto');
+    expect(text()).not.toContain('INVALID_PAYLOAD');
     expect(Object.values(row)).not.toContain('evt-1');
     expect(text()).not.toContain('evt-1');
     expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
       'failedAt',
-      'source',
+      'sourceTeam',
       'eventType',
-      'reason',
+      'reasonCode',
       'status',
     ]);
   });

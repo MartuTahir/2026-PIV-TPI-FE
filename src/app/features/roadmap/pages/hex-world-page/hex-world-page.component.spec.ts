@@ -3283,11 +3283,14 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       );
       expect(review).toBeDefined();
       comp.viewTheoreticalReview(tower);
-      expect(navigate).toHaveBeenCalledWith([
+      expect(navigate.mock.calls.at(-1)?.[0]).toEqual([
         '/challenges/theoretical/attempts',
         'attempt-1',
         'review',
       ]);
+      expect(navigate.mock.calls.at(-1)?.[1]?.queryParams?.['returnUrl']).toBe(
+        TestBed.inject(Router).url,
+      );
       expect(open).not.toHaveBeenCalled();
     });
 
@@ -3373,7 +3376,8 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       comp.viewAttempts();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/attempts']);
+      expect(navigateSpy.mock.calls.at(-1)?.[0]).toEqual(['/attempts']);
+      expect(navigateSpy.mock.calls.at(-1)?.[1]?.queryParams?.['returnUrl']).toBe(router.url);
       expect(openSpy).not.toHaveBeenCalled();
     });
 

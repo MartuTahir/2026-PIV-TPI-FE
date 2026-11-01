@@ -21,6 +21,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ChestEditorFormValue } from '../../../data-access/chest-editor-form';
 import { ChestEditorPrizeItem } from '../../../data-access/chest-editor-prizes';
+import { chestIconOf } from '../../../data-access/chest-icon';
 import { CHEST_PRIZE_BLOCK_KEYS } from '../../../data-access/chest-prize-offers';
 import { chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
 
@@ -52,6 +53,7 @@ export class ChestPreviewComponent {
   /** The professor takes a prize out, by its editor id. */
   readonly prizeRemoved = output<number>();
 
+  protected readonly icon = computed(() => chestIconOf(this.form()));
   readonly trimmedName = computed<string>(() => this.form().name.trim());
   readonly trimmedDesc = computed<string>(() => this.form().description.trim());
   readonly priceDisplay = computed<string | null>(() => {

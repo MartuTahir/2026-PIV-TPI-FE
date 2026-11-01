@@ -3,9 +3,20 @@
   <app-page
     [title]="'badges.mine.title' | t"
     [backLink]="courseLink()"
-    [backLabel]="'badges.mine.backLabel' | t"
+    [backLabel]="backLabelKey() | t"
   >
     <app-help-hint titleAside [topic]="help.studentBadges" />
+    <generic-view-toggle
+      actions
+      size="control"
+      [groupLabel]="'badges.mine.viewLabel' | t"
+      [cardsLabel]="'badges.mine.viewCards' | t"
+      [cardsTitle]="'badges.mine.viewCardsTitle' | t"
+      [listLabel]="'badges.mine.viewList' | t"
+      [listTitle]="'badges.mine.viewListTitle' | t"
+      [mode]="mineView()"
+      (modeChange)="onMineViewChange($event)"
+    />
   </app-page>
 } @else {
   <header class="catalog-header">
@@ -25,7 +36,7 @@
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
 @if (isStudent()) {
-  <app-student-badges [courseCohortId]="courseCohortId()" [nodes]="nodes()" />
+  <app-student-badges [courseCohortId]="courseCohortId()" [nodes]="nodes()" [view]="mineView()" />
 } @else {
   @if (roles.role() === 'TEACHER') {
     <generic-button
