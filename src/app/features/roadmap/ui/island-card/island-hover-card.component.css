@@ -98,6 +98,7 @@
 }
 
 .hover-tags {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -152,4 +153,14 @@
   font-size: var(--fs-micro);
   text-align: center;
   color: color-mix(in srgb, var(--accent-primary) 90%, transparent);
+}
+
+/* The name of the unit a zone belongs to can be long: it is cut with an ellipsis (the full text
+   is in its title) instead of spilling out of the card. */
+.hover-zone {
+  display: block;
+  max-width: calc(100cqw - var(--space-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
