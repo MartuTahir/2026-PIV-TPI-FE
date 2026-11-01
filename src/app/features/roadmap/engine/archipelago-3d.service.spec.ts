@@ -282,7 +282,7 @@ describe('Archipelago3dService teardown and reentrance during boat load', () => 
     engine = service as unknown as ArchipelagoPrivate;
     engine.scene = new THREE.Scene();
 
-    const stubs: (keyof ArchipelagoPrivate)[] = [
+    const stubs = [
       'updateOceanBaseCoastalColors',
       'setupTreasureRoutes',
       'setupRouteEnds',
@@ -291,7 +291,7 @@ describe('Archipelago3dService teardown and reentrance during boat load', () => 
       'setupWildlife',
       'setupEvents',
       'loop',
-    ];
+    ] as const;
     for (const m of stubs) vi.spyOn(engine, m).mockImplementation((): undefined => undefined);
 
     setupWildlifeSpy = vi.spyOn(engine, 'setupWildlife');

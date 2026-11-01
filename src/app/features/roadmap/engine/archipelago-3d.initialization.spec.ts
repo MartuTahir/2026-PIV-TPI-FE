@@ -260,4 +260,13 @@ describe('Archipelago3dService progressive initialization', () => {
     expect(engine.loop).toHaveBeenCalledOnce();
     expect(engine.boatPlaceholder).toBeNull();
   });
+
+  it('rejects init when the first frame render throws an error', async () => {
+    rendering.render.mockImplementationOnce(() => {
+      throw new Error('WebGL context lost during initial frame');
+    });
+    const initPromise = service.init(document.createElement('canvas'), sections, callbacks);
+    paintFrame();
+    await expect(initPromise).rejects.toThrow('WebGL context lost during initial frame');
+  });
 });

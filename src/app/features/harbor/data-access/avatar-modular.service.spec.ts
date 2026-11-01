@@ -153,4 +153,64 @@ describe('AvatarModularService attachItems concurrency', () => {
     // Hand must still be empty because Call 1 was stale
     expect(rHand.children.length).toBe(0);
   });
+
+  it('preserves a deferred weapon load when hands generation has not advanced', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: TokenStoreService,
+          useValue: { userId: (): string => 'user-1', hasAnyRole: (): boolean => true },
+        },
+        {
+          provide: HttpGenericService,
+          useValue: {
+            get: (): Observable<unknown> => of({}),
+            put: (): Observable<unknown> => of({}),
+          },
+        },
+        { provide: ToastService, useValue: { error: vi.fn() } },
+      ],
+    });
+    const srv = TestBed.inject(AvatarModularService);
+    const srvPrivate = srv as unknown as AttachItemsAccess;
+    const model = new THREE.Group();
+    const rHand = new THREE.Group();
+    rHand.name = 'handr';
+    model.add(rHand);
+
+    let resolveWeapon!: (weapon: THREE.Group) => void;
+    const weaponPromise = new Promise<THREE.Group>(res => {
+      resolveWeapon = res;
+    });
+
+    vi.spyOn(srvPrivate, 'findHandSlot').mockImplementation(
+      (_model: THREE.Group, side: 'r' | 'l'): THREE.Object3D | null =>
+        side === 'r' ? rHand : null,
+    );
+    vi.spyOn(srvPrivate, 'loadWeapon').mockReturnValue(weaponPromise);
+
+    const handsGen = 1;
+    const isHandsStale = (): boolean => handsGen !== 1;
+
+    // Call 1: weapon load starts with handsGen = 1
+    const call1 = srvPrivate.attachItems(
+      model,
+      { rightHandItem: 'sword_1handed.gltf' },
+      new Set(),
+      isHandsStale,
+    );
+
+    // Call 2 only changes pet, so handsGen stays 1 (not advanced)
+
+    // Call 1's weapon finishes loading
+    const sword = new THREE.Group();
+    sword.name = 'sword';
+    resolveWeapon(sword);
+    await call1;
+
+    // Hand must have the loaded weapon
+    expect(rHand.children.length).toBe(1);
+    expect(rHand.children[0].name).toBe('sword');
+  });
 });

@@ -391,8 +391,9 @@ export class Archipelago3dService {
               },
             );
           });
-        } catch {
-          this.initResolve = undefined;
+        } catch (error: unknown) {
+          if (this.initResolve === resolve) this.initResolve = undefined;
+          reject(error instanceof Error ? error : new Error(String(error)));
         }
       });
     });

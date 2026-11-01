@@ -1085,7 +1085,9 @@ export class AvatarModularService {
       currentPet.tick(t, dt);
     };
 
-    let inPlaceGen = 0;
+    let modularGen = 0;
+    let cosmeticsGen = 0;
+    let handsGen = 0;
     const buildResult: AvatarBuild = {
       group,
       body,
@@ -1093,7 +1095,9 @@ export class AvatarModularService {
       groundPet: currentPet.ground,
       tick,
       detach: (): void => {
-        inPlaceGen++;
+        modularGen++;
+        cosmeticsGen++;
+        handsGen++;
         currentPet.ground?.parent?.remove(currentPet.ground);
         rgb.clear();
       },
@@ -1101,8 +1105,6 @@ export class AvatarModularService {
         prev: AvatarModularConfig,
         next: AvatarModularConfig,
       ): Promise<{ groundPetChanged: boolean }> => {
-        const myGen = ++inPlaceGen;
-        const isStale = (): boolean => myGen !== inPlaceGen;
         const modularChanged =
           prev.headStyle !== next.headStyle ||
           prev.hairStyle !== next.hairStyle ||
@@ -1129,19 +1131,28 @@ export class AvatarModularService {
           prev.robotVariant !== next.robotVariant ||
           prev.chickenVariant !== next.chickenVariant;
 
+        const updates: Promise<void>[] = [];
+
         if (modularChanged && body !== group) {
-          await this.applyModularParts(body, next, isStale);
-          if (isStale()) return { groundPetChanged: false };
+          const myModularGen = ++modularGen;
+          const isStale = (): boolean => myModularGen !== modularGen;
+          updates.push(this.applyModularParts(body, next, isStale));
         }
         if (cosmeticsChanged && body !== group) {
-          await this.applyCosmetics(body, next, rgb, isStale);
-          if (isStale()) return { groundPetChanged: false };
+          const myCosmeticsGen = ++cosmeticsGen;
+          const isStale = (): boolean => myCosmeticsGen !== cosmeticsGen;
+          updates.push(this.applyCosmetics(body, next, rgb, isStale));
         }
         if (handsChanged && body !== group) {
-          await this.attachItems(body, next, rgb, isStale);
-          if (isStale()) return { groundPetChanged: false };
+          const myHandsGen = ++handsGen;
+          const isStale = (): boolean => myHandsGen !== handsGen;
+          updates.push(this.attachItems(body, next, rgb, isStale));
         }
-        if (isStale()) return { groundPetChanged: false };
+
+        if (updates.length > 0) {
+          await Promise.all(updates);
+        }
+
         if (modularChanged || cosmeticsChanged || handsChanged) {
           body.traverse(c => {
             if (c instanceof THREE.Mesh) {
