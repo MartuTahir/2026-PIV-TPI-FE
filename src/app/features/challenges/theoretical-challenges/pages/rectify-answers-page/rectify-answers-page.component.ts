@@ -192,13 +192,22 @@ export class RectifyAnswersPageComponent {
   readonly status = computed<'' | 'appealed'>(() =>
     this.query().get('status') === 'appealed' ? 'appealed' : '',
   );
-  /** The answer filters only make sense once the settled answers of the current quiz are on screen. */
+  /** Something the answers depend on is still being read: the filters wait, but stay in place. */
+  readonly answersLoading = computed(
+    () => this.challenge.isLoading() || this.versions.isLoading() || this.resource.isLoading(),
+  );
+  /**
+   * The answer filters belong to the settled answers of the current quiz. They are on screen while
+   * those load too (disabled, see `answersLoading`), so the row does not change shape when they land;
+   * they go away only when there is no quiz to filter or the read failed.
+   */
   readonly showsAnswerFilters = computed(
     () =>
       this.status() !== 'appealed' &&
-      !!this.contentId() &&
-      !this.resource.isLoading() &&
-      !this.resource.error(),
+      !this.resource.error() &&
+      !this.challenge.error() &&
+      !this.versions.error() &&
+      (!!this.contentId() || this.challenge.isLoading() || this.versions.isLoading()),
   );
   readonly statusOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },

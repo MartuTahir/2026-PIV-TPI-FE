@@ -1,4 +1,7 @@
+import { ItemIconVariant } from '@2026-p4-fe/ui';
+
 import { I18nPort } from '../../../core/i18n';
+import { chestIconOf } from './chest-icon';
 import {
   ChestLimitPeriod,
   ChestPrizeResponse,
@@ -49,6 +52,8 @@ export interface ChestEditorFormValue {
   readonly limitEnabled: boolean;
   readonly limitMax: string;
   readonly limitPeriod: ChestLimitPeriod;
+  readonly iconShape: number;
+  readonly iconVariant: ItemIconVariant;
   readonly rarityWeights: ChestRarityWeights;
   readonly prizes: readonly ChestEditorPrize[];
 }
@@ -88,6 +93,8 @@ export function emptyChestEditorForm(): ChestEditorFormValue {
     limitEnabled: false,
     limitMax: '',
     limitPeriod: 'DAY',
+    iconShape: 1,
+    iconVariant: 'default',
     rarityWeights: { ...DEFAULT_CHEST_RARITY_WEIGHTS },
     prizes: [],
   };
@@ -97,6 +104,7 @@ export function emptyChestEditorForm(): ChestEditorFormValue {
  * Seeds the editor form from an existing ChestResponse when editing.
  */
 export function chestEditorFormFromResponse(chest: ChestResponse): ChestEditorFormValue {
+  const icon = chestIconOf(chest);
   return {
     name: chest.name,
     description: chest.description ?? '',
@@ -105,6 +113,8 @@ export function chestEditorFormFromResponse(chest: ChestResponse): ChestEditorFo
     limitEnabled: chest.purchaseLimit != null,
     limitMax: chest.purchaseLimit ? String(chest.purchaseLimit.maxPerStudent) : '',
     limitPeriod: chest.purchaseLimit?.period ?? 'DAY',
+    iconShape: icon.shape,
+    iconVariant: icon.variant,
     rarityWeights: { ...chest.rarityWeights },
     prizes: chest.prizes.map((prize, index) => ({
       id: index + 1,
@@ -137,6 +147,8 @@ export function chestEditorFormToRequest(
     coinPrice: parsedPrice,
     showProbabilities: form.showProbabilities,
     purchaseLimit,
+    iconShape: form.iconShape,
+    iconVariant: form.iconVariant,
     rarityWeights: { ...form.rarityWeights },
     prizes: form.prizes
       .filter(p => p.sourceOfferId != null)

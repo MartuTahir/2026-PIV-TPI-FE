@@ -21,6 +21,7 @@ import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
+import { BadgeAwardCelebrationHostComponent } from '../../../features/roadmap/ui/badge-award-celebration-host/badge-award-celebration-host.component';
 import { TPipe } from '../../i18n';
 import { OrganizationContextService } from '../../organization/organization-context.service';
 import { organizationBrandName } from '../../organization/organization.models';
@@ -62,6 +63,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     SidebarComponent,
     TopbarComponent,
     BottomNavComponent,
+    BadgeAwardCelebrationHostComponent,
   ],
   template: `
     <a class="skip-link" href="#main" (click)="skipToMain($event)">
@@ -135,6 +137,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       [secondary]="navigation().secondary"
       [routePrefix]="organizationRoutePrefix()"
     />
+    <app-badge-award-celebration-host />
   `,
   styles: [
     `
