@@ -91,6 +91,17 @@ describe('MarketReturnService', () => {
     expect(service.returnUrlFor('COURSE_1')).toBeNull();
   });
 
+  it('forgets it when the student leaves the market even if nothing asks meanwhile', async () => {
+    const service = TestBed.inject(MarketReturnService);
+    await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
+    expect(service.returnUrlFor('COURSE_1')).toBe(WORLD);
+
+    // Nothing reads the way back outside the market.
+    await go('/dashboard');
+    await go('/marketplace/course/COURSE_1');
+    expect(service.returnUrlFor('COURSE_1')).toBeNull();
+  });
+
   it('remembers it in a market scoped to the organization of the student', async () => {
     const scopedWorld = `/o/tup${WORLD}`;
     const service = TestBed.inject(MarketReturnService);

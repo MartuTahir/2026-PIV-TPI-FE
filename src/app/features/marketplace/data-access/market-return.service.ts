@@ -1,7 +1,7 @@
-import { Injectable, inject, linkedSignal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Injectable, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { filter } from 'rxjs';
 
 import {
   organizationPathPrefix,
@@ -45,17 +45,20 @@ export function worldReturnUrl(raw: string | null | undefined, prefix = ''): str
 @Injectable({ providedIn: 'root' })
 export class MarketReturnService {
   private readonly router = inject(Router);
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map(event => event.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
-  private readonly remembered = linkedSignal<string, MarketReturn | null>({
-    source: this.url,
-    computation: (url, previous) => this.follow(url, previous?.value ?? null),
-  });
+  private readonly remembered = signal<MarketReturn | null>(this.follow(this.router.url, null));
+
+  constructor() {
+    // Every navigation is followed as it happens, also outside the market where nobody reads the
+    // way back: a signal derived on read would skip those and keep it after the student left.
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(event =>
+        this.remembered.update(previous => this.follow(event.urlAfterRedirects, previous)),
+      );
+  }
 
   /**
    * The world URL to go back to from this course's market.
