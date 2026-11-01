@@ -1,7 +1,6 @@
 import type { HelpSources } from '../../core/ui/help-hint/help-hint.models';
 import type { MARKETPLACE_HELP_TOPICS } from './help-topics';
 
-const MODEL = 'docs/marketplace-us-5236.md';
 const OWNER = 'defined by market team, 2026-10-30';
 
 export const MARKETPLACE_HELP_SOURCES: Readonly<
