@@ -12038,7 +12038,6 @@
         },
         "create": {
           "button": "Create parameter",
-          "buttonSystem": "Create configuration",
           "courseDisabledHint": "Parameter creation is only allowed in System parameters.",
           "title": "New parameter",
           "subtitle": "Choose a setting and the value it will start with.",

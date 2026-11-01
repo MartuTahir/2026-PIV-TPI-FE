@@ -12038,7 +12038,6 @@
         },
         "create": {
           "button": "Crear parámetro",
-          "buttonSystem": "Crear configuración",
           "courseDisabledHint": "La creación de parámetros solo está permitida en Parámetros de sistema.",
           "title": "Nuevo parámetro",
           "subtitle": "Elegí un ajuste y el valor con el que empezará.",

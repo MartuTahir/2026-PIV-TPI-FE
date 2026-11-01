@@ -1556,7 +1556,7 @@ describe('ParameterCatalogPageComponent', () => {
         '.head-actions generic-button button',
       );
       expect(createBtn?.disabled).toBe(true);
-      expect(fixture.componentInstance.createButtonLabel()).toBe('Crear parámetro');
+      expect(createBtn?.textContent).toContain('Crear parámetro');
 
       // openCreateDrawer does not open when tab is course
       fixture.componentInstance.openCreateDrawer();
@@ -1566,7 +1566,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.componentInstance.activeTab.set('system');
       fixture.detectChanges();
       expect(createBtn?.disabled).toBe(false);
-      expect(fixture.componentInstance.createButtonLabel()).toBe('Crear configuración');
+      expect(createBtn?.textContent).toContain('Crear parámetro');
     });
 
     it('submits create parameter definition and reloads catalog on success', async () => {

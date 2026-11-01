@@ -290,12 +290,6 @@ export class ParameterCatalogPageComponent {
     ];
   });
 
-  readonly createButtonLabel = computed(() =>
-    this.activeTab() === 'system'
-      ? this.i18n.t('admin.backoffice.parameters.create.buttonSystem')
-      : this.i18n.t('admin.backoffice.parameters.create.button'),
-  );
-
   /** Resets table pagination to page 0 whenever search, status filter or tab changes. */
   private readonly resetPageOnFilterChange = effect(() => {
     this.searchQuery();
