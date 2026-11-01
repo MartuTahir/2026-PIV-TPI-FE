@@ -82,8 +82,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 4.2rem;
-  height: 1.1rem;
+  width: 5.4rem;
+  height: 1.3rem;
   border-radius: 50%;
   background: color-mix(in srgb, black 30%, transparent);
   filter: blur(3px);
@@ -94,14 +94,28 @@
 /* The badge lands on the tile with a small bounce, then hovers over it. */
 .badge {
   position: absolute;
-  top: 18%;
+  top: 6%;
   left: 50%;
-  width: 6.6rem;
-  height: 6.6rem;
+  width: 7.4rem;
+  height: 7.4rem;
   filter: drop-shadow(0 10px 6px color-mix(in srgb, black 35%, transparent));
   animation:
     land 0.95s cubic-bezier(0.3, 1.5, 0.5, 1) both,
     hover 2.6s ease-in-out 1s infinite;
+}
+
+/* A soft halo behind the medal, in the light of the tile's edge. */
+.badge::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--rim) 55%, transparent),
+    transparent
+  );
 }
 
 .badge-image {

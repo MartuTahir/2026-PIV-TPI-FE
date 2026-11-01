@@ -209,7 +209,8 @@
 
 .actions .btn,
 .nav .step {
-  --tone: var(--accent-secondary-fill);
+  /* The tone of the biome's frame, so the buttons match the card in any appearance. */
+  --tone: color-mix(in srgb, var(--frame) 85%, white);
 
   border: 2px solid color-mix(in srgb, var(--tone) 55%, black);
   border-radius: 0.8rem;
@@ -243,13 +244,9 @@
   font-size: var(--fs-ui);
 }
 
+/* The main button is gold, like the plaque of the title. */
 .actions .btn-clay {
-  /* The clay of the world's main buttons. */
-  --tone: color-mix(
-    in srgb,
-    color-mix(in srgb, var(--accent-danger-fill) 70%, var(--accent-gold-fill)) 62%,
-    var(--accent-secondary-fill)
-  );
+  --tone: var(--accent-gold-fill);
 }
 
 .actions .btn:hover,
