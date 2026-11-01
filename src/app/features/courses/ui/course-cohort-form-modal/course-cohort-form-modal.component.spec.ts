@@ -15,6 +15,7 @@ import {
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from './course-cohort-form-modal.component';
+import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 
 class MockAuthService {
   readonly currentUser = signal<{
@@ -56,6 +57,40 @@ const MOCK_PROFESSORS: ProfessorOption[] = [
   { id: 'prof-1', name: 'Prof. Casamayor', email: 'casamayor@utn.edu.ar' },
   { id: 'prof-2', name: 'Prof. Martín González', email: 'mgonzalez@utn.edu.ar' },
 ];
+
+const MOCK_CLONE_ROADMAP: Roadmap = {
+  courseCohortId: 'cohort-1',
+  name: 'Programación IV',
+  connections: [],
+  sections: [
+    {
+      id: 'section-1',
+      name: 'Unidad 1',
+      xpThreshold: 0,
+      order: 1,
+      activities: [
+        {
+          id: 'material-node-1',
+          name: 'Apunte inicial',
+          type: 'theory',
+          isMandatory: true,
+          contentId: 'material-1',
+          positionX: 0,
+          positionY: 0,
+        },
+        {
+          id: 'challenge-node-1',
+          name: 'Desafío inicial',
+          type: 'practical-challenge',
+          isMandatory: true,
+          challengeId: 'challenge-1',
+          positionX: 1,
+          positionY: 1,
+        },
+      ],
+    },
+  ],
+};
 
 describe('CourseCohortFormModalComponent', () => {
   let component: CourseCohortFormModalComponent;
@@ -181,11 +216,85 @@ describe('CourseCohortFormModalComponent', () => {
     component.selectCourseBase(MOCK_COURSE_BASES[1]);
 
     component.setCreationMode('CLONE');
-    expect(component.courseBaseId()).toBe('course-base-1');
+    expect(component.courseBaseId()).toBe('');
 
     component.setCreationMode('NEW');
     expect(component.courseBaseId()).toBe('course-base-2');
     expect(component.courseBaseSearch()).toBe('Bases de Datos');
+  });
+
+  it('starts clone mode with an empty origin so the user chooses the cohort', () => {
+    component.setCreationMode('CLONE');
+
+    expect(component.selectedOriginCohortId()).toBe('');
+    expect(component.originCohortSearch()).toBe('');
+    expect(component.filteredOriginCohorts()).toEqual(MOCK_EXISTING_COHORTS);
+  });
+
+  it('shows every origin after a selection and filters by name when typing', () => {
+    const other = {
+      ...MOCK_EXISTING_COHORTS[0],
+      id: 'cohort-2',
+      courseBaseName: 'Bases de Datos',
+    };
+    fixture.componentRef.setInput('existingCohorts', [...MOCK_EXISTING_COHORTS, other]);
+    fixture.detectChanges();
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+
+    expect(component.filteredOriginCohorts().map(cohort => cohort.id)).toEqual([
+      'cohort-1',
+      'cohort-2',
+    ]);
+
+    component.onOriginCohortSearchInput({ target: { value: 'Bases' } } as unknown as Event);
+    expect(component.selectedOriginCohortId()).toBe('');
+    expect(component.filteredOriginCohorts().map(cohort => cohort.id)).toEqual(['cohort-2']);
+  });
+
+  it('selects all source sections, materials, and challenges by default', () => {
+    fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.detectChanges();
+
+    expect(component.selectedCloneSectionIds()).toEqual(new Set(['section-1']));
+    expect(component.selectedCloneMaterialIds()).toEqual(new Set(['material-1']));
+    expect(component.selectedCloneActivityIds()).toEqual(new Set(['challenge-node-1']));
+  });
+
+  it('shows a reading node with linked material even when the content list is empty', () => {
+    fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Apunte inicial');
+    const section = component.cloneSections()[0];
+    expect(section).toBeDefined();
+    if (!section) return;
+    component.setCloneMaterialSelected(section, 'material-1', false);
+
+    expect(component.selectedCloneMaterialIds()).toEqual(new Set());
+  });
+
+  it('allows clearing the default selection and selecting one challenge only', () => {
+    fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.detectChanges();
+    component.clearCloneContentSelection();
+    const section = component.cloneSections()[0];
+    expect(section).toBeDefined();
+    if (!section) return;
+    component.setCloneActivitySelected(section, 'challenge-node-1', true);
+
+    expect(component.selectedCloneSectionIds()).toEqual(new Set(['section-1']));
+    expect(component.selectedCloneMaterialIds()).toEqual(new Set());
+    expect(component.selectedCloneActivityIds()).toEqual(new Set(['challenge-node-1']));
+  });
+
+  it('keeps the origin selected when cloning was opened from a specific cohort', () => {
+    fixture.componentRef.setInput('cloneOriginCohort', MOCK_EXISTING_COHORTS[0]);
+    fixture.detectChanges();
+
+    expect(component.creationMode()).toBe('CLONE');
+    expect(component.selectedOriginCohortId()).toBe('cohort-1');
+    expect(component.originCohortSearch()).toBe('Programación IV');
   });
 
   it('leaves the course base empty again when none was chosen before cloning', () => {
@@ -587,7 +696,17 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('handles clone mode with 2 visible options (ALL and CUSTOM) and submits clone payload with tags and visibility', () => {
-    let clonePayload: { originCohortId: string; payload: CloneCourseCohortRequest } | undefined;
+    let clonePayload:
+      | {
+          originCohortId: string;
+          payload: CloneCourseCohortRequest;
+          selection?: {
+            sectionIds: readonly string[];
+            materialIds: readonly string[];
+            activityIds: readonly string[];
+          };
+        }
+      | undefined;
     component.cloneSubmitted.subscribe(value => (clonePayload = value));
 
     component.setCreationMode('CLONE');
@@ -616,6 +735,8 @@ describe('CourseCohortFormModalComponent', () => {
 
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
+    fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.detectChanges();
 
     component.submit(new Event('submit') as SubmitEvent);
 
@@ -637,6 +758,11 @@ describe('CourseCohortFormModalComponent', () => {
         inheritSections: true,
         inheritMaterials: true,
         inheritRestrictions: true,
+      },
+      selection: {
+        sectionIds: ['section-1'],
+        materialIds: ['material-1'],
+        activityIds: ['challenge-node-1'],
       },
     });
   });

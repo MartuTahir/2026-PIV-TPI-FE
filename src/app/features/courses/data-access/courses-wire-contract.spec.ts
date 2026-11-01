@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { isCohortAuthoringAvailable } from './course-cohort.models';
+import { isCohortAuthoringAvailable, type CloneCourseCohortResult } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 import { DEFAULT_SECTION_SETTINGS } from './section.models';
 import { SectionRestrictionsService } from './section-restrictions.service';
@@ -62,14 +62,7 @@ describe('courses wire contract (snake_case)', () => {
   });
 
   it('serializes clone inheritance flags and reads the created cohort with exact ID maps', () => {
-    let result:
-      | {
-          id: string;
-          cohort: { id: string };
-          sectionIdMap: Readonly<Record<string, string>>;
-          materialIdMap: Readonly<Record<string, string>>;
-        }
-      | undefined;
+    let result: CloneCourseCohortResult | undefined;
 
     TestBed.inject(CoursesService)
       .cloneCourseCohort('origin-1', {

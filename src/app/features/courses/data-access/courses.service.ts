@@ -1,7 +1,18 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  expand,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  reduce,
+  switchMap,
+  throwError,
+} from 'rxjs';
 
 import { HttpGenericService, errorStatus } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
@@ -35,6 +46,7 @@ import {
   CloneCourseCohortResponse,
   CloneCourseCohortResult,
   CohortStatus,
+  CourseCohortItem,
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
@@ -324,6 +336,30 @@ export class CoursesService {
     return this.httpService
       .get<CourseCohortPageResponse>(`/course/course-cohorts/me?${params.toString()}`)
       .pipe(map(page => page.content ?? []));
+  }
+
+  /** Retrieves every page of the authenticated user's cohorts, without filtering by lifecycle. */
+  getAllMyCohorts(options: { quiet?: boolean } = {}, size = 100): Observable<CourseCohortItem[]> {
+    return this.getMyCohortPage(0, size, options.quiet).pipe(
+      expand(page =>
+        page.page + 1 < page.totalPages
+          ? this.getMyCohortPage(page.page + 1, size, options.quiet)
+          : EMPTY,
+      ),
+      reduce((cohorts, page) => [...cohorts, ...(page.content ?? [])], [] as CourseCohortItem[]),
+    );
+  }
+
+  private getMyCohortPage(
+    page: number,
+    size: number,
+    quiet?: boolean,
+  ): Observable<CourseCohortPageResponse> {
+    const params = new URLSearchParams({ page: page.toString(), size: size.toString() });
+    return this.httpService.get<CourseCohortPageResponse>(
+      `/course/course-cohorts/me?${params.toString()}`,
+      quietOptions(quiet),
+    );
   }
 
   /**

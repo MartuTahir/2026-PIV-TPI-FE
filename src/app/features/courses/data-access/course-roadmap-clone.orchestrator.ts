@@ -1,5 +1,16 @@
 import type { Observable } from 'rxjs';
-import { concatMap, defer, from, map, of, switchMap, tap, toArray } from 'rxjs';
+import {
+  catchError,
+  concatMap,
+  defer,
+  from,
+  map,
+  of,
+  switchMap,
+  tap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import {
   isEditableActivity,
@@ -33,9 +44,54 @@ export interface CourseRoadmapCloneMaps {
   readonly materialIds: ReadonlyMap<string, string>;
 }
 
+/** Creates a primary Courses-backed roadmap when the cloned cohort has none yet. */
+export function prepareClonedRoadmap(
+  port: Pick<CourseRoadmapClonePort, 'getRoadmap'> & {
+    syncSections(courseCohortId: string): Observable<Roadmap>;
+  },
+  creator: {
+    create(courseCohortId: string, name: string, sectionSource: 'COURSE'): Observable<unknown>;
+  },
+  courseCohortId: string,
+  name: string,
+): Observable<Roadmap> {
+  return port.getRoadmap(courseCohortId).pipe(
+    catchError((error: unknown) =>
+      typeof error === 'object' && error !== null && 'status' in error && error.status === 404
+        ? creator.create(courseCohortId, name, 'COURSE').pipe(map(() => null))
+        : throwError(() => error),
+    ),
+    switchMap(() => port.syncSections(courseCohortId)),
+  );
+}
+
+/** Resolves the new Roadmap section IDs from the Course section IDs returned by cloning. */
+export function clonedRoadmapSectionIds(
+  clonedCourseSectionIds: Readonly<Record<string, string>>,
+  destinationRoadmap: Roadmap,
+): ReadonlyMap<string, string> {
+  const roadmapIdsByCourseId = new Map(
+    withSubsections(destinationRoadmap.sections).map(
+      section => [section.courseSectionId ?? section.id, section.id] as const,
+    ),
+  );
+  return new Map(
+    Object.entries(clonedCourseSectionIds).flatMap(([sourceId, destinationCourseId]) => {
+      const roadmapId = roadmapIdsByCourseId.get(destinationCourseId);
+      return roadmapId ? [[sourceId, roadmapId] as const] : [];
+    }),
+  );
+}
+
 export interface CourseRoadmapCloneRequest extends CourseRoadmapCloneMaps {
   readonly originCohortId: string;
   readonly destinationCohortId: string;
+  /** When present, only these source section IDs are replayed. */
+  readonly selectedSectionIds?: ReadonlySet<string>;
+  /** When present, only linked content with these source material IDs is replayed. */
+  readonly selectedMaterialIds?: ReadonlySet<string>;
+  /** When present, only these source roadmap activity IDs are replayed. */
+  readonly selectedActivityIds?: ReadonlySet<string>;
 }
 
 /** One source element that could not be recreated without guessing an identifier. */
@@ -105,6 +161,26 @@ function sourceNodes(roadmap: Roadmap): SourceNode[] {
   );
 }
 
+/** Maps selected Roadmap section IDs to the Course section IDs used by the clone response. */
+export function selectedCourseSectionIds(
+  roadmap: Roadmap,
+  selectedRoadmapSectionIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  return new Set(
+    withSubsections(roadmap.sections)
+      .filter(section => selectedRoadmapSectionIds.has(section.id))
+      .map(section => section.courseSectionId ?? section.id),
+  );
+}
+
+function isChallenge(activity: Activity): boolean {
+  return (
+    activity.type === 'theoretical-challenge' ||
+    activity.type === 'practical-challenge' ||
+    activity.type === 'boss'
+  );
+}
+
 function createNode(
   port: CourseRoadmapClonePort,
   request: CourseRoadmapCloneRequest,
@@ -112,11 +188,22 @@ function createNode(
   nodeIds: Map<string, string>,
   omissions: CourseRoadmapCloneOmission[],
 ): Observable<Activity | null> {
-  const destinationSectionId = request.sectionIds.get(source.section.id);
+  const sourceSectionId = source.section.courseSectionId ?? source.section.id;
+  if (request.selectedSectionIds && !request.selectedSectionIds.has(sourceSectionId)) {
+    return from([null]);
+  }
+  if (
+    isChallenge(source.activity) &&
+    request.selectedActivityIds &&
+    !request.selectedActivityIds.has(source.activity.id)
+  ) {
+    return from([null]);
+  }
+  const destinationSectionId = request.sectionIds.get(sourceSectionId);
   if (!destinationSectionId) {
     omissions.push({
       kind: 'section',
-      sourceSectionId: source.section.id,
+      sourceSectionId,
       sourceNodeId: source.activity.id,
     });
     return from([null]);
@@ -125,10 +212,17 @@ function createNode(
   const destinationMaterialId = source.activity.contentId
     ? request.materialIds.get(source.activity.contentId)
     : undefined;
+  if (
+    source.activity.contentId &&
+    request.selectedMaterialIds &&
+    !request.selectedMaterialIds.has(source.activity.contentId)
+  ) {
+    return from([null]);
+  }
   if (source.activity.contentId && !destinationMaterialId) {
     omissions.push({
       kind: 'material',
-      sourceSectionId: source.section.id,
+      sourceSectionId,
       sourceNodeId: source.activity.id,
       sourceMaterialId: source.activity.contentId,
     });

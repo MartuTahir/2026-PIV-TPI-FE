@@ -83,7 +83,7 @@
   },
   "src/app/features/courses/ui/course-cohort-form-modal/course-cohort-form-modal.component.ts": {
     "button": 14,
-    "input": 15
+    "input": 12
   },
   "src/app/features/courses/ui/roster-upload-modal/roster-upload-modal.component.ts": {
     "input": 1

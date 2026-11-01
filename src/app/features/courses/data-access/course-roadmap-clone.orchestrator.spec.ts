@@ -1,14 +1,17 @@
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
+import { expect } from 'vitest';
 
 import type {
   Activity,
-  Connection,
   NewActivity,
   Roadmap,
 } from '../../roadmap/data-access/roadmap/roadmap.models';
 
 import {
   cloneCourseRoadmap,
+  clonedRoadmapSectionIds,
+  prepareClonedRoadmap,
+  selectedCourseSectionIds,
   type CourseRoadmapClonePort,
 } from './course-roadmap-clone.orchestrator';
 
@@ -76,7 +79,12 @@ class RoadmapPortStub implements CourseRoadmapClonePort {
     sortOrder?: number,
   ): ReturnType<CourseRoadmapClonePort['addActivity']> {
     this.created.push({ cohortId, sectionId, activity, sortOrder });
-    return of({ ...activity, id: `created-${this.created.length}`, positionX: 0, positionY: 0 });
+    return of({
+      ...activity,
+      id: `created-${this.created.length}`,
+      positionX: 0,
+      positionY: 0,
+    } as Activity);
   }
 
   addConnection(
@@ -94,6 +102,52 @@ class RoadmapPortStub implements CourseRoadmapClonePort {
 }
 
 describe('cloneCourseRoadmap', () => {
+  const request = {
+    originCohortId: 'origin',
+    destinationCohortId: 'destination',
+    sectionIds: new Map([['section-origin', 'section-destination']]),
+    materialIds: new Map([['material-origin', 'material-destination']]),
+  };
+
+  it('creates the missing roadmap before syncing and resolves its section IDs', async () => {
+    const synced: Roadmap = {
+      ...originRoadmap,
+      courseCohortId: 'destination',
+      sections: [
+        {
+          ...originRoadmap.sections[0]!,
+          id: 'roadmap-destination',
+          courseSectionId: 'course-destination',
+        },
+      ],
+    };
+    const calls: string[] = [];
+    const prepared = await firstValueFrom(
+      prepareClonedRoadmap(
+        {
+          getRoadmap: () => throwError(() => ({ status: 404, code: 'ROADMAP_NOT_FOUND' })),
+          syncSections: () => {
+            calls.push('sync');
+            return of(synced);
+          },
+        },
+        {
+          create: () => {
+            calls.push('create');
+            return of({});
+          },
+        },
+        'destination',
+        'Origin',
+      ),
+    );
+
+    expect(calls).toEqual(['create', 'sync']);
+    expect(clonedRoadmapSectionIds({ 'section-origin': 'course-destination' }, prepared)).toEqual(
+      new Map([['section-origin', 'roadmap-destination']]),
+    );
+  });
+
   it('uses only exact section and material ids while preserving source node order', async () => {
     const port = new RoadmapPortStub();
 
@@ -106,15 +160,11 @@ describe('cloneCourseRoadmap', () => {
       }),
     );
 
-    expect(port.created).toEqual([
-      jasmine.objectContaining({
-        cohortId: 'destination',
-        sectionId: 'section-destination',
-        sortOrder: 3,
-        activity: jasmine.objectContaining({ contentId: 'material-destination' }),
-      }),
-      jasmine.objectContaining({ sortOrder: 7 }),
-    ]);
+    expect(port.created[0]?.cohortId).toBe('destination');
+    expect(port.created[0]?.sectionId).toBe('section-destination');
+    expect(port.created[0]?.sortOrder).toBe(3);
+    expect(port.created[0]?.activity.contentId).toBe('material-destination');
+    expect(port.created[1]?.sortOrder).toBe(7);
     expect(result.nodeIds).toEqual(
       new Map([
         ['theory-origin', 'created-1'],
@@ -139,6 +189,59 @@ describe('cloneCourseRoadmap', () => {
     expect(port.connections).toEqual([
       { cohortId: 'destination', originId: 'created-1', destinationId: 'created-2' },
     ]);
+  });
+
+  it('replays only the selected activity IDs and leaves unselected materials out', async () => {
+    const port = new RoadmapPortStub();
+
+    await firstValueFrom(
+      cloneCourseRoadmap(
+        port,
+        {
+          ...request,
+          selectedSectionIds: new Set(['section-origin']),
+          selectedMaterialIds: new Set(),
+          selectedActivityIds: new Set(['challenge-origin']),
+        },
+        originRoadmap,
+      ),
+    );
+
+    expect(port.created.map(created => created.activity.name)).toEqual(['Challenge']);
+    expect(port.created[0]?.activity.contentId).toBeUndefined();
+  });
+
+  it('uses the linked Courses section ID for selection and destination mapping', async () => {
+    const port = new RoadmapPortStub();
+    const roadmapWithCourseSection: Roadmap = {
+      ...originRoadmap,
+      sections: [
+        {
+          ...originRoadmap.sections[0]!,
+          id: 'roadmap-section',
+          courseSectionId: 'section-origin',
+        },
+      ],
+    };
+    const selected = selectedCourseSectionIds(
+      roadmapWithCourseSection,
+      new Set(['roadmap-section']),
+    );
+
+    expect(selected).toEqual(new Set(['section-origin']));
+    await firstValueFrom(
+      cloneCourseRoadmap(
+        port,
+        {
+          ...request,
+          selectedSectionIds: selected,
+        },
+        roadmapWithCourseSection,
+      ),
+    );
+
+    expect(port.created).toHaveLength(2);
+    expect(port.created.every(created => created.sectionId === 'section-destination')).toBe(true);
   });
 
   it('skips a node with an unmapped material and its dependency', async () => {
@@ -214,5 +317,161 @@ describe('cloneCourseRoadmap', () => {
     );
 
     expect(port.getRoadmapCalls).toBe(0);
+  });
+
+  it('clones editable activities in nested subsections and keeps optional activity settings', async () => {
+    const port = new RoadmapPortStub();
+    const snapshot: Roadmap = {
+      ...originRoadmap,
+      sections: [
+        {
+          ...originRoadmap.sections[0],
+          activities: [],
+          subsections: [
+            {
+              id: 'subsection-origin',
+              name: 'Subsection',
+              xpThreshold: 10,
+              order: 1,
+              activities: [
+                {
+                  id: 'activity-origin',
+                  name: 'Activity with settings',
+                  type: 'practical-challenge',
+                  isMandatory: false,
+                  challengeId: 'challenge-1',
+                  positionX: 12,
+                  positionY: 34,
+                  allowedItemEffects: ['ABSORB_FAILURE'],
+                  allowedRetries: 3,
+                  description: 'Description',
+                  difficulty: 'MEDIUM',
+                  livesPolicy: 'STANDARD',
+                  available: false,
+                  iconKey: 'generic_star',
+                  biome: 'Forest',
+                  availableFrom: '2026-01-01T00:00:00Z',
+                  availableUntil: '2026-12-31T00:00:00Z',
+                  timeLimitMinutes: 20,
+                  usesAi: true,
+                  sortOrder: 5,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      connections: [],
+    };
+
+    await firstValueFrom(
+      cloneCourseRoadmap(
+        port,
+        {
+          ...request,
+          sectionIds: new Map([['subsection-origin', 'subsection-destination']]),
+          materialIds: new Map(),
+        },
+        snapshot,
+      ),
+    );
+
+    expect(port.created[0]).toEqual({
+      cohortId: 'destination',
+      sectionId: 'subsection-destination',
+      sortOrder: 5,
+      activity: {
+        name: 'Activity with settings',
+        type: 'practical-challenge',
+        isMandatory: false,
+        allowedItemEffects: ['ABSORB_FAILURE'],
+        allowedRetries: 3,
+        description: 'Description',
+        difficulty: 'MEDIUM',
+        challengeId: 'challenge-1',
+        livesPolicy: 'STANDARD',
+        available: false,
+        iconKey: 'generic_star',
+        positionX: 12,
+        positionY: 34,
+        biome: 'Forest',
+        availableFrom: '2026-01-01T00:00:00Z',
+        availableUntil: '2026-12-31T00:00:00Z',
+        timeLimitMinutes: 20,
+        usesAi: true,
+      },
+    });
+  });
+
+  it('ignores read-only boundary and untyped nodes', async () => {
+    const port = new RoadmapPortStub();
+    const snapshot: Roadmap = {
+      ...originRoadmap,
+      sections: [
+        {
+          ...originRoadmap.sections[0],
+          activities: [
+            {
+              id: 'start',
+              name: 'Start',
+              isMandatory: true,
+              boundary: 'start',
+              positionX: 0,
+              positionY: 0,
+            },
+            {
+              id: 'untyped',
+              name: 'Untyped',
+              isMandatory: true,
+              positionX: 0,
+              positionY: 0,
+            },
+          ],
+        },
+      ],
+      connections: [],
+    };
+
+    const result = await firstValueFrom(cloneCourseRoadmap(port, request, snapshot));
+
+    expect(port.created).toEqual([]);
+    expect(result.nodeIds.size).toBe(0);
+    expect(result.omissions).toEqual([]);
+  });
+
+  it('reports missing section mappings for each editable node and omits their connections', async () => {
+    const port = new RoadmapPortStub();
+    const result = await firstValueFrom(
+      cloneCourseRoadmap(port, { ...request, sectionIds: new Map() }, originRoadmap),
+    );
+
+    expect(result.omissions).toEqual([
+      { kind: 'section', sourceSectionId: 'section-origin', sourceNodeId: 'theory-origin' },
+      { kind: 'section', sourceSectionId: 'section-origin', sourceNodeId: 'challenge-origin' },
+      {
+        kind: 'connection',
+        sourceConnectionId: 'connection-origin',
+        sourceOriginNodeId: 'theory-origin',
+        sourceDestinationNodeId: 'challenge-origin',
+      },
+    ]);
+  });
+
+  it('propagates roadmap read and activity creation failures', async () => {
+    const readFailure = new Error('roadmap read failed');
+    const readPort = new RoadmapPortStub();
+    readPort.getRoadmap = (): ReturnType<CourseRoadmapClonePort['getRoadmap']> =>
+      throwError(() => readFailure);
+
+    await expect(firstValueFrom(cloneCourseRoadmap(readPort, request))).rejects.toBe(readFailure);
+
+    const createFailure = new Error('activity creation failed');
+    const createPort = new RoadmapPortStub();
+    createPort.addActivity = (): ReturnType<CourseRoadmapClonePort['addActivity']> =>
+      throwError(() => createFailure);
+
+    await expect(
+      firstValueFrom(cloneCourseRoadmap(createPort, request, originRoadmap)),
+    ).rejects.toBe(createFailure);
   });
 });
