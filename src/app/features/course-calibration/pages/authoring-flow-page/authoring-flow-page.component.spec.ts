@@ -283,6 +283,16 @@ describe('AuthoringFlowPageComponent (with another AI)', () => {
     expect(await leaving).toBe(false);
   });
 
+  it('warns before leaving after changing pasted text or the case count', () => {
+    page.setPasted('unsaved');
+    expect(page.canLeave()).toBeInstanceOf(Promise);
+    page.finishLeave(false);
+    page.setPasted('');
+    page.store.setCaseCount(page.store.caseCount() + 1);
+    expect(page.canLeave()).toBeInstanceOf(Promise);
+    page.finishLeave(false);
+  });
+
   it('discards validation results after the text or criteria change', () => {
     fillCriteria();
     for (const change of [

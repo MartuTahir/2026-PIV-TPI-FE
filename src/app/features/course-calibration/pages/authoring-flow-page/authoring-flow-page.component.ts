@@ -233,7 +233,12 @@ export class AuthoringFlowPageComponent {
   }
 
   private snapshot(): string {
-    return `${this.store.rubricName()}|${criteriaSignature(this.store.criteria())}`;
+    return JSON.stringify([
+      this.store.rubricName(),
+      criteriaSignature(this.store.criteria()),
+      this.store.caseCount(),
+      this.pasted(),
+    ]);
   }
 
   // ---- Steps -----------------------------------------------------------------------------
@@ -672,7 +677,7 @@ export class AuthoringFlowPageComponent {
   /** Leaving in the middle asks first, unless all that is on screen can be resumed from the hub. */
   private losesWork(): boolean {
     if (this.finished || !this.dirty()) return false;
-    return !!this.store.draft() || !this.request.canResumeLater();
+    return !!this.store.draft() || !!this.pasted() || !this.request.canResumeLater();
   }
 
   canLeave(): boolean | Promise<boolean> {
