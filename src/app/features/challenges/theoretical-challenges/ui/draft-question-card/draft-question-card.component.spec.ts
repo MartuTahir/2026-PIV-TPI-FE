@@ -12,7 +12,6 @@ import {
   GenericConfirmModal,
   GenericInput,
   GenericSelect,
-  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -128,6 +127,35 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     const menu = fixture.debugElement.query(By.directive(GenericDropdown))
       .componentInstance as GenericDropdown;
     expect(menu.items().map(item => item.id)).toEqual(['edit']);
+  });
+
+  describe('a multiple choice with several correct options', () => {
+    const several = (): DraftQuestion =>
+      question({
+        options: ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco'],
+        correctOptionIndex: undefined,
+        correctOptionIndexes: [0, 3],
+      });
+
+    it('marks every correct option', () => {
+      render(several());
+
+      const host = fixture.nativeElement as HTMLElement;
+      const correct = [...host.querySelectorAll('.option.correct .option-text')];
+      expect(correct.map(option => option.textContent)).toEqual(['Uno', 'Cuatro']);
+    });
+
+    it('edits all its options and asks for as many correct ones with checkboxes', () => {
+      render(several());
+      const menu = fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      menu.itemSelect.emit(menu.items().find(item => item.id === 'edit')!);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelectorAll('.correct-options generic-checkbox').length).toBe(5);
+      expect(host.querySelector('generic-radio-group')).toBeNull();
+    });
   });
 
   describe('regenerating next to approving and discarding', () => {
@@ -327,10 +355,9 @@ describe('DraftQuestionCardComponent (HU86)', () => {
       expect(backToPending()).toBeDefined();
     });
 
-    const renderContained = (value: DraftQuestion, courseHasAi = false): HTMLElement => {
+    const renderContained = (value: DraftQuestion): HTMLElement => {
       render(value);
       fixture.componentRef.setInput('contained', true);
-      fixture.componentRef.setInput('courseHasAi', courseHasAi);
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
     };
@@ -392,39 +419,19 @@ describe('DraftQuestionCardComponent (HU86)', () => {
       expect(host.querySelector('.actions')?.textContent).toContain('Regenerar');
     });
 
-    it('keeps the AI correction out of the content, at the same height in every card', () => {
-      const host = renderContained(question({ type: 'OPEN_ANSWER' }), true);
-
-      expect(body().querySelector('generic-switch')).toBeNull();
-      expect(host.querySelector('.footer generic-switch')).not.toBeNull();
-    });
-
-    it('keeps the AI correction without a source or actions to share the footer with', () => {
-      render(question({ type: 'OPEN_ANSWER', source: undefined }), false);
-      fixture.componentRef.setInput('contained', true);
-      fixture.componentRef.setInput('courseHasAi', true);
-      fixture.detectChanges();
-
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('.footer generic-switch'),
-      ).not.toBeNull();
-    });
-
     /** The rows of the footer, in order. */
     const footerRows = (host: HTMLElement): string[] =>
-      [...host.querySelectorAll('.footer > *')].map(row =>
-        row.tagName === 'GENERIC-SWITCH' ? 'switch' : row.className.split(' ')[0],
-      );
+      [...host.querySelectorAll('.footer > *')].map(row => row.className.split(' ')[0]);
 
     it.each(['PENDING', 'APPROVED'] as const)(
       'lays out the footer of a %s card with the same rows, so a row of the grid lines up',
       reviewStatus => {
         const host = renderContained(
           question({ type: 'OPEN_ANSWER', options: undefined, reviewStatus }),
-          true,
         );
 
-        expect(footerRows(host)).toEqual(['switch', 'source-line', 'actions']);
+        expect(footerRows(host)).toEqual(['source-line', 'actions']);
+        expect(host.querySelector('generic-switch')).toBeNull();
       },
     );
 
@@ -581,16 +588,6 @@ describe('DraftQuestionCardComponent (HU86)', () => {
       expect(host.querySelector('.header')?.textContent).not.toContain('Deshacer');
       expect(host.querySelector('.footer .actions')?.textContent).toContain('Deshacer');
       expect(host.querySelector('.header generic-checkbox')).not.toBeNull();
-    });
-
-    it('undoes on the line of the AI correction of an open question', () => {
-      render(question({ type: 'OPEN_ANSWER', options: undefined, reviewStatus: 'APPROVED' }));
-      fixture.componentRef.setInput('courseHasAi', true);
-      fixture.detectChanges();
-      const footer = (fixture.nativeElement as HTMLElement).querySelector('.footer');
-
-      expect(footer?.querySelector('generic-switch')).not.toBeNull();
-      expect(footer?.querySelector('.actions')?.textContent).toContain('Deshacer');
     });
 
     it('keeps the name of the check for assistive technology, with its text out of sight', () => {
@@ -950,93 +947,5 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
     fixture.detectChanges();
 
     expect(inputs().filter(item => item.label().startsWith('Puntos del espacio'))).toHaveLength(3);
-  });
-});
-
-describe('DraftQuestionCardComponent AI correction switch', () => {
-  let fixture: ComponentFixture<DraftQuestionCardComponent>;
-
-  const OPEN = { type: 'OPEN_ANSWER', options: undefined, expectedAnswer: 'Una estructura LIFO' };
-
-  const render = (value: DraftQuestion, inputs: Record<string, unknown> = {}): void => {
-    fixture = TestBed.createComponent(DraftQuestionCardComponent);
-    fixture.componentRef.setInput('question', value);
-    fixture.componentRef.setInput('courseHasAi', true);
-    for (const [name, input] of Object.entries(inputs)) {
-      fixture.componentRef.setInput(name, input);
-    }
-    fixture.detectChanges();
-  };
-
-  const aiSwitch = (): GenericSwitch | undefined =>
-    fixture.debugElement.query(By.directive(GenericSwitch))?.componentInstance as
-      GenericSwitch | undefined;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
-      imports: [DraftQuestionCardComponent],
-    });
-  });
-
-  it('offers the switch on an open question, on by default', () => {
-    render(question(OPEN as Partial<DraftQuestion>));
-
-    expect(aiSwitch()?.checked()).toBe(true);
-  });
-
-  it('shows the switch as the page says', () => {
-    render(question(OPEN as Partial<DraftQuestion>), { aiCorrection: false });
-
-    expect(aiSwitch()?.checked()).toBe(false);
-  });
-
-  it('does not offer the switch when the course has no AI', () => {
-    render(question(OPEN as Partial<DraftQuestion>), { courseHasAi: false });
-
-    expect(aiSwitch()).toBeUndefined();
-  });
-
-  it('does not offer the switch on the other types', () => {
-    render(question());
-
-    expect(aiSwitch()).toBeUndefined();
-  });
-
-  it('does not offer the switch on a discarded question: it is not imported', () => {
-    render(question({ ...OPEN, reviewStatus: 'DISCARDED' } as Partial<DraftQuestion>));
-
-    expect(aiSwitch()).toBeUndefined();
-  });
-
-  it('tells the page when the professor toggles it', () => {
-    render(question(OPEN as Partial<DraftQuestion>));
-    const changes: boolean[] = [];
-    fixture.componentInstance.aiCorrectionChange.subscribe(value => changes.push(value));
-
-    aiSwitch()?.checked.set(false);
-    fixture.detectChanges();
-
-    expect(changes).toEqual([false]);
-  });
-
-  it('keeps the switch on an approved question folded during the review (HU92)', () => {
-    render(question({ ...OPEN, reviewStatus: 'APPROVED' } as Partial<DraftQuestion>), {
-      editable: true,
-    });
-
-    expect(aiSwitch()?.disabled()).toBe(false);
-  });
-
-  it('keeps the switch usable once the version is approved, and locks it while busy', () => {
-    render(question({ ...OPEN, reviewStatus: 'APPROVED' } as Partial<DraftQuestion>), {
-      editable: false,
-    });
-    expect(aiSwitch()?.disabled()).toBe(false);
-
-    fixture.componentRef.setInput('busy', true);
-    fixture.detectChanges();
-
-    expect(aiSwitch()?.disabled()).toBe(true);
   });
 });

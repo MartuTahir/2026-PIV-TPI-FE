@@ -7,9 +7,9 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   model,
   output,
+  signal,
 } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
@@ -20,6 +20,7 @@ import { CountFieldComponent } from '../count-field/count-field.component';
 import { GenerationMaterialPickerComponent } from '../generation-material-picker/generation-material-picker.component';
 import { GeneratorSectionComponent } from '../generator-section/generator-section.component';
 import { QuestionTypeCountsComponent } from '../question-type-counts/question-type-counts.component';
+import { TypeDifficultyCustomComponent } from '../type-difficulty-custom/type-difficulty-custom.component';
 
 import { chosenMaterial } from '../../data-access/generation-material.rules';
 import {
@@ -27,10 +28,11 @@ import {
   GENERATED_QUESTION_DIFFICULTIES,
   GENERATED_QUESTION_DIFFICULTY_LABELS,
   GeneratedQuestionDifficulty,
+  GeneratedQuestionType,
   GenerationMaterialDocument,
+  TYPE_PERCENT_FIELD,
 } from '../../data-access/question-generator.models';
 import {
-  DifficultyCount,
   FOCUS_TOPIC_MAX_LENGTH,
   GenerationFormErrors,
   GenerationFormField,
@@ -39,10 +41,8 @@ import {
   MAX_DOCUMENTS,
   MAX_QUESTIONS,
   MIN_QUESTIONS,
-  TypeCount,
-  assignedDifficultyOf,
-  rescaleDifficulty,
-  spreadEvenly,
+  TypeDifficultyPlan,
+  difficultyTotalsOf,
   totalQuestionsOf,
 } from '../../data-access/question-generator.rules';
 
@@ -51,20 +51,19 @@ import {
  * controls the focus may land on. The optional group picks its field by the error.
  */
 const FIELD_GROUPS: readonly {
-  name: 'documents' | 'questions' | 'difficulty' | 'optional';
+  name: 'documents' | 'questions' | 'optional';
   fields: readonly GenerationFormField[];
   controls: string;
 }[] = [
   { name: 'documents', fields: ['documents'], controls: 'input[type="checkbox"]' },
   // With no type chosen there is no count field: "Agregar tipo" is the way on.
   { name: 'questions', fields: ['typeCount', 'totalQuestions'], controls: 'input, button' },
-  { name: 'difficulty', fields: ['difficultyCount'], controls: 'input' },
   { name: 'optional', fields: ['focusTopic', 'instructions'], controls: 'input, textarea' },
 ];
 
 /**
  * Form of a generation request (HU85, HU92, HU120), in three open sections: the material, the
- * questions by type and how they spread among the difficulties, and an optional focus topic
+ * questions of each type and how each one spreads among the difficulties, and an optional focus topic
  * and instructions.
  * Presentational: it edits the value and emits the submission; the page validates, sends
  * and shows the result.
@@ -76,6 +75,7 @@ const FIELD_GROUPS: readonly {
     GenerationMaterialPickerComponent,
     GeneratorSectionComponent,
     QuestionTypeCountsComponent,
+    TypeDifficultyCustomComponent,
     GenericButton,
     GenericCallout,
     GenericInput,
@@ -83,201 +83,174 @@ const FIELD_GROUPS: readonly {
     TPipe,
   ],
   template: `
-    <form class="generation-form" novalidate (submit)="$event.preventDefault(); submitted.emit()">
-      <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
+    @if (customizing(); as type) {
+      <app-type-difficulty-custom
+        [type]="type"
+        [count]="countOf(type)"
+        [plan]="value().typePlans[type]"
+        (applied)="applyPlan(type, $event)"
+        (cancelled)="closeCustom(type)"
+      />
+    } @else {
+      <form class="generation-form" novalidate (submit)="$event.preventDefault(); submitted.emit()">
+        <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
 
-      <app-generator-section
-        [number]="1"
-        [title]="'theoretical.generator.form.material' | t"
-        [badge]="
-          (chosenCount() === 1
-            ? 'theoretical.generator.form.documentsBadgeOne'
-            : 'theoretical.generator.form.documentsBadge'
-          ) | t: { count: chosenCount() }
-        "
-        [tone]="chosenCount() > 0 ? 'success' : 'neutral'"
-        [hint]="'theoretical.generator.form.materialHint' | t: { max: maxDocuments }"
-      >
-        <fieldset
-          class="group"
-          data-group="documents"
-          [attr.aria-describedby]="errors().documents ? 'documents-error' : null"
-        >
-          <legend class="visually-hidden">{{ 'theoretical.generator.form.material' | t }}</legend>
-          <app-generation-material-picker
-            [material]="material()"
-            [documents]="value().documents"
-            [disabled]="disabled()"
-            (documentsChange)="patch({ documents: $event })"
-          />
-          @if (errors().documents) {
-            <p id="documents-error" class="field-error">{{ errors().documents }}</p>
-          }
-        </fieldset>
-      </app-generator-section>
-
-      <app-generator-section
-        [number]="2"
-        [title]="'theoretical.generator.form.quantityTypeDifficulty' | t"
-        [badge]="
-          (total() === 1
-            ? 'theoretical.generator.form.questionsBadgeOne'
-            : 'theoretical.generator.form.questionsBadge'
-          ) | t: { count: total() }
-        "
-        [tone]="total() > 0 ? 'success' : 'neutral'"
-        [hint]="'theoretical.generator.form.typeSplitHint' | t: { max: maxQuestions }"
-        hintId="type-hint"
-      >
-        <fieldset
-          class="group"
-          data-group="questions"
-          [attr.aria-describedby]="questionsDescribedBy()"
-        >
-          <legend class="visually-hidden">
-            {{ 'theoretical.generator.form.quantityTypeDifficulty' | t }}
-          </legend>
-          <app-question-type-counts
-            [counts]="value().typeCount"
-            [disabled]="disabled()"
-            (countsChange)="setTypeCount($event)"
-          />
-          <p id="type-sum" class="visually-hidden" aria-live="polite">
-            {{
-              (total() === 1
-                ? 'theoretical.generator.form.totalOne'
-                : 'theoretical.generator.form.total'
-              ) | t: { count: total() }
-            }}
-            ·
-            {{
-              'theoretical.generator.form.quantityHint'
-                | t: { min: minQuestions, max: maxQuestions }
-            }}
-          </p>
-          @if (errors().typeCount || errors().totalQuestions) {
-            <p id="type-error" class="field-error">
-              {{ errors().typeCount ?? errors().totalQuestions }}
-            </p>
-          }
-        </fieldset>
-
-        <fieldset
-          class="group difficulty"
-          data-group="difficulty"
-          [attr.aria-describedby]="
-            'difficulty-sum' + (errors().difficultyCount ? ' difficulty-error' : '')
+        <app-generator-section
+          [number]="1"
+          [title]="'theoretical.generator.form.material' | t"
+          [badge]="
+            (chosenCount() === 1
+              ? 'theoretical.generator.form.documentsBadgeOne'
+              : 'theoretical.generator.form.documentsBadge'
+            ) | t: { count: chosenCount() }
           "
+          [tone]="chosenCount() > 0 ? 'success' : 'neutral'"
+          [hint]="'theoretical.generator.form.materialHint' | t: { max: maxDocuments }"
         >
-          <legend class="difficulty-title">
-            {{ 'theoretical.generator.form.difficultyTotal' | t }}
-          </legend>
-          <p id="difficulty-sum" class="sum" aria-live="polite">
-            {{
-              (total() === 1
-                ? 'theoretical.generator.form.assignedOne'
-                : 'theoretical.generator.form.assigned'
-              ) | t: { count: assigned(), total: total() }
-            }}
-          </p>
-          <!--
-            Decorative: the sentence above and the counts below say the same.
+          <fieldset
+            class="group"
+            data-group="documents"
+            [attr.aria-describedby]="errors().documents ? 'documents-error' : null"
+          >
+            <legend class="visually-hidden">{{ 'theoretical.generator.form.material' | t }}</legend>
+            <app-generation-material-picker
+              [material]="material()"
+              [documents]="value().documents"
+              [disabled]="disabled()"
+              (documentsChange)="patch({ documents: $event })"
+            />
+            @if (errors().documents) {
+              <p id="documents-error" class="field-error">{{ errors().documents }}</p>
+            }
+          </fieldset>
+        </app-generator-section>
+
+        <app-generator-section
+          [number]="2"
+          [title]="'theoretical.generator.form.quantityTypeDifficulty' | t"
+          [badge]="
+            (total() === 1
+              ? 'theoretical.generator.form.questionsBadgeOne'
+              : 'theoretical.generator.form.questionsBadge'
+            ) | t: { count: total() }
+          "
+          [tone]="total() > 0 ? 'success' : 'neutral'"
+          [hint]="'theoretical.generator.form.typeSplitHint' | t: { max: maxQuestions }"
+          hintId="type-hint"
+        >
+          <fieldset
+            class="group"
+            data-group="questions"
+            [attr.aria-describedby]="questionsDescribedBy()"
+          >
+            <legend class="visually-hidden">
+              {{ 'theoretical.generator.form.quantityTypeDifficulty' | t }}
+            </legend>
+            <app-question-type-counts
+              [counts]="value().typeCount"
+              [disabled]="disabled()"
+              [plans]="value().typePlans"
+              (countsChange)="patch({ typeCount: $event })"
+              (plansChange)="patch({ typePlans: $event })"
+              (customized)="openCustom($event)"
+            />
+            <p id="type-sum" class="visually-hidden" aria-live="polite">
+              {{
+                (total() === 1
+                  ? 'theoretical.generator.form.totalOne'
+                  : 'theoretical.generator.form.total'
+                ) | t: { count: total() }
+              }}
+              ·
+              {{
+                'theoretical.generator.form.quantityHint'
+                  | t: { min: minQuestions, max: maxQuestions }
+              }}
+            </p>
+            @if (errors().typeCount || errors().totalQuestions) {
+              <p id="type-error" class="field-error">
+                {{ errors().typeCount ?? errors().totalQuestions }}
+              </p>
+            }
+          </fieldset>
+
+          <div class="group difficulty" data-group="difficulty">
+            <p class="difficulty-title">{{ 'theoretical.generator.form.difficultyTotal' | t }}</p>
+            <!--
+            Decorative: the counts below say the same.
             TODO(ui-kit#K16): GenericProgress takes a single tone, so it cannot stack the levels.
           -->
-          <div class="stack" aria-hidden="true">
-            @for (difficulty of difficulties; track difficulty) {
-              <span
-                class="segment"
-                [attr.data-level]="difficulty"
-                [style.flex-grow]="difficultyCount(difficulty) || 0"
-              ></span>
-            }
-            <span class="segment" [style.flex-grow]="unassigned()"></span>
+            <div class="stack" aria-hidden="true">
+              @for (difficulty of difficulties; track difficulty) {
+                <span
+                  class="segment"
+                  [attr.data-level]="difficulty"
+                  [style.flex-grow]="difficultyCount(difficulty)"
+                ></span>
+              }
+            </div>
+            <ul class="levels">
+              @for (difficulty of difficulties; track difficulty) {
+                <li class="level">
+                  <span class="dot" [attr.data-level]="difficulty" aria-hidden="true"></span>
+                  {{ difficultyLabels[difficulty] | t }} · {{ difficultyCount(difficulty) }}
+                </li>
+              }
+            </ul>
           </div>
-          <div class="levels">
-            @for (difficulty of difficulties; track difficulty) {
-              <div class="level">
-                <span class="dot" [attr.data-level]="difficulty" aria-hidden="true"></span>
-                <app-count-field
-                  class="level-count"
-                  compact
-                  [label]="difficultyLabels[difficulty] | t"
-                  [value]="difficultyCount(difficulty)"
-                  [max]="roomForDifficulty(difficulty)"
-                  [disabled]="disabled()"
-                  (valueChange)="setDifficultyCount(difficulty, $event)"
-                />
-              </div>
-            }
-          </div>
-          <div class="actions-row">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="disabled() || total() === 0"
-              (click)="spreadDifficultyEvenly()"
-            >
-              {{ 'theoretical.generator.form.spreadEvenly' | t }}
-            </generic-button>
-          </div>
-          @if (errors().difficultyCount) {
-            <p id="difficulty-error" class="field-error">
-              {{ errors().difficultyCount }}
-            </p>
-          }
-        </fieldset>
-      </app-generator-section>
+        </app-generator-section>
 
-      <app-generator-section
-        [number]="3"
-        [title]="'theoretical.generator.form.topicAndInstructions' | t"
-        [badge]="'theoretical.generator.form.optionalBadge' | t"
-      >
-        <fieldset class="group" data-group="optional">
-          <legend class="visually-hidden">
-            {{ 'theoretical.generator.form.topicAndInstructions' | t }}
-          </legend>
-          <generic-input
-            [label]="'theoretical.generator.form.focus' | t"
-            [hint]="'theoretical.generator.form.focusHint' | t: { max: focusTopicMax }"
-            [maxlength]="focusTopicMax"
-            [error]="errors().focusTopic ?? ''"
-            [disabled]="disabled()"
-            [value]="value().focusTopic"
-            (valueChange)="patch({ focusTopic: $event })"
-          />
-          <generic-textarea
-            [label]="'theoretical.generator.form.instructions' | t"
-            [hint]="'theoretical.generator.form.instructionsHint' | t"
-            [maxLength]="instructionsMax"
-            [showCount]="true"
-            [rows]="3"
-            [error]="errors().instructions ?? ''"
-            [disabled]="disabled()"
-            [value]="value().instructions"
-            (valueChange)="patch({ instructions: $event })"
-          />
-        </fieldset>
-      </app-generator-section>
-
-      @if (violations().length > 0) {
-        <generic-callout
-          tone="danger"
-          [title]="'theoretical.generator.form.rejected' | t"
-          [live]="true"
+        <app-generator-section
+          [number]="3"
+          [title]="'theoretical.generator.form.topicAndInstructions' | t"
+          [badge]="'theoretical.generator.form.optionalBadge' | t"
         >
-          <ul>
-            @for (violation of violations(); track violation) {
-              <li>{{ violation }}</li>
-            }
-          </ul>
-        </generic-callout>
-      }
+          <fieldset class="group" data-group="optional">
+            <legend class="visually-hidden">
+              {{ 'theoretical.generator.form.topicAndInstructions' | t }}
+            </legend>
+            <generic-input
+              [label]="'theoretical.generator.form.focus' | t"
+              [hint]="'theoretical.generator.form.focusHint' | t: { max: focusTopicMax }"
+              [maxlength]="focusTopicMax"
+              [error]="errors().focusTopic ?? ''"
+              [disabled]="disabled()"
+              [value]="value().focusTopic"
+              (valueChange)="patch({ focusTopic: $event })"
+            />
+            <generic-textarea
+              [label]="'theoretical.generator.form.instructions' | t"
+              [hint]="'theoretical.generator.form.instructionsHint' | t"
+              [maxLength]="instructionsMax"
+              [showCount]="true"
+              [rows]="3"
+              [error]="errors().instructions ?? ''"
+              [disabled]="disabled()"
+              [value]="value().instructions"
+              (valueChange)="patch({ instructions: $event })"
+            />
+          </fieldset>
+        </app-generator-section>
 
-      <generic-button type="submit" variant="primary" block [disabled]="disabled()">
-        {{ submitLabel() }}
-      </generic-button>
-    </form>
+        @if (violations().length > 0) {
+          <generic-callout
+            tone="danger"
+            [title]="'theoretical.generator.form.rejected' | t"
+            [live]="true"
+          >
+            <ul>
+              @for (violation of violations(); track violation) {
+                <li>{{ violation }}</li>
+              }
+            </ul>
+          </generic-callout>
+        }
+
+        <generic-button type="submit" variant="primary" block [disabled]="disabled()">
+          {{ submitLabel() }}
+        </generic-button>
+      </form>
+    }
   `,
   styleUrl: './generation-request-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -295,12 +268,7 @@ export class GenerationRequestFormComponent {
   readonly errors = input<GenerationFormErrors>({});
   /** One polite region for the whole form instead of an alert per field. */
   protected readonly errorSummary = computed(() =>
-    [
-      this.errors().documents,
-      this.errors().typeCount,
-      this.errors().totalQuestions,
-      this.errors().difficultyCount,
-    ]
+    [this.errors().documents, this.errors().typeCount, this.errors().totalQuestions]
       .filter(message => !!message)
       .join(' '),
   );
@@ -335,11 +303,11 @@ export class GenerationRequestFormComponent {
       (this.errors().typeCount || this.errors().totalQuestions ? ' type-error' : ''),
   );
 
-  /** How many questions the difficulties take; it has to match the total. */
-  protected readonly assigned = computed(() => assignedDifficultyOf(this.value().difficultyCount));
+  /** The questions of each difficulty, adding up what each type asks for. */
+  private readonly difficultyTotals = computed(() => difficultyTotalsOf(this.value()));
 
-  /** The questions of the request not yet in a difficulty: the empty end of the bar. */
-  protected readonly unassigned = computed(() => Math.max(0, this.total() - this.assigned()));
+  /** The type whose custom split is on screen, in place of the form. */
+  protected readonly customizing = signal<GeneratedQuestionType | undefined>(undefined);
 
   /** The button says how many questions it asks for, once there are any. */
   protected readonly submitLabel = computed(() => {
@@ -354,18 +322,6 @@ export class GenerationRequestFormComponent {
     return count > 0
       ? this.i18n.t('theoretical.generator.form.generateCount', { count })
       : this.i18n.t('theoretical.generator.form.generate');
-  });
-
-  /** What the difficulties were last set to, by the professor or by a loaded request. */
-  private lastRescaled: DifficultyCount | undefined;
-  /**
-   * The proportions a new total is spread with: the difficulties as the professor or a loaded
-   * request left them, not as an earlier rescale rounded them, so they never drift.
-   */
-  private readonly difficultyBase = linkedSignal<DifficultyCount, DifficultyCount>({
-    source: () => this.value().difficultyCount,
-    computation: (current, previous) =>
-      previous && current === this.lastRescaled ? previous.value : current,
   });
 
   /**
@@ -396,43 +352,37 @@ export class GenerationRequestFormComponent {
     );
   }
 
-  /** The most a level can take: what it has plus the questions not spread yet. */
-  protected roomForDifficulty(difficulty: GeneratedQuestionDifficulty): number {
-    const own = this.difficultyCount(difficulty);
-    return Math.max(0, (Number.isNaN(own) ? 0 : own) + this.total() - this.assigned());
+  protected difficultyCount(difficulty: GeneratedQuestionDifficulty): number {
+    return this.difficultyTotals()[DIFFICULTY_PERCENT_FIELD[difficulty]];
   }
 
-  protected difficultyCount(difficulty: GeneratedQuestionDifficulty): number {
-    return this.value().difficultyCount[DIFFICULTY_PERCENT_FIELD[difficulty]];
+  protected countOf(type: GeneratedQuestionType): number {
+    return this.value().typeCount[TYPE_PERCENT_FIELD[type]] || 0;
   }
 
   protected patch(change: Partial<GenerationFormValue>): void {
     this.value.update(current => ({ ...current, ...change }));
   }
 
-  /** New questions by type spread their total among the difficulties, keeping the proportions. */
-  protected setTypeCount(typeCount: TypeCount): void {
-    const difficultyCount = rescaleDifficulty(
-      this.difficultyBase(),
-      totalQuestionsOf({ typeCount }),
-    );
-    this.lastRescaled = difficultyCount;
-    this.patch({ typeCount, difficultyCount });
+  protected openCustom(type: GeneratedQuestionType): void {
+    this.customizing.set(type);
+    this.focusAfterRender('app-type-difficulty-custom button');
   }
 
-  /** Splits the total in equal parts among the three levels. */
-  protected spreadDifficultyEvenly(): void {
-    this.patch({
-      difficultyCount: spreadEvenly(['easy', 'medium', 'hard'] as const, this.total()),
-    });
+  protected applyPlan(type: GeneratedQuestionType, plan: TypeDifficultyPlan): void {
+    this.patch({ typePlans: { ...this.value().typePlans, [type]: plan } });
+    this.closeCustom(type);
   }
 
-  protected setDifficultyCount(difficulty: GeneratedQuestionDifficulty, count: number): void {
-    this.patch({
-      difficultyCount: {
-        ...this.value().difficultyCount,
-        [DIFFICULTY_PERCENT_FIELD[difficulty]]: count,
-      },
+  /** Back in the form, the focus returns to the type it left from. */
+  protected closeCustom(type: GeneratedQuestionType): void {
+    this.customizing.set(undefined);
+    this.focusAfterRender(`[data-type="${type}"] input`);
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
     });
   }
 }

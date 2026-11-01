@@ -332,17 +332,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(requests.reload).toHaveBeenCalled();
   });
 
-  it('HU120 - does not send difficulties that do not add up to the total and says where', () => {
-    const fixture = render();
-
-    fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
-
-    expect(createRequest).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain(
-      'Repartí las 10 preguntas entre las dificultades: ahora suman 8.',
-    );
-  });
-
   it('CA3 - shows the violations of a 400 next to the form and keeps what was filled in', () => {
     createRequest.mockReturnValue(
       throwError(
@@ -906,16 +895,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         host(fixture).querySelector('[data-group="documents"] input[type="checkbox"]'),
       );
     });
-
-    it('a failing split takes the focus to its first level', async () => {
-      const fixture = render();
-      fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
-      await fixture.whenStable();
-
-      expect(document.activeElement).toBe(
-        host(fixture).querySelector('[data-group="difficulty"] input'),
-      );
-    });
   });
 
   describe('when checking the followed request fails', () => {
@@ -1470,7 +1449,11 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       // HU120: the 5 questions at 40/30/10/20 % and 20/50/30 %, counted as llm-service does.
       expect(form(fixture).value()).toEqual({
         typeCount: { ...EMPTY_TYPE_PERCENT, multipleChoice: 2, trueFalse: 2, openAnswer: 1 },
-        difficultyCount: { easy: 1, medium: 3, hard: 1 },
+        typePlans: {
+          MULTIPLE_CHOICE: { mode: 'CUSTOM', custom: { easy: 1, medium: 1, hard: 0 }, choices: [] },
+          TRUE_FALSE: { mode: 'CUSTOM', custom: { easy: 0, medium: 2, hard: 0 }, choices: [] },
+          OPEN_ANSWER: { mode: 'CUSTOM', custom: { easy: 0, medium: 0, hard: 1 }, choices: [] },
+        },
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
         instructions: 'Preguntas cortas, sin código.',
@@ -1590,11 +1573,10 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       openFailed(fixture);
 
       await adjust(fixture);
-      // HU120: the professor drops a type and spreads the 4 questions left among the levels.
+      // HU120: the professor drops a type; the others keep their difficulties.
       form(fixture).value.update(current => ({
         ...current,
         typeCount: { ...current.typeCount, openAnswer: 0 },
-        difficultyCount: { easy: 1, medium: 2, hard: 1 },
       }));
       form(fixture).submitted.emit();
       fixture.detectChanges();
@@ -1606,7 +1588,11 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         kind: 'THEORY',
         totalQuestions: 4,
         typePercent: { multipleChoice: 50, trueFalse: 50, shortAnswer: 0, openAnswer: 0 },
-        difficultyPercent: { easy: 25, medium: 50, hard: 25 },
+        difficultyPercent: { easy: 25, medium: 75, hard: 0 },
+        distribution: [
+          { type: 'MULTIPLE_CHOICE', easy: 1, medium: 1, hard: 0 },
+          { type: 'TRUE_FALSE', easy: 0, medium: 2, hard: 0 },
+        ],
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
         instructions: 'Preguntas cortas, sin código.',

@@ -51,6 +51,7 @@ import {
   DraftErrorView,
   canApproveDraft,
   canApproveQuestion,
+  canRegenerate,
   describeDraftError,
   withQuestion,
 } from '../../data-access/draft-review.rules';
@@ -87,7 +88,13 @@ export type DraftFilter = 'ALL' | DraftQuestionReviewStatus;
 
 /** A bulk or irreversible action of the draft that asks before it runs. */
 export type DraftConfirmation =
-  'approvePending' | 'approveSet' | 'forceApprove' | 'import' | 'discardSelected';
+  | 'approvePending'
+  | 'approveSet'
+  | 'forceApprove'
+  | 'import'
+  | 'discardSelected'
+  | 'regenerateSelected'
+  | 'regeneratePending';
 
 /** How far down the page goes before the back to top button shows. */
 const BACK_TO_TOP_FROM_PX = 600;
@@ -422,6 +429,19 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                       {{ 'theoretical.draftReview.approvePending' | t }}
                     </generic-button>
                   }
+                  @if (!selecting() && regenerablePending().length > 0) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="working()"
+                      (click)="confirming.set('regeneratePending')"
+                    >
+                      {{
+                        'theoretical.draftReview.regeneratePending'
+                          | t: { count: regenerablePending().length }
+                      }}
+                    </generic-button>
+                  }
                   <generic-button
                     variant="ghost"
                     size="sm"
@@ -496,6 +516,17 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                       }}
                     </generic-button>
                     <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="working() || selectedToRegenerate().length === 0"
+                      (click)="confirming.set('regenerateSelected')"
+                    >
+                      {{
+                        'theoretical.draftReview.regenerateSelected'
+                          | t: { count: selectedToRegenerate().length }
+                      }}
+                    </generic-button>
+                    <generic-button
                       variant="ghost"
                       size="sm"
                       [disabled]="working() || selectedToRestore().length === 0"
@@ -519,9 +550,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                         [selected]="selectedIds().has(question.id)"
                         [busy]="busyIds().has(question.id) || working() || importing()"
                         [highlighted]="highlightedIds().has(question.id)"
-                        [courseHasAi]="courseHasAi()"
-                        [aiCorrection]="aiCorrectionOf(question.id)"
-                        (aiCorrectionChange)="setAiCorrection(question.id, $event)"
                         (selectedChange)="select(question.id, $event)"
                         (action)="act(question, $event)"
                       />
@@ -1097,6 +1125,13 @@ export class DraftReviewPageComponent {
     this.selected().filter(question => question.reviewStatus !== 'DISCARDED'),
   );
 
+  /** The picked ones that can get a new text: an approved one has to go back to pending first. */
+  protected readonly selectedToRegenerate = computed(() =>
+    this.selected().filter(
+      question => question.reviewStatus !== 'APPROVED' && canRegenerate(question),
+    ),
+  );
+
   /** The picked ones already reviewed, which can go back to pending (E6 records it as restored). */
   protected readonly selectedToRestore = computed(() =>
     this.selected().filter(question => question.reviewStatus !== 'PENDING'),
@@ -1127,19 +1162,16 @@ export class DraftReviewPageComponent {
     ),
   );
 
+  /** Every pending question with attempts left, whatever the tab shows. */
+  protected readonly regenerablePending = computed(() =>
+    (this.draft()?.questions ?? []).filter(
+      question => question.reviewStatus === 'PENDING' && canRegenerate(question),
+    ),
+  );
+
   protected readonly importable = computed(() => {
     const current = this.draft();
     return current ? importableQuestions(current) : [];
-  });
-
-  /**
-   * Open questions the professor imports without the AI correction, by question id. The draft does
-   * not store the choice, so a reload goes back to asking it for all of them, and so does another
-   * version of the draft: its ids belong to other questions.
-   */
-  private readonly aiCorrectionOff = linkedSignal<number | undefined, ReadonlySet<string>>({
-    source: () => this.draft()?.version,
-    computation: () => new Set(),
   });
 
   /** HU110: the professor's categories to choose from. */
@@ -1244,33 +1276,6 @@ export class DraftReviewPageComponent {
     });
   }
 
-  /**
-   * Whether an open question is imported asking the AI correction: on unless the professor turned
-   * it off.
-   * @param questionId the question of the draft
-   * @returns the choice for that question
-   */
-  protected aiCorrectionOf(questionId: string): boolean {
-    return !this.aiCorrectionOff().has(questionId);
-  }
-
-  /**
-   * Keeps the professor's choice of the AI correction of a question for the import.
-   * @param questionId the question of the draft
-   * @param enabled whether it is imported asking the AI correction
-   */
-  protected setAiCorrection(questionId: string, enabled: boolean): void {
-    this.aiCorrectionOff.update(off => {
-      const next = new Set(off);
-      if (enabled) {
-        next.delete(questionId);
-      } else {
-        next.add(questionId);
-      }
-      return next;
-    });
-  }
-
   /** HU111: the bank of the course of the request, where the questions land. */
   protected readonly bankLink = computed(() => bankUrl(this.cohortId()));
 
@@ -1338,12 +1343,21 @@ export class DraftReviewPageComponent {
             ? this.importable().length
             : kind === 'discardSelected'
               ? this.selectedToDiscard().length
-              : current.counts.approved,
+              : kind === 'regenerateSelected'
+                ? this.selectedToRegenerate().length
+                : kind === 'regeneratePending'
+                  ? this.regenerablePending().length
+                  : current.counts.approved,
       version: current.version,
       approved: this.countText('countApproved', current.counts.approved),
       discarded: this.countText('countDiscarded', current.counts.discarded),
     };
-    const counted = kind === 'approvePending' || kind === 'import' || kind === 'discardSelected';
+    const counted =
+      kind === 'approvePending' ||
+      kind === 'import' ||
+      kind === 'discardSelected' ||
+      kind === 'regenerateSelected' ||
+      kind === 'regeneratePending';
     return {
       kind,
       title: this.t(prefix + (counted && params.count === 1 ? '.titleOne' : '.title'), params),
@@ -1375,6 +1389,12 @@ export class DraftReviewPageComponent {
         break;
       case 'discardSelected':
         this.reviewSelected('DISCARDED');
+        break;
+      case 'regenerateSelected':
+        this.regenerateSelected();
+        break;
+      case 'regeneratePending':
+        this.regenerateMany(this.regenerablePending());
         break;
     }
   }
@@ -1420,6 +1440,70 @@ export class DraftReviewPageComponent {
     this.reviewMany(questions, status, () => this.selectedIds.set(new Set()));
   }
 
+  /** Regenerates the picked questions: only the ones that failed stay picked. */
+  protected regenerateSelected(): void {
+    this.regenerateMany(this.selectedToRegenerate(), failedIds =>
+      this.selectedIds.set(new Set(failedIds)),
+    );
+  }
+
+  /**
+   * Regenerates some questions one by one (E7). Each call asks the model on its own, so a failure
+   * does not cost the rest.
+   * @param questions the questions to regenerate
+   * @param done what to do at the end, with the ids of the ones that failed
+   */
+  private regenerateMany(
+    questions: readonly DraftQuestion[],
+    done: (failedIds: string[]) => void = () => undefined,
+  ): void {
+    if (questions.length === 0) {
+      return;
+    }
+    const failed: { id: string; error: unknown }[] = [];
+    this.working.set(true);
+    this.actionError.set(null);
+    from(questions)
+      .pipe(
+        concatMap(question => {
+          this.setBusy(question.id, true);
+          return this.generator
+            .regenerateQuestion(this.cohortId(), this.requestId(), question.id)
+            .pipe(
+              tap(updated => {
+                this.draft.update(current => (current ? withQuestion(current, updated) : current));
+                this.unhighlight(question.id);
+              }),
+              catchError((error: unknown) => {
+                failed.push({ id: question.id, error });
+                return of(null);
+              }),
+              tap(() => this.setBusy(question.id, false)),
+            );
+        }),
+        toArray(),
+      )
+      .subscribe(() => {
+        this.working.set(false);
+        done(failed.map(({ id }) => id));
+        const regeneratedCount = questions.length - failed.length;
+        if (regeneratedCount > 0) {
+          this.announcement.set(this.countText('announcements.regeneratedCount', regeneratedCount));
+        }
+        if (failed.length > 0) {
+          // A regeneration cut by the gateway (504) may still have finished: read the draft again.
+          if (failed.some(({ error }) => httpFailureOf(error)?.status === 504)) {
+            this.draftResource.reload();
+          }
+          const failure = describeDraftError(failed[0].error, this.t);
+          this.actionError.set({
+            ...failure,
+            message: `${this.countText('regenerateFailedCount', failed.length)} ${failure.message}`,
+          });
+        }
+      });
+  }
+
   /** Runs what the professor asked on one question (E5, E6, E7). */
   protected act(question: DraftQuestion, action: DraftQuestionAction): void {
     const cohortId = this.cohortId();
@@ -1453,10 +1537,6 @@ export class DraftReviewPageComponent {
       next: updated => {
         this.setBusy(question.id, false);
         this.draft.update(current => (current ? withQuestion(current, updated) : current));
-        if (action.kind === 'regenerate') {
-          // A new question takes the place of the old one: it starts with the AI correction on again.
-          this.setAiCorrection(question.id, true);
-        }
         this.unhighlight(question.id);
         this.announcement.set(done);
       },
@@ -1591,7 +1671,7 @@ export class DraftReviewPageComponent {
           const request = toImportedItem(question, generationRequestId, {
             courseCohortId,
             categoryIds: this.categoriesOf(question.id),
-            aiCorrection: courseHasAi && this.aiCorrectionOf(question.id),
+            aiCorrection: courseHasAi,
           });
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request, courseCohortId).pipe(

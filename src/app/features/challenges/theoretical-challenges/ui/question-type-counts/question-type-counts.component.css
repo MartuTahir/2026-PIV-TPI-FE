@@ -27,3 +27,16 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+/* How the type spreads among the difficulties, under its name. */
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+.breakdown {
+  color: var(--tpi-text-secondary);
+}

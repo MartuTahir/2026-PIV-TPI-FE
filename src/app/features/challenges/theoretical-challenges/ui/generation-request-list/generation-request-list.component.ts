@@ -8,26 +8,33 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   GenerationMaterialDocument,
   GenerationRequest,
-  GenerationRequestStatus,
 } from '../../data-access/question-generator.models';
-import { failureMessage } from '../../data-access/question-generator.rules';
+import {
+  GenerationRequestStage,
+  failureMessage,
+  requestStageOf,
+} from '../../data-access/question-generator.rules';
 
-/** Translation key of each request status; always shown as text, never by color alone. */
-export const GENERATION_STATUS_LABELS: Record<GenerationRequestStatus, string> = {
+/** Translation key of each request stage; always shown as text, never by color alone. */
+export const GENERATION_STATUS_LABELS: Record<GenerationRequestStage, string> = {
   PENDING: 'theoretical.generator.status.PENDING',
   GENERATING: 'theoretical.generator.status.GENERATING',
   READY: 'theoretical.generator.status.READY',
+  IN_REVIEW: 'theoretical.generator.status.IN_REVIEW',
+  APPROVED: 'theoretical.generator.status.APPROVED',
   FAILED: 'theoretical.generator.status.FAILED',
 };
 
-/** Badge tone of each request status, on top of its label. */
+/** Badge tone of each request stage, on top of its label. */
 export const GENERATION_STATUS_TONES: Record<
-  GenerationRequestStatus,
+  GenerationRequestStage,
   'neutral' | 'primary' | 'success' | 'danger'
 > = {
   PENDING: 'neutral',
   GENERATING: 'primary',
   READY: 'success',
+  IN_REVIEW: 'primary',
+  APPROVED: 'success',
   FAILED: 'danger',
 };
 
@@ -64,8 +71,9 @@ export const GENERATION_STATUS_TONES: Record<
                 'theoretical.generator.list.date' | t: { date: request.createdAt | localDateTime }
               }}
             </span>
-            <generic-badge [tone]="tones[request.status]" appearance="outline" size="sm">
-              {{ labels[request.status] | t }}
+            @let stage = stageOf(request);
+            <generic-badge [tone]="tones[stage]" appearance="outline" size="sm">
+              {{ labels[stage] | t }}
             </generic-badge>
           </div>
           @if (about.material) {
@@ -210,6 +218,7 @@ export class GenerationRequestListComponent {
 
   protected readonly labels = GENERATION_STATUS_LABELS;
   protected readonly tones = GENERATION_STATUS_TONES;
+  protected readonly stageOf = requestStageOf;
 
   /**
    * What a request was about: the topic asked for and otherwise its documents, the ones the

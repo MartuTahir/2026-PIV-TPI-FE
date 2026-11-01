@@ -13,7 +13,6 @@ import {
   EMPTY_TYPE_PERCENT,
   GenerationFormValue,
 } from '../../data-access/question-generator.rules';
-import { CountFieldComponent } from '../count-field/count-field.component';
 import { GeneratorSectionComponent } from '../generator-section/generator-section.component';
 import { QuestionTypeCountsComponent } from '../question-type-counts/question-type-counts.component';
 import { GenerationRequestFormComponent } from './generation-request-form.component';
@@ -44,11 +43,6 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
       .map(element => element.componentInstance as GeneratorSectionComponent);
   const section = (title: string): GeneratorSectionComponent =>
     sections().find(candidate => candidate.title() === title)!;
-  const countField = (label: string): CountFieldComponent =>
-    fixture.debugElement
-      .queryAll(By.directive(CountFieldComponent))
-      .map(element => element.componentInstance as CountFieldComponent)
-      .find(field => field.label() === label)!;
   const typeCounts = (): QuestionTypeCountsComponent =>
     fixture.debugElement.query(By.directive(QuestionTypeCountsComponent))
       .componentInstance as QuestionTypeCountsComponent;
@@ -76,9 +70,9 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
       .find(card => (card.componentInstance as GeneratorSectionComponent).number() === 2)!
       .nativeElement as HTMLElement;
 
-    expect(quantity.querySelector('[data-group="difficulty"] legend')?.textContent).toContain(
-      'Total por dificultad',
-    );
+    expect(
+      quantity.querySelector('[data-group="difficulty"] .difficulty-title')?.textContent,
+    ).toContain('Total por dificultad');
     expect(quantity.querySelector('[data-group="questions"]')).not.toBeNull();
   });
 
@@ -90,16 +84,44 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
   });
 
   it('HU92 - draws a segment of the bar for each level, as long as its questions', () => {
-    fixture.componentRef.setInput('value', {
-      ...DEFAULT_GENERATION_FORM,
-      difficultyCount: { easy: 4, medium: 3, hard: 2 },
-    });
-    fixture.detectChanges();
-
     const grow = [...host().querySelectorAll<HTMLElement>('.stack .segment')].map(
       segment => segment.style.flexGrow,
     );
-    expect(grow).toEqual(['4', '3', '2', '1']);
+    expect(grow).toEqual(['5', '4', '1']);
+  });
+
+  it('HU92 - a type with one level says so and moves the totals', () => {
+    const row = host().querySelector('[data-type="TRUE_FALSE"]')!;
+    [...row.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Difícil')!.click();
+    fixture.detectChanges();
+
+    expect(value().typePlans.TRUE_FALSE?.mode).toBe('HARD');
+    expect(row.querySelector('.breakdown')?.textContent).toBe('Difícil 2');
+    expect(host().querySelector('.levels')?.textContent).toContain('Difícil · 3');
+  });
+
+  it('HU92 - "Personalizado" opens the custom split and keeps it only with "Listo"', () => {
+    const custom = (): Element | null => host().querySelector('app-type-difficulty-custom');
+    const open = (): void => {
+      const row = host().querySelector('[data-type="TRUE_FALSE"]')!;
+      [...row.querySelectorAll('button')]
+        .find(b => b.textContent?.trim() === 'Personalizado')!
+        .click();
+      fixture.detectChanges();
+    };
+
+    open();
+    expect(custom()).not.toBeNull();
+    expect(host().querySelector('form')).toBeNull();
+
+    click('Volver al pedido', custom()!);
+    expect(custom()).toBeNull();
+    expect(value().typePlans.TRUE_FALSE).toBeUndefined();
+
+    open();
+    click('Listo', custom()!);
+    expect(custom()).toBeNull();
+    expect(value().typePlans.TRUE_FALSE?.mode).toBe('CUSTOM');
   });
 
   it('HU92 - the button says how many questions it asks for', () => {
@@ -155,45 +177,7 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
 
     expect(section('Cantidad, tipo y dificultad').badge()).toBe('1 pregunta');
     expect(text()).toContain('Generar 1 pregunta');
-    expect(text()).toContain('de 1 pregunta.');
     expect(text()).not.toContain('1 preguntas');
-  });
-
-  it('a new total spreads among the difficulties with their proportions', () => {
-    typeCounts().counts.set({ ...EMPTY_TYPE_PERCENT, multipleChoice: 20 });
-    fixture.detectChanges();
-
-    expect(value().difficultyCount).toEqual({ easy: 6, medium: 10, hard: 4 });
-
-    // Down and back up again: the proportions are the professor's, not the last rounding.
-    typeCounts().counts.set({ ...EMPTY_TYPE_PERCENT, multipleChoice: 1 });
-    fixture.detectChanges();
-    typeCounts().counts.set({ ...EMPTY_TYPE_PERCENT, multipleChoice: 10 });
-    fixture.detectChanges();
-
-    expect(value().difficultyCount).toEqual({ easy: 3, medium: 5, hard: 2 });
-  });
-
-  it('edits a difficulty, and the meter says how many are spread', () => {
-    countField('Fácil').valueChange.emit(1);
-    fixture.detectChanges();
-
-    expect(value().difficultyCount).toEqual({ easy: 1, medium: 5, hard: 2 });
-    expect(text()).toContain('Repartiste 8 de 10 preguntas.');
-  });
-
-  it('no difficulty can take more than the questions left to spread', () => {
-    countField('Fácil').valueChange.emit(1);
-    fixture.detectChanges();
-
-    expect(countField('Fácil').max()).toBe(3);
-    expect(countField('Difícil').max()).toBe(4);
-  });
-
-  it('splits the difficulty in equal parts', () => {
-    click('Repartir en partes iguales', host().querySelector('.actions-row')!);
-
-    expect(value().difficultyCount).toEqual({ easy: 4, medium: 3, hard: 3 });
   });
 
   it('describes the group of the questions with its hint and total, and its error', () => {
@@ -230,14 +214,12 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
   it('says the hand-made field errors in one polite region, not one alert per field', () => {
     fixture.componentRef.setInput('errors', {
       documents: 'Elegí al menos un documento.',
-      difficultyCount: 'Repartí las 10 preguntas.',
     });
     fixture.detectChanges();
 
     expect(host().querySelector('[role="alert"]')).toBeNull();
     const summary = host().querySelector('p.visually-hidden[role="status"]');
     expect(summary?.textContent).toContain('Elegí al menos un documento.');
-    expect(summary?.textContent).toContain('Repartí las 10 preguntas.');
   });
 });
 

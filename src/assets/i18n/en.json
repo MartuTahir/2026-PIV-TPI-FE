@@ -8783,7 +8783,8 @@
         "gapOptions": "It must have between {{ min }} and {{ max }} complete options.",
         "expectedValue": "The expected value must be a number.",
         "tolerance": "The margin must be a number greater than or equal to 0.",
-        "points": "The points must be a number greater than 0, with up to 2 decimals."
+        "points": "The points must be a number greater than 0, with up to 2 decimals.",
+        "correctOptions": "Mark exactly {{ count }} correct options."
       },
       "conflicts": {
         "requestNotReady": "The request is not ready for review yet.",
@@ -8862,6 +8863,8 @@
         "reviewed": "Question {{ position }}: {{ status }}.",
         "saved": "Question {{ position }} saved.",
         "regenerated": "Question {{ position }} regenerated.",
+        "regeneratedCountOne": "{{ count }} question was regenerated.",
+        "regeneratedCount": "{{ count }} questions were regenerated.",
         "approvedCountOne": "{{ count }} question approved.",
         "discardedCountOne": "{{ count }} question was discarded.",
         "restoredCountOne": "{{ count }} question went back to pending.",
@@ -8882,6 +8885,18 @@
       "countDiscarded": "{{ count }} discarded",
       "importButton": "Add {{ count }} questions to the bank",
       "confirm": {
+        "regeneratePending": {
+          "titleOne": "Regenerate {{ count }} pending question?",
+          "title": "Regenerate {{ count }} pending questions?",
+          "message": "Each one is replaced by a new one and uses one of its attempts. Approved and discarded questions and those with no attempts left are not included.",
+          "confirm": "Regenerate"
+        },
+        "regenerateSelected": {
+          "titleOne": "Regenerate {{ count }} question?",
+          "title": "Regenerate {{ count }} questions?",
+          "message": "Each one is replaced by a new one and uses one of its attempts. Approved questions and those with no attempts left are not included.",
+          "confirm": "Regenerate"
+        },
         "cancel": "Cancel",
         "approvePending": {
           "titleOne": "Approve {{ count }} pending question?",
@@ -8930,6 +8945,10 @@
       "selectedCount": "{{ count }} selected",
       "approveSelected": "Approve selected ({{ count }})",
       "discardSelected": "Discard selected ({{ count }})",
+      "regenerateSelected": "Regenerate selected ({{ count }})",
+      "regeneratePending": "Regenerate pending ({{ count }})",
+      "regenerateFailedCountOne": "{{ count }} question could not be regenerated.",
+      "regenerateFailedCount": "{{ count }} questions could not be regenerated.",
       "restoreSelected": "Back to pending ({{ count }})",
       "toEnd": "Go to the end",
       "backToTop": "Back to top",
@@ -8995,9 +9014,7 @@
         "questionCount": "Ask for between {{ min }} and {{ max }} questions in total.",
         "focus": "The focus topic accepts up to {{ max }} characters.",
         "instructions": "Instructions accept up to {{ max }} characters.",
-        "typeCount": "The number of each type must be a whole number, 0 or more.",
-        "difficultyWhole": "The number of each difficulty must be a whole number, 0 or more.",
-        "difficultyCount": "Spread the {{ total }} questions among the difficulties: they now add up to {{ assigned }}."
+        "typeCount": "The number of each type must be a whole number, 0 or more."
       },
       "failure": {
         "adjust": "Use \"Adjust the request\" to fix it.",
@@ -9095,7 +9112,9 @@
         "PENDING": "Queued",
         "GENERATING": "Generating",
         "READY": "Ready for review",
-        "FAILED": "Failed"
+        "FAILED": "Failed",
+        "IN_REVIEW": "In review",
+        "APPROVED": "Approved"
       },
       "list": {
         "label": "Your generation requests",
@@ -9112,7 +9131,6 @@
       "form": {
         "material": "Material",
         "totalOne": "Total: {{ count }} question",
-        "assignedOne": "You spread {{ count }} of {{ total }} question.",
         "typeSplitHint": "You can ask for up to {{ max }} questions per request.",
         "difficultyTotal": "Total by difficulty",
         "topicAndInstructions": "Topic and instructions",
@@ -9142,7 +9160,6 @@
         "addType": "Add type",
         "removeType": "Remove {{ type }}",
         "typesEmpty": "You have not chosen any question types yet. Add at least one.",
-        "assigned": "You spread {{ count }} of {{ total }} questions.",
         "spreadEvenly": "Split evenly",
         "documentsBadge": "{{ count }} documents",
         "documentsBadgeOne": "{{ count }} document",
@@ -9183,7 +9200,33 @@
         "CLOZE": "Fill in a text with several gaps."
       },
       "dismiss": "Close the notice",
-      "materialLoadFailed": "The course material could not be loaded. Reload the list to continue."
+      "materialLoadFailed": "The course material could not be loaded. Reload the list to continue.",
+      "mode": {
+        "label": "Difficulty of {{ type }}",
+        "edit": "Edit",
+        "RANDOM": "Random",
+        "EASY": "Easy",
+        "HARD": "Hard",
+        "CUSTOM": "Custom"
+      },
+      "custom": {
+        "back": "Back to the request",
+        "title": "Custom · {{ type }}",
+        "hint": "Set how many questions of each difficulty you want. The generator writes them accordingly.",
+        "hintChoice": "Set how many questions of each difficulty you want and how each one is built.",
+        "byDifficulty": "Questions by difficulty",
+        "assigned": "{{ count }} of {{ total }}",
+        "sumHint": "The sum must match the {{ type }} questions of the request ({{ count }}).",
+        "eachQuestion": "Each question",
+        "questions": "{{ count }}",
+        "eachQuestionHint": "The difficulty of each question comes from step 1. Here you only set the options and the correct answers.",
+        "questionColumn": "Question",
+        "difficultyColumn": "Difficulty",
+        "options": "Options",
+        "correct": "Correct answers",
+        "choicesError": "Each question takes {{ min }} to {{ max }} options, at least one correct and at least one wrong.",
+        "done": "Done"
+      }
     },
     "draftQuestion": {
       "generationError": "This question could not be generated",
@@ -9274,7 +9317,8 @@
       "pairTitle": "Pair {{ number }}",
       "sourcePage": "· p. {{ page }}",
       "select": "Select question {{ number }}",
-      "moreActions": "More actions for question {{ number }}"
+      "moreActions": "More actions for question {{ number }}",
+      "correctOptions": "Mark the {{ count }} correct options"
     }
   },
   "languageCatalog": {

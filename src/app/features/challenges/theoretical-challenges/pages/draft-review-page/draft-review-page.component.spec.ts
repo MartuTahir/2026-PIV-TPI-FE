@@ -11,7 +11,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
-import { GenericButton, GenericSwitch, GenericViewToggle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericViewToggle } from '@2026-p4-fe/ui';
 
 import { DraftQuestion, DraftView } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
@@ -142,7 +142,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       openDraftVersion: vi.fn(),
     };
     importItem = vi.fn();
-    // The course of the request, with AI: the switch of the open questions depends on it.
+    // The course of the request, with AI: the correction of the open questions depends on it.
     cohort = signal<{ id: string; aiEnabled?: boolean; courseBaseName?: string } | null>({
       id: 'cohort-1',
       aiEnabled: true,
@@ -786,24 +786,16 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         { status: 'APPROVED' },
       );
 
-    const switches = (fixture: ComponentFixture<DraftReviewPageComponent>): GenericSwitch[] => {
-      if (fixture.debugElement.queryAll(By.directive(GenericSwitch)).length === 0) {
-        openReview(fixture);
-      }
-      return fixture.debugElement
-        .queryAll(By.directive(GenericSwitch))
-        .map(element => element.componentInstance as GenericSwitch);
-    };
-
     const importAll = (fixture: ComponentFixture<DraftReviewPageComponent>): void => {
       click(fixture, 'Añadir');
       answer(fixture, 'Añadir 3');
     };
 
-    it('offers one switch per open question, on by default', () => {
+    it('offers no switch: the AI correction comes from the course', () => {
       const fixture = render(approvedDraft());
+      openReview(fixture);
 
-      expect(switches(fixture).map(candidate => candidate.checked())).toEqual([true, true]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-switch')).toBeNull();
     });
 
     it('imports the open questions asking the AI correction and no other type', () => {
@@ -818,25 +810,11 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(requests[2]).not.toHaveProperty('aiCorrection');
     });
 
-    it('imports without the AI correction the question the professor turned off', () => {
-      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
-      const fixture = render(approvedDraft());
-
-      switches(fixture)[1].checked.set(false);
-      fixture.detectChanges();
-      importAll(fixture);
-
-      const requests = importItem.mock.calls.map(call => call[0] as object);
-      expect(requests[0]).toMatchObject({ aiCorrection: true });
-      expect(requests[1]).toMatchObject({ aiCorrection: false });
-    });
-
-    it('offers no switch and imports the open questions with the AI correction off in a course without AI', () => {
+    it('imports the open questions with the AI correction off in a course without AI', () => {
       cohort.set({ id: 'cohort-1', aiEnabled: false });
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
       const fixture = render(approvedDraft());
 
-      expect(switches(fixture)).toHaveLength(0);
       importAll(fixture);
 
       const requests = importItem.mock.calls.map(call => call[0] as object);
@@ -849,7 +827,6 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       cohortLoading.set(true);
       const fixture = render(approvedDraft());
 
-      expect(switches(fixture)).toHaveLength(0);
       const importButton = fixture.debugElement
         .queryAll(By.directive(GenericButton))
         .find(candidate =>
@@ -867,22 +844,10 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
       const fixture = render(approvedDraft());
 
-      expect(switches(fixture)).toHaveLength(0);
       importAll(fixture);
 
       const requests = importItem.mock.calls.map(call => call[0] as object);
       expect(requests[0]).toMatchObject({ aiCorrection: false });
-    });
-
-    it('asks the AI correction again in another version of the draft', () => {
-      const fixture = render(approvedDraft());
-      switches(fixture)[1].checked.set(false);
-      fixture.detectChanges();
-
-      resource.value.set({ ...approvedDraft(), version: 2 });
-      fixture.detectChanges();
-
-      expect(switches(fixture).map(candidate => candidate.checked())).toEqual([true, true]);
     });
 
     it('imports with the AI correction off when the course could not be read', () => {
@@ -896,20 +861,6 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       const requests = importItem.mock.calls.map(call => call[0] as object);
       expect(requests[0]).toMatchObject({ aiCorrection: false });
       expect(requests[1]).toMatchObject({ aiCorrection: false });
-    });
-
-    it('turns the AI correction on again for a regenerated question', () => {
-      const regenerated = openQuestion('q-1', 1);
-      generator['regenerateQuestion'].mockReturnValue(of(regenerated));
-      const fixture = render(draftOf([{ ...openQuestion('q-1', 1), reviewStatus: 'PENDING' }]));
-      switches(fixture)[0].checked.set(false);
-      fixture.detectChanges();
-      expect(switches(fixture)[0].checked()).toBe(false);
-
-      cards(fixture)[0].action.emit({ kind: 'regenerate' });
-      fixture.detectChanges();
-
-      expect(switches(fixture)[0].checked()).toBe(true);
     });
   });
 
@@ -1003,6 +954,145 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       (generator['reviewQuestion'].mock.calls as [string, string, string, string][]).map(
         ([, , id, status]) => [id, status],
       );
+
+    describe('regenerating the picked questions (HU92)', () => {
+      const regenerated = (): string[] =>
+        (generator['regenerateQuestion'].mock.calls as [string, string, string][]).map(
+          ([, , id]) => id,
+        );
+      const renderRegenerating = (
+        questions: DraftQuestion[],
+      ): ComponentFixture<DraftReviewPageComponent> => {
+        const fixture = render(draftOf(questions));
+        click(fixture, 'Seleccionar varias');
+        pick(fixture, ...questions.map(item => item.id));
+        return fixture;
+      };
+
+      beforeEach(() => {
+        generator['regenerateQuestion'].mockImplementation(
+          (_cohort: string, _request: string, id: string) =>
+            of(question({ id, statement: `Nueva ${id}`, regenerationsLeft: 2 })),
+        );
+      });
+
+      describe('all the pending ones at once', () => {
+        const mixed = (): DraftQuestion[] => [
+          question(),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+          question({ id: 'q-3', position: 3, reviewStatus: 'DISCARDED' }),
+          question({ id: 'q-4', position: 4, regenerationsLeft: 0 }),
+          question({ id: 'q-5', position: 5 }),
+        ];
+
+        it('regenerates only the pending ones with attempts left, after asking', () => {
+          const fixture = render(draftOf(mixed()));
+
+          click(fixture, 'Regenerar pendientes (2)');
+          expect(text(fixture)).toContain('¿Regenerar 2 preguntas pendientes?');
+          expect(generator['regenerateQuestion']).not.toHaveBeenCalled();
+
+          answer(fixture, 'Regenerar');
+
+          expect(regenerated()).toEqual(['q-1', 'q-5']);
+        });
+
+        it('counts them whatever the tab shows', () => {
+          const fixture = render(draftOf(mixed()));
+          Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+            .find(button => button.textContent?.trim().startsWith('Aprobadas'))!
+            .click();
+          fixture.detectChanges();
+
+          expect(text(fixture)).toContain('Regenerar pendientes (2)');
+        });
+
+        it('is not offered without pending ones to regenerate, nor while selecting', () => {
+          const none = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+          expect(text(none)).not.toContain('Regenerar pendientes');
+
+          const selecting = render(draftOf(mixed()));
+          click(selecting, 'Seleccionar varias');
+          expect(text(selecting)).not.toContain('Regenerar pendientes');
+        });
+
+        it('picks nothing when one fails, and says which went wrong', () => {
+          generator['regenerateQuestion'].mockImplementation(
+            (_cohort: string, _request: string, id: string) =>
+              id === 'q-1'
+                ? throwError(() => conflict({ error: 'regeneration_limit_reached', limit: 3 }))
+                : of(question({ id, statement: `Nueva ${id}` })),
+          );
+          const fixture = render(draftOf(mixed()));
+
+          click(fixture, 'Regenerar pendientes (2)');
+          answer(fixture, 'Regenerar');
+          fixture.detectChanges();
+
+          expect(regenerated()).toEqual(['q-1', 'q-5']);
+          expect(cards(fixture).some(card => card.selected())).toBe(false);
+          expect(text(fixture)).toContain('No se pudo regenerar 1 pregunta.');
+        });
+      });
+
+      it('asks first, because it replaces the questions and uses the model', () => {
+        const fixture = renderRegenerating([question(), question({ id: 'q-2', position: 2 })]);
+
+        click(fixture, 'Regenerar seleccionadas (2)');
+
+        expect(text(fixture)).toContain('¿Regenerar 2 preguntas?');
+        expect(generator['regenerateQuestion']).not.toHaveBeenCalled();
+      });
+
+      it('leaves out the approved ones and those without regenerations left', () => {
+        const fixture = renderRegenerating([
+          question(),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+          question({ id: 'q-3', position: 3, regenerationsLeft: 0 }),
+          question({ id: 'q-4', position: 4, reviewStatus: 'DISCARDED' }),
+        ]);
+
+        click(fixture, 'Regenerar seleccionadas (2)');
+        answer(fixture, 'Regenerar');
+
+        expect(regenerated()).toEqual(['q-1', 'q-4']);
+      });
+
+      it('replaces each one, lets them go and says how many', () => {
+        const fixture = renderRegenerating([question(), question({ id: 'q-2', position: 2 })]);
+
+        click(fixture, 'Regenerar seleccionadas (2)');
+        answer(fixture, 'Regenerar');
+        fixture.detectChanges();
+
+        expect(cards(fixture).map(card => card.question().statement)).toEqual([
+          'Nueva q-1',
+          'Nueva q-2',
+        ]);
+        expect(cards(fixture).some(card => card.selected())).toBe(false);
+        expect(text(fixture)).toContain('Se regeneraron 2 preguntas.');
+      });
+
+      it('a failure does not stop the others, and only that one stays picked', () => {
+        generator['regenerateQuestion'].mockImplementation(
+          (_cohort: string, _request: string, id: string) =>
+            id === 'q-1'
+              ? throwError(() => conflict({ error: 'regeneration_limit_reached', limit: 3 }))
+              : of(question({ id, statement: `Nueva ${id}` })),
+        );
+        const fixture = renderRegenerating([question(), question({ id: 'q-2', position: 2 })]);
+
+        click(fixture, 'Regenerar seleccionadas (2)');
+        answer(fixture, 'Regenerar');
+        fixture.detectChanges();
+
+        expect(regenerated()).toEqual(['q-1', 'q-2']);
+        expect(cards(fixture)[1]?.question().statement).toBe('Nueva q-2');
+        expect(cards(fixture).map(card => card.selected())).toEqual([true, false]);
+        expect(text(fixture)).toContain('No se pudo regenerar 1 pregunta.');
+        expect(text(fixture)).toContain('ya se regeneró 3 veces');
+      });
+    });
 
     it('HU92 - starts without checkboxes nor the bar of the selection', () => {
       const fixture = render(draftOf(three()));

@@ -36,6 +36,16 @@ app-count-field .row.compact .text {
   flex: 0 0 4rem;
 }
 
+app-count-field .row.bare .text {
+  display: none;
+}
+
+@media (width <= 40rem) {
+  app-count-field .row.bare .text {
+    display: grid;
+  }
+}
+
 /* One piece: the buttons and the field share a single border. */
 app-count-field .stepper {
   display: inline-flex;

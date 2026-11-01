@@ -32,19 +32,20 @@ let nextId = 0;
   selector: 'app-count-field',
   imports: [GenericIcon, GenericIconButton, GenericInput, TPipe],
   template: `
-    <div class="row" [class.compact]="compact()">
+    <div class="row" [class.compact]="compact()" [class.bare]="labelHidden()">
       <div class="text">
         <span class="name" aria-hidden="true">{{ label() }}</span>
         @if (hint()) {
           <span class="hint" [id]="hintId">{{ hint() }}</span>
         }
+        <ng-content select="[countDetail]" />
       </div>
       <div class="stepper">
         <button
           genericIconButton
           type="button"
           [attr.aria-label]="'theoretical.generator.form.decrease' | t: { label: label() }"
-          [disabled]="disabled() || !(value() > 0)"
+          [disabled]="disabled() || !(value() > min())"
           (click)="step(-1)"
         >
           <generic-icon name="minus" [size]="16" />
@@ -69,6 +70,7 @@ let nextId = 0;
           <generic-icon name="plus" [size]="16" />
         </button>
       </div>
+      <ng-content select="[countControl]" />
       @if (note()) {
         <span class="note">{{ note() }}</span>
       }
@@ -96,6 +98,8 @@ export class CountFieldComponent {
   readonly label = input.required<string>();
   /** Keeps the name beside its stepper, for several counters on one line. */
   readonly compact = input(false, { transform: booleanAttribute });
+  /** The name goes in a shared column header; it comes back where the columns stack. */
+  readonly labelHidden = input(false, { transform: booleanAttribute });
   /** A short line under the row, about what is counted. */
   readonly hint = input('');
   /** Text beside the field, like the share of the request ("50 %"). */
@@ -104,6 +108,8 @@ export class CountFieldComponent {
   readonly value = input.required<number>();
   /** The most this count can be: what it has plus what the request still has room for. */
   readonly max = input.required<number>();
+  /** The least the stepper goes down to. */
+  readonly min = input(0);
   /** Accessible name of ✕; without it the row cannot be dropped. */
   readonly removeLabel = input('');
   readonly disabled = input(false);
@@ -144,10 +150,10 @@ export class CountFieldComponent {
     this.valueChange.emit(count);
   }
 
-  /** One more or one less, between 0 and the room left; a cleared field counts as 0. */
+  /** One more or one less, between the minimum and the room left; a cleared field counts as 0. */
   protected step(delta: number): void {
     const own = Number.isNaN(this.value()) ? 0 : this.value();
-    this.valueChange.emit(Math.min(Math.max(own + delta, 0), this.max()));
+    this.valueChange.emit(Math.min(Math.max(own + delta, this.min()), this.max()));
   }
 
   /** Whether the field is being written back with the corrected text. */

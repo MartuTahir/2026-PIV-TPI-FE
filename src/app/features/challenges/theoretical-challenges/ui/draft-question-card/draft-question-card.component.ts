@@ -24,7 +24,6 @@ import {
   GenericMenuItem,
   GenericRadioGroup,
   GenericRadioOption,
-  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -34,7 +33,8 @@ import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
   DraftQuestionForm,
-  MULTIPLE_CHOICE_OPTIONS,
+  choiceShapeOf,
+  correctIndexesOf,
   canApproveQuestion,
   canRegenerate,
   editOf,
@@ -101,7 +101,6 @@ export type DraftQuestionAction =
     GenericIcon,
     GenericInput,
     GenericRadioGroup,
-    GenericSwitch,
     GenericTextarea,
   ],
   template: `
@@ -181,20 +180,37 @@ export type DraftQuestionAction =
             />
             @switch (q.type) {
               @case ('MULTIPLE_CHOICE') {
-                @for (index of optionIndexes; track index) {
+                @for (index of optionIndexes(); track index) {
                   <generic-input
                     [label]="'theoretical.draftQuestion.option' | t: { number: index + 1 }"
                     [value]="draft().options?.[index] ?? ''"
                     (valueChange)="setOption(index, $event)"
                   />
                 }
-                <generic-radio-group
-                  [label]="'theoretical.draftQuestion.correctOption' | t"
-                  [name]="'correct-' + q.id"
-                  [options]="optionChoices()"
-                  [value]="draft().correctOptionIndex?.toString()"
-                  (valueChange)="patch({ correctOptionIndex: toIndex($event) })"
-                />
+                @if (draft().correctOptionIndexes; as marked) {
+                  <fieldset class="correct-options">
+                    <legend>
+                      {{
+                        'theoretical.draftQuestion.correctOptions' | t: { count: shape().correct }
+                      }}
+                    </legend>
+                    @for (choice of optionChoices(); track choice.value; let index = $index) {
+                      <generic-checkbox
+                        [label]="choice.label"
+                        [checked]="marked.includes(index)"
+                        (checkedChange)="toggleCorrect(index, $event)"
+                      />
+                    }
+                  </fieldset>
+                } @else {
+                  <generic-radio-group
+                    [label]="'theoretical.draftQuestion.correctOption' | t"
+                    [name]="'correct-' + q.id"
+                    [options]="optionChoices()"
+                    [value]="draft().correctOptionIndex?.toString()"
+                    (valueChange)="patch({ correctOptionIndex: toIndex($event) })"
+                  />
+                }
               }
               @case ('TRUE_FALSE') {
                 <generic-radio-group
@@ -258,10 +274,10 @@ export type DraftQuestionAction =
               @case ('MULTIPLE_CHOICE') {
                 <ol class="options">
                   @for (option of q.options ?? []; track $index) {
-                    <li class="option" [class.correct]="$index === q.correctOptionIndex">
+                    <li class="option" [class.correct]="correctIndexes().includes($index)">
                       <span class="letter" aria-hidden="true">{{ letter($index) }}</span>
                       <span class="option-text">{{ option }}</span>
-                      @if ($index === q.correctOptionIndex) {
+                      @if (correctIndexes().includes($index)) {
                         <generic-badge tone="success" appearance="soft" size="sm">
                           {{ 'theoretical.draftQuestion.correctBadge' | t }}
                         </generic-badge>
@@ -342,22 +358,6 @@ export type DraftQuestionAction =
           }
         </ng-template>
 
-        <ng-template #aiCorrectionSwitch>
-          @if (asksAiCorrection()) {
-            <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
-            <generic-switch
-              [label]="'theoryForm.aiCorrectionLabel' | t"
-              [disabled]="busy()"
-              [checked]="aiCorrection()"
-              (checkedChange)="aiCorrectionChange.emit($event)"
-            />
-          }
-        </ng-template>
-
-        @if (!editing() && !compact() && !contained()) {
-          <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
-        }
-
         @if ((!compact() || contained()) && q.source && sourceOpen()) {
           <blockquote class="source" [id]="'source-' + q.id">{{ q.source.text }}</blockquote>
         }
@@ -368,7 +368,6 @@ export type DraftQuestionAction =
 
       @if (compact()) {
         <footer class="footer">
-          <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
           <!-- In the grid an approved card keeps the rows of the others, so a row of cards lines up. -->
           @if (contained()) {
             <ng-container [ngTemplateOutlet]="sourceLine" />
@@ -387,17 +386,8 @@ export type DraftQuestionAction =
         </footer>
       }
 
-      @if (
-        !compact() &&
-        (q.source ||
-          (editable() && !editing()) ||
-          (contained() && !editing() && asksAiCorrection()))
-      ) {
+      @if (!compact() && (q.source || (editable() && !editing()))) {
         <footer class="footer">
-          <!-- In a card of a fixed size it stays at one height, whatever the length of the content. -->
-          @if (contained() && !editing()) {
-            <ng-container [ngTemplateOutlet]="aiCorrectionSwitch" />
-          }
           <ng-container [ngTemplateOutlet]="sourceLine" />
           @if (editable() && !editing()) {
             <div class="actions">
@@ -488,10 +478,13 @@ export type DraftQuestionAction =
         height: 100%;
       }
 
+      /* A word without spaces wraps inside the card, instead of pushing the whole list wider. */
       .question {
         display: flex;
         flex-direction: column;
         box-sizing: border-box;
+        min-width: 0;
+        overflow-wrap: anywhere;
         height: 100%;
         gap: var(--space-3);
         padding: var(--space-4);
@@ -567,6 +560,14 @@ export type DraftQuestionAction =
         border-radius: var(--radius-control);
         background: var(--tpi-bg);
         color: var(--tpi-text);
+      }
+
+      .correct-options {
+        display: grid;
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+        border: 0;
       }
 
       .option.correct {
@@ -778,12 +779,6 @@ export class DraftQuestionCardComponent {
   readonly selected = model(false);
   /** The professor asked to review, edit or regenerate the question. */
   readonly action = output<DraftQuestionAction>();
-  /** Whether the course has AI; without it the switch is not offered. */
-  readonly courseHasAi = input(false);
-  /** Whether an open question is imported asking the AI correction. */
-  readonly aiCorrection = input(true);
-  /** The professor turned the AI correction of the question on or off. */
-  readonly aiCorrectionChange = output<boolean>();
 
   protected readonly typeLabels = GENERATED_QUESTION_TYPE_LABELS;
   protected readonly difficultyLabels = GENERATED_QUESTION_DIFFICULTY_LABELS;
@@ -791,7 +786,12 @@ export class DraftQuestionCardComponent {
   protected readonly trueFalseOptions = computed(() =>
     TRUE_FALSE_OPTIONS.map(option => ({ ...option, label: this.t(option.label) })),
   );
-  protected readonly optionIndexes = Array.from({ length: MULTIPLE_CHOICE_OPTIONS }, (_, i) => i);
+  /** The options and right answers the request asked for; an edition keeps them. */
+  protected readonly shape = computed(() => choiceShapeOf(this.question()));
+  protected readonly correctIndexes = computed(() => correctIndexesOf(this.question()));
+  protected readonly optionIndexes = computed(() =>
+    Array.from({ length: this.shape().options }, (_, i) => i),
+  );
 
   protected readonly editing = signal(false);
   /** Whether the discard confirmation is open; discarding keeps the question out of the bank. */
@@ -826,19 +826,10 @@ export class DraftQuestionCardComponent {
   private readonly triedToSave = signal(false);
 
   protected readonly editErrors = computed(() =>
-    this.triedToSave() ? validateQuestionEdit(this.question().type, this.draft(), this.t) : [],
+    this.triedToSave()
+      ? validateQuestionEdit(this.question().type, this.draft(), this.t, this.shape())
+      : [],
   );
-
-  /** Only an open question of a course with AI can be imported asking the AI correction, and a discarded one is not imported. */
-  protected readonly asksAiCorrection = computed(() => {
-    const q = this.question();
-    return (
-      this.courseHasAi() &&
-      q.type === 'OPEN_ANSWER' &&
-      q.reviewStatus !== 'DISCARDED' &&
-      !q.generationFailed
-    );
-  });
 
   protected readonly approvable = computed(() => canApproveQuestion(this.question()));
 
@@ -879,7 +870,7 @@ export class DraftQuestionCardComponent {
   }
 
   protected readonly optionChoices = computed<GenericRadioOption[]>(() =>
-    this.optionIndexes.map(index => {
+    this.optionIndexes().map(index => {
       const text = this.draft().options?.[index]?.trim() ?? '';
       return {
         value: String(index),
@@ -899,9 +890,16 @@ export class DraftQuestionCardComponent {
     this.draft.update(current => ({ ...current, ...change }));
   }
 
+  protected toggleCorrect(index: number, checked: boolean): void {
+    const marked = (this.draft().correctOptionIndexes ?? []).filter(other => other !== index);
+    this.patch({
+      correctOptionIndexes: checked ? [...marked, index].sort((a, b) => a - b) : marked,
+    });
+  }
+
   protected setOption(index: number, text: string): void {
     const options = [...(this.draft().options ?? [])];
-    while (options.length < MULTIPLE_CHOICE_OPTIONS) {
+    while (options.length < this.shape().options) {
       options.push('');
     }
     options[index] = text;

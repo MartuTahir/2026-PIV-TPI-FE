@@ -101,6 +101,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   beforeEach(() => {
     // jsdom has no layout; the flow still exercises the real navigation and HTTP contract.
     Element.prototype.scrollIntoView = vi.fn();
+    // The draw of the form: 0.009 gives a type of 5 questions the split 3/1/1.
+    vi.spyOn(Math, 'random').mockReturnValue(0.009);
     // Only the timers: Angular and the router rely on promises, which stay real.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     TestBed.configureTestingModule({
@@ -318,8 +320,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       kind: 'THEORY',
       total_questions: 5,
       type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
-      // HU120: the 5 questions keep the 3/5/2 of the difficulty as 2/2/1 (largest remainder).
-      difficulty_percent: { easy: 40, medium: 40, hard: 20 },
+      // HU92: the 5 questions of the type follow the draw the form started with.
+      difficulty_percent: { easy: 60, medium: 20, hard: 20 },
+      distribution: [{ type: 'MULTIPLE_CHOICE', easy: 3, medium: 1, hard: 1 }],
       documents: [{ document_id: 'doc-1' }],
     });
     create.flush(wireRequest('PENDING'), { status: 202, statusText: 'Accepted' });
@@ -427,6 +430,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
       // HU120: 30/50/20 % of 5 questions is 2/2/1 in the form, sent back as 40/40/20 %.
       difficulty_percent: { easy: 40, medium: 40, hard: 20 },
+      distribution: [{ type: 'MULTIPLE_CHOICE', easy: 2, medium: 2, hard: 1 }],
       documents: [{ document_id: 'doc-1', page_from: 2, page_to: 3 }, { document_id: 'doc-2' }],
       instructions: 'Preguntas cortas.',
     });

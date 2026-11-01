@@ -162,6 +162,60 @@ describe('QuestionTypeCountsComponent (HU120)', () => {
     expect(fixture.debugElement.query(By.directive(GenericProgress))).toBeNull();
   });
 
+  it('HU92 - keeps the difficulty in the line of the counter and its split under the name', () => {
+    render();
+
+    const row = host().querySelector('[data-type="MULTIPLE_CHOICE"] .row')!;
+    const order = [...row.children].map(child => child.className || child.tagName.toLowerCase());
+
+    expect(order.slice(0, 4).map(name => name.split(' ')[0])).toEqual([
+      'text',
+      'stepper',
+      'generic-segmented',
+      'note',
+    ]);
+    expect(row.querySelector('.text .breakdown')).not.toBeNull();
+  });
+
+  it('HU92 - draws again each time the professor goes back to "Aleatorio"', () => {
+    fixture.componentRef.setInput('plans', {});
+    render({ ...EMPTY_TYPE_PERCENT, multipleChoice: 10 });
+    const row = (): Element => host().querySelector('[data-type="MULTIPLE_CHOICE"]')!;
+    const choose = (mode: string): void => {
+      [...row().querySelectorAll('button')].find(b => b.textContent?.trim() === mode)!.click();
+      fixture.detectChanges();
+    };
+    const split = (): string | null | undefined => row().querySelector('.breakdown')?.textContent;
+
+    const first = split();
+    choose('Difícil');
+    expect(split()).toBe('Difícil 10');
+
+    choose('Aleatorio');
+    const second = split();
+    expect(second).not.toBe(first);
+    expect(second).not.toBe('Difícil 10');
+
+    choose('Fácil');
+    choose('Aleatorio');
+    expect(split()).not.toBe(second);
+  });
+
+  it('HU92 - draws the split of a type the professor adds', () => {
+    render({ ...EMPTY_TYPE_PERCENT, multipleChoice: 1 });
+
+    dropdown()!.itemSelect.emit(
+      dropdown()!
+        .items()
+        .find(item => item.id === 'TRUE_FALSE')!,
+    );
+    fixture.detectChanges();
+
+    const plan = fixture.componentInstance.plans().TRUE_FALSE;
+    expect(plan?.mode).toBe('RANDOM');
+    expect(plan?.seed).toBeDefined();
+  });
+
   it('says so when no type is chosen', () => {
     render(EMPTY_TYPE_PERCENT);
 

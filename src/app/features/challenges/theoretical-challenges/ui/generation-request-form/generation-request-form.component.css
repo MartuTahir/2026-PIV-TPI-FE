@@ -71,10 +71,6 @@ legend {
   border-radius: 50%;
 }
 
-.level-count {
-  flex: none;
-}
-
 .hint,
 .sum {
   margin: 0;
@@ -106,9 +102,12 @@ legend {
 
 /* The three levels side by side; they stack on a narrow screen. */
 .levels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .actions-row {

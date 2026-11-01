@@ -9,6 +9,7 @@ import {
   GenerationMaterialDocument,
   GenerationRequest,
 } from '../../data-access/question-generator.models';
+import { GenerationDraftSummary } from '../../data-access/question-generator.models';
 import { GenerationRequestListComponent } from './generation-request-list.component';
 
 const DOCUMENTS: GenerationMaterialDocument[] = [
@@ -112,5 +113,31 @@ describe('GenerationRequestListComponent', () => {
     fixture.detectChanges();
 
     expect(failure?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('HU92 - says when a draft is being reviewed or already approved', () => {
+    const draft = (status: 'IN_REVIEW' | 'APPROVED'): GenerationDraftSummary => ({
+      version: 1,
+      status,
+      counts: { pending: 1, approved: 2, discarded: 0 },
+    });
+    const ready = {
+      id: 'r',
+      kind: 'THEORY' as const,
+      status: 'READY' as const,
+      totalQuestions: 3,
+      createdAt: '2026-11-01T00:00:00Z',
+    };
+    fixture.componentRef.setInput('requests', [
+      { ...ready, id: 'a', draft: draft('IN_REVIEW') },
+      { ...ready, id: 'b', draft: draft('APPROVED') },
+      { ...ready, id: 'c' },
+    ]);
+    fixture.detectChanges();
+
+    const badges = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-badge'),
+    ].map(badge => badge.textContent?.trim());
+    expect(badges).toEqual(['En revisión', 'Aprobado', 'Listo para revisar']);
   });
 });

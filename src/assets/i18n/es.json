@@ -8783,7 +8783,8 @@
         "gapOptions": "Tiene que tener entre {{ min }} y {{ max }} opciones completas.",
         "expectedValue": "El valor esperado tiene que ser un número.",
         "tolerance": "El margen tiene que ser un número mayor o igual a 0.",
-        "points": "Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales."
+        "points": "Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales.",
+        "correctOptions": "Marcá exactamente {{ count }} opciones correctas."
       },
       "conflicts": {
         "requestNotReady": "El pedido todavía no está listo para revisar.",
@@ -8862,6 +8863,8 @@
         "reviewed": "Pregunta {{ position }}: {{ status }}.",
         "saved": "Pregunta {{ position }} guardada.",
         "regenerated": "Pregunta {{ position }} regenerada.",
+        "regeneratedCountOne": "Se regeneró {{ count }} pregunta.",
+        "regeneratedCount": "Se regeneraron {{ count }} preguntas.",
         "approvedCountOne": "Se aprobó {{ count }} pregunta.",
         "discardedCountOne": "Se descartó {{ count }} pregunta.",
         "restoredCountOne": "{{ count }} pregunta volvió a pendiente.",
@@ -8882,6 +8885,18 @@
       "countDiscarded": "{{ count }} descartadas",
       "importButton": "Añadir {{ count }} preguntas al banco",
       "confirm": {
+        "regeneratePending": {
+          "titleOne": "¿Regenerar {{ count }} pregunta pendiente?",
+          "title": "¿Regenerar {{ count }} preguntas pendientes?",
+          "message": "Cada una se reemplaza por otra nueva y usa uno de sus intentos. Las aprobadas, las descartadas y las que ya no tienen intentos no se incluyen.",
+          "confirm": "Regenerar"
+        },
+        "regenerateSelected": {
+          "titleOne": "¿Regenerar {{ count }} pregunta?",
+          "title": "¿Regenerar {{ count }} preguntas?",
+          "message": "Cada una se reemplaza por otra nueva y usa uno de sus intentos. Las aprobadas y las que ya no tienen intentos no se incluyen.",
+          "confirm": "Regenerar"
+        },
         "cancel": "Cancelar",
         "approvePending": {
           "titleOne": "¿Aprobar {{ count }} pregunta pendiente?",
@@ -8930,6 +8945,10 @@
       "selectedCount": "{{ count }} seleccionadas",
       "approveSelected": "Aprobar seleccionadas ({{ count }})",
       "discardSelected": "Descartar seleccionadas ({{ count }})",
+      "regenerateSelected": "Regenerar seleccionadas ({{ count }})",
+      "regeneratePending": "Regenerar pendientes ({{ count }})",
+      "regenerateFailedCountOne": "No se pudo regenerar {{ count }} pregunta.",
+      "regenerateFailedCount": "No se pudieron regenerar {{ count }} preguntas.",
       "restoreSelected": "Volver a pendiente ({{ count }})",
       "toEnd": "Ir al final",
       "backToTop": "Volver arriba",
@@ -8995,9 +9014,7 @@
         "questionCount": "Pedí entre {{ min }} y {{ max }} preguntas en total.",
         "focus": "El tema de foco admite hasta {{ max }} caracteres.",
         "instructions": "Las indicaciones admiten hasta {{ max }} caracteres.",
-        "typeCount": "La cantidad de cada tipo tiene que ser un número entero, 0 o más.",
-        "difficultyWhole": "La cantidad de cada dificultad tiene que ser un número entero, 0 o más.",
-        "difficultyCount": "Repartí las {{ total }} preguntas entre las dificultades: ahora suman {{ assigned }}."
+        "typeCount": "La cantidad de cada tipo tiene que ser un número entero, 0 o más."
       },
       "failure": {
         "adjust": "Usá \"Ajustar el pedido\" para corregirlo.",
@@ -9095,7 +9112,9 @@
         "PENDING": "En cola",
         "GENERATING": "Generando",
         "READY": "Listo para revisar",
-        "FAILED": "Falló"
+        "FAILED": "Falló",
+        "IN_REVIEW": "En revisión",
+        "APPROVED": "Aprobado"
       },
       "list": {
         "label": "Tus pedidos de generación",
@@ -9112,7 +9131,6 @@
       "form": {
         "material": "Material",
         "totalOne": "Total: {{ count }} pregunta",
-        "assignedOne": "Repartiste {{ count }} de {{ total }} pregunta.",
         "typeSplitHint": "Podés pedir hasta {{ max }} preguntas por solicitud.",
         "difficultyTotal": "Total por dificultad",
         "topicAndInstructions": "Tema e indicaciones",
@@ -9142,7 +9160,6 @@
         "addType": "Agregar tipo",
         "removeType": "Quitar {{ type }}",
         "typesEmpty": "Todavía no elegiste tipos de pregunta. Agregá al menos uno.",
-        "assigned": "Repartiste {{ count }} de {{ total }} preguntas.",
         "spreadEvenly": "Repartir en partes iguales",
         "documentsBadge": "{{ count }} documentos",
         "documentsBadgeOne": "{{ count }} documento",
@@ -9183,7 +9200,33 @@
         "CLOZE": "Completar un texto con varios espacios."
       },
       "dismiss": "Cerrar el aviso",
-      "materialLoadFailed": "No se pudo cargar el material del curso. Volvé a consultar la lista para continuar."
+      "materialLoadFailed": "No se pudo cargar el material del curso. Volvé a consultar la lista para continuar.",
+      "mode": {
+        "label": "Dificultad de {{ type }}",
+        "edit": "Editar",
+        "RANDOM": "Aleatorio",
+        "EASY": "Fácil",
+        "HARD": "Difícil",
+        "CUSTOM": "Personalizado"
+      },
+      "custom": {
+        "back": "Volver al pedido",
+        "title": "Personalizado · {{ type }}",
+        "hint": "Definí la cantidad de preguntas por dificultad. El generador las elabora según esos valores.",
+        "hintChoice": "Definí la cantidad de preguntas por dificultad y la configuración de cada una.",
+        "byDifficulty": "Cantidad por dificultad",
+        "assigned": "{{ count }} de {{ total }}",
+        "sumHint": "La suma debe coincidir con la cantidad de preguntas de {{ type }} de la solicitud ({{ count }}).",
+        "eachQuestion": "Cada pregunta",
+        "questions": "{{ count }}",
+        "eachQuestionHint": "La dificultad de cada pregunta se establece en el paso 1. Acá solo se definen las opciones y las respuestas correctas.",
+        "questionColumn": "Pregunta",
+        "difficultyColumn": "Dificultad",
+        "options": "Opciones",
+        "correct": "Respuestas correctas",
+        "choicesError": "Cada pregunta lleva de {{ min }} a {{ max }} opciones, al menos una correcta y al menos una incorrecta.",
+        "done": "Listo"
+      }
     },
     "draftQuestion": {
       "generationError": "No se pudo generar esta pregunta",
@@ -9274,7 +9317,8 @@
       "pairTitle": "Par {{ number }}",
       "sourcePage": "· pág. {{ page }}",
       "select": "Seleccionar la pregunta {{ number }}",
-      "moreActions": "Más acciones de la pregunta {{ number }}"
+      "moreActions": "Más acciones de la pregunta {{ number }}",
+      "correctOptions": "Marcá las {{ count }} opciones correctas"
     }
   },
   "languageCatalog": {

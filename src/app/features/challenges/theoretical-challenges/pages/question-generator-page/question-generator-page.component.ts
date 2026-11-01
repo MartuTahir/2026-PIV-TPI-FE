@@ -45,6 +45,7 @@ import {
   AdjustmentReason,
   AdjustmentRemovals,
   DEFAULT_GENERATION_FORM,
+  withDrawnPlans,
   GenerationFormErrors,
   GenerationFormValue,
   GeneratorErrorView,
@@ -530,7 +531,7 @@ export class QuestionGeneratorPageComponent {
   protected readonly form = linkedSignal<string | undefined, GenerationFormValue>({
     source: this.cohortId,
     computation: (_cohort, previous) => ({
-      ...(previous?.value ?? DEFAULT_GENERATION_FORM),
+      ...(previous?.value ?? withDrawnPlans(DEFAULT_GENERATION_FORM)),
       documents: [],
     }),
   });
