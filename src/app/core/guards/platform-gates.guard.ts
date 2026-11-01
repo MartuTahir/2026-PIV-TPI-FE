@@ -29,16 +29,22 @@ const PLATFORM_AUTH_PATHS: ReadonlySet<string> = new Set([
  * `/me/capabilities`, which the backend refuses while the terms are owed, and would otherwise send
  * the person to access-denied before any `canActivate` could send them to the terms.
  *
- * PASSWORD comes before TERMS, as in `gatesGuard` and the backend: an account that owes both is
- * sent to the password change first. Only those two gates are applied here; the rest is left to
- * the backend.
+ * PASSWORD comes before TERMS, as in `gatesGuard` and the backend, and each is checked on its own: an
+ * account that owes only the password change would otherwise reach the capability matchers, fail
+ * closed on the refused snapshot and land on access-denied, which cannot send it back. An account
+ * that owes both is sent to the password change first. Only those two gates are applied here; the
+ * rest is left to the backend.
  */
-export const platformTermsGuard: CanMatchFn = (_route, segments) => {
+export const platformGatesGuard: CanMatchFn = (_route, segments) => {
   const tokenStore = inject(TokenStoreService);
-  if (!tokenStore.termsReacceptanceRequired()) return true;
   const first = segments[0]?.path;
   if (first !== undefined && PLATFORM_AUTH_PATHS.has(first)) return true;
-  const gate = tokenStore.mustChangePassword() ? 'change-password' : 'accept-terms';
+  const gate = tokenStore.mustChangePassword()
+    ? 'change-password'
+    : tokenStore.termsReacceptanceRequired()
+      ? 'accept-terms'
+      : null;
+  if (gate === null) return true;
   announceGate(`/${gate}`, inject(ToastService), inject(I18nPort, { optional: true }));
   return inject(Router).createUrlTree(['/platform', gate]);
 };

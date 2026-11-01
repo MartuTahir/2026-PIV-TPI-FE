@@ -8,6 +8,7 @@ function setup(
   claims: Record<string, unknown> | null,
   onboardingPending: boolean,
   termsOwed = false,
+  passwordDue = false,
 ): void {
   TestBed.configureTestingModule({
     providers: [
@@ -18,6 +19,7 @@ function setup(
           claims: (): Record<string, unknown> | null => claims,
           onboardingPending: (): boolean => onboardingPending,
           termsReacceptanceRequired: (): boolean => termsOwed,
+          mustChangePassword: (): boolean => passwordDue,
         },
       },
     ],
@@ -95,6 +97,36 @@ describe('onboardingGuard', () => {
     setup(null, true, true);
 
     expect(run('/onboarding')).toBe(true);
+  });
+
+  it('asks for the password change before the terms when the account owes both', () => {
+    setup({ onb: true }, true, true, true);
+
+    expect(String(run('/onboarding'))).toBe('/change-password');
+  });
+
+  it('keeps the password change inside the organization namespace', () => {
+    setup({ onb: true }, true, true, true);
+
+    expect(String(run('/o/tup/onboarding'))).toBe('/o/tup/change-password');
+  });
+
+  it('goes on to the terms once the password is changed', () => {
+    setup({ onb: true }, true, true, false);
+
+    expect(String(run('/o/tup/onboarding'))).toBe('/o/tup/accept-terms');
+  });
+
+  it('reaches the onboarding once the password and the terms are done', () => {
+    setup({ onb: true }, true, false, false);
+
+    expect(run('/o/tup/onboarding')).toBe(true);
+  });
+
+  it('keeps the OAuth callback reachable with the gates pending', () => {
+    setup({ onb: true }, true, true, true);
+
+    expect(run('/onboarding/github/callback?code=c&state=s')).toBe(true);
   });
 
   it('exempts the OAuth callback so a profile re-link can finish', () => {

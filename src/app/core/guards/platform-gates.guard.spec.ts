@@ -4,7 +4,7 @@ import { UrlSegment, UrlTree, provideRouter } from '@angular/router';
 
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
-import { platformTermsGuard } from './platform-terms.guard';
+import { platformGatesGuard } from './platform-gates.guard';
 
 function run(gates: { terms: boolean; password?: boolean }, path = 'dashboard'): unknown {
   TestBed.configureTestingModule({
@@ -21,14 +21,14 @@ function run(gates: { terms: boolean; password?: boolean }, path = 'dashboard'):
     ],
   });
   return TestBed.runInInjectionContext(() =>
-    platformTermsGuard({}, [new UrlSegment(path, {})], {} as never),
+    platformGatesGuard({}, [new UrlSegment(path, {})], {} as never),
   );
 }
 
-describe('platformTermsGuard', () => {
+describe('platformGatesGuard', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('lets an account with no terms owed into the console', () => {
+  it('lets an account with no gate pending into the console', () => {
     expect(run({ terms: false })).toBe(true);
   });
 
@@ -37,6 +37,10 @@ describe('platformTermsGuard', () => {
 
     expect(result).toBeInstanceOf(UrlTree);
     expect(String(result)).toBe('/platform/accept-terms');
+  });
+
+  it('asks for the password change when only that gate is pending', () => {
+    expect(String(run({ terms: false, password: true }))).toBe('/platform/change-password');
   });
 
   it('asks for the password change first when the account owes both', () => {

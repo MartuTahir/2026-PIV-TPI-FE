@@ -65,7 +65,7 @@ describe('platform feature routes', () => {
   });
 });
 
-describe('platform console with the terms owed', () => {
+describe('platform console with a gate pending', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   function setup(gates: { password: boolean; terms: boolean }): Router {
@@ -123,6 +123,22 @@ describe('platform console with the terms owed', () => {
 
     await router.navigateByUrl('/platform/accept-terms');
     expect(router.url).toBe('/platform/accept-terms');
+  });
+
+  it('asks for the password change even when the terms are accepted and the capabilities fail', async () => {
+    const router = setup({ password: true, terms: false });
+
+    await router.navigateByUrl('/platform');
+
+    expect(router.url).toBe('/platform/change-password');
+  });
+
+  it('evaluates the capabilities normally once no gate is pending', async () => {
+    const router = setup({ password: false, terms: false });
+
+    await router.navigateByUrl('/platform');
+
+    expect(router.url).toBe('/platform/access-denied?returnUrl=%2Fplatform');
   });
 
   it('asks for the password change before the terms when the account owes both', async () => {
