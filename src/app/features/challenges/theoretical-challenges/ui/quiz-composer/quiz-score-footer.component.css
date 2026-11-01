@@ -118,29 +118,6 @@
   align-items: center;
 }
 
-.help-dot {
-  display: grid;
-  place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
-  padding: 0;
-  border: 1px solid var(--tpi-border);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--tpi-text-secondary);
-  cursor: help;
-  font: inherit;
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  line-height: 1;
-}
-
-.help-dot:hover,
-.help-dot:focus-visible {
-  border-color: var(--tpi-primary);
-  color: var(--tpi-text);
-}
-
 .help-dot:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;

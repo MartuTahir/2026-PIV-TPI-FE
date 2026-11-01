@@ -16,7 +16,6 @@ import {
   GenericSegmented,
   GenericSelectOption,
   GenericSwitch,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
@@ -52,7 +51,6 @@ export function scoreTone(
     GenericProgress,
     GenericSegmented,
     GenericSwitch,
-    GenericTooltip,
     TPipe,
     HelpHintComponent,
   ],
@@ -74,7 +72,6 @@ export class QuizScoreFooterComponent {
   readonly canSplit = input(false);
   readonly navigationOptions = input.required<GenericSelectOption[]>();
   readonly navigation = input.required<string>();
-  readonly navigationHint = input('');
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');

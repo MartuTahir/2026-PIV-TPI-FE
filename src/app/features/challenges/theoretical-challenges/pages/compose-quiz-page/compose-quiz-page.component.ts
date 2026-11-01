@@ -774,16 +774,6 @@ export class ComposeQuizPageComponent {
     ];
   });
 
-  /** What the navigation mode picked does, shown under its selector (HU74). */
-  readonly navigationHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.navigation() === 'FREE'
-        ? 'myQuiz.mode.navigationFreeHint'
-        : 'myQuiz.mode.navigationForwardHint',
-    );
-  });
-
   /** What the random order does, under its switch (HU100). */
   readonly randomOrderHint = computed(() => {
     this.i18n.lang();
