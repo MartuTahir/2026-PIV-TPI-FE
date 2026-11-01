@@ -35,6 +35,7 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
+import { organizationBrandName } from '../../../../../../core/organization/organization.models';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
@@ -246,6 +247,16 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly settingsValues = computed(
     () => this.systemSettings()?.settings() ?? DEFAULT_SYSTEM_SETTINGS,
   );
+
+  /** What the platform shows today as its name and logo; the form previews them as the default. */
+  protected readonly currentBrandName = computed(() =>
+    organizationBrandName(this.organizationContext.organization()),
+  );
+  protected readonly currentLogoUrl = computed(() => {
+    const logo = this.organizationContext.organization()?.logoUrl?.trim();
+    if (!logo) return null;
+    return logo;
+  });
 
   /** Parameter creation drawer controls */
   protected readonly isReadOnly = computed(() => !this.canManageSystemSettings());
