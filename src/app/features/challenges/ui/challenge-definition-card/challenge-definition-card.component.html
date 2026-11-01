@@ -125,6 +125,21 @@
             <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
           </generic-callout>
         }
+        @if (!selection.singleTechnology() && selection.stackOptions().length) {
+          <app-web-stack-selector
+            [stacks]="selection.stackOptions()"
+            [value]="selection.chosenStackId()"
+            [disabled]="disabled() || readOnly()"
+            (chosen)="selection.chooseStack($event)"
+          />
+        }
+        @if (offersStacks()) {
+          <app-web-stack-catalog-notice
+            [state]="selection.stacksState()"
+            [count]="selection.stackOptions().length"
+            (retry)="selection.retryStacks()"
+          />
+        }
         <app-language-catalog-notice
           [state]="languageCatalog.state()"
           [availableCount]="availableCount()"
