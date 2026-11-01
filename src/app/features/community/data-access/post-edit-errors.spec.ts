@@ -19,6 +19,10 @@ describe('postEditErrorKey', () => {
       'community.thread.edit.errors.validationFailed',
     ],
     [failure(409, 'https://x/errors/community-read-only'), 'community.thread.errors.readOnly'],
+    [
+      failure(409, 'https://x/errors/edit-window-expired'),
+      'community.thread.errors.editWindowExpired',
+    ],
     [failure(409), 'community.thread.errors.locked'],
     [failure(409, 'https://x/errors/conflict'), 'community.thread.errors.locked'],
     [failure(403), 'community.thread.errors.accessDenied'],

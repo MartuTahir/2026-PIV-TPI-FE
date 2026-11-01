@@ -15,6 +15,16 @@ import {
   resolveEditError,
 } from './thread-moderation';
 
+describe('resolveEditError with an expired edit window', () => {
+  it('says the deadline passed instead of calling the post locked', () => {
+    const i18n = { t: (key: string) => key } as unknown as I18nPort;
+
+    expect(resolveEditError(makeApiError(409, 'edit-window-expired'), i18n)).toBe(
+      'community.thread.errors.editWindowExpired',
+    );
+  });
+});
+
 function makeApiError(status: number, slug: string): ApiError {
   const problem: ProblemDetails = {
     type: `https://tpi.utn.frc/errors/${slug}`,

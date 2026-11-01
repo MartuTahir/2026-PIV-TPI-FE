@@ -35,6 +35,9 @@ export function resolveEditError(error: unknown, i18n: I18nPort): string {
     if (slug === 'community-read-only') {
       return i18n.t('community.thread.errors.readOnly');
     }
+    if (slug === 'edit-window-expired') {
+      return i18n.t('community.thread.errors.editWindowExpired');
+    }
     if (slug === 'conflict' || error.problem.status === 409) {
       return i18n.t('community.thread.errors.locked');
     }
