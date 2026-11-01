@@ -27906,7 +27906,6 @@
       "saved": "Saved",
       "save": "Save",
       "review": "Review",
-      "toEnd": "Go to the end",
       "toTop": "Back to top",
       "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
       "profileResetLimits": "You changed the profile to {{ profile }}: the limits are now {{ timeout }} s and {{ memory }} MB.",

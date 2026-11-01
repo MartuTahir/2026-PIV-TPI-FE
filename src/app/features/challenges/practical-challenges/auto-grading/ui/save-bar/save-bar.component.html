@@ -48,16 +48,14 @@
   </generic-button>
 </div>
 
-@if (showToTop() || showToEnd()) {
+@if (showToTop()) {
   <generic-button
     id="to-top"
     class="to-top-btn"
     variant="secondary"
-    (click)="showToTop() ? toTop.emit() : toEnd.emit()"
-    [attr.aria-label]="
-      (showToTop() ? 'autoGrading.saveBar.toTop' : 'autoGrading.saveBar.toEnd') | t
-    "
+    (click)="toTop.emit()"
+    [attr.aria-label]="'autoGrading.saveBar.toTop' | t"
   >
-    <generic-icon [name]="showToTop() ? 'arrow-up' : 'arrow-down'" [size]="16" aria-hidden="true" />
+    <generic-icon name="arrow-up" [size]="16" aria-hidden="true" />
   </generic-button>
 }

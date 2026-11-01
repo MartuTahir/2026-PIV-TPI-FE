@@ -27,14 +27,11 @@ export class SaveBarComponent {
   readonly blockerKey = input<string | null>(null);
   readonly blockerText = input<string | null>(null);
   readonly showToTop = input(false);
-  /** At the start of a page that scrolls: the same button goes to its end. */
-  readonly showToEnd = input(false);
 
   readonly save = output<void>();
   readonly blockedSave = output<void>();
   readonly review = output<void>();
   readonly toTop = output<void>();
-  readonly toEnd = output<void>();
 
   readonly isSaving = computed(() => this.status() === 'saving');
   readonly isSaved = computed(() => this.status() === 'saved');
