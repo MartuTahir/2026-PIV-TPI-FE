@@ -7,6 +7,15 @@ import { IslandDockCardComponent } from './island-dock-card.component';
 
 const SECTION = { id: 'u2', title: 'Unidad 2', description: '', modules: [] } as unknown as Section;
 
+const tower = (id: string): Section['modules'][number] => ({
+  id,
+  title: id,
+  description: '',
+  order: 0,
+  iconKey: 'generic_book',
+  attachments: [],
+});
+
 describe('IslandDockCardComponent', () => {
   function mount(lockedMessage: string | null): HTMLElement {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
@@ -99,6 +108,40 @@ describe('IslandDockCardComponent', () => {
 
       expect(zone?.textContent).toContain(`Zona de ${LONG}`);
       expect(zone?.getAttribute('title')).toContain(`Zona de ${LONG}`);
+    });
+  });
+
+  describe('the stars', () => {
+    function stars(inputs: Record<string, unknown>): string | undefined {
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      const fixture = TestBed.createComponent(IslandDockCardComponent);
+      fixture.componentRef.setInput('section', {
+        ...SECTION,
+        modules: [tower('t1'), tower('t2')],
+      });
+      fixture.componentRef.setInput('emoji', '🌿');
+      fixture.componentRef.setInput('label', 'Entrar');
+      for (const [name, value] of Object.entries(inputs)) {
+        fixture.componentRef.setInput(name, value);
+      }
+      fixture.detectChanges();
+      const badges = (fixture.nativeElement as HTMLElement).querySelector('.island-badges');
+      return badges?.textContent?.replace(/\s+/g, ' ');
+    }
+
+    it('count the contents read and the challenges passed, out of both', () => {
+      // 3 contents (1 read) and 2 towers (1 passed): 2 of 5
+      expect(stars({ total: 3, visited: 1, passed: 1 })).toContain('2/5 estrellas');
+    });
+
+    it('are all earned only when everything is read and passed', () => {
+      expect(stars({ total: 3, visited: 3, passed: 2 })).toContain('5/5 estrellas');
+    });
+
+    it('are not shown to a teacher', () => {
+      expect(stars({ total: 3, visited: 1, passed: 1, showStars: false })).not.toContain(
+        'estrellas',
+      );
     });
   });
 

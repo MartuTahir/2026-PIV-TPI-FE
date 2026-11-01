@@ -94,7 +94,9 @@ import type { Section } from '../../domain/world-gen/world-types';
             }}
           }
         </span>
-        <span class="hover-stars">{{ visited() }}/{{ total() }}</span>
+        @if (showStars()) {
+          <span class="hover-stars">{{ starsDone() }}/{{ starsTotal() }}</span>
+        }
       </div>
 
       <div class="hover-cta">{{ 'islandCard.hoverCta' | t }}</div>
@@ -113,6 +115,14 @@ export class IslandHoverCardComponent {
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);
+  /** Towers (challenges) of the island the student has passed. */
+  readonly passed = input(0);
+  /** Stars are the student's progress: a teacher has none to show. */
+  readonly showStars = input(true);
+  /** Stars earned: contents read plus challenges passed. */
+  protected readonly starsDone = computed(() => this.visited() + this.passed());
+  /** Stars the island has: its contents plus its challenges. */
+  protected readonly starsTotal = computed(() => this.total() + this.towerCount());
   readonly x = input(0);
   readonly y = input(0);
   readonly above = input(true);

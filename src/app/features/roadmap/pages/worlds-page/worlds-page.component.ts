@@ -43,6 +43,7 @@ import {
   type UnlockTarget,
 } from '../../domain/unlock-celebration';
 import { VisitService } from '../../data-access/roadmap/visit.service';
+import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { zonesComplete, zonesOf } from '../../data-access/roadmap/roadmap.models';
 import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
@@ -247,7 +248,9 @@ function supportsWebgl(): boolean {
                   [emoji]="biomeEmoji(hu.biome)"
                   [complete]="complete(hu.id)"
                   [visited]="visitedOf(hu.id)"
+                  [passed]="passedOf(hu.id)"
                   [total]="attachmentsOf(hu.id)"
+                  [showStars]="showStars()"
                   [x]="hoverPosClamped().x"
                   [y]="hoverPosClamped().y"
                   [above]="!hoverPosClamped().flipY"
@@ -321,7 +324,9 @@ function supportsWebgl(): boolean {
             [emoji]="biomeEmoji(u.biome)"
             [complete]="complete(u.id)"
             [visited]="visitedOf(u.id)"
+            [passed]="passedOf(u.id)"
             [total]="attachmentsOf(u.id)"
+            [showStars]="showStars()"
             [label]="enterLabel(u.id)"
             [orderLabel]="routeOrderLabel(u.id)"
             [lockedMessage]="lockMessage(u.id)"
@@ -478,6 +483,7 @@ export class WorldsPageComponent implements OnDestroy {
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
   private readonly visits = inject(VisitService);
+  private readonly roles = inject(RoadmapRoleService);
   private readonly logger = inject(LoggerService);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
@@ -1227,6 +1233,23 @@ export class WorldsPageComponent implements OnDestroy {
     if (!a) return 0;
     const done = new Set([...this.visits.list(a.id), ...this.store.completedNodeIds()]);
     return this.attachmentIds(sectionId).filter(id => done.has(id)).length;
+  }
+
+  /** Towers of the section whose challenge the student passed (backend's plus this browser's). */
+  protected passedOf(sectionId: string): number {
+    const a = this.course();
+    if (!a) return 0;
+    const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
+    const towers =
+      this.section(sectionId)
+        ?.modules.map(m => m.id)
+        .filter(id => !isContentStretch(id)) ?? [];
+    return towers.filter(id => passed.has(id)).length;
+  }
+
+  /** The stars are the student's progress: a teacher does not see them on the cards. */
+  protected showStars(): boolean {
+    return this.roles.role() === 'STUDENT';
   }
 
   protected enterLabel(_sectionId: string): string {

@@ -64,9 +64,11 @@ import type { Section } from '../../domain/world-gen/world-types';
                 }}
               }
             </generic-badge>
-            <generic-badge tone="primary" size="sm">
-              {{ 'islandCard.stars' | t: { visited: visited(), total: total() } }}
-            </generic-badge>
+            @if (showStars()) {
+              <generic-badge tone="primary" size="sm">
+                {{ 'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() } }}
+              </generic-badge>
+            }
             <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
             @if (section().parentTitle; as unit) {
               @let zone = 'islandCard.zoneOf' | t: { name: unit };
@@ -124,6 +126,14 @@ export class IslandDockCardComponent {
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);
+  /** Towers (challenges) of the island the student has passed. */
+  readonly passed = input(0);
+  /** Stars are the student's progress: a teacher has none to show. */
+  readonly showStars = input(true);
+  /** Stars earned: contents read plus challenges passed. */
+  protected readonly starsDone = computed(() => this.visited() + this.passed());
+  /** Stars the island has: its contents plus its challenges. */
+  protected readonly starsTotal = computed(() => this.total() + this.towerCount());
   readonly label = input('');
   /** Place on the route, e.g. "Unit 3 of 5": the number the path shows over the island. */
   readonly orderLabel = input<string | null>(null);
