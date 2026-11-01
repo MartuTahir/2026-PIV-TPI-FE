@@ -13448,7 +13448,9 @@
       "editor": {
         "back": "Back to the templates",
         "title": "Rubric template",
-        "intro": "Write the criterion, weight and anchors of each dimension. Weights are whole numbers and must add up to exactly 100. Publishing does not change the rubrics courses already created.",
+        "intro": "There are five fixed criteria: choose each one to write what it looks at and its weight, and fill in its three levels. Weights are whole numbers and add up to exactly 100. Publishing does not change the rubrics courses already created.",
+        "levelsTitle": "Levels of the criterion",
+        "levelsIntro": "What the student does at each level and with what score. The score goes up from low to high; the example is optional.",
         "loadError": "We could not load the template",
         "readOnlyTitle": "This version is not editable",
         "readOnly": "It is published or was superseded. To change it, create a new version.",
@@ -32359,6 +32361,7 @@
       "behavior": "What the student does",
       "example": "Example",
       "required": "Required",
+      "optional": "Optional",
       "behaviorMissing": "Describe what the student does.",
       "exampleMissing": "This level needs an example.",
       "score": "Score",

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -12,12 +19,7 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PlanTotalComponent } from '../../../challenges/practical-challenges/ui/plan-total/plan-total.component';
-import {
-  Criterion,
-  criterionHasIssues,
-  isShortDescription,
-  WEIGHT_TOTAL,
-} from '../../data-access/authoring-criteria';
+import { Criterion, WEIGHT_TOTAL } from '../../data-access/authoring-criteria';
 import { AUTHORING_LIMITS } from '../../data-access/rubric-authoring.models';
 import { CALIBRATION_HELP } from '../../help-topics';
 
@@ -31,7 +33,8 @@ export interface CriterionEdit {
 /**
  * The criteria of the rubric, master and detail: the list with the total of the weights on the
  * left, the chosen criterion on the right. Undo goes back to the last change, never past the
- * starting point (blank or the template).
+ * starting point (blank or the template). With `fixed` (the admin's institutional template) the
+ * criteria cannot be added, removed nor renamed: only their description and weight change.
  */
 @Component({
   selector: 'app-criteria-editor',
@@ -59,6 +62,16 @@ export class CriteriaEditorComponent {
   /** Name of the undo button, already translated ("Deshacer: quitar «Claridad»"). */
   readonly undoTitle = input('');
   readonly disabled = input(false);
+  /** A fixed set of criteria: no add, remove, rename nor undo. */
+  readonly fixed = input(false, { transform: booleanAttribute });
+  /** Step of the exact weight field: 0.01 for the teacher, 1 for whole weights. */
+  readonly weightStep = input(0.01);
+  /** Shortest description accepted; 0 when the description is optional. */
+  readonly descriptionMin = input<number>(AUTHORING_LIMITS.descriptionMin);
+  /** Which criteria need a fix, when the host knows better than name and description. */
+  readonly flagged = input<readonly boolean[] | null>(null);
+  /** Error of the weight of the criterion on display, already translated. */
+  readonly weightError = input('');
 
   readonly selectCriterion = output<number>();
   readonly edit = output<CriterionEdit>();
@@ -77,9 +90,18 @@ export class CriteriaEditorComponent {
   protected readonly single = computed(
     () => this.criteria().length <= AUTHORING_LIMITS.minCriteria,
   );
-  protected readonly short = computed(() => isShortDescription(this.current()));
-  protected readonly hasIssues = criterionHasIssues;
+  protected readonly short = computed(() => this.isShort(this.current()));
   protected readonly maxWeight = WEIGHT_TOTAL;
+
+  /** @returns whether the criterion at `index` has something to fix */
+  protected hasIssues(item: Criterion, index: number): boolean {
+    const flagged = this.flagged();
+    return flagged ? !!flagged[index] : !item.name.trim() || this.isShort(item);
+  }
+
+  private isShort(item: Criterion): boolean {
+    return item.description.trim().length < this.descriptionMin();
+  }
 
   protected change(field: keyof Criterion, value: string | number): void {
     this.edit.emit({ index: this.index(), field, value });

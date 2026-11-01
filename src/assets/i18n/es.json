@@ -13448,7 +13448,9 @@
       "editor": {
         "back": "Volver a las plantillas",
         "title": "Plantilla de rúbrica",
-        "intro": "Escribí el criterio, el peso y las anclas de cada dimensión. Los pesos son enteros y tienen que sumar exactamente 100. Publicar no cambia las rúbricas que los cursos ya crearon.",
+        "intro": "Son cinco criterios fijos: elegí cada uno para escribir qué mira y su peso, y completá sus tres niveles. Los pesos son enteros y suman exactamente 100. Publicar no cambia las rúbricas que los cursos ya crearon.",
+        "levelsTitle": "Niveles del criterio",
+        "levelsIntro": "Qué hace el estudiante en cada nivel y con qué puntaje. El puntaje sube de bajo a alto; el ejemplo es opcional.",
         "loadError": "No pudimos cargar la plantilla",
         "readOnlyTitle": "Esta versión no se edita",
         "readOnly": "Ya está publicada o fue reemplazada. Para cambiarla, sacá una nueva versión.",
@@ -32359,6 +32361,7 @@
       "behavior": "Qué hace el alumno",
       "example": "Ejemplo",
       "required": "Obligatorio",
+      "optional": "Opcional",
       "behaviorMissing": "Falta describir qué hace el alumno.",
       "exampleMissing": "Falta el ejemplo de este nivel.",
       "score": "Puntaje",

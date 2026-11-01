@@ -214,6 +214,73 @@ describe('RubricTemplateEditorPageComponent', () => {
     expect(page.publishError()).toBe(false);
   });
 
+  it('shows the five fixed criteria in master and detail, with no add, remove nor rename', () => {
+    const host = render(template('DRAFT', [20, 20, 20, 20, 20]));
+
+    expect(host.querySelector('app-criteria-editor app-plan-total')).not.toBeNull();
+    expect(host.querySelectorAll('app-criteria-editor .list li')).toHaveLength(5);
+    expect(host.textContent).not.toContain('calibrationFlow.criteria.add');
+    expect(host.textContent).not.toContain('calibrationFlow.criteria.remove');
+    expect(host.textContent).not.toContain('calibrationFlow.criteria.undo');
+    expect(host.querySelectorAll('app-levels-editor app-score-bar')).toHaveLength(3);
+    expect(host.textContent).not.toMatch(/preset|golden set/i);
+  });
+
+  it('edits the criterion and the weight of the chosen dimension only', () => {
+    render(template('DRAFT', [20, 20, 20, 20, 20]));
+
+    page.select(1);
+    page.editCriterion({ index: 1, field: 'description', value: 'Explica qué hace' });
+    page.editCriterion({ index: 1, field: 'weight', value: 30 });
+    page.editCriterion({ index: 1, field: 'name', value: 'Otro nombre' });
+
+    expect(page.dimensions()[1]).toEqual(
+      expect.objectContaining({ key: 'CLARITY', criterion: 'Explica qué hace', weight: 30 }),
+    );
+    expect(page.dimensions()[1].label).toBeNull();
+    expect(page.balance().total).toBe(110);
+  });
+
+  it('adjusts the weights to 100 in proportion, whole numbers', () => {
+    render(template('DRAFT', [20, 20, 20, 20, 10]));
+
+    page.adjustWeights();
+
+    expect(page.dimensions().map(item => item.weight)).toEqual([23, 22, 22, 22, 11]);
+    expect(page.balance().valid).toBe(true);
+  });
+
+  it('changes the levels of the chosen dimension and goes through them in a loop', () => {
+    render(template('DRAFT', [20, 20, 20, 20, 20]));
+
+    page.move(-1);
+    expect(page.selected()).toBe(4);
+    page.changeLevel({ level: 2, patch: { score: 95 } });
+    page.changeLevel({ level: 0, patch: { behavior: 'casi nada', example: 'no prueba' } });
+
+    expect(page.dimensions()[4].anchors?.high?.reference_score).toBe(95);
+    expect(page.dimensions()[4].anchors?.low).toEqual({
+      behavior: 'casi nada',
+      reference_score: 30,
+      example: 'no prueba',
+    });
+    expect(page.levels().levels.map(level => level.score)).toEqual([30, 60, 95]);
+  });
+
+  it('shows the dimension of the first problem when publishing is refused', () => {
+    const loaded = template('DRAFT', [20, 20, 20, 20, 20]);
+    loaded.dimensions![3].anchors!.medium!.behavior = '';
+    render(loaded);
+
+    page.requestPublish();
+
+    expect(page.selected()).toBe(3);
+    expect(page.levelErrors()).toEqual({
+      'medium.behavior': 'courses.calibration.rubricEditor.errors.behavior',
+    });
+    expect(page.flagged()).toEqual([false, false, false, true, false]);
+  });
+
   it('a published version is read-only and changes by creating the next one', () => {
     const host = render(template('PUBLISHED', [20, 20, 20, 20, 20]));
 

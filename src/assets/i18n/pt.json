@@ -13448,7 +13448,9 @@
       "editor": {
         "back": "Voltar aos templates",
         "title": "Modelo de rubrica",
-        "intro": "Escreva os critérios, pesos e âncoras para cada dimensão. Os pesos são inteiros e devem somar exatamente 100. A publicação não altera as rubricas que os cursos já criaram.",
+        "intro": "São cinco critérios fixos: escolha cada um para escrever o que ele observa e seu peso, e complete seus três níveis. Os pesos são inteiros e somam exatamente 100. Publicar não muda as rubricas que os cursos já criaram.",
+        "levelsTitle": "Níveis do critério",
+        "levelsIntro": "O que o estudante faz em cada nível e com que pontuação. A pontuação sobe de baixo para alto; o exemplo é opcional.",
         "loadError": "Não conseguimos carregar o template",
         "readOnlyTitle": "Esta versão não é editável",
         "readOnly": "Já está publicada ou foi substituída. Para alterá-la, lance uma nova versão.",
@@ -32359,6 +32361,7 @@
       "behavior": "O que o aluno faz",
       "example": "Exemplo",
       "required": "Obrigatório",
+      "optional": "Opcional",
       "behaviorMissing": "Falta descrever o que o aluno faz.",
       "exampleMissing": "Falta o exemplo deste nível.",
       "score": "Pontuação",
