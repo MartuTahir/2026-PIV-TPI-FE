@@ -109,6 +109,7 @@ import {
 } from './walkway-terrain';
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
 import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
 import { readingSurface } from './scene-reading';
@@ -388,6 +389,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ParchmentPadComponent,
     ArcadeCoinRainComponent,
     ArcadeDeliverySignComponent,
+    ArcadePirateFrameComponent,
     ArcadeFinishSignComponent,
     ArcadeTerrainComponent,
     ArcadeBridgeComponent,

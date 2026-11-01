@@ -600,7 +600,7 @@
       (keydown.escape)="closeDialog()"
     >
       @if (art().key === 'PIRATE_ISLAND') {
-        <span class="pirate-frame-footer" aria-hidden="true"></span>
+        <app-arcade-pirate-frame />
       }
       <!-- The ribbon of the scene's sign says which question this is; the label above says it too. -->
       <h3 class="dialog-ribbon" aria-hidden="true">
@@ -711,6 +711,7 @@
       tabindex="-1"
       [class.art]="art().sign.art !== undefined"
       [phase]="phase"
+      [pirate]="art().key === 'PIRATE_ISLAND'"
       [pendingCount]="pendingCount()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
@@ -854,6 +855,7 @@
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
       [score]="correctCount()"
+      [pirate]="art().key === 'PIRATE_ISLAND'"
       [total]="signTotal()"
       [grade]="gradeLabel()"
       [reward]="reward()"

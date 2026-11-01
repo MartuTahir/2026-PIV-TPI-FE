@@ -793,84 +793,134 @@
   }
 }
 
-/* The header and footer keep their silhouette; only plain side rails repeat vertically. */
+/* Native-size modular artwork follows the content; only the reading body scrolls. */
 .scene[data-scene='PIRATE_ISLAND'] .question-dialog.art {
-  --pirate-width: min(64rem, 96cqw);
-
-  inset: 1rem auto auto 50%;
+  inset: 108px auto auto 50%;
   box-sizing: border-box;
-  width: var(--pirate-width);
+  width: min(64rem, 94cqw);
   height: auto;
   max-width: none;
-  max-height: calc(100cqh - 2rem);
-  padding: calc(var(--pirate-width) * 0.205) calc(var(--pirate-width) * 0.075)
-    calc(var(--pirate-width) * 0.1);
+  max-height: calc(100cqh - 172px);
+  padding: 56px 48px 48px;
   gap: 0.75rem;
   background: none;
   border: 0;
   border-image: none;
   transform: translateX(-50%);
   isolation: isolate;
+  overflow: visible;
 }
 
-.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  content: '';
-  background: var(--sign-art-board) center top / 100% auto no-repeat;
-  height: calc(var(--pirate-width) * 0.35);
-  bottom: auto;
-  image-rendering: pixelated;
-  pointer-events: none;
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art.wide {
+  width: min(76rem, 96cqw);
 }
 
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art::before,
 .scene[data-scene='PIRATE_ISLAND'] .question-dialog.art::after {
-  position: absolute;
-  inset: calc(var(--pirate-width) * 0.18) 0 calc(var(--pirate-width) * 0.08);
-  z-index: -2;
-  box-sizing: border-box;
-  content: '';
-  background: var(--sign-board);
-  background-clip: padding-box;
-  border: solid transparent;
-  border-width: 0 calc(var(--pirate-width) * 0.065);
-
-  /* This source interval contains the straight wooden rails, below the lanterns. */
-  border-image: var(--sign-art-board) 340 61 100 61 / 0 1 / 0 stretch round;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-
-.scene[data-scene='PIRATE_ISLAND'] .pirate-frame-footer {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: -1;
-  height: calc(var(--pirate-width) * 0.1);
-  background: var(--sign-art-board) center bottom / 100% auto no-repeat;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-
-.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .dialog-ribbon {
-  top: calc(var(--pirate-width) * 0.15);
-  display: grid;
-  place-items: center;
-  width: 40%;
-  height: auto;
-  padding: 0;
-  font-size: var(--fs-body);
-  line-height: 1.3;
-  color: var(--sign-ribbon-ink);
-  text-align: center;
-  text-shadow: none;
-  background: none;
-  border: 0;
-  border-image: none;
+  content: none;
 }
 
 .scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .dialog-portrait {
   width: clamp(2.75rem, 5cqw, 4rem);
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .dialog-ribbon {
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 5rem));
+  height: 72px;
+  min-height: 72px;
+  padding: 0 40px;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  white-space: normal;
+  color: var(--sign-ribbon-ink);
+  text-align: center;
+  text-shadow: none;
+  background:
+    url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_left.png')
+      left center / 54px 72px no-repeat,
+    url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_right.png')
+      right center / 54px 72px no-repeat;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+  isolation: isolate;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .dialog-ribbon::before {
+  position: absolute;
+  inset: 0 54px;
+  z-index: -1;
+  content: '';
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_center.png')
+    left center / 32px 72px repeat-x;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button {
+  box-sizing: border-box;
+  min-height: 44px;
+  height: auto;
+  padding: 0.5rem 0.25rem;
+  color: var(--sign-accent-ink);
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_center.png')
+    center / 24px 40px repeat-x;
+  background-clip: padding-box;
+  border: solid transparent;
+  border-width: 0 20px;
+  border-image: none;
+  border-radius: 0;
+  box-shadow: none;
+  position: relative;
+  image-rendering: pixelated;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button::before,
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button::after {
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 40px;
+  content: '';
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button::before {
+  left: -20px;
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_left.png')
+    no-repeat;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button::after {
+  right: -20px;
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_right.png')
+    no-repeat;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button.skip {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_center.png');
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button.skip::before {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_left.png');
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button.skip::after {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_right.png');
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button:where(:hover:not(:disabled)) {
+  filter: brightness(1.08);
+}
+
+.scene[data-scene='PIRATE_ISLAND']
+  .question-dialog.art
+  .pixel-button:where(:active:not(:disabled)) {
+  transform: translateY(1px);
 }
 
 .scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .world,

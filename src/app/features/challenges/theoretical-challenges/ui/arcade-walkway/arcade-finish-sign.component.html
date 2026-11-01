@@ -1,3 +1,6 @@
+@if (pirate()) {
+  <app-arcade-pirate-frame />
+}
 <h3 id="finish-sign-title" class="finish-title">
   {{ (awaitingReview() ? 'arcadeWalkway.finishReviewTitle' : 'arcadeWalkway.finishTitle') | t }}
 </h3>

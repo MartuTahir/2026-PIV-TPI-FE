@@ -1,3 +1,6 @@
+@if (pirate()) {
+  <app-arcade-pirate-frame />
+}
 <h3 id="delivery-sign-title" class="sign-title">{{ titleKey() | t }}</h3>
 @switch (phase()) {
   @case ('confirm') {
