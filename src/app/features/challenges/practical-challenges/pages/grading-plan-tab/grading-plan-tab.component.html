@@ -112,10 +112,10 @@
                 [label]="'rubricAuthoring.preset.label' | t"
                 [options]="presetOptions()"
                 [groups]="presetGroups()"
-                [value]="presetKey()"
+                [(value)]="presetChoice"
                 [disabled]="locked()"
                 [inline]="true"
-                (valueChange)="choosePreset($event)"
+                (valueChange)="requestPreset($event)"
               />
               <generic-button
                 variant="secondary"
@@ -357,4 +357,15 @@
       (cancelled)="cancelDeleteTemplate()"
     />
   }
+
+  <generic-confirm-modal
+    destructive
+    [open]="pendingPreset() !== null"
+    [title]="'rubricAuthoring.preset.replaceConfirm.title' | t"
+    [message]="'rubricAuthoring.preset.replaceConfirm.message' | t"
+    [confirmLabel]="'rubricAuthoring.preset.replaceConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmPreset()"
+    (cancelled)="cancelPreset()"
+  />
 </section>

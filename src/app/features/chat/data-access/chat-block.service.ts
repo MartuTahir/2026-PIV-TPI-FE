@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, finalize, map, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { ChatUserBlock } from './chat.models';
 
 const BLOCKS_API = '/notifications/chat/blocks';
@@ -53,20 +53,32 @@ export class ChatBlockService {
     return userId ? this.pendingState().has(userId) : false;
   }
 
-  /** Blocks a person (`POST /blocks/{userId}`). Blocking again is answered like the first time. */
+  /**
+   * Blocks a person (`POST /blocks/{userId}`). Blocking again is answered like the first time.
+   * The conversation reports a failure itself, so there is no global toast.
+   */
   block(userId: string): Observable<void> {
     this.setPending(userId, true);
-    return this.http.post<ChatUserBlock, Record<string, never>>(`${BLOCKS_API}/${userId}`, {}).pipe(
-      tap(() => this.remember(userId, true)),
-      map(() => undefined),
-      finalize(() => this.setPending(userId, false)),
-    );
+    return this.http
+      .post<ChatUserBlock, Record<string, never>>(
+        `${BLOCKS_API}/${userId}`,
+        {},
+        { context: skipErrorToast() },
+      )
+      .pipe(
+        tap(() => this.remember(userId, true)),
+        map(() => undefined),
+        finalize(() => this.setPending(userId, false)),
+      );
   }
 
-  /** Removes a block (`DELETE /blocks/{userId}`). Unblocking somebody not blocked changes nothing. */
+  /**
+   * Removes a block (`DELETE /blocks/{userId}`). Unblocking somebody not blocked changes nothing.
+   * The conversation reports a failure itself.
+   */
   unblock(userId: string): Observable<void> {
     this.setPending(userId, true);
-    return this.http.delete<void>(`${BLOCKS_API}/${userId}`).pipe(
+    return this.http.delete<void>(`${BLOCKS_API}/${userId}`, { context: skipErrorToast() }).pipe(
       tap(() => this.remember(userId, false)),
       finalize(() => this.setPending(userId, false)),
     );

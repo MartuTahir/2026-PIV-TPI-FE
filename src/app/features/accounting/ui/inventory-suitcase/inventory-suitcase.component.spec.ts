@@ -19,7 +19,7 @@ const BOOK: AccountingItem = {
 /** One practical row: the book in the first slot, the second free and chosen. */
 const ROWS: SuitcaseRow[] = [
   {
-    row: 'PRACTICAL_ONLY',
+    row: 'PRACTICAL',
     section: ITEM_SCOPE_SECTIONS[0],
     filled: true,
     cells: [
@@ -83,7 +83,7 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.querySelector('.pack-meta')?.lastElementChild?.classList).toContain('meta');
   });
 
-  it('says the professor decides how many equipped items a challenge can use', () => {
+  it('says the row decides the challenges and the professor sets the maximum', () => {
     Array.from(host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'))
       .find(
         button => button.getAttribute('aria-label') === 'Ayuda: ¿Qué ítems se usan en un desafío?',
@@ -91,7 +91,12 @@ describe('InventorySuitcaseComponent', () => {
       ?.click();
     fixture.detectChanges();
 
-    expect(document.body.textContent).toContain('el profesor decide el máximo por desafío.');
+    expect(document.body.textContent).toContain(
+      'La fila donde equipás un ítem decide en qué desafíos se usa',
+    );
+    expect(document.body.textContent).toContain(
+      'hasta el máximo que fije el profesor para el desafío.',
+    );
   });
 
   it('has as many slots per row as effects that can be equipped', () => {
@@ -111,7 +116,7 @@ describe('InventorySuitcaseComponent', () => {
 
     host.querySelector<HTMLElement>('.drop:nth-child(2) generic-item-slot')?.click();
 
-    expect(chosen).toEqual([{ row: 'PRACTICAL_ONLY', index: 1 }]);
+    expect(chosen).toEqual([{ row: 'PRACTICAL', index: 1 }]);
   });
 
   it('shows what it has to say under the slots', () => {

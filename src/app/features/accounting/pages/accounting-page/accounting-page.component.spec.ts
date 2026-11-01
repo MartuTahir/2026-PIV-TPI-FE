@@ -15,7 +15,9 @@ import type { AccountingHistoryQuery } from '../../data-access/accounting-http/a
 import type {
   BackendCoinsMovement,
   BackendEquipSelection,
+  BackendEquipSelectionItem,
   BackendHistoryPage,
+  BackendItemMovement,
   BackendLivesMovement,
   BackendRejectedItem,
 } from '../../data-access/accounting-http/backend-accounting.dto';
@@ -132,6 +134,7 @@ const xpPage = (
 
 type CoinsPage = BackendHistoryPage<BackendCoinsMovement>;
 type LivesPage = BackendHistoryPage<BackendLivesMovement>;
+type ItemMovementsPage = BackendHistoryPage<BackendItemMovement>;
 
 interface Options {
   coins?: CoinsPage;
@@ -165,6 +168,7 @@ interface FakeLogger {
 interface Asked {
   coins: () => AccountingHistoryQuery | undefined;
   lives: () => AccountingHistoryQuery | undefined;
+  items: () => AccountingHistoryQuery | undefined;
   /** The XP history takes no window: Roadmap cannot narrow it by date. */
   xp: () => XpHistoryQuery | undefined;
 }
@@ -178,7 +182,9 @@ interface Opened {
   coins: HttpResourceRef<CoinsPage | undefined>;
   lives: HttpResourceRef<LivesPage | undefined>;
   /** The equipment saves the page sent. */
-  equip: ReturnType<typeof vi.fn<(courseId: string, ids: string[]) => unknown>>;
+  equip: ReturnType<
+    typeof vi.fn<(courseId: string, items: BackendEquipSelectionItem[]) => unknown>
+  >;
   /** How many times a page asked for the course accounting: once per page instance. */
   accountingAsks: () => number;
   /** What the page logged. */
@@ -202,7 +208,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       accountingError: signal(failureOf(options.accounting)),
       noCourse: signal(false),
       reload: vi.fn<() => void>(),
-      applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
+      applyEquipped: vi.fn<(equipped: readonly BackendEquipSelectionItem[]) => void>(),
       reloadItems: vi.fn<() => void>(),
     };
     return accounting;
@@ -213,7 +219,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     options.xpState?.error ? undefined : xpPage(options.xp ?? [], options.xpTotal),
     options.xpState,
   );
-  const equip = vi.fn<(courseId: string, ids: string[]) => unknown>(
+  const equip = vi.fn<(courseId: string, items: BackendEquipSelectionItem[]) => unknown>(
     () => options.equipAnswer ?? of({ equipped: [], unequipped: [], rejected: [] }),
   );
   const logger: FakeLogger = { error: vi.fn<LogCall>(), warn: vi.fn<LogCall>() };
@@ -243,6 +249,12 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           ): HttpResourceRef<LivesPage | undefined> => {
             asked.lives = query;
             return lives;
+          },
+          myItemsMovementsResource: (
+            query: Asked['items'],
+          ): HttpResourceRef<ItemMovementsPage | undefined> => {
+            asked.items = query;
+            return stubResource(movementsPage<BackendItemMovement>([], 0));
           },
           replaceMyEquipment: equip,
         },
@@ -733,6 +745,24 @@ describe('AccountingPageComponent', () => {
       ).toBe('lives');
     });
 
+    it('reads the whole item ledger only on the inventory', async () => {
+      const { asked, harness } = await open('/accounting');
+      expect(asked.items()).toBeUndefined();
+
+      await harness.navigateByUrl('/accounting/inventory');
+
+      expect(asked.items()).toEqual({ courseId: first.courseId, size: 100 });
+    });
+
+    it('reads the item ledger of the picked period in the full list, not for the auctions', async () => {
+      const { asked, harness } = await open('/accounting/movements');
+      expect(asked.items()).toEqual(asked.coins());
+
+      await harness.navigateByUrl('/accounting/movements?scope=auctions');
+
+      expect(asked.items()).toBeUndefined();
+    });
+
     it('shows the full inventory at /accounting/inventory', async () => {
       const { host } = await open('/accounting/inventory');
 
@@ -740,18 +770,29 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-wallet-movements')).toBeNull();
     });
 
+    /** A selection of the backpack: each instance with its row. */
+    const SAVED: BackendEquipSelectionItem[] = [
+      { itemInstanceId: 'i-1', row: 'PRACTICAL' },
+      { itemInstanceId: 'i-2', row: 'EXERCISES_ONLY' },
+    ];
+
     it('saves the backpack and updates only the items, without reloading the course', async () => {
       const { harness, equip, accounting } = await open('/accounting/inventory', {
-        equipAnswer: of({ equipped: ['i-1', 'i-2'], unequipped: [], rejected: [] }),
+        equipAnswer: of({
+          equipped: ['i-1', 'i-2'],
+          items: SAVED,
+          unequipped: [],
+          rejected: [],
+        }),
       });
 
       harness.fixture.debugElement
         .query(By.css('app-economy-inventory'))
-        .triggerEventHandler('selectionChange', ['i-1', 'i-2']);
+        .triggerEventHandler('selectionChange', SAVED);
       harness.detectChanges();
 
-      expect(equip).toHaveBeenCalledWith(first.courseId, ['i-1', 'i-2']);
-      expect(accounting.applyEquipped).toHaveBeenCalledWith(['i-1', 'i-2']);
+      expect(equip).toHaveBeenCalledWith(first.courseId, SAVED);
+      expect(accounting.applyEquipped).toHaveBeenCalledWith(SAVED);
       expect(accounting.reload).not.toHaveBeenCalled();
       expect(harness.routeNativeElement?.querySelector('app-economy-inventory')).not.toBeNull();
     });
@@ -764,13 +805,17 @@ describe('AccountingPageComponent', () => {
       const rejected = await open('/accounting/inventory', {
         equipAnswer: of({
           equipped: [],
+          items: [],
           unequipped: [],
           rejected: rejectedItems,
         }),
       });
       rejected.harness.fixture.debugElement
         .query(By.css('app-economy-inventory'))
-        .triggerEventHandler('selectionChange', selectedIds);
+        .triggerEventHandler(
+          'selectionChange',
+          selectedIds.map(itemInstanceId => ({ itemInstanceId, row: 'PRACTICAL' })),
+        );
       rejected.harness.detectChanges();
 
       const alert = rejected.host.querySelector('[role="alert"]');
@@ -820,6 +865,20 @@ describe('AccountingPageComponent', () => {
         ],
         ['i-1'],
         'no son de tu cuenta',
+      );
+    });
+
+    it('says the row does not take the item when Accounting rejects it for its row', async () => {
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'ROW_NOT_ALLOWED',
+            code: 'ACCOUNTING_ITEM_ROW_NOT_ALLOWED',
+          },
+        ],
+        ['i-1'],
+        'esa fila no los acepta',
       );
     });
 

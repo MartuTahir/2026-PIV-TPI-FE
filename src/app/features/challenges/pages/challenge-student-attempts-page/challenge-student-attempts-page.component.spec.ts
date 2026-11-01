@@ -369,7 +369,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     cohortResponse$ = of({
       id: 'course-1',
       courseBaseName: '',
-      settings: { display_name: 'Progamacion III' },
+      settings: { displayName: 'Progamacion III' },
     });
     const namedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     namedFixture.detectChanges();

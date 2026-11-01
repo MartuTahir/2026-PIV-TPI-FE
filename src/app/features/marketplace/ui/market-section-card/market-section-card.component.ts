@@ -15,6 +15,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
+  ButtonVariant,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -142,7 +143,7 @@ const MIN_SCALE = 0.9;
               }
               <a
                 genericButton
-                variant="secondary"
+                [variant]="buttonVariant()"
                 size="sm"
                 class="section-link"
                 [routerLink]="route"
@@ -171,6 +172,8 @@ export class MarketSectionCardComponent {
   readonly link = input<readonly (string | number)[] | null>(null);
   /** Text of the link, e.g. "Ver metas". */
   readonly linkLabel = input('');
+  /** Visual variant of the section link button; secondary unless a section needs to stand out. */
+  readonly buttonVariant = input<ButtonVariant>('secondary');
   /** The section's standout item; without it the card shows its general description. */
   readonly featured = input<MarketFeaturedItem | null>(null);
   /** The section's data is still on its way: the card draws a skeleton instead of its text. */

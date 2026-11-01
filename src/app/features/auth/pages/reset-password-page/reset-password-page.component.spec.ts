@@ -55,6 +55,15 @@ describe('ResetPasswordPageComponent', () => {
     expect(host.querySelector('button[type="submit"]')).toBeNull();
   });
 
+  it('offers the language switch before signing in, next to the theme and appearance ones', () => {
+    const fixture = render('abc', () => of(undefined));
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(
+      host.querySelector('app-auth-prefs app-language-switcher generic-select'),
+    ).not.toBeNull();
+  });
+
   it('offers a new link once the backend says the link was used or expired', () => {
     const fixture = render('reset-token', () => throwError(() => invalidCode()));
     const component = fixture.componentInstance as unknown as {

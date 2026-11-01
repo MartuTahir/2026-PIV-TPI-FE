@@ -2,13 +2,14 @@ import type {
   BackendCoinsMovement,
   BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
+import type { ItemLedgerEntry } from './item-ledger';
 import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
 
 /**
  * Resource a wallet movement affects. The XP is not Accounting's: Roadmap owns it and this
  * feature only reads it, so the student has one history instead of three.
  */
-export type MovementResource = 'coins' | 'lives' | 'xp';
+export type MovementResource = 'coins' | 'lives' | 'xp' | 'items';
 
 /** Resource filter of the movements list; `all` shows every resource. */
 export type MovementResourceFilter = 'all' | MovementResource;
@@ -20,7 +21,7 @@ export type MovementResourceFilter = 'all' | MovementResource;
 export interface WalletMovement {
   id: string;
   resource: MovementResource;
-  /** Signed change: positive credits, negative debits. */
+  /** Signed change: positive credits, negative debits; 0 for an item movement of unknown type. */
   amount: number;
   /**
    * What the movement was, from its kind: "Compra en Mercado", "Desafío resuelto". It already says
@@ -35,10 +36,12 @@ export interface WalletMovement {
   reversed: boolean;
   /**
    * Order reference the ledger keeps for a purchase or a won auction; null for every other
-   * movement. The UUID Mercado sends as the `orderRef` of the order, so `matchPurchaseOrders`
+   * movement. The UUID Mercado sends as the `orderRef` of the order, so the detail
    * finds the item bought with it. Never shown.
    */
   orderId: string | null;
+  /** The item that moved; only in a movement of the `items` resource. */
+  item?: ItemLedgerEntry;
   occurredAt: Date;
 }
 
@@ -68,7 +71,9 @@ export function isMovementScope(value: string | null): value is MovementScope {
 
 /** True when `value` is a `MovementResourceFilter`. */
 export function isMovementResourceFilter(value: string | null): value is MovementResourceFilter {
-  return value === 'all' || value === 'coins' || value === 'lives' || value === 'xp';
+  return (
+    value === 'all' || value === 'coins' || value === 'lives' || value === 'xp' || value === 'items'
+  );
 }
 
 /** Movements of a scope, in the order given. */
@@ -175,7 +180,7 @@ export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'
  * Name of a movement whose type the front does not know yet. The types are a compile-time union
  * only: Accounting can start sending a new one before this list learns it.
  */
-export const UNKNOWN_KIND_KEYS: Readonly<Record<MovementResource, string>> = {
+export const UNKNOWN_KIND_KEYS: Readonly<Record<Exclude<MovementResource, 'items'>, string>> = {
   coins: 'accounting.movements.kinds.otherCoins',
   lives: 'accounting.movements.kinds.otherLives',
   xp: 'accounting.movements.kinds.otherXp',
@@ -410,10 +415,38 @@ export function toWalletMovements(
   return rows.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
 }
 
+/** Rows of the item ledger as movements of the full list: their title also names the item. */
+export function itemsToWalletMovements(
+  entries: readonly ItemLedgerEntry[],
+  translate: Translate,
+): WalletMovement[] {
+  return entries.map(entry => ({
+    id: `items-${entry.id}`,
+    resource: 'items' as const,
+    amount: entry.amount ?? 0,
+    title: translate('accounting.movements.withItem', {
+      kind: translate(entry.kindKey),
+      item: entry.itemName,
+    }),
+    auction: false,
+    reversal: false,
+    reversed: false,
+    orderId: null,
+    item: entry,
+    occurredAt: entry.occurredAt,
+  }));
+}
+
+/** Several lists of movements as one, newest first. */
+export function mergeMovements(...lists: (readonly WalletMovement[])[]): WalletMovement[] {
+  return lists.flat().sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+}
+
 /**
  * Applies the resource filter and a case/accent-insensitive title search. The title is the kind
- * of movement plus, for a challenge movement, the title of its challenge (read from Motor, see
- * `toWalletMovements`). The backend sends no item names, so those are not searched.
+ * of movement plus the title of its challenge (read from Motor, see `toWalletMovements`) or the
+ * name of its item (see `itemsToWalletMovements`). A purchase of coins does not know its item
+ * until it is opened, so that name is not searched.
  */
 export function filterMovements(
   movements: readonly WalletMovement[],
@@ -432,7 +465,8 @@ export function filterMovements(
  * Totals of the given movements. A coins reversal is not a new gain or spend: a refund (positive)
  * is netted against what was spent and a reversed credit (negative) against what was gained. The
  * reversed movement can fall outside the period, so neither side crosses zero. Lives and XP are
- * a single net number: a correction of a grade subtracts from the XP of the period.
+ * a single net number: a correction of a grade subtracts from the XP of the period. Item movements
+ * count none of them.
  */
 export function summarizeMovements(movements: readonly WalletMovement[]): MovementSummary {
   let gained = 0;
@@ -442,6 +476,9 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
   let livesNet = 0;
   let xpNet = 0;
   for (const movement of movements) {
+    if (movement.resource === 'items') {
+      continue;
+    }
     if (movement.resource === 'lives') {
       livesNet += movement.amount;
     } else if (movement.resource === 'xp') {
