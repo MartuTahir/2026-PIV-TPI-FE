@@ -7908,7 +7908,6 @@
           "review": "Revisar"
         },
         "pending": {
-          "prizes": "Aqui você vai escolher os prêmios do baú. Esta etapa ainda não está disponível.",
           "rarities": "Aqui você vai definir o peso de cada raridade. Esta etapa ainda não está disponível.",
           "review": "Aqui você vai revisar o baú antes de salvá-lo ou publicá-lo. Esta etapa ainda não está disponível."
         },
@@ -7934,6 +7933,33 @@
             "COHORT": "Por turma"
           }
         },
+        "prizes": {
+          "count": "{{ count }} de {{ max }} prêmios",
+          "full": "Você chegou ao máximo de {{ max }} prêmios. Remova um para adicionar outro.",
+          "filtersLabel": "Buscar e filtrar ofertas",
+          "searchLabel": "Buscar oferta",
+          "searchPlaceholder": "Buscar pelo nome",
+          "searchClear": "Limpar busca",
+          "typeLabel": "Tipo de oferta",
+          "typeAll": "Todas",
+          "types": {
+            "LIFE": "Vidas",
+            "SHIELD": "Escudos",
+            "BOOST_XP": "Boost de XP",
+            "BOOST_COINS": "Boost de moedas"
+          },
+          "gridLabel": "Ofertas do curso",
+          "noun": "ofertas",
+          "add": "Adicionar",
+          "remove": "Remover",
+          "addAria": "Adicionar {{ name }} aos prêmios",
+          "removeAria": "Remover {{ name }} dos prêmios",
+          "suggested": "Raridade sugerida: {{ rarity }}",
+          "blocked": "Não pode ser escolhida: {{ reason }}.",
+          "repeated": "Está {{ count }} vezes no baú.",
+          "keptCopy": "Está no baú com a cópia salva. Se você remover, não vai poder escolher de novo.",
+          "emptyTitle": "O curso não tem ofertas para dar como prêmio"
+        },
         "help": {
           "showProbabilities": {
             "title": "Mostrar probabilidades",
@@ -7952,7 +7978,10 @@
           "probabilitiesHidden": "Probabilidades ocultas",
           "prizesCountOne": "1 prêmio",
           "prizesCountMany": "{{ count }} prêmios",
-          "noPrizes": "Nenhum prêmio ainda"
+          "noPrizes": "Nenhum prêmio ainda",
+          "prizesTitle": "Prêmios do baú",
+          "removeAria": "Remover {{ name }} do baú",
+          "blockedPrize": "Precisa ser removido: {{ reason }}"
         },
         "errors": {
           "nameRequired": "O nome é obrigatório.",
@@ -7960,7 +7989,10 @@
           "descriptionTooLong": "A descrição não pode ter mais de 500 caracteres.",
           "priceRequired": "O preço é obrigatório.",
           "priceRange": "O preço deve ser um número inteiro entre 1 e 999.999 moedas.",
-          "limitMaxRequired": "Insira um número inteiro maior que zero."
+          "limitMaxRequired": "Insira um número inteiro maior que zero.",
+          "prizesRequired": "Escolha pelo menos um prêmio para o baú.",
+          "prizesTooMany": "Um baú pode ter até {{ max }} prêmios.",
+          "prizesBlocked": "Remova {{ names }}: boosts por tempo não podem ser prêmio."
         }
       }
     }

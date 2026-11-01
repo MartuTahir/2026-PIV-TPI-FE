@@ -7872,7 +7872,6 @@
           "review": "Revisar"
         },
         "pending": {
-          "prizes": "Acá vas a elegir los premios del cofre. Este paso todavía no está disponible.",
           "rarities": "Acá vas a definir el peso de cada rareza. Este paso todavía no está disponible.",
           "review": "Acá vas a revisar el cofre antes de guardarlo o publicarlo. Este paso todavía no está disponible."
         },
@@ -7898,6 +7897,33 @@
             "COHORT": "Por cursada"
           }
         },
+        "prizes": {
+          "count": "{{ count }} de {{ max }} premios",
+          "full": "Llegaste al máximo de {{ max }} premios. Quitá uno para agregar otro.",
+          "filtersLabel": "Buscar y filtrar ofertas",
+          "searchLabel": "Buscar oferta",
+          "searchPlaceholder": "Buscar por nombre",
+          "searchClear": "Borrar búsqueda",
+          "typeLabel": "Tipo de oferta",
+          "typeAll": "Todas",
+          "types": {
+            "LIFE": "Vidas",
+            "SHIELD": "Escudos",
+            "BOOST_XP": "Boost de XP",
+            "BOOST_COINS": "Boost de monedas"
+          },
+          "gridLabel": "Ofertas del curso",
+          "noun": "ofertas",
+          "add": "Agregar",
+          "remove": "Quitar",
+          "addAria": "Agregar {{ name }} a los premios",
+          "removeAria": "Quitar {{ name }} de los premios",
+          "suggested": "Rareza sugerida: {{ rarity }}",
+          "blocked": "No se puede elegir: {{ reason }}.",
+          "repeated": "Está {{ count }} veces en el cofre.",
+          "keptCopy": "Está en el cofre con su copia guardada. Si lo quitás, no lo vas a poder volver a elegir.",
+          "emptyTitle": "El curso no tiene ofertas para dar como premio"
+        },
         "help": {
           "showProbabilities": {
             "title": "Mostrar probabilidades",
@@ -7916,7 +7942,10 @@
           "probabilitiesHidden": "Probabilidades ocultas",
           "prizesCountOne": "1 premio",
           "prizesCountMany": "{{ count }} premios",
-          "noPrizes": "Sin premios todavía"
+          "noPrizes": "Sin premios todavía",
+          "prizesTitle": "Premios del cofre",
+          "removeAria": "Quitar {{ name }} del cofre",
+          "blockedPrize": "Hay que quitarlo: {{ reason }}"
         },
         "errors": {
           "nameRequired": "El nombre es obligatorio.",
@@ -7924,7 +7953,10 @@
           "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
           "priceRequired": "El precio es obligatorio.",
           "priceRange": "El precio debe ser un número entero entre 1 y 999.999 monedas.",
-          "limitMaxRequired": "Ingresá un número entero mayor que cero."
+          "limitMaxRequired": "Ingresá un número entero mayor que cero.",
+          "prizesRequired": "Elegí al menos un premio para el cofre.",
+          "prizesTooMany": "Un cofre puede tener hasta {{ max }} premios.",
+          "prizesBlocked": "Quitá {{ names }}: los boosts por tiempo no pueden ser premio."
         }
       }
     }
