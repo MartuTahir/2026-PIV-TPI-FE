@@ -1,4 +1,5 @@
 import type { I18nPort } from '../../../../core/i18n';
+import type { Biome } from '../roadmap/biomes';
 import { type BadgeCriterion, type BadgeType, isBuiltDescription } from './badges.models';
 
 /** What the texts of a badge are built from; a catalog badge and a student's badge both fit. */
@@ -18,6 +19,24 @@ export interface BadgeTextSource {
 export interface BadgeNodeRef {
   name: string;
   unit: string;
+  /** Biome of the unit, which the celebration of its badges is staged in. */
+  biome?: Biome;
+}
+
+/**
+ * The node a badge was earned with: the one the roadmap has now, or, when that node was deleted,
+ * the name it had when the badge was awarded, so an earned badge keeps saying what it was won with.
+ * @param badge the badge, with the node name the backend kept when it was awarded
+ * @param nodes every node of the course by its id
+ * @returns the node, or undefined when the badge is not tied to one
+ */
+export function nodeOfBadge(
+  badge: { nodeId?: string; nodeName?: string; unitName?: string },
+  nodes: ReadonlyMap<string, BadgeNodeRef>,
+): BadgeNodeRef | undefined {
+  const current = badge.nodeId ? nodes.get(badge.nodeId) : undefined;
+  if (current) return current;
+  return badge.nodeName ? { name: badge.nodeName, unit: badge.unitName ?? '' } : undefined;
 }
 
 /**

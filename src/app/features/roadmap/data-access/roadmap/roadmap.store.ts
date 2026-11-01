@@ -11,6 +11,7 @@ import {
   type Observable,
   type Subscription,
 } from 'rxjs';
+import { BadgeAwardAnnouncer } from '../badges/badge-award-announcer';
 import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
@@ -266,6 +267,7 @@ export class RoadmapStore {
     }
   >();
   private readonly port = inject(RoadmapDataPort);
+  private readonly badgeAwards = inject(BadgeAwardAnnouncer);
   private readonly i18n = inject(I18nPort);
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
@@ -531,6 +533,7 @@ export class RoadmapStore {
    */
   open(courseCohortId: string, roadmapId: string | null = null): void {
     this._hasOpened.set(true);
+    this.badgeAwards.setActiveCourse(courseCohortId);
     // Reopening the same course keeps previous data (stale-while-revalidate) to prevent blank flashes
     const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
     if (!sameCourse) {
@@ -1055,7 +1058,7 @@ export class RoadmapStore {
   addActivityAfterPrevious(
     sectionId: string,
     dto: NewActivity,
-    onOk: () => void = noop,
+    onOk: (created?: Activity) => void = noop,
     onError: () => void = noop,
   ): void {
     this.addActivityAt(sectionId, dto, '__end', onOk, onError);
@@ -1073,13 +1076,13 @@ export class RoadmapStore {
    * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»). The
    * node has no id until the backend answers, so the rule is saved right after the create, in the
    * same chain, instead of the default «requires the node before it». The node that follows is
-   * re-chained either way.
+   * re-chained either way. `onOk` receives the created node.
    */
   addActivityAt(
     sectionId: string,
     dto: NewActivity,
     position: string,
-    onOk: () => void = noop,
+    onOk: (created?: Activity) => void = noop,
     onError: () => void = noop,
     rule?: RuleGroup,
   ): void {
@@ -1195,7 +1198,7 @@ export class RoadmapStore {
               ),
             );
           }
-          return rules.length
+          const chain = rules.length
             ? forkJoin(rules).pipe(
                 map(() => true),
                 catchError((error: unknown) => {
@@ -1206,13 +1209,14 @@ export class RoadmapStore {
                 }),
               )
             : of(true);
+          return chain.pipe(map(chained => ({ chained, created })));
         }),
       )
       .subscribe({
-        next: chained => {
+        next: ({ chained, created }) => {
           this.reload();
           if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          onOk();
+          onOk(created);
         },
         error: err => {
           if (isContentLinkFailure(err)) {

@@ -118,7 +118,7 @@ export type GitLinkField =
 export type TrustedDevicesField =
   | { status: 'loading' }
   | { status: 'failed' }
-  | { status: 'ready'; value: string; error: string | null };
+  | { status: 'ready'; value: string; error: string | null; editable: boolean };
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {

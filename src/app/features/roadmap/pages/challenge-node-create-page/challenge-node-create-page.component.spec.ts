@@ -1,0 +1,1010 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DefaultUrlSerializer, Router, type UrlTree } from '@angular/router';
+
+import { Observable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { RegionalFormatService } from '../../../../core/format';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
+import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import {
+  provideFakeLanguageCatalog,
+  publishingOption,
+} from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
+import { JAVA_LANGUAGE } from '../../../challenges/practical-challenges/data-access/language-registry';
+import {
+  type FakeTechnologySelectionStore,
+  provideFakeTechnologySelection,
+} from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
+import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
+import {
+  CREATED_CHALLENGE_STATE_KEY,
+  type CreatedChallengeForNode,
+} from '../../../challenges/utils/challenge-authoring-context.util';
+import { dateTimeFieldValue } from '../../ui/entity-editor-dialog/editor-mappers';
+import type {
+  Challenge,
+  CreateChallengeRequest,
+} from '../../../challenges/types/challenge-response';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { SectionsService } from '../../../courses/data-access/sections.service';
+import { CatalogManageService } from '../../../marketplace/data-access/catalog-manage.service';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
+import type { Activity, NewActivity, RuleGroup } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
+
+const COHORT_ID = '865d70ba-e2e5-44d0-9f13-95e1bc70c65a';
+const SECTION_ID = 'bee7aff8-0a62-4b01-bea1-f29f7a188376';
+const UNIT_ID = 'unit-1';
+const RETURN_URL = `/courses/${COHORT_ID}/general`;
+/** Session key of the page draft for this course and unit. */
+const DRAFT_KEY = `challenge-node-create:${COHORT_ID}:${UNIT_ID}`;
+
+const CREATED: Challenge = {
+  id: 'challenge-1',
+  authorId: 'author-1',
+  type: 'THEORETICAL',
+  status: 'DRAFT',
+  incomplete: true,
+  currentVersion: 1,
+  title: 'Recursión',
+  description: '',
+  difficulty: 'MEDIUM',
+  mandatory: true,
+  retries: 2,
+  approvalThreshold: 60,
+  createdAt: '2026-10-27T00:00:00Z',
+};
+
+type AddActivity = (
+  sectionId: string,
+  dto: NewActivity,
+  onOk?: (created?: Activity) => void,
+  onError?: () => void,
+) => void;
+type AddActivityAt = (
+  sectionId: string,
+  dto: NewActivity,
+  position: string,
+  onOk?: (created?: Activity) => void,
+  onError?: () => void,
+  rule?: RuleGroup,
+) => void;
+
+class RoadmapStoreStub {
+  readonly roadmapStatus = signal<'ready' | 'loading'>('ready');
+  readonly sections = signal([{ id: UNIT_ID, name: 'Unidad 1', activities: [] }]);
+  readonly connections = signal([]);
+  readonly ensureOpen = vi.fn();
+  /** Whether the next node create fails. */
+  failNode = false;
+  readonly addActivityAfterPrevious = vi.fn<AddActivity>((_unit, _dto, onOk, onError) => {
+    if (this.failNode) onError?.();
+    else onOk?.({ id: 'node-1' } as Activity);
+  });
+  readonly addActivityAt = vi.fn<AddActivityAt>((_unit, _dto, _position, onOk) =>
+    onOk?.({ id: 'node-1' } as Activity),
+  );
+  /** Whether the next availability change fails. */
+  failHide = false;
+  readonly updateAvailability = vi.fn<
+    (nodeId: string, available: boolean, onOk?: () => void, onError?: () => void) => void
+  >((_node, _available, onOk, onError) => {
+    if (this.failHide) onError?.();
+    else onOk?.();
+  });
+  sectionById(id: string): unknown {
+    return this.sections().find(section => section.id === id);
+  }
+}
+
+const EMPTY_POOL: ChallengePoolCatalog = {
+  PRACTICAL: { status: 'ready', challenges: [] },
+  THEORETICAL: {
+    status: 'ready',
+    challenges: [
+      {
+        challengeId: 'existing-1',
+        type: 'THEORETICAL',
+        title: 'Listas enlazadas',
+        difficulty: 'BASIC',
+        authorId: 'author-1',
+      },
+    ],
+  },
+};
+
+describe('ChallengeNodeCreatePageComponent', () => {
+  let fixture: ComponentFixture<ChallengeNodeCreatePageComponent>;
+  let page: ChallengeNodeCreatePageComponent;
+  let store: RoadmapStoreStub;
+  let createChallenge: ReturnType<
+    typeof vi.fn<(payload: CreateChallengeRequest) => Observable<Challenge>>
+  >;
+  const navigate = vi.fn<Router['navigate']>();
+  const navigateByUrl = vi.fn<Router['navigateByUrl']>();
+  const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
+  const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
+  const urls = new DefaultUrlSerializer();
+  const success = vi.fn();
+  const poolEnable = vi.fn();
+
+  beforeEach(async () => {
+    store = new RoadmapStoreStub();
+    createChallenge = vi.fn(() => of(CREATED));
+    navigate.mockReset().mockResolvedValue(true);
+    poolEnable.mockReset();
+    navigateByUrl.mockReset().mockResolvedValue(true);
+    ensureFromMotor.mockClear();
+    provisioningStatus.mockClear();
+    success.mockReset();
+    sessionStorage.clear();
+
+    TestBed.overrideComponent(ChallengeNodeCreatePageComponent, {
+      set: {
+        template: '',
+        imports: [],
+        styleUrls: [],
+        styles: [],
+        providers: [provideFakeTechnologySelection()],
+      },
+    });
+    await TestBed.configureTestingModule({
+      imports: [ChallengeNodeCreatePageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        // Java, publishing the modality a practical challenge of the page is generated in.
+        provideFakeLanguageCatalog([JAVA_LANGUAGE], {
+          options: [
+            publishingOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name, [
+              'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+            ]),
+          ],
+        }),
+        provideFakeAuthoringParameters(),
+        provideSpanishI18n(),
+        { provide: RoadmapStore, useValue: store },
+        {
+          provide: ChallengePoolStore,
+          useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn(), enable: poolEnable },
+        },
+        { provide: ChallengesService, useValue: { createChallenge } },
+        { provide: ChallengeAuthoringService, useValue: { ensureFromMotor, provisioningStatus } },
+        {
+          provide: TeachingOptionsService,
+          useValue: {
+            enabled: signal(true),
+            loading: signal(false),
+            error: signal(undefined),
+            options: signal({
+              courses: [],
+              cohorts: [{ value: COHORT_ID, label: 'Programación', courseId: 'course-1' }],
+            }),
+            load: vi.fn(),
+          },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
+        {
+          provide: SectionsService,
+          useValue: {
+            getSectionById: (): unknown => ({
+              hasValue: (): boolean => false,
+              value: signal(undefined),
+            }),
+          },
+        },
+        {
+          provide: CatalogManageService,
+          useValue: {
+            catalogResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
+            templatesResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
+          },
+        },
+        { provide: ToastService, useValue: { success } },
+        {
+          provide: RegionalFormatService,
+          useValue: { dateTime: (value: string): string => value },
+        },
+        {
+          provide: Router,
+          useValue: {
+            navigate,
+            navigateByUrl,
+            url: `/courses/${COHORT_ID}/general/challenge/new?nodeUnitId=${UNIT_ID}`,
+            parseUrl: (url: string): UrlTree => urls.parse(url),
+            serializeUrl: (tree: UrlTree): string => urls.serialize(tree),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    fixture.componentRef.setInput('cohortId', COHORT_ID);
+    fixture.componentRef.setInput('sectionId', SECTION_ID);
+    fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    fixture.componentRef.setInput('returnUrl', RETURN_URL);
+    fixture.detectChanges();
+    page = fixture.componentInstance;
+  });
+
+  /** Lets the mocked navigation promises settle; the page's flow is otherwise synchronous. */
+  async function settle(): Promise<void> {
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({}));
+  });
+
+  /** Fills the challenge step with a valid theoretical challenge. */
+  function fillTheoretical(): void {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+  }
+
+  /** Walks every step forward up to the review. */
+  function reachReview(): void {
+    for (let step = 0; step < 4 && page.step() !== 'review'; step++) page.next();
+    expect(page.step()).toBe('review');
+  }
+
+  it('keeps the teacher on the first step until the challenge has a title', () => {
+    page.next();
+
+    expect(page.step()).toBe('challenge');
+    expect(page.titleError()).not.toBe('');
+  });
+
+  /** Fills the challenge step with a practical challenge and walks to «Contenido». */
+  function reachPracticalContent(): void {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    for (let step = 0; step < 3; step++) page.next();
+    expect(page.step()).toBe('content');
+  }
+
+  it('asks the practical modality and technologies in «Contenido», not on the first step', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    (page.form.selection as unknown as FakeTechnologySelectionStore).state.set('loading');
+
+    page.next();
+
+    expect(page.step()).toBe('rules');
+  });
+
+  it('does not go on from «Contenido» with a practical challenge written now and not generated', () => {
+    reachPracticalContent();
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentError()).not.toBe('');
+
+    page.setContentTiming('later');
+    page.next();
+    expect(page.step()).toBe('review');
+  });
+
+  it('generates the practical challenge: saves it, prepares its workspace and opens its editor', async () => {
+    reachPracticalContent();
+    // The Motor answers with the practical challenge it created.
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+
+    page.generatePractical();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    const [commands, extras] = navigate.mock.calls[0] ?? [];
+    expect(commands).toEqual(['/challenges', 'practical', 'edit', CREATED.id]);
+    const query = extras?.queryParams as Record<string, string>;
+    expect(query['returnTo']).toBe('content');
+    expect(query['returnUrl']).toContain('resume=content');
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Parcial"');
+  });
+
+  it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
+    sessionStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        title: 'Parcial',
+        description: '',
+        descriptionMode: 'rich',
+        type: 'PRACTICAL',
+        difficulty: 'MEDIUM',
+        retries: '0',
+        approvalThreshold: '60',
+        settings: page.form.settings(),
+        practicalType: page.form.practicalType(),
+        aiEvaluator: false,
+        technologies: ['java'],
+        executionFunction: null,
+        iconKey: page.iconKey(),
+        hasWindow: false,
+        availableFrom: page.availableFrom(),
+        availableUntil: page.availableUntil(),
+        isMandatory: true,
+        publishVisible: true,
+        livesMode: 'STANDARD',
+        livesAmount: 1,
+        prerequisiteIds: [],
+        prerequisiteMode: 'AND',
+        lastItemEffects: [],
+        reached: 3,
+        progress: {
+          challenge: { ...CREATED, type: 'PRACTICAL' },
+          practicalReady: true,
+          nodeId: null,
+          nodeHidden: false,
+          contentSaved: false,
+        },
+      }),
+    );
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.step()).toBe('content');
+    expect(page.form.title()).toBe('Parcial');
+    expect(page.challengeLocked()).toBe(true);
+    expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
+  });
+
+  it('refuses a node name longer than the roadmap accepts', () => {
+    page.form.title.set('x'.repeat(81));
+    page.next();
+
+    expect(page.step()).toBe('challenge');
+    expect(page.nodeNameError()).not.toBe('');
+  });
+
+  it('skips the rules of an existing challenge: they are the Motor’s, already set', () => {
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+
+    page.next();
+
+    expect(page.step()).toBe('course');
+    expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(true);
+  });
+
+  it('creates the challenge, then its node hidden and linked, then goes back to the course', async () => {
+    fillTheoretical();
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(createChallenge.mock.calls[0][0]).toMatchObject({
+      title: 'Recursión',
+      type: 'THEORETICAL',
+      // One attempt unless the teacher picks retries; the XP of the difficulty, written flat.
+      retries: 0,
+      settings: { xp: 250, xpSemantics: 'FLAT' },
+    });
+    const [unitId, dto] = store.addActivityAfterPrevious.mock.calls[0];
+    expect(unitId).toBe(UNIT_ID);
+    expect(dto).toMatchObject({
+      name: 'Recursión',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      available: false,
+    });
+    // The node inherits the Motor's rules: nothing is overridden on it.
+    expect(dto.allowedRetries).toBeUndefined();
+    expect(dto.timeLimitMinutes).toBeUndefined();
+    expect(dto.allowedItemEffects).toBeUndefined();
+    // Without the dates switch on, the node is open from its creation: no window is sent.
+    expect(dto.availableFrom).toBeUndefined();
+    expect(dto.availableUntil).toBeUndefined();
+    // The roadmap creates nodes available whatever the body says: the page hides it right after.
+    expect(store.updateAvailability).toHaveBeenCalledWith(
+      'node-1',
+      false,
+      expect.any(Function),
+      expect.any(Function),
+    );
+    // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
+    // gets it back as the content editors hand it, to report it and keep its node hidden.
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+      state: {
+        [CREATED_CHALLENGE_STATE_KEY]: {
+          nodeUnitId: UNIT_ID,
+          challengeId: CREATED.id,
+          nodeId: 'node-1',
+          publishVisible: true,
+        },
+      },
+    });
+  });
+
+  it('retries only the node when it failed, never creating the challenge twice', async () => {
+    fillTheoretical();
+    reachReview();
+    store.failNode = true;
+
+    page.submit();
+    await settle();
+    expect(page.errorMessage()).not.toBe('');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    store.failNode = false;
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(2);
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the pool of existing challenges of the course', () => {
+    expect(poolEnable).toHaveBeenCalled();
+  });
+
+  it('sends a unit chosen as prerequisite as a SECTION leaf, and a challenge as a node', async () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+    fillTheoretical();
+    reachReview();
+    page.prerequisiteIds.set(['node-a', 'unit-b']);
+
+    page.submit();
+    await settle();
+
+    const rule = store.addActivityAt.mock.calls[0]?.[5];
+    expect(rule?.operands).toEqual([
+      { elementId: 'node-a' },
+      { elementId: 'unit-b', elementType: 'SECTION' },
+    ]);
+  });
+
+  it('saves the chosen prerequisites as the unlock rule of the new node', async () => {
+    fillTheoretical();
+    reachReview();
+    page.togglePrerequisite('node-a');
+    page.togglePrerequisite('node-b');
+    page.setPrerequisiteMode('OR');
+
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    const call = store.addActivityAt.mock.calls[0];
+    expect(call[2]).toBe('__end');
+    expect(call[5]?.op).toBe('OR');
+  });
+
+  it('adds an existing challenge to the course without creating one or opening its content', async () => {
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
+      challengeId: 'existing-1',
+      available: true,
+    });
+    expect(store.updateAvailability).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    expect(success).toHaveBeenCalled();
+  });
+
+  it('retries only hiding the node when that failed, never creating anything twice', async () => {
+    fillTheoretical();
+    reachReview();
+    store.failHide = true;
+
+    page.submit();
+    await settle();
+    expect(page.errorMessage()).not.toBe('');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    store.failHide = false;
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(store.updateAvailability).toHaveBeenCalledTimes(2);
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the engine refusal and creates no node when the challenge is refused', async () => {
+    createChallenge.mockReturnValue(throwError(() => new Error('refused')));
+    fillTheoretical();
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(page.errorMessage()).not.toBe('');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
+  it('offers none to three retries and the XP of each difficulty up to 1000', () => {
+    expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
+    expect(page.timeLimitMax).toBe(599);
+
+    page.form.difficulty.set('BASIC');
+    expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 1000 } });
+    page.form.difficulty.set('ADVANCED');
+    expect(page.rulesContext().baseXp).toBe(500);
+  });
+
+  it('turns store items off and on again, giving back the ones that were chosen', () => {
+    page.setItemEffects(['ABSORB_FAILURE']);
+    expect(page.form.settings().itemsAllowed).toBe(true);
+
+    page.setItemsAllowed('off');
+    expect(page.form.settings()).toMatchObject({ itemsAllowed: false, allowedItemEffects: [] });
+
+    page.setItemsAllowed('on');
+    expect(page.form.settings().itemsAllowed).toBe(true);
+    expect(page.itemEffects()).toEqual(['ABSORB_FAILURE']);
+  });
+
+  it('never allows items without any: none chosen blocks the rules, switching on again allows all', () => {
+    page.setItemEffects([]);
+    expect(page.itemsMissing()).toBe(true);
+    expect(page.rulesStepValid()).toBe(false);
+
+    page.setItemsAllowed('off');
+    expect(page.itemsMissing()).toBe(false);
+
+    page.setItemsAllowed('on');
+    expect(page.itemsMissing()).toBe(false);
+    expect(page.form.settings().allowedItemEffects).toEqual(
+      CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
+    );
+  });
+
+  it('keeps «all» or «any» in place, usable only with two prerequisites or more', () => {
+    expect(page.modeOptions().every(option => option.disabled)).toBe(true);
+
+    page.prerequisiteIds.set(['node-a', 'unit-b']);
+
+    expect(page.modeOptions().some(option => option.disabled)).toBe(false);
+  });
+
+  it('keeps the XP the teacher typed instead of the default of the difficulty', async () => {
+    fillTheoretical();
+    page.form.settings.update(settings => ({ ...settings, xp: 800, xpSemantics: 'FLAT' }));
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(createChallenge.mock.calls[0][0].settings).toMatchObject({ xp: 800 });
+  });
+
+  it('gives by default the XP the course configured for the difficulty (PAR-01), read only', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    http
+      .match(request => request.url.endsWith(`/course-cohorts/${COHORT_ID}/configuration`))
+      .forEach(request =>
+        request.flush({
+          courseCohortId: COHORT_ID,
+          revision: 1,
+          parameters: { 'PAR-01': { value: { easy: 120, medium: 300, hard: 600 } } },
+        }),
+      );
+    await settle();
+    TestBed.tick();
+    fillTheoretical();
+    page.form.difficulty.set('MEDIUM');
+
+    expect(page.defaultXp()).toBe(300);
+    reachReview();
+    page.submit();
+    await settle();
+
+    expect(createChallenge.mock.calls[0][0].settings).toMatchObject({
+      xp: 300,
+      xpSemantics: 'FLAT',
+    });
+    // Only read: nothing is written to the course's parameters.
+    expect(http.match(request => request.method !== 'GET')).toEqual([]);
+  });
+
+  it('keeps the challenges and the units of the rule apart, and «none» empties only its select', () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+
+    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
+    page.pickPrerequisites('node', ['none', 'node-a']);
+    page.pickPrerequisites('section', ['none', 'unit-b']);
+    expect(page.prerequisiteNodeIds()).toEqual(['node-a']);
+    expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
+
+    page.pickPrerequisites('node', ['node-a', 'none']);
+
+    expect(page.prerequisiteNodeIds()).toEqual([]);
+    expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
+    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
+  });
+
+  it('reviews the unlock rule in its own groups: the nodes, then the units, only those chosen', () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'node-b', kind: 'node', name: 'Pilas', path: '', blocked: false },
+        { id: 'unit-c', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+    const labels = (): string[] => page.reviewNode().map(item => item.label);
+
+    expect(labels()).toContain('Se desbloquea');
+    // Without dates it says it is always open; with them, from and until on their own.
+    expect(labels()).toContain('Disponible');
+    page.hasWindow.set(true);
+    expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
+
+    page.prerequisiteIds.set(['node-a', 'node-b', 'unit-c']);
+    expect(labels()).toEqual(
+      expect.arrayContaining(['Se desbloquea al completar los nodos', 'Y la unidad']),
+    );
+    expect(labels()).not.toContain('Se desbloquea');
+    expect(page.reviewUnlock().nodes).toEqual(['Recursión', 'Pilas']);
+
+    page.prerequisiteMode.set('OR');
+    expect(labels()).toEqual(
+      expect.arrayContaining(['Se desbloquea al completar alguno de los nodos', 'O la unidad']),
+    );
+
+    page.prerequisiteIds.set(['unit-c']);
+    expect(labels()).toContain('Se desbloquea al completar la unidad');
+    expect(page.reviewNode().some(item => item.key === 'nodes')).toBe(false);
+  });
+
+  it('reviews the challenge figures and the allowed items with their sprites', () => {
+    page.form.retries.set('2');
+    page.form.settings.update(settings => ({
+      ...settings,
+      coins: 50,
+      itemsAllowed: true,
+      allowedItemEffects: ['SHIELD'],
+    }));
+
+    expect(page.reviewStats().map(stat => stat.value)).toEqual([60, 2, 250]);
+    expect(page.reviewCoins()).toBe(50);
+    expect(page.reviewItems().map(item => item.kind)).toEqual(['shield']);
+
+    page.form.settings.update(settings => ({ ...settings, itemsAllowed: false }));
+    expect(page.reviewItems()).toEqual([]);
+  });
+
+  it('does not let the node open before the page was opened, to the minute', () => {
+    page.hasWindow.set(true);
+    expect(page.fromError()).toBe('');
+
+    page.availableFrom.set('2000-01-01T00:00');
+
+    expect(page.fromError()).not.toBe('');
+    expect(page.courseStepValid()).toBe(false);
+  });
+
+  it('checks the dates only while they are switched on', () => {
+    page.availableFrom.set('2000-01-01T00:00');
+
+    expect(page.courseStepValid()).toBe(true);
+    page.hasWindow.set(true);
+    expect(page.courseStepValid()).toBe(false);
+  });
+
+  it('saves the lives policy the roadmap keeps and warns past the lives a student holds', () => {
+    expect(page.livesPolicy()).toBe('STANDARD');
+
+    page.setLivesAmount('4');
+    expect(page.livesWarning()).toBe(true);
+    page.setLivesAmount('9');
+    expect(page.livesAmount()).toBe(4);
+
+    // Giving back offers up to three: four comes down, with nothing to warn about.
+    page.setLivesMode('RECOVERY');
+    expect(page.livesPolicy()).toBe('RECOVERY');
+    expect(page.livesAmount()).toBe(3);
+    expect(page.livesAmountOptions().map(option => option.value)).toEqual(['1', '2', '3']);
+    page.setLivesAmount('4');
+    expect(page.livesAmount()).toBe(3);
+    expect(page.livesWarning()).toBe(false);
+
+    // «No life» has no value in the roadmap yet: the node keeps the standard policy.
+    page.setLivesMode('NONE');
+    expect(page.livesPolicy()).toBe('STANDARD');
+    expect(page.livesWarning()).toBe(false);
+  });
+
+  it('goes back a step, skipping the rules of an existing challenge', () => {
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+    page.next();
+    expect(page.step()).toBe('course');
+
+    page.back();
+
+    expect(page.step()).toBe('challenge');
+  });
+
+  it('opens the description as rich text', () => {
+    expect(page.form.descriptionMode()).toBe('rich');
+  });
+
+  /**
+   * A stand-in for the quiz composer of «Contenido» (the template is not rendered here): one
+   * question, with the given problem, and a save that reports as told.
+   */
+  function fakeComposer(
+    problem: { text: string; position: number | null } | null,
+    onSave: () => void = () => undefined,
+  ): { save: ReturnType<typeof vi.fn> } {
+    const composer = {
+      selected: signal([{}]),
+      contentProblem: signal(problem),
+      totalLabel: signal('100'),
+      save: vi.fn(onSave),
+    };
+    Object.defineProperty(page, 'composer', { value: signal(composer) });
+    return composer;
+  }
+
+  it('goes through five steps, and an existing challenge skips its rules and its content', () => {
+    fillTheoretical();
+    expect(page.steps().map(step => step.id)).toEqual([
+      'challenge',
+      'rules',
+      'course',
+      'content',
+      'review',
+    ]);
+    page.next();
+    page.next();
+    page.next();
+    expect(page.step()).toBe('content');
+
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+    page.goTo(0);
+    page.next();
+    expect(page.step()).toBe('course');
+    page.next();
+    expect(page.step()).toBe('review');
+    page.back();
+    expect(page.step()).toBe('course');
+  });
+
+  it('leaves the content for later: no quiz is saved and the course gets the challenge', async () => {
+    fillTheoretical();
+    page.setContentTiming('later');
+    reachReview();
+    expect(page.contentState()).toBe('later');
+
+    page.submit();
+    await settle();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+  });
+
+  it('saves the quiz written in «Contenido» after the node, and retries only it when it failed', async () => {
+    fillTheoretical();
+    let fails = true;
+    const composer = fakeComposer(null, () =>
+      fails ? page.onContentFailed() : page.onContentSaved(),
+    );
+    reachReview();
+    expect(page.contentState()).toBe('configured');
+
+    page.submit();
+    await settle();
+    expect(composer.save).toHaveBeenCalledWith(CREATED.id);
+    expect(page.errorMessage()).not.toBe('');
+    expect(page.step()).toBe('content');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    fails = false;
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(composer.save).toHaveBeenCalledTimes(2);
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not go on from «Contenido» with a quiz whose points do not add up', () => {
+    fillTheoretical();
+    fakeComposer({ text: 'faltan puntos', position: 1 });
+    page.next();
+    page.next();
+    page.next();
+    expect(page.step()).toBe('content');
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentState()).toBe('invalid');
+  });
+
+  it('asks before leaving once something was typed', () => {
+    expect(page.canLeave('/elsewhere')).toBe(true);
+
+    page.form.title.set('Recursión');
+
+    expect(page.canLeave('/elsewhere')).toBe(false);
+    expect(page.pendingNavigation()).toEqual({ url: '/elsewhere' });
+  });
+
+  describe('one challenge identity once something is saved (review of #1985)', () => {
+    /** The hand-back the page sends to the course when it finishes. */
+    function handedBackChallengeId(): string | undefined {
+      const state: Record<string, CreatedChallengeForNode | undefined> | undefined =
+        navigateByUrl.mock.calls.at(-1)?.[1]?.state;
+      return state?.[CREATED_CHALLENGE_STATE_KEY]?.challengeId;
+    }
+
+    it('keeps the source and the pick once the practical challenge was generated', async () => {
+      reachPracticalContent();
+      createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+      page.generatePractical();
+      await settle();
+      expect(page.identityLocked()).toBe(true);
+
+      page.setSource('existing');
+      page.chooseExisting('existing-1');
+
+      expect(page.source()).toBe('new');
+      expect(page.existingId()).toBe('');
+      expect(page.sourceOptions().find(option => option.value === 'existing')?.disabled).toBe(true);
+    });
+
+    it('after a failed hide, a source change neither relinks nor duplicates the node', async () => {
+      fillTheoretical();
+      reachReview();
+      store.failHide = true;
+      page.submit();
+      await settle();
+      expect(page.identityLocked()).toBe(true);
+
+      page.setSource('existing');
+      page.chooseExisting('existing-1');
+      store.failHide = false;
+      page.submit();
+      await settle();
+
+      expect(createChallenge).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious.mock.calls[0][1].challengeId).toBe(CREATED.id);
+      expect(handedBackChallengeId()).toBe(CREATED.id);
+    });
+
+    it('a pick left behind after going back to «Nuevo» never links the node', async () => {
+      page.setSource('existing');
+      page.chooseExisting('existing-1');
+      expect(page.existing()?.challengeId).toBe('existing-1');
+      page.setSource('new');
+      expect(page.existing()).toBeUndefined();
+      fillTheoretical();
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(store.addActivityAfterPrevious.mock.calls[0][1].challengeId).toBe(CREATED.id);
+      expect(handedBackChallengeId()).toBe(CREATED.id);
+    });
+  });
+
+  describe('the opening after the practical editor (review of #1985)', () => {
+    /** A «Contenido» draft written when the page opened at `openedAt`, opening at `from`. */
+    function draftOpenedAt(openedAt: string, from: string): string {
+      return JSON.stringify({
+        title: 'Parcial',
+        description: '',
+        descriptionMode: 'rich',
+        type: 'PRACTICAL',
+        difficulty: 'MEDIUM',
+        retries: '0',
+        approvalThreshold: '60',
+        settings: page.form.settings(),
+        practicalType: page.form.practicalType(),
+        aiEvaluator: false,
+        technologies: ['java'],
+        executionFunction: null,
+        iconKey: page.iconKey(),
+        hasWindow: true,
+        availableFrom: from,
+        availableUntil: dateTimeFieldValue(new Date(), 7),
+        isMandatory: true,
+        publishVisible: true,
+        livesMode: 'STANDARD',
+        livesAmount: 1,
+        prerequisiteIds: [],
+        prerequisiteMode: 'AND',
+        lastItemEffects: [],
+        reached: 3,
+        progress: {
+          challenge: { ...CREATED, type: 'PRACTICAL' },
+          practicalReady: true,
+          nodeId: null,
+          nodeHidden: false,
+          contentSaved: false,
+        },
+        openedAt,
+      });
+    }
+
+    const minutesAgo = (minutes: number): string =>
+      dateTimeFieldValue(new Date(Date.now() - minutes * 60 * 1000));
+
+    it('keeps an opening accepted before leaving valid on return', () => {
+      // Opened 30 minutes ago and set to open then; the teacher comes back from the editor now.
+      const opened = minutesAgo(30);
+      sessionStorage.setItem(DRAFT_KEY, draftOpenedAt(opened, opened));
+      fixture.componentRef.setInput('resume', 'content');
+
+      page.ngOnInit();
+
+      expect(page.openedAt()).toBe(opened);
+      expect(page.availableFrom()).toBe(opened);
+      expect(page.fromError()).toBe('');
+      expect(page.courseStepValid()).toBe(true);
+    });
+
+    it('still refuses an opening earlier than when the page first opened', () => {
+      sessionStorage.setItem(DRAFT_KEY, draftOpenedAt(minutesAgo(30), minutesAgo(90)));
+      fixture.componentRef.setInput('resume', 'content');
+
+      page.ngOnInit();
+
+      expect(page.fromError()).not.toBe('');
+      expect(page.courseStepValid()).toBe(false);
+    });
+  });
+});
