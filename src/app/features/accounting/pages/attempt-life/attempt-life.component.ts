@@ -17,6 +17,8 @@ import { SETTLE_RETRY_MS, lostALife } from '../../data-access/attempt-rewards';
 /** Without the start of the attempt, the lives read go back this far: the last day. */
 const LIVES_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LIVES_PAGE_SIZE = 100;
+/** Accounting settles within seconds of the result: past this, a missing deduction is not late. */
+const SETTLE_WINDOW_MS = 10 * 60 * 1000;
 
 /**
  * Whether a finished attempt cost the student a life, read from their lives ledger in Accounting:
@@ -26,7 +28,9 @@ const LIVES_PAGE_SIZE = 100;
  * holds its place meanwhile. If the ledger cannot be read, the box says so instead of loading.
  *
  * The ledger is read from the start of the attempt, so an old attempt is found too; an approved
- * attempt costs no life, so it is told at once. Corrections of the professor (a reversal, or the
+ * attempt costs no life, so it is told at once. Only a result finished a moment ago is read again:
+ * an older one has long been settled. Without the start, only the last day is read, so a deduction
+ * that is not there may be older: the box then says it cannot tell. Corrections of the professor (a reversal, or the
  * adjustment of a changed grade) count with the deduction they correct.
  *
  * Reads nothing until `ready` and the course are there.
@@ -86,6 +90,8 @@ export class AttemptLifeComponent {
   readonly ready = input(false);
   /** When the attempt started (ISO-8601): the ledger is read from then. */
   readonly startedAt = input<string | null>(null);
+  /** When the attempt was finished (ISO-8601): only a recent one may still be settling. */
+  readonly completedAt = input<string | null>(null);
   /** True when the attempt was approved: an approval never costs a life. */
   readonly approved = input(false);
 
@@ -103,6 +109,13 @@ export class AttemptLifeComponent {
       ? { courseId, size: LIVES_PAGE_SIZE, from: this.since() }
       : undefined;
   });
+  /** Whether the start of the attempt is known, so the read covers the whole attempt. */
+  private readonly fromStart = computed(() => !Number.isNaN(Date.parse(this.startedAt() ?? '')));
+  /** Whether Accounting may still be settling: the attempt was finished a moment ago (or unknown). */
+  private readonly settling = computed(() => {
+    const finished = Date.parse(this.completedAt() ?? '');
+    return Number.isNaN(finished) || Date.now() - finished < SETTLE_WINDOW_MS;
+  });
   /** Times the ledger was read again looking for the deduction; a new attempt starts over. */
   private readonly retries = linkedSignal({ source: this.attemptId, computation: () => 0 });
 
@@ -118,7 +131,8 @@ export class AttemptLifeComponent {
     if (!this.lives.hasValue()) return null;
     const page = this.lives.value();
     if (lostALife(page?.content, this.attemptId())) return 'lost';
-    if (this.retries() < SETTLE_RETRY_MS.length) return null;
+    if (this.settling() && this.retries() < SETTLE_RETRY_MS.length) return null;
+    if (!this.fromStart()) return 'unknown';
     return page && page.content.length < page.totalElements ? 'unknown' : 'kept';
   });
 
@@ -127,6 +141,7 @@ export class AttemptLifeComponent {
     effect(onCleanup => {
       if (!this.lives.hasValue() || this.lives.isLoading()) return;
       if (lostALife(this.lives.value()?.content, this.attemptId())) return;
+      if (!this.settling()) return;
       const wait = SETTLE_RETRY_MS[this.retries()];
       if (wait === undefined) return;
       const timer = setTimeout(() => {

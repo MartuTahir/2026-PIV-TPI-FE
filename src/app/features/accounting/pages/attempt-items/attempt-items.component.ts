@@ -158,6 +158,10 @@ let nextId = 0;
                     <generic-badge size="sm" tone="neutral">
                       {{ 'attemptItems.outcome.notTaken' | t }}
                     </generic-badge>
+                  } @else if (outcome === 'spent') {
+                    <generic-badge size="sm" tone="neutral">
+                      {{ 'attemptItems.outcome.spent' | t }}
+                    </generic-badge>
                   }
                 } @else {
                   <generic-skeleton class="badge-placeholder" variant="text" [lines]="1" />

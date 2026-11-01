@@ -23850,7 +23850,8 @@
       "cancel": "Cancelar"
     },
     "outcome": {
-      "notTaken": "Ainda não usado"
+      "notTaken": "Ainda não usado",
+      "spent": "Já foi gasto"
     }
   },
   "attemptRewards": {

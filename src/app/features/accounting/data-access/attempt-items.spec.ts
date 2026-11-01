@@ -28,11 +28,19 @@ describe('attempt items', () => {
   afterEach(() => sessionStorage.clear());
 
   it('tells whether the Motor took each confirmed item while the attempt runs', () => {
-    const items = [unit('a', 'RESERVED'), unit('b', 'EQUIPPED')];
+    const items = [
+      unit('a', 'RESERVED'),
+      unit('b', 'EQUIPPED'),
+      unit('c', 'AVAILABLE'),
+      unit('d', 'CONSUMED'),
+    ];
 
     expect(stateOf({ id: 'a', name: 'A' }, items)).toBe('reserved');
     expect(stateOf({ id: 'b', name: 'B' }, items)).toBe('notTaken');
-    expect(stateOf({ id: 'gone', name: 'Gone' }, items)).toBe('notTaken');
+    expect(stateOf({ id: 'c', name: 'C' }, items)).toBe('notTaken');
+    // Spent, or gone from the inventory: never told it stays equipped and unspent.
+    expect(stateOf({ id: 'd', name: 'D' }, items)).toBe('spent');
+    expect(stateOf({ id: 'gone', name: 'Gone' }, items)).toBe('spent');
   });
 
   it('keeps the entry items of each attempt for the tab', () => {

@@ -482,8 +482,9 @@
             <app-attempt-life
               [courseId]="current()?.courseId ?? null"
               [attemptId]="id"
-              [ready]="gate() !== 'notCorrected'"
+              [ready]="gate() === 'visible'"
               [startedAt]="current()?.startedAt ?? null"
+              [completedAt]="current()?.completedAt ?? null"
               [approved]="current()?.verdict === 'PASSED'"
             />
           }

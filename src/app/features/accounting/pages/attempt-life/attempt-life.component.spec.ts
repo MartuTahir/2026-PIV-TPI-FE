@@ -128,6 +128,7 @@ describe('AttemptLifeComponent', () => {
 
   it('says no life was lost once the retries ran out without a deduction for the attempt', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
     render(true);
     await livesAnswer([deduction('another-attempt')]);
 
@@ -140,6 +141,31 @@ describe('AttemptLifeComponent', () => {
 
     expect(text()).toContain('No perdiste vidas');
     vi.advanceTimersByTime(60_000);
+    http.expectNone(req => req.url === LIVES_URL);
+  });
+
+  it('cannot tell without the start of the attempt: the deduction may be older than the last day', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(true);
+    await livesAnswer([]);
+    for (const wait of SETTLE_RETRY_MS) {
+      vi.advanceTimersByTime(wait);
+      fixture.detectChanges();
+      await livesAnswer([]);
+    }
+
+    expect(text()).not.toContain('No perdiste vidas');
+    expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
+  });
+
+  it('does not wait for an old result to settle: it was settled long ago', async () => {
+    fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
+    fixture.componentRef.setInput('completedAt', '2026-09-01T11:00:00Z');
+    render(true);
+    await livesAnswer([deduction('another-attempt')]);
+
+    expect(text()).toContain('No perdiste vidas');
+    expect(host().querySelector('generic-skeleton')).toBeNull();
     http.expectNone(req => req.url === LIVES_URL);
   });
 

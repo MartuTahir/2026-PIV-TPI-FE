@@ -23801,7 +23801,8 @@
       "cancel": "Cancel"
     },
     "outcome": {
-      "notTaken": "Not used yet"
+      "notTaken": "Not used yet",
+      "spent": "Already spent"
     }
   },
   "attemptRewards": {

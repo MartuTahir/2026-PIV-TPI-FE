@@ -9,15 +9,19 @@ export interface AttemptItem {
   art?: ItemArt;
 }
 
-/** Where an item of the attempt stands while it runs: reserved, or not taken by the challenge. */
-export type AttemptItemOutcome = 'reserved' | 'notTaken';
+/**
+ * Where an item of the attempt stands while it runs: reserved, not taken by the challenge, or
+ * already spent (consumed, or gone from the inventory).
+ */
+export type AttemptItemOutcome = 'reserved' | 'notTaken' | 'spent';
 
 const STORAGE_PREFIX = 'educa_attempt_items:';
 const HIDDEN_PREFIX = 'educa_attempt_items_hidden:';
 
 /**
- * Where an entry item stands while the attempt runs: the Motor reserved it, or the challenge did
- * not take it (its policy accepts fewer items, or the reservation is not visible yet). An
+ * Where an entry item stands while the attempt runs: the Motor reserved it, the challenge did not
+ * take it (its policy accepts fewer items, or the reservation is not visible yet: it is still
+ * equipped or available), or it was already spent (consumed, or no longer in the inventory). An
  * instance is reserved for one attempt at a time, so a reserved entry item is this attempt's.
  */
 export function stateOf(
@@ -25,7 +29,9 @@ export function stateOf(
   items: readonly BackendInventoryItem[],
 ): AttemptItemOutcome {
   const now = items.find(unit => unit.itemInstanceId === item.id);
-  return now?.status === 'RESERVED' ? 'reserved' : 'notTaken';
+  if (now?.status === 'RESERVED') return 'reserved';
+  if (now?.status === 'EQUIPPED' || now?.status === 'AVAILABLE') return 'notTaken';
+  return 'spent';
 }
 
 /**
