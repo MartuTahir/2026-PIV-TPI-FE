@@ -303,7 +303,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
 
         @if (current.status === 'APPROVED' && !importedCleanly()) {
           <!-- HU92: the last step, one card that says what is added and what the bank does not keep. -->
-          <!-- TODO(ui-kit#K15): GenericSectionCard has no slot at the right of its header. -->
+          <!-- TODO(ui-kit#348): GenericSectionCard has no slot at the right of its header. -->
           <generic-card padding="md">
             <div class="add-to-bank">
               <header class="add-head">
@@ -569,6 +569,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     {{ 'theoretical.draftReview.approveSetHint' | t }}
                   </p>
                 }
+                <!-- ui-review: the only primary of a version in review; the others show once approved. -->
                 <generic-button
                   block
                   variant="primary"

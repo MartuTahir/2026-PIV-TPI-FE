@@ -97,7 +97,7 @@ const FIELD_GROUPS: readonly {
 
         <app-generator-section
           [number]="1"
-          [title]="'theoretical.generator.form.material' | t"
+          [heading]="'theoretical.generator.form.material' | t"
           [badge]="
             (chosenCount() === 1
               ? 'theoretical.generator.form.documentsBadgeOne'
@@ -127,7 +127,7 @@ const FIELD_GROUPS: readonly {
 
         <app-generator-section
           [number]="2"
-          [title]="'theoretical.generator.form.quantityTypeDifficulty' | t"
+          [heading]="'theoretical.generator.form.quantityTypeDifficulty' | t"
           [badge]="
             (total() === 1
               ? 'theoretical.generator.form.questionsBadgeOne'
@@ -178,7 +178,7 @@ const FIELD_GROUPS: readonly {
             <p class="difficulty-title">{{ 'theoretical.generator.form.difficultyTotal' | t }}</p>
             <!--
             Decorative: the counts below say the same.
-            TODO(ui-kit#K16): GenericProgress takes a single tone, so it cannot stack the levels.
+            TODO(ui-kit#349): GenericProgress takes a single tone, so it cannot stack the levels.
           -->
             <div class="stack" aria-hidden="true">
               @for (difficulty of difficulties; track difficulty) {
@@ -202,7 +202,7 @@ const FIELD_GROUPS: readonly {
 
         <app-generator-section
           [number]="3"
-          [title]="'theoretical.generator.form.topicAndInstructions' | t"
+          [heading]="'theoretical.generator.form.topicAndInstructions' | t"
           [badge]="'theoretical.generator.form.optionalBadge' | t"
         >
           <fieldset class="group" data-group="optional">

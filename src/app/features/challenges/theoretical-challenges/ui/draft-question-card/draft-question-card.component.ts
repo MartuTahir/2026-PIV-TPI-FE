@@ -431,7 +431,7 @@ export type DraftQuestionAction =
                 </generic-button>
               }
               @if (q.reviewStatus !== 'APPROVED') {
-                <!-- TODO(ui-kit#K6): the kit has no outlined success button or an icon input. -->
+                <!-- TODO(ui-kit#346): the kit has no outlined success button or an icon input. -->
                 <button
                   genericButton
                   type="button"

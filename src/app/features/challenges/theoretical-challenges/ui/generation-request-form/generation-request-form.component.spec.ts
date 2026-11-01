@@ -42,7 +42,7 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
       .queryAll(By.directive(GeneratorSectionComponent))
       .map(element => element.componentInstance as GeneratorSectionComponent);
   const section = (title: string): GeneratorSectionComponent =>
-    sections().find(candidate => candidate.title() === title)!;
+    sections().find(candidate => candidate.heading() === title)!;
   const typeCounts = (): QuestionTypeCountsComponent =>
     fixture.debugElement.query(By.directive(QuestionTypeCountsComponent))
       .componentInstance as QuestionTypeCountsComponent;
@@ -55,7 +55,7 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
   };
 
   it('shows three numbered sections, all open, with a badge each', () => {
-    expect(sections().map(card => [card.number(), card.title(), card.badge()])).toEqual([
+    expect(sections().map(card => [card.number(), card.heading(), card.badge()])).toEqual([
       [1, 'Material', '0 documentos'],
       [2, 'Cantidad, tipo y dificultad', '10 preguntas'],
       [3, 'Tema e indicaciones', 'Opcional'],

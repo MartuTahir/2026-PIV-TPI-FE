@@ -9,7 +9,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
  * where the professor is in that flow. Nothing here navigates: the kit draws every step as a
  * button, so each one is locked to keep the steps out of the tab order and silent on click.
  *
- * TODO(ui-kit#K13): drop the locks when GenericStepper ships a read-only mode.
+ * TODO(ui-kit#347): drop the locks when GenericStepper ships a read-only mode.
  */
 @Component({
   selector: 'app-generator-steps',

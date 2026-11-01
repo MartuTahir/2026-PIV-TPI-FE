@@ -72,7 +72,7 @@ const isValidChoice = ({ options, correct }: ChoiceConfig): boolean =>
 
       <app-generator-section
         [number]="1"
-        [title]="'theoretical.generator.custom.byDifficulty' | t"
+        [heading]="'theoretical.generator.custom.byDifficulty' | t"
         [badge]="'theoretical.generator.custom.assigned' | t: { count: assigned(), total: count() }"
         [tone]="sumMatches() ? 'success' : 'neutral'"
       >
@@ -98,7 +98,7 @@ const isValidChoice = ({ options, correct }: ChoiceConfig): boolean =>
       @if (isChoice()) {
         <app-generator-section
           [number]="2"
-          [title]="'theoretical.generator.custom.eachQuestion' | t"
+          [heading]="'theoretical.generator.custom.eachQuestion' | t"
           [badge]="'theoretical.generator.custom.questions' | t: { count: count() }"
           [hint]="'theoretical.generator.custom.eachQuestionHint' | t"
         >
@@ -148,91 +148,7 @@ const isValidChoice = ({ options, correct }: ChoiceConfig): boolean =>
       </generic-button>
     </div>
   `,
-  styles: [
-    `
-      .custom {
-        display: grid;
-        gap: var(--space-4);
-      }
-
-      .back {
-        justify-self: start;
-      }
-
-      .title,
-      .hint {
-        margin: 0;
-      }
-
-      .hint {
-        color: var(--tpi-text-secondary);
-      }
-
-      .hint.error {
-        color: var(--tpi-danger);
-      }
-
-      .levels {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-        gap: var(--space-3);
-      }
-
-      .questions {
-        display: grid;
-        gap: var(--space-2);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      /* The header and the rows share their columns. */
-      .columns,
-      .question {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        align-items: center;
-        gap: var(--space-3);
-        border-block-end: 1px solid var(--tpi-border);
-      }
-
-      .columns {
-        padding-block-end: var(--space-2);
-        font-weight: 600;
-        color: var(--tpi-text-secondary);
-      }
-
-      .question {
-        padding-block: var(--space-2);
-      }
-
-      .question:last-child {
-        border-block-end: 0;
-      }
-
-      .position {
-        font-weight: 600;
-      }
-
-      .level {
-        color: var(--tpi-text-secondary);
-      }
-
-      @media (max-width: 40rem) {
-        .columns {
-          display: none;
-        }
-
-        .question {
-          grid-template-columns: 2rem 1fr;
-        }
-
-        .question app-count-field {
-          grid-column: 1 / -1;
-        }
-      }
-    `,
-  ],
+  styleUrl: './type-difficulty-custom.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TypeDifficultyCustomComponent {

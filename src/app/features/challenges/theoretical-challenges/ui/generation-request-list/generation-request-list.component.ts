@@ -53,6 +53,7 @@ export const GENERATION_STATUS_TONES: Record<
     >
       @for (request of requests(); track request.id) {
         <li class="request" [class.followed]="request.id === followedId()">
+          <!-- ui-review: a variable of the template, not a text. -->
           @let about = aboutOf(request);
           @if (about.title) {
             <p class="reference">{{ about.title }}</p>
@@ -71,6 +72,7 @@ export const GENERATION_STATUS_TONES: Record<
                 'theoretical.generator.list.date' | t: { date: request.createdAt | localDateTime }
               }}
             </span>
+            <!-- ui-review: a variable of the template, not a text. -->
             @let stage = stageOf(request);
             <generic-badge [tone]="tones[stage]" appearance="outline" size="sm">
               {{ labels[stage] | t }}

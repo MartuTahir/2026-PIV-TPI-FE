@@ -40,6 +40,7 @@ let nextId = 0;
         }
         <ng-content select="[countDetail]" />
       </div>
+      <!-- ui-review: a number with its - and +; generic-stepper is for the steps of a flow. -->
       <div class="stepper">
         <button
           genericIconButton
