@@ -37,6 +37,7 @@ import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
 import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
+import { organizationBrandName } from '../../../../../../core/organization/organization.models';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
@@ -250,6 +251,16 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     () => this.systemSettings()?.settings() ?? DEFAULT_SYSTEM_SETTINGS,
   );
 
+  /** What the platform shows today as its name and logo; the form previews them as the default. */
+  protected readonly currentBrandName = computed(() =>
+    organizationBrandName(this.organizationContext.organization()),
+  );
+  protected readonly currentLogoUrl = computed(() => {
+    const logo = this.organizationContext.organization()?.logoUrl?.trim();
+    if (!logo) return null;
+    return logo;
+  });
+
   /**
    * Creating a parameter is `backoffice.parameters.write`, the same grant as in the parameter
    * catalog, and not the settings grant: the button and drawer follow it on both screens.
@@ -258,7 +269,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /** Parameter creation drawer controls */
   protected readonly isReadOnly = computed(() => !this.canCreateParameters());
-  /** The drawer pairs with organization capabilities or creates a free `org.` parameter. */
+  /** The drawer offers only catalog definitions allowed in the active organization scope. */
   protected readonly organizationMode = computed(() => !!this.tokenStore.organizationId());
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);

@@ -142,6 +142,7 @@ describe('AdminAuditFiltersComponent query building', () => {
     const { from, to } = calculatePeriodBounds('30d', '', '');
     expect(emitted[emitted.length - 1]).toEqual({
       resource: '',
+      q: '',
       actorId: '',
       eventType: '',
       entity: '',
@@ -202,7 +203,7 @@ describe('AdminAuditFiltersComponent query building', () => {
 
     // THEN the page receives it as a key search, with no button to press
     expect(emitted.length).toBe(2);
-    expect(emitted[1].resource).toBe('PAR-13');
+    expect(emitted[1].q).toBe('PAR-13');
     expect(emitted[1].actorId).toBe('');
 
     // WHEN the ADMIN clicks "Limpiar filtros"
@@ -245,7 +246,7 @@ describe('AdminAuditFiltersComponent query building', () => {
 
     // THEN
     const filters = emitted[emitted.length - 1];
-    expect(filters.resource).toBe('PAR-13');
+    expect(filters.q).toBe('PAR-13');
     expect(filters.from).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     // A preset reaches the present: no upper bound, so nothing of the custom range is left over
     expect(filters.to).toBe('');

@@ -44,6 +44,7 @@ import { cohortDisplayName } from '../../../../courses/data-access/cohort-settin
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
 import { ChallengeVariant } from '../../../practical-challenges/data-access/challenge-variants.models';
 import { variantLabel } from '../../../practical-challenges/data-access/challenge-variants.rules';
@@ -216,6 +217,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
   providers: [AttemptFeedbackService],
   imports: [
     NgTemplateOutlet,
+    AttemptLifeComponent,
     GenericTabs,
     BackLinkComponent,
     RouterLink,

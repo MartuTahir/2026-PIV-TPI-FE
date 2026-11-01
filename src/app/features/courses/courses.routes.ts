@@ -90,12 +90,6 @@ export const COURSES_ROUTES: Routes = [
       ),
   },
   {
-    // A full page of its own, not a tab inside the cohort layout.
-    path: ':cohortId/community',
-    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
@@ -129,6 +123,11 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
+      // A tab of the course: the layout owns the header, the tabs and the guards.
+      {
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+      },
       {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),
@@ -188,6 +187,32 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/repository-selection-page/repository-selection-page.component').then(
             m => m.RepositorySelectionPageComponent,
+          ),
+      },
+      // «Añadir a la sección → Desafío»: the challenge and its node set once, the content last.
+      {
+        path: 'general/sections/:sectionId/challenge/new',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/challenge/new',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
           ),
       },
       // An HTML page of the course, shown as a web page and never as source.
