@@ -79,7 +79,7 @@
         <generic-spinner [label]="'rectifyAnswers.loading' | t" />
       </div>
     } @else if (challenge.error() || versions.error()) {
-      <!-- The filters stay on screen, so the failure is a callout as wide as the page, not a centered state. -->
+      <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
       <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">
         <p>{{ 'rectifyAnswers.contentError' | t }}</p>
         <generic-button variant="ghost" (click)="reloadContent()">
@@ -96,7 +96,7 @@
         <generic-spinner [label]="'rectifyAnswers.loading' | t" />
       </div>
     } @else if (resource.error()) {
-      <!-- The filters stay on screen, so the failure is a callout as wide as the page, not a centered state. -->
+      <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
       <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">
         <p>{{ 'rectifyAnswers.loadError' | t }}</p>
         <generic-button variant="ghost" (click)="resource.reload()">

@@ -150,6 +150,19 @@ const URGENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
 const HANDOFF_REREAD_MS = 300_000;
 
 /** The answers to one question of a challenge, with the question's own data shown once. */
+/**
+ * Whether two answers are to the same question: the statement alone is not enough, two questions
+ * of one content can repeat it with a different rubric or worth.
+ * @param a one answer
+ * @param b another answer
+ * @returns true when statement, instructions, rubric and points all match
+ */
+const sameQuestion = (a: PendingCorrection, b: PendingCorrection): boolean =>
+  a.statement === b.statement &&
+  a.instructions === b.instructions &&
+  a.rubric === b.rubric &&
+  a.points === b.points;
+
 interface QuestionBlock {
   readonly statement: string;
   /** The first answer: statement, instructions, rubric and worth are the same for all of them. */
@@ -995,11 +1008,6 @@ interface GroupDeadline {
         overflow-wrap: anywhere;
       }
 
-      .position {
-        font-size: var(--fs-small);
-        color: var(--tpi-text-secondary);
-      }
-
       .answer-header-main {
         flex-direction: column;
         align-items: flex-start;
@@ -1054,13 +1062,6 @@ interface GroupDeadline {
         flex-wrap: wrap;
         align-items: center;
         justify-content: flex-end;
-        gap: var(--space-3);
-      }
-
-      /* How to grade it as a band across the top; the answer below, across the whole width. */
-      .columns {
-        display: grid;
-        grid-template-columns: 1fr;
         gap: var(--space-3);
       }
 
@@ -1390,7 +1391,7 @@ export class ManualCorrectionPageComponent {
   protected readonly questions = computed((): QuestionBlock[] => {
     const blocks: QuestionBlock[] = [];
     for (const answer of this.selectedGroup()?.answers ?? []) {
-      const block = blocks.find(candidate => candidate.statement === answer.item.statement);
+      const block = blocks.find(candidate => sameQuestion(candidate.first, answer.item));
       if (block) block.answers.push(answer);
       else
         blocks.push({

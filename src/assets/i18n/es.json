@@ -33010,6 +33010,8 @@
     "attemptsNav": "Intentos del alumno",
     "readOnlyTitle": "Solo lectura",
     "readOnly": "Tenés acceso de solo lectura en este curso: podés ver la entrega y su historial, pero no corregirla.",
+    "permissionsErrorTitle": "No pudimos verificar tus permisos",
+    "permissionsError": "No pudimos cargar el curso, así que no sabemos si podés corregir esta entrega. Reintentá para saberlo.",
     "attemptN": "Intento {{ number }}",
     "status": {
       "OPEN": "En curso",
@@ -33061,7 +33063,6 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "sin motivo indicado",
       "actor": "Docente",
-      "close": "Cerrar el historial",
       "author": "Autor del cambio",
       "origin": {
         "MANUAL_UPDATE": "Puntaje de una pregunta",

@@ -219,14 +219,24 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             </generic-button>
           </generic-callout>
         } @else if (current(); as data) {
-          @if (!canEdit()) {
-            <generic-callout
-              tone="info"
-              [live]="false"
-              [title]="'teacherAttempt.readOnlyTitle' | t"
-            >
-              <p>{{ 'teacherAttempt.readOnly' | t }}</p>
-            </generic-callout>
+          @switch (editNotice()) {
+            @case ('readOnly') {
+              <generic-callout
+                tone="info"
+                [live]="false"
+                [title]="'teacherAttempt.readOnlyTitle' | t"
+              >
+                <p>{{ 'teacherAttempt.readOnly' | t }}</p>
+              </generic-callout>
+            }
+            @case ('failed') {
+              <generic-callout tone="danger" [title]="'teacherAttempt.permissionsErrorTitle' | t">
+                <p>{{ 'teacherAttempt.permissionsError' | t }}</p>
+                <generic-button variant="ghost" (click)="retryCohort()">
+                  {{ 'teacherAttempt.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
           }
           <section class="summary" aria-labelledby="teacher-summary">
             <h2 id="teacher-summary" class="visually-hidden">
@@ -684,7 +694,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         max-width: 16rem;
       }
 
-      /* The total on the left; the history opener sits in the top right corner of the card. */
+      /* The total grade and its actions in one row; the history is a disclosure below. */
       .total-row {
         display: flex;
         flex-wrap: wrap;
@@ -839,6 +849,23 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     if (!cohortId) return true;
     return this.cohortContext.cohort()?.id === cohortId && this.cohortContext.canWrite();
   });
+
+  /**
+   * The notice about the edit permission. It waits for the course: until it is known there is no
+   * "read only" claim (the fields just stay hidden), and a failed load says so, with a retry.
+   */
+  protected readonly editNotice = computed((): 'readOnly' | 'failed' | null => {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.canEdit()) return null;
+    if (this.cohortContext.cohort()?.id === cohortId) return 'readOnly';
+    return this.cohortContext.error() ? 'failed' : null;
+  });
+
+  /** Asks for the course again after a failed load. */
+  protected retryCohort(): void {
+    const cohortId = this.cohortId();
+    if (cohortId) this.cohortContext.loadCohort(cohortId);
+  }
 
   /** The tracking of the challenge in the course, when the page was opened from it. */
   private readonly trackingTree = computed(() => {

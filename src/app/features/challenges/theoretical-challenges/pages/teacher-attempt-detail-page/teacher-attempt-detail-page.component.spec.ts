@@ -92,6 +92,7 @@ const manualCorrection = {
 describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   const cohortValue = signal<{ id: string } | null>({ id: 'cohort-1' });
   const canWriteValue = signal(true);
+  const cohortError = signal<string | null>(null);
   let fixture: ComponentFixture<TeacherAttemptDetailPageComponent>;
   let http: HttpTestingController;
   let page: TeacherAttemptDetailPageComponent;
@@ -144,6 +145,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     manualCorrection.settle.mockClear();
     cohortValue.set({ id: 'cohort-1' });
     canWriteValue.set(true);
+    cohortError.set(null);
     TestBed.configureTestingModule({
       imports: [TeacherAttemptDetailPageComponent],
       providers: [
@@ -152,7 +154,12 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
         { provide: ManualCorrectionService, useValue: manualCorrection },
         {
           provide: CohortContextFacade,
-          useValue: { cohort: cohortValue, canWrite: canWriteValue, loadCohort: vi.fn() },
+          useValue: {
+            cohort: cohortValue,
+            canWrite: canWriteValue,
+            error: cohortError,
+            loadCohort: vi.fn(),
+          },
         },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -521,6 +528,31 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       ).toBe(false);
       // The history is for everyone.
       expect(root.querySelector('generic-disclosure')).not.toBeNull();
+    });
+
+    it('does not claim read-only while the course loads', async () => {
+      cohortValue.set(null);
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending();
+
+      expect(text()).not.toContain('Tenés acceso de solo lectura');
+      expect(text()).not.toContain('No pudimos verificar tus permisos');
+    });
+
+    it('says the permissions could not be checked when the course fails to load', async () => {
+      cohortValue.set(null);
+      cohortError.set('boom');
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending();
+
+      expect(text()).not.toContain('Tenés acceso de solo lectura');
+      expect(text()).toContain('No pudimos verificar tus permisos');
     });
 
     it('does not wait for the course to know it can edit: until then it only reads', async () => {

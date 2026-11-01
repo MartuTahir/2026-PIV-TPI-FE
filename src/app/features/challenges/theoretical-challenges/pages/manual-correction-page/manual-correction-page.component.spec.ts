@@ -922,6 +922,19 @@ describe('ManualCorrectionPageComponent', () => {
       expect(questions[1].querySelectorAll('[data-correction]').length).toBe(1);
     });
 
+    it('keeps apart two questions that repeat the statement with another rubric', () => {
+      pendingValue.set([
+        answer({ correctionId: 'a', statement: 'Igual', rubric: 'Rúbrica uno' }),
+        answer({ correctionId: 'b', statement: 'Igual', rubric: 'Rúbrica dos' }),
+      ]);
+
+      const questions = [...host(render('content-1')).querySelectorAll('.question')];
+
+      expect(questions.length).toBe(2);
+      expect(questions[0].textContent).toContain('Rúbrica uno');
+      expect(questions[1].textContent).toContain('Rúbrica dos');
+    });
+
     it('keeps the form only on the answers still to grade, and reads the graded ones', () => {
       pendingValue.set([
         answer({

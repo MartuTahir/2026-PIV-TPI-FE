@@ -33047,6 +33047,8 @@
     "attemptsNav": "Tentativas do aluno",
     "readOnlyTitle": "Somente leitura",
     "readOnly": "Você tem acesso somente leitura neste curso: pode ver a entrega e o histórico, mas não corrigi-la.",
+    "permissionsErrorTitle": "Não conseguimos verificar suas permissões",
+    "permissionsError": "Não conseguimos carregar o curso, então não sabemos se você pode corrigir esta entrega. Tente novamente para descobrir.",
     "attemptN": "Tentativa {{ number }}",
     "status": {
       "OPEN": "Em andamento",
@@ -33098,7 +33100,6 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "sem motivo indicado",
       "actor": "Professor",
-      "close": "Fechar o histórico",
       "author": "Autor da alteração",
       "origin": {
         "MANUAL_UPDATE": "Pontuação de uma pergunta",

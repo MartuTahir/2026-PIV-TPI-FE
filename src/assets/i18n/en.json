@@ -33010,6 +33010,8 @@
     "attemptsNav": "Attempts of the student",
     "readOnlyTitle": "Read only",
     "readOnly": "You have read-only access in this course: you can see the delivery and its history, but not correct it.",
+    "permissionsErrorTitle": "We could not check your permissions",
+    "permissionsError": "We could not load the course, so we do not know whether you can correct this delivery. Try again to find out.",
     "attemptN": "Attempt {{ number }}",
     "status": {
       "OPEN": "In progress",
@@ -33061,7 +33063,6 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "no reason given",
       "actor": "Teacher",
-      "close": "Close the history",
       "author": "Changed by",
       "origin": {
         "MANUAL_UPDATE": "Question points",
