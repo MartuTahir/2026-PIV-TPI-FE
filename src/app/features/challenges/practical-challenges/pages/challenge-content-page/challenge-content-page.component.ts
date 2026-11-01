@@ -30,15 +30,16 @@ import { Observable, Subscription, catchError, of, switchMap, tap } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
-  GenericInput,
   GenericSelect,
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
+  GenericInput,
   GenericCard,
+  GenericTabItem,
+  GenericTabs,
   GenericTextarea,
   GenericTitle,
   GenericPageLoading,
@@ -60,10 +61,15 @@ import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcil
 import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
 import { TemplateFileKind, isTestKind } from '../../data-access/java-setup-templates';
-import { ChallengeComposition } from '../../data-access/technology-selection.models';
+import {
+  ChallengeComposition,
+  toChallengeComposition,
+} from '../../data-access/technology-selection.models';
 import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
 import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
 import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
+import { WebStackCatalogNoticeComponent } from '../../ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
+import { WebStackSelectorComponent } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import {
   isLanguageTestPath,
@@ -310,15 +316,15 @@ const writeEditorHeight = (key: string, height: number): void => {
     RouterLink,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
-    GenericInput,
     GenericSelect,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
+    GenericInput,
     GenericCard,
+    GenericTabs,
     GenericTextarea,
     GenericTitle,
     InlineKeyEditorComponent,
@@ -331,6 +337,8 @@ const writeEditorHeight = (key: string, height: number): void => {
     LanguageCatalogNoticeComponent,
     TechnologySelectorComponent,
     TechnologyCompositionSummaryComponent,
+    WebStackCatalogNoticeComponent,
+    WebStackSelectorComponent,
     TPipe,
   ],
   template: `
@@ -406,6 +414,19 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
               </generic-callout>
             }
+            @if (!selection.singleTechnology() && selection.stackOptions().length) {
+              <app-web-stack-selector
+                [stacks]="selection.stackOptions()"
+                [value]="selection.chosenStackId()"
+                [disabled]="ensuring()"
+                (chosen)="selection.chooseStack($event)"
+              />
+            }
+            <app-web-stack-catalog-notice
+              [state]="selection.stacksState()"
+              [count]="selection.stackOptions().length"
+              (retry)="selection.retryStacks()"
+            />
             <app-language-catalog-notice
               [state]="languageCatalog.state()"
               [availableCount]="availableTechnologyCount()"
@@ -813,96 +834,78 @@ const writeEditorHeight = (key: string, height: number): void => {
                   [description]="'contentPage.noFilesDescription' | t"
                 />
               } @else {
-                <nav class="tabs" [attr.aria-label]="'contentPage.fileGroups' | t">
-                  <button
-                    genericButton
-                    variant="quiet"
-                    type="button"
-                    class="tab"
-                    [class.tab--active]="mainTab() === 'code'"
-                    (click)="setMainTab('code')"
-                  >
-                    {{ 'contentPage.tabProject' | t }}
-                  </button>
-                  <button
-                    genericButton
-                    variant="quiet"
-                    type="button"
-                    class="tab"
-                    [class.tab--active]="mainTab() === 'tests'"
-                    (click)="setMainTab('tests')"
-                  >
-                    {{ 'contentPage.tabTests' | t }}
-                  </button>
-                </nav>
-
-                <nav class="tabs tabs--files" [attr.aria-label]="'contentPage.groupFiles' | t">
-                  @for (file of filesOfMainTab(); track file.path) {
-                    <button
-                      genericButton
-                      variant="quiet"
-                      type="button"
-                      class="tab"
-                      [class.tab--active]="selectedFilePath() === file.path"
-                      [attr.aria-label]="
-                        modifiedPaths().includes(file.path)
-                          ? ('contentPage.unsavedAria' | t: { name: fileName(file.path) })
-                          : fileName(file.path)
-                      "
-                      (click)="selectFile(file.path)"
-                    >
-                      {{ fileName(file.path) }}
-                      @if (modifiedPaths().includes(file.path)) {
-                        <span class="tab__dot" aria-hidden="true">•</span>
-                      }
-                    </button>
-                  }
-                </nav>
-
-                @if (filesOfMainTab().length === 0) {
-                  <generic-empty-state
-                    [title]="
-                      (mainTab() === 'tests'
-                        ? 'contentPage.noTestsTitle'
-                        : 'contentPage.noCodeTitle'
-                      ) | t
-                    "
-                    [description]="'contentPage.emptyGroupDescription' | t"
+                <generic-tabs
+                  #groupTabsRef
+                  [attr.aria-label]="'contentPage.fileGroups' | t"
+                  [tabs]="groupTabs()"
+                  [activeId]="mainTab()"
+                  (tabChange)="setMainTab($event.id === 'tests' ? 'tests' : 'code')"
+                />
+                <div
+                  role="tabpanel"
+                  [id]="groupTabsRef.panelId(mainTab())"
+                  [attr.aria-labelledby]="groupTabsRef.tabId(mainTab())"
+                >
+                  <generic-tabs
+                    #fileTabsRef
+                    [attr.aria-label]="'contentPage.groupFiles' | t"
+                    [tabs]="fileTabs()"
+                    [activeId]="selectedFile()?.path ?? ''"
+                    (tabChange)="selectFile($event.id)"
                   />
-                } @else if (selectedFile(); as file) {
-                  <div class="editor-pane" #filePane>
-                    @defer {
-                      <app-monaco-editor
-                        class="files__editor"
-                        [value]="file.content"
-                        (valueChange)="onFileContent(file.path, $event)"
-                        [language]="languageForPath(file.path)"
-                        [theme]="monacoTheme()"
-                      />
-                    } @placeholder {
-                      <div class="files__editor-loading">
-                        <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                      </div>
-                    } @loading {
-                      <div class="files__editor-loading">
-                        <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                      </div>
-                    }
-                  </div>
-                  <div class="file__actions">
-                    @if (modifiedPaths().includes(file.path)) {
-                      <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
-                    }
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      destructive
-                      (click)="requestRemoval(file.path)"
+
+                  @if (filesOfMainTab().length === 0) {
+                    <generic-empty-state
+                      [title]="
+                        (mainTab() === 'tests'
+                          ? 'contentPage.noTestsTitle'
+                          : 'contentPage.noCodeTitle'
+                        ) | t
+                      "
+                      [description]="'contentPage.emptyGroupDescription' | t"
+                    />
+                  } @else if (selectedFile(); as file) {
+                    <!-- The panel of the file tab: the kit points its aria-controls here. -->
+                    <div
+                      role="tabpanel"
+                      [id]="fileTabsRef.panelId(file.path)"
+                      [attr.aria-labelledby]="fileTabsRef.tabId(file.path)"
                     >
-                      {{ 'contentPage.removeFile' | t }}
-                    </generic-button>
-                  </div>
-                }
+                      <div class="editor-pane" #filePane>
+                        @defer {
+                          <app-monaco-editor
+                            class="files__editor"
+                            [value]="file.content"
+                            (valueChange)="onFileContent(file.path, $event)"
+                            [language]="languageForPath(file.path)"
+                            [theme]="monacoTheme()"
+                          />
+                        } @placeholder {
+                          <div class="files__editor-loading">
+                            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                          </div>
+                        } @loading {
+                          <div class="files__editor-loading">
+                            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                          </div>
+                        }
+                      </div>
+                      <div class="file__actions">
+                        @if (modifiedPaths().includes(file.path)) {
+                          <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
+                        }
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          destructive
+                          (click)="requestRemoval(file.path)"
+                        >
+                          {{ 'contentPage.removeFile' | t }}
+                        </generic-button>
+                      </div>
+                    </div>
+                  }
+                </div>
               }
 
               <div class="save-area">
@@ -949,15 +952,16 @@ const writeEditorHeight = (key: string, height: number): void => {
                     <option value="test-public">{{ 'contentPage.kindPublicTest' | t }}</option>
                     <option value="test-private">{{ 'contentPage.kindPrivateTest' | t }}</option>
                   </select>
-                  <generic-input
-                    [ariaLabel]="'contentPage.testFileNameAria' | t"
-                    [hidden]="!isTestSelected()"
-                    [placeholder]="testPlaceholder()"
-                    [value]="addForm.controls.name.value"
-                    (valueChange)="
-                      addForm.controls.name.setValue($event); addForm.controls.name.markAsDirty()
-                    "
-                  />
+                  @if (isTestSelected()) {
+                    <generic-input
+                      [ariaLabel]="'contentPage.testFileNameAria' | t"
+                      [placeholder]="testPlaceholder()"
+                      [value]="addForm.controls.name.value"
+                      (valueChange)="
+                        addForm.controls.name.setValue($event); addForm.controls.name.markAsDirty()
+                      "
+                    />
+                  }
                 </div>
                 <p class="add__hint">
                   {{ 'contentPage.filePath' | t }}
@@ -1416,43 +1420,6 @@ const writeEditorHeight = (key: string, height: number): void => {
         justify-content: flex-end;
         gap: 0.5rem;
         width: 100%;
-      }
-
-      .tab:focus-visible {
-        outline: 2px solid var(--tpi-primary, #0056b3);
-        outline-offset: 2px;
-        border-radius: var(--tpi-radius-sm, 4px);
-      }
-
-      .tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-        padding-bottom: 0.25rem;
-      }
-
-      .tab {
-        padding: 0.4rem 0.75rem;
-        border: 1px solid transparent;
-        border-bottom: none;
-        border-radius: 0.375rem 0.375rem 0 0;
-        background: none;
-        font: inherit;
-        cursor: pointer;
-        color: var(--tpi-text-secondary, #6b7280);
-      }
-
-      .tab--active {
-        border-color: var(--tpi-border, #e5e7eb);
-        background: var(--tpi-surface, #ffffff);
-        color: var(--tpi-text, #111827);
-        font-weight: 600;
-      }
-
-      .tab__dot {
-        margin-left: 0.25rem;
-        color: var(--tpi-primary, #0056b3);
       }
 
       .file__actions {
@@ -2237,12 +2204,31 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.mainTab() === 'code' ? this.codeFiles() : this.testFiles(),
   );
 
-  /**
-   * The template file open in the editor, or the first file of the active tab.
-   */
+  /** The two groups of the template browser, as kit tabs. */
+  readonly groupTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'code', label: this.i18n.t('contentPage.tabProject') },
+      { id: 'tests', label: this.i18n.t('contentPage.tabTests') },
+    ];
+  });
+
+  /** One kit tab per file of the active group; a file with unsaved changes says so in its name. */
+  readonly fileTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const modified = this.modifiedPaths();
+    return this.filesOfMainTab().map(file => ({
+      id: file.path,
+      label: modified.includes(file.path)
+        ? `${this.fileName(file.path)} · ${this.i18n.t('contentPage.unsavedChanges')}`
+        : this.fileName(file.path),
+    }));
+  });
+
+  /** The open file of the group, or none while the group is empty. */
   readonly selectedFile = computed(() => {
     const files = this.filesOfMainTab();
-    return files.find(file => file.path === this.selectedFilePath()) ?? files[0];
+    return files.find(file => file.path === this.selectedFilePath()) ?? files.at(0);
   });
 
   /**
@@ -2422,6 +2408,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.teaching.load();
+
+    // The web stacks the platform offers are only read while this screen is creating: the editor
+    // of an existing challenge never shows the selector, so it never pays for the read.
+    effect(() => {
+      if (this.needsCourse()) this.selection.openStacks();
+    });
 
     // The browser asks before the tab is closed or reloaded with work that is only in memory.
     // In-app navigation is covered by the leave guard.
@@ -3173,12 +3165,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     return [
       answer.language,
       answer.frontendKind ?? undefined,
-      {
-        technologies: answer.selection,
-        compositionVersion: answer.compositionVersion,
-        executionFunction: answer.executionFunction,
-        persistenceKind: answer.persistenceKind,
-      },
+      toChallengeComposition(answer, this.selection.chosenStackId()),
     ];
   }
 

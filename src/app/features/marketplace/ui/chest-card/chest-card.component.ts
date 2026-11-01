@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericBadge, GenericButton, GenericCard, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { chestIconOf } from '../../data-access/chest-icon';
 import { ChestStudentView } from '../../data-access/chest.models';
 import { bestPrizeRarity, chestRarityClass, chestRarityTone } from '../chest-rarity/chest-rarity';
 
@@ -19,7 +20,12 @@ import { bestPrizeRarity, chestRarityClass, chestRarityTone } from '../chest-rar
           {{ 'marketplace.chests.rarity.' + bestRarity() | t }}
         </generic-badge>
 
-        <generic-item-icon class="chest-art" kind="chest" [size]="96" />
+        <generic-item-icon
+          class="chest-art"
+          [kind]="icon().kind"
+          [variant]="icon().variant"
+          [size]="96"
+        />
 
         <span class="chest-name" [title]="chest().name">{{ chest().name }}</span>
 
@@ -60,6 +66,7 @@ export class ChestCardComponent {
   readonly disabled = input(false);
   readonly selected = output<ChestStudentView>();
 
+  protected readonly icon = computed(() => chestIconOf(this.chest()));
   protected readonly bestRarity = computed(() => bestPrizeRarity(this.chest().prizes));
   protected readonly tone = computed(() => chestRarityTone(this.bestRarity()));
   protected readonly rarityClass = computed(() => chestRarityClass(this.bestRarity()));

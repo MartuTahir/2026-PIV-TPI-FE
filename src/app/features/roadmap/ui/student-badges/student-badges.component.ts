@@ -16,6 +16,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
+  AccentService,
   type GenericAchievementBadge,
   type InsigniaKind,
   GenericBadgeShowcase,
@@ -34,7 +35,6 @@ import {
   ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
-import { AccentService } from '../../../../core/accent/accent.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';

@@ -1,21 +1,12 @@
 @if (showMenu()) {
-  <!-- TODO(ui-kit#174): the kit labels the menu with the trigger text (the current course);
-       the group name below does not reach it, since the menu renders in an overlay. -->
-  <!-- Focusable only while it scrolls, so a keyboard user can read the end of a long name. -->
-  <div
-    #scroller
-    cdkScrollable
-    class="picker"
-    role="group"
-    [attr.aria-label]="'courseSwitcher.label' | t"
-    [attr.tabindex]="scrollable() ? 0 : null"
-    (scroll)="onPickerScroll()"
-    (focusout)="updateScrollable()"
-  >
+  <div class="picker" role="group" [attr.aria-label]="'courseSwitcher.label' | t">
     <generic-dropdown
       [label]="currentName()"
+      [menuLabel]="'courseSwitcher.otherCourses' | t"
       [items]="others()"
       align="right"
+      matchTriggerWidth
+      truncate
       (itemSelect)="courseChange.emit($event.id)"
     >
       <generic-icon name="book" [size]="18" />

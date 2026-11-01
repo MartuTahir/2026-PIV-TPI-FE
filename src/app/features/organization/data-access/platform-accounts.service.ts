@@ -8,8 +8,8 @@ import { API } from '../../../core/config/api.config';
 import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import {
-  CreatePlatformAccountRequest,
-  CreatedPlatformAccount,
+  InvitePlatformAccountRequest,
+  PlatformAccountInvitation,
   PlatformAccountPage,
   PlatformAccountsQuery,
 } from './access-admin.models';
@@ -27,8 +27,9 @@ function quiet(): { context: HttpContext } {
 }
 
 /**
- * Users API for platform account invitations, pagination and lifecycle changes. Its only screen
- * shows every failure itself (list state, create and lifecycle callouts), so no request toasts.
+ * Users API for platform account invitations, pagination and lifecycle changes. The platform
+ * accounts page shows every failure itself (list state, invite and lifecycle messages), so its
+ * requests skip the global toast.
  */
 @Injectable({ providedIn: 'root' })
 export class PlatformAccountsService {
@@ -58,12 +59,28 @@ export class PlatformAccountsService {
     });
   }
 
-  create(body: CreatePlatformAccountRequest): Observable<CreatedPlatformAccount> {
-    return this.http.post<CreatedPlatformAccount, CreatePlatformAccountRequest>(
-      API.platformAccounts,
+  /** Sends the mail that lets a person register their own platform account. */
+  invite(body: InvitePlatformAccountRequest): Observable<PlatformAccountInvitation> {
+    return this.http.post<PlatformAccountInvitation, InvitePlatformAccountRequest>(
+      API.platformAccountInvitations,
       body,
       quiet(),
     );
+  }
+
+  /** Invitations that can still be redeemed, newest first. */
+  invitations(
+    enabled: () => boolean,
+  ): HttpResourceRef<readonly PlatformAccountInvitation[] | undefined> {
+    return this.http.resource(() => (enabled() ? API.platformAccountInvitations : undefined));
+  }
+
+  resendInvitation(id: string): Observable<void> {
+    return this.http.post<void>(API.resendPlatformAccountInvitation(id), {}, quiet());
+  }
+
+  revokeInvitation(id: string): Observable<void> {
+    return this.http.delete<void>(API.platformAccountInvitation(id), quiet());
   }
 
   suspend(id: string): Observable<void> {

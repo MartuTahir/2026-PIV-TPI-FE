@@ -6,23 +6,9 @@
   max-width: 100%;
 }
 
-/*
- * The kit's dropdown trigger never wraps its label, so a long course name would push the
- * page sideways on a phone: the picker scrolls inside itself instead. The padding keeps the
- * focus ring out of the clipped area and the negative margin keeps the picker in place.
- * TODO(ui-kit#174): drop the scroll once GenericDropdown can truncate its label.
- */
+/* The kit's `truncate` shrinks the trigger to this box, so it must not grow past its host. */
 .picker {
-  --ring-room: calc(var(--focus-ring-width) + var(--focus-ring-offset));
-
-  max-width: calc(100% + 2 * var(--ring-room));
-  margin: calc(-1 * var(--ring-room));
-  padding: var(--ring-room);
-  overflow-x: auto;
-}
-
-.picker:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  max-width: 100%;
 }
 
 .single {

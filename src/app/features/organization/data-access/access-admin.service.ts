@@ -39,15 +39,19 @@ export class AccessAdminService {
 
   /** The account access page and the permissions page both show a failed catalogue. */
   catalogue(
-    scope: () => AccessScope,
+    scope: () => AccessScope | undefined,
   ): HttpResourceRef<readonly PermissionCatalogueItem[] | undefined> {
-    return this.http.resource(() => ({
-      url:
-        scope() === 'platform'
-          ? API.platformPermissionCatalogue
-          : API.organizationPermissionCatalogue,
-      ...quiet(),
-    }));
+    return this.http.resource(() => {
+      const value = scope();
+      if (!value) return undefined;
+      return {
+        url:
+          value === 'platform'
+            ? API.platformPermissionCatalogue
+            : API.organizationPermissionCatalogue,
+        ...quiet(),
+      };
+    });
   }
 
   /** `quiet` skips the global toast, for a screen that shows the failure itself. */

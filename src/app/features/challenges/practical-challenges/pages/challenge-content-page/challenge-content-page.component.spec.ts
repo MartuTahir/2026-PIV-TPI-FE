@@ -13,7 +13,7 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 
-import { GenericSelect } from '@2026-p4-fe/ui';
+import { GenericInput, GenericSelect, GenericTabs } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -47,6 +47,7 @@ import {
 import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
 import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
 import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
+import { WebStackSelectorComponent } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
@@ -373,6 +374,28 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.debugElement.queryAll(By.directive(GenericSelect))).toHaveLength(1);
   });
 
+  it('offers the backend stacks the platform publishes, and none when it offers none', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(0);
+
+    selection().stackOptions.set([
+      {
+        id: 'java-spring-boot-h2',
+        technologyId: 'java',
+        technology: 'Java',
+        framework: 'spring-boot',
+        persistence: 'h2',
+        available: true,
+        reasonCode: null,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Framework: spring-boot');
+  });
+
   it('asks for a single language when the type shows one file, and says what it dropped', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
@@ -412,6 +435,32 @@ describe('ChallengeContentPageComponent', () => {
         compositionVersion: 3,
         executionFunction: null,
         persistenceKind: 'H2',
+      },
+    );
+  });
+
+  it('sends the web stack the professor chose, and shows the selector only while creating', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    composition(['java']);
+    selection().chosenStackId.set('java-spring-boot-h2');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+      'JAVA',
+      'NONE',
+      {
+        technologies: ['java'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+        stackId: 'java-spring-boot-h2',
       },
     );
   });
@@ -571,7 +620,12 @@ describe('ChallengeContentPageComponent', () => {
       cohortId: 'cohort-1',
     });
     expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).querySelector('#course')).toBeNull();
+    // The manual course fields stay hidden while a teaching assignment is offered.
+    expect(
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input label'),
+      ).some(label => label.textContent?.includes('Curso')),
+    ).toBe(false);
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
     expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
@@ -1095,6 +1149,50 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.missingHint()).toContain('frontend/angular.json');
+  });
+
+  it('writes the manual course and cohort through the UI kit inputs', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const inputs = fixture.debugElement.queryAll(By.directive(GenericInput));
+    expect(inputs.map(input => (input.componentInstance as GenericInput).label())).toEqual([
+      'Curso',
+      'Comisión (opcional)',
+    ]);
+
+    inputs[0].triggerEventHandler('valueChange', 'course-7');
+    inputs[1].triggerEventHandler('valueChange', 'cohort-2');
+
+    expect(fixture.componentInstance.courseForm.getRawValue()).toMatchObject({
+      course: 'course-7',
+      cohort: 'cohort-2',
+    });
+  });
+
+  it('draws the groups and the files with the UI kit tabs, naming unsaved files', () => {
+    seedReady([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' },
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java', content: 'y' },
+    ]);
+    fixture.detectChanges();
+    const [groups, files] = fixture.debugElement.queryAll(By.directive(GenericTabs));
+    expect((groups.componentInstance as GenericTabs).tabs().map(tab => tab.label)).toEqual([
+      'Proyecto',
+      'Tests',
+    ]);
+    expect((files.componentInstance as GenericTabs).activeId()).toBe(
+      'src/main/java/ar/edu/utn/Main.java',
+    );
+
+    fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'changed');
+    fixture.detectChanges();
+    expect((files.componentInstance as GenericTabs).tabs()[0].label).toBe(
+      'Main.java · Tiene cambios sin guardar',
+    );
+
+    groups.triggerEventHandler('tabChange', { id: 'tests', label: 'Tests' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.mainTab()).toBe('tests');
   });
 
   it('shows the files as tabs grouped by code and tests', () => {

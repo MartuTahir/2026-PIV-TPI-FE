@@ -47,7 +47,7 @@ export class ChatPanelStateService {
   }
 
   /**
-   * Opens the panel on the conversation a notification url points at.
+   * Opens the panel on the conversation a notification url points at, closing the one open before.
    * The pending invitations to friend groups open the list instead.
    * Returns false, touching nothing, when the url is none of those,
    * or when the panel is not available. A role without the panel does not follow that url.
@@ -64,6 +64,8 @@ export class ChatPanelStateService {
     if (target === null) {
       return false;
     }
+    // Drop the conversation open before: if the target cannot be resolved, the list shows instead.
+    this.targetState.set(null);
     this.pendingTargetState.set(target);
     this.isOpenState.set(true);
     return true;

@@ -92,12 +92,6 @@ export const COURSES_ROUTES: Routes = [
       ),
   },
   {
-    // A full page of its own, not a tab inside the cohort layout.
-    path: ':cohortId/community',
-    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
@@ -131,6 +125,11 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
+      // A tab of the course: the layout owns the header, the tabs and the guards.
+      {
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+      },
       {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),

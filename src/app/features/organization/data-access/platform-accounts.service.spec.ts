@@ -58,32 +58,38 @@ describe('PlatformAccountsService', () => {
     expect(resource.value()?.totalElements).toBe(11);
   });
 
-  it('creates a platform account and reads the generated password from the response', () => {
-    let temporaryPassword = '';
+  it('invites by email with the packs and reads the invitation from snake_case', () => {
+    let expiresAt = '';
     service
-      .create({
-        firstNames: 'Ada',
-        lastNames: 'Lovelace',
-        email: 'ada@example.edu',
-      })
-      .subscribe(account => (temporaryPassword = account.temporaryPassword));
+      .invite({ email: 'ada@example.edu', packIds: ['pack-1'] })
+      .subscribe(invitation => (expiresAt = invitation.expiresAt));
 
-    const request = http.expectOne(API.platformAccounts);
+    const request = http.expectOne(API.platformAccountInvitations);
     expect(request.request.method).toBe('POST');
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(request.request.body).toEqual({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      email: 'ada@example.edu',
-    });
+    expect(request.request.body).toEqual({ email: 'ada@example.edu', pack_ids: ['pack-1'] });
     request.flush({
-      id: 'account-2',
+      id: 'invitation-1',
       email: 'ada@example.edu',
-      temporary_password: 'One-time-secret-123!',
-      must_change_password: true,
+      state: 'ISSUED',
+      pack_ids: ['pack-1'],
+      expires_at: '2026-10-08T00:00:00Z',
+      created_at: '2026-10-01T00:00:00Z',
     });
 
-    expect(temporaryPassword).toBe('One-time-secret-123!');
+    expect(expiresAt).toBe('2026-10-08T00:00:00Z');
+  });
+
+  it('resends and revokes a pending invitation through its own endpoints', () => {
+    service.resendInvitation('invitation-1').subscribe();
+    const resend = http.expectOne(API.resendPlatformAccountInvitation('invitation-1'));
+    expect(resend.request.method).toBe('POST');
+    resend.flush(null, { status: 204, statusText: 'No Content' });
+
+    service.revokeInvitation('invitation-1').subscribe();
+    const revoke = http.expectOne(API.platformAccountInvitation('invitation-1'));
+    expect(revoke.request.method).toBe('DELETE');
+    revoke.flush(null, { status: 204, statusText: 'No Content' });
   });
 
   it('uses the dedicated suspension and reactivation actions', () => {
@@ -98,5 +104,25 @@ describe('PlatformAccountsService', () => {
     expect(reactivate.request.method).toBe('POST');
     expect(reactivate.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     reactivate.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('keeps the global toast out of every change, since the page names the failure itself', () => {
+    service.invite({ email: 'new@example.edu', packIds: [] }).subscribe();
+    service.resendInvitation('invitation-1').subscribe();
+    service.revokeInvitation('invitation-1').subscribe();
+    service.suspend('account-1').subscribe();
+    service.reactivate('account-1').subscribe();
+
+    const requests = [
+      http.expectOne(API.platformAccountInvitations),
+      http.expectOne(API.resendPlatformAccountInvitation('invitation-1')),
+      http.expectOne(API.platformAccountInvitation('invitation-1')),
+      http.expectOne(API.suspendPlatformAccount('account-1')),
+      http.expectOne(API.reactivatePlatformAccount('account-1')),
+    ];
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(null, { status: 204, statusText: 'No Content' });
+    }
   });
 });

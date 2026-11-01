@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { API } from '../../../../../core/config/api.config';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
-import { UserAuditEntry, UserAuditQuery } from './users-audit.models';
+import { PEOPLE_PRELOAD_SIZE, UserAuditEntry, UserAuditQuery } from './users-audit.models';
 import { UsersAuditService, buildUsersAuditParams } from './users-audit.service';
 
 const ACCOUNT = '22222222-2222-4222-8222-222222222222';
@@ -195,6 +195,18 @@ describe('UsersAuditService', () => {
     expect(await people).toEqual([
       { id: ACCOUNT, name: 'Ana Pérez', email: 'ana@utn.edu.ar', legajo: '51234' },
     ]);
+  });
+
+  it('searchPeople_noText_listsTheFirstAccountsWithoutAQuery', async () => {
+    // GIVEN / WHEN: the pickers open before anything is typed
+    const people = firstValueFrom(service.searchPeople('  '));
+    const request = http.expectOne(candidate => candidate.url === API.users);
+    request.flush({ items: [{ id: ACCOUNT, first_names: 'Ana', last_names: 'Pérez' }] });
+
+    // THEN: no q is sent, and the list is longer than a typed search so there is something to pick
+    expect(request.request.params.has('q')).toBe(false);
+    expect(request.request.params.get('size')).toBe(String(PEOPLE_PRELOAD_SIZE));
+    expect(await people).toHaveLength(1);
   });
 });
 

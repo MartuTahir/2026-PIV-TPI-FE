@@ -28,6 +28,7 @@ import {
 } from 'rxjs';
 
 import {
+  AccentService,
   type GenericAchievementBadge,
   GenericBadge,
   GenericButton,
@@ -61,7 +62,6 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
-import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';

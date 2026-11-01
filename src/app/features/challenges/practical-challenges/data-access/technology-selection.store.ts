@@ -6,6 +6,11 @@ import { map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import {
+  CAPABILITIES_ENDPOINT,
+  CompositionCapabilitiesWire,
+  toWebStacks,
+} from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
 import {
@@ -15,6 +20,7 @@ import {
   SelectionRequest,
   SelectionResolution,
   TechnologyOption,
+  WebStackOption,
   compatibleTypeOf,
   isStandaloneLanguage,
   parseSelectionResolution,
@@ -25,6 +31,9 @@ const COMPOSITION_ENDPOINT = '/practical-challenge/technology-catalog/compositio
 
 /** What the screen shows about the resolver: waiting, failed (retryable) or answered. */
 export type SelectionState = 'idle' | 'loading' | 'error' | 'answered';
+
+/** What the screen shows about the stack catalog: not asked for, waiting, failed or answered. */
+export type StackCatalogState = 'idle' | 'loading' | 'error' | 'ready';
 
 /**
  * The technologies an author picked and the backend's answer for them. The answer is always the
@@ -62,6 +71,48 @@ export class TechnologySelectionStore {
 
   /** The execution function the author chose for a standalone JavaScript pick. */
   readonly chosenFunction = this.answer.asReadonly();
+
+  private readonly stacksStarted = signal(false);
+  private readonly stackChoice = signal<string | null>(null);
+
+  /**
+   * Capability model of the catalog, read only when the screen offers a web stack
+   * ({@link openStacks}): every other screen pays nothing for it.
+   */
+  readonly stacks = this.http.resource<CompositionCapabilitiesWire>(() =>
+    this.stacksStarted()
+      ? {
+          url: CAPABILITIES_ENDPOINT,
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined,
+  );
+
+  /** Web stacks the platform offers for a backend; empty when it published none. */
+  readonly stackOptions = computed<readonly WebStackOption[]>(() => {
+    const names = new Map(this.options().map(option => [option.id, option.name]));
+    return toWebStacks(this.stacks.hasValue() ? this.stacks.value() : undefined, names);
+  });
+
+  /** Whether the stack catalog is waiting, failed or answered, so the screen can say which. */
+  readonly stacksState = computed<StackCatalogState>(() => {
+    if (!this.stacksStarted()) return 'idle';
+    if (this.stacks.error()) return 'error';
+    return this.stacks.hasValue() && !this.stacks.isLoading() ? 'ready' : 'loading';
+  });
+
+  /**
+   * Id of the stack the author chose, or null. A stack the platform no longer offers names nothing,
+   * and neither does a stack whose technology is not picked: a Java stack never travels with a
+   * JavaScript-only selection. A single-file challenge has no backend, so it carries no stack.
+   */
+  readonly chosenStackId = computed<string | null>(() => {
+    const chosen = this.stackChoice();
+    if (chosen == null || this.singleTechnology()) return null;
+    const stack = this.stackOptions().find(option => option.id === chosen);
+    if (!stack || !this.selection().includes(stack.technologyId)) return null;
+    return chosen;
+  });
 
   /**
    * Whether the challenge type takes one standalone language only: a bug hunting or code
@@ -107,6 +158,17 @@ export class TechnologySelectionStore {
         this.picked.set(new Set(next));
         this.answer.set(null);
       });
+    });
+
+    // A stack survives only while the technology it backs stays picked. Changing the pick to
+    // another language forgets it instead of hiding it, so bringing the technology back later
+    // never sends a stack the author did not pick again.
+    effect(() => {
+      const chosen = this.stackChoice();
+      if (chosen == null) return;
+      const stack = this.stackOptions().find(option => option.id === chosen);
+      if (!stack || this.selection().includes(stack.technologyId)) return;
+      untracked(() => this.stackChoice.set(null));
     });
   }
 
@@ -247,5 +309,33 @@ export class TechnologySelectionStore {
   /** Asks again after a failed request. */
   retry(): void {
     this.resolution.reload();
+  }
+
+  /**
+   * Starts reading the web stacks the platform offers. Only a screen that shows the stack selector
+   * calls it, so an authoring screen that never creates a challenge pays nothing.
+   *
+   * The caller is usually an `effect` that tracks what its screen offers, so the failure is read
+   * untracked: a failed read is not a reason for that effect to run again, and asking again from
+   * inside it would reload, fail and loop.
+   */
+  openStacks(): void {
+    this.stacksStarted.set(true);
+    untracked(() => {
+      if (this.stacks.error()) this.stacks.reload();
+    });
+  }
+
+  /** Asks for the stack catalog again after a failed read. */
+  retryStacks(): void {
+    this.stacks.reload();
+  }
+
+  /**
+   * Remembers the web stack chosen for the backend, or forgets it with null.
+   * @param id stack id as the platform publishes it
+   */
+  chooseStack(id: string | null): void {
+    this.stackChoice.set(id);
   }
 }
