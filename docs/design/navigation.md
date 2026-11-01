@@ -1,14 +1,35 @@
-# Navigation: breadcrumb, tabs and back links
+# Navigation: destinations, breadcrumb, tabs and back links
 
 How a screen tells the user where they are and how to get out of it. Applies to every feature; checked in part by `npm run lint:all` (`scripts/check-back-links.mjs`).
 
 ## One job each
 
-| Element                  | Job                                                             | Where it comes from                             |
-| ------------------------ | --------------------------------------------------------------- | ----------------------------------------------- |
-| **Breadcrumb** (top bar) | Where am I, and go up the hierarchy. Always present.            | `BreadcrumbService` (`core/layout/breadcrumb/`) |
-| **Page header**          | Where am I, back link, title (`h1`) and actions in one header.  | `<app-page>` (`core/layout/page/`)              |
-| **Tabs**                 | Move between siblings of one section. Hidden on detail screens. | `<app-route-tabs>` / `generic-tabs`             |
+| Element            | Job                                                                     | Where it comes from                              |
+| ------------------ | ----------------------------------------------------------------------- | ------------------------------------------------ |
+| **Rail**           | Move between the sections of a role that has many. Admin and manager.   | `NAVIGATION_BY_ROLE` (`core/layout/navigation/`) |
+| **Top bar search** | Go anywhere the person may open: courses, course tabs, sections.        | `app-quick-search` (`core/layout/quick-search/`) |
+| **Breadcrumb**     | Where am I, and go up the hierarchy. On its own line under the top bar. | `BreadcrumbService` (`core/layout/breadcrumb/`)  |
+| **Page header**    | Where am I, back link, title and actions in one header.                 | `<app-page>` (`core/layout/page/`)               |
+| **Tabs**           | Move between siblings of one section. Hidden on detail screens.         | `<app-route-tabs>` / `generic-tabs`              |
+
+The search and the breadcrumb line land with #1999.
+
+## Where each destination lives
+
+What belongs to one course lives inside that course, not in the global navigation.
+
+| Role                  | Global navigation           | Course tabs                                                            | Course menu ("Administrar curso")                                       |
+| --------------------- | --------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **Student**           | No rail: home and courses   | Curso, Mi progreso, Ranking, Mercado, Inventario, Comunidad            | None                                                                    |
+| **Professor**         | No rail: home and courses   | Curso, Calificaciones, Integridad, Asistencias, Ranking, Comunidad, IA | Mercado, Participantes, Banco de preguntas, Configuración, modo edición |
+| **Admin and manager** | Rail with Backoffice groups | The professor's, minus what their pack hides                           | Same, plus Asignar profesores for the manager                           |
+
+- **Inventario** is its own course tab, separate from Mercado, and holds the wallet, the equipment and the movements.
+- **Mi progreso** groups the student's attempts, attendance and wellbeing.
+- The rail hides by itself once a role has only the home and the courses, so moving a destination into the course is what removes it.
+- The search offers the same tabs as the course bar: a result must never send the person away.
+
+This is the target. Until each move lands, `develop` keeps the previous place and the old URLs must redirect to the new one.
 
 ## When a back link exists
 
@@ -20,7 +41,9 @@ Classify every back link before adding or keeping it:
 
 ## How to write the ones that stay
 
-Every screen starts with `<app-page>` (`core/layout/page/`): the back link, the `h1`, optional subtitle and actions in one header that stays in view under the top bar while the page scrolls (WCAG 1.4.10: sticky only when viewport height > 40rem).
+Use `<app-page>` (`core/layout/page/`) where a screen needs a way back: detail and inner screens, in any area. It gives the back link, the `h1`, optional subtitle and actions in one header that stays in view under the top bar while the page scrolls (WCAG 1.4.10: sticky only when viewport height > 40rem).
+
+It is optional on a section's main screens, which the rail, the tabs and the breadcrumb already cover: do not migrate a screen only to adopt it.
 
 Exception: a screen drawn inside the course layout (the community under `/courses/:id/community/...`) does not own the `h1`: the course header does. Its `<app-page>` takes `[titleLevel]="2"`, so the page title is an `h2` and the screen has exactly one `h1`. Any other screen keeps the default `h1`.
 

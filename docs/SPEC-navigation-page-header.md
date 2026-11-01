@@ -1,5 +1,7 @@
 # SPEC — One page header and one tab bar for the whole app
 
+> **Superseded in part.** `<app-page>` is no longer mandatory on every screen, and the breadcrumb moves to its own line under the top bar. `docs/design/navigation.md` is the current standard; phase 1 of this plan does not continue as written.
+
 Plan for an agent (Antigravity or any other) to unify how every screen says where the user is and how
 to get out of it. Self-contained: read this file, `AGENTS.md`, `docs/design/navigation.md` and
 `docs/skills/ui-standardization/SKILL.md` before starting.
