@@ -77,6 +77,15 @@
                   />
                   <div class="edit-actions">
                     <generic-button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="renameBusy()"
+                      (click)="cancelRename()"
+                    >
+                      {{ 'profile.trustedDevices.cancel' | t }}
+                    </generic-button>
+                    <generic-button
                       type="submit"
                       variant="primary"
                       size="sm"
@@ -88,15 +97,6 @@
                           : 'profile.trustedDevices.save'
                         ) | t
                       }}
-                    </generic-button>
-                    <generic-button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="renameBusy()"
-                      (click)="cancelRename()"
-                    >
-                      {{ 'profile.trustedDevices.cancel' | t }}
                     </generic-button>
                   </div>
                 </form>
