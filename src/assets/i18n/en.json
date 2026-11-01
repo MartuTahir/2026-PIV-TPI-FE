@@ -16517,7 +16517,36 @@
       },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "challenges",
-      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
+      "table": {
+        "caption": "Your challenges with attempts in this course",
+        "challenge": "Challenge",
+        "type": "Type",
+        "score": "Counted score",
+        "state": "Status",
+        "xp": "XP",
+        "coins": "Coins",
+        "attempts": "Attempts",
+        "attemptsOf": "{{ used }} of {{ total }}",
+        "attemptsFact": "Attempts: {{ attempts }}",
+        "view": "View attempts",
+        "viewAttempts": "View the attempts of {{ title }}"
+      },
+      "summary": {
+        "xp": "XP earned",
+        "coins": "Coins earned"
+      },
+      "filters": {
+        "state": "Status",
+        "type": "Type"
+      },
+      "drawer": {
+        "subtitle": "Attempts of this challenge",
+        "close": "Close attempts",
+        "counter": "Challenge {{ index }} of {{ total }}",
+        "previous": "Previous challenge",
+        "next": "Next challenge"
+      }
     },
     "accessDenied": {
       "title": "Access denied",
