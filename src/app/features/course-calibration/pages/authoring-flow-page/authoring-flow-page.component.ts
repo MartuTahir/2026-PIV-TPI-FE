@@ -181,6 +181,9 @@ export class AuthoringFlowPageComponent {
 
   readonly confirming = signal(false);
   readonly confirmError = signal('');
+  readonly confirmUncertain = signal(false);
+  readonly confirmationLocked = computed(() => this.confirming() || this.confirmUncertain());
+  private pendingConfirmation: RubricBundleConfirmationInput | null = null;
 
   /** Ticks every second while the prompt dialog is open (elapsed time and countdown). */
   readonly now = signal(Date.now());
@@ -278,7 +281,7 @@ export class AuthoringFlowPageComponent {
   });
 
   goToStep(event: { step: GenericStep; index: number }): void {
-    if (event.step.locked) return;
+    if (event.step.locked || this.confirmationLocked()) return;
     const step = event.step.id as AuthoringStep;
     if (step === 'request') {
       // With the platform AI the "Prompt" step is its dialog: the copy-and-paste template would
@@ -605,16 +608,19 @@ export class AuthoringFlowPageComponent {
     }
     this.confirming.set(true);
     this.confirmError.set('');
-    const body: RubricBundleConfirmationInput = {
+    const body: RubricBundleConfirmationInput = this.pendingConfirmation ?? {
       origin: this.store.origin(),
       rubric_name: this.store.rubricName().trim(),
       user_prompt: this.store.userPrompt(),
       bundle: bundleFromDraft(this.store.criteria(), draft),
     };
+    this.pendingConfirmation = body;
     this.confirmRequest(courseId, body, this.store.confirmKey())
       .pipe(finalize(() => this.confirming.set(false)))
       .subscribe({
         next: confirmation => {
+          this.pendingConfirmation = null;
+          this.confirmUncertain.set(false);
           this.finished = true;
           clearPendingJob(courseId, this.storage);
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
@@ -649,6 +655,15 @@ export class AuthoringFlowPageComponent {
   }
 
   private confirmFailed(failure: unknown): void {
+    const status = failureAnswer(failure)?.status;
+    if (status === undefined || status === 0 || status === 408 || status >= 500) {
+      this.confirmUncertain.set(true);
+      this.confirmError.set(this.i18n.t('calibrationFlow.confirm.uncertain'));
+      return;
+    }
+    this.pendingConfirmation = null;
+    this.confirmUncertain.set(false);
+    this.store.confirmKey.set(crypto.randomUUID());
     const code = authoringErrorCode(failure);
     const errors = bundleErrorsOf(failure);
     if (errors.length) {

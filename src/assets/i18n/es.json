@@ -33803,6 +33803,7 @@
       "unavailable": "No hay un modelo listo para calibrar; avisale al administrador.",
       "blocked": "Probaste 3 veces seguidas sin información suficiente; esperá unos minutos.",
       "failed": "Algo falló en el servidor.",
+      "uncertain": "No se pudo confirmar si se guardó. Reintentá para comprobarlo.",
       "nothingSaved": "No se guardó nada: podés reintentar."
     },
     "leave": {

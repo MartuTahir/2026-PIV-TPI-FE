@@ -339,6 +339,44 @@ describe('AuthoringFlowPageComponent (with another AI)', () => {
     }
   });
 
+  it.each([0, 408, 500])(
+    'retries an uncertain confirmation with its original body and key (status %s)',
+    status => {
+      fillCriteria();
+      page.setPasted('submitted');
+      page.validatePasted();
+      page.store.step.set('cases');
+      api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+      page.start();
+      expect(page.confirmUncertain()).toBe(true);
+      expect(page.confirmError()).toContain('No se pudo confirmar');
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('app-cases-editor')
+          ?.parentElement?.hasAttribute('inert'),
+      ).toBe(true);
+      const first = api['confirm'].mock.calls[0];
+      api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+      page.start();
+      expect(api['confirm'].mock.calls[1]).toEqual(first);
+    },
+  );
+
+  it('allows editing after a definite confirmation rejection', () => {
+    fillCriteria();
+    page.setPasted('submitted');
+    page.validatePasted();
+    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })));
+    page.start();
+    expect(page.confirmUncertain()).toBe(false);
+    expect(page.confirmError()).toContain('No se guard\u00f3 nada');
+    const rejectedKey = page.store.confirmKey();
+    const current = page.store.draft()!.cases[0];
+    page.store.updateCase(0, current);
+    expect(page.store.confirmKey()).not.toBe(rejectedKey);
+  });
+
   it('keeps confirming while the retry with a fresh key travels', () => {
     fillCriteria();
     page.next();

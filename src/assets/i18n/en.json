@@ -33803,6 +33803,7 @@
       "unavailable": "There is no model ready to calibrate; tell the administrator.",
       "blocked": "You tried 3 times in a row without enough information; wait a few minutes.",
       "failed": "Something failed on the server.",
+      "uncertain": "We could not confirm whether it was saved. Retry to check.",
       "nothingSaved": "Nothing was saved: you can retry."
     },
     "leave": {

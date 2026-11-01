@@ -2,6 +2,7 @@
   <app-help-hint titleAside [topic]="stepHelp()" />
   <generic-stepper
     class="stepper"
+    [attr.inert]="confirmationLocked() ? '' : null"
     [steps]="steps()"
     [currentIndex]="stepIndex()"
     (stepClick)="goToStep($event)"
@@ -177,20 +178,26 @@
           <header class="head-text">
             <p class="intro">{{ 'calibrationFlow.cases.intro' | t }}</p>
           </header>
-          <app-cases-editor
-            [criteria]="store.criteria()"
-            [cases]="draft.cases"
-            [index]="store.caseIndex()"
-            (selectCase)="store.caseIndex.set($event)"
-            (caseChange)="store.updateCase($event.index, $event.value)"
-          />
+          <div [attr.inert]="confirmationLocked() ? '' : null">
+            <app-cases-editor
+              [criteria]="store.criteria()"
+              [cases]="draft.cases"
+              [index]="store.caseIndex()"
+              (selectCase)="store.caseIndex.set($event)"
+              (caseChange)="store.updateCase($event.index, $event.value)"
+            />
+          </div>
           @if (confirmError()) {
             <generic-callout tone="danger" [title]="'calibrationFlow.confirm.errorTitle' | t">
               <p>{{ confirmError() }}</p>
             </generic-callout>
           }
           <footer class="actions">
-            <generic-button variant="ghost" (click)="store.step.set('levels')">
+            <generic-button
+              variant="ghost"
+              [disabled]="confirmationLocked()"
+              (click)="store.step.set('levels')"
+            >
               {{ 'calibrationFlow.common.previous' | t }}
             </generic-button>
             <span class="actions-end">
