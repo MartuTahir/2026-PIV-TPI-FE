@@ -58,6 +58,57 @@ function pickedFirst(a: EquippedUnit, b: EquippedUnit): number {
   return a.bought - b.bought || a.usesLeft - b.usesLeft || a.id.localeCompare(b.id);
 }
 
+/** An owned instance as `GET /me/items` reports it, with what the reservation reads of it. */
+export interface OwnedUnit {
+  itemInstanceId: string;
+  status: string;
+  itemEffect?: string | null;
+  /** Row of the backpack the unit is equipped in (`equipped_row`); null when it is not. */
+  equippedRow?: BagRow | null;
+  createdDatetime?: string;
+  remainingUses?: number;
+}
+
+/**
+ * Equipped units a challenge would reserve when the student enters it, as Accounting
+ * `ChallengeItemSelector` picks them: the ones whose backpack row applies, oldest first, one per effect
+ * (units with no effect are all taken). This screen does not know the teacher's item policy of the
+ * challenge (allowed effects, cap), so the challenge may still take fewer of them.
+ * @param units every instance of the student in the course
+ * @param content what the challenge is about
+ * @param exam whether the attempt is an exam; unknown here, so by default it is not
+ */
+export function unitsForChallenge<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam = false,
+): T[] {
+  const time = (unit: T): number => {
+    const parsed = Date.parse(unit.createdDatetime ?? '');
+    return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+  };
+  const seen = new Set<string>();
+  return units
+    .filter(
+      unit =>
+        unit.status === 'EQUIPPED' &&
+        unit.equippedRow != null &&
+        appliesTo(unit.equippedRow, { content, exam }),
+    )
+    .sort(
+      (a, b) =>
+        time(a) - time(b) ||
+        (a.remainingUses ?? 0) - (b.remainingUses ?? 0) ||
+        a.itemInstanceId.localeCompare(b.itemInstanceId),
+    )
+    .filter(unit => {
+      if (!unit.itemEffect) return true;
+      if (seen.has(unit.itemEffect)) return false;
+      seen.add(unit.itemEffect);
+      return true;
+    });
+}
+
 function boughtAt(item: AccountingItem, id: string): number {
   const time = Date.parse(item.instanceCreated?.[id] ?? '');
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;

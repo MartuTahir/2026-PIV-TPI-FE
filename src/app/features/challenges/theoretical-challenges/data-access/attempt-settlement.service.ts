@@ -28,6 +28,7 @@ import {
   BackendCoinsMovement,
   BackendHistoryPage,
   BackendLivesMovement,
+  GRADE_CORRECTION_TYPES,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
@@ -130,8 +131,14 @@ export function summarizeMovements(
     lives: ownLives.reduce((sum, entry) => sum + entry.quantity, 0),
     count: ownCoins.length + ownLives.length,
     adjusted:
-      ownCoins.some(entry => entry.movementType === 'COINS_REVERSAL') ||
-      ownLives.some(entry => entry.movementType === 'LIFE_REVERSAL'),
+      ownCoins.some(
+        entry =>
+          entry.movementType === 'COINS_REVERSAL' || GRADE_CORRECTION_TYPES.has(entry.movementType),
+      ) ||
+      ownLives.some(
+        entry =>
+          entry.movementType === 'LIFE_REVERSAL' || GRADE_CORRECTION_TYPES.has(entry.movementType),
+      ),
   };
 }
 

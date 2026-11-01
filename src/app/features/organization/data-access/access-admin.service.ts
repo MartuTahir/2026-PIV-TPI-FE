@@ -24,13 +24,15 @@ export class AccessAdminService {
   private readonly http = inject(HttpGenericService);
 
   catalogue(
-    scope: () => AccessScope,
+    scope: () => AccessScope | undefined,
   ): HttpResourceRef<readonly PermissionCatalogueItem[] | undefined> {
-    return this.http.resource(() =>
-      scope() === 'platform'
+    return this.http.resource(() => {
+      const value = scope();
+      if (!value) return undefined;
+      return value === 'platform'
         ? API.platformPermissionCatalogue
-        : API.organizationPermissionCatalogue,
-    );
+        : API.organizationPermissionCatalogue;
+    });
   }
 
   packs(

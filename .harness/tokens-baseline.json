@@ -50,9 +50,6 @@
   "src/app/features/auth/pages/activate-page/activate-page.component.css": {
     "font-size": 1
   },
-  "src/app/features/auth/pages/invitation-page/invitation-page.component.css": {
-    "font-size": 1
-  },
   "src/app/features/auth/pages/resend-activation-page/resend-activation-page.component.css": {
     "font-size": 1
   },
@@ -134,13 +131,6 @@
     "font-size": 4,
     "color": 17,
     "font-family": 1
-  },
-  "src/app/features/courses/ui/cohort-general-links/cohort-general-links.component.css": {
-    "font-size": 7,
-    "color": 17
-  },
-  "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.css": {
-    "color": 11
   },
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {
     "color": 1

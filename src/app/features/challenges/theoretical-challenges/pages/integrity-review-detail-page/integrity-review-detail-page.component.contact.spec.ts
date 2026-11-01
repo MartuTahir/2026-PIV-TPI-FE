@@ -88,6 +88,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
       id === 'challenge-1' ? 'Parcial de Java' : undefined,
     detail: vi.fn(() => ({
       value: detail,
+      hasValue: (): boolean => detail() !== undefined,
       isLoading: signal(false),
       error: signal(undefined),
       reload,
@@ -157,7 +158,14 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         provideRouter([]),
         { provide: ToastService, useValue: { error: globalError } },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            patchClaims: vi.fn(),
+            roles: (): string[] => [],
+            organizationId: (): null => null,
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -299,6 +307,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
   it('keeps a rejected draft and blocks another contact when the stable code says the alert is resolved', () => {
     mount();
     const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.flag-actions')).not.toBeNull();
     type(host, 'Conservar el texto rechazado');
     sendButton(host).click();
     httpMock
@@ -316,6 +325,8 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
     expect(host.querySelector('textarea')?.value).toBe('Conservar el texto rechazado');
     expect(sendButton(host).disabled).toBe(true);
     expect(host.textContent).not.toContain('Internal flag diagnostic');
+    // The alert is already resolved: its decision goes away without a reload.
+    expect(host.querySelector('.flag-actions')).toBeNull();
     expect(reload).not.toHaveBeenCalled();
     httpMock.expectNone(req => req.url.endsWith(HISTORY_URL));
   });

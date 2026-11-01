@@ -86,7 +86,6 @@ import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thre
 import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
-import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
@@ -1101,7 +1100,6 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   });
 
   constructor() {
-    bindCohortCrumb();
     // The breadcrumb is the way back (no back link): Comunidad, then the post once it loads.
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const community = {

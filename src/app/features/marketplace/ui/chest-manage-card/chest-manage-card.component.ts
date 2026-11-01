@@ -14,6 +14,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeIcons } from '../../data-access/chest-prize-icons';
 import {
   ChestAction,
@@ -72,7 +73,7 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
 
           <div class="identity">
             <span class="chest-art" aria-hidden="true">
-              <generic-item-icon kind="chest" [size]="40" />
+              <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="40" />
             </span>
             <div class="identity-text">
               <!-- Stretched link: the whole card opens the detail; the actions stay above it. -->
@@ -204,6 +205,8 @@ export class ChestManageCardComponent {
   protected readonly statusTone = computed<Tone>(
     () => STATUS_TONES[this.chest().status] ?? 'neutral',
   );
+
+  protected readonly icon = computed(() => chestIconOf(this.chest()));
 
   protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes));
 

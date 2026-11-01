@@ -18,6 +18,7 @@ import {
   Injector,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
   viewChildren,
@@ -335,6 +336,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
   templateUrl: './compose-quiz-page.component.html',
   styleUrl: './compose-quiz-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-embedded]': 'embedded()' },
 })
 export class ComposeQuizPageComponent {
   private readonly httpService = inject(HttpGenericService);
@@ -360,10 +362,11 @@ export class ComposeQuizPageComponent {
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
     : null;
 
-  readonly authoringContext = computed(() => {
+  /** The authoring context of the URL, with the course an embedding page gives when it has none. */
+  readonly authoringContext = computed<ChallengeAuthoringContext>(() => {
     this.challengeId();
     const map = this.queryParamSignal?.() ?? this.route?.snapshot.queryParamMap ?? null;
-    return readChallengeAuthoringContext(map);
+    return this.withHostCourse(readChallengeAuthoringContext(map));
   });
 
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
@@ -417,6 +420,18 @@ export class ComposeQuizPageComponent {
    * router binds it here; anything else composes a new quiz as always.
    */
   readonly edit = input<string | undefined>();
+  /**
+   * Inside another page (the «Contenido» step of adding a challenge to a course): no heading, no
+   * steps and no review of its own, and saving reports `saved` instead of leaving. The page that
+   * holds it calls `save(id)` once the challenge exists.
+   */
+  readonly embedded = input(false);
+  /** The course new questions belong to, when the URL has none (an embedding page passes it). */
+  readonly hostCourseCohortId = input<string | null>(null);
+  /** Embedded: the quiz of this challenge was saved. */
+  readonly saved = output<string>();
+  /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
+  readonly saveFailed = output<void>();
   readonly isEditing = computed(() => this.edit() === '1');
   /** The query of the link to the preview of this version: it comes back to this editor. */
   readonly previewQuery = computed(() => ({
@@ -533,12 +548,15 @@ export class ComposeQuizPageComponent {
 
   /**
    * The course the AI questions land in, taken from the authoring link like the one the quiz is
-   * published in (HU51). Without a course there is nowhere to put them, so the button is not offered.
+   * published in (HU51), or from the page that embeds the composer. Without a course there is
+   * nowhere to put them, so the button is not offered.
    */
   readonly aiQuizCohortId = computed(() => {
     this.challengeId();
     return GENERATOR_ENABLED && !this.isEditing()
-      ? readChallengeAuthoringContext(this.queryParamMap()).courseCohortId
+      ? (readChallengeAuthoringContext(this.queryParamMap()).courseCohortId ??
+          this.courseCohortId() ??
+          undefined)
       : undefined;
   });
   // Writing the questions is a write to the course: the course's AI switch alone would open it to read-only roles.
@@ -916,6 +934,15 @@ export class ComposeQuizPageComponent {
     if (!id || !UUID_PATTERN.test(id)) {
       return { text: this.i18n.t('myQuiz.validation.missingChallenge'), position: null };
     }
+    return this.contentProblem();
+  });
+
+  /**
+   * What is wrong with the quiz itself (questions and points), whatever the challenge: an embedding
+   * page checks it before the challenge exists.
+   */
+  readonly contentProblem = computed<{ text: string; position: number | null } | null>(() => {
+    this.i18n.lang();
     const list = this.selected();
     if (list.length === 0) {
       return { text: this.i18n.t('myQuiz.validation.noQuestions'), position: null };
@@ -1036,12 +1063,17 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
-    const courseId = this.courseCohortId();
-    if (courseId) this.cohortContext.loadCohort(courseId);
+    // The course may come from the URL or, embedded, from the page that holds the composer once its
+    // input is set: its context decides whether the quiz can be written.
+    effect(() => {
+      const courseId = this.courseCohortId();
+      if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
+    });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.i18n.lang();
-      this.title.setTitle(this.i18n.t('myQuiz.title'));
+      // Embedded, the page that holds it names the tab.
+      if (!this.embedded()) this.title.setTitle(this.i18n.t('myQuiz.title'));
     });
     effect(() => {
       const id = this.challengeId();
@@ -1118,7 +1150,7 @@ export class ComposeQuizPageComponent {
    * context. Without a challenge it returns to the course that opened the composer.
    */
   leaveEdit(): void {
-    const context = this.authoringContext();
+    const context = this.savingContext();
     const challengeId = this.challengeId()?.trim();
     if (challengeId) {
       void this.router.navigate(['/challenges', challengeId, 'edit'], { queryParams: context });
@@ -1542,9 +1574,13 @@ export class ComposeQuizPageComponent {
 
   // ── Save ────────────────────────────────────────────────────────────
 
-  save(): void {
-    const id = this.challengeId()?.trim();
-    if (!this.canSave() || !id) return;
+  /**
+   * Saves the quiz of the challenge: the bound one, or `challengeId` when an embedding page saves
+   * it for the challenge it has just created.
+   */
+  save(challengeId?: string): void {
+    const id = (challengeId ?? this.challengeId())?.trim();
+    if (!id || !UUID_PATTERN.test(id) || this.contentProblem() !== null) return;
     // HU51: the composition this save is about (every change to it makes a new list) and the screen it was
     // asked from, to tell whether a late impact still answers what the professor is looking at.
     const selectedAtSave = this.selected();
@@ -1570,11 +1606,12 @@ export class ComposeQuizPageComponent {
     // HU51: one authoring link for the whole save, read now: the page is reused across challenges, so the
     // first visit's snapshot may be stale. Its course goes to the new questions (HU111) and the composition
     // (HU51), and its return URL takes the professor back.
-    const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
+    const context = this.savingContext();
     // HU111: a new question of the bank belongs to a course, the one the challenge was opened from.
     const cohortId = context.courseCohortId;
     if (!cohortId && selections.some(selection => selection.kind === 'draft')) {
       this.submitError.set(this.i18n.t('myQuiz.save.needsCourse'));
+      this.reportStopped();
       return;
     }
 
@@ -1685,6 +1722,7 @@ export class ComposeQuizPageComponent {
         next: ({ previews, students }) => {
           if (moved()) {
             this.submitting.set(false);
+            this.reportStopped();
             return;
           }
           const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
@@ -1717,11 +1755,33 @@ export class ComposeQuizPageComponent {
         error: (error: unknown) => {
           if (moved()) {
             this.submitting.set(false);
+            this.reportStopped();
             return;
           }
           this.showSaveError(error);
         },
       });
+  }
+
+  /**
+   * The authoring context read from the URL right now: the page is reused across challenges, so a
+   * save never trusts a value computed on an earlier visit.
+   */
+  private savingContext(): ChallengeAuthoringContext {
+    return this.withHostCourse(
+      readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null),
+    );
+  }
+
+  /** The course an embedding page gives, when the URL carries none. */
+  private withHostCourse(context: ChallengeAuthoringContext): ChallengeAuthoringContext {
+    const course = this.hostCourseCohortId();
+    return context.courseCohortId || !course ? context : { ...context, courseCohortId: course };
+  }
+
+  /** Embedded: tells the page that holds the composer that its save stopped. */
+  private reportStopped(): void {
+    if (this.embedded()) this.saveFailed.emit();
   }
 
   confirmPoints(): void {
@@ -1731,12 +1791,7 @@ export class ComposeQuizPageComponent {
     this.pendingPoints = null;
     this.pointsImpactCount.set(null);
     if (items && contentId && challengeId && this.canWriteQuiz()) {
-      this.persistPoints(
-        contentId,
-        items,
-        challengeId,
-        readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null),
-      );
+      this.persistPoints(contentId, items, challengeId, this.savingContext());
       return;
     }
     // Nothing is written (the permission went away meanwhile): the form must not stay "saving".
@@ -1877,6 +1932,7 @@ export class ComposeQuizPageComponent {
     this.pendingSave = null;
     this.studentImpact.set(null);
     this.submitting.set(false);
+    this.reportStopped();
   }
 
   /**
@@ -1962,6 +2018,11 @@ export class ComposeQuizPageComponent {
       .subscribe({
         next: () => {
           this.submitting.set(false);
+          // Embedded: the page that holds the composer decides where to go next.
+          if (this.embedded()) {
+            this.saved.emit(id);
+            return;
+          }
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
           // Opened from a roadmap node editor: back to the course, which links it to the node.
@@ -1987,6 +2048,7 @@ export class ComposeQuizPageComponent {
    */
   private showSaveError(error: unknown): void {
     this.submitting.set(false);
+    this.reportStopped();
     // HU51: these rejections name a field the composer has no place for; their text must be seen.
     const impactMessage = this.impactRejection(isDraftSaveError(error) ? error.error : error);
     if (impactMessage) {
@@ -2044,9 +2106,7 @@ export class ComposeQuizPageComponent {
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
-    const courseId =
-      readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null).courseCohortId ??
-      undefined;
+    const courseId = this.savingContext().courseCohortId ?? undefined;
     if (courseId && courseId === this.editorCourseId()) {
       // Same course as the last opening: read it again, its AI may have changed meanwhile.
       this.editorCourse.reload();

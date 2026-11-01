@@ -57,9 +57,9 @@ export interface CourseCohortItem {
 }
 
 /**
- * Cohort as GET /course/course-cohorts/me returns it to ANY role. Students get only
- * the shared fields: the backend leaves out `professorRole`, `settings` and
- * `invitationCode` for them on purpose, so those are optional here.
+ * Cohort as GET /course/course-cohorts/me returns it to ANY role. Students get the
+ * shared fields and `settings`, where the cohort keeps its own name; `professorRole`
+ * and `invitationCode` may be left out or null for them, so those are optional here.
  */
 export type MyCohortSummary = Pick<
   CourseCohortItem,
