@@ -1,0 +1,14 @@
+:host {
+  display: block;
+}
+
+/* Nothing to show yet: the host takes no room in the result's layout. */
+:host(:empty) {
+  display: none;
+}
+
+/* Two lines about the size of the box (label and number), so little moves when the answer arrives. */
+.placeholder {
+  display: block;
+  width: 11rem;
+}

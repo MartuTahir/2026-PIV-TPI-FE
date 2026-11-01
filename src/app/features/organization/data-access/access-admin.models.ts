@@ -118,18 +118,21 @@ export interface PlatformAccountPage {
   readonly totalPages: number;
 }
 
-export interface CreatePlatformAccountRequest {
-  readonly firstNames: string;
-  readonly lastNames: string;
+/** The person registers from the link in the mail and picks their own name and password. */
+export interface InvitePlatformAccountRequest {
   readonly email: string;
+  /** Platform packs given once the account registers. */
+  readonly packIds: readonly string[];
 }
 
-/** The generated password is returned once by account creation and must not be persisted. */
-export interface CreatedPlatformAccount {
+/** An invitation that has not been redeemed yet. */
+export interface PlatformAccountInvitation {
   readonly id: string;
   readonly email: string;
-  readonly temporaryPassword: string;
-  readonly mustChangePassword: true;
+  readonly state: 'ISSUED' | 'REGISTERING' | 'OTP_PENDING';
+  readonly packIds: readonly string[];
+  readonly expiresAt: string;
+  readonly createdAt: string;
 }
 
 export interface PlatformAccountsQuery {
