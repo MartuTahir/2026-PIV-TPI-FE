@@ -497,12 +497,16 @@ export class AuthoringFlowPageComponent {
     const courseId = this.courseId();
     if (!courseId || !this.pasted().trim()) return;
     this.checking.set(true);
-    const criteria = this.store.criteria();
+    const criteria = structuredClone(this.store.criteria());
+    const text = this.pasted();
+    const isCurrent = (): boolean =>
+      text === this.pasted() && JSON.stringify(criteria) === JSON.stringify(this.store.criteria());
     this.api
-      .validateExternal(courseId, toDimensionInputs(criteria), this.pasted())
+      .validateExternal(courseId, toDimensionInputs(criteria), text)
       .pipe(finalize(() => this.checking.set(false)))
       .subscribe({
         next: result => {
+          if (!isCurrent()) return;
           if (result.valid && result.bundle) {
             this.store.setDraft(result.bundle, this.store.userPrompt());
             this.pasteCheck.set({ valid: true });
@@ -515,8 +519,10 @@ export class AuthoringFlowPageComponent {
             ),
           });
         },
-        error: (failure: unknown) =>
-          this.pasteCheck.set({ valid: false, problems: [this.failureText(failure)] }),
+        error: (failure: unknown) => {
+          if (isCurrent())
+            this.pasteCheck.set({ valid: false, problems: [this.failureText(failure)] });
+        },
       });
   }
 

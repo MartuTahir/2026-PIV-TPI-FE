@@ -283,6 +283,24 @@ describe('AuthoringFlowPageComponent (with another AI)', () => {
     expect(await leaving).toBe(false);
   });
 
+  it('discards validation results after the text or criteria change', () => {
+    fillCriteria();
+    for (const change of [
+      () => page.setPasted('changed'),
+      () => page.store.editCriterion(0, 'name', 'Changed'),
+    ]) {
+      const result = new Subject<{ valid: boolean; errors: []; bundle: RubricBundle }>();
+      api['validateExternal'].mockReturnValueOnce(result);
+      page.setPasted('submitted');
+      page.validatePasted();
+      change();
+      result.next({ valid: true, errors: [], bundle });
+      result.complete();
+      expect(page.pasteCheck()).toBeNull();
+      expect(page.store.draft()).toBeNull();
+    }
+  });
+
   it('keeps confirming while the retry with a fresh key travels', () => {
     fillCriteria();
     page.next();
