@@ -18,11 +18,11 @@ The search and the breadcrumb line land with #1999.
 
 What belongs to one course lives inside that course, not in the global navigation.
 
-| Role                  | Global navigation           | Course tabs                                                              | Course menu ("Administrar curso")                                       |
-| --------------------- | --------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| **Student**           | No rail: home and courses   | General, Mi progreso, Ranking, Mercado, Inventario, Comunidad            | None                                                                    |
-| **Professor**         | No rail: home and courses   | General, Calificaciones, Integridad, Asistencias, Ranking, Comunidad, IA | Mercado, Participantes, Banco de preguntas, Configuración, modo edición |
-| **Admin and manager** | Rail with Backoffice groups | The professor's, minus what their pack hides                             | Same, plus Asignar profesores for the manager                           |
+| Role                  | Global navigation           | Course tabs                                                                                               | Course menu ("Administrar curso")                     |
+| --------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **Student**           | No rail: home and courses   | General, Mi progreso, Ranking, Mercado, Inventario, Comunidad                                             | None                                                  |
+| **Professor**         | No rail: home and courses   | General, Resumen, Participantes, Asistencias, Calificaciones, Integridad, Ranking, Comunidad, Mercado, IA | Configuración, Grupos, Parámetros, Banco de preguntas |
+| **Admin and manager** | Rail with Backoffice groups | The professor's, minus what their pack hides                                                              | Same, plus Asignar profesores for the manager         |
 
 - **Inventario** is its own course tab, separate from Mercado, and holds the wallet, the equipment and the movements.
 - **Mi progreso** groups the student's attempts, attendance and wellbeing.
