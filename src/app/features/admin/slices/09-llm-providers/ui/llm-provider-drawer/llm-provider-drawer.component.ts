@@ -25,6 +25,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   CredentialField,
   hasBaseUrl,
@@ -78,6 +79,7 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
     GenericOptionCards,
     GenericSegmented,
     GenericSpinner,
+    HelpHintComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -259,6 +261,12 @@ export class LlmProviderDrawerComponent {
   describe(key: string): string {
     const textKey = `admin.llm.providers.protocols.${key}`;
     return this.i18n.has(textKey) ? this.i18n.t(textKey) : '';
+  }
+
+  /** @param value the card clicked in step 1: picking it is what moves to step 2 */
+  pickProtocol(value: string | undefined): void {
+    this.pickedProtocol.set(value);
+    this.continueWithProtocol();
   }
 
   /** Step 1 → step 2. */

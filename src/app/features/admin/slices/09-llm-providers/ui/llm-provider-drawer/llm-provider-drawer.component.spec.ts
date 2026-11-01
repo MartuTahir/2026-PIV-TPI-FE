@@ -49,6 +49,19 @@ describe('LlmProviderDrawerComponent', () => {
     expect(drawer.protocolOptions()[0].description).toContain('URL fija');
   });
 
+  it('pickingAProviderMovesStraightToStep2_withNoFooterInStep1', () => {
+    render('add');
+
+    expect(document.querySelector('.foot')?.children.length ?? 0).toBe(0);
+
+    drawer.pickProtocol('anthropic');
+    fixture.detectChanges();
+
+    expect(drawer.subtitle()).toBe('Paso 2 de 2 · conexión');
+    expect(document.querySelector('.foot')?.textContent).toContain('Atrás');
+    expect(document.querySelector('.foot')?.textContent).not.toContain('Continuar');
+  });
+
   it('openAiCompatibleOffersThePresets_whichFillNameAndUrl', () => {
     render('add');
     drawer.pickedProtocol.set('openai-compatible:groq');

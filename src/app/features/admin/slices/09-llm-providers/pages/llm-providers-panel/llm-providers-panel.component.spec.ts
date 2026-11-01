@@ -100,6 +100,26 @@ describe('LlmProvidersPanelComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
+  /** Opens the help beside the title and reads every step of it, going through "Siguiente". */
+  function helpSteps(host: HTMLElement): string {
+    host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')?.click();
+    fixture.detectChanges();
+    let text = '';
+    for (let step = 0; step < 4; step++) {
+      const dialog = document.querySelector('[role="dialog"]');
+      text += ` ${dialog?.textContent ?? ''}`;
+      const next = Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+        button => button.textContent?.includes('Siguiente'),
+      );
+      if (!next) {
+        break;
+      }
+      next.click();
+      fixture.detectChanges();
+    }
+    return text;
+  }
+
   it('theHelpBesideTheTitleExplainsWhatAProviderIs', () => {
     const host = render();
 
@@ -213,7 +233,9 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Claves del curso');
-    expect(text).toContain(
+    // The budget note is the second step of the help beside the title, not a paragraph.
+    expect(text).not.toContain('descuenta del presupuesto');
+    expect(helpSteps(host)).toContain(
       'El consumo con estas claves también descuenta del presupuesto de IA del curso.',
     );
     expect(text).toContain('Este curso usa las claves de la plataforma');
@@ -224,7 +246,9 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Mis claves');
-    expect(text).toContain('no cuenta contra el presupuesto');
+    // The note lives in the help beside the title, not in a paragraph under it.
+    expect(text).not.toContain('no cuenta contra el presupuesto');
+    expect(helpSteps(host)).toContain('no cuenta contra el presupuesto');
     expect(text).toContain('Todavía no cargaste claves');
     expect(host.querySelector('#providers-title-mine')).not.toBeNull();
   });

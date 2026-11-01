@@ -143,14 +143,14 @@ const PANEL_COPY: Readonly<
   course: {
     title: 'admin.llm.providers.courseTitle',
     lede: 'admin.llm.providers.courseLede',
-    note: 'admin.llm.providers.courseBudget',
+    note: null,
     emptyTitle: 'admin.llm.providers.emptyCourseTitle',
     empty: 'admin.llm.providers.emptyCourse',
   },
   mine: {
     title: 'admin.llm.providers.mineTitle',
     lede: 'admin.llm.providers.mineLede',
-    note: 'admin.llm.providers.mineNote',
+    note: null,
     emptyTitle: 'admin.llm.providers.emptyMineTitle',
     empty: 'admin.llm.providers.emptyMine',
   },

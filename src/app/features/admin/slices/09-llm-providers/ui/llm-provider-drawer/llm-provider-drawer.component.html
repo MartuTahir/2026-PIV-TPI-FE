@@ -12,7 +12,8 @@
         name="provider-protocol"
         [label]="'admin.llm.providers.drawer.whichProtocol' | t"
         [options]="protocolOptions()"
-        [(value)]="pickedProtocol"
+        [value]="pickedProtocol()"
+        (valueChange)="pickProtocol($event)"
       />
       <generic-callout tone="info" [title]="'admin.llm.providers.drawer.notListedTitle' | t">
         {{ 'admin.llm.providers.drawer.notListedBody' | t }}
@@ -98,7 +99,14 @@
 
       @if (mode() !== 'edit' && secretFields().length) {
         @if (mode() === 'add') {
-          <span class="divider">{{ 'admin.llm.providers.drawer.keySection' | t }}</span>
+          <span class="divider">
+            {{ 'admin.llm.providers.drawer.keySection' | t }}
+            <app-help-hint
+              [title]="'admin.llm.providers.drawer.vaultNoteTitle' | t"
+              [steps]="['admin.llm.providers.drawer.vaultNoteBody' | t]"
+              placement="bottom"
+            />
+          </span>
         }
         @for (field of secretFields(); track field.key) {
           <generic-input
@@ -153,14 +161,6 @@
       }
 
       @switch (mode()) {
-        @case ('add') {
-          @if (secretFields().length) {
-            <p class="hint vault-note">
-              <b>{{ 'admin.llm.providers.drawer.vaultNoteTitle' | t }}.</b>
-              {{ 'admin.llm.providers.drawer.vaultNoteBody' | t }}
-            </p>
-          }
-        }
         @case ('edit') {
           @if (secretFields().length) {
             <generic-callout tone="info" [title]="'admin.llm.providers.drawer.keyNotHereTitle' | t">
@@ -177,19 +177,9 @@
     }
   </form>
 
+  <!-- Step 1 has no footer: picking a provider is what moves on, and the X closes the drawer. -->
   <div footer class="foot">
-    @if (mode() === 'add' && !protocol()) {
-      <generic-button variant="ghost" (click)="closed.emit()">
-        {{ 'admin.llm.common.cancel' | t }}
-      </generic-button>
-      <generic-button
-        variant="primary"
-        [disabled]="!pickedProtocol()"
-        (click)="continueWithProtocol()"
-      >
-        {{ 'admin.llm.providers.drawer.continue' | t }}
-      </generic-button>
-    } @else {
+    @if (mode() !== 'add' || protocol()) {
       @if (mode() === 'add') {
         <generic-button variant="ghost" [disabled]="busy()" (click)="back()">
           {{ 'admin.llm.common.back' | t }}

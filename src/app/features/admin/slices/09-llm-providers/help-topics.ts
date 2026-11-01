@@ -17,12 +17,12 @@ export const LLM_PROVIDERS_HELP_TOPICS = {
   course: {
     id: 'providers-course',
     titleKey: 'admin.llm.providers.courseTitle',
-    stepKeys: ['admin.llm.providers.courseLede'],
+    stepKeys: ['admin.llm.providers.courseLede', 'admin.llm.providers.courseBudget'],
   },
   mine: {
     id: 'providers-mine',
     titleKey: 'admin.llm.providers.mineTitle',
-    stepKeys: ['admin.llm.providers.mineLede'],
+    stepKeys: ['admin.llm.providers.mineLede', 'admin.llm.providers.mineNote'],
   },
   vault: {
     id: 'providers-vault',
