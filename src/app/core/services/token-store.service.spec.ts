@@ -177,6 +177,30 @@ describe('TokenStoreService', () => {
       expect(service.termsEnforcementDate()).toBe('2026-01-01T00:00:00Z');
     });
 
+    it('requires the terms of an account that never accepted any version', () => {
+      service.setFromMe(
+        meFor({
+          termsVersion: null,
+          currentTermsVersion: 'v1.0.0',
+          termsReacceptanceRequired: false,
+        }),
+      );
+
+      expect(service.termsReacceptanceRequired()).toBe(true);
+    });
+
+    it('does not trap an account with no accepted version when the platform has no active one', () => {
+      service.setFromMe(meFor({ termsVersion: null, termsReacceptanceRequired: false }));
+
+      expect(service.termsReacceptanceRequired()).toBe(false);
+    });
+
+    it('does not require the terms of an account that already accepted a version', () => {
+      service.setFromMe(meFor({ termsVersion: 'v1.0.0', termsReacceptanceRequired: false }));
+
+      expect(service.termsReacceptanceRequired()).toBe(false);
+    });
+
     it('defaults to no pending terms when /me omits the fields', () => {
       service.setFromMe(meFor());
 

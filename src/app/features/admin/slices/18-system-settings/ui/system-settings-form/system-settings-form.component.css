@@ -227,13 +227,14 @@
 .logo-fields {
   display: flex;
   flex-wrap: wrap;
+  align-items: stretch;
   gap: var(--space-4) var(--space-6);
 }
 
 .logo-field {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--space-4);
   max-width: 40rem;
 }
@@ -263,17 +264,35 @@
   object-fit: contain;
 }
 
+/* The organization name stands in for the logo: small, centered and cut at two lines so it never outgrows the 120x40 box. */
 .logo-placeholder {
-  font-family: var(--font-retro);
-  font-size: var(--fs-h3);
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: calc(var(--fs-small) * 0.8);
+  line-height: 1.15;
   color: var(--tpi-text-secondary);
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
+/* Both fields stretch to the same height and pin their actions to the bottom, so the two menu buttons align. */
 .logo-controls {
-  display: grid;
+  display: flex;
   flex: 1 1 14rem;
+  flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.favicon-default {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  object-fit: contain;
 }
 
 .logo-label {
@@ -292,6 +311,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  margin-top: auto;
 }
 
 .organization-hint {

@@ -35,11 +35,9 @@
 
       <p class="hint">{{ 'practicalAuthoringCopilot.panelHint' | t }}</p>
 
-      <div class="status" role="status" aria-live="polite">
-        @if (statusMessage()) {
-          <span>{{ statusMessage() }}</span>
-        }
-      </div>
+      @if (statusMessage()) {
+        <div class="status" role="status" aria-live="polite">{{ statusMessage() }}</div>
+      }
 
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'practicalAuthoringCopilot.errorTitle' | t">
@@ -175,13 +173,12 @@
                       (checkedChange)="setFileIncluded(file.path, $event)"
                     />
                     <generic-button
-                      data-testid="copilot-preview-file"
-                      [attr.data-path]="file.path"
+                      data-testid="copilot-file-preview"
                       variant="link"
                       size="sm"
                       type="button"
                       [ariaLabel]="'practicalAuthoringCopilot.previewOf' | t: { path: file.path }"
-                      (click)="previewFile.emit(file.path)"
+                      (click)="preview(file.path)"
                     >
                       {{ file.basename }}
                     </generic-button>

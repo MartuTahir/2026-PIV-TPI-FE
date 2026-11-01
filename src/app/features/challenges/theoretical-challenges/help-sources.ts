@@ -19,6 +19,8 @@ export const THEORY_HELP_SOURCES: Readonly<Record<keyof typeof THEORY_HELP_TOPIC
     'tpi-theoristcal-challenge@develop:docs/app_doc/hu121-devolucion-del-docente.md',
     'defined by Claribel Medina (G04), 2026-10-25',
   ],
+  // The text was the subtitle of the integrity list; HU115 shows the student name only there.
+  integrityQueue: ['defined by Guzmán Facundo (G04), 2026-10-28'],
   // Twenty is the most categories one question can be in (HU110); past it the backend answers 422.
   categories: [
     '2026-PIV-TPI-FE@c76330797:src/app/features/challenges/theoretical-challenges/data-access/item-category.models.ts (L4-L5)',

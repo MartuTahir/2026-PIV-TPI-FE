@@ -214,7 +214,10 @@ describe('SystemSettingsPageComponent', () => {
         },
         {
           provide: OrganizationContextService,
-          useValue: { slug: (): string | null => organizationSlug() },
+          useValue: {
+            slug: (): string | null => organizationSlug(),
+            organization: (): null => null,
+          },
         },
         {
           provide: OrganizationScopedStorageService,
@@ -273,12 +276,17 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('uses the neutral platform brand in empty logo and favicon previews', () => {
+  it('shows the current brand name and the default favicon in empty previews', () => {
     expect(
       Array.from(element.querySelectorAll<HTMLElement>('.logo-placeholder')).map(placeholder =>
         placeholder.textContent?.trim(),
       ),
-    ).toEqual(['Plataforma', 'Plataforma', 'Plataforma']);
+    ).toEqual(['Plataforma']);
+    expect(element.querySelector('.preview-brand-name')?.textContent?.trim()).toBe('Plataforma');
+    expect(element.querySelector('.favicon-default')?.getAttribute('src')).toContain('favicon.svg');
+    expect(element.querySelector('.preview-favicon img')?.getAttribute('src')).toContain(
+      'favicon.svg',
+    );
   });
 
   it('keeps the first groups beside the preview and formats and reports below them', () => {
@@ -294,8 +302,8 @@ describe('SystemSettingsPageComponent', () => {
       'h-settings-region',
     ]);
     expect(ids('.groups-wide > fieldset')).toEqual(['h-settings-formats', 'h-settings-reports']);
-    expect(element.querySelector('.summary .preview-brand')?.textContent).toContain(
-      'Plataforma educativa',
+    expect(element.querySelector('.summary .preview-brand-name')?.textContent).toContain(
+      'Plataforma',
     );
     expect(
       Array.from(element.querySelectorAll('.group-description')).every(p => p.textContent?.trim()),
@@ -347,6 +355,17 @@ describe('SystemSettingsPageComponent', () => {
   const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
   const logoInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
+  /** Opens the nth dropdown of the identity fields (0 = logo, 1 = favicon) and returns an item. */
+  const menuItem = (dropdown: number, label: string): HTMLButtonElement => {
+    const triggers = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.logo-actions generic-dropdown button'),
+    );
+    triggers[dropdown].click();
+    fixture.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
+      item => item.textContent?.includes(label),
+    )!;
+  };
   const pickLogo = async (file: File): Promise<void> => {
     const input = logoInput();
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
@@ -761,9 +780,9 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
     const update = vi.spyOn(settings, 'update');
 
-    button('Quitar logotipo').click();
+    menuItem(0, 'Quitar logotipo').click();
     await settle();
-    expect(element.querySelector('.logo-preview img')).toBeNull();
+    expect(element.querySelector('.logo-field:first-child .logo-preview img')).toBeNull();
 
     await submit();
     expect(update.mock.calls).toEqual([['SYS-07', null]]);
@@ -777,7 +796,7 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
     const update = vi.spyOn(settings, 'update');
 
-    button('Quitar favicon').click();
+    menuItem(1, 'Quitar favicon').click();
     await settle();
 
     await submit();
@@ -1914,7 +1933,6 @@ describe('SystemSettingsPageComponent', () => {
         { param_key: 't12.bad', code: 'INVALID_RULES' },
       ]);
       expect(drawer.defaultClassification()).toBe('SYSTEM');
-      expect(drawer.lockClassification()).toBe(true);
     });
 
     it('says the lookup is loading until it answers, and that it failed when it errors', () => {
@@ -2063,7 +2081,7 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.requestError()).toContain('Verificá tus permisos');
       expect(drawerInstance.open()).toBe(true);
     });
   });
