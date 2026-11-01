@@ -245,4 +245,12 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
         m => m.ChangePasswordPageComponent,
       ),
   },
+  {
+    path: 'accept-terms',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/accept-terms-page/accept-terms-page.component').then(
+        m => m.AcceptTermsPageComponent,
+      ),
+  },
 ];

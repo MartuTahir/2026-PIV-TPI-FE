@@ -201,3 +201,12 @@ describe('AUTH_ROUTES', () => {
     );
   });
 });
+
+describe('PLATFORM_AUTH_ROUTES', () => {
+  it('gives platform accounts their own terms screen, behind the session guard', () => {
+    const terms = PLATFORM_AUTH_ROUTES.find(route => route.path === 'accept-terms');
+
+    expect(terms?.loadComponent).toBeDefined();
+    expect(terms?.canActivate).toHaveLength(1);
+  });
+});

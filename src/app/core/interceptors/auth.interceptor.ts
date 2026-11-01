@@ -26,7 +26,10 @@ import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
 import { announceGate } from '../guards/gates.guard';
-import { organizationLoginTree } from '../organization/organization-route.util';
+import {
+  organizationLoginTree,
+  organizationPathPrefix,
+} from '../organization/organization-route.util';
 import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
 import { SILENT_AUTH_CHECK } from './auth-context.tokens';
@@ -167,7 +170,11 @@ const SIGN_IN_FLOW_PATHS: readonly string[] = [
 ];
 
 function onSignInFlowPage(url: string): boolean {
-  const path = url.split(/[?#]/)[0];
+  const fullPath = url.split(/[?#]/)[0] ?? '';
+  // The same screens live under `/o/<slug>` and `/platform`: compare them without that prefix.
+  const prefix =
+    organizationPathPrefix(fullPath) || (fullPath.startsWith('/platform/') ? '/platform' : '');
+  const path = fullPath.slice(prefix.length);
   return SIGN_IN_FLOW_PATHS.some(base => path === base || path.startsWith(`${base}/`));
 }
 
