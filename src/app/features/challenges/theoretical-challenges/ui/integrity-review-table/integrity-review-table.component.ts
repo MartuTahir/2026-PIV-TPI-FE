@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
@@ -8,9 +18,13 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+
+/** Width the whole table needs on one line, the count of flagged questions included. */
+const FULL_TABLE_WIDTH = 1180;
 
 /** One flagged attempt of the integrity queue, with its texts already worked out by the page. */
 export interface IntegrityReviewRow {
@@ -42,6 +56,7 @@ export interface IntegrityReviewRow {
     GenericCard,
     GenericTable,
     GenericTableCell,
+    GenericTooltip,
     TPipe,
   ],
   templateUrl: './integrity-review-table.component.html',
@@ -50,6 +65,23 @@ export interface IntegrityReviewRow {
 })
 export class IntegrityReviewTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly width = signal(Number.POSITIVE_INFINITY);
+  /** Below this width the table drops its secondary column instead of scrolling sideways. */
+  protected readonly compact = computed(() => this.width() < FULL_TABLE_WIDTH);
+
+  constructor() {
+    afterNextRender(() => {
+      // The first measure does not wait for the observer, which a hidden tab holds back.
+      this.width.set(this.host.nativeElement.getBoundingClientRect().width);
+      const observer = new ResizeObserver(entries => {
+        this.width.set(entries[0]?.contentRect.width ?? Number.POSITIVE_INFINITY);
+      });
+      observer.observe(this.host.nativeElement);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
 
   readonly items = input.required<readonly IntegrityReviewRow[]>();
   /** Accessible name of the table. */
@@ -63,17 +95,14 @@ export class IntegrityReviewTableComponent {
     const header = (key: string): string => this.i18n.t(`integrity.table.${key}`);
     return [
       { key: 'challenge', header: header('challenge') },
-      { key: 'attempt', header: header('attempt'), width: '120px' },
-      { key: 'student', header: header('student'), width: '200px' },
-      { key: 'openAlerts', header: header('alerts'), width: '170px' },
-      {
-        key: 'flaggedQuestions',
-        header: header('questions'),
-        width: '180px',
-        priority: 'secondary',
-      },
-      { key: 'submittedAt', header: header('submittedAt'), width: '190px', priority: 'secondary' },
-      { key: 'action', header: header('action'), width: '160px', align: 'right' },
+      // No fixed widths but the action's: the columns take what their one-line content needs, so the
+      // table fits the card in every theme instead of adding up to more than it.
+      { key: 'attempt', header: header('attempt') },
+      { key: 'student', header: header('student') },
+      { key: 'openAlerts', header: header('alerts') },
+      { key: 'flaggedQuestions', header: header('questions'), priority: 'secondary' },
+      { key: 'submittedAt', header: header('submittedAt') },
+      { key: 'action', header: header('action'), width: '1%', align: 'right' },
     ];
   });
 

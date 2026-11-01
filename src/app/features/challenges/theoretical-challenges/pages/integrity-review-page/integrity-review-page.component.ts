@@ -43,7 +43,8 @@ export const CARDS_FIT = {
 /** How one attempt row is measured: one per line, under the header row of the table. */
 export const LIST_FIT = {
   itemWidth: 1,
-  itemHeight: 58,
+  // A row measures 59 px with the title and the names on one line.
+  itemHeight: 60,
   gap: 0,
   // The header row of the table, and the pager below it.
   footerHeight: 52 + 76,
