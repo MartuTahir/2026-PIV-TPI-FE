@@ -383,6 +383,11 @@ const ACCOUNTING_STUDENT_CODES = [
   'ACCOUNTING_LIFE_PARAMETERS_UNAVAILABLE',
 ];
 
+/**
+ * Codes of the sandbox a front screen can receive. The sandbox still answers the dry run with
+ * `SANDBOX_DRY_RUN_NOT_FOUND`, `_RATE_LIMITED` and `_IN_PROGRESS`, but no screen calls the dry run
+ * since #1512, so those codes have no text and are left out on purpose.
+ */
 const SANDBOX_CODES = [
   'SANDBOX_UNSUPPORTED_LANGUAGE',
   'SANDBOX_MISSING_IDEMPOTENCY_KEY',
