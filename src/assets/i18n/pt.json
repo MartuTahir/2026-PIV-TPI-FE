@@ -32838,6 +32838,7 @@
       "invitedToast": "Convite enviado para {{email}}.",
       "packsLabel": "Permissões iniciais",
       "packsHint": "Elas são atribuídas quando a pessoa termina o registro. Depois você pode alterá-las.",
+      "packsError": "Não conseguimos carregar as permissões para escolher. Tente de novo antes de convidar.",
       "invitations": {
         "title": "Convites pendentes",
         "expires": "Expira:",

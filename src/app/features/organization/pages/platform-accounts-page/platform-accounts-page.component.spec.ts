@@ -155,6 +155,9 @@ describe('PlatformAccountsPageComponent', () => {
     invitationsResource.value.set([]);
     invitationsResource.reload.mockClear();
     packsResource.value.set([superPack, viewerPack, customPack]);
+    packsResource.error.set(null);
+    packsResource.isLoading.set(false);
+    packsResource.reload.mockClear();
     grantedCodes.clear();
     for (const pack of [superPack, viewerPack])
       pack.permissions.forEach(code => grantedCodes.add(code));
@@ -344,6 +347,50 @@ describe('PlatformAccountsPageComponent', () => {
     ];
     expect(radios.find(radio => radio.value === 'pack-super')?.disabled).toBe(true);
     expect(radios.find(radio => radio.value === 'pack-viewer')?.disabled).toBe(false);
+  });
+
+  it('never picks for the operator a pack they could not give away', () => {
+    grantedCodes.clear();
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.componentInstance.email.set('new@example.edu');
+    fixture.detectChanges();
+    internals().invite();
+
+    expect(invite).toHaveBeenCalledWith({ email: 'new@example.edu', packIds: [] });
+  });
+
+  it('does not send while the packs are still loading', () => {
+    packsResource.value.set(undefined);
+    packsResource.isLoading.set(true);
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.componentInstance.email.set('new@example.edu');
+    fixture.detectChanges();
+
+    const buttons = root().ownerDocument.querySelectorAll<HTMLButtonElement>('.actions button');
+    expect(buttons[buttons.length - 1].disabled).toBe(true);
+    internals().invite();
+    expect(invite).not.toHaveBeenCalled();
+  });
+
+  it('says the packs failed and offers a retry instead of inviting with the read-only one', () => {
+    packsResource.value.set(undefined);
+    packsResource.error.set(new Error('boom'));
+    canManage.set(true);
+    fixture.detectChanges();
+    internals().openInvite();
+    fixture.componentInstance.email.set('new@example.edu');
+    fixture.detectChanges();
+
+    const callout = root().ownerDocument.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('No pudimos cargar los permisos');
+    internals().invite();
+    expect(invite).not.toHaveBeenCalled();
+    callout?.querySelector('button')?.click();
+    expect(packsResource.reload).toHaveBeenCalledOnce();
   });
 
   it('sends no pack when the packs are not there, and the backend gives the read-only one', () => {

@@ -172,11 +172,16 @@ export class PlatformAccountsPageComponent {
   protected readonly invitePacks = computed(() =>
     INVITE_PACK_KEYS.flatMap(key => this.platformPacks().filter(pack => pack.key === key)),
   );
+  /** The read-only pack first; a pack the operator cannot give is never picked for them. */
   protected readonly effectivePackId = computed(
-    () =>
-      this.selectedPackId() ??
-      this.invitePacks().find(pack => pack.key === 'PLATFORM_VIEWER')?.id ??
-      null,
+    () => this.selectedPackId() ?? this.invitePacks().find(pack => this.canGive(pack))?.id ?? null,
+  );
+  /** While the packs load or after they fail, sending would silently fall back to the read-only one. */
+  protected readonly packsLoading = computed(
+    () => this.canReadAccess() && this.canManageAccess() && this.packs.isLoading(),
+  );
+  protected readonly packsFailed = computed(
+    () => this.canReadAccess() && this.canManageAccess() && this.packs.error() != null,
   );
   protected readonly selectedPack = computed(
     () => this.invitePacks().find(pack => pack.id === this.effectivePackId()) ?? null,
@@ -186,8 +191,7 @@ export class PlatformAccountsPageComponent {
       value: pack.id,
       label: this.packName(pack),
       description: this.packDescription(pack) || undefined,
-      // Nobody gives more than they hold; the backend refuses it too.
-      disabled: !pack.permissions.every(code => this.capabilities.has(code)),
+      disabled: !this.canGive(pack),
     })),
   );
   /** Names the permissions a pack includes, so the picker says what each pack gives. */
@@ -332,7 +336,9 @@ export class PlatformAccountsPageComponent {
       email.length > EMAIL_MAX_LENGTH ||
       !EMAIL_PATTERN.test(email) ||
       !this.canManage() ||
-      this.inviting()
+      this.inviting() ||
+      this.packsLoading() ||
+      this.packsFailed()
     ) {
       return;
     }
@@ -353,6 +359,11 @@ export class PlatformAccountsPageComponent {
         this.toast.error(this.i18n.t(inviteErrorKey(error)));
       },
     });
+  }
+
+  /** Nobody gives more than they hold; the backend refuses it too. */
+  private canGive(pack: PermissionPack): boolean {
+    return pack.permissions.every(code => this.capabilities.has(code));
   }
 
   protected packName(pack: PermissionPack): string {

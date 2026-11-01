@@ -31849,6 +31849,7 @@
       "invitedToast": "Invitation sent to {{email}}.",
       "packsLabel": "Initial permissions",
       "packsHint": "They are assigned once the person finishes registering. You can change them later.",
+      "packsError": "We could not load the permissions to choose from. Retry before inviting.",
       "invitations": {
         "title": "Pending invitations",
         "expires": "Expires:",

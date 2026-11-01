@@ -31849,6 +31849,7 @@
       "invitedToast": "Invitación enviada a {{email}}.",
       "packsLabel": "Permisos iniciales",
       "packsHint": "Se asignan cuando la persona termina de registrarse. Después podés cambiarlos.",
+      "packsError": "No pudimos cargar los permisos para elegir. Reintentá antes de invitar.",
       "invitations": {
         "title": "Invitaciones pendientes",
         "expires": "Vence:",

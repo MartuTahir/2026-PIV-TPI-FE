@@ -175,7 +175,14 @@
           [disabled]="inviting()"
           [required]="true"
         />
-        @if (canManageAccess() && invitePacks().length > 0) {
+        @if (packsFailed()) {
+          <generic-callout tone="danger">
+            {{ 'organization.platformAccounts.packsError' | t }}
+            <generic-button variant="link" size="sm" (click)="packs.reload()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (canManageAccess() && invitePacks().length > 0) {
           <div class="packs">
             <generic-radio-group
               name="invite-pack"
@@ -207,7 +214,11 @@
         <generic-button variant="ghost" [disabled]="inviting()" (click)="closeInvite(false)">
           {{ 'common.actions.close' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="inviting()" (click)="invite()">
+        <generic-button
+          variant="primary"
+          [disabled]="inviting() || packsLoading() || packsFailed()"
+          (click)="invite()"
+        >
           {{
             (inviting()
               ? 'organization.platformAccounts.inviting'
