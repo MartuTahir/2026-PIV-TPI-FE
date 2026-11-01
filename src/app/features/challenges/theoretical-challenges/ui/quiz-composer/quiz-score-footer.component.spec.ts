@@ -50,6 +50,17 @@ describe('QuizScoreFooterComponent', () => {
     });
   }
 
+  it('names its leaving action and emits exit when pressed', () => {
+    const button = element.querySelector<HTMLButtonElement>('.exit-button button')!;
+    expect(button.textContent).toContain('Salir');
+
+    let exited = 0;
+    fixture.componentInstance.exit.subscribe(() => exited++);
+    button.click();
+
+    expect(exited).toBe(1);
+  });
+
   it('colours the bar green for a total within the tolerance, as for the exact one', () => {
     set('totalCents', 9999);
     set('fullScore', 10000);
@@ -61,7 +72,7 @@ describe('QuizScoreFooterComponent', () => {
     expect(scoreTone(9999, 10000, true)).toBe('success');
   });
 
-  it('lays the controls out in one row: navigation, random order, score, split, save', () => {
+  it('lays the controls out in one row: exit, navigation, random order, score, split, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
       child.tagName === 'GENERIC-SEGMENTED'
@@ -70,6 +81,7 @@ describe('QuizScoreFooterComponent', () => {
     );
 
     expect(order).toEqual([
+      'exit-button',
       'navigation',
       'random-order-field',
       'score-meter',
