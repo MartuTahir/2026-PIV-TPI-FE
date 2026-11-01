@@ -81,6 +81,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
               : 'marketplace.professor.auctions.form.createTitle'
             ) | t
           "
+          [subtitle]="subtitle()"
           [helpTopic]="helpTopics.manageAuctions"
           [backLink]="sectionLink()"
           [backLabel]="'marketplace.professor.auctions.backToSection' | t"

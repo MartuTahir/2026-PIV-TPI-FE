@@ -81,6 +81,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
               </generic-title>
               <app-help-hint [topic]="helpTopics.manageGoals" />
             </div>
+            <p class="subtitle">{{ subtitle() }}</p>
           </header>
         </div>
 

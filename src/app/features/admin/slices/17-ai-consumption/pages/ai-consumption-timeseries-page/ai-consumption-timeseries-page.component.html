@@ -9,11 +9,15 @@
         [steps]="[
           'admin.aiConsumption.timeseries.subtitle' | t,
           'admin.aiConsumption.timeseries.filters.rangeHint' | t,
-          'admin.aiConsumption.estimated.body' | t,
         ]"
       />
     </div>
+    <p class="scope-item">
+      {{ 'admin.aiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
+    </p>
   </header>
+
+  <app-estimated-amounts-note />
 
   <app-timeseries-filters
     [granularityOptions]="granularityOptions()"

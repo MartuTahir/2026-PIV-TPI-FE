@@ -72,6 +72,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
       <section class="editor-page">
         <app-offer-editor-head
           [title]="'marketplace.manage.publishTitle' | t"
+          [subtitle]="subtitle()"
           [helpTopic]="helpTopics.manageOffers"
           [backLink]="link(courseId())"
           [backLabel]="'marketplace.professor.store.backToSection' | t"

@@ -24,7 +24,7 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
             <app-help-hint [topic]="topic" />
           }
         </div>
-        @if (!helpTopic() && subtitle()) {
+        @if (subtitle()) {
           <p class="subtitle">{{ subtitle() }}</p>
         }
       </header>
