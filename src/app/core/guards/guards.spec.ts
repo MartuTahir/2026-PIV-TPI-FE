@@ -160,6 +160,17 @@ describe('authGuard', () => {
     expect(tree.queryParams['reason']).toBeUndefined();
   });
 
+  it('still tells an anonymous visitor of an organization page that a session is needed', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() =>
+        authGuard(routeStub(), { url: '/o/tup/my-courses' } as never),
+      ),
+    );
+    expect(tree.toString().startsWith('/o/tup/login')).toBe(true);
+    expect(tree.queryParams['reason']).toBe('not-authenticated');
+  });
+
   it('gives the login the reason a session was lost at boot', () => {
     setup(false);
     TestBed.inject(SessionNoticeService).lossReason.set('session-expired');
