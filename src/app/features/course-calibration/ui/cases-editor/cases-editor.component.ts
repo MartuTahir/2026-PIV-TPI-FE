@@ -21,14 +21,17 @@ import { AUTHORING_LIMITS, TranscriptRole } from '../../data-access/rubric-autho
 import { ScoreBarComponent } from '../score-bar/score-bar.component';
 
 const HINT_ZONE = { LOW: 'low', MEDIUM: 'medium', HIGH: 'high' } as const;
+/** About how many characters fit in one row of a message bubble. */
+const CHARS_PER_ROW = 34;
+const MIN_MESSAGE_ROWS = 2;
 
 /**
  * The test cases, master and detail: on the left the grid of every score (cases × criteria) and the
  * list of cases; on the right the conversation of the chosen case, editable message by message, and
  * the score the teacher gives it in each criterion with a short justification.
  *
- * TODO: the conversation belongs in GenericChat once it has an editing mode (issue 2 of
- * ISSUES-UI-KIT-CALIBRACION.md, not filed yet); meanwhile each message is a GenericTextarea.
+ * TODO(ui-kit#327): the conversation belongs in GenericChat once it has an editing mode;
+ * meanwhile each message is a GenericTextarea.
  */
 @Component({
   selector: 'app-cases-editor',
@@ -67,12 +70,6 @@ export class CasesEditorComponent {
   /** @returns the zone of a score for the color of its grid cell, or `missing` */
   protected cellZone(score: number | null): string {
     return score === null ? 'missing' : zoneOf(score);
-  }
-
-  /** @returns the first word of a criterion, as the column header of the grid */
-  protected shortName(name: string): string {
-    const word = name.trim().split(/\s+/)[0] ?? '';
-    return word.length > 8 ? `${word.slice(0, 7)}.` : word;
   }
 
   protected setMessage(position: number, text: string): void {
@@ -122,6 +119,17 @@ export class CasesEditorComponent {
         at === criterion ? text.slice(0, AUTHORING_LIMITS.justificationMax) : item,
       ),
     });
+  }
+
+  /**
+   * The rows a message needs to show all its text, so a message never scrolls on its own: one per
+   * line, a long line taking as many as it wraps into (an estimate of the bubble's width).
+   */
+  protected rowsFor(text: string): number {
+    const rows = text
+      .split('\n')
+      .reduce((total, line) => total + Math.max(1, Math.ceil(line.length / CHARS_PER_ROW)), 0);
+    return Math.max(MIN_MESSAGE_ROWS, rows);
   }
 
   private emit(value: CaseDraft): void {

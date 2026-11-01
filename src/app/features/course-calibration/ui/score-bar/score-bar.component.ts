@@ -29,8 +29,8 @@ const TONE: Record<ScoreZone, GenericSliderTone> = {
  * takes the color of its zone (low red, medium amber, high green) and the zone is also written,
  * so color is never the only sign.
  *
- * TODO: zones, marks and aria-valuetext belong in GenericSlider (issue 1 of
- * ISSUES-UI-KIT-CALIBRACION.md, not filed yet); this composes the slider with a zone strip.
+ * TODO(ui-kit#326): zones, marks and aria-valuetext belong in GenericSlider; meanwhile this
+ * composes the slider with a zone strip.
  */
 @Component({
   selector: 'app-score-bar',

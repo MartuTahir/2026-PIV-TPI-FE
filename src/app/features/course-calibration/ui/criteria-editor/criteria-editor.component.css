@@ -117,6 +117,12 @@ h3 {
   gap: 1rem;
 }
 
+.field-error {
+  margin: 0;
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}
+
 .weight-slider {
   flex: 1;
 }

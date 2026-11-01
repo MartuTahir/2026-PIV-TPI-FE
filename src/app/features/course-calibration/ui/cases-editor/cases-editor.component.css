@@ -3,33 +3,18 @@
   min-width: 0;
 }
 
+/* Three panels of the same width and height: the cases, the conversation and the scores. */
 .layout {
   display: grid;
-  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
-  align-items: start;
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.summary,
-.list,
-.panel {
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--tpi-radius-md);
-  background: var(--tpi-surface);
+  align-items: stretch;
 }
 
 .summary {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding: 0.625rem 0.75rem;
 }
 
 .summary-head,
@@ -107,7 +92,8 @@ h3 {
   flex-direction: column;
   gap: 0.25rem;
   margin: 0;
-  padding: 0.5rem;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--tpi-border);
   list-style: none;
 }
 
@@ -157,6 +143,9 @@ h3 {
   gap: 0.625rem;
   padding: 0.75rem 1rem;
   min-width: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+  background: var(--tpi-surface);
 }
 
 .messages {

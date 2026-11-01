@@ -13757,7 +13757,9 @@
       "editor": {
         "back": "Back to the templates",
         "title": "Rubric template",
-        "intro": "Write the criterion, weight and anchors of each dimension. Weights are whole numbers and must add up to exactly 100. Publishing does not change the rubrics courses already created.",
+        "intro": "There are five fixed criteria: choose each one to write what it looks at and its weight, and fill in its three levels. Weights are whole numbers and add up to exactly 100. Publishing does not change the rubrics courses already created.",
+        "levelsTitle": "Levels of the criterion",
+        "levelsIntro": "What the student does at each level and with what score. The score goes up from low to high; the example is optional.",
         "loadError": "We could not load the template",
         "readOnlyTitle": "This version is not editable",
         "readOnly": "It is published or was superseded. To change it, create a new version.",
@@ -33341,29 +33343,25 @@
       "options": {
         "manual": {
           "title": "By hand",
-          "description": "You write the levels and the test cases yourself. You can start from a course rubric.",
-          "steps": "Criteria → levels → cases",
+          "description": "You write the levels and the test cases.",
           "cta": "Start",
           "action": "Start: by hand"
         },
         "ai": {
           "title": "With the platform AI",
-          "description": "You enter the criteria and the AI proposes levels and cases. You review them.",
-          "steps": "Criteria → request → levels → cases",
+          "description": "The AI proposes the levels and the cases; you review them.",
           "cta": "Start",
           "action": "Start: with the platform AI"
         },
         "external": {
-          "title": "With another AI",
-          "description": "You copy a text, paste it into the AI you use and paste its answer here.",
-          "steps": "Criteria → copy and paste → levels → cases",
+          "title": "With an external AI",
+          "description": "You copy a text into your AI and paste its answer here.",
           "cta": "Start",
-          "action": "Start: with another AI"
+          "action": "Start: with an external AI"
         },
         "launch": {
           "title": "Launch calibration",
-          "description": "You pick a ready rubric and its test cases, and see the history.",
-          "steps": "1 step",
+          "description": "You calibrate a rubric that is ready.",
           "cta": "Open",
           "action": "Open: launch calibration"
         }
@@ -33375,7 +33373,7 @@
         "intro": "You enter the criteria and the AI proposes levels and test cases. You review them."
       },
       "external": {
-        "title": "With another AI",
+        "title": "With an external AI",
         "intro": "You enter the criteria, copy a text into the AI you use and paste its answer here."
       }
     },
@@ -33425,6 +33423,8 @@
       "template": "Template",
       "templateHint": "Optional: load the criteria of a template or of another course rubric.",
       "templateLoaded": "Its criteria were loaded. Change at least one so it is a new rubric.",
+      "templateLoadedReusable": "Its criteria were loaded. You can use them as they are or change them.",
+      "templateChanged": "You already changed it: it will be saved as a new rubric.",
       "blankTemplate": "Blank",
       "platformTemplate": "Platform template · {{ name }} · {{ n }} criteria",
       "courseTemplate": "{{ name }} · v{{ version }} (from the course)",
@@ -33466,6 +33466,12 @@
         "ai": "Create prompt",
         "external": "Generate text to copy"
       }
+    },
+    "proposal": {
+      "title": "Use the calibration the administration proposes?",
+      "message": "The platform proposes «{{ name }}», with {{ n }} criteria. If you accept it, you start with those criteria and can use them as they are or change them. If not, you start blank. You can change it later from «Template».",
+      "accept": "Use the proposal",
+      "decline": "Start blank"
     },
     "undo": {
       "name": "change the name of «{{ name }}»",
@@ -33516,7 +33522,7 @@
       "fixCriteria": "Fix the criteria",
       "blocked": "You tried 3 times in a row without enough information. You can try again in",
       "blockOver": "You can try again now.",
-      "blockedHint": "Meanwhile you can improve the descriptions or use «With another AI».",
+      "blockedHint": "Meanwhile you can improve the descriptions or use «With an external AI».",
       "backToCriteria": "Back to the criteria",
       "tryAgain": "Try again",
       "received": "Proposal received",
@@ -33536,7 +33542,7 @@
       }
     },
     "external": {
-      "title": "Use the AI you prefer",
+      "title": "Use an external AI",
       "intro": "Copy the text on the left, paste it into your AI and paste its answer on the right. No platform AI is spent.",
       "copyTitle": "1. Copy this into your AI",
       "copyHint": "Paste it as is into ChatGPT, Gemini or the AI you use. It includes the rules and the template it has to fill in.",
@@ -33575,6 +33581,7 @@
       "behavior": "What the student does",
       "example": "Example",
       "required": "Required",
+      "optional": "Optional",
       "behaviorMissing": "Describe what the student does.",
       "exampleMissing": "This level needs an example.",
       "score": "Score",
@@ -33783,18 +33790,14 @@
         "notPassed": "the evaluator did not agree enough with your scores; it cannot be activated.",
         "serverFailed": "not about your rubric; you can launch it again.",
         "cancelled": "it stopped before finishing; you can launch it again."
-      }
+      },
+      "notFound": "We could not find that calibration in the course. It may belong to another course or no longer exist."
     },
     "help": {
       "calibration": {
         "title": "Calibration",
         "step1": "Calibrating means running the AI evaluator on conversations you already scored and measuring how close it is to your scores.",
         "step2": "If it is close enough, you can activate it for the course."
-      },
-      "modes": {
-        "title": "Ways to build the rubric",
-        "step1": "The first three ways end the same: a rubric with levels and test cases that you review before calibrating.",
-        "step2": "What changes is who writes the first draft: you, the platform AI or another AI."
       },
       "criteria": {
         "title": "Criteria",
@@ -33832,8 +33835,8 @@
         "step2": "Before building anything, it checks that each criterion has enough information; if not, it tells you what is missing."
       },
       "external": {
-        "title": "Another AI",
-        "step1": "Useful if you prefer another AI.",
+        "title": "External AI",
+        "step1": "Useful if you prefer an external AI.",
         "step2": "Nothing is saved until you start the calibration and no platform AI is spent."
       },
       "levels": {

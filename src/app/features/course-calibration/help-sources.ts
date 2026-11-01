@@ -15,7 +15,6 @@ const CALIBRATION = 'tpi-llm:docs/contracts/llm-service.openapi.yaml (calibratio
  */
 export const CALIBRATION_HELP_SOURCES: Readonly<Record<CalibrationHelpId, HelpSources>> = {
   calibration: [PROTOTYPE, CALIBRATION],
-  modes: [PROTOTYPE],
   criteria: [PROTOTYPE, CONTRACT],
   caseCount: [PROTOTYPE, CONTRACT],
   weight: [PROTOTYPE, CONTRACT],

@@ -37,24 +37,40 @@
         {{ 'calibrationFlow.levels.levelName.' + levels[$index] | t }}
       </h3>
       <generic-textarea
+        [attr.data-field]="levels[$index] + '.behavior'"
         [label]="'calibrationFlow.levels.behavior' | t"
         [placeholder]="'calibrationFlow.levels.required' | t"
         [maxLength]="maxText"
         [rows]="3"
-        [error]="level.behavior.trim() ? '' : ('calibrationFlow.levels.behaviorMissing' | t)"
+        [disabled]="disabled()"
+        [error]="
+          level.behavior.trim()
+            ? errorOf($index, 'behavior')
+            : ('calibrationFlow.levels.behaviorMissing' | t)
+        "
         [value]="level.behavior"
         (valueChange)="change($index, { behavior: $event })"
       />
       <generic-textarea
         [label]="'calibrationFlow.levels.example' | t"
-        [placeholder]="'calibrationFlow.levels.required' | t"
+        [placeholder]="
+          (exampleOptional()
+            ? 'calibrationFlow.levels.optional'
+            : 'calibrationFlow.levels.required'
+          ) | t
+        "
         [maxLength]="maxText"
         [rows]="3"
-        [error]="level.example.trim() ? '' : ('calibrationFlow.levels.exampleMissing' | t)"
+        [disabled]="disabled()"
+        [error]="
+          level.example.trim() || exampleOptional()
+            ? ''
+            : ('calibrationFlow.levels.exampleMissing' | t)
+        "
         [value]="level.example"
         (valueChange)="change($index, { example: $event })"
       />
-      <div class="score">
+      <div class="score" [attr.data-field]="levels[$index] + '.reference_score'">
         <div class="score-label">
           <span>{{ 'calibrationFlow.levels.score' | t }}</span>
           <app-help-hint [topic]="help.score" placement="left" />
@@ -70,7 +86,12 @@
               | t: { level: ('calibrationFlow.levels.levelName.' + levels[$index] | t) }
           "
           [value]="level.score"
-          [error]="outOfOrder($index) ? ('calibrationFlow.levels.notOrdered' | t) : ''"
+          [disabled]="disabled()"
+          [error]="
+            outOfOrder($index)
+              ? ('calibrationFlow.levels.notOrdered' | t)
+              : errorOf($index, 'reference_score')
+          "
           (valueChange)="change($index, { score: $event })"
         />
       </div>

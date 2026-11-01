@@ -28,12 +28,10 @@ const resource = <T>(value: T | undefined, error?: unknown) => ({
 
 describe('CalibrationHubPageComponent', () => {
   let fixture: ComponentFixture<CalibrationHubPageComponent>;
-  let canWrite: ReturnType<typeof signal<boolean>>;
   let active: ReturnType<typeof resource>;
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   const create = (activeValue: unknown, activeError?: unknown, permitted = true): void => {
-    canWrite = signal(true);
     active = resource(activeValue, activeError);
     TestBed.configureTestingModule({
       imports: [CalibrationHubPageComponent],
@@ -42,7 +40,7 @@ describe('CalibrationHubPageComponent', () => {
         provideRouter([]),
         {
           provide: CohortContextFacade,
-          useValue: { cohort: signal({ id: 'c1', aiEnabled: true }), canWrite },
+          useValue: { cohort: signal({ id: 'c1', aiEnabled: true }), canWrite: signal(true) },
         },
         { provide: PermissionsService, useValue: { can: () => permitted } },
         { provide: CourseCalibrationRunsService, useValue: { activeResource: () => active } },
@@ -94,7 +92,7 @@ describe('CalibrationHubPageComponent', () => {
     expect(titles).toEqual([
       'Armar a mano',
       'Con IA de la plataforma',
-      'Con otra IA',
+      'Con IA externa',
       'Lanzar calibración',
     ]);
     const actions = [...host().querySelectorAll<HTMLButtonElement>('.option-action')];

@@ -1,5 +1,5 @@
 <div class="layout">
-  <aside class="side">
+  <aside class="panel side">
     <section class="summary" aria-labelledby="cases-summary-title">
       <div class="summary-head">
         <h3 id="cases-summary-title">{{ 'calibrationFlow.cases.summary' | t }}</h3>
@@ -11,10 +11,8 @@
             <span class="tpi-sr-only">{{ 'calibrationFlow.cases.caseColumn' | t }}</span>
           </span>
           @for (criterion of criteria(); track $index) {
-            <span role="columnheader" class="head" [attr.title]="criterion.name">
-              <span aria-hidden="true">{{ shortName(criterion.name) }}</span>
-              <span class="tpi-sr-only">{{ criterion.name }}</span>
-            </span>
+            <!-- The whole name, cut with an ellipsis when the column is narrow. -->
+            <span role="columnheader" class="head">{{ criterion.name }}</span>
           }
         </div>
         @for (item of cases(); track $index; let row = $index) {
@@ -125,7 +123,8 @@
             "
             [placeholder]="'calibrationFlow.cases.messagePlaceholder' | t"
             [maxLength]="limits.messageMax"
-            [rows]="2"
+            [rows]="rowsFor(message.text)"
+            resize="none"
             [error]="message.text.trim() ? '' : ('calibrationFlow.cases.messageEmpty' | t)"
             [value]="message.text"
             (valueChange)="setMessage($index, $event)"

@@ -13,7 +13,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, interval } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -28,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -58,7 +58,7 @@ import {
 } from '../../data-access/rubric-authoring-api';
 import { AUTHORING_LIMITS } from '../../data-access/rubric-authoring.models';
 import { rubricStartOf } from '../../data-access/rubric-start';
-import { CALIBRATION_HELP } from '../../help-topics';
+import { CALIBRATION_HELP, CalibrationHelpId } from '../../help-topics';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
 import {
   CriteriaEditorComponent,
@@ -74,6 +74,13 @@ import { RubricNameFieldComponent } from '../../ui/rubric-name-field/rubric-name
 
 const PLATFORM_TEMPLATE = 'platform:';
 const COURSE_TEMPLATE = 'course:';
+/** Title and help of each step. */
+const STEP_TEXT: Record<AuthoringStep, { title: string; help: CalibrationHelpId }> = {
+  criteria: { title: 'calibrationFlow.criteria.title', help: 'criteria' },
+  request: { title: 'calibrationFlow.external.title', help: 'external' },
+  levels: { title: 'calibrationFlow.levels.title', help: 'levels' },
+  cases: { title: 'calibrationFlow.cases.title', help: 'cases' },
+};
 /** How many problems the bottom bar names before "y N más". */
 const SHOWN_PROBLEMS = 2;
 
@@ -89,7 +96,6 @@ const SHOWN_PROBLEMS = 2;
     CasesEditorComponent,
     CriteriaEditorComponent,
     ExternalAiPanelComponent,
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -101,6 +107,7 @@ const SHOWN_PROBLEMS = 2;
     GenericStepper,
     HelpHintComponent,
     LevelsEditorComponent,
+    PageComponent,
     PromptDialogComponent,
     RouterLink,
     RubricNameFieldComponent,
@@ -166,9 +173,11 @@ export class AuthoringFlowPageComponent {
   constructor() {
     effect(() => {
       const courseId = this.courseId();
-      const packs = this.packs.value();
-      const loaded = !!packs || !!this.packs.error();
-      if (!courseId || !loaded || untracked(this.ready)) return;
+      const loaded = (ref: { value: () => unknown; error: () => unknown }): boolean =>
+        !!ref.value() || !!ref.error();
+      if (!courseId || !loaded(this.packs) || !loaded(this.templates) || untracked(this.ready)) {
+        return;
+      }
       untracked(() => this.begin(courseId));
     });
     const tick = interval(1000).subscribe(() => {
@@ -191,12 +200,30 @@ export class AuthoringFlowPageComponent {
       ),
     );
     this.store.courseRubrics.set(packs.map(rubricStartOf));
-    if (this.query().get('resume') && this.mode() === 'ai') {
-      const pending = this.request.resume(courseId);
-      if (pending) this.store.restore(pending);
-    }
+    const pending =
+      this.query().get('resume') && this.mode() === 'ai' ? this.request.resume(courseId) : null;
+    if (pending) this.store.restore(pending);
     this.initialSignature = this.snapshot();
     this.ready.set(true);
+    if (!base && !pending && this.proposal()) this.proposalOpen.set(true);
+  }
+
+  // ---- Platform template proposal --------------------------------------------------------
+
+  /** The latest published platform template: the admin proposes it to every new rubric. */
+  readonly proposal = computed(
+    () =>
+      [...(this.templates.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
+  );
+  readonly proposalOpen = signal(false);
+
+  /** Loads the proposed template, to use it as it is or to change it; it is not a change yet. */
+  acceptProposal(): void {
+    const proposal = this.proposal();
+    this.proposalOpen.set(false);
+    if (!proposal) return;
+    this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
+    this.initialSignature = this.snapshot();
   }
 
   private snapshot(): string {
@@ -236,12 +263,9 @@ export class AuthoringFlowPageComponent {
     this.store.step.set(step);
   }
 
-  readonly crumb = computed(() => {
-    const step = this.store.step();
-    return step === 'levels' || step === 'cases'
-      ? 'calibrationFlow.crumb.review'
-      : `calibrationFlow.modes.${this.mode()}.title`;
-  });
+  /** The `h1` of the screen: the title of the step on display. */
+  readonly stepTitle = computed(() => STEP_TEXT[this.store.step()].title);
+  readonly stepHelp = computed(() => this.help[STEP_TEXT[this.store.step()].help]);
 
   readonly hubLink = computed(() => [
     '/courses',
@@ -277,7 +301,8 @@ export class AuthoringFlowPageComponent {
 
   pickTemplate(value: string): void {
     let start: RubricStart | null = null;
-    if (value.startsWith(PLATFORM_TEMPLATE)) {
+    const platform = value.startsWith(PLATFORM_TEMPLATE);
+    if (platform) {
       const found = this.templates
         .value()
         ?.items.find(item => item.id === value.slice(PLATFORM_TEMPLATE.length));
@@ -288,7 +313,7 @@ export class AuthoringFlowPageComponent {
       );
       start = found ? rubricStartOf(found) : null;
     }
-    this.store.applyTemplate(start ? { ...start, id: value } : null);
+    this.store.applyTemplate(start ? { ...start, id: value } : null, platform);
   }
 
   readonly caseCountOptions = computed(() =>
@@ -307,7 +332,7 @@ export class AuthoringFlowPageComponent {
 
   readonly sameWarning = computed<{ key: string; params: Record<string, string> } | null>(() => {
     const templateId = this.store.templateId();
-    if (this.store.templateUnchanged()) {
+    if (this.store.templateBlocks()) {
       const label = this.templateOptions().find(item => item.value === templateId)?.label ?? '';
       return { key: 'calibrationFlow.criteria.templateUnchanged', params: { name: label } };
     }

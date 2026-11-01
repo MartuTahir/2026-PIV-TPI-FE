@@ -1,3 +1,4 @@
+import { adjustLlmWeights } from '../../challenges/practical-challenges/data-access/plan-items';
 import { AUTHORING_LIMITS, AuthoringDimensionInput } from './rubric-authoring.models';
 
 /** A criterion as the teacher writes it. The technical key is derived from the name. */
@@ -53,14 +54,21 @@ export function weightTotal(criteria: readonly Criterion[]): number {
   return Math.round(sum * 100) / 100;
 }
 
-/** @returns the criteria with the last weight moved so that the total is 100 (never below 0) */
+/**
+ * Scales the weights proportionally so they add up to exactly 100, with two decimals: the same
+ * "Ajustar a 100 %" as the rubric of a practical challenge (`adjustLlmWeights`). While every
+ * weight is 0 they stay as they are.
+ */
 export function adjustToTotal(criteria: readonly Criterion[]): Criterion[] {
-  if (criteria.length === 0) return [];
-  const last = criteria.length - 1;
-  const rest = weightTotal(criteria.slice(0, last));
-  return criteria.map((item, index) =>
-    index === last ? { ...item, weight: Math.max(0, WEIGHT_TOTAL - rest) } : item,
+  const adjusted = adjustLlmWeights(
+    criteria.map((item, index) => ({
+      criterionId: String(index),
+      label: item.name,
+      description: item.description,
+      weight: String(Number(item.weight) || 0),
+    })),
   );
+  return criteria.map((item, index) => ({ ...item, weight: Number(adjusted[index].weight) }));
 }
 
 /** @returns the criteria as the authoring endpoints take them */
@@ -148,8 +156,9 @@ export type CriteriaBlock =
 
 /**
  * @returns the first reason the criteria cannot move on, or null when they can. A new rubric equal
- *   to its template or to another rubric of the course is blocked; changing an existing rubric is
- *   never blocked for being equal (decision of 2026-10-31).
+ *   to a course rubric loaded as template, or to another rubric of the course, is blocked; the
+ *   platform template may be used as it is, and changing an existing rubric is never blocked for
+ *   being equal (decisions of 2026-10-31).
  */
 export function criteriaBlock(state: {
   nameReady: boolean;

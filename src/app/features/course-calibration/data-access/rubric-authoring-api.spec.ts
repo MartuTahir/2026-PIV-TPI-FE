@@ -1,10 +1,15 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { RubricAuthoringService } from './rubric-authoring-api';
+import {
+  authoringErrorCode,
+  blockedUntilOf,
+  bundleErrorsOf,
+  RubricAuthoringService,
+} from './rubric-authoring-api';
 import { RubricBundle } from './rubric-authoring.models';
 
 const dimensions = [{ key: 'claridad', name: 'Claridad', weight: 100, description: 'Explica.' }];
@@ -86,5 +91,30 @@ describe('rubric authoring (wire contract)', () => {
       bundle,
     });
     request.flush({});
+  });
+});
+
+describe('authoring problems', () => {
+  const failure = (status: number, body: Record<string, unknown>) =>
+    new HttpErrorResponse({ status, error: body });
+
+  it('reads the stable code, the bundle errors and when to try again', () => {
+    expect(authoringErrorCode(failure(409, { code: 'AUTHORING_JOB_ACTIVE' }))).toBe(
+      'AUTHORING_JOB_ACTIVE',
+    );
+    expect(authoringErrorCode(failure(409, { code: 'OTHER' }))).toBeNull();
+    expect(
+      bundleErrorsOf(
+        failure(422, {
+          errors: [{ path: 'dimensions[0]', code: 'REQUIRED', message: 'x' }, { field: 'name' }],
+        }),
+      ),
+    ).toEqual([{ path: 'dimensions[0]', code: 'REQUIRED', message: 'x' }]);
+    expect(bundleErrorsOf(failure(500, {}))).toEqual([]);
+    expect(blockedUntilOf(failure(429, { blocked_until: '2026-10-31T12:10:00Z' }), 0)).toBe(
+      Date.parse('2026-10-31T12:10:00Z'),
+    );
+    expect(blockedUntilOf(failure(429, { retry_after: 60 }), 1_000)).toBe(61_000);
+    expect(blockedUntilOf(failure(429, {}), 0)).toBeNull();
   });
 });

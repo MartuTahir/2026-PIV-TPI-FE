@@ -73,10 +73,7 @@
     }
 
     <div class="options-head">
-      <div class="title-row">
-        <h3>{{ 'calibrationFlow.hub.howTitle' | t }}</h3>
-        <app-help-hint [topic]="help.modes" />
-      </div>
+      <h3>{{ 'calibrationFlow.hub.howTitle' | t }}</h3>
       <generic-view-toggle
         size="compact"
         [mode]="view()"
@@ -104,11 +101,6 @@
                 <span class="muted">
                   {{ 'calibrationFlow.hub.options.' + option.id + '.description' | t }}
                 </span>
-                @if (view() === 'list') {
-                  <span class="steps">
-                    {{ 'calibrationFlow.hub.options.' + option.id + '.steps' | t }}
-                  </span>
-                }
                 @if (option.unavailable) {
                   <span class="unavailable">{{ option.unavailable | t }}</span>
                 }

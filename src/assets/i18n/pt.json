@@ -13793,7 +13793,9 @@
       "editor": {
         "back": "Voltar aos templates",
         "title": "Modelo de rubrica",
-        "intro": "Escreva os critérios, pesos e âncoras para cada dimensão. Os pesos são inteiros e devem somar exatamente 100. A publicação não altera as rubricas que os cursos já criaram.",
+        "intro": "São cinco critérios fixos: escolha cada um para escrever o que ele observa e seu peso, e complete seus três níveis. Os pesos são inteiros e somam exatamente 100. Publicar não muda as rubricas que os cursos já criaram.",
+        "levelsTitle": "Níveis do critério",
+        "levelsIntro": "O que o estudante faz em cada nível e com que pontuação. A pontuação sobe de baixo para alto; o exemplo é opcional.",
         "loadError": "Não conseguimos carregar o template",
         "readOnlyTitle": "Esta versão não é editável",
         "readOnly": "Já está publicada ou foi substituída. Para alterá-la, lance uma nova versão.",
@@ -33377,29 +33379,25 @@
       "options": {
         "manual": {
           "title": "Montar à mão",
-          "description": "Você escreve os níveis e os casos de teste. Pode partir de uma rubrica do curso.",
-          "steps": "Critérios → níveis → casos",
+          "description": "Você escreve os níveis e os casos de teste.",
           "cta": "Começar",
           "action": "Começar: montar à mão"
         },
         "ai": {
           "title": "Com a IA da plataforma",
-          "description": "Você informa os critérios e a IA propõe níveis e casos. Você os revisa.",
-          "steps": "Critérios → pedido → níveis → casos",
+          "description": "A IA propõe os níveis e os casos; você os revisa.",
           "cta": "Começar",
           "action": "Começar: com a IA da plataforma"
         },
         "external": {
-          "title": "Com outra IA",
-          "description": "Você copia um texto, cola na IA que usa e cola aqui a resposta.",
-          "steps": "Critérios → copiar e colar → níveis → casos",
+          "title": "Com IA externa",
+          "description": "Você copia um texto na sua IA e cola aqui a resposta.",
           "cta": "Começar",
-          "action": "Começar: com outra IA"
+          "action": "Começar: com IA externa"
         },
         "launch": {
           "title": "Lançar calibração",
-          "description": "Você escolhe uma rubrica pronta e seus casos de teste, e vê o histórico.",
-          "steps": "1 passo",
+          "description": "Você calibra uma rubrica que já está pronta.",
           "cta": "Abrir",
           "action": "Abrir: lançar calibração"
         }
@@ -33411,7 +33409,7 @@
         "intro": "Você informa os critérios e a IA propõe níveis e casos de teste. Você os revisa."
       },
       "external": {
-        "title": "Com outra IA",
+        "title": "Com IA externa",
         "intro": "Você informa os critérios, copia um texto na IA que usa e cola aqui a resposta."
       }
     },
@@ -33461,6 +33459,8 @@
       "template": "Modelo",
       "templateHint": "Opcional: carregue os critérios de um modelo ou de outra rubrica do curso.",
       "templateLoaded": "Os critérios foram carregados. Altere pelo menos um para que seja uma rubrica nova.",
+      "templateLoadedReusable": "Os critérios foram carregados. Você pode usá-los como estão ou alterá-los.",
+      "templateChanged": "Você já a alterou: será salva como uma rubrica nova.",
       "blankTemplate": "Em branco",
       "platformTemplate": "Modelo da plataforma · {{ name }} · {{ n }} critérios",
       "courseTemplate": "{{ name }} · v{{ version }} (do curso)",
@@ -33502,6 +33502,12 @@
         "ai": "Criar prompt",
         "external": "Gerar texto para copiar"
       }
+    },
+    "proposal": {
+      "title": "Usar a calibração que a administração propõe?",
+      "message": "A plataforma propõe «{{ name }}», com {{ n }} critérios. Se você aceitar, começa com esses critérios e pode usá-los como estão ou alterá-los. Se não, começa em branco. Depois você pode trocá-la em «Modelo».",
+      "accept": "Usar a proposta",
+      "decline": "Começar em branco"
     },
     "undo": {
       "name": "alterar o nome de «{{ name }}»",
@@ -33552,7 +33558,7 @@
       "fixCriteria": "Corrigir critérios",
       "blocked": "Você tentou 3 vezes seguidas sem informação suficiente. Pode tentar de novo em",
       "blockOver": "Você já pode tentar de novo.",
-      "blockedHint": "Enquanto isso, você pode melhorar as descrições ou usar «Com outra IA».",
+      "blockedHint": "Enquanto isso, você pode melhorar as descrições ou usar «Com IA externa».",
       "backToCriteria": "Voltar aos critérios",
       "tryAgain": "Tentar de novo",
       "received": "Proposta recebida",
@@ -33572,7 +33578,7 @@
       }
     },
     "external": {
-      "title": "Use a IA que preferir",
+      "title": "Use uma IA externa",
       "intro": "Copie o texto da esquerda, cole na sua IA e cole a resposta à direita. Não se gasta IA da plataforma.",
       "copyTitle": "1. Copie isto na sua IA",
       "copyHint": "Cole tal como está no ChatGPT, Gemini ou na IA que você usa. Inclui as regras e o modelo que ela tem que preencher.",
@@ -33611,6 +33617,7 @@
       "behavior": "O que o aluno faz",
       "example": "Exemplo",
       "required": "Obrigatório",
+      "optional": "Opcional",
       "behaviorMissing": "Falta descrever o que o aluno faz.",
       "exampleMissing": "Falta o exemplo deste nível.",
       "score": "Pontuação",
@@ -33819,18 +33826,14 @@
         "notPassed": "o avaliador não coincidiu o suficiente com as suas notas; não pode ser ativada.",
         "serverFailed": "não tem a ver com a sua rubrica; você pode lançá-la de novo.",
         "cancelled": "parou antes de terminar; você pode lançá-la de novo."
-      }
+      },
+      "notFound": "Não encontramos essa calibração no curso. Pode ser de outro curso ou não existir mais."
     },
     "help": {
       "calibration": {
         "title": "Calibração",
         "step1": "Calibrar é rodar o avaliador de IA sobre conversas que você já pontuou e medir o quanto coincide com as suas notas.",
         "step2": "Se coincidir o suficiente, você pode ativá-la no curso."
-      },
-      "modes": {
-        "title": "Formas de montar a rubrica",
-        "step1": "As três primeiras formas terminam igual: uma rubrica com níveis e casos de teste que você revisa antes de calibrar.",
-        "step2": "Muda quem escreve o primeiro rascunho: você, a IA da plataforma ou outra IA."
       },
       "criteria": {
         "title": "Critérios",
@@ -33868,8 +33871,8 @@
         "step2": "Antes de montar qualquer coisa, confere se cada critério tem informação suficiente; se não, diz o que falta."
       },
       "external": {
-        "title": "Outra IA",
-        "step1": "Serve se você prefere usar outra IA.",
+        "title": "IA externa",
+        "step1": "Serve se você prefere usar uma IA externa.",
         "step2": "Nada é salvo até você iniciar a calibração e não se gasta IA da plataforma."
       },
       "levels": {
