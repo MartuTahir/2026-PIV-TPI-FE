@@ -38,6 +38,25 @@ export interface TechnologyOption {
 
 export type SelectionStatus = 'RESOLVED' | 'NEEDS_CLARIFICATION' | 'UNSUPPORTED';
 
+/**
+ * A web stack the platform offers for the backend of a practical challenge, read from the
+ * capability model of the technology catalog. The professor picks at most one; it travels to
+ * creation as `stack_id`.
+ */
+export interface WebStackOption {
+  /** Stable stack id; the only value the creation body ever carries. */
+  readonly id: string;
+  /** Display name of the stack technology, from the catalog; its id when the catalog has no name. */
+  readonly technology: string;
+  /** Framework the stack runs, as the backend names it; null when it publishes none. */
+  readonly framework: string | null;
+  /** Persistence the stack ships, as the backend names it; null when it has none. */
+  readonly persistence: string | null;
+  readonly available: boolean;
+  /** Text already prepared for the author while the stack is unavailable. */
+  readonly reason: string | null;
+}
+
 /** The function a standalone JavaScript challenge executes as. */
 export type ExecutionFunction = 'BACKEND' | 'FRONTEND';
 
@@ -304,4 +323,6 @@ export interface ChallengeComposition {
   readonly executionFunction: ExecutionFunction | null;
   /** Persistence the backend resolved; sent only when it did. */
   readonly persistenceKind?: string | null;
+  /** Web stack chosen for the backend; sent only when the professor chose one. */
+  readonly stackId?: string | null;
 }

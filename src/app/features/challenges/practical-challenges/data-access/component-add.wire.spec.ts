@@ -6,6 +6,7 @@ import {
   toInitialPreviewRequest,
   toScaffoldOutcome,
   toScaffoldPreviewRequest,
+  toWebStacks,
 } from './component-add.wire';
 
 const ZERO = '0'.repeat(40);
@@ -39,6 +40,81 @@ describe('component add wire', () => {
       { id: 'angular', name: 'Angular', functions: ['FRONTEND'], available: true, reason: null },
       { id: 'csharp', name: 'csharp', functions: [], available: false, reason: 'no runtime' },
     ]);
+  });
+
+  it('reads the web stacks of the capability model and tolerates their absence', () => {
+    const names = new Map([['java', 'Java']]);
+
+    expect(toWebStacks({ maxComponents: 4, capabilities: [] }, names)).toEqual([]);
+    expect(toWebStacks(undefined, names)).toEqual([]);
+    expect(
+      toWebStacks(
+        {
+          maxComponents: 4,
+          capabilities: [],
+          webStacks: [
+            {
+              stackId: 'java-spring-boot-h2',
+              technologyId: 'java',
+              framework: 'spring-boot',
+              persistence: 'h2',
+              mode: 'server',
+              available: true,
+            },
+            {
+              stackId: 'java-javalin-h2',
+              technologyId: 'java',
+              framework: 'javalin',
+              persistence: 'h2',
+              mode: 'server',
+              available: false,
+              unavailableReason: 'The base image is not published',
+            },
+            { stackId: '', technologyId: 'java', framework: 'none', available: true },
+          ],
+        },
+        names,
+      ),
+    ).toEqual([
+      {
+        id: 'java-spring-boot-h2',
+        technology: 'Java',
+        framework: 'spring-boot',
+        persistence: 'h2',
+        available: true,
+        reason: null,
+      },
+      {
+        id: 'java-javalin-h2',
+        technology: 'Java',
+        framework: 'javalin',
+        persistence: 'h2',
+        available: false,
+        reason: 'The base image is not published',
+      },
+    ]);
+  });
+
+  it('labels a stack whose technology the catalog does not name by its id', () => {
+    const [stack] = toWebStacks(
+      {
+        maxComponents: 4,
+        capabilities: [],
+        webStacks: [
+          { stackId: 'node-express', technologyId: 'node', framework: 'express', available: true },
+        ],
+      },
+      new Map(),
+    );
+
+    expect(stack).toEqual({
+      id: 'node-express',
+      technology: 'node',
+      framework: 'express',
+      persistence: null,
+      available: true,
+      reason: null,
+    });
   });
 
   it('sends the zero sha for an absent branch and the observed sha otherwise', () => {

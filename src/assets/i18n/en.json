@@ -9404,6 +9404,14 @@
       "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
     }
   },
+  "webStackSelector": {
+    "legend": "Backend stack",
+    "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
+    "framework": "Framework: {{ framework }}",
+    "persistence": "Persistence: {{ persistence }}",
+    "noPersistence": "No persistence",
+    "notOffered": "Not offered for this challenge type"
+  },
   "teachingDestination": {
     "title": "Template destination",
     "loading": "Loading courses and cohorts…",

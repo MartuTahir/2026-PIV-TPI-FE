@@ -9404,6 +9404,14 @@
       "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
     }
   },
+  "webStackSelector": {
+    "legend": "Stack del backend",
+    "hint": "Elija con qué stack se ejecuta el backend del desafío. Las opciones apagadas no están disponibles ahora.",
+    "framework": "Framework: {{ framework }}",
+    "persistence": "Persistencia: {{ persistence }}",
+    "noPersistence": "Sin persistencia",
+    "notOffered": "No se ofrece para este tipo de desafío"
+  },
   "teachingDestination": {
     "title": "Destino de la plantilla",
     "loading": "Cargando cursos y comisiones…",

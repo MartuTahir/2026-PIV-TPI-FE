@@ -235,14 +235,15 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** The composition the backend resolved, sent back at creation; undefined while unresolved. */
   readonly composition = computed<ChallengeComposition | undefined>(() => {
     const answer = this.selection.result();
-    return this.selection.resolved() && answer
-      ? {
-          technologies: answer.selection,
-          compositionVersion: answer.compositionVersion,
-          executionFunction: answer.executionFunction,
-          persistenceKind: answer.persistenceKind,
-        }
-      : undefined;
+    if (!this.selection.resolved() || !answer) return undefined;
+    const stackId = this.selection.chosenStackId();
+    return {
+      technologies: answer.selection,
+      compositionVersion: answer.compositionVersion,
+      executionFunction: answer.executionFunction,
+      persistenceKind: answer.persistenceKind,
+      ...(stackId ? { stackId } : {}),
+    };
   });
   readonly practicalConfigurationValid = computed(
     () =>

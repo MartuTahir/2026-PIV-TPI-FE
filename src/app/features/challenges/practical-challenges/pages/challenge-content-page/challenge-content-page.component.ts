@@ -64,6 +64,7 @@ import { ChallengeComposition } from '../../data-access/technology-selection.mod
 import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
 import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
 import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
+import { WebStackSelectorComponent } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import {
   isLanguageTestPath,
@@ -331,6 +332,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     LanguageCatalogNoticeComponent,
     TechnologySelectorComponent,
     TechnologyCompositionSummaryComponent,
+    WebStackSelectorComponent,
     TPipe,
   ],
   template: `
@@ -405,6 +407,14 @@ const writeEditorHeight = (key: string, height: number): void => {
               <generic-callout tone="info" density="compact" [live]="true">
                 <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
               </generic-callout>
+            }
+            @if (selection.stackOptions().length) {
+              <app-web-stack-selector
+                [stacks]="selection.stackOptions()"
+                [value]="selection.chosenStackId()"
+                [disabled]="ensuring()"
+                (chosen)="selection.chooseStack($event)"
+              />
             }
             <app-language-catalog-notice
               [state]="languageCatalog.state()"
@@ -2415,6 +2425,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.teaching.load();
 
+    // The web stacks the platform offers are only read while this screen is creating: the editor
+    // of an existing challenge never shows the selector, so it never pays for the read.
+    effect(() => {
+      if (this.needsCourse()) this.selection.openStacks();
+    });
+
     // The browser asks before the tab is closed or reloaded with work that is only in memory.
     // In-app navigation is covered by the leave guard.
     effect(onCleanup => {
@@ -3170,6 +3186,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         compositionVersion: answer.compositionVersion,
         executionFunction: answer.executionFunction,
         persistenceKind: answer.persistenceKind,
+        ...(this.selection.chosenStackId() ? { stackId: this.selection.chosenStackId() } : {}),
       },
     ];
   }

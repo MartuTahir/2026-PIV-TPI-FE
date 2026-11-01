@@ -8,6 +8,7 @@ import { TechnologyOption } from './technology-selection.models';
 import { TechnologySelectionStore } from './technology-selection.store';
 
 const URL = '/api/practical-challenge/technology-catalog/composition';
+const STACKS_URL = '/api/practical-challenge/technology-catalog/composition-capabilities';
 
 function option(id: string, overrides: Partial<TechnologyOption> = {}): TechnologyOption {
   return {
@@ -503,6 +504,94 @@ describe('TechnologySelectionStore', () => {
       expect(store.selection()).toEqual(['java', 'angular']);
       expect(store.dropped()).toEqual([]);
       http.match(URL);
+    });
+  });
+
+  describe('web stacks of the backend', () => {
+    const STACKS = {
+      max_components: 3,
+      capabilities: [],
+      web_stacks: [
+        {
+          stack_id: 'java-spring-boot-h2',
+          technology_id: 'java',
+          framework: 'spring-boot',
+          persistence: 'h2',
+          mode: 'server',
+          available: true,
+        },
+        {
+          stack_id: 'java-javalin-h2',
+          technology_id: 'java',
+          framework: 'javalin',
+          persistence: 'h2',
+          mode: 'server',
+          available: false,
+          unavailable_reason: 'The base image is not published',
+        },
+      ],
+    };
+
+    async function readStacks(answer: object = STACKS): Promise<void> {
+      store.openStacks();
+      await settle();
+      http.expectOne(STACKS_URL).flush(answer);
+      await settle();
+    }
+
+    it('reads nothing about stacks until a screen offers them', async () => {
+      await settle();
+
+      http.expectNone(STACKS_URL);
+      expect(store.stackOptions()).toEqual([]);
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('reads the stacks the capability model publishes, with the catalog name of each technology', async () => {
+      fakeLanguageCatalog().options.set([option('java', { name: 'Java' })]);
+
+      await readStacks();
+
+      expect(store.stackOptions()).toEqual([
+        {
+          id: 'java-spring-boot-h2',
+          technology: 'Java',
+          framework: 'spring-boot',
+          persistence: 'h2',
+          available: true,
+          reason: null,
+        },
+        {
+          id: 'java-javalin-h2',
+          technology: 'Java',
+          framework: 'javalin',
+          persistence: 'h2',
+          available: false,
+          reason: 'The base image is not published',
+        },
+      ]);
+    });
+
+    it('offers no stack when the answer carries none', async () => {
+      await readStacks({ max_components: 3, capabilities: [] });
+
+      expect(store.stackOptions()).toEqual([]);
+    });
+
+    it('keeps one stack and forgets an id the platform does not offer', async () => {
+      await readStacks();
+
+      store.chooseStack('java-spring-boot-h2');
+      expect(store.chosenStackId()).toBe('java-spring-boot-h2');
+
+      store.chooseStack('gone');
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('names no stack while the catalog was not read', () => {
+      store.chooseStack('java-spring-boot-h2');
+
+      expect(store.chosenStackId()).toBeNull();
     });
   });
 

@@ -279,6 +279,11 @@ describe('ChallengeCreatePageComponent', () => {
     controller
       .match(request => request.url.includes('/practical-challenge/challenges/'))
       .forEach(request => request.flush({}));
+    // The card reads the stack catalog whenever it offers a stack; the tests that use the real
+    // selection store answer with no stack at all, so nothing about the selector changes.
+    controller
+      .match(request => request.url.includes('/composition-capabilities'))
+      .forEach(request => request.flush({ max_components: 3, capabilities: [] }));
     controller.verify({ ignoreCancelled: true });
   });
 
@@ -704,6 +709,46 @@ describe('ChallengeCreatePageComponent', () => {
     });
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
+  });
+
+  it('sends the web stack the professor chose with the composition', () => {
+    fillRequired('Programming');
+    fixture.detectChanges();
+    fakeSelection().chosenStackId.set('java-spring-boot-h2');
+    fixture.detectChanges();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      DESTINATION_COHORT_ID,
+      undefined,
+      undefined,
+      { ...JAVA_COMPOSITION, stackId: 'java-spring-boot-h2' },
+    );
+  });
+
+  it('offers the backend stacks the platform publishes, and none when it offers none', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-web-stack-selector')).toBeNull();
+
+    fakeSelection().stackOptions.set([
+      {
+        id: 'java-spring-boot-h2',
+        technology: 'Java',
+        framework: 'spring-boot',
+        persistence: 'h2',
+        available: true,
+        reason: null,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const selector = root.querySelector('app-web-stack-selector');
+    expect(selector).not.toBeNull();
+    expect(selector?.textContent).toContain('Framework: spring-boot');
   });
 
   it('offers the bug-fixing type, explains it and prepares the challenge with it', () => {
@@ -2048,6 +2093,10 @@ describe('ChallengeCreatePageComponent', () => {
       expect(parentFactory?.()).toBeNull();
 
       const httpMock = TestBed.inject(HttpTestingController);
+      // This setup uses the real selection store, so the card asks for the stack catalog too.
+      httpMock
+        .match(r => r.url.includes('/composition-capabilities'))
+        .forEach(request => request.flush({ max_components: 3, capabilities: [] }));
       const pendingCohort = httpMock.match(r => r.url.includes('/course/course-cohorts/'));
       for (const req of pendingCohort) {
         req.flush({
@@ -2119,6 +2168,10 @@ describe('ChallengeCreatePageComponent', () => {
       component = fixture.componentInstance;
 
       const httpMock = TestBed.inject(HttpTestingController);
+      // This setup uses the real selection store, so the card asks for the stack catalog too.
+      httpMock
+        .match(r => r.url.includes('/composition-capabilities'))
+        .forEach(request => request.flush({ max_components: 3, capabilities: [] }));
       const pending = httpMock.match(r => r.url.includes(`/course/course-cohorts/${COHORT_ID}`));
       for (const req of pending) {
         req.error(new ProgressEvent('Network error'), { status: 500, statusText: 'Server Error' });

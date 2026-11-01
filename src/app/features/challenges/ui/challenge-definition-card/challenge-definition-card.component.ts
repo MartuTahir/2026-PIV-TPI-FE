@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
@@ -27,6 +28,7 @@ import { ChallengeType as PracticalChallengeType } from '../../practical-challen
 import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyCompositionSummaryComponent } from '../../practical-challenges/ui/technology-composition-summary/technology-composition-summary.component';
 import { TechnologySelectorComponent } from '../../practical-challenges/ui/technology-selector/technology-selector.component';
+import { WebStackSelectorComponent } from '../../practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 
 @Component({
   selector: 'app-challenge-definition-card',
@@ -44,6 +46,7 @@ import { TechnologySelectorComponent } from '../../practical-challenges/ui/techn
     LanguageCatalogNoticeComponent,
     TechnologyCompositionSummaryComponent,
     TechnologySelectorComponent,
+    WebStackSelectorComponent,
   ],
   templateUrl: './challenge-definition-card.component.html',
   styleUrl: './challenge-definition-card.component.css',
@@ -72,6 +75,10 @@ export class ChallengeDefinitionCardComponent {
   );
   protected readonly availableCount = computed(
     () => this.selection.options().filter(option => option.available).length,
+  );
+  /** Whether the card shows the practical creation fields, and with them the stack selector. */
+  protected readonly offersStacks = computed(
+    () => this.type() === 'PRACTICAL' && !this.hidePracticalFields(),
   );
 
   readonly disabled = input(false);
@@ -128,6 +135,14 @@ export class ChallengeDefinitionCardComponent {
 
   readonly formatHidden = signal(false);
   readonly pendingSql = signal<string | null>(null);
+
+  constructor() {
+    // The stack catalog is only paid for by the card that offers a stack: a challenge being
+    // edited, or a theoretical one, never reads it.
+    effect(() => {
+      if (this.offersStacks()) this.selection.openStacks();
+    });
+  }
 
   onTechnologyToggled(id: string, checked: boolean): void {
     const option = this.selection.options().find(entry => entry.id === id);
