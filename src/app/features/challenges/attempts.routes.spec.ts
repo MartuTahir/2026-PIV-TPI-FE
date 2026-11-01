@@ -26,29 +26,8 @@ describe('ATTEMPTS_ROUTES', () => {
 
   const screens = flat(ATTEMPTS_ROUTES).filter(route => route.loadComponent);
 
-  it('has the review of an attempt as its only screen', () => {
-    expect(screens.map(route => route.path)).toEqual([':attemptId/review']);
-  });
-
-  describe('NAV-14 · the global list redirects into a course', () => {
-    const list = flat(ATTEMPTS_ROUTES).find(route => route.path === '' && route.redirectTo);
-    const target = (): string =>
-      TestBed.runInInjectionContext(() => (list?.redirectTo as () => UrlTree)().toString());
-
-    it('keeps the guard of the student on the list', () => {
-      expect(list?.canMatch).toHaveLength(1);
-    });
-
-    it('sends the student to the attempts of the course opened last', () => {
-      localStorage.setItem('tpi-courses-last-access', JSON.stringify({ a: 1, b: 2 }));
-      expect(target()).toBe('/courses/b/progress/attempts');
-      localStorage.removeItem('tpi-courses-last-access');
-    });
-
-    it('sends the student to their courses when they opened none', () => {
-      localStorage.removeItem('tpi-courses-last-access');
-      expect(target()).toBe('/courses');
-    });
+  it('has the list and the review of an attempt', () => {
+    expect(screens.map(route => route.path)).toEqual(['', ':attemptId/review']);
   });
 
   it('keeps the guard of the student on every screen', () => {

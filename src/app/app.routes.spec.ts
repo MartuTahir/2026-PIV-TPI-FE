@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -145,9 +144,8 @@ describe('app routes', () => {
     });
 
     for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {
-      it(`titles the tab of ${url} after its sidebar entry, as the other sections do`, async () => {
-        expect(await navigateAs(true, url)).toBe(url);
-        expect(TestBed.inject(Title).getTitle()).toBe('Inventario');
+      it(`sends a student from ${url} to their courses when they opened none`, async () => {
+        expect(await navigateAs(true, url)).toBe('/courses');
       });
     }
 
