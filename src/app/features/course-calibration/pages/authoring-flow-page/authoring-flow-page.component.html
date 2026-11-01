@@ -1,8 +1,5 @@
-<section class="page" aria-labelledby="authoring-title">
-  <div class="top">
-    <generic-back-link [link]="hubLink()" [label]="'calibrationFlow.common.backToHub' | t" />
-    <span class="crumb">{{ crumb() | t }}</span>
-  </div>
+<app-page [title]="stepTitle() | t">
+  <app-help-hint titleAside [topic]="stepHelp()" />
   <generic-stepper
     class="stepper"
     [steps]="steps()"
@@ -20,10 +17,6 @@
       @case ('criteria') {
         <header class="head">
           <div class="head-text">
-            <div class="title-row">
-              <h2 id="authoring-title">{{ 'calibrationFlow.criteria.title' | t }}</h2>
-              <app-help-hint [topic]="help.criteria" />
-            </div>
             <p class="intro">{{ criteriaIntro().key | t: criteriaIntro().params }}</p>
           </div>
           <div class="controls">
@@ -112,10 +105,6 @@
 
       @case ('request') {
         <header class="head-text">
-          <div class="title-row">
-            <h2 id="authoring-title">{{ 'calibrationFlow.external.title' | t }}</h2>
-            <app-help-hint [topic]="help.external" />
-          </div>
           <p class="intro">{{ 'calibrationFlow.external.intro' | t }}</p>
         </header>
         <app-external-ai-panel
@@ -139,10 +128,6 @@
       @case ('levels') {
         @if (store.draft(); as draft) {
           <header class="head-text">
-            <div class="title-row">
-              <h2 id="authoring-title">{{ 'calibrationFlow.levels.title' | t }}</h2>
-              <app-help-hint [topic]="help.levels" />
-            </div>
             <p class="intro">{{ 'calibrationFlow.levels.intro' | t }}</p>
           </header>
           <app-levels-editor
@@ -184,10 +169,6 @@
       @case ('cases') {
         @if (store.draft(); as draft) {
           <header class="head-text">
-            <div class="title-row">
-              <h2 id="authoring-title">{{ 'calibrationFlow.cases.title' | t }}</h2>
-              <app-help-hint [topic]="help.cases" />
-            </div>
             <p class="intro">{{ 'calibrationFlow.cases.intro' | t }}</p>
           </header>
           <app-cases-editor
@@ -299,4 +280,4 @@
     (confirmed)="acceptProposal()"
     (cancelled)="proposalOpen.set(false)"
   />
-</section>
+</app-page>

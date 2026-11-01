@@ -1,15 +1,8 @@
-<section class="page" aria-labelledby="launch-title">
+<app-page [title]="'calibrationFlow.launch.title' | t">
+  <app-help-hint titleAside [topic]="help.launch" />
   @if (courseId(); as id) {
     <app-course-ai-section-nav [cohortId]="id" active="calibration" />
-    <generic-back-link [link]="hubLink()" [label]="'calibrationFlow.common.backToHub' | t" />
-
-    <header class="header">
-      <div class="title-row">
-        <h2 id="launch-title">{{ 'calibrationFlow.launch.title' | t }}</h2>
-        <app-help-hint [topic]="help.launch" />
-      </div>
-      <p class="intro">{{ 'calibrationFlow.launch.intro' | t }}</p>
-    </header>
+    <p class="intro">{{ 'calibrationFlow.launch.intro' | t }}</p>
 
     @if (!canLaunch()) {
       <generic-callout tone="info" [title]="'calibrationFlow.hub.readOnlyTitle' | t">
@@ -153,4 +146,4 @@
       <generic-skeleton variant="card" />
     </div>
   }
-</section>
+</app-page>

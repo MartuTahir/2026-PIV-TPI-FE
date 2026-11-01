@@ -13,7 +13,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, interval } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -28,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -58,7 +58,7 @@ import {
 } from '../../data-access/rubric-authoring-api';
 import { AUTHORING_LIMITS } from '../../data-access/rubric-authoring.models';
 import { rubricStartOf } from '../../data-access/rubric-start';
-import { CALIBRATION_HELP } from '../../help-topics';
+import { CALIBRATION_HELP, CalibrationHelpId } from '../../help-topics';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
 import {
   CriteriaEditorComponent,
@@ -74,6 +74,13 @@ import { RubricNameFieldComponent } from '../../ui/rubric-name-field/rubric-name
 
 const PLATFORM_TEMPLATE = 'platform:';
 const COURSE_TEMPLATE = 'course:';
+/** Title and help of each step. */
+const STEP_TEXT: Record<AuthoringStep, { title: string; help: CalibrationHelpId }> = {
+  criteria: { title: 'calibrationFlow.criteria.title', help: 'criteria' },
+  request: { title: 'calibrationFlow.external.title', help: 'external' },
+  levels: { title: 'calibrationFlow.levels.title', help: 'levels' },
+  cases: { title: 'calibrationFlow.cases.title', help: 'cases' },
+};
 /** How many problems the bottom bar names before "y N más". */
 const SHOWN_PROBLEMS = 2;
 
@@ -89,7 +96,6 @@ const SHOWN_PROBLEMS = 2;
     CasesEditorComponent,
     CriteriaEditorComponent,
     ExternalAiPanelComponent,
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -101,6 +107,7 @@ const SHOWN_PROBLEMS = 2;
     GenericStepper,
     HelpHintComponent,
     LevelsEditorComponent,
+    PageComponent,
     PromptDialogComponent,
     RouterLink,
     RubricNameFieldComponent,
@@ -256,12 +263,9 @@ export class AuthoringFlowPageComponent {
     this.store.step.set(step);
   }
 
-  readonly crumb = computed(() => {
-    const step = this.store.step();
-    return step === 'levels' || step === 'cases'
-      ? 'calibrationFlow.crumb.review'
-      : `calibrationFlow.modes.${this.mode()}.title`;
-  });
+  /** The `h1` of the screen: the title of the step on display. */
+  readonly stepTitle = computed(() => STEP_TEXT[this.store.step()].title);
+  readonly stepHelp = computed(() => this.help[STEP_TEXT[this.store.step()].help]);
 
   readonly hubLink = computed(() => [
     '/courses',

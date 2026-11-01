@@ -14,7 +14,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, interval } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -32,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -77,7 +77,6 @@ const REFRESH_MS = 10_000;
   selector: 'app-launch-calibration-page',
   imports: [
     CourseAiSectionNavComponent,
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -91,6 +90,7 @@ const REFRESH_MS = 10_000;
     GenericTableCell,
     HelpHintComponent,
     NewCasesModalComponent,
+    PageComponent,
     RunDetailDrawerComponent,
     TPipe,
   ],
