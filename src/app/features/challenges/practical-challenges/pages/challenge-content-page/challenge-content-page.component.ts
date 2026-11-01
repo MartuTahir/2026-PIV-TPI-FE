@@ -847,37 +847,44 @@ const writeEditorHeight = (key: string, height: number): void => {
                       [description]="'contentPage.emptyGroupDescription' | t"
                     />
                   } @else if (selectedFile(); as file) {
-                    <div class="editor-pane" #filePane>
-                      @defer {
-                        <app-monaco-editor
-                          class="files__editor"
-                          [value]="file.content"
-                          (valueChange)="onFileContent(file.path, $event)"
-                          [language]="languageForPath(file.path)"
-                          [theme]="monacoTheme()"
-                        />
-                      } @placeholder {
-                        <div class="files__editor-loading">
-                          <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                        </div>
-                      } @loading {
-                        <div class="files__editor-loading">
-                          <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                        </div>
-                      }
-                    </div>
-                    <div class="file__actions">
-                      @if (modifiedPaths().includes(file.path)) {
-                        <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
-                      }
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        destructive
-                        (click)="requestRemoval(file.path)"
-                      >
-                        {{ 'contentPage.removeFile' | t }}
-                      </generic-button>
+                    <!-- The panel of the file tab: the kit points its aria-controls here. -->
+                    <div
+                      role="tabpanel"
+                      [id]="fileTabsRef.panelId(file.path)"
+                      [attr.aria-labelledby]="fileTabsRef.tabId(file.path)"
+                    >
+                      <div class="editor-pane" #filePane>
+                        @defer {
+                          <app-monaco-editor
+                            class="files__editor"
+                            [value]="file.content"
+                            (valueChange)="onFileContent(file.path, $event)"
+                            [language]="languageForPath(file.path)"
+                            [theme]="monacoTheme()"
+                          />
+                        } @placeholder {
+                          <div class="files__editor-loading">
+                            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                          </div>
+                        } @loading {
+                          <div class="files__editor-loading">
+                            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                          </div>
+                        }
+                      </div>
+                      <div class="file__actions">
+                        @if (modifiedPaths().includes(file.path)) {
+                          <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
+                        }
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          destructive
+                          (click)="requestRemoval(file.path)"
+                        >
+                          {{ 'contentPage.removeFile' | t }}
+                        </generic-button>
+                      </div>
                     </div>
                   }
                 </div>
