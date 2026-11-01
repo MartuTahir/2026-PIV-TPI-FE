@@ -213,4 +213,95 @@ describe('AvatarModularService attachItems concurrency', () => {
     expect(rHand.children.length).toBe(1);
     expect(rHand.children[0].name).toBe('sword');
   });
+
+  it('does not restore an obsolete pet when a deferred weapon resolves after pet is set to none (real updateInPlace)', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: TokenStoreService,
+          useValue: { userId: (): string => 'user-1', hasAnyRole: (): boolean => true },
+        },
+        {
+          provide: HttpGenericService,
+          useValue: {
+            get: (): Observable<unknown> => of({}),
+            put: (): Observable<unknown> => of({}),
+          },
+        },
+        { provide: ToastService, useValue: { error: vi.fn() } },
+      ],
+    });
+    const srv = TestBed.inject(AvatarModularService);
+    const bodyScene = new THREE.Group();
+    const rHand = new THREE.Group();
+    rHand.name = 'handr';
+    bodyScene.add(rHand);
+
+    let resolveWeapon!: (weapon: THREE.Group) => void;
+    const weaponPromise = new Promise<THREE.Group>(res => {
+      resolveWeapon = res;
+    });
+
+    const srvAccess = srv as unknown as {
+      classCache: Map<string, unknown>;
+      classPromises: Map<string, unknown>;
+      findHandSlot(model: THREE.Group, side: 'r' | 'l'): THREE.Object3D | null;
+      loadWeapon(name: string): Promise<THREE.Group>;
+      applyModularParts(): Promise<void>;
+      applyCosmetics(): Promise<void>;
+    };
+    srvAccess.classPromises.clear();
+    srvAccess.classCache.set('Knight', { scene: bodyScene });
+    vi.spyOn(srvAccess, 'applyModularParts').mockResolvedValue(undefined);
+    vi.spyOn(srvAccess, 'applyCosmetics').mockResolvedValue(undefined);
+    vi.spyOn(srvAccess, 'findHandSlot').mockImplementation(
+      (_model: THREE.Group, side: 'r' | 'l'): THREE.Object3D | null =>
+        side === 'r' ? rHand : null,
+    );
+    vi.spyOn(srvAccess, 'loadWeapon').mockImplementation((name: string): Promise<THREE.Group> => {
+      if (name.includes('sword')) return weaponPromise;
+      return Promise.resolve(new THREE.Group());
+    });
+
+    const initialConfig = sanitizeModularConfig({
+      characterClass: 'Knight',
+      rightHandItem: 'none',
+      leftHandItem: 'none',
+      headItem: 'none',
+      backItem: 'none',
+      pet: 'none',
+    });
+
+    const build = await srv.buildAvatar(initialConfig);
+    expect(build.updateInPlace).toBeDefined();
+
+    const swordGhostConfig = sanitizeModularConfig({
+      characterClass: 'Knight',
+      rightHandItem: 'sword_1handed.gltf',
+      pet: 'ghost',
+    });
+    const call1 = build.updateInPlace!(initialConfig, swordGhostConfig);
+
+    expect(build.group.children.some(c => c.name === 'pet_ghost')).toBe(true);
+
+    const swordNoneConfig = sanitizeModularConfig({
+      characterClass: 'Knight',
+      rightHandItem: 'sword_1handed.gltf',
+      pet: 'none',
+    });
+    const call2 = build.updateInPlace!(swordGhostConfig, swordNoneConfig);
+    await call2;
+
+    expect(build.group.children.some(c => c.name === 'pet_ghost')).toBe(false);
+
+    const swordMesh = new THREE.Group();
+    swordMesh.name = 'sword';
+    resolveWeapon(swordMesh);
+    await call1;
+
+    expect(build.group.children.some(c => c.name === 'pet_ghost')).toBe(false);
+    expect(rHand.children).toHaveLength(1);
+    expect(rHand.children[0].name).toBe('sword');
+  });
 });

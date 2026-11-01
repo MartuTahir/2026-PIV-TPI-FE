@@ -1088,6 +1088,7 @@ export class AvatarModularService {
     let modularGen = 0;
     let cosmeticsGen = 0;
     let handsGen = 0;
+    let petGen = 0;
     const buildResult: AvatarBuild = {
       group,
       body,
@@ -1098,6 +1099,7 @@ export class AvatarModularService {
         modularGen++;
         cosmeticsGen++;
         handsGen++;
+        petGen++;
         currentPet.ground?.parent?.remove(currentPet.ground);
         rgb.clear();
       },
@@ -1130,6 +1132,21 @@ export class AvatarModularService {
           prev.pet !== next.pet ||
           prev.robotVariant !== next.robotVariant ||
           prev.chickenVariant !== next.chickenVariant;
+
+        let groundPetChanged = false;
+        let myPetGen = petGen;
+        if (petChanged) {
+          myPetGen = ++petGen;
+          groundPetChanged = true;
+          const oldFlying: THREE.Object3D[] = [];
+          group.children.forEach(c => {
+            if (c !== body && c.name?.startsWith('pet_')) oldFlying.push(c);
+          });
+          oldFlying.forEach(c => group.remove(c));
+          currentPet.ground?.parent?.remove(currentPet.ground);
+          currentPet = this.applyPet(group, next, rgb, baseHeight);
+          buildResult.groundPet = currentPet.ground;
+        }
 
         const updates: Promise<void>[] = [];
 
@@ -1166,18 +1183,7 @@ export class AvatarModularService {
           });
         }
 
-        if (petChanged) {
-          const oldFlying: THREE.Object3D[] = [];
-          group.children.forEach(c => {
-            if (c !== body && c.name?.startsWith('pet_')) oldFlying.push(c);
-          });
-          oldFlying.forEach(c => group.remove(c));
-          currentPet.ground?.parent?.remove(currentPet.ground);
-          currentPet = this.applyPet(group, next, rgb, baseHeight);
-          buildResult.groundPet = currentPet.ground;
-        }
-
-        return { groundPetChanged: petChanged };
+        return { groundPetChanged: groundPetChanged && myPetGen === petGen };
       },
     };
     return buildResult;
