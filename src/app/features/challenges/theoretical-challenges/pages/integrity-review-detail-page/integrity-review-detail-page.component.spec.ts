@@ -293,6 +293,26 @@ describe('IntegrityReviewDetailPageComponent', () => {
     );
   });
 
+  it('keeps the course and the challenge when going back to the queue from a reviewed attempt', () => {
+    queryMap.next(convertToParamMap({ cohortId: 'cohort-1', challengeId: 'challenge-2' }));
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: value.questions.map(question => ({
+            ...question,
+            flags: question.flags.map(flag => ({ ...flag, status: 'DISMISSED' as const })),
+          })),
+        },
+    );
+    fixture.detectChanges();
+
+    const back = (fixture.nativeElement as HTMLElement).querySelector('app-page .all-reviewed a');
+    expect(back?.getAttribute('href')).toBe(
+      '/challenges/theoretical/integrity?cohortId=cohort-1&challengeId=challenge-2',
+    );
+  });
+
   it('names the questions with nothing recorded in one line instead of a card each', () => {
     detail.update(
       value =>

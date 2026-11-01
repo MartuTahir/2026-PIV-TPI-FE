@@ -171,6 +171,7 @@ const isQuiet = (view: QuestionView): boolean =>
               variant="secondary"
               size="sm"
               routerLink="/challenges/theoretical/integrity"
+              [queryParams]="backQueryParams()"
             >
               {{ 'integrity.allReviewed.back' | t }}
             </a>
