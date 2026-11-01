@@ -425,12 +425,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           // The gateway refuses everything while the onboarding is open, terms included, so the
           // first refused call of an account that also owes the terms lands here: send it to the
           // terms, which come first, not to the onboarding.
-          const gate = tokenStore.termsReacceptanceRequired() ? '/accept-terms' : '/onboarding';
+          const screen = tokenStore.termsReacceptanceRequired() ? 'accept-terms' : 'onboarding';
+          const gate = `/${screen}` as const;
           announceGate(gate, toast, i18n);
           void router.navigateByUrl(
-            activeOrganizationSlug() || isPlatformNamespace(router)
-              ? gateTree(gate.slice(1))
-              : gate,
+            activeOrganizationSlug() || isPlatformNamespace(router) ? gateTree(screen) : gate,
           );
         }
         return throwError(() => apiError);

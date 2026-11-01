@@ -21,6 +21,12 @@ const PLATFORM_AUTH_PATHS: ReadonlySet<string> = new Set([
   'accept-terms',
 ]);
 
+/** PASSWORD before TERMS, as in `gatesGuard` and the backend. */
+function pendingGate(tokenStore: TokenStoreService): 'change-password' | 'accept-terms' | null {
+  if (tokenStore.mustChangePassword()) return 'change-password';
+  return tokenStore.termsReacceptanceRequired() ? 'accept-terms' : null;
+}
+
 /**
  * The platform console does not run `gatesGuard` (it has no onboarding screen to send people to),
  * but a platform account can still owe the terms: the recovered ADMIN never accepted any version
@@ -39,11 +45,7 @@ export const platformGatesGuard: CanMatchFn = (_route, segments) => {
   const tokenStore = inject(TokenStoreService);
   const first = segments[0]?.path;
   if (first !== undefined && PLATFORM_AUTH_PATHS.has(first)) return true;
-  const gate = tokenStore.mustChangePassword()
-    ? 'change-password'
-    : tokenStore.termsReacceptanceRequired()
-      ? 'accept-terms'
-      : null;
+  const gate = pendingGate(tokenStore);
   if (gate === null) return true;
   announceGate(`/${gate}`, inject(ToastService), inject(I18nPort, { optional: true }));
   return inject(Router).createUrlTree(['/platform', gate]);

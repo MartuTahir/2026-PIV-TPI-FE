@@ -144,7 +144,12 @@ export class AcceptTermsPageComponent {
    * that render keeps the focus the alertdialog sets on its own (cancel) instead of losing it.
    */
   protected askToReject(): void {
-    this.terms()?.close();
+    const terms = this.terms();
+    if (!terms) {
+      this.rejectConfirmOpen.set(true);
+      return;
+    }
+    terms.close();
     afterNextRender(() => this.rejectConfirmOpen.set(true), { injector: this.injector });
   }
 

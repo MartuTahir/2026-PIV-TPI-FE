@@ -129,6 +129,12 @@ describe('onboardingGuard', () => {
     expect(run('/onboarding/github/callback?code=c&state=s')).toBe(true);
   });
 
+  it('keeps the scoped OAuth callback reachable with the gates pending', () => {
+    setup({ onb: true }, true, true, true);
+
+    expect(run('/o/tup/onboarding/github/callback?code=c&state=s')).toBe(true);
+  });
+
   it('exempts the OAuth callback so a profile re-link can finish', () => {
     setup({ onb: false }, false);
 
