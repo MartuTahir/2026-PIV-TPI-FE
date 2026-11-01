@@ -37,7 +37,6 @@ generic-card {
   align-items: flex-start;
   justify-content: flex-start;
   gap: var(--space-4);
-  min-height: min-content;
   padding: var(--space-3);
   border: var(--border-width) dashed var(--border-subtle);
   border-radius: var(--radius-card);
