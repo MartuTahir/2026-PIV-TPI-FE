@@ -2,13 +2,17 @@
   display: block;
 }
 
-/* Keep the command drawer compact while preserving a usable mobile width. */
-::ng-deep generic-drawer .panel.side-right {
+/*
+ * Keep the command drawer compact while preserving a usable mobile width.
+ * ui-kit#342: GenericDrawer has no public width input; `:host` keeps the workaround scoped to
+ * this component so it never resizes another drawer. Remove it when the kit accepts a width.
+ */
+:host ::ng-deep generic-drawer .panel.side-right {
   width: min(40vw, 720px);
 }
 
 @media (width <= 800px) {
-  ::ng-deep generic-drawer .panel.side-right {
+  :host ::ng-deep generic-drawer .panel.side-right {
     width: min(100vw, 720px);
   }
 }
