@@ -38,7 +38,15 @@ import {
 } from '../../../../core/organization/organization-route.util';
 import { BadgeAwardAnnouncer } from '../../data-access/badges/badge-award-announcer';
 import { BadgeSpotlight } from '../../data-access/badges/badge-spotlight';
-import { readSeen, seenKey, writeSeen } from '../../data-access/badges/badge-celebration';
+import {
+  CLOCK_SKEW_MS,
+  type PendingCelebration,
+  earnedSince,
+  enqueueCelebration,
+  readSeen,
+  seenKey,
+  writeSeen,
+} from '../../data-access/badges/badge-celebration';
 import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
 import { type BadgeNodeRef, nodeOfBadge } from '../../data-access/badges/badge-text';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
@@ -77,6 +85,9 @@ function viewOf(url: string): 'neon' | 'simple' | null {
   return null;
 }
 
+/** The badges of one course waiting to be celebrated, with the nodes of that course. */
+type Celebration = PendingCelebration<StudentBadge, ReadonlyMap<string, BadgeNodeRef>>;
+
 /** Shows the badge celebration as soon as a content read or a finished challenge grants one. */
 @Component({
   selector: 'app-badge-award-celebration-host',
@@ -113,27 +124,36 @@ export class BadgeAwardCelebrationHostComponent {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private challengeWatch: Subscription | undefined;
+  /** When this session began: a badge awarded after it is new, with or without browser history. */
+  private readonly sessionStart = Date.now();
+  /** Badges already celebrated in this session, for a browser that cannot remember them. */
+  private readonly announced = new Set<string>();
   /** The last 3D roadmap screen the student was in, to take them back there. */
   private worldUrl: string | null = viewOf(this.router.url) === 'neon' ? this.router.url : null;
-  private readonly courseId = signal<string | null>(null);
-  private readonly celebrated = signal<StudentBadge[]>([]);
-  private readonly nodes = signal<ReadonlyMap<string, BadgeNodeRef>>(new Map());
+  /** Celebrations waiting, one per course; the first is the one on screen. */
+  private readonly queue = signal<Celebration[]>([]);
+  private readonly current = computed(() => this.queue()[0]);
 
-  protected readonly open = signal(false);
+  /** True for an instant between two celebrations, so the next one opens afresh. */
+  private readonly between = signal(false);
+
+  protected readonly open = computed(() => this.current() !== undefined && !this.between());
   protected readonly view = signal<'neon' | 'simple'>(viewOf(this.router.url) ?? 'simple');
   protected readonly items = computed(() => {
     this.i18n.lang();
+    const current = this.current();
+    if (!current) return [];
     const themeKey = [
       this.uiTheme.theme(),
       this.accent.active(),
       this.vision.mode(),
       this.roadmapTheme.environment(),
     ].join('|');
-    return this.celebrated().map(badge =>
+    return current.badges.map(badge =>
       badgeShowcaseItem(
         this.i18n,
         this.regional,
-        { ...badge, node: nodeOfBadge(badge, this.nodes()) },
+        { ...badge, node: nodeOfBadge(badge, current.nodes) },
         true,
         insignia3dImageOf(badge.code, themeKey, badge.iconTier),
         false,
@@ -176,19 +196,19 @@ export class BadgeAwardCelebrationHostComponent {
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ result, nodes }) => {
-        this.nodes.set(nodes);
         const fresh = result.earned.filter(
           badge =>
-            badgeIds.includes(badge.badgeId) && !this.wasSeen(courseId, studentId, badge.badgeId),
+            badgeIds.includes(badge.badgeId) &&
+            !this.wasSeen(courseId, studentId, badge.badgeId) &&
+            !this.announced.has(badge.badgeId),
         );
         if (!fresh.length) return;
-        fresh.forEach(badge => this.remember(courseId, studentId, badge.badgeId));
-        this.courseId.set(courseId);
-        this.celebrated.update(current => [
-          ...current,
-          ...fresh.filter(badge => !current.some(item => item.badgeId === badge.badgeId)),
-        ]);
-        this.open.set(true);
+        fresh.forEach(badge => {
+          this.announced.add(badge.badgeId);
+          this.remember(courseId, studentId, badge.badgeId);
+        });
+        // The answer belongs to the course it was asked for, whichever one is open by now.
+        this.queue.update(queue => enqueueCelebration(queue, courseId, fresh, nodes));
       });
   }
 
@@ -197,8 +217,6 @@ export class BadgeAwardCelebrationHostComponent {
     const studentId = this.auth.currentUser()?.id;
     if (!courseId || !studentId) return;
     this.challengeWatch?.unsubscribe();
-    // What the student already knows: the remembered badges or, the first time, the first reading.
-    let known = readSeen(this.storage(), seenKey(courseId, studentId));
     this.challengeWatch = timer(0, WATCH_INTERVAL_MS)
       .pipe(
         take(WATCH_ATTEMPTS),
@@ -208,15 +226,20 @@ export class BadgeAwardCelebrationHostComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(result => {
-        const ids = result.earned.map(badge => badge.badgeId);
-        if (!known) {
-          known = new Set(ids);
-          return;
-        }
-        const fresh = ids.filter(id => !known?.has(id));
+        // New is what was awarded after the session began and was not celebrated yet. It needs no
+        // earlier reading to compare with, so a badge Kafka already granted by the first answer is
+        // announced too, in a browser with no history.
+        const seen = new Set([
+          ...(readSeen(this.storage(), seenKey(courseId, studentId)) ?? []),
+          ...this.announced,
+        ]);
+        const fresh = earnedSince(result.earned, seen, this.sessionStart - CLOCK_SKEW_MS);
         if (!fresh.length) return;
         this.challengeWatch?.unsubscribe();
-        this.announcer.announce(courseId, fresh);
+        this.announcer.announce(
+          courseId,
+          fresh.map(badge => badge.badgeId),
+        );
       });
   }
 
@@ -242,18 +265,24 @@ export class BadgeAwardCelebrationHostComponent {
     writeSeen(storage, key, [...seen, badgeId]);
   }
 
+  /** Closing takes the celebration on screen off the queue; the next course's, if any, follows. */
   protected onOpenChange(open: boolean): void {
-    this.open.set(open);
-    if (!open) this.celebrated.set([]);
+    if (open) return;
+    this.queue.update(queue => queue.slice(1));
+    if (this.queue().length > 0) {
+      this.between.set(true);
+      setTimeout(() => this.between.set(false));
+    }
   }
 
   protected viewBadges(): void {
-    const courseId = this.courseId();
-    if (!courseId) return;
+    const current = this.current();
+    if (!current) return;
+    const { courseId } = current;
     // «Mis insignias» points these out: it scrolls to them and flies each one to its card.
     this.spotlight.show(
       courseId,
-      this.celebrated().map(badge => badge.badgeId),
+      current.badges.map(badge => badge.badgeId),
     );
     this.onOpenChange(false);
     const path = scopeOrganizationPath(
