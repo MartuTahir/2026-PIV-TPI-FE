@@ -192,6 +192,32 @@ export const COURSES_ROUTES: Routes = [
             m => m.RepositorySelectionPageComponent,
           ),
       },
+      // «Añadir a la sección → Desafío»: the challenge and its node set once, the content last.
+      {
+        path: 'general/sections/:sectionId/challenge/new',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/challenge/new',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
       // An HTML page of the course, shown as a web page and never as source.
       {
         path: 'general/pages/:contentId',

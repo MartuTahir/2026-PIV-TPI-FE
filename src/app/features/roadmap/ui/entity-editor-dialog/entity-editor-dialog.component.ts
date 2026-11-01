@@ -453,6 +453,11 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
   readonly canCreateChallenge = input(false);
+  /**
+   * Whether the dialog offers to create a new challenge. The course content creates challenges on
+   * their own page, so its node dialog only picks or edits one.
+   */
+  readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
@@ -3315,8 +3320,13 @@ export class EntityEditorDialogComponent implements OnInit {
     () => this.kind() === 'node' && this.supportsChallengeConfig() && this.canCreateChallenge(),
   );
 
+  /** Whether this dialog offers to create a new challenge for the node. */
+  readonly canCreateNewChallenge = computed(
+    () => this.canAuthorChallenge() && this.offersNewChallenge(),
+  );
+
   requestNewChallenge(): void {
-    if (!this.canAuthorChallenge() || this.challengeAuthoring()) return;
+    if (!this.canCreateNewChallenge() || this.challengeAuthoring()) return;
     this.createChallenge.emit(this.snapshot());
   }
 

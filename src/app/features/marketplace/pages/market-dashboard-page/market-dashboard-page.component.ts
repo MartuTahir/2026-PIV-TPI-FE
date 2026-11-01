@@ -147,6 +147,7 @@ const CLOCK_TICK_MS = 5000;
           [description]="'marketplace.dashboard.communityDescription' | t"
           [link]="marketLink(courseId(), 'goals')"
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
+          buttonVariant="primary"
           [featured]="featuredGoal()"
           [loading]="goals.isLoading()"
           [error]="!!goals.error()"

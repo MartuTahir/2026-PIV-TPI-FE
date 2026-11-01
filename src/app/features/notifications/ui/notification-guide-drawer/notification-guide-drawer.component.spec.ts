@@ -62,7 +62,7 @@ describe('NotificationGuideDrawerComponent', () => {
     expect(host().textContent).not.toContain('Creá el grupo del curso');
   });
 
-  it('shows the professor how to set up the course bots', async () => {
+  it('shows the professor channel setup tabs', async () => {
     fixture.componentRef.setInput('forProfessor', true);
     component.open.set(true);
     fixture.detectChanges();

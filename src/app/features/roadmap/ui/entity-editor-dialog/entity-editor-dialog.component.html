@@ -207,7 +207,7 @@
       <section class="editor-panel picker-panel" aria-labelledby="challenge-picker-title">
         <header class="config-head">
           <h2 id="challenge-picker-title">{{ 'entityEditor.sections.challengeSelection' | t }}</h2>
-          @if (canAuthorChallenge()) {
+          @if (canCreateNewChallenge()) {
             <generic-button
               variant="primary"
               size="sm"
@@ -749,7 +749,7 @@
                 <generic-button variant="primary" size="sm" (click)="openChallengeSelection()">
                   {{ 'entityEditor.challengePicker.pickChallenge' | t }}
                 </generic-button>
-                @if (canAuthorChallenge()) {
+                @if (canCreateNewChallenge()) {
                   <generic-button
                     variant="secondary"
                     size="sm"
