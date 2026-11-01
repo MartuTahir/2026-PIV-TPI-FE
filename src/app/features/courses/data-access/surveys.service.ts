@@ -6,6 +6,9 @@ import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
 
+/** Pending surveys of the signed-in student. */
+const PENDING_SURVEYS_URL = '/course/students/me/pending-surveys';
+
 /** The survey screens show their own error for these calls, so the global toast stays quiet. */
 function screenHandledErrors(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
@@ -31,9 +34,29 @@ export class SurveysService {
    * surveys show their own error, so a failure must not toast.
    */
   getPendingSurveys(): Observable<PendingSurvey[]> {
-    return this.httpService.get<PendingSurvey[]>('/course/students/me/pending-surveys', {
+    return this.httpService.get<PendingSurvey[]>(PENDING_SURVEYS_URL, {
       context: skipErrorToast(),
     });
+  }
+
+  /**
+   * Pending surveys of the student as a resource, for a screen that lists them: quiet like
+   * {@link getPendingSurveys}, since the screen shows its own error. The screen hands what it
+   * read to {@link pendingSurveys} with {@link keepPendingSurveys}.
+   */
+  pendingSurveysResource(): HttpResourceRef<PendingSurvey[] | undefined> {
+    return this.httpService.resource<PendingSurvey[]>(() => ({
+      url: PENDING_SURVEYS_URL,
+      context: skipErrorToast(),
+    }));
+  }
+
+  /**
+   * Keeps the pending surveys a screen read, as {@link refreshPendingSurveys} does.
+   * @param surveys the pending surveys of the student
+   */
+  keepPendingSurveys(surveys: readonly PendingSurvey[]): void {
+    this.pendingSurveys.set([...surveys]);
   }
 
   /**
