@@ -45,6 +45,8 @@ export class IntegrityReviewService {
    * pending ones: going back to the last page that exists keeps the queue reviewable.
    */
   private readonly keepPageInRange = effect(() => {
+    // A failed read makes `value()` throw: leave it to the queue, which shows its error state.
+    if (!this.list.hasValue()) return;
     const result = this.list.value();
     if (!result || result.items.length > 0 || result.total === 0) return;
     const lastPage = Math.max(0, Math.ceil(result.total / this.size()) - 1);
