@@ -274,6 +274,7 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.inheritSchedule()).toBe(false);
     expect(component.inheritSections()).toBe(false);
     expect(component.inheritProfessors()).toBe(true);
+    expect(component.inheritedItemsSummary()).toBe('Modalidad, Docentes, Restricciones');
   });
 
   it('lists the course bases in alphabetical order', () => {

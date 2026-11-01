@@ -1427,13 +1427,7 @@ export class CourseCohortFormModalComponent {
     if (this.inheritSettings()) {
       keys.push('allSettings');
     } else {
-      if (this.inheritModality()) keys.push('modality');
-      if (this.inheritSchedule()) keys.push('schedule');
-      if (this.inheritCapacity()) keys.push('capacity');
-      if (this.inheritDescription()) keys.push('description');
-      if (this.inheritColor()) keys.push('color');
-      if (this.inheritTags()) keys.push('tags');
-      if (this.inheritVisibility()) keys.push('visibility');
+      keys.push(...INHERITABLE_SETTINGS.filter(setting => this.inheritedSetting[setting]()));
     }
     if (this.inheritProfessors()) keys.push('professors');
     if (this.inheritSections()) keys.push('sections');
