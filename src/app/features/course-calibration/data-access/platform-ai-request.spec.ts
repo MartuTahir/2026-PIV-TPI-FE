@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+﻿import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { OrganizationScopedStorageService } from '../../../core/organization/organization-scoped-storage.service';
@@ -23,7 +23,7 @@ const running = {
   id: 'p9',
   rubricName: 'TP2',
   caseCount: 3,
-  userPrompt: 'Armá',
+  userPrompt: 'ArmÃ¡',
   criteria,
   templateId: '',
   startedAt: 1,
@@ -47,7 +47,7 @@ describe('PlatformAiRequest', () => {
     lock = { blocked: false, attempts_used: 0 };
     api = {
       previewPrompt: vi.fn(() =>
-        of({ user_prompt: 'Armá una rúbrica', template_version: 'v1', case_count: 3 }),
+        of({ user_prompt: 'ArmÃ¡ una rÃºbrica', template_version: 'v1', case_count: 3 }),
       ),
       lock: vi.fn(() => of(lock)),
       requestPreflight: vi.fn(() => of(job('QUEUED'))),
@@ -87,7 +87,7 @@ describe('PlatformAiRequest', () => {
     lock = { blocked: false, attempts_used: 2 };
     request.open(input);
     expect(request.phase()).toBe('edit');
-    expect(request.prompt()).toBe('Armá una rúbrica');
+    expect(request.prompt()).toBe('ArmÃ¡ una rÃºbrica');
     expect(request.attemptsUsed()).toBe(2);
   });
 
@@ -104,11 +104,11 @@ describe('PlatformAiRequest', () => {
 
   it('checks the prompt, asks for the proposal and keeps it, leaving nothing to resume', async () => {
     request.open(input);
-    request.setPrompt('  Armá una rúbrica de listas  ');
+    request.setPrompt('  ArmÃ¡ una rÃºbrica de listas  ');
     request.send();
     await vi.runAllTimersAsync();
     expect(api['requestPreflight'].mock.calls[0][1]).toEqual({
-      user_prompt: 'Armá una rúbrica de listas',
+      user_prompt: 'ArmÃ¡ una rÃºbrica de listas',
       dimensions: [{ key: 'claridad', ...criteria[0] }],
       case_count: 3,
     });
@@ -184,17 +184,40 @@ describe('PlatformAiRequest', () => {
     expect(readPendingJob('c1', storage)).toBeNull();
   });
 
-  it('leaves the job on record when a new request finds it active', () => {
-    savePendingJob('c1', running, storage);
+  it('replays a preflight whose acceptance was lost after resuming', async () => {
     api['requestPreflight'].mockReturnValueOnce(
-      throwError(
-        () => new HttpErrorResponse({ status: 409, error: { code: 'AUTHORING_JOB_ACTIVE' } }),
-      ),
+      throwError(() => new HttpErrorResponse({ status: 503 })),
     );
     request.open(input);
     request.send();
-    expect(request.failure()).toBe('JOB_ACTIVE');
-    expect(readPendingJob('c1', storage)).toMatchObject({ id: 'p9' });
+    const firstKey = api['requestPreflight'].mock.calls[0][2] as string;
+    expect(readPendingJob('c1', storage)).toMatchObject({
+      kind: 'preflight',
+      idempotencyKey: firstKey,
+    });
+    request.resume('c1');
+    await vi.runAllTimersAsync();
+    expect(api['requestPreflight'].mock.calls[1][2]).toBe(firstKey);
+    expect(request.phase()).toBe('ready');
+  });
+
+  it('replays a proposal whose acceptance was lost after resuming', async () => {
+    api['requestProposal'].mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    request.open(input);
+    request.send();
+    await vi.runAllTimersAsync();
+    const firstKey = api['requestProposal'].mock.calls[0][2] as string;
+    expect(readPendingJob('c1', storage)).toMatchObject({
+      kind: 'proposal',
+      idempotencyKey: firstKey,
+      preflightId: 'j1',
+    });
+    request.resume('c1');
+    await vi.runAllTimersAsync();
+    expect(api['requestProposal'].mock.calls[1][2]).toBe(firstKey);
+    expect(request.phase()).toBe('ready');
   });
 
   it('forgets the checked job when asking for its proposal is refused', async () => {
@@ -293,7 +316,7 @@ describe('PlatformAiRequest', () => {
         id: 'p9',
         rubricName: 'TP2',
         caseCount: 3,
-        userPrompt: 'Armá',
+        userPrompt: 'ArmÃ¡',
         criteria,
         templateId: '',
         startedAt: 1,

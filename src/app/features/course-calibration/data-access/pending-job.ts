@@ -8,7 +8,8 @@ import { Criterion } from './authoring-criteria';
  */
 export interface PendingAuthoringJob {
   kind: 'preflight' | 'proposal';
-  id: string;
+  id?: string;
+  idempotencyKey?: string;
   /** The preflight the proposal came from, when `kind` is `proposal`. */
   preflightId?: string;
   rubricName: string;
@@ -87,7 +88,7 @@ function isPendingJob(value: unknown): value is PendingAuthoringJob {
   const job = value as Partial<PendingAuthoringJob>;
   return (
     (job.kind === 'preflight' || job.kind === 'proposal') &&
-    typeof job.id === 'string' &&
+    (typeof job.id === 'string' || typeof job.idempotencyKey === 'string') &&
     typeof job.rubricName === 'string' &&
     typeof job.caseCount === 'number' &&
     typeof job.userPrompt === 'string' &&
